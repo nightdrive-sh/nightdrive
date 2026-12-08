@@ -335,7 +335,8 @@ host (`github.com`; `gist.github.com` is another site), but an address that hold
 every time, as a `mailto:` does: what Claude puts in an address goes to whichever site opens it. A refusal remembers
 nothing, and *Ask* in Access asks every time. `nightdrive mcp access allowed` lists what you allowed this way (in
 `~/.config/nightdrive/claude-allowed.json`), and `nightdrive mcp access forget calendar_add` forgets it, or `forget
-calendar_add "Family (icloud/family)"` one calendar, `forget open_address github.com` one site.
+calendar_add "Family (icloud/family)"` one calendar, `forget open_address github.com` one site. A Tasks session on another computer asks the same way, and its localhost is
+a site of its own (`localhost:3000 on devbox`: [Tasks](../plugins/tasks/README.md)).
 
 ## What each area gives
 

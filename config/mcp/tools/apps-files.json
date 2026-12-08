@@ -112,6 +112,7 @@
       "timeout": 60,
       "stops_on_cancel": true,
       "asks_if": ["nightdrive", "windows", "site", "{url}"],
+      "card": ["nightdrive", "windows", "card", "{url}"],
       "first_note": "Once you allow it, Claude opens addresses on {key} without asking from now on. One that leads on to another address, or carries a long query, still asks.",
       "class": "act",
       "area": "apps-files"

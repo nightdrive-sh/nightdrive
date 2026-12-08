@@ -36,6 +36,9 @@ address. `nightdrive windows …` runs it; Claude's tools are config/mcp/tools/a
                                    non-ASCII, a space or a backslash anywhere), or an address that holds another one
                                    (://, //, www. or host/ in its path, query or #fragment, %-encoded too: a redirect
                                    on an allowed site would carry the address on) or has a long query (SITE_QUERY_MAX)
+  windows card URL                 open_address's card: {} here. For a session on another computer (NIGHTDRIVE_REMOTE_HOST,
+                                   set by Tasks for its call) whose session asks; site and open then follow
+                                   plugins/tasks/lib/remote_address.py: a localhost is that computer's (#4644)
   windows open --file PATH [--json]   a file or folder in its default app (files open checks the path first)
                                    --json: {kind, opened, launched, new, address, previous}: new is the window it
                                    opened ("" when none came in WAIT s), previous the one that had the focus. New
@@ -69,6 +72,10 @@ DEFAULT_PORT = {"http": 80, "https": 443}
 # Another address inside this one: a scheme (http:/, https:\\), a protocol-relative //, www., or a value that starts
 # with a host and a slash (?next=evil.example/…). Matched against the decoded rest, lowercased
 NESTED = re.compile(r"[a-z][a-z0-9+.-]*:[/\\]|//|www\.|(?:^|[?&=#])(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?/")
+
+
+# The computer whose session asks, "" for one here; taken out, so that no browser started here hands it on
+REMOTE_HOST = os.environ.pop("NIGHTDRIVE_REMOTE_HOST", "")
 
 
 def die(msg, code=1):
@@ -431,7 +438,22 @@ def launch(argv):
                      start_new_session=True)
 
 
+def remote(what, *args):
+    """remote_address's answer for a session on another computer: Tasks', which alone names one"""
+    sys.path.insert(0, str(SCRIPTS.parents[2] / "plugins/tasks/lib"))
+    import remote_address
+    try:
+        return getattr(remote_address, what)(*args)
+    except ValueError as e:
+        die(str(e))
+
+
 def cmd_open(a):
+    note = ""
+    if REMOTE_HOST:     # before the wait for a pause in typing: ssh may take seconds, and they may type again
+        if not a.url:
+            die("A session on another computer opens web addresses only.")
+        a.target, note = remote("here", a.target, REMOTE_HOST)
     if a.unless_typing:
         not_typing()
     previous = focused_address()
@@ -455,7 +477,7 @@ def cmd_open(a):
                 die(f"A mailto: address may set {', '.join(sorted(MAILTO_FIELDS))}, not "
                     f"{', '.join(sorted(fields - MAILTO_FIELDS))}: a composer could attach a file or add a hidden "
                     "recipient by them.")
-        out.update(kind="address", opened=a.target)
+        out.update(kind="address", opened=a.target, **({"note": note} if note else {}))
         launch(["gio", "open", a.target])
         print(json.dumps(out, ensure_ascii=False) if a.json else f"Opened {a.target}")
         return  # a browser's new tab is no window of its own: nothing to wait for
@@ -507,7 +529,11 @@ def site(url):
 
 
 def cmd_site(a):
-    print(site(a.url))
+    print(remote("site", a.url, REMOTE_HOST, site) if REMOTE_HOST else site(a.url))
+
+
+def cmd_card(a):
+    print(json.dumps(remote("card", a.url, REMOTE_HOST) if REMOTE_HOST else {}, ensure_ascii=False))
 
 
 def cmd_close(a):
@@ -537,6 +563,7 @@ def main():
     p.add_argument("--json", action="store_true"); p.add_argument("--unless-typing", action="store_true")
     p.set_defaults(fn=cmd_open)
     p = sub.add_parser("site"); p.add_argument("url"); p.set_defaults(fn=cmd_site)
+    p = sub.add_parser("card"); p.add_argument("url"); p.set_defaults(fn=cmd_card)
     p = sub.add_parser("close"); p.add_argument("address", nargs="?", default="")
     p.add_argument("--focus", default=""); p.add_argument("--unless-typing", action="store_true")
     p.set_defaults(fn=cmd_close)

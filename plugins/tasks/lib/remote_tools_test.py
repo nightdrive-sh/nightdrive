@@ -132,6 +132,7 @@ class Remote(remote_test.Remote):
         there = self.home / "state/nightdrive/remote-runs"
         names = [t["name"] for t in json.loads((there / f"{sid}.tools.json").read_text())]
         self.assertIn("tasks_done", names)
+        self.assertIn("open_address", names)        # the browser here (#4644, remote_open_test.py)
         self.assertNotIn("files_trash", names)
         (self.there / "shot.png").write_bytes(b"\x89PNG fake")
         got = mcp(there, sid, {"name": "tasks_edit", "arguments": {"id": "1", "note_append": "From the host"}},

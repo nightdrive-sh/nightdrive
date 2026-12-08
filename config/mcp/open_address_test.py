@@ -112,6 +112,8 @@ class Call(unittest.TestCase):
     def execute(self, tool, argv, stdin, timeout):
         if argv[1:3] == ["windows", "site"]:
             return windows.site(argv[3]) + "\n", "", 0
+        if argv[1:3] == ["windows", "card"]:
+            return "{}", "", 0      # a session here: nothing above the address
         self.opened.append(argv[4])
         return '{"kind": "address"}', "", 0
 

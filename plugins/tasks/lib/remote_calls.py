@@ -14,6 +14,7 @@ tasks_run (#4294) starts a run as a Do task would, in its project's folder (on i
 gives is a folder on its own host, made HOST:PATH here, and a terminal (this desktop's) can't be asked for.
 mail_thread (#4624) reads only the mails the user gave its task or project manager (given_mail.py): no other mail
 leaves this computer, whatever Access lets Claude read here. Text and the attachments' names, not the files.
+open_address (#4644) opens a page in the browser here; a localhost in it is the host's (remote_address.py).
 """
 
 import base64
@@ -27,6 +28,7 @@ import threading
 from pathlib import Path
 
 import given_mail
+import remote_address
 import runs
 
 HERE = Path(__file__).resolve().parent
@@ -34,11 +36,11 @@ SERVER = HERE.parents[2] / "config/mcp/server.py"
 # The tools a remote session gets: its own task's (done, waiting, a note, a step), others' to read, to write to and
 # to start (a project manager there hands work on, #4294), Inbox, the project manager, and what it leaves the user
 # when it finishes: a draft in Mail, a reminder (#4294); and a mail the user gave it (mail_refused, #4624), not the
-# tools that find others. Nothing else that acts on this desktop: tasks_run's terminal and a dir here aren't taken
+# tools that find others; and a web page in the user's browser (#4644). Nothing else that acts on this desktop: tasks_run's terminal and a dir here aren't taken
 # (run_args)
 TOOLS = ("tasks_get", "tasks_list", "tasks_add", "tasks_edit", "tasks_done", "tasks_run", "tasks_message",
          "tasks_pm_message", "inbox_post", "inbox_update", "mail_draft", "mail_thread",
-         "remind_add")
+         "remind_add", "open_address")
 FILE_ARGS = ("attachments",)
 HOST_ACTIONS = ("open", "run")      # buttons whose path or folder would be the host's
 LIST_TIMEOUT = 30       # s
@@ -54,7 +56,7 @@ def session_env(sid, spec=None):
     env.update(CLAUDE_CODE_SESSION_ID=sid, NIGHTDRIVE_SESSION_NAME=spec.get("name") or "",
                NIGHTDRIVE_SESSION_DIR=spec.get("dir") or "")
     # Never the user's (signal_emit.by), whatever started the mirror: what it writes gives nobody a mail (given_mail)
-    for k in ("NIGHTDRIVE_TASK", "NIGHTDRIVE_PM", "NIGHTDRIVE_TASKS_BY"):
+    for k in ("NIGHTDRIVE_TASK", "NIGHTDRIVE_PM", "NIGHTDRIVE_TASKS_BY", remote_address.ENV):
         env.pop(k, None)
     if spec.get("number"):
         env["NIGHTDRIVE_TASK"] = str(spec["number"])
@@ -140,6 +142,13 @@ def tools(host="", env=None):
             t = dict(t, description=t.get("description", "") + (
                 f" This session runs on {host or 'another computer'}: attachments are its files there, sent along; "
                 "buttons that open a path or run a command can't be given from there."))
+        if t["name"] == "open_address":
+            t = dict(t, description=t.get("description", "") + (
+                f" This session runs on {host or 'another computer'}, and the browser is on the user's: use this when "
+                "they ask to see a site you made. http and https only (no mailto:). A localhost address is this "
+                "computer's own, as you use it here: its port is brought to the user's computer over ssh, so a dev "
+                "server needs no other address. A page that is only a file: "
+                f"{remote_address.SERVE[0].lower()}{remote_address.SERVE[1:]}"))
         if t["name"] == "tasks_run":
             t = dict(t, description=t.get("description", "") + (
                 f" This session runs on {host or 'another computer'}: dir is a folder there (a full path or ~/…), "
@@ -216,6 +225,15 @@ def apply(sid, call, host=""):
         why = mail_refused(sid, call.get("arguments") or {})
         if why:
             return error(why)
+    env = {}
+    if name == "open_address":
+        if not host:
+            return error("This session's host isn't known, so whose address it is can't be told.")
+        try:
+            remote_address.parse(str((call.get("arguments") or {}).get("url") or ""), host)
+        except ValueError as e:
+            return error(str(e))
+        env = {remote_address.ENV: host}        # this tool's alone: what another starts must not be taken for the host's
     for a in (call.get("arguments") or {}).get("actions") or []:
         if isinstance(a, dict) and a.get("kind") in HOST_ACTIONS:
             return error(f"The {a['kind']} button names {host or 'the host'}'s paths, which Tasks' computer can't "
@@ -232,7 +250,8 @@ def apply(sid, call, host=""):
             return error(str(e))
         try:
             got = rpc([{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                        "params": {"name": name, "arguments": args}}], session_env(sid), str(into), CALL_TIMEOUT)
+                        "params": {"name": name, "arguments": args}}], {**session_env(sid), **env}, str(into),
+                      CALL_TIMEOUT)
         except subprocess.TimeoutExpired:
             return error(f"{name} took over {CALL_TIMEOUT} s on Tasks' computer.")
         except (OSError, subprocess.SubprocessError) as e:

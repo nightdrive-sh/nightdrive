@@ -155,6 +155,12 @@ its `dir` is a folder on that host, and it can't ask for a terminal. Files it at
 over from the host (20 MB a call); a button that opens a path or runs a command can't come from there. A call made while
 the link is down waits and is made once it is back.
 
+Ask a session there to open its site in your browser and it opens here (`open_address`), after one Allow per site on a
+card that says which computer asks:
+- **A site with an address** this computer reaches (http, https) opens as it is.
+- **A dev server on that computer's localhost** (`http://localhost:3000`) comes here over ssh, on this computer's localhost only, and opens as `http://HOST.localhost:3000`, or on another port when 3000 is in use here. Allow is for that port of that computer, not another's nor this one's. After sleep or a dropped link, reload the page. The forward ends once unused for an hour, not with the session; `systemctl --user stop 'nightdrive-forward-*'` ends them all now. The host's ssh server must allow forwarding (`AllowTcpForwarding`, on by default), and a server that answers only to names it knows needs `.localhost` among them.
+- **A page that is only a file** there isn't copied: Claude serves its folder on the host's localhost and opens that.
+
 Of your mail a session there reads (`mail_thread`) only what you gave it: a mail dragged from Mail into a message to it
 (or to its Project Manager), or into its task's title or note. It can hand that mail on, with its line in a task it
 makes or a message it writes, so a run the Project Manager starts reads it too. Nothing else opens there, also not a
