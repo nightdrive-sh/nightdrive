@@ -12,13 +12,18 @@ var NEAR_RSSI = -65
 // One line per device: mac|connected|paired|bonded|battery|named|rssi|icon|name (the name last: it may hold a "|").
 // bonded is paired's value where BlueZ has no Bonded property (before 5.7x): pairing implied it there. Both are the
 // device's own lines, not BREDR.Paired: that one is yes a moment before Bonded while pairing, which showed "pair again"
+// battery is a percentage, or Low / Critical when the device's driver has only steps and says so (a Logitech mouse: the
+// kernel's capacity_level without a capacity). That goes before BlueZ's percentage: an MX Vertical's is always 100 (#4649)
 var LIST_SCRIPT =
     'systemctl is-active -q bluetooth 2>/dev/null || exit 0\n' +
+    'steps=$(for d in /sys/class/power_supply/*; do [ -e "$d/capacity_level" ] && [ ! -e "$d/capacity" ] &&\n' +
+    '  echo "$(cat "$d/serial_number" 2>/dev/null) $(cat "$d/capacity_level" 2>/dev/null)"; done)\n' +
     'bluetoothctl devices | sed "s/\\x1b\\[[0-9;]*m//g" | while read -r _ mac name; do\n' +
     '  info=$(bluetoothctl info "$mac")\n' +
     '  c=$(grep -c "Connected: yes" <<<"$info"); p=$(grep -c "^\\s*Paired: yes" <<<"$info"); n=$(grep -c "^\\s*Name:" <<<"$info")\n' +
     '  o=$(grep -c "^\\s*Bonded: yes" <<<"$info"); grep -q "^\\s*Bonded:" <<<"$info" || o=$p\n' +
     '  b=$(grep -oP "Battery Percentage: 0x\\w+ \\(\\K[0-9]+" <<<"$info")\n' +
+    '  s=$(grep -ioP "^$mac \\K(Low|Critical)$" <<<"$steps" | head -n1); b=${s:-$b}\n' +
     '  r=$(grep -oP "RSSI: 0x\\w+ \\(\\K-?[0-9]+" <<<"$info"); i=$(grep -oP "^\\s*Icon: \\K\\S+" <<<"$info")\n' +
     '  echo "$mac|$c|$p|$o|$b|$n|$r|$i|$name"\n' +
     'done'
@@ -40,6 +45,9 @@ function parse(text, seen) {
     arr.sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || (b.near - a.near) || a.name.localeCompare(b.name))
     return arr
 }
+
+// What a row says of the battery: "80%", "Low", "" for a device that tells nothing
+function batteryText(d) { return /^\d+$/.test(d.battery) ? d.battery + "%" : d.battery }
 
 // Nameless devices (only an address: mostly nearby phones, Macs and AirTags with a changing random address) are hidden
 // unless paired; "Show hidden devices" lists them too

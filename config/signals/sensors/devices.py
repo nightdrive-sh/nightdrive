@@ -5,6 +5,7 @@
 
 What it follows, each by its own signals, never by polling but the disks (devices.json has each signal's data):
   UPower      battery.low, battery.full, battery.level, power.ac (state)            dev_power.py
+              device.battery_low: a mouse's, a keyboard's, headphones'                 dev_battery.py
   BlueZ       bluetooth.connected / disconnected                                    dev_links.py
   udev        usb.added / removed                                                   dev_links.py
   UDisks2     storage.mounted / unmounted                                           dev_links.py
@@ -25,7 +26,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import wire  # noqa: E402
 import sender  # noqa: E402
-import dev_audio, dev_disk, dev_links, dev_modes, dev_power, dev_sun, dev_volume  # noqa: E402
+import dev_audio, dev_battery_watch, dev_disk, dev_links, dev_modes, dev_power, dev_sun, dev_volume  # noqa: E402
 
 UPOWER, UPOWER_PATH = "org.freedesktop.UPower", "/org/freedesktop/UPower"
 BLUEZ, UDISKS = "org.bluez", "org.freedesktop.UDisks2"
@@ -120,6 +121,7 @@ def run(directory):
     subscribe(UPOWER, PROPS, "PropertiesChanged", None, on_upower)
     if battery:
         battery_props(first=True)
+    dev_battery_watch.Watch(send, call, get_all, subscribe)
 
     # --- BlueZ ---
     bt = dev_links.Bluetooth(send)

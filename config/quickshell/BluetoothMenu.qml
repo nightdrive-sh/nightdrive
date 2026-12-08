@@ -167,7 +167,7 @@ Column {
                     hoverCheckIcon: working ? "unplug" : ""   // a click disconnects
                     busy: m.busy === modelData.mac
                     detail: broken ? "pair again"
-                          : modelData.battery !== "" ? modelData.battery + "%"
+                          : modelData.battery !== "" ? Bt.batteryText(modelData)
                           : (!modelData.paired ? "not paired" : "")
                     onClicked: m.activate(modelData)
                 }

@@ -82,7 +82,7 @@ Item {
         for (const d of list) {
             const broken = Bt.needsRepair(d)   // connected but without its key: not shown as working
             r.push({ kind: "btdev", name: d.name, glyph: Bt.iconFor(d), dev: d, connected: d.connected, paired: d.paired,
-                     summary: btBusy === d.mac ? "…" : broken ? "pair again" : d.battery !== "" ? d.battery + "%"
+                     summary: btBusy === d.mac ? "…" : broken ? "pair again" : d.battery !== "" ? Bt.batteryText(d)
                             : !d.paired ? "not paired" : undefined,
                      trailGlyph: d.connected && !broken && btBusy !== d.mac ? "check" : undefined })
         }

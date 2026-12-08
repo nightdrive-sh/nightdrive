@@ -157,7 +157,7 @@ Nightdrive's own notifications about things that happen are rules too, the defau
 after yours, as `default:TOPIC`. `rules mute default:mail.inbox` turns one off (`unmute` back on), and a rule of your
 own with `--instead` replaces it, say with a louder one for one sender only. The desktop's are among them: Bluetooth
 (`bluetooth.connected`, `.disconnected`), the internet (`network.down`, `network.portal`), the battery (`battery.low`),
-a service that keeps failing (`unit.failed`), a sleep that failed (`sleep.failed`) or
+a wireless device's battery (`device.battery_low`), a service that keeps failing (`unit.failed`), a sleep that failed (`sleep.failed`) or
 that a program holds off (`sleep.held`), a Nightdrive update
 (`update.available`) and, with crash reports on, a crash (`app.crashed`). What only answers something you just did (Copied, a setting that couldn't change) and a question
 waiting for your answer (Claude's permission requests, Bluetooth pairing) stay plain notifications.
@@ -192,7 +192,9 @@ notifications came while it was on'`.
 Devices and the network pass as they change, never by polling: `display.added` and `.removed` (`name` the
 connector, `description` the model), `bluetooth.connected` and `.disconnected`, `usb.added` and `.removed`,
 `storage.mounted` and `.unmounted` (a disk or card, not the computer's own), `battery.low` (`level` low at 10 %,
-critical at 5 %), `battery.full` (or at the charge limit), and the states `power.ac` (`on`), `audio.output`
+critical at 5 %), `device.battery_low` (a mouse's, keyboard's, headphones': `name`, `kind`, `level` low at 20 %,
+critical at 10 %, `percent` null when the device tells only steps), `battery.full` (or at the charge limit), and the
+states `power.ac` (`on`), `audio.output`
 (`device`, `kind` speakers, headphones, bluetooth or airplay) and `time.zone`. The network: `network.up` and
 `.down` (the internet works or doesn't; a drop counts after 10 s, never at sleep or just after waking),
 `network.portal` (a sign-in page wants you), `vpn.up` and `.down`, `tailscale.up` and `.down`, and the state

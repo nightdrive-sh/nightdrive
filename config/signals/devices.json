@@ -212,6 +212,36 @@
       }
     },
     {
+      "name": "device.battery_low",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A wireless device's battery ran low (a mouse, keyboard, headphones, controller, pen…): at 20 % (low) and again at 10 % (critical), or at the device's own steps when it has no percentages. Once each until it has charged. The computer's own battery is battery.low.",
+      "data": {
+        "name": "the device's name",
+        "kind": "mouse, keyboard, headphones, headset, controller, pen, touchpad, speaker, phone, tablet… or device",
+        "percent": "charge left, null for a device that tells only steps",
+        "level": "low or critical",
+        "id": "its address or serial",
+        "title": "the notification's title: Mouse battery low",
+        "text": "its text: the name and what is left",
+        "icon": "its Lucide icon"
+      },
+      "key": "id",
+      "examples": [
+        "when the mouse's battery runs low",
+        "when my headphones are almost empty"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_battery.py, #4649): UPower",
+      "notify": {
+        "title": "{title}",
+        "body": "{text}",
+        "icon": "lucide:{icon}",
+        "urgency": "normal",
+        "app": "Battery",
+        "tag": "device-battery-{id}"
+      }
+    },
+    {
       "name": "battery.full",
       "kind": "event",
       "area": "signals",
