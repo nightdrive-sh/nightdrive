@@ -516,11 +516,13 @@ the root). Name the repo after the id, optionally with a `nightdrive-plugin-` pr
 id `disk`.
 
 ```sh
-nightdrive plugins add https://github.com/you/nightdrive-plugin-disk   # clones it into ~/.local/share/nightdrive/plugins/disk
+nightdrive plugins add https://github.com/you/nightdrive-plugin-disk   # asks, then clones it into ~/.local/share/nightdrive/plugins/disk
 nightdrive plugins install disk                                         # then installs it, as any plugin
 nightdrive plugins remove disk                                          # turns it off and deletes the folder
 ```
 
+- `add` asks first (`--yes` off a terminal) and runs nothing of it: no installed test, no links, until you install
+  it, so read it in its folder before. A command in its `bin/` that is already on your PATH (`sudo`, `git`) isn't linked.
 - `add` refuses an id that Nightdrive's own plugins (or `plugins.txt`) already have: give it another,
   `nightdrive plugins add URL OTHER-ID`.
 - The Launcher marks it as external. `nightdrive update` pulls it with Nightdrive, and `update check` counts its

@@ -45,6 +45,10 @@ update() {
     ND_UPDATE_AGAIN=1 ND_UPDATE_DECK=$deck ND_UPDATE_WAS=$was exec "$repo/bin/nightdrive" update
   fi
 
+  # The installed plugins' packages (New packages, below), gathered before the first sudo: it runs each plugin's installed
+  # test, an external one's code among them, which mustn't find root cached (plugins also drops it first, #4726)
+  local plugin_pk; plugin_pk=$(plugin_packages)
+
   # Relinked even when nothing new came in: after a `git pull` by hand the new links (this command among them) would
   # otherwise never appear. Nightdrive's link.sh first, then the overlay's, as on install.
   while read -r r; do
@@ -84,8 +88,8 @@ update() {
   # install.sh marks the list's packages as wanted, so removing KDE doesn't take them along. One added to it since may
   # be here as KDE's dependency (pipewire-utils, 25.10.2026): marked too. -C: the installed ones only, no metadata download
   # The installed plugins' packages likewise (plugin.conf's packages=, marked by plugins install since 25.10.2026)
-  deps=$(dnf -q -C repoquery --installed --qf '%{name} %{reason}\n' $want $(plugin_packages) 2>/dev/null | awk '/Dependency$/ { print $1 }' | sort -u)
-  [[ -z $deps ]] || as_root "New packages" sudo dnf mark user -y $deps >/dev/null
+  deps=$(dnf -q -C repoquery --installed --qf '%{name} %{reason}\n' -- $want $plugin_pk 2>/dev/null | awk '/Dependency$/ { print $1 }' | sort -u)
+  [[ -z $deps ]] || as_root "New packages" sudo dnf mark user -y -- $deps >/dev/null
   # nwg-panel came with Hyprland (Fedora's package supplements it) until config/system/dnf-excludes.conf, put in place
   # under System files below. One installed on purpose stays.
   if [[ $(dnf -q -C repoquery --installed --setopt=disable_excludes='*' --qf '%{reason}' nwg-panel 2>/dev/null) == *Dependency ]]; then
@@ -258,17 +262,20 @@ update() {
 # record of an app removed earlier: what the app leaves behind tells (Mail's settings after `nightmail disable`, Deck's
 # source, Contacts' accounts after `contacts disable`, Ferry's box), and it is marked without installing. Without sudo (can_sudo, update) it waits, unmarked, for a run in a terminal. A
 # failed install is marked too, so a build that fails doesn't run again on every update: missed has the command.
-# Only the repo's plugins: an external one can't install itself by naming the group. An app with bundled=no in its
-# plugin.conf (Garage) isn't offered at all: it waits in Install › Recommended for the user to pick it.
+# Only the repo's plugins: an external one can't install itself by naming the group. Known by its folder, not by a field
+# (a description with a tab once shifted them, #4726), and found in plugin_rows: plugins would run every plugin's
+# installed test, external ones' too, with sudo cached by the steps before. An app with bundled=no in its plugin.conf
+# (Garage) isn't offered at all: it waits in Install › Recommended for the user to pick it.
 offer_apps() {
-  local a id name inst dir trace apps did=0
+  local a id name test dir trace apps inst did=0
   mkdir -p "${offered%/*}"; touch "$offered"
-  mapfile -t apps < <(plugins | awk -F'\t' '$8 == "app" && $11 == "repo" { print $1 "\t" $2 "\t" $7 "\t" $9 }')
+  mapfile -t apps < <(plugin_rows | awk -F'\x1f' -v r="$repo/plugins/" '$8 == "app" && $9 == r $1 { print $1 "\x1f" $2 "\x1f" $7 "\x1f" $9 }')
   echo "==> Nightdrive apps"
   for a in "${apps[@]}"; do
-    IFS=$'\t' read -r id name inst dir <<<"$a"
+    IFS=$'\x1f' read -r id name test dir <<<"$a"
     grep -qxF "$id" "$offered" && continue
     [[ $(conf_value "$dir/plugin.conf" bundled) == no ]] && continue
+    inst=0; (cd "$dir" && bash -c "$test" >/dev/null 2>&1) && inst=1
     case $id in
       mail) trace=$HOME/.config/nightmail ;;
       deck) trace=${DECK_SRC:-$HOME/.local/src/deck} ;;

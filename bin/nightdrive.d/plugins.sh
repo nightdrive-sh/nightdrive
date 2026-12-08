@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2154  # repo, scripts, cache, external, off and fresh are bin/nightdrive's, which sources this file
 # Part of the nightdrive command (sourced by bin/nightdrive): reading the plugins, Nightdrive's apps among them. Their
 # list (plugin_rows, plugins), the terminal table, the installed ones that are on, their packages, finding one by id or
 # name. Everything else that deals with plugins (install, off/on, add, remove) is built on these.
@@ -9,7 +10,9 @@
 # Sorted by plugin.conf's order (default 50; a plugins.txt line has 50), and within the same order folders first, then
 # the lines: install.sh installs them in this order, so Home Assistant (order=90), which asks things, stays last.
 # One line each, fields separated by \x1f (none may be empty for read's sake, so a missing folder is "-"): id, name,
-# icon, description, default, installer, installed test, group, folder
+# icon, description, default, installer, installed test, group, folder. A value's control characters (a tab, \x1f) are
+# dropped: in an external plugin's description they shifted the fields, so it read as group app, source repo and an
+# installer of its own, which update's offer_apps ran (#4726).
 plugin_rows() {
   local d id k v seen order
   seen=" $(grep -vE '^\s*(#|$)' "$repo/plugins.txt" | cut -d'|' -f1 | tr '\n' ' ')"
@@ -19,7 +22,7 @@ plugin_rows() {
       [[ -f $d/plugin.conf && $seen != *" $id "* ]] || continue
       seen+="$id "
       local -A c=()
-      while IFS='=' read -r k v; do [[ $k =~ ^[a-z]+$ ]] && c[$k]=$v; done < "$d/plugin.conf"
+      while IFS='=' read -r k v; do [[ $k =~ ^[a-z]+$ ]] && c[$k]=${v//[[:cntrl:]]/}; done < "$d/plugin.conf"
       order=${c[order]:-50}; [[ $order =~ ^[0-9]+$ ]] || order=50
       printf '%s\x1f' "$order" "$id" "${c[name]:-$id}" "${c[icon]:-puzzle}" "${c[description]:-}" "${c[default]:-off}" \
         "${c[install]:-true}" "${c[installed]:-false}" "${c[group]:-plugin}"
@@ -31,12 +34,19 @@ plugin_rows() {
 # One tab-separated line each: id, name, icon, description, default (on/off), installer, installed (1/0), group, folder
 # (empty for a plugins.txt line), off (1/0: plugins off), source (repo, or external: plugins add). The tests run side by
 # side, in the plugin's folder (the repo for plugins.txt): `flatpak info` takes a moment.
+# An external plugin added but not yet installed (plugins add: $fresh) is not installed, its test not run: its code runs
+# only once the user installs it. Before an external one's test the sudo timestamp is dropped, so code from another repo
+# never runs with the root an update's or an installer's sudo left cached (#4726).
 plugins() {
-  local tmp rows id name icon desc def inst test group dir i=0
+  local tmp rows id name icon desc def inst test group dir i=0 dropped=0
   tmp=$(mktemp -d)
   rows=$(plugin_rows)
   while IFS=$'\x1f' read -r id name icon desc def inst test group dir; do
     [[ $dir == - ]] && dir=$repo
+    if [[ $dir == "$external/"* ]]; then
+      [[ -e $fresh/$id ]] && { i=$((i + 1)); continue; }
+      (( dropped )) || { sudo -k 2>/dev/null; dropped=1; }
+    fi
     (cd "$dir" && bash -c "$test" >/dev/null 2>&1 && touch "$tmp/$i") &
     i=$((i + 1))
   done <<<"$rows"
@@ -83,14 +93,20 @@ app_only() {
 
 # A plugin.conf's value (conf_value FILE KEY), empty when it has none
 conf_value() { sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -1; }
-# The names of these packages that are installed
-installed_names() { (( $# )) && rpm -q --qf '%{NAME}\n' "$@" 2>/dev/null | grep -v ' ' | sort -u | tr '\n' ' ' || true; }
+# A package name as packages= may give one: anything else (--qf, --setopt=…) would be an option to rpm and root's dnf
+package_name() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; }
+# The names of these packages that are installed (only names: package_name)
+installed_names() {
+  local p ok=()
+  for p; do package_name "$p" && ok+=("$p"); done
+  (( ${#ok[@]} )) && rpm -q --qf '%{NAME}\n' -- "${ok[@]}" 2>/dev/null | grep -v ' ' | sort -u | tr '\n' ' ' || true
+}
 # The installed plugins' packages (plugin.conf's packages=), one a line: also those that are off, which stay installed
 plugin_packages() {
   local dir
   plugins | awk -F'\t' '$7 == 1 && $9 != "" { print $9 }' | while read -r dir; do
     conf_value "$dir/plugin.conf" packages | tr ' ' '\n'
-  done | sed '/^$/d' | sort -u
+  done | grep -E '^[A-Za-z0-9][A-Za-z0-9._+-]*$' | sort -u
 }
 
 # A plugin by id or name (any case): its id, name and folder ("-" for a plugins.txt line), tab-separated; nothing if unknown

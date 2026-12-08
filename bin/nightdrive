@@ -22,6 +22,8 @@ fi
 cache="$HOME/.cache/nightdrive"
 external="$HOME/.local/share/nightdrive/plugins"     # plugins from elsewhere (plugins add), one folder each
 off="$HOME/.local/state/nightdrive/plugins-off"      # an empty file per plugin that is off (plugins off)
+# shellcheck disable=SC2034  # read by the parts sourced below (plugins.sh, plugin-install.sh)
+fresh="$HOME/.local/state/nightdrive/plugins-new"    # an empty file per external plugin added but not yet installed
 offered="$HOME/.local/state/nightdrive/apps-offered"  # Nightdrive's apps this install has had once, one id a line (offer_apps)
 
 # The parts, all of them on every run: they call each other (update lists the plugins, offer_apps installs one), and
@@ -105,7 +107,7 @@ usage() {
   row "plugins [list]"           "Optional parts, and which are installed, on or off"
   row "plugins install NAME"     "Install one, e.g. nightdrive plugins install home-assistant"
   row "plugins off|on NAME"      "Hide an installed one from the desktop and stop its services, or bring it back"
-  row "plugins add GIT-URL [ID]" "Add one from elsewhere (an external plugin; install it afterwards)"
+  row "plugins add GIT-URL [ID]" "Add one from elsewhere (an external plugin; asks first, --yes; install it afterwards)"
   row "plugins remove NAME"      "Turn an external one off and delete its folder"
   row "plugins installed"        "The installed ones' ids (those that are on)"
   row "plugins packages"         "The packages the installed ones need (plugin.conf's packages=)"
@@ -143,7 +145,7 @@ case ${1:-} in
              packages) plugin_packages ;;
              install) plugin_install "${3:-}" ;;
              off|on) plugin_switch "$2" "${3:-}" ;;
-             add) plugin_add "${3:-}" "${4:-}" ;;
+             add) plugin_add "${@:3}" ;;
              remove) plugin_remove "${@:3}" ;;
              bump) exec "$scripts/plugin-version" bump "${@:3}" ;;      # plugins/README.md › Versions
              *) usage >&2; exit 1 ;;

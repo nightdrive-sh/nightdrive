@@ -107,7 +107,7 @@ gets](claude.md#what-claude-never-gets)).
 | `nightdrive apps` | Nightdrive's own apps and whether each is installed; `apps install garage` installs one |
 | `nightdrive plugins` | The optional parts; `plugins install home-assistant` runs one's installer |
 | `nightdrive plugins off ferry` | Hides an installed part and stops its services, for one that misbehaves; `on` brings it back (`apps off` too) |
-| `nightdrive plugins add GIT-URL` | Adds a plugin from someone else's repo, marked external; `nightdrive update` keeps it up to date, `plugins remove ID` deletes it |
+| `nightdrive plugins add GIT-URL` | Adds a plugin from someone else's repo, marked external, after asking (`--yes`); none of its code runs until `plugins install`; `nightdrive update` keeps it up to date, `plugins remove ID` deletes it |
 | `nightdrive software search gimp` | Fedora's packages and Flathub's apps; `info dnf ID` (or `flatpak`, `plugin`), `installed` and `plugins` tell more |
 | `nightdrive software install dnf ID` | Installs one (or `flatpak ID`), `remove` removes it, `preview install …` shows first what would change. dnf asks for the password in the system's own dialog |
 | `nightdrive games` | Your games, Steam's too (`--all` adds those you own but haven't installed); `games launch ID` starts one, or switches to it when it runs |

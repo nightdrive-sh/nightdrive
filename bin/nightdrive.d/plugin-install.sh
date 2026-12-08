@@ -1,19 +1,23 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2154  # repo, scripts, cache, external, off and fresh are bin/nightdrive's, which sources this file
 # Part of the nightdrive command (sourced by bin/nightdrive): what adds or takes away a plugin. `plugins install`
-# (and `apps install`, offer_apps), `plugins add` for an external one with the links it needs, `plugins remove`.
+# (and `apps install`, offer_apps), `plugins add` for an external one (linked when installed), `plugins remove`.
 
 # Runs a plugin's installer (by id or name) in its folder (the repo for plugins.txt), then refreshes the list. One that
 # is off is turned on first: installing it again means it's wanted (and its unit could not start while off).
+# Found in plugin_rows, not plugins: that would run every plugin's installed test, a just added external one's too.
 plugin_install() {
   local id name inst dir rc pk
-  IFS=$'\t' read -r id name inst dir < <(plugins | awk -F'\t' -v n="$1" 'tolower($1) == tolower(n) || tolower($2) == tolower(n) { print $1 "\t" $2 "\t" $6 "\t" ($9 == "" ? "-" : $9); exit }')
+  IFS=$'\t' read -r id name inst dir < <(plugin_rows | awk -F'\x1f' -v n="$1" 'tolower($1) == tolower(n) || tolower($2) == tolower(n) { print $1 "\t" $2 "\t" $6 "\t" $9; exit }')
   [[ -n ${id:-} ]] || { echo "Unknown plugin: ${1:-} (see: nightdrive plugins)" >&2; exit 1; }
   [[ $dir == - ]] && dir=$repo
   [[ -e $off/$id ]] && plugin_switch on "$id" >/dev/null
+  rm -f "$fresh/$id"     # installing it is the user's word that its code may run (plugins add left it unrun)
   [[ ${NIGHTDRIVE_INSTALL:-} == install.sh ]] || echo "==> $name"   # install.sh has a heading of its own for each
   # Its commands first, as link.sh links them: an installer that puts the app among the desktop's apps (Recorder's) would
-  # otherwise leave an entry whose Exec isn't there yet after a pull without link.sh (9.11.2026)
-  [[ -f $repo/plugins/$id/plugin.conf ]] && plugin_link "$repo/plugins/$id"
+  # otherwise leave an entry whose Exec isn't there yet after a pull without link.sh (9.11.2026). An external one's too:
+  # plugins add links nothing
+  [[ -f $dir/plugin.conf ]] && plugin_link "$dir"
   case $inst in
     "flatpak "*)
       flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -29,7 +33,7 @@ plugin_install() {
   # KDE (nightdrive minimal) would take it along
   if (( rc == 0 )) && [[ $dir != "$repo" ]]; then
     pk=$(installed_names $(conf_value "$dir/plugin.conf" packages))
-    [[ -z $pk ]] || sudo dnf mark user -y $pk >/dev/null || true
+    [[ -z $pk ]] || sudo dnf mark user -y -- $pk >/dev/null || true
   fi
   plugins_installed >/dev/null
   qs ipc call bar refresh >/dev/null 2>&1 || true
@@ -39,14 +43,26 @@ plugin_install() {
 }
 
 # Links a plugin folder's commands (bin/) and user units (systemd/) as link.sh does. A name that something else already
-# has is left alone, with a note.
+# has is left alone, with a note. For an external plugin that means anywhere: ~/.local/bin comes first in PATH, so its
+# bin/sudo or bin/git would run instead of the real one, and a unit in ~/.config/systemd/user would replace the system's
+# user unit of that name (pipewire.service) (#4726).
 plugin_link() {
-  local f dst
+  local f dst n ext=0
+  [[ $1 == "$external/"* ]] && ext=1
   for f in "$1"/bin/* "$1"/systemd/*; do
     [[ -f $f ]] || continue
-    if [[ ${f%/*} == "$1/bin" ]]; then dst=$HOME/.local/bin/${f##*/}; else dst=$HOME/.config/systemd/user/${f##*/}; fi
+    n=${f##*/}
+    if [[ ${f%/*} == "$1/bin" ]]; then dst=$HOME/.local/bin/$n; else dst=$HOME/.config/systemd/user/$n; fi
     if [[ -e $dst || -L $dst ]] && [[ $(readlink -f "$dst") != "$(readlink -f "$f")" ]]; then
       echo "    $dst is already there: not linked" >&2; continue
+    fi
+    if (( ext )) && [[ ! -L $dst ]]; then
+      if [[ $dst == "$HOME/.local/bin/"* ]] && { [[ $n != [A-Za-z0-9]* ]] || type -P -- "$n" >/dev/null; }; then
+        echo "    $n is already a command: not linked" >&2; continue
+      fi
+      if [[ $dst != "$HOME/.local/bin/"* && ( -e /etc/systemd/user/$n || -e /usr/lib/systemd/user/$n ) ]]; then
+        echo "    $n is already a unit: not linked" >&2; continue
+      fi
     fi
     mkdir -p "${dst%/*}" && ln -sfn "$f" "$dst"
   done
@@ -56,10 +72,15 @@ plugin_link() {
 # plugins add GIT-URL [ID]: clones an external plugin, a repo whose top is a plugin folder (plugin.conf at its root), into
 # $external/<id>. The id is the repo's name without .git and a nightdrive-plugin- prefix, unless given. One that the
 # repo's plugins or plugins.txt (or another external one) already have is refused: an external plugin can't replace them.
-# Not installed here: its installer may ask things, so it runs from the launcher or `plugins install`.
+# Not installed here: its installer may ask things, so it runs from the launcher or `plugins install`. Nor does any of its
+# code run (#4726): asked first (--yes on its own), then cloned, and marked in $fresh until installed, so its installed=
+# test isn't run and nothing of its bin/ or systemd/ is linked before then.
 plugin_add() {
-  local url=${1:-} id=${2:-} tmp taken name
-  [[ -n $url ]] || { echo "Usage: nightdrive plugins add GIT-URL [ID]" >&2; return 1; }
+  local yes=0 url id tmp taken name a
+  [[ ${1:-} == --yes ]] && { yes=1; shift; }
+  url=${1:-} id=${2:-}
+  [[ ${3:-} == --yes ]] && yes=1
+  [[ -n $url ]] || { echo "Usage: nightdrive plugins add [--yes] GIT-URL [ID]" >&2; return 1; }
   if [[ -z $id ]]; then id=${url%/}; id=${id##*/}; id=${id##*:}; id=${id%.git}; id=${id#nightdrive-plugin-}; id=${id,,}; fi
   [[ $id =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo "Not a usable id: $id (letters, digits, - and _; give one: nightdrive plugins add URL ID)" >&2; return 1; }
   IFS=$'\t' read -r taken name _ < <(plugin_rows | awk -F'\x1f' -v n="$id" '$1 == n { print $1 "\t" $2 "\t" $9; exit }')
@@ -67,19 +88,25 @@ plugin_add() {
     echo "The id $id is taken (by $name): give this one another id, nightdrive plugins add URL OTHER-ID" >&2; return 1
   fi
   [[ -e $external/$id ]] && { echo "$external/$id is already there (but has no plugin.conf): move it away first" >&2; return 1; }
-  mkdir -p "$external"
+  echo "A plugin's code runs as you, like Nightdrive's own: its installer, its commands and its services."
+  echo "Add only plugins whose source you trust: $url"
+  if (( !yes )); then
+    [[ -t 0 ]] || { echo "Not on a terminal to ask: nightdrive plugins add --yes URL once you trust it" >&2; return 1; }
+    read -rp "Add it? [y/N] " a
+    [[ $a == [yY]* ]] || { echo "Nothing added."; return 1; }
+  fi
+  mkdir -p "$external" "$fresh"
   tmp=$(mktemp -d "$external/.add-XXXXXX")      # a dot folder: not read as a plugin while it's cloning
-  if ! git clone -q "$url" "$tmp/$id"; then rm -rf "$tmp"; echo "Couldn't clone $url" >&2; return 1; fi
+  # --: a URL starting with - would be an option to git
+  if ! git clone -q -- "$url" "$tmp/$id"; then rm -rf "$tmp"; echo "Couldn't clone $url" >&2; return 1; fi
   if [[ ! -f $tmp/$id/plugin.conf ]]; then
     rm -rf "$tmp"; echo "$url has no plugin.conf at its top: not a Nightdrive plugin" >&2; return 1
   fi
+  : > "$fresh/$id"      # before it is in place: never read as a plugin whose test may run
   mv "$tmp/$id" "$external/$id" && rmdir "$tmp"
-  plugin_link "$external/$id"
-  plugins_installed >/dev/null
   qs ipc call bar refresh >/dev/null 2>&1 || true
-  name=$(sed -n 's/^name=//p' "$external/$id/plugin.conf" | head -1)
-  echo "Added ${name:-$id} ($id) in $external/$id."
-  echo "Its code runs as you, like Nightdrive's own: add only plugins whose source you trust."
+  name=$(sed -n 's/^name=//p' "$external/$id/plugin.conf" | head -1); name=${name//[[:cntrl:]]/}
+  echo "Added ${name:-$id} ($id) in $external/$id. Nothing of it has run yet: read it there first."
   echo "Install it: nightdrive plugins install $id (or Launcher › Install). nightdrive update keeps it up to date."
 }
 
@@ -111,7 +138,7 @@ plugin_remove() {
   for l in "$HOME"/.local/bin/* "$HOME"/.config/systemd/user/* "$HOME"/.config/systemd/user/*.wants/*; do
     [[ -L $l && $(readlink "$l") == "$dir/"* ]] && rm -f "$l"
   done
-  rm -rf "${dir:?}" && rm -f "$off/$id"
+  rm -rf "${dir:?}" && rm -f "$off/$id" "$fresh/$id"
   systemctl --user daemon-reload 2>/dev/null
   plugins_installed >/dev/null
   qs ipc call bar refresh >/dev/null 2>&1 || true
