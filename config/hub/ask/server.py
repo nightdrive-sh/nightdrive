@@ -126,7 +126,10 @@ class HubAsk(ask.Ask):
 
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "nightdrive-hub-ask"
-    protocol_version = "HTTP/1.1"
+    # One request a connection, as Companion's. Kept open, a body that an answer (403, 404, 413, any GET) left unread
+    # would be read as the next request, whose Tailscale-User-Login its sender wrote: tailscale serve cleans only the
+    # outer request's headers, so anyone on the tailnet or a web page could ask as the owner (#4673)
+    protocol_version = "HTTP/1.0"
 
     def log_message(self, fmt, *args):       # no request lines in the journal: they would only say "someone asked"
         pass
@@ -140,6 +143,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(data)
 
@@ -149,6 +153,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(403, {"error": "Only the Hub's owner may ask"})
             return False
         return True
+
+    def length(self):
+        """The body's length, or None when it isn't said in one plain way (the Hub's _framing)."""
+        said = self.headers.get_all("Content-Length") or ["0"]
+        if self.headers.get("Transfer-Encoding") is not None or len(said) > 1:
+            return None
+        return int(said[0]) if re.fullmatch(r"[0-9]{1,18}", said[0]) else None
 
     def route(self):
         u = urlsplit(self.path)
@@ -178,13 +189,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.headers.get("X-Companion") != "1":
             return self.send(403, {"error": "X-Companion: 1 is needed"})
         parts, _ = self.route()
-        try:
-            n = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            n = -1
         if parts is None:
             return self.send(404, {"error": "No such request"})
-        if not 0 <= n <= BODY_MAX:
+        n = self.length()
+        if n is None:
+            return self.send(400, {"error": "One Content-Length is needed, and no Transfer-Encoding"})
+        if n > BODY_MAX:
             return self.send(413, {"error": "Too long"})
         try:
             body = json.loads(self.rfile.read(n) or b"{}")

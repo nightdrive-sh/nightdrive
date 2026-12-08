@@ -105,6 +105,51 @@ class HubAskTest(unittest.TestCase):
         code, st = self.call("GET", "/api/ask/state")
         self.assertEqual((code, st["ask"], st["hub"], st["limit"]), (200, {}, True, {"used": 0, "max": 3}))
 
+    def raw(self, head, body):
+        """Everything the server answers to these bytes on one connection, up to its closing it."""
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(5)                      # a connection left open fails here
+            s.connect(self.sock)
+            s.sendall("\r\n".join(head).encode() + b"\r\n\r\n" + body)
+            out = b""
+            try:
+                while chunk := s.recv(65536):
+                    out += chunk
+            except ConnectionResetError:         # closed with a part of the body unread
+                pass
+        return out
+
+    def test_a_request_hidden_in_a_body(self):
+        """A body left unread isn't the next request: its headers would be the sender's own (#4673)."""
+        started = []
+        self.runner.start = lambda *a: started.append(a) or True
+        mine, companion = "Tailscale-User-Login: " + OWNER, "X-Companion: 1"
+        ask = json.dumps({"text": "smuggled"}).encode()
+        inner = "\r\n".join(["POST /api/ask HTTP/1.1", "Host: hub", mine, companion,
+                             "Content-Length: %d" % len(ask)]).encode() + b"\r\n\r\n" + ask
+        size = "Content-Length: %d" % len(inner)
+        for name, code, line, headers in (
+                ("another login", 403, "POST /api/ask", ["Tailscale-User-Login: friend@example.com", companion, size]),
+                ("a web page, no X-Companion", 403, "POST /api/ask", [mine, "Content-Type: text/plain", size]),
+                ("another path", 404, "POST /api/other", [mine, companion, size]),
+                ("too long", 413, "POST /api/ask", [mine, companion, "Content-Length: %d" % (server.BODY_MAX + 1)]),
+                ("a GET with a body", 200, "GET /api/ask/state", [mine, size]),
+                ("another method", 501, "PUT /api/ask", [mine, companion, size]),
+                ("chunked", 400, "POST /api/ask", [mine, companion, "Transfer-Encoding: chunked"]),
+                ("chunked and a length", 400, "POST /api/ask", [mine, companion, "Transfer-Encoding: chunked", size]),
+                ("two lengths", 400, "POST /api/ask", [mine, companion, "Content-Length: 0", size]),
+                ("a length with a sign", 400, "POST /api/ask", [mine, companion, "Content-Length: +0"]),
+                ("a negative length", 400, "POST /api/ask", [mine, companion, "Content-Length: -1"])):
+            for keep in ([], ["Connection: keep-alive"]):
+                with self.subTest(name, keep=bool(keep)):
+                    out = self.raw([line + " HTTP/1.1", "Host: hub"] + headers + keep, inner)
+                    self.assertEqual(re.findall(rb"HTTP/1\.[01] (\d+)", out), [str(code).encode()])
+                    self.assertIn(b"\r\nConnection: close\r\n", out)
+                    self.assertEqual(started, [])
+        # The same request on its own does start: the ones above were stopped by the server, not by their form
+        self.assertIn(b" 200 ", self.raw([inner.split(b"\r\n\r\n")[0].decode()], ask))
+        self.assertEqual(len(started), 1)
+
     def test_only_tailscaled_on_the_socket(self):
         self.srv.peer = os.getuid() + 1          # anyone but the process allowed: the connection is dropped unread
         with self.assertRaises((http.client.HTTPException, OSError)):
