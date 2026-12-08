@@ -152,7 +152,7 @@ def edit(calendar_id, uid, data):
         series.prune(ics, main, events)
     series.bump(event)
     old = path.read_bytes()
-    ics.add_missing_timezones()
+    write.fit_timezones(ics)
     content = ics.to_ical()
     moved = target["id"] != cal["id"]
     dest = Path(target["path"]) / path.name if moved else path

@@ -101,8 +101,9 @@ def events(first, after, calendar=None, search="", reminders=True):
     out, seen = [], set()
     for row in khal(found, first, after - dt.timedelta(days=1)):
         e = event(row, names)
-        if (e["uid"], e["start"]) not in seen:
-            seen.add((e["uid"], e["start"]))
+        # The calendar too: an invitation in iCloud and Google both is in each, with reminders of its own (#4739)
+        if (e["calendar"], e["uid"], e["start"]) not in seen:
+            seen.add((e["calendar"], e["uid"], e["start"]))
             out.append(e)
     if calendar:
         out = [e for e in out if e["calendar"] == calendar]

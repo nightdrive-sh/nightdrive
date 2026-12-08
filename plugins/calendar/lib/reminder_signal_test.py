@@ -4,6 +4,7 @@ calendar.reminder, its default rule shows the notification: Calendar shows only 
 user muted default:calendar.reminder. With no bus, Calendar shows them itself, as before. The data carries what the
 notification and its buttons need: the text, the meeting's link (a web address only) and whether it has Snooze."""
 import datetime as dt
+import json
 import sys
 import tempfile
 import unittest
@@ -13,6 +14,7 @@ from unittest import mock
 # CI runs the tests with python3 -I, which leaves the script's own folder off the path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import events  # noqa: E402
 import notice  # noqa: E402
 import remind  # noqa: E402
 
@@ -72,6 +74,35 @@ class Check(unittest.TestCase):
             self.assertEqual(list(remind.read(remind.SNOOZED, {})), ["cal|e2|reminder"])
             with self.assertRaises(SystemExit):
                 notice.snooze_key("gone")
+
+    def test_a_snooze_during_a_check_stays(self):
+        # check() plans between reading snoozed.json and storing it (khal: seconds, up to minutes): a Snooze pressed
+        # meanwhile was written over, and its reminder, seen already, never came back (#4739)
+        state = Path(tempfile.mkdtemp(prefix="reminder-snooze-check-"))
+        first = alarm(1)
+        (state / "reminded.json").write_text(json.dumps({first["key"]: first["end"]}))
+
+        def planning(now):
+            notice.snooze(first)
+            return [first]
+        with mock.patch.object(remind, "SEEN", state / "reminded.json"), \
+                mock.patch.object(remind, "SNOOZED", state / "snoozed.json"), \
+                mock.patch.object(remind, "plan", side_effect=planning), \
+                mock.patch.object(remind.settings, "get", return_value={"reminders": False}):
+            remind.check(NOW)
+            self.assertEqual(list(remind.read(remind.SNOOZED, {})), [first["key"]])
+
+
+class Events(unittest.TestCase):
+    def test_one_uid_in_two_calendars_is_in_both(self):
+        # An invitation in iCloud and in Google is an event of each, with reminders of its own (#4739)
+        rows = [{"uid": "u1", "calendar": c, "title": "Meeting", "start": "2026-12-09T10:00", "end": "2026-12-09T11:00",
+                 "all-day": "False"} for c in ("icloud/home", "google/work", "google/work")]
+        cals = [{"id": c, "name": c, "color": "#fff", "path": "/nonexistent"} for c in ("icloud/home", "google/work")]
+        with mock.patch.object(events.calendars, "calendars", return_value=cals), \
+                mock.patch.object(events, "khal", return_value=rows):
+            found = events.events(dt.date(2026, 12, 9), dt.date(2026, 12, 10), reminders=False)
+        self.assertEqual(sorted(e["calendar"] for e in found), ["google/work", "icloud/home"])
 
 
 if __name__ == "__main__":

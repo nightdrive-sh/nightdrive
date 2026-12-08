@@ -88,7 +88,7 @@ def add(ics, calendar_id, info, uid, events):
         stored = new_calendar(ics, events)
         for e in mine:
             stored.add_component(e)
-        stored.add_missing_timezones()
+        write.fit_timezones(stored)
         path = Path(cal["path"]) / f"{uuid.uuid4().hex.upper()}.ics"   # never a name the sender picked
         result = save(path, stored, cal, f"Added to {cal['name']}: {info['title']}")
         return {"done": "added", "uid": uid, **result}
@@ -108,7 +108,7 @@ def add(ics, calendar_id, info, uid, events):
             for a in alarms:   # the user's own reminder stays with the event
                 e.add_component(a)
         old.add_component(e)
-    old.add_missing_timezones()
+    write.fit_timezones(old)
     result = save(path, old, cal, f"Updated in {cal['name']}: {info['title']}")
     return {"done": "updated", "uid": uid, **result}
 

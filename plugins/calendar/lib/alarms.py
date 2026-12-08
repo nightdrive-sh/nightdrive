@@ -114,8 +114,7 @@ class Files:
         cal = self.cals.get(cal_id)
         if cal is None:
             return []
-        direct = Path(cal["path"]) / f"{uid}.ics"
-        path = direct if direct.is_file() else self.lookup(cal, uid)
+        path = write.direct_file(cal["path"], uid) or self.lookup(cal, uid)
         if path is None:
             return []
         if path not in self.parsed:
@@ -129,11 +128,12 @@ class Files:
         """A file not named by its uid (vdirsyncer keeps the server's names): the folder read once for all of them"""
         if cal["id"] not in self.index:
             found = {}
-            for path in Path(cal["path"]).glob("*.ics"):
+            for path in sorted(Path(cal["path"]).glob("*.ics")):
+                if path.name.startswith("."):   # as write.event_file: no event's
+                    continue
                 try:
-                    for line in path.read_text(errors="replace").splitlines():
-                        if line.startswith("UID:"):
-                            found.setdefault(line[4:].strip(), path)
+                    for uid_found in write.file_uids(path):   # unfolded, as write.event_file finds it (#4739)
+                        found.setdefault(uid_found, path)
                 except OSError:
                     continue
             self.index[cal["id"]] = found

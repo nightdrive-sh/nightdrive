@@ -28,7 +28,9 @@ comes from the plan (a snooze's is the notification's own). They are sent with t
 EACH_MAX a check, and a start or an end more than LATE old (a computer that was asleep) passes without one.
 """
 
+import contextlib
 import datetime as dt
+import fcntl
 import json
 import shutil
 import subprocess
@@ -62,6 +64,17 @@ def read(path, default):
         return data if isinstance(data, type(default)) else default
     except (OSError, ValueError):
         return default
+
+
+@contextlib.contextmanager
+def locked(path):
+    """path's read, change and store one at a time: check() makes its plan (khal: seconds, up to minutes on its first
+    index) between reading SNOOZED and storing it, and a Snooze pressed meanwhile was written over and never came
+    back (#4739). Held only around the read and the store, not the plan"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_suffix(".lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def store(path, data):
@@ -154,13 +167,10 @@ def spawn(args):
                      start_new_session=True)
 
 
-def check(now=None):
-    now = now or dt.datetime.now().astimezone()
-    first_run = not SEEN.exists()
-    seen = read(SEEN, {})
-    snoozed = read(SNOOZED, {})
+def come(planned, now, first_run, seen, snoozed):
+    """What is due now (notifications) and what goes to the bus, seen and snoozed brought up to date"""
     due, signals = [], []
-    for a in plan(now):
+    for a in planned:
         at, end = dt.datetime.fromisoformat(a["at"]), dt.datetime.fromisoformat(a["end"])
         if a.get("kind") in ("start", "end"):
             # Only for the bus: an end is due at the event's end, so the check below would never pass it
@@ -182,10 +192,21 @@ def check(now=None):
             del snoozed[key]
             if dt.datetime.fromisoformat(s["alarm"]["end"]) > now:
                 due.append(s["alarm"])
-    # Only the events not long over are remembered, so the file stays small
-    keep = (now - dt.timedelta(days=1)).isoformat()
-    store(SEEN, {k: v for k, v in seen.items() if v >= keep})
-    store(SNOOZED, snoozed)
+    return due, signals
+
+
+def check(now=None):
+    now = now or dt.datetime.now().astimezone()
+    first_run = not SEEN.exists()
+    planned = plan(now)   # before the lock: it may take a while
+    with locked(SNOOZED):
+        seen = read(SEEN, {})
+        snoozed = read(SNOOZED, {})
+        due, signals = come(planned, now, first_run, seen, snoozed)
+        # Only the events not long over are remembered, so the file stays small
+        keep = (now - dt.timedelta(days=1)).isoformat()
+        store(SEEN, {k: v for k, v in seen.items() if v >= keep})
+        store(SNOOZED, snoozed)
     for a in signals[:signal_emit.EACH_MAX]:
         signal_emit.moment(a, now)
     if not settings.get()["reminders"] or not due:

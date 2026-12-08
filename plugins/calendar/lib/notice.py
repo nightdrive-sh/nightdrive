@@ -111,9 +111,10 @@ def snooze_key(key):
 
 def snooze(a):
     until = dt.datetime.now().astimezone() + dt.timedelta(minutes=SNOOZE)
-    snoozed = remind.read(remind.SNOOZED, {})
-    snoozed[a["key"]] = {"until": until.isoformat(), "alarm": a}
-    remind.store(remind.SNOOZED, snoozed)
+    with remind.locked(remind.SNOOZED):   # not between a check's read and its store (#4739)
+        snoozed = remind.read(remind.SNOOZED, {})
+        snoozed[a["key"]] = {"until": until.isoformat(), "alarm": a}
+        remind.store(remind.SNOOZED, snoozed)
 
 
 def body_of(a, now):

@@ -5,13 +5,16 @@
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zoneinfo
 from pathlib import Path
 
 import icalendar
 
 sys.path.insert(0, str(Path(__file__).parent))
+import alarms  # noqa: E402
 import calendars  # noqa: E402
+import change  # noqa: E402
 import invite  # noqa: E402
 import invite_write  # noqa: E402
 import write  # noqa: E402
@@ -59,8 +62,11 @@ END:VCALENDAR
 """
 
 
-def ics(method="REQUEST", start="1000", end="1100", seq=0):
-    return icalendar.Calendar.from_ical(INVITE.format(method=method, start=start, end=end, seq=seq))
+def ics(method="REQUEST", start="1000", end="1100", seq=0, uid=None):
+    text = INVITE.format(method=method, start=start, end=end, seq=seq)
+    if uid is not None:
+        text = text.replace("040000008200E00074C5B7101A82E008-ONE", uid)
+    return icalendar.Calendar.from_ical(text)
 
 
 class InviteTest(unittest.TestCase):
@@ -144,6 +150,38 @@ class InviteTest(unittest.TestCase):
         big.write_bytes(b"x" * (invite.MAX_BYTES + 1))
         with self.assertRaises(SystemExit):
             invite.read(str(big))
+
+    def test_a_long_uids_reminder_is_found(self):
+        # Outlook's UIDs are 112 characters: folded in the file, which an invitation's random name doesn't tell (#4739)
+        uid = "040000008200E00074C5B7101A82E00800000000" + "A1B2C3D4" * 9
+        invite_write.run(ics(uid=uid), "add", "acc/home")
+        path = self.files()[0]
+        self.assertNotEqual(path.stem, uid)
+        self.assertIn("\r\n ", path.read_text(newline=""))
+        with mock.patch.object(change.sources, "DATA_DIR", Path(self.tmp.name)):   # its undo's files are under it
+            change.edit("acc/home", uid, {"reminder": 15})
+        vevents = alarms.Files(self.cals).vevents("acc/home", uid)
+        self.assertEqual([alarms.reminder(e) for e in vevents], [15])
+
+    def test_a_uid_line_with_parameters_is_found(self):
+        folder = Path(self.cals[0]["path"])
+        (folder / "x.ics").write_text(INVITE.format(method="REQUEST", start="1000", end="1100", seq=0).replace(
+            "METHOD:REQUEST\n", "").replace("UID:", "UID;X-TEST=1:"))
+        self.assertEqual(write.event_file(self.cals[0], "040000008200E00074C5B7101A82E008-ONE"), folder / "x.ics")
+        self.assertEqual(len(alarms.Files(self.cals).vevents("acc/home", "040000008200E00074C5B7101A82E008-ONE")), 1)
+
+    def test_a_uid_with_a_slash_is_found_and_not_added_twice(self):
+        uid = "a1b2/c3+d4=="
+        invite_write.run(ics(uid=uid), "add", "acc/home")
+        self.assertEqual(invite.describe(ics(uid=uid))["state"], "added")
+        invite_write.run(ics(uid=uid), "add", "acc/home")
+        self.assertEqual(len(self.files()), 1)
+        self.assertEqual(write.event_file(self.cals[0], uid), self.files()[0])
+        # Nor does it name a file outside the folder
+        outside = Path(self.cals[0]["path"]).parent / "x.ics"
+        outside.write_text("BEGIN:VCALENDAR\nEND:VCALENDAR\n")
+        self.assertIsNone(write.event_file(self.cals[0], "../x"))
+        self.assertEqual(alarms.Files(self.cals).vevents("acc/home", "../x"), [])
 
 
 if __name__ == "__main__":

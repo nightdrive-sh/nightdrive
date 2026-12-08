@@ -151,7 +151,7 @@ def add(data):
     ics.add("prodid", PRODID)
     ics.add("version", "2.0")
     ics.add_component(event)
-    ics.add_missing_timezones()
+    fit_timezones(ics)
     path = Path(cal["path"]) / f"{uid}.ics"
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(ics.to_ical())
@@ -166,22 +166,59 @@ def add(data):
             **({} if synced else {"note": "Saved on this computer; the next sync takes it to the server."})}
 
 
-def event_file(cal, uid):
-    """The .ics holding uid: vdirsyncer names files by their UID mostly, but not always. A uid that would name a file
-    elsewhere (a /, a leading .) is no event's: the file name is made from it (#1862)"""
+def fit_timezones(ics):
+    """ics.add_missing_timezones(), with the VTIMEZONEs no event uses any more (and a second of the same TZID) left
+    out first: icalendar's raises KeyError on those, so changing an Outlook invitation, whose "FLE Standard Time" the
+    new start no longer names, failed (#4739)"""
+    used, kept = ics.get_used_tzids(), set()
+    subs = []
+    for c in ics.subcomponents:
+        if c.name == "VTIMEZONE":
+            tzid = str(c.get("tzid", ""))
+            if tzid not in used or tzid in kept:
+                continue
+            kept.add(tzid)
+        subs.append(c)
+    ics.subcomponents = subs
+    ics.add_missing_timezones()
+
+
+UID_LINE = re.compile(r"^UID(?:;[^:\r\n]*)?:(.*?)\r?$", re.M)
+
+
+def file_uids(path):
+    """The UIDs in an .ics file, as written: a long UID (Outlook's are 112 characters) is folded over lines, as
+    iCalendar folds at 75 octets, so the lines are unfolded first (#3310), and a UID line may carry parameters
+    (UID;X-…:). The whole line is the UID, so one that begins another's isn't taken for it. alarms.Files uses it too,
+    or an invitation's reminder (filed under a name of its own) was never found (#4739)"""
+    text = re.sub(r"\r?\n[ \t]", "", path.read_text(errors="replace"))
+    return [m.group(1).strip() for m in UID_LINE.finditer(text)]
+
+
+def direct_file(folder, uid):
+    """folder/uid.ics when uid can name a file there: one with a / or a leading . would name a file elsewhere (#1862),
+    and is only found by the search"""
     if not uid or "/" in uid or "\0" in uid or uid.startswith("."):
         return None
+    path = Path(folder) / f"{uid}.ics"
+    return path if path.is_file() else None
+
+
+def event_file(cal, uid):
+    """The .ics holding uid: vdirsyncer names files by their UID mostly, but not always (an invitation's is random). A
+    UID with a / (base64, as some servers make them) is searched for too: before #4739 it was never found, and an
+    invitation added twice was saved twice"""
+    if not uid or "\0" in uid:
+        return None
     folder = Path(cal["path"])
-    direct = folder / f"{uid}.ics"
-    if direct.is_file():
+    direct = direct_file(folder, uid)
+    if direct is not None:
         return direct
-    # A long UID (Outlook's are 112 characters) is folded over lines in the file, as iCalendar folds at 75 octets:
-    # the lines are unfolded before the search, or an invitation just added isn't found again (#3310). The whole line
-    # must match, so a UID that begins another's isn't taken for it.
-    line = re.compile(r"^UID(;[^:\r\n]*)?:" + re.escape(uid) + r"\r?$", re.M)
-    for path in folder.glob("*.ics"):
+    for path in sorted(folder.glob("*.ics")):
+        if path.name.startswith("."):   # not an event's: a sync's temporary file, or one hidden on purpose
+            continue
         try:
-            if line.search(re.sub(r"\r?\n[ \t]", "", path.read_text(errors="replace"))):
+            if uid in file_uids(path):
                 return path
         except OSError:
             continue
