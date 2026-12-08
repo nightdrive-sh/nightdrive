@@ -19,8 +19,13 @@ from mesh import Mesh, ModelError, join
 
 CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 UNITS = {"micron": 0.001, "millimeter": 1, "centimeter": 10, "inch": 25.4, "foot": 304.8, "meter": 1000}
-MAX_PART = 1 << 30          # bytes of one file inside, unpacked
+MAX_MODELS = 1 << 30        # bytes of the .model files inside, unpacked, all together
+MAX_CONFIG = 16 << 20       # and of any other file that is read: as a tree it takes many times its size
 MAX_DEPTH = 16              # components inside components
+# A few hundred bytes can say "ten of these" inside "ten of these" and so on, so what comes out is limited too
+MAX_OBJECTS = 100_000       # objects, components and items of one .model file, and objects put on the plate
+MAX_MESH = 10_000_000       # triangles on the plate, and points: repairing that many takes some 3 GB
+TOO_BIG = "the 3MF is too big"
 IDENTITY = np.eye(4)
 
 # What a designer's settings may say: PrusaSlicer's name, Bambu Studio's and OrcaSlicer's, and the values it can have
@@ -32,6 +37,14 @@ KEEP = (("support_material", "enable_support", FLAG),
         ("top_solid_layers", "top_shell_layers", COUNT),
         ("bottom_solid_layers", "bottom_shell_layers", COUNT),
         ("brim_width", None, r"\d{1,2}(\.\d+)?"))
+# And what Forge's own rules add to them (rules.py)
+SAFE = {**{name: shape for name, _, shape in KEEP}, "skirts": COUNT}
+
+
+def safe(settings):
+    """Those of a print's settings the slicer may have. Its project.json may be somebody else's, as a 3MF may: the
+    folder is plain files, copied as any others."""
+    return {k: str(v) for k, v in settings.items() if k in SAFE and re.fullmatch(SAFE[k], str(v))}
 
 
 def matrix(text):
@@ -48,6 +61,7 @@ class Model:
 
     def __init__(self, data):
         self.unit, self.objects, self.items, self.at = 1.0, {}, [], None
+        self.count = 0
         p = xml.parsers.expat.ParserCreate()
         p.StartElementHandler = self.start
         p.buffer_text = True
@@ -60,16 +74,22 @@ class Model:
             self.at["v"].extend((float(a["x"]), float(a["y"]), float(a["z"])))
         elif tag == "triangle":
             self.at["f"].extend((int(a["v1"]), int(a["v2"]), int(a["v3"])))
-        elif tag == "object":
+        elif tag in ("object", "component", "item"):
+            self.count += 1
+            if self.count > MAX_OBJECTS:
+                raise ModelError(TOO_BIG)
+            self.part(tag, a)
+        elif tag == "model":
+            self.unit = UNITS.get(a.get("unit", "millimeter"), 1)
+
+    def part(self, tag, a):
+        if tag == "object":
             self.at = {"v": array("d"), "f": array("q"), "parts": [], "type": a.get("type", "model")}
             self.objects[a["id"]] = self.at
         elif tag == "component":
             self.at["parts"].append((self.path(a), a["objectid"], matrix(a.get("transform"))))
-        elif tag == "item":
-            if a.get("printable", "1") != "0":
-                self.items.append((self.path(a), a["objectid"], matrix(a.get("transform"))))
-        elif tag == "model":
-            self.unit = UNITS.get(a.get("unit", "millimeter"), 1)
+        elif a.get("printable", "1") != "0":
+            self.items.append((self.path(a), a["objectid"], matrix(a.get("transform"))))
 
     @staticmethod
     def path(a):
@@ -82,26 +102,28 @@ class Reader:
         self.zip, self.models, self.notes = zipfile.ZipFile(path), {}, []
         self.names = {n.lstrip("/").lower(): n for n in self.zip.namelist()}
         self.ranges, self.skipped, self.plate = {}, set(), None
+        self.room, self.objects, self.points, self.triangles = MAX_MODELS, 0, 0, 0
 
-    def bytes(self, name):
+    def bytes(self, name, most=MAX_CONFIG):
         real = self.names.get(name.lstrip("/").lower())
         if real is None:
             return None
-        if self.zip.getinfo(real).file_size > MAX_PART:
-            raise ModelError("the 3MF is too big")
+        if self.zip.getinfo(real).file_size > most:
+            raise ModelError(TOO_BIG)
         return self.zip.read(real)
 
     def model(self, name):
         if name not in self.models:
-            data = self.bytes(name)
+            data = self.bytes(name, self.room)
             if data is None:
                 raise ModelError("the 3MF is broken (%s is missing)" % name)
+            self.room -= len(data)
             self.models[name] = Model(data)
         return self.models[name]
 
     def root(self):
         rels = (self.bytes("_rels/.rels") or b"").decode("utf-8", "replace")
-        for rel in re.findall(r"<Relationship\b[^>]*>", rels):
+        for rel in re.findall(r"<Relationship\b[^<>]*>", rels):
             target = re.search(r'Target="([^"]+)"', rel)
             if target and "3dmodel" in re.sub(r'Target="[^"]*"', "", rel):
                 return target[1]
@@ -138,11 +160,21 @@ class Reader:
         if negative and text not in self.notes:
             self.notes.append(text)
 
+    def weigh(self, obj):
+        """Counts an object each time it is put on the plate, before anything is made of it. One without triangles too:
+        going through enough of them takes for ever."""
+        self.objects += 1
+        self.points += len(obj["v"]) // 3
+        self.triangles += len(obj["f"]) // 3
+        if self.objects > MAX_OBJECTS or max(self.points, self.triangles) > MAX_MESH:
+            raise ModelError(TOO_BIG)
+
     def collect(self, name, oid, transform, out, depth=0):
         m = self.model(name)
         obj = m.objects.get(oid)
         if obj is None or depth > MAX_DEPTH:
             raise ModelError("the 3MF is broken (an object is missing)")
+        self.weigh(obj)
         if obj["type"] not in ("model", "solidsupport"):
             return
         if len(obj["f"]):
@@ -220,6 +252,7 @@ def write(path, mesh, places):
 def write_plate(path, objects):
     """Objects of (mesh, places, its own settings): an item at each (x, y) or (x, y, 90), turned a quarter. The settings
     are where PrusaSlicer keeps an object's own."""
+    objects = [(mesh, places, safe(settings)) for mesh, places, settings in objects]
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=4) as z:
         z.writestr("[Content_Types].xml", TYPES)
         z.writestr("_rels/.rels", RELS)
@@ -248,6 +281,7 @@ def write_plate(path, objects):
 
 def read_object(path, n=1):
     """The nth object of a plate written here, where it was before its items placed it."""
-    with zipfile.ZipFile(path) as z:
-        obj = Model(z.read("3D/3dmodel.model")).objects[str(n)]
+    r = Reader(path)
+    with r.zip:
+        obj = r.model("3D/3dmodel.model").objects[str(n)]
     return Mesh(np.frombuffer(obj["v"], dtype=np.float64), np.frombuffer(obj["f"], dtype=np.int64))

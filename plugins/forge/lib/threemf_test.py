@@ -4,7 +4,9 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
+import unittest.mock
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -92,6 +94,40 @@ class ThreeMF(unittest.TestCase):
         self.put(main, project=json.dumps({"enable_support": "0", "wall_loops": "4", "machine_start_gcode": "x",
                                            "sparse_infill_density": ["15%"]}))
         self.assertEqual(threemf.read(self.path)[1], {"support_material": "0", "perimeters": "4"})
+
+    def refused(self, main, **files):
+        """Fast, and before the memory is gone: the old code made all of it first."""
+        self.put(main, **files)
+        began = time.monotonic()
+        with self.assertRaisesRegex(ModelError, "too big"):
+            threemf.read(self.path)
+        self.assertLess(time.monotonic() - began, 10)
+
+    def test_few_bytes_that_make_a_huge_model_are_refused(self):
+        def nested(leaf, wide, deep):
+            return model(leaf + "".join('<object id="%d" type="model"><components>%s</components></object>' % (
+                n, '<component objectid="%d"/>' % (n - 1) * wide) for n in range(2, deep + 2)), '<item objectid="%d"/>' % (deep + 1))
+        one = shapes.box(1, 1, 1)
+        self.refused(nested(obj(1, one), 10, 6))
+        self.refused(nested('<object id="1" type="model"/>', 10, 6))           # nothing in it, a million times
+        # Few objects, each with many triangles or many points
+        for name, many in (("f", shapes.join([one] * 50)), ("v", None)):
+            with self.subTest(many=name), unittest.mock.patch.object(threemf, "MAX_MESH", 5000):
+                self.refused(nested(obj(1, many) if many else obj(1, one).replace(
+                    "</vertices>", '<vertex x="0" y="0" z="0"/>' * 600 + "</vertices>"), 10, 1))
+        # A plate of a thousand small parts is one all the same
+        self.put(nested(obj(1, one), 10, 3))
+        self.assertEqual(len(threemf.read(self.path)[0].f), 12000)
+
+    def test_what_is_unpacked_is_limited_in_all(self):
+        box = obj(1, shapes.box(1, 1, 1))
+        part = '<object id="2" type="model"><components><component p:path="/3D/Objects/a.model" objectid="1"/></components></object>'
+        main, other = model(part, '<item objectid="2"/>'), model(box, "")
+        with unittest.mock.patch.object(threemf, "MAX_MODELS", len(main) + len(other) - 1):
+            self.refused(main, part=other)
+        with unittest.mock.patch.object(threemf, "MAX_OBJECTS", 5):
+            self.refused(model(box, '<item objectid="1" printable="0"/>' * 5 + '<item objectid="1"/>'))
+        self.refused(model(box, '<item objectid="1"/>'), bambu="<config>%s</config>" % (" " * threemf.MAX_CONFIG))
 
     def test_broken_files_are_told(self):
         loop = '<object id="1" type="model"><components><component objectid="1"/></components></object>'

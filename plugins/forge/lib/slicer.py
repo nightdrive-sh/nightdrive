@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import tempfile
 
+import threemf
+
 PROFILES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "profiles")
 PRINTER = "ender3-v3-se"
 QUALITY = "0.20mm"
@@ -102,13 +104,14 @@ def estimate(gcode):
 
 
 def slice_plate(plate, out, material, settings, printer=PRINTER, quality=QUALITY):
-    """plate.3mf to G-code at `out` (there only once it is whole). Returns the estimate, with the slicer's warnings."""
+    """plate.3mf to G-code at `out` (there only once it is whole). Returns the estimate, with the slicer's warnings.
+    Of the settings only threemf.safe's: `post_process` among them would be a command to run."""
     if material not in materials():
         raise SliceError("no such material: %s (there are %s)" % (material, ", ".join(materials())))
     with tempfile.TemporaryDirectory(prefix=".slice-", dir=os.path.dirname(os.path.abspath(out))) as tmp:
         own, gcode = os.path.join(tmp, "own.ini"), os.path.join(tmp, "plate.gcode")
         with open(own, "w", encoding="utf-8") as f:
-            f.writelines("%s = %s\n" % kv for kv in sorted(settings.items()))
+            f.writelines("%s = %s\n" % kv for kv in sorted(threemf.safe(settings).items()))
         args = [x for p in (profile("printer", printer), profile("print", quality), profile("filament", material), own)
                 for x in ("--load", p)]
         code, output = run(args + ["--dont-arrange", "--export-gcode", "-o", gcode, os.path.abspath(plate)])
