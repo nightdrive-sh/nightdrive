@@ -214,7 +214,10 @@ def send(msgid, shown=None):
     result = compose.send(fields)
     if result.get("error"):
         raise RuntimeError(result["error"])
-    return {"sent": result["id"], "from": have["from"], "to": have["to"], "cc": have["cc"], "subject": have["subject"]}
+    out = {"sent": result["id"], "from": have["from"], "to": have["to"], "cc": have["cc"], "subject": have["subject"]}
+    if result.get("warning"):   # it went: what failed after (refused recipients, no copy in Sent) is said, not raised
+        out["warning"] = result["warning"]
+    return out
 
 
 def card(msgid):

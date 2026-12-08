@@ -65,7 +65,7 @@ Item {
             const mine = !!f.autosave, before = f.draft_id || ""
             const shown = Object.assign({}, f); delete shown.draft_id; delete shown.autosave
             busy = true
-            mailer.compose(["draft", JSON.stringify(f)], r => {
+            mailer.compose(["draft"], r => {
                 busy = false
                 lastId = r.error ? "" : r.id; lastSession = s; lastAuto = mine
                 if (!r.error && s === session) {
@@ -75,7 +75,7 @@ Item {
                 }
                 done(r)
                 flush()
-            })
+            }, JSON.stringify(f))
         })
     }
     // fn(id, auto) at once, or once the save under way answers: id is the copy it made ("" when none or it failed),

@@ -23,10 +23,62 @@ def decoded(name):
         return name
 
 
+def entries(text):
+    """A list's entries, split on the commas and semicolons outside quotes, <> and comments; empty ones left out."""
+    out, cur, quoted, depth, angle, esc = [], "", False, 0, False, False
+    for c in text:
+        if esc:
+            esc = False
+        elif c == "\\":
+            esc = True
+        elif quoted:
+            quoted = c != '"'
+        elif c == '"':
+            quoted = True
+        elif c == "(":
+            depth += 1
+        elif c == ")" and depth:
+            depth -= 1
+        elif c == "<" and not depth:
+            angle = True
+        elif c == ">" and not depth:
+            angle = False
+        elif c in ",;" and not depth and not angle:
+            out.append(cur)
+            cur = ""
+            continue
+        cur += c
+    out.append(cur)
+    return [e.strip() for e in out if e.strip()]
+
+
+def parse(value):
+    """(pairs, unreadable): each recipient as (name, address), and the entries that hold no address.
+
+    getaddresses() is strict since Python 3.13: one entry it can't read (an empty field beside a list ending in ", " as
+    completion leaves it, or "a@x.fi; b@x.fi") empties the whole result. So each field is read alone, and a field it
+    refuses is read entry by entry: a list split on ; as Outlook writes it, too."""
+    texts = [str(v) for v in value] if isinstance(value, (list, tuple)) else [str(value or "")]
+    out, bad = [], []
+    for text in texts:
+        if not text.strip():
+            continue
+        got = [(n, a) for n, a in getaddresses([text]) if a.strip()]
+        if not got:
+            got = []
+            for entry in entries(text):
+                one = [(n, a) for n, a in getaddresses([entry]) if a.strip()]
+                if one:
+                    got += one
+                else:
+                    bad.append(entry)
+        out += [(decoded(n).strip(), a.strip()) for n, a in got]
+    return out, bad
+
+
 def pairs(value):
     """(name, address) for each recipient, from a header's text or a list of them; entries without an address dropped."""
-    texts = [str(v) for v in value] if isinstance(value, (list, tuple)) else [str(value or "")]
-    return [(decoded(n).strip(), a.strip()) for n, a in getaddresses(texts) if a.strip()]
+    return parse(value)[0]
 
 
 def shown(name, address):
@@ -46,3 +98,12 @@ def listed(value):
 def addresses(value):
     """Only the addresses, as SMTP gets them."""
     return [a for _, a in pairs(value)]
+
+
+def checked(value):
+    """The addresses to send to; ValueError naming what isn't an address, so nothing goes to only some of a list."""
+    got, bad = parse(value)
+    bad += [a for _, a in got if "@" not in a.strip("@") or any(c.isspace() for c in a)]
+    if bad:
+        raise ValueError("Not an address: " + ", ".join(bad))
+    return [a for _, a in got]

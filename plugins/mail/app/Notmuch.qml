@@ -14,7 +14,16 @@ QtObject {
         Process {
             id: p
             property var done: null
+            // Text for its stdin (compose.py's send and draft): a message is past what one argument may hold (the
+            // kernel's 32 pages, 128 KiB on x86), and such a command doesn't start at all
+            property var input: null
+            property bool begun: false
             running: true
+            stdinEnabled: input !== null
+            onStarted: { begun = true; if (input !== null) { write(input); stdinEnabled = false } }
+            // A command that doesn't start never finishes its stream: done gets "" now, so a save or send waiting on it
+            // (AutoSave's busy, the outbox) hears of it rather than waiting until Mail restarts
+            onRunningChanged: if (!running && !begun) { begun = true; if (p.done) p.done(""); p.destroy() }
             stdout: StdioCollector {
                 onStreamFinished: {
                     if (p.done) p.done(text)
@@ -126,8 +135,9 @@ QtObject {
     // The writing side (lib/compose.py): every command answers with one JSON object.
     // lib/ is beside Mail's config (app/), where Qt.resolvedUrl doesn't reach: Quickshell keeps URLs inside the config
     readonly property string composer: Quickshell.shellDir + "/../lib/compose.py"
-    function compose(args, done) {
-        proc.createObject(nm, { command: ["python3", composer].concat(args), done: t => {
+    // input: text for its stdin (send's and draft's JSON: `compose.py send` with none on the command line)
+    function compose(args, done, input) {
+        proc.createObject(nm, { command: ["python3", composer].concat(args), input: input ?? null, done: t => {
             let r
             try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from compose.py" } }
             done(r)

@@ -54,6 +54,16 @@ class Parsing(unittest.TestCase):
         self.assertNotIn("=?", ", ".join(shown))
         self.assertEqual(recipients.pairs(", ".join(shown)), PEOPLE)
 
+    def test_strict_parser_left_nothing(self):
+        """Python 3.13's strict getaddresses empties the whole result for one entry it can't read (#4710)."""
+        self.assertEqual(recipients.addresses(["Liisa <l@example.com>, ", ""]), ["l@example.com"])
+        self.assertEqual(recipients.addresses(['"V, A" <a@example.com>; b@example.com', ""]),
+                         ["a@example.com", "b@example.com"])
+        self.assertEqual(recipients.parse("a@example.com b@example.com, c@example.com"),
+                         ([("", "c@example.com")], ["a@example.com b@example.com"]))
+        with self.assertRaises(ValueError):
+            recipients.checked(["Liisa", ""])
+
     def test_smtp_gets_every_address(self):
         self.assertEqual(recipients.addresses(["x@example.com", CC]), ["x@example.com"] + [a for _, a in PEOPLE])
 

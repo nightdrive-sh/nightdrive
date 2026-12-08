@@ -49,6 +49,7 @@ ShellRoot {
                 if (job.forwardId) nm.tag(["+passed"], "id:\"" + job.forwardId + "\"")
                 win.reload(true)
             }
+            onWarned: text => win.say(text, { danger: true })
             onReopen: job => {
                 if (composeWin.visible) { win.say("Not sent: it is in Drafts"); return }
                 const composer = writer.composer

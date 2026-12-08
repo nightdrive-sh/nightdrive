@@ -5,8 +5,8 @@
     compose.py reply MSGID [all]       a reply's fields as JSON: to, cc, subject, in_reply_to, references, body
     compose.py forward MSGID           a forward's fields as JSON: subject, body and the message's attachments
     compose.py resume MSGID            a saved draft's fields as JSON, to write on (draft_id is the draft)
-    compose.py send JSON               send the message, then file a copy in Sent
-    compose.py draft JSON              file the message in Drafts
+    compose.py send [JSON]             send the message, then file a copy in Sent (JSON from stdin when not given)
+    compose.py draft [JSON]            file the message in Drafts (JSON from stdin when not given)
     compose.py suggest MSGID [HINT]    Claude's reply to the thread up to MSGID, as {"text": ..., "read": messages read}
     compose.py write TEXT [ACCOUNT]    Claude writes out TEXT (the selection) as a reply, reading nothing else: {"text"}
 
@@ -44,7 +44,6 @@ import mimetypes
 import os
 import re
 import shlex
-import shutil
 import smtplib
 import ssl
 import subprocess
@@ -54,20 +53,13 @@ from email.utils import formataddr, formatdate, make_msgid, parseaddr, parsedate
 
 import blanks
 import ids
+import newfile
 import recipients
 
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "nightmail", "account.conf")
 PARTS = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "nightmail", "parts")
 SMTP_TIMEOUT = 30  # seconds
-SUGGEST_TIMEOUT = 120  # seconds for Claude to write a reply
-# Claude Code's installer puts `claude` in ~/.local/bin, which the desktop shell's PATH lacks: the Claude writes card
-# runs the reply from there (nightmail claude-draft), as claude-write does
-CLAUDE = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
-SIGNIN = os.path.expanduser("~/.config/hypr/scripts/claude-signin")   # the sign-in warning's notification
-SUGGEST_PROMPT = """You write email replies for {name} <{address}>. You get an email thread, oldest message first.
-Write {first}'s reply to the last message. Use the language of the last message. Sound like a person: short, warm, to
-the point, no filler, no subject line, no quote of the thread, no placeholders unless a fact is truly missing (then
-[like this]). End with the sign-off "{first}" on its own line. Output only the reply's text."""
+EX_TEMPFAIL = 75   # notmuch new: a file was renamed while it scanned (mbsync syncing), the rest is indexed
 
 
 def accounts():
@@ -188,26 +180,56 @@ def parsed(msgid):
         return email.message_from_binary_file(fh, policy=email.policy.default)
 
 
+def part_bytes(part):
+    """An attachment's bytes. A message attached (message/rfc822, .eml) has no payload to decode, only the message
+    inside: its own bytes as they came, so it opens as it was sent rather than as an empty file."""
+    data = part.get_payload(decode=True)
+    if data is not None:
+        return data
+    raw = part.as_bytes(policy=part.policy.clone(refold_source="none", max_line_length=0))
+    for gap in (b"\r\n\r\n", b"\n\n"):
+        if gap in raw:
+            return raw.split(gap, 1)[1]
+    return b""
+
+
 def attachments(msgid, msg):
-    """Copies the message's attachments to files of their own and returns their paths."""
+    """Copies the message's attachments to files of their own and returns their paths: clean names (newfile.py's: no
+    path, at most 200 bytes), and two of the same name as "name" and "name (2)", so neither replaces the other."""
     folder = os.path.join(PARTS, hashlib.sha1(msgid.encode()).hexdigest()[:12])
-    paths = []
+    paths, taken = [], set()
     for part in msg.iter_attachments():
-        name = os.path.basename(part.get_filename() or "") or "attachment" + (mimetypes.guess_extension(part.get_content_type()) or "")
+        ext = mimetypes.guess_extension(part.get_content_type()) or ""
+        name = newfile.clean_name(part.get_filename() or "", "attachment" + ext)
+        stem, dot = os.path.splitext(name)
+        n = 1
+        while name in taken:
+            n += 1
+            name = f"{stem} ({n}){dot}"
+        taken.add(name)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, name)
         with open(path, "wb") as fh:
-            fh.write(part.get_payload(decode=True) or b"")
+            fh.write(part_bytes(part))
         paths.append(path)
     return paths
+
+
+def content(part):
+    """A text part's text; one in a charset Python doesn't know (x-unknown) as UTF-8 with what doesn't fit replaced,
+    as unsubscribe.body reads it, rather than no reply or forward at all."""
+    try:
+        return part.get_content()
+    except LookupError:
+        return (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
 
 
 def body_text(msg):
     part = msg.get_body(preferencelist=("plain",))
     if part:
-        return part.get_content()
+        return content(part)
     part = msg.get_body(preferencelist=("html",))
-    return html_text(part.get_content()) if part else ""
+    return html_text(content(part)) if part else ""
 
 
 def forward(msgid):
@@ -239,18 +261,24 @@ def resume(msgid, msg=None):
     }
 
 
+def one_line(value):
+    """A header's text on one line: a line break in it (a pasted subject, an address) is a space, as the email
+    package refuses a header with one (ValueError), and the message would neither go nor be saved."""
+    return re.sub(r"\s*[\r\n]+\s*", " ", str(value or "")).strip()
+
+
 def build(acc, f):
     msg = EmailMessage()
-    msg["From"] = formataddr((acc.get("name", ""), acc["address"]))
-    msg["To"] = f.get("to", "")
-    if f.get("cc"):
-        msg["Cc"] = f["cc"]
-    msg["Subject"] = f.get("subject", "")
+    msg["From"] = formataddr((one_line(acc.get("name", "")), acc["address"]))
+    msg["To"] = one_line(f.get("to"))
+    if one_line(f.get("cc")):
+        msg["Cc"] = one_line(f["cc"])
+    msg["Subject"] = one_line(f.get("subject"))
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=acc["address"].split("@")[-1])
-    if f.get("in_reply_to"):
-        msg["In-Reply-To"] = f["in_reply_to"]
-        msg["References"] = f.get("references") or f["in_reply_to"]
+    if one_line(f.get("in_reply_to")):
+        msg["In-Reply-To"] = one_line(f["in_reply_to"])
+        msg["References"] = one_line(f.get("references")) or one_line(f["in_reply_to"])
     msg["User-Agent"] = "Nightdrive Mail"
     msg.set_content(f.get("body", ""))
     if f.get("calendar"):
@@ -281,23 +309,44 @@ def failure(e):
 
 def send(f):
     """Sends and files the message; a failure is mail.send.failed on the signal bus (#3799) and raised on, so the
-    window (main) and mail_send (drafts.py) each say it their own way. Once the server has taken it, an error filing
-    the Sent copy is no failure to send: it went."""
+    window (main) and mail_send (drafts.py) each say it their own way. Once the server has taken it, nothing is a
+    failure to send: it went, and "Not sent" would have Try again send it twice. What went wrong after (no copy in
+    Sent, the draft left, some recipients refused) is the answer's warning."""
     gone = []
     try:
         return sending(f, gone)
     except Exception as e:
-        error = None if gone else failure(e)
+        if gone:
+            return {"ok": True, "id": gone[0], "warning": f"Sent, but then: {failure(e) or e}"}
+        error = failure(e)
         if error:
             import signal_emit
             signal_emit.send_failed(f, f.get("account") or next(iter(accounts()), ""), error)
         raise
 
 
+def refused(rejected):
+    """send_message's answer: the recipients the server refused while it took the message for the others."""
+    return "Not delivered to " + ", ".join(
+        f"{a} ({code} {(text.decode(errors='replace') if isinstance(text, bytes) else str(text)).strip()})"
+        for a, (code, text) in rejected.items())
+
+
+def closed(server):
+    """QUIT, whose answer doesn't matter once the message has gone (a 421, a dropped line): only the socket closes."""
+    try:
+        server.quit()
+    except (smtplib.SMTPException, OSError):
+        server.close()
+
+
 def sending(f, gone):
     acc = account(f.get("account"))
     msg = build(acc, f)
-    rcpts = recipients.addresses([f.get("to", ""), f.get("cc", "")])
+    try:
+        rcpts = recipients.checked([f.get("to", ""), f.get("cc", "")])
+    except ValueError as e:
+        return {"error": str(e)}
     if not rcpts:
         return {"error": "No recipient"}
     host, _, port = acc["smtp"].partition(":")
@@ -310,37 +359,73 @@ def sending(f, gone):
     else:
         server = smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT)
         server.starttls(context=tls)
-    with server:
-        server.login(acc.get("user", acc["address"]), password)
-        server.send_message(msg, to_addrs=rcpts)
-        gone.append(True)
-    file_in(acc["sent"], msg, ["+sent"])
-    drop(f.get("draft_id"))
     sent_id = msg["Message-ID"].strip("<>")
+    try:
+        server.login(acc.get("user", acc["address"]), password)
+        rejected = server.send_message(msg, to_addrs=rcpts)
+        gone.append(sent_id)
+    finally:
+        closed(server)
+    # From here on it has gone: each step after is tried on its own, and what fails is told, not raised
+    warnings = [refused(rejected)] if rejected else []
+    try:
+        file_in(acc["sent"], msg, ["+sent"])
+    except Exception as e:
+        warnings.append(f"no copy was kept in Sent ({failure(e) or e})")
+    try:
+        drop(f.get("draft_id"))
+    except Exception as e:
+        warnings.append(f"its draft is still in Drafts ({failure(e) or e})")
     import signal_emit   # mail.sent on the signal bus (#3756); only here, the window's other commands don't need it
     signal_emit.sent(msg, f.get("account") or next(iter(accounts())), sent_id)
-    return {"ok": True, "id": sent_id}
+    out = {"ok": True, "id": sent_id}
+    if warnings:
+        out["warning"] = "Sent, but " + "; ".join(warnings)
+        if rejected:
+            out["refused"] = sorted(rejected)
+    return out
+
+
+def listed(msgid):
+    """The message's files as notmuch knows them, some perhaps renamed since (by a sync)."""
+    out = subprocess.run(["notmuch", "search", "--output=files", "--exclude=false", "--query=sexp", ids.message(msgid)],
+                         capture_output=True, text=True, check=True).stdout.split("\n")
+    return [p for p in out if p]
 
 
 def files_of(msgid):
-    out = subprocess.run(["notmuch", "search", "--output=files", "--exclude=false", "--query=sexp", ids.message(msgid)],
-                         capture_output=True, text=True, check=True).stdout.split("\n")
-    return [p for p in out if p and os.path.exists(p)]
+    return [p for p in listed(msgid) if os.path.exists(p)]
+
+
+def notmuch_new():
+    """notmuch new, which ends with 75 when a sync renamed a file while it scanned: the rest is indexed then, and the
+    renamed file is found on the next run, so that is no failure."""
+    done = subprocess.run(["notmuch", "new", "--quiet", "--no-hooks"], capture_output=True, text=True)
+    if done.returncode not in (0, EX_TEMPFAIL):
+        raise subprocess.CalledProcessError(done.returncode, done.args, done.stdout, done.stderr)
 
 
 def reindexed(msgid):
     """The message's files after notmuch has looked again: a sync may have renamed them (mbsync's flags)."""
-    subprocess.run(["notmuch", "new", "--quiet", "--no-hooks"], check=True)
+    notmuch_new()
     return files_of(msgid)
 
 
 def drop(msgid):
-    """Removes an earlier saved draft (replaced by a newer save, or sent)."""
+    """Removes an earlier saved draft (replaced by a newer save, or sent). A file a sync renamed (mbsync's ,U=7) is
+    looked for again under its new name, and one gone meanwhile is gone already."""
     if not msgid:
         return
-    for path in files_of(msgid):
-        os.remove(path)
-    subprocess.run(["notmuch", "new", "--quiet", "--no-hooks"], check=True)
+    paths = listed(msgid)
+    if any(not os.path.exists(p) for p in paths):
+        notmuch_new()
+        paths = listed(msgid)
+    for path in paths:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+    notmuch_new()
 
 
 def drafted(paths):
@@ -364,89 +449,20 @@ def draft(f):
     acc = account(f.get("account"))
     msg = build(acc, f)
     file_in(acc["drafts"], msg, ["+draft"])
-    drop(f.get("draft_id"))
-    return {"ok": True, "id": msg["Message-ID"].strip("<>")}
+    out = {"ok": True, "id": msg["Message-ID"].strip("<>")}
+    # The new copy is kept: an error removing the old one is no failed save, which would leave the window writing on
+    # a copy that is gone (and stop its autosave)
+    try:
+        drop(f.get("draft_id"))
+    except Exception as e:
+        out["warning"] = f"Saved, but the earlier copy is still in Drafts ({failure(e) or e})"
+    return out
 
 
-def thread_text(msgid):
-    out = subprocess.run(["notmuch", "show", "--format=json", "--entire-thread=true", "--query=sexp", ids.message(msgid)],
-                         capture_output=True, text=True, check=True).stdout
-    msgs = []
-
-    def walk(node):
-        for n in node:
-            if isinstance(n, list) and len(n) == 2 and isinstance(n[0], dict) and "headers" in n[0]:
-                msgs.append(n[0])
-                walk(n[1])
-            elif isinstance(n, list):
-                walk(n)
-    walk(json.loads(out))
-    parts = []
-    for m in msgs:
-        h = m["headers"]
-        # Quoted lines repeat earlier messages, which are in the thread already.
-        body = "\n".join(l for l in plain_text(m.get("body", [])).split("\n") if not l.startswith(">")).strip()
-        parts.append(f"From: {h.get('From', '')}\nDate: {h.get('Date', '')}\nSubject: {h.get('Subject', '')}\n\n{body}")
-        if m["id"] == msgid:
-            break
-    return "\n\n---\n\n".join(parts), len(parts)
-
-
-def ask_claude(acc, system, text):
-    # No tools and no saved session: Claude only writes the text. --tools "" leaves out only the built-in tools, so
-    # --strict-mcp-config (with no --mcp-config) keeps the user's MCP servers and claude.ai connectors away from a
-    # stranger's mail too.
-    cmd = [CLAUDE, "-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--system-prompt", system,
-           "--model", acc.get("suggest-model", "sonnet")]
-    done = subprocess.run(cmd, input=text, capture_output=True, text=True,
-                          timeout=SUGGEST_TIMEOUT, cwd=os.path.expanduser("~"))
-    signin_warning(done.stderr)
-    done.check_returncode()
-    return done.stdout.strip()
-
-
-def signin_warning(stderr):
-    """A sign-in about to end says so on stderr: Nightdrive's one notification a day, with a button to sign in (#3664)."""
-    if "sign-in" in (stderr or ""):
-        try:
-            subprocess.run([SIGNIN, "warn"], input=stderr, text=True, capture_output=True, timeout=10)
-        except (OSError, subprocess.SubprocessError):
-            pass
-
-
-def prompt(acc):
-    name = acc.get("name", "")
-    first = name.split()[0] if name else acc["address"].split("@")[0]
-    system = SUGGEST_PROMPT.format(name=name, address=acc["address"], first=first)
-    if signature(acc):
-        # The signature is in the message already, below where the reply goes
-        system = system.replace(f'End with the sign-off "{first}" on its own line.',
-                                f"Don't sign it: no name or signature at the end, {first}'s signature follows the reply.")
-    return system, first
-
-
-def suggest(msgid, hint):
-    """The reply, from the whole thread up to msgid (and the draft, if any)."""
-    acc = account(account_id(msgid))
-    system, first = prompt(acc)
-    if hint:
-        system += (f"\n\n{first} has drafted the reply: notes, bullet points or part of it. Write it out as the full reply, "
-                   f"keeping everything it says and its tone. The draft:\n\n{hint}")
-    thread, read = thread_text(msgid)
-    out = ask_claude(acc, system, thread)
-    return {"text": out, "read": read} if out else {"error": "Claude wrote nothing"}
-
-
-def write(text, aid=None):
-    """The reply from the selected text alone: the thread stays on this computer."""
-    acc = account(aid)
-    system, first = prompt(acc)
-    # The thread part of the prompt doesn't apply: there is only the selection.
-    system = system.replace("You get an email thread, oldest message first.", "").replace("the last message", "the text")
-    system += (f"\n\nYou don't get the thread, only what {first} selected: notes, a draft or a part of the email. Write it "
-               "out as the finished reply, keeping everything it says and its tone; if it is a message to answer, answer it.")
-    out = ask_claude(acc, system, text)
-    return {"text": out} if out else {"error": "Claude wrote nothing"}
+def fields(args):
+    """send's and draft's JSON: from stdin ("-" or none), as a long message is past what one argument may be (the
+    kernel's 32 pages), or from the argument, as before."""
+    return json.loads(sys.stdin.read() if not args or args[0] == "-" else args[0])
 
 
 def main():
@@ -462,13 +478,15 @@ def main():
         elif cmd == "resume":
             result = resume(args[0])
         elif cmd == "send":
-            result = send(json.loads(args[0]))
+            result = send(fields(args))
         elif cmd == "suggest":
-            result = suggest(args[0], " ".join(args[1:]))
+            import suggest   # Claude's side, only for these two
+            result = suggest.suggest(args[0], " ".join(args[1:]))
         elif cmd == "write":
-            result = write(args[0], args[1] if len(args) > 1 else None)
+            import suggest
+            result = suggest.write(args[0], args[1] if len(args) > 1 else None)
         elif cmd == "draft":
-            result = draft(json.loads(args[0]))
+            result = draft(fields(args))
         else:
             result = {"error": "Unknown command " + cmd}
     except StopIteration:
@@ -477,6 +495,8 @@ def main():
         result = {"error": "Claude took too long"}
     except (subprocess.CalledProcessError, smtplib.SMTPException, OSError) as e:
         result = {"error": failure(e)}
+    except Exception as e:   # anything else said in the window, not lost in a traceback ("No answer from compose.py")
+        result = {"error": f"{type(e).__name__}: {e}"}
     print(json.dumps(result))
 
 

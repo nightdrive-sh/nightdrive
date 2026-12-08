@@ -79,4 +79,6 @@ def run(msgid, data, args, ask):
         out["note"] = kept["note"]
     elif kept.get("done") == "answered" and kept.get("calendar_name"):
         out["said"] += f", and kept in {kept['calendar_name']}"
+    if sent.get("warning"):   # it went, but not all of it went well (a recipient refused, no copy in Sent): said first
+        out["note"] = sent["warning"] + (". " + out["note"] if out.get("note") else "")
     return out

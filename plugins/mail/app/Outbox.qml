@@ -17,6 +17,7 @@ QtObject {
     property bool notifyFailures: false
 
     signal sent(var job)            // shell.qml tags what was answered and reloads
+    signal warned(string text)      // it went, but not all went well: shell.qml's toast
     signal reopen(var job)          // Open: back into the writing window
     signal idle()                   // nothing sending or failed is left: Mail started for one message may quit
 
@@ -41,17 +42,19 @@ QtObject {
 
     function run(id) {
         update(id, { state: "sending", error: "" })
-        nm.compose(["send", JSON.stringify(get(id).f)], r => {
+        nm.compose(["send"], r => {
             // Tagged before it leaves the list: with Mail started for this message alone, an empty list quits it
-            if (!r.error) { sent(get(id)); drop(id); return }
+            // A message that went is never "Not sent" (Retry would send it again): what failed after it went (a recipient
+            // refused, no copy in Sent) is said beside it
+            if (!r.error) { if (r.warning) warn(get(id), r.warning); sent(get(id)); drop(id); return }
             // Kept in Drafts until it goes: the new copy replaces the one saved before (draft_id), and sending drops it.
             // It shows as failed (Retry, Open) only once saved, so Open writes on the new copy.
-            nm.compose(["draft", JSON.stringify(get(id).f)], d => {
+            nm.compose(["draft"], d => {
                 if (!get(id)) return
                 update(id, { state: "failed", error: r.error, f: d.error ? get(id).f : Object.assign({}, get(id).f, { draft_id: d.id }) })
                 if (notifyFailures) ask(get(id))
-            })
-        })
+            }, JSON.stringify(get(id).f))
+        }, JSON.stringify(get(id).f))
     }
 
     // The sound plays as notifications' do (hypr/scripts/sounds: on headphones or the Mac's speakers, at their
@@ -82,6 +85,14 @@ QtObject {
         }
     }
     function notify(job) { notice.createObject(box, { job: job }) }
+
+    // Someone the message didn't reach, or no copy in Sent, is never silent: in the window when it shows, else a
+    // notification
+    function warn(job, text) {
+        if (!notifyFailures) { warned(text); return }
+        Quickshell.execDetached(["notify-send", "--app-name=Mail", "--icon=nightmail", "--hint=string:x-nightdrive-glyph:mail",
+                                 "Sent: " + (job.f.subject || "(no subject)"), text])
+    }
 
     // The notification is mail.send.failed's default rule, shown here (the catalogue's shown_by: its buttons answer the
     // job): muted, or replaced by a rule of the user's (`signals shows` exits 1), it doesn't come and the job is dropped
