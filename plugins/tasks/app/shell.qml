@@ -144,7 +144,8 @@ ShellRoot {
         // The mouse's back and forward buttons (#3976): the places the window has been, as a browser's
         History { id: history; app: win; onMoved: viewKeep.savePlaces() }
         readonly property var places: history          // TasksIpc's step
-        // Not while a field holds what is being written (a message, the note): a step would take it from its task
+        // Not while a field with words in it has the keys (⌥← moves in it), nor while the note is being changed. What is
+        // written stays with its task or project either way (ClaudeThread.drafts, TaskPage.noteDrafts, #4764)
         function stepHistory(d) {
             if (taskPage.editing) return
             const f = keyRoot.Window.activeFocusItem
@@ -513,7 +514,7 @@ ShellRoot {
                 }
                 onPickKind: anchor => kindMenu.pick(anchor, win.openTask ? [win.openTask] : [])
                 onLater: taskEdits.later(win.openTask)
-                onSaveNote: text => taskEdits.saveNote(win.openTask, text, ok => taskPage.noteSaved(ok))
+                onSaveNote: text => { const id = win.openId; taskEdits.saveNote(win.openTask, text, ok => taskPage.noteSaved(ok, id)) }
             }
             DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
             // The due and the priority from their own places on a task's page (#3881)

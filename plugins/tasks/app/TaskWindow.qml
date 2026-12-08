@@ -40,13 +40,14 @@ FloatingWindow {
     signal ending()                         // TaskWindows lets go of it
     // Kept over a reload, which closes it (ViewKeep via TaskWindows, #4176): its task, the ones before it, what is
     // written and where the keys are; resume() puts them back in the window opened again
-    readonly property var kept: ({ id: openId, trail: trail, draft: taskPage.draft, field: taskPage.field })
+    readonly property var kept: ({ id: openId, trail: trail, drafts: taskPage.drafts, field: taskPage.field })
     signal fronted()                        // it came to the front (ViewKeep's front)
     readonly property bool inFront: keyRoot.Window.active
     onInFrontChanged: if (inFront) fronted()
     function resume(k) {
         trail = (k.trail || []).filter(id => tasks.some(t => t.id === id))
-        taskPage.draft = k.draft || ""
+        taskPage.keepDrafts(k.drafts)
+        if (!k.drafts && k.draft) taskPage.draft = k.draft      // kept by a Tasks before #4764
         Qt.callLater(() => taskPage.resumeField(k.field))
     }
     Component.onDestruction: if (!ended) ending()
@@ -267,6 +268,7 @@ FloatingWindow {
             onAddInside: taskEdits.add(tw.openTask.id, "", "")
             onMoveInside: (t, where) => taskEdits.moveInside(t, where)
             onSend: text => talk.send(text)
+            onEdit: (old, text) => talk.edit(old, text)     // a queued message changed (↑, #4052), as the main window's
             onRetry: line => talk.retry(line)
             onDiscard: line => talk.outbox.discard(tw.openId, line)
             onLeaveField: tw.keysBack()
@@ -280,7 +282,7 @@ FloatingWindow {
             }
             onPickKind: anchor => kindMenu.pick(anchor, tw.openTask ? [tw.openTask] : [])
             onLater: taskEdits.later(tw.openTask)
-            onSaveNote: text => taskEdits.saveNote(tw.openTask, text, ok => taskPage.noteSaved(ok))
+            onSaveNote: text => { const id = tw.openId; taskEdits.saveNote(tw.openTask, text, ok => taskPage.noteSaved(ok, id)) }
         }
         TaskRuns { id: taskRuns; c: tw.look; app: tw; cli: cli; toast: toast; page: taskPage }
         DuePanel { id: duePanel; c: tw.look; app: tw; edits: taskEdits; onVisibleChanged: if (!visible) tw.keysBack() }

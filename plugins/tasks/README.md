@@ -244,7 +244,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Drop in | A mail dragged from Mail's list (or any text, a link, files) let go on the task list or a project in the sidebar opens New task there, the mail's line as the title, `Mail: "…" – Name, 3.12.2026 (thread:…, read it with mail_thread)`, so Claude reads the mail when it does the task (more lines go in the note, files are attached). On the Project Manager's pane, or a task's Claude field, it goes into the message instead |
 | ⌘Z | Undo the last changes, one by one |
 | ⌘K | Go to a project: type a few letters of its name, ⏎. Or a task: type its number (4143 or #4143), ⏎ |
-| ⌥← ⌥→, the mouse's back and forward buttons | Back and forward through the views and tasks you opened, as in a browser (not while a message or the note has unsent text) |
+| ⌥← ⌥→, the mouse's back and forward buttons | Back and forward through the views and tasks you opened, as in a browser (not while the keys are in a field with words in it, or the note is being changed). A message or note written and not sent stays with its task or project, and is there again when you come back to it |
 | `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it. Under 640 px it hides: ⌘B, `h` or the list's sidebar button opens it in the list's place, and a view picked (or Esc) brings the list back |
 
 - A project's ⋯ menu (or a right click on it in the sidebar) › **Icon and colour…** gives it an icon and a colour of the theme's, so projects tell apart: in the sidebar, by its name, beside its tasks in Today and Upcoming, and on a task's page (also `tasks list-look LIST --icon NAME --color NAME`; `""` goes back to the plain folder).

@@ -36,8 +36,10 @@ Scope {
         property string pmChoice: ""    // the window's null, true, false as "", "on", "off"
         property string sidebarChoice: ""
         property string kindFilter: ""
-        property string draft: ""
+        property string draft: ""       // a Tasks before #4764's: the field's words alone, whoever's they were
         property string pmDraft: ""
+        property string drafts: ""      // TaskPage.drafts as JSON: every task's message and note not yet sent or saved
+        property string pmDrafts: ""    // PmPane.drafts as JSON: every project's message to its manager
         property bool hidden: false
         property string field: ""       // TaskPage.field as JSON
         property bool pmTyping: false
@@ -70,12 +72,12 @@ Scope {
     Connections {
         target: keep.page
         function onPaneChanged() { if (keep.live) kept.pane = keep.page.pane }
-        function onDraftChanged() { if (keep.live) kept.draft = keep.page.draft }
+        function onDraftsChanged() { if (keep.live) kept.drafts = JSON.stringify(keep.page.drafts) }
         function onFieldChanged() { if (keep.live) kept.field = JSON.stringify(keep.page.field) }
     }
     Connections {
         target: keep.pm
-        function onDraftChanged() { if (keep.live) kept.pmDraft = keep.pm.draft }
+        function onDraftsChanged() { if (keep.live) kept.pmDrafts = JSON.stringify(keep.pm.drafts) }
         function onTypingChanged() { if (keep.live) kept.pmTyping = keep.pm.typing }
         function onCursorChanged() { if (keep.live) kept.pmCursor = keep.pm.cursor }
     }
@@ -97,14 +99,19 @@ Scope {
         const p = places[k.at]
         app.pmChoice = unchoice(k.pmChoice)
         app.sidebarChoice = unchoice(k.sidebarChoice)
-        page.draft = k.draft
-        pm.draft = k.pmDraft
+        // Each thread's own (#4764), put back before a task or project is open: opening one brings its own to the field
+        const drafts = parse(kept.drafts, null), pmDrafts = parse(kept.pmDrafts, null)
+        page.keepDrafts(drafts)
+        pm.keepDrafts(pmDrafts)
         let back = false
         if (p && history.exists(p)) {
             history.places = places
             history.at = k.at
             history.go(p)
             // After the view: picking one sets the filter's row back to the first
+            // A view kept by a Tasks before #4764: its one line of words, to the task open now as before
+            if (!drafts && k.draft) page.draft = k.draft
+            if (!pmDrafts && k.pmDraft) pm.draft = k.pmDraft
             app.setKindFilter(k.kindFilter)
             app.current = Math.min(k.current, app.shown.length - 1)      // -1: none picked (#4156)
             app.keys = k.keys
@@ -125,6 +132,7 @@ Scope {
         savePlaces()
         kept.current = app.current; kept.keys = app.keys; kept.pane = page.pane
         kept.pmChoice = choice(app.pmChoice); kept.sidebarChoice = choice(app.sidebarChoice); kept.kindFilter = app.kindFilter
+        kept.drafts = JSON.stringify(page.drafts); kept.pmDrafts = JSON.stringify(pm.drafts); kept.draft = ""; kept.pmDraft = ""
         kept.field = JSON.stringify(field); kept.pmTyping = k.pmTyping; kept.pmCursor = k.pmCursor
         return back
     }

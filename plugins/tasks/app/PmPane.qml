@@ -29,6 +29,9 @@ Item {
     readonly property bool picksAccount: (info.accounts || []).length > 1 && !info.session
     readonly property string account: picksAccount && picked ? picked : info.account || ""
     property alias draft: thread.draft    // ViewKeep (#4011)
+    // Every project's message written and not sent, each kept with its own (ClaudeThread.drafts, #4764)
+    readonly property var drafts: thread.allDrafts
+    function keepDrafts(all) { thread.keepDrafts(all) }
     readonly property bool typing: thread.typing    // and the keys in its field, with the cursor (#4176)
     property alias cursor: thread.cursor
     signal changed()                      // a turn started or stopped: the window reads its runs again
@@ -63,10 +66,13 @@ Item {
         function onVisibleChanged() { if (pane.visible && pane.app.visible) pane.read() }
     }
 
-    function send(text) {
-        const id = listId, name = view.name || ""
+    // forId: the project it was written for, when sent again after its folder was asked (#4764): the pane may show
+    // another by then, whose question, address and account aren't this one's
+    function send(text, forId) {
+        const id = forId || listId, here = id === listId
+        const name = here ? view.name || "" : ((app.lists || []).find(l => l.id === id) || {}).name || ""
         // While its question waits, what is written answers it, as on a task's page (shell.qml send)
-        const ask = st.ask
+        const ask = here ? st.ask : null
         if (ask && ask.tool === "AskUserQuestion") {
             const asked = (ask.input || {}).questions || []
             if (asked.length === 1) permit(true, [text])
@@ -75,9 +81,10 @@ Item {
         }
         busy = true
         // In the thread at once, faint until it has it, Queued while a turn runs, red if it didn't go (#3926)
-        const sent = outbox.add(id, text, info.thread || [])
-        const acct = picksAccount && picked ? ["--account", picked] : []
-        cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address] : [], acct, ["--", "say", id, text]),
+        const sent = outbox.add(id, text, here ? info.thread || [] : [])
+        const acct = here && picksAccount && picked ? ["--account", picked] : []
+        const address = here ? st.address : ""
+        cli.run(["pm", "--json"].concat(address ? ["--address", address] : [], acct, ["--", "say", id, text]),
                 (d, err) => {
                     busy = false
                     if (d) {
@@ -85,8 +92,10 @@ Item {
                         read(); changed()
                         return
                     }
-                    if (/no folder/.test(err)) { outbox.drop(id, sent); app.askFolder(id, name, () => send(text)) }
-                    else outbox.set(id, sent, "failed", err)
+                    outbox.set(id, sent, "failed", err)
+                    // No folder yet: the line stays in its thread, failed with Retry, while the folder is asked; once
+                    // one is set it goes again, to this project's manager whatever the pane shows by then (#4764)
+                    if (/no folder/.test(err)) app.askFolder(id, name, () => { outbox.drop(id, sent); send(text, id) })
                 })
     }
     // A queued message changed in its place (↑ in the field, #4052), as on a task's page (TaskTalk.edit)
@@ -106,14 +115,16 @@ Item {
     }
     // Start in the empty pane (#3961): a session with no line of the user's, whose first turn (pm.py's OPENING) reviews
     // where the project stands and waits for the user before it starts anything
-    function begin() {
-        const id = listId, name = view.name || ""
+    // forId: as send's, Start again once the folder asked for is set: this project's, not the one shown then (#4764)
+    function begin(forId) {
+        const id = forId || listId, here = id === listId
+        const name = here ? view.name || "" : ((app.lists || []).find(l => l.id === id) || {}).name || ""
         busy = true
-        const acct = picksAccount && picked ? ["--account", picked] : []
+        const acct = here && picksAccount && picked ? ["--account", picked] : []
         cli.run(["pm", "--json"].concat(acct, ["--", "start", id]), (d, err) => {
             busy = false
             if (d) { read(); changed(); return }
-            if (/no folder/.test(err)) app.askFolder(id, name, () => begin())
+            if (/no folder/.test(err)) app.askFolder(id, name, () => begin(id))
             else toast.show(err, { danger: true })
         })
     }

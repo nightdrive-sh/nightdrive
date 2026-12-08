@@ -42,12 +42,20 @@ Item {
     // --folder`, #3901), the project's folder picked in the one above it so ⏎ keeps it; without Files (or when its
     // window doesn't come up) the typed question as before. A why (a run that waits for the folder) shows as a toast.
     function askFolder(listId, name, then, why) {
-        if (chooser.running) return
+        // One folder window at a time: a second question said nothing, and what waited for it (a message, a run, a
+        // Start) was dropped unseen (#4764). Its own callers keep what they can (the PM's message stays, to Retry)
+        if (chooser.running || chooser.job) {
+            toast.show("Files' folder window is open already" + (chooser.job ? ", for " + chooser.job.name : "")
+                       + ": pick a folder there or close it first", { danger: true })
+            return
+        }
+        // Taken at once, so a second question while the folder is read finds it too
+        chooser.job = { listId: listId, name: name, then: then, why: why, now: "" }
         cli.run(["folder", "--json", listId], cur => {
             // A folder on another computer (HOST:PATH, #4203) isn't one Files can show: it starts from home then
             const now = cur && cur.folder && !cur.host ? cur.folder : ""
             if (why) toast.show(why)
-            chooser.job = { listId: listId, name: name, then: then, why: why, now: now }
+            chooser.job = Object.assign({}, chooser.job, { now: now })
             // Files installed (its command on PATH), its picker from this checkout: the same version as Tasks, so a
             // Tasks newer than the Files on PATH (a Try) still has `pick`
             chooser.command = ["sh", "-c", 'command -v files >/dev/null || exit 127; exec "$0" pick --folder "$@"',

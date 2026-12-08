@@ -70,7 +70,13 @@ Item {
         editing = true
         noteEdit.start(task.note || "")
     }
-    function noteSaved(ok) {
+    // id: the task whose note was saved. Another task's answer (its save came back after the page moved on) closes
+    // nothing here: its kept draft goes once saved, and stays to be saved again when not (#4764)
+    function noteSaved(ok, id) {
+        if (id && id !== shownId) {
+            if (ok && noteDrafts[id]) { const d = Object.assign({}, noteDrafts); delete d[id]; noteDrafts = d }
+            return
+        }
         noteEdit.busy = false
         if (ok) { editing = false; leaveField() }
     }
@@ -124,6 +130,13 @@ Item {
     property int pane: 0                    // narrow: 0 the note, 1 Claude
     readonly property bool attaching: note.attachments.busy
     property alias draft: thread.draft      // ViewKeep (#4011)
+    // Every task's message and note written and not yet sent or saved, kept over a reload (ViewKeep, TaskWindow) and
+    // put back with keepDrafts(): the messages' are the thread's (ClaudeThread.drafts), the notes' the page's (#4764)
+    readonly property var drafts: ({ messages: thread.allDrafts, notes: noteDrafts })
+    function keepDrafts(k) {
+        thread.keepDrafts((k || {}).messages || {})
+        noteDrafts = (k || {}).notes || {}
+    }
     // Which field has the keys (the message's, the note's or none), its cursor, and the note being written: a reload
     // put the page back without them, and what was typed next went to the list's keys (#4176)
     readonly property var field: ({
@@ -143,8 +156,23 @@ Item {
         if (f.where === "message") focusMessage()
         thread.cursor = Math.max(0, Math.min(f.cursor || 0, thread.draft.length))
     }
-    onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0; editing = false }
+    // A note being changed stays with its task (#4764): another task opened (a #N, a chip, Back, the sidebar, IPC) kept
+    // it in noteDrafts, unsaved and unwarned, and coming back to the task opens it again as it was left
+    onTaskChanged: if (task.id !== shownId) {
+        const d = Object.assign({}, noteDrafts)
+        if (editing && shownId && noteEdit.dirty) d[shownId] = { text: noteEdit.text, original: noteEdit.original }
+        shownId = task.id || ""; pane = 0; editing = false
+        const mine = d[shownId] || null
+        delete d[shownId]
+        noteDrafts = d
+        if (mine) {
+            editing = true
+            noteEdit.start(mine.original)
+            noteEdit.resume(mine.text, mine.text.length, false)
+        }
+    }
     property string shownId: ""
+    property var noteDrafts: ({})           // task id => { text, original }: other tasks' notes being changed
 
     // Back (or the logo) and the buttons
     TaskPageBar {
