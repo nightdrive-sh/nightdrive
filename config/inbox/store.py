@@ -31,6 +31,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from hub_merge import MARKS
+
 VERSION = 1
 ARCHIVE = "archive"     # before #3513: archived messages' folder, now only migrate() reads it
 HISTORY = "history"
@@ -215,7 +217,8 @@ def update(mid, change):
 
 
 def revert(mid, rev):
-    """Back to the message as it was before update rev: that update's undo. Its new files go, later ones too."""
+    """Back to the message as it was before update rev: that update's undo. Its new files go, later ones too. The user's
+    marks (read, archived, the task made from it) stay as they are now: they aren't the sender's to undo (#4799)."""
     with locked():
         path = folder(mid)
         if path is None:
@@ -223,7 +226,11 @@ def revert(mid, rev):
         old = path / HISTORY / f"{rev}.json"
         if not old.is_file():
             raise InboxError(f"message {mid} has no update {rev} to undo")
-        msg = json.loads(old.read_text())
+        msg, now = json.loads(old.read_text()), load(path)
+        for k in MARKS:
+            msg.pop(k, None)
+            if k in now:
+                msg[k] = now[k]
         keep = {a["name"] for a in msg.get("attachments", [])} | {MESSAGE, HISTORY}
         for p in path.iterdir():
             if p.name not in keep and not p.name.startswith("."):

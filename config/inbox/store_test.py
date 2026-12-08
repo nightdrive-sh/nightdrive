@@ -96,6 +96,20 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(store.InboxError):
             store.revert(mid, rev)
 
+    def test_revert_keeps_the_users_marks(self):
+        mid = self.post()["id"]
+        rev = store.update(mid, lambda msg, path: msg.update(body="Changed"))[1]
+        read = store.set_read(mid)["read"]
+        store.set_made(mid, 7)
+        archived = store.set_archived(mid)["archived_at"]
+        back = store.revert(mid, rev)
+        self.assertEqual((back["body"], back["read"], back["archived_at"], back["made"]), ("Text", read, archived, 7))
+        # And the other way: what was archived before the update and brought back since stays in the inbox
+        rev = store.update(mid, lambda msg, path: msg.update(body="Again"))[1]
+        store.set_archived(mid, False)
+        back = store.revert(mid, rev)
+        self.assertEqual((back["body"], back["archived"], back["read"]), ("Text", False, None))
+
     def test_a_short_id_finds_one_and_only_one(self):
         mid = self.post()["id"]
         self.assertEqual(store.resolve(mid[-4:]), mid)

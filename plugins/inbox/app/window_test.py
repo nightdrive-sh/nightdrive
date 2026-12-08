@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Inbox's whole window (shell.qml) while its messages change under it (#4798): Unread marks only the open message read
-and keeps it, a run card's yes runs what the card showed or nothing, and a file whose name has # ? or % shows. Run in
+and keeps it, a run card's yes runs what the card showed or nothing, and a file whose name has # ? or % shows. And a
+sender's title, name, button or address with an <img> in it loads nothing, there or in the bar's menu (#4799). Run in
 Quickshell offscreen: the app's files, its shell.qml with a case's steps put in, beside the real config/inbox, on a
 throwaway home and XDG_RUNTIME_DIR, so nothing reaches the desktop's Inbox or its signal bus."""
 
@@ -11,7 +12,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent          # plugins/inbox/app
@@ -47,6 +50,23 @@ STEPS = r'''
             Timer { running: true; interval: 30000; onTriggered: { t.out.stuck = [t.steps.length, store.picked, t.open(), store.messages.map(m => m.title), store.error]; t.end() } }
             Component.onCompleted: { %s }
         }
+'''
+
+# The bar's menu (InboxMenu.qml) in a window of its own, with a Text that does read HTML once asked to (the control)
+MENU = '''
+import QtQuick
+import Quickshell
+ShellRoot {
+    FloatingWindow {
+        implicitWidth: 400; implicitHeight: 400
+        Loader { id: menu; width: 360; source: "file://%s" }
+        Text { id: control }
+        Timer { interval: 20; running: true; repeat: true; onTriggered: if (menu.item && menu.item.messages.length) { running = false; shown.start() } }
+        Timer { id: shown; interval: 1000; onTriggered: { control.text = '<img src="%s">'; end.start() } }
+        Timer { id: end; interval: 1000; onTriggered: { console.warn("RESULT " + JSON.stringify({ titles: menu.item.messages.length })); Qt.quit() } }
+        Timer { interval: 30000; running: true; onTriggered: Qt.quit() }
+    }
+}
 '''
 
 
@@ -89,6 +109,9 @@ class Window(unittest.TestCase):
         # AppReload watches the files for a change: none comes here
         head, rest = (HERE / "shell.qml").read_text().replace("    AppReload {}\n", "").split(END)
         (app / "shell.qml").write_text(head + STEPS % steps + END + rest)
+        return self.qs(app)
+
+    def qs(self, app):
         run = subprocess.run(["qs", "-p", str(app)], env=self.env, capture_output=True, text=True, timeout=60)
         found = re.search(r"RESULT (\{.*\})", run.stdout + run.stderr)
         self.assertTrue(found, run.stdout + run.stderr)
@@ -158,6 +181,57 @@ class Window(unittest.TestCase):
                 out.ready = images(view).concat(images(viewer)).filter(i => String(i.source).endsWith(".svg"))
                     .map(i => i.status === Image.Ready) })''')
         self.assertEqual(out["ready"], [True, True])
+
+    def serve(self):
+        """A web server that only notes what is asked of it: (its address, the paths)"""
+        asked = []
+
+        class Note(BaseHTTPRequestHandler):
+            def do_GET(self):
+                asked.append(self.path)
+                self.send_error(404)
+
+            def log_message(self, *args):
+                pass
+        server = HTTPServer(("127.0.0.1", 0), Note)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_port}", asked
+
+    def post_markup(self, url):
+        """As another computer's message comes by the Hub: written whole, past post's checks"""
+        mid = self.post("Title", "--action", "url", "Label", "https://example.com")
+        f = self.home / ".local/share/nightdrive/inbox" / mid / "message.json"
+        msg = json.loads(f.read_text())
+        msg["title"] = f'<img src="{url}/title">'
+        msg["from"]["app"] = f'<img src="{url}/from">'
+        msg["actions"][0].update(label=f'<img src="{url}/label">', url=f'<img src="{url}/tip">')
+        f.write_text(json.dumps(msg))
+
+    def test_a_senders_markup_loads_nothing_in_the_window(self):
+        url, asked = self.serve()
+        self.post_markup(url)
+        self.play('''
+            then(() => open().startsWith("<img"), () => {})
+            wait(1000)
+            then(() => true, () => { Qt.createQmlObject("import QtQuick; Text {}", t).text = '<img src="%s/control">' })
+            wait(1000)''' % url)
+        self.assertEqual(asked, ["/control"])
+
+    def test_a_senders_markup_loads_nothing_in_the_bars_menu(self):
+        url, asked = self.serve()
+        self.post_markup(url)
+        bar = self.tmp / "bar"
+        bar.mkdir()
+        # Only the menus' parts: the bar's whole folder needs a layer-shell, which offscreen has none of
+        for name in ("Theme", "Icons", "Sh", "BusyDots", "LevelRing", "MenuPointer", "MenuRow", "MenuHeader",
+                     "MenuNote", "MenuButton", "Toggle"):
+            (bar / f"{name}.qml").symlink_to(REPO / f"config/quickshell/{name}.qml")
+        (bar / "kit").symlink_to(REPO / "config/quickshell/kit")
+        (bar / "shell.qml").write_text(MENU % (HERE.parent / "InboxMenu.qml", url + "/control"))
+        self.assertEqual(self.qs(bar), {"titles": 1})
+        self.assertEqual(asked, ["/control"])
 
 
 if __name__ == "__main__":

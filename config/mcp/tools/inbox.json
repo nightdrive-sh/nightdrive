@@ -46,7 +46,7 @@
       "stdin": "json",
       "class": "change",
       "notify": false,
-      "undo": ["nightdrive", "inbox", "revert", "{id}", "{rev}"],
+      "undo": ["nightdrive", "inbox", "revert", "{id}", "{rev}", "--by", "{by}"],
       "notice": "Added to the message in Inbox: {title}",
       "area": "inbox"
     },

@@ -48,6 +48,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: root.maxWidth > 0 ? Math.min(implicitWidth, root.maxWidth) : implicitWidth
                 elide: Text.ElideRight
+                textFormat: Text.PlainText       // a tip can be data (a sender's address or path): never HTML
                 text: root.text; color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
             KeyCap { anchors.verticalCenter: parent.verticalCenter; visible: root.keys !== ""; c: root.c; keys: root.keys }

@@ -8,7 +8,7 @@ buttons actions.py, attachments attach.py, the sender sender.py.
 
   post TITLE [--body TEXT|-] [--attach PATH]… [--action KIND LABEL VALUE]… [--task N] [--app NAME] [--dir DIR]
   update ID [--title T] [--body TEXT|-] [--append TEXT|-] [--attach PATH]… [--action …]…   the sender's own only
-  revert ID REV            undoes update REV (inbox_update's undo)
+  revert ID REV [--app NAME|--by KEY]   undoes update REV (inbox_update's undo), the sender's own only
   list [--unread [--keep ID]|--archived|--all] [--mine] [--search WORDS] [--limit N]
   show ID [--mark-read]    the whole message, with its files' paths
   press ID N|session|task|make|made [--yes] [--target T] [--seen JSON]   a button (press.py; run and land only with --yes)
@@ -126,13 +126,17 @@ def cmd_post(a):
     emit(a, {**summary(msg), "folder": str(store.folder(msg["id"]))}, f"Left {msg['id']}: {msg['title']}")
 
 
+def only_sender(msg, key, what):
+    sender = msg.get("from") or {}
+    if not key or key != who.key(sender):
+        raise InboxError(f"message {msg['id']} is from {who.label(sender)}: only its sender can {what}")
+
+
 def cmd_update(a):
     mid = store.resolve(a.id)
     data = request(a)
-    me = who.detect(app=a.app)
     current = store.load(store.folder(mid))
-    if not who.same(current.get("from") or {}, me):
-        raise InboxError(f"message {mid} is from {who.label(current.get('from') or {})}: only its sender can add to it")
+    only_sender(current, who.key(who.detect(app=a.app)), "add to it")
     base = base_dir(a)
     title = clean_title(data["title"]) if data.get("title") else None
     body = clean_body(data["body"]) if data.get("body") is not None else None
@@ -157,11 +161,15 @@ def cmd_update(a):
 
     msg, rev = store.update(mid, change)
     sig.message("inbox.updated", msg, who.label)
-    emit(a, {**summary(msg), "rev": rev}, f"Updated {mid} (update {rev}): {msg['title']}")
+    emit(a, {**summary(msg), "rev": rev, "by": who.key(msg["from"])}, f"Updated {mid} (update {rev}): {msg['title']}")
 
 
 def cmd_revert(a):
-    msg = store.revert(store.resolve(a.id), a.rev)
+    mid = store.resolve(a.id)
+    # --by: Claude's Undo may be pressed outside the session (Ask Claude's card, a notification), so inbox_update's undo
+    # says whose update it was. No more proof than the environment detect() reads (sender.py)
+    only_sender(store.load(store.folder(mid)), a.by or who.key(who.detect(app=a.app)), "undo its updates")
+    msg = store.revert(mid, a.rev)
     emit(a, summary(msg), f"Back as it was: {msg['id']} {msg['title']}")
 
 
@@ -296,6 +304,8 @@ def parser():
     p = add("revert", cmd_revert, "undo an update")
     p.add_argument("id")
     p.add_argument("rev", type=int)
+    p.add_argument("--app", help="the app that sent it, when it isn't a Claude session")
+    p.add_argument("--by", metavar="KEY", help="the sender as update --json gave it (by), for an undo run elsewhere")
     p = add("list", cmd_list, "the messages, newest first")
     g = p.add_mutually_exclusive_group()
     g.add_argument("--archived", action="store_true")

@@ -88,6 +88,8 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, Math.min(implicitWidth, root.labelRoom))
             elide: Text.ElideRight
+            // A label can be data (an Inbox sender's button): with a tag in it Qt would read it as HTML and load an <img>
+            textFormat: Text.PlainText
             text: root.label; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small
             font.weight: root.strong ? Theme.weight.demibold : Theme.weight.medium
             color: root.strong ? root.c.solid : root.c.text

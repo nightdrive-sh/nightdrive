@@ -77,12 +77,17 @@ def detect(app=None, env=None, cwd=None):
             "dir": folder, "project": Path(folder).name, "account": account_name(cdir)}
 
 
+def key(sender):
+    """Which sender it is, in a word: "claude:<session>", "app:Recorder", "other:/home/…"; "" for none."""
+    kind = sender.get("kind")
+    value = sender.get({"claude": "session", "app": "app", "other": "dir"}.get(kind, ""))
+    return f"{kind}:{value}" if value else ""
+
+
 def same(a, b):
-    """Whether two senders are the same one, for update: a session only adds to its own messages, an app to its own."""
-    if a.get("kind") != b.get("kind"):
-        return False
-    key = {"claude": "session", "app": "app", "other": "dir"}.get(a.get("kind"))
-    return bool(key) and a.get(key) == b.get(key)
+    """Whether two senders are the same one, for update and revert: a session only changes its own messages, an app its
+    own."""
+    return key(a) != "" and key(a) == key(b)
 
 
 def label(sender):

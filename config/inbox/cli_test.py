@@ -104,6 +104,22 @@ class CliTest(unittest.TestCase):
         p = self.run_cli("update", mid, ok=False)
         self.assertIn("nothing to change", p.stderr)
 
+    def test_only_the_sender_reverts_and_the_users_marks_stay(self):
+        mid = self.jcli("post", "Build", "--body", "Started", "--app", "A")["id"]
+        up = self.jcli("update", mid, "--append", "Done", "--app", "A")
+        self.run_cli("made", mid, "7", "--archive")
+        for args in ([], ["--app", "B"], ["--by", "app:B"], ["--by", f"claude:{SID}"]):
+            with self.subTest(args=args):
+                self.assertIn("only its sender", self.run_cli("revert", mid, "1", *args, ok=False).stderr)
+        self.assertEqual(self.jcli("show", mid)["body"], "Started\n\nDone")
+        back = self.jcli("revert", mid, "1", "--app", "A")
+        self.assertEqual((back["archived"], back["made"]), (True, 7))
+        self.assertEqual(self.jcli("show", mid)["body"], "Started")
+        # Claude's Undo, pressed outside any session
+        up = self.jcli("update", mid, "--append", "Done", "--app", "A")
+        self.jcli("revert", mid, str(up["rev"]), "--by", up["by"], session=None)
+        self.assertEqual(self.jcli("show", mid)["body"], "Started")
+
     def test_list_read_archive_count(self):
         a = self.jcli("post", "First")["id"]
         b = self.jcli("post", "Second", "--app", "Tasks")["id"]

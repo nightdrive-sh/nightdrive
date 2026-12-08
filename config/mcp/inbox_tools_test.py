@@ -78,7 +78,11 @@ class InboxToolsTest(unittest.TestCase):
         tool, answer = self.call("inbox_update", args)
         self.assertEqual(answer["structuredContent"]["rev"], 1)
         self.assertEqual(self.inbox("show", mid)["body"], "Ready")
-        run.execute(tool, run.undo_argv(tool, args, answer), None, 30)
+        # From outside the session, as Ask Claude's card runs it
+        with mock.patch.dict(os.environ):
+            del os.environ["CLAUDE_CODE_SESSION_ID"]
+            _, err, status = run.execute(tool, run.undo_argv(tool, args, answer), None, 30)
+        self.assertEqual(status, 0, err)
         back = self.inbox("show", mid)
         self.assertEqual((back["body"], back["actions"]), ("", []))
 

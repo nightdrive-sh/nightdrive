@@ -78,11 +78,13 @@ Column {
                 onClicked: m.open(["show", modelData.id])
 
                 // Its own two lines in place of MenuRow's label, with the unread mark (small) and the time level with
-                // the title rather than MenuRow's icon and detail in the middle of the row
+                // the title rather than MenuRow's icon and detail in the middle of the row. Plain text: both are a
+                // sender's data, which Qt would read as HTML if it held a tag, and load its <img> from the net (#4799)
                 Text {
                     id: title
                     anchors { left: parent.left; leftMargin: row.pad + 26; right: time.left; rightMargin: 10
                               top: parent.top; topMargin: 6 }
+                    textFormat: Text.PlainText
                     text: row.modelData.title
                     elide: Text.ElideRight
                     color: Theme.text
@@ -90,6 +92,7 @@ Column {
                 }
                 Text {
                     anchors { left: title.left; right: title.right; top: title.bottom; topMargin: 1 }
+                    textFormat: Text.PlainText
                     text: (row.modelData.sender || {}).short || ""
                     elide: Text.ElideRight
                     color: Theme.dim
