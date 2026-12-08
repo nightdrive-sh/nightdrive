@@ -127,7 +127,8 @@ def locked(app, p=None, legacy=None):
     Another app's rows (Mail's watches: rules_store.APPS) are added as whole rules by the app itself; here a changed
     one keeps its rule with the row replaced (claim, mark)."""
     with locked_file(p, {app: legacy} if legacy else None) as rules:
-        mine = {r["row"]["id"]: r for r in rules if r.get("app") == app and isinstance(r.get("row"), dict)}
+        mine = {r["row"]["id"]: r for r in rules if r.get("app") == app and usable(app, r.get("row"))}
+        left = [r for r in rules if r.get("app") == app and r["id"] not in {m["id"] for m in mine.values()}]
         rows = [copy.deepcopy(r["row"]) for r in mine.values()]
         yield rows
         kept = []
@@ -136,11 +137,17 @@ def locked(app, p=None, legacy=None):
             if app not in APPS:
                 if old:
                     kept.append(old if old["row"] == row else {**old, "row": row})
-            elif not row.get("id") or not (isinstance(row.get("at"), (int, float)) or isinstance(row.get("on"), str)):
+            elif not usable(app, row):
                 continue      # as locked_rows did: a row with neither a time nor an event can never run
             else:
                 kept.append(old if old and old["row"] == row else as_rule(app, row, old and old.get("created")))
-        rules[:] = [r for r in rules if r.get("app") != app] + kept
+        rules[:] = [r for r in rules if r.get("app") != app] + left + kept     # left: broken by hand, kept to be fixed
+
+
+def usable(app, row):
+    """A row its command can read: an id, and for schedule's and remind's a time or an event."""
+    return (isinstance(row, dict) and bool(row.get("id"))
+            and (app not in APPS or isinstance(row.get("at"), (int, float)) or isinstance(row.get("on"), str)))
 
 
 def mtime(p):
@@ -179,7 +186,7 @@ def claim(app, rid, p=None):
 def take(app, rid, waits=True, p=None, locked_now=None, wait=None, disarm=None, **mark_fields):
     """claim, after the screen is unlocked when the row's action waits for it (remind, schedule): marked state "unlock"
     meanwhile, so the list says so and a session that ends first leaves it for the next login. → the row, or None:
-    gone (cancelled, or another took it) or the lock stayed up past the runner's limit (it stays marked).
+    gone (cancelled, or another took it), or wait() gave up (it stays marked; the runner's never does).
     disarm(row id) stops an arrival's or a leaving's week timer once it is claimed (default: its systemd timer)."""
     if waits:
         if locked_now is None or wait is None:

@@ -215,7 +215,7 @@ class Engine:
                 for a in mine:
                     if a["type"] == "alarm":
                         try:
-                            self.alarm(actions.filled(a, msg), rule)
+                            self.alarm(actions.named(actions.filled(a, msg), rule), rule)
                         except Exception as e:      # as below: its other actions, and other rules, still run
                             self.log(f"rules: {rule.get('id')}: couldn't raise its alarm: {e!r}")
             else:
@@ -226,7 +226,7 @@ class Engine:
         try:
             if why == "fired" and rule["do"] and actions.broker_may_send(rule):
                 for a in rule["do"]:
-                    a = actions.filled(a, msg)
+                    a = actions.named(actions.filled(a, msg), rule)
                     self.spawn(actions.notify_of(a), {})
                 return
             env = {"NIGHTDRIVE_RULE_JOB": job(rule, msg, why)}

@@ -46,10 +46,11 @@ TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions", "clear", *
 WAITS_FOR_UNLOCK = ("remind", "claude", "run")
 URGENCY = ("low", "normal", "critical")
 TEXT_MAX = 2000
+TEXTS = ("title", "body", "text", "note", "to", "icon", *NOTIFY_LOOK)
 ICON = "lucide:zap"
 APP = "Nightdrive"
 UNLOCK_POLL = float(os.environ.get("NIGHTDRIVE_RULES_POLL") or 3)   # s between looks at the lock while it waits
-UNLOCK_MAX = 24 * 3600       # an action that waited this long for the unlock gives up
+UNLOCK_MAX = 24 * 3600       # a rule's action that waited this long for the unlock gives up, and says so; a row's never does
 # The tests' buses set it to `true`: a test's rule must not put notifications on the desktop it runs on
 NOTIFY_SEND = os.environ.get("NIGHTDRIVE_RULES_NOTIFY") or "notify-send"
 FIELD = re.compile(r"\{(@?[A-Za-z0-9_][A-Za-z0-9_.-]*)\}")
@@ -63,7 +64,7 @@ def problems(a, tools=None):
     needed, optional = TYPES[t]
     out = [f"{t}: unknown key {k!r}" for k in sorted(set(a) - needed - optional - {"type"})]
     out += [f"{t} needs {k}" for k in sorted(needed - set(a))]
-    for k in ("title", "body", "text", "note", "to", "icon", *NOTIFY_LOOK):
+    for k in TEXTS:
         if k in a and (not isinstance(a[k], str) or not (a[k].strip() or k == "note") or len(a[k]) > TEXT_MAX):
             out.append(f"{t}: {k} is text, at most {TEXT_MAX} characters")
     if a.get("urgency", "normal") not in URGENCY:
@@ -79,6 +80,22 @@ def problems(a, tools=None):
             out.append("tool: args is an object, the tool's arguments")
         elif tools is not None:
             out += tool_problems(a, tools)
+    return out
+
+
+def any_text(a):
+    """The action with "-" for each of its texts and words, so problems() checks its shape but not how long or empty they
+    are: for a row's, whose text came from a person or a signal and not from who wrote the rule."""
+    def dash(v):
+        return "-" if isinstance(v, str) else v
+
+    def dashes(v):
+        return [dash(x) for x in v] if isinstance(v, list) else v
+    if not isinstance(a, dict):
+        return a
+    out = {k: dash(v) if k in TEXTS else dashes(v) if k == "argv" else v for k, v in a.items()}
+    if isinstance(a.get("actions"), list):
+        out["actions"] = [{**b, "run": dashes(b.get("run"))} if isinstance(b, dict) else b for b in a["actions"]]
     return out
 
 
@@ -132,6 +149,14 @@ def filled(a, msg):
     if isinstance(out.get("args"), dict):
         out["args"] = {k: fill(v, msg) if isinstance(v, str) else v for k, v in out["args"].items()}
     return out
+
+
+def named(a, rule):
+    """A filled action whose title or text came out empty (a mail without a subject) with the rule's name in its place:
+    notify-send shows nothing without a title."""
+    row = rule.get("row") if rule.get("app") == "wait" else None     # its own label says "Waiting: …"
+    name = (row.get("label") or (row.get("signal") or {}).get("t") if row else rule.get("label")) or rule.get("on") or APP
+    return {**a, **{k: name for k in ("title", "text") if k in a and not a[k].strip()}}
 
 
 def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=(), look=None, clear=None):
@@ -194,11 +219,12 @@ def screen_locked():
     return events.screen_locked()
 
 
-def wait_for_unlock():
-    """True once the screen is unlocked (at once when it is), False when UNLOCK_MAX passed first."""
-    end = time.monotonic() + UNLOCK_MAX
+def wait_for_unlock(limit=None):
+    """True once the screen is unlocked (at once when it is), False when limit seconds passed first. Without a limit for a
+    row: nothing else starts it at the unlock, so a runner that gave up after a weekend's lock left it for the next login."""
+    start = time.monotonic()
     while screen_locked():
-        if time.monotonic() > end:
+        if limit is not None and time.monotonic() - start > limit:
             return False
         time.sleep(UNLOCK_POLL)
     return True
@@ -320,7 +346,7 @@ def take_row(rule, todo):
     waits = any(a["type"] in WAITS_FOR_UNLOCK for a in todo)
     row = rules_rows.take(rule["app"], rule["row"]["id"], waits=waits)
     if row is None:
-        log(f"rule {rule['id']}: taken already, cancelled, or the screen stayed locked")
+        log(f"rule {rule['id']}: taken already, or cancelled")
         return None
     return {**rule, "row": row}
 
@@ -338,8 +364,8 @@ def run_job(rule, msg, why="fired"):
     label = rule.get("label") or rule["on"]
     failed = []
     for a in todo:
-        a = a if row else filled(a, msg)   # a row's text is the user's own: {braces} in a reminder stay as typed
-        if a["type"] in WAITS_FOR_UNLOCK and not row and not wait_for_unlock():
+        a = named(a if row else filled(a, msg), rule)   # a row's text is the user's own: {braces} in a reminder stay as typed
+        if a["type"] in WAITS_FOR_UNLOCK and not row and not wait_for_unlock(UNLOCK_MAX):
             failed.append(f"{a['type']}: the screen stayed locked")
             continue
         try:

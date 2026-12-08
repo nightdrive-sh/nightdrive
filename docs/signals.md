@@ -107,21 +107,26 @@ nightdrive rules add mail.sent --if 'to contains matti' --unless 'mail.new threa
 | `--hold TEXT` | On a request only: before it happens, a card on the main display shows TEXT with Cancel and the action (Sleep, Lock…); Enter goes on, Esc cancels, and after a minute it goes on by itself |
 | `--instead` | Nightdrive's own notification for that signal doesn't show when this rule fires (below). On a request, the request doesn't happen and the rule's actions do |
 
-Actions run in the order given. `--remind`, `--claude` and `--run` wait for the screen to be unlocked;
-notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after. Each firing passes the bus
+Actions run in the order given. `--remind`, `--claude` and `--run` wait for the screen to be unlocked
+(a day at most, then a notification says it failed); notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after. Each firing passes the bus
 as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
 and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The launcher's Tools ›
 Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications (Enter mutes one);
 Enter twice on a rule removes it. The rules are kept
 in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form `list --json` shows.
-A rule edited there by hand into something the bus can't use (no `id`, a wrong type) is left out, and the journal says
-why (`journalctl --user -u nightdrive-signals`).
+A rule edited there by hand into something the bus can't use (no `id`, a wrong type) is left out but stays in the file,
+and `rules list` and the journal say why (`journalctl --user -u nightdrive-signals`). If the whole file isn't valid JSON,
+no rule or reminder runs until it is fixed; the next one added starts a new file, keeps yours as
+`rules.json.broken-TIME` beside it, and a notification says so.
+
+`rules remove all` removes your own rules (Claude's too), not reminders, scheduled commands, Mail's watches or quick tasks'
+rules. The last 20 removals can be restored, each with everything it took.
 
 `nightdrive schedule` and `nightdrive remind` keep theirs as rules too (`schedule-ID`, `remind-ID` in `rules list`,
 with the row in `row`): a time as `timer.fired` from the row's own timer, `wake`, `login`, `place.arrive` or
 `place.leave`, and `--from` as `@ts ge`. Make and change them with those commands, which keep their missed ones,
 **Run** or **Skip** and the week's limit; `rules remove ID` takes one away as `cancel` would. Each runs once, whoever
-starts it: it is taken out of the rules before it acts, and under the lock it is marked `unlock` and waits, so a
+starts it: it is taken out of the rules before it acts, and under the lock it is marked `unlock` and waits, however long, so a
 session that ends first leaves it for the next login. With the bus down its timer runs it itself, and a login runs
 what is still due; a wake or a place passed while the bus was down waits for the next one.
 

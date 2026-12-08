@@ -22,10 +22,10 @@ Dashboard #3752). hypr/scripts/rules runs it.
         --allow-run (rules_add_command, which always asks on the card)
   rules list [--removed] [--json]          the rules, then the default ones: the notifications the catalogue gives
                                            (--removed: the last removed ones, for restore). --json: {rules, defaults:
-                                           [rule + muted]}
+                                           [rule + muted], left_out: [why a rule in the file isn't used]}
   rules mute|unmute default:TOPIC [--json] a default notification off, or back on (rules_defaults.py)
   rules show ID [--json]
-  rules remove ID|all [--json]             kept for restore
+  rules remove ID|all [--json]             kept for restore; all: your own, not schedule's, remind's or Mail's
   rules restore ID [--json]                a removed one back (the undo of a remove)
   rules test TOPIC [KEY=VALUE…] [--key K] [--json]
         which rules a signal like this would fire now, the bus's states counting for while; nothing runs
@@ -326,13 +326,29 @@ def cmd_list(a):
         rows = rules_store.removed()
         return out({"rules": rows}, a.json, "\n".join(f"{describe(r)}\n    removed: {r.get('why', '')}"
                                                       for r in rows) or "No removed rules.")
-    rows, (_, defs) = rules_store.read(), defaults()
+    left_out = []
+    rows, (_, defs) = rules_store.read(left_out=left_out), defaults()
     if a.json:
-        return out({"rules": rows, "defaults": defs}, True, "")
+        return out({"rules": rows, "defaults": defs, "left_out": left_out}, True, "")
     print("\n".join(describe(r) for r in rows) or "No rules of your own.")
+    if left_out:
+        print(f"\nNot in use, to be fixed in {rules_store.path()}:")
+        print("\n".join("    " + line for line in left_out))
     if defs:
         print("\nDefault notifications (rules mute ID):")
         print("\n".join(describe(r) + ("  [muted]" if r["muted"] else "") for r in defs))
+
+
+def cmd_remove(a):
+    gone = rules_store.remove(a.id)
+    left = [r["id"] for r in rules_store.read()] if a.id == "all" else []
+    note = (f"Left: {', '.join(left)} (remind cancel, schedule cancel, nightmail watch cancel, or rules remove ID)"
+            if left else "")
+    if not gone:
+        fail("rules: no rules of your own" + (f"\n{note}" if note else "") if a.id == "all" else f"rules: no rule {a.id}")
+    tell_bus()
+    lines = [f"Removed {r['id']} (rules restore {r['id']})" for r in gone] + ([note] if note else [])
+    out({"removed": gone, **({"left": left} if left else {})}, a.json, "\n".join(lines))
 
 
 def cmd_mute(a):
@@ -370,6 +386,13 @@ def cmd_test(a):
 
 
 def main():
+    try:
+        run()
+    except rules_store.Unreadable as e:
+        fail(f"rules: {e}")
+
+
+def run():
     ap = argparse.ArgumentParser(prog="nightdrive rules", description="Rules on the signal bus (docs/signals.md)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("add", help="add a rule")
@@ -419,11 +442,7 @@ def main():
     elif a.cmd == "remove":
         if a.id.startswith(rules_defaults.PREFIX):
             fail(f"rules: {a.id} comes from the catalogue: rules mute {a.id}")
-        gone = rules_store.remove(a.id)
-        if not gone:
-            fail(f"rules: no rule {a.id}")
-        tell_bus()
-        out({"removed": gone}, a.json, "\n".join(f"Removed {r['id']} (rules restore {r['id']})" for r in gone))
+        cmd_remove(a)
     elif a.cmd == "restore":
         r, bad = rules_store.restore(a.id)
         if r is None:

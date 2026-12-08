@@ -559,4 +559,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except rules_rows.rules_store.Unreadable as e:   # nothing was written over it
+        die(str(e))
