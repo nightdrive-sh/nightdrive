@@ -17,7 +17,6 @@ Standard library only, as turn.py and permit.py: they run with the user manager'
 
 import json
 import os
-import shlex
 from pathlib import Path
 
 EXIT = "ExitPlanMode"
@@ -37,8 +36,11 @@ NOT_HERE = ("Not here: in Tasks a plan isn't approved with ExitPlanMode. Write t
             "--parent {n} --note \"what done looks like\" TITLE`), say in your reply that the plan is ready and end "
             "your turn. The user approves it on the task's page: Accept plan for a plan split into tasks, Do task for "
             "one session; until then this session stays in plan mode.")
-# A shell command is let through only when it is the one command: nothing run inside it or after it
-SHELL_RISKY = ("$(", "`", "<(", ">(")
+# What a word may have outside quotes, besides letters and digits (any language's). A list of what is safe, not of what
+# is dangerous: an operator, a newline, a comment, an expansion or a glob is whatever isn't here, and asks (#4701)
+PLAIN = frozenset("_-./,:+@%=~")
+# What a backslash escapes inside double quotes; before anything else it is itself
+DOUBLE_ESCAPES = '$`"\\'
 
 
 def do_mode(spec):
@@ -90,7 +92,7 @@ def own_child(tool, given, number):
                 return False
             if name == "--parent":
                 parent = value
-        elif not w or w.startswith("-") or set(w) <= set(";&|<>()"):
+        elif not w or w.startswith("-"):
             return False
         else:
             title.append(w)
@@ -98,16 +100,62 @@ def own_child(tool, given, number):
 
 
 def shell_words(command):
-    """The command's words when it is one command with nothing run inside it, else None"""
-    if any(s in command for s in SHELL_RISKY):
+    """The command's words as the shell gives them, when it is one command with nothing run inside or after it and
+    nothing expanded; else None. Read here and not with shlex, which tells neither a quoted ; from an operator nor
+    bash's comments from a # inside a word: a second command passed as a title or a note (#4701)"""
+    words, word = [], None                 # word: None between words, "" in one that is empty so far ('')
+    text = command.strip(" \t\n")
+    if "\0" in text:
         return None
-    try:
-        lex = shlex.shlex(command, posix=True, punctuation_chars=True)
-        lex.whitespace_split = True
-        lex.whitespace = " \t"            # an unquoted newline starts another command: it stays in a word, and fails
-        return list(lex)
-    except ValueError:
-        return None
+    i, end = 0, len(text)
+    while i < end:
+        c = text[i]
+        i += 1
+        if c in " \t":
+            if word is not None:
+                words.append(word)
+            word = None
+            continue
+        if c == "'":
+            close = text.find("'", i)
+            if close < 0:
+                return None
+            got, i = text[i:close], close + 1
+        elif c == '"':
+            got, i = double_quoted(text, i)
+            if got is None:
+                return None
+        elif c == "\\":
+            # One visible character or a space taken as it is ('it'\''s'); a continued line asks
+            got, i = text[i:i + 1], i + 1
+            if not " " <= got <= "~":
+                return None
+        elif c.isalnum() or c in PLAIN:
+            got = c
+        else:
+            return None
+        word = (word or "") + got
+    if word is not None:
+        words.append(word)
+    return words
+
+
+def double_quoted(text, i):
+    """The text from i to the closing double quote and the place after it; (None, i) when it isn't closed or the shell
+    would expand something in it. Every $ counts, not only $(: ${x@P} runs what x says"""
+    got = ""
+    while i < len(text):
+        c = text[i]
+        i += 1
+        if c == '"':
+            return got, i
+        if c in "$`":
+            return None, i
+        if c == "\\" and i < len(text) and text[i] in DOUBLE_ESCAPES + "\n":
+            c = "" if text[i] == "\n" else text[i]
+            i += 1
+        got += c
+    return None, i
 
 
 def own_note(tool, given, number):
@@ -137,8 +185,8 @@ def own_note_command(command, number):
             if "=" not in w and next(rest, None) is None:
                 return False
             flags += 1
-        elif not w or w.startswith("-") or set(w) <= set(";&|<>()"):
-            return False                   # another option, or a shell operator outside quotes
+        elif not w or w.startswith("-"):
+            return False                   # another option
         else:
             ids.append(w)
     return flags > 0 and len(ids) == 1 and same(ids[0], number)
