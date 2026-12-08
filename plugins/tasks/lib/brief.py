@@ -97,3 +97,14 @@ def rows(full, loaded, states, last_chars=None, with_list=True):
             pass
     most = LAST_CHARS if last_chars is None else max(0, last_chars)
     return [row(r, numbers, states, most, with_list) for r in full]
+
+
+class Compact(dict):
+    """An answer cli.py prints on one line, without the indent: a big list's overview, its size what matters"""
+
+
+def answer(now, view, lst, lists, full, loaded, last_chars=None):
+    """list --json --brief's answer: cli.cmd_list's, with the lists as name and open count, and the rows short"""
+    return Compact(now=now.strftime("%Y-%m-%dT%H:%M"), view=view, list=lst["name"] if lst else None,
+                   lists=[{"name": l["name"], "open": l["open"]} for l in lists], count=len(full),
+                   tasks=rows(full, loaded, states_of(full), last_chars, not lst))

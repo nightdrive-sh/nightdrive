@@ -95,10 +95,6 @@ DONE_MAX = 50   # the done view's newest: a list someone keeps for years would b
 PRIORITY = {"high": "1", "normal": "", "low": "9"}
 
 
-class Compact(dict):
-    """An answer printed on one line, without the indent: what list --brief gives (#4717)"""
-
-
 def priority(task):
     p = task.get("PRIORITY", "0")
     n = int(p) if p.isdigit() else 0
@@ -202,11 +198,7 @@ def cmd_list(a):
         # One list's own, as the window shows it: by due, then in the user's order (order.py), the done ones after
         rows.sort(key=lambda r: (r["done"],) + by_due(r))
     if a.json and a.brief:
-        # One line, without the indent: a big list's overview (#4717), its size what matters
-        return Compact(now=now.strftime("%Y-%m-%dT%H:%M"), view=a.view, list=lst["name"] if lst else None,
-                       lists=[{"name": l["name"], "open": l["open"]} for l in lists_json(None if lst else loaded)],
-                       count=len(rows), tasks=brief.rows(rows, loaded, brief.states_of(rows), a.last_chars,
-                                             not lst))
+        return brief.answer(now, a.view, lst, lists_json(None if lst else loaded), rows, loaded, a.last_chars)
     if a.json:
         return {"now": now.strftime("%Y-%m-%dT%H:%M"), "view": a.view, "list": lst["name"] if lst else None,
                 "lists": lists_json(None if lst else loaded), "count": len(rows), "tasks": rows}
@@ -624,7 +616,7 @@ def main(argv):
         out = a.fn(a)
     except (ValueError, store.NotFound) as e:
         sys.exit(str(e))
-    if a.json and isinstance(out, Compact):
+    if a.json and isinstance(out, brief.Compact):
         print(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     else:
         print(json.dumps(out, ensure_ascii=False, indent=1) if a.json else out)
