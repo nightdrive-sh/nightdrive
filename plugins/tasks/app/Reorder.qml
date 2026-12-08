@@ -25,6 +25,15 @@ Item {
     // A move that never returns would hold the window's reads for good (#4642): given up, the rows show as the files are
     Timer { id: giveUp; interval: root.patience; onTriggered: if (root.busy) { root.pending = 0; root.app.load() } }
 
+    // A move being written holds the reads, the page's tasks inside too (TaskEdits.moveInside): begin, and settle once its
+    // command has returned
+    function begin() { pending++; giveUp.restart() }
+    function settle() {
+        pending = Math.max(0, pending - 1)
+        returned++
+        if (!pending) app.load()
+    }
+
     parent: view.contentItem
     width: view.width
     height: 0
@@ -78,19 +87,17 @@ Item {
         if (where[0] === "--after") at = blockEnd(rows, at)
         rows.splice.apply(rows, [at, 0].concat(moved))
         app.arrange(rows, at)
-        pending++
-        giveUp.restart()
+        begin()
         cli.run(["move", "--json"].concat(where).concat(["--", id]), (d, err) => {
-            pending = Math.max(0, pending - 1)
-            returned++
             if (d) undos.push({ sid: d.undo, id: d.id, list: "" }, "")
             else toast.show(err, { danger: true })
-            if (!pending) app.load()
+            settle()
         })
     }
 
     // Dragging: the row's index, the gap it would go in (lo … hi + 1 of its span), and where the pointer is in the view
     property int from: -1
+    property var dragged: null          // the rows it began in
     property var range: ({ lo: 0, hi: -1 })
     property int slot: -1
     property real pointerY: 0
@@ -99,6 +106,7 @@ Item {
     function start(index) {
         if (!movable(index)) { refused(index); return }
         from = index
+        dragged = app.shown
         range = span(index)
         app.moveTo(index)
     }
@@ -119,13 +127,15 @@ Item {
         }
         slot = Math.max(range.lo, Math.min(range.hi + 1, s))
     }
-    // The drag went out of the window (TaskLine: a line of text for another app): the rows stay as they were
-    function cancel() { from = -1; slot = -1 }
+    // The drag went out of the window (TaskLine: a line of text for another app), or its rows were replaced (TaskList):
+    // the rows stay as they were
+    function cancel() { from = -1; slot = -1; dragged = null }
     function end() {
         if (!dragging) return
-        const f = from, s = slot, rows = app.shown, hi = range.hi
-        from = -1; slot = -1
-        if (s < 0) return
+        const f = from, s = slot, rows = app.shown, hi = range.hi, same = rows === dragged
+        cancel()
+        // Other rows than it began in: the places are others' now, and it was their change that ended it, not the user (#4766)
+        if (s < 0 || !same) return
         // A gap among the tasks open under a row is the gap after them (#4175)
         let t = s
         while (t < rows.length && rows[t].depth) t++

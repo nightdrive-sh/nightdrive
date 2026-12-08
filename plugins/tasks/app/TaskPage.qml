@@ -49,7 +49,8 @@ Item {
     signal doInner(var task)       // a task inside's Do task, without opening it (InnerList, #4461); a thread card's (#4481)
     signal undoAdded(var sids)     // the thread's card of tasks its session added: Undo (AddedCard, #4481)
     signal addInside()
-    signal moveInside(var task, var where)   // a task inside dragged to another place (InnerList)
+    readonly property bool dragging: note.dragging      // a task inside is dragged: the reads wait (Reads.held)
+    signal moveInside(var task, var where, var failed)   // a task inside dragged to another place (InnerList)
     signal send(string text)
     signal edit(string old, string text)   // a queued message changed in its place (Thread, #4052)
     signal retry(var line)         // a line of yours that didn't go: again, or put away (Thread, #3926)
@@ -397,7 +398,7 @@ Item {
         onCopyNumber: t => page.copyInner(t)
         onAddInside: page.addInside()
         onDoInner: t => page.doInner(t)
-        onMoveInside: (t, where) => page.moveInside(t, where)
+        onMoveInside: (t, where, failed) => page.moveInside(t, where, failed)
         onEditNote: page.editNote()
     }
     NoteEdit {

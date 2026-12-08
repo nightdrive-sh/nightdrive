@@ -51,6 +51,9 @@ Item {
     onTasksChanged: {
         const keep = viewKey === modelKey ? list.contentY : null
         modelKey = viewKey
+        // The dragged row goes with the old rows, which Qt may give as its drop: the drag ends with nothing moved. A read
+        // waits for the drop (Reads.held); this is another view picked by a key meanwhile, and the like (#4766)
+        if (dragOut && dragOut.held) { if (mover) mover.cancel(); dragOut.leave() }
         list.model = tasks
         if (keep === null) return
         list.forceLayout()

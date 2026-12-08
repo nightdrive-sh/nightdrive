@@ -18,7 +18,7 @@ Column {
     signal openNumber(int n)                // a row's Waiting for #N (#4369)
     signal addInside()
     signal doTask(var task)                 // a row's Do task (#4461)
-    signal move(var task, var where)        // ["--before", id] or ["--after", id]
+    signal move(var task, var where, var failed)    // ["--before", id] or ["--after", id]; failed() if it wasn't written
     property string owner: ""                // the page's task: each keeps its own pick, so back from one inside finds it
     property Flickable scroller: null       // the page, scrolled to show the picked row
 
@@ -78,7 +78,11 @@ Column {
     // Dragging: the row's index and the gap it would go in (0 … openCount: never among the done)
     property int from: -1
     property int slot: -1
+    property var dragged: null              // the rows it began in
     readonly property bool dragging: from >= 0
+    // Replaced, the dragged row is gone, and Qt may or may not say the drag ended: it ends here, with nothing moved (#4766)
+    onRowsChanged: if (dragging && rows !== dragged) cancel()
+    function cancel() { from = -1; slot = -1; dragged = null }
     readonly property int rowHeight: 48
     readonly property real step: rowHeight + list.spacing
 
@@ -87,8 +91,9 @@ Column {
         slot = Math.max(0, Math.min(openCount, Math.round(y / step)))
     }
     function drop() {
-        const f = from, s = slot, r = rows
-        from = -1; slot = -1
+        const f = from, s = slot, r = rows, same = r === dragged
+        cancel()
+        if (!same) return
         // The gap just before or after itself: it stays
         if (f < 0 || s < 0 || s === f || s === f + 1) return
         const where = s < openCount ? ["--before", r[s].id] : ["--after", r[openCount - 1].id]
@@ -96,7 +101,8 @@ Column {
         const t = moved.splice(f, 1)[0]
         moved.splice(s > f ? s - 1 : s, 0, t)
         arranged = moved
-        move(t, where)
+        // Not written, the next read is the same as the last and sets nothing: the files' order is back here (#4766)
+        move(t, where, () => { box.arranged = null })
     }
 
     spacing: 4
@@ -226,7 +232,7 @@ Column {
                         grabPermissions: PointerHandler.TakeOverForbidden
                         cursorShape: Qt.ClosedHandCursor
                         onActiveChanged: {
-                            if (active) { box.from = rowItem.index; box.aim(centroid.scenePosition) }
+                            if (active) { box.dragged = box.rows; box.from = rowItem.index; box.aim(centroid.scenePosition) }
                             else box.drop()
                         }
                         onCentroidChanged: if (active) box.aim(centroid.scenePosition)

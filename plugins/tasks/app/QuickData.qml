@@ -14,12 +14,28 @@ Item {
     property var all: []
     readonly property var rows: all.filter(r => !r.until || r.until <= now)
     property int current: -1            // the keys' row in the view, -1 for none (as the list's, #4156)
+    // Its row's id: the pick stays on it when others come or go above it, as the list's (ListKeys.repick, #4766)
+    property string pickedId: ""
+    function notePicked() { const r = rows[current]; pickedId = r ? r.id : "" }
+    onCurrentChanged: notePicked()
+    onRowsChanged: {
+        const i = pickedId ? rows.findIndex(r => r.id === pickedId) : -1
+        current = i >= 0 ? i : Math.min(current, rows.length - 1)
+        notePicked()
+    }
     function picked() { return rows[current] || null }
     function move(n) { current = Math.max(0, Math.min(rows.length - 1, current + n)) }
     readonly property string path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
                                    + "/nightdrive/tasks/quick.json"
 
+    // A row or a project is dragged: the sidebar's count of these would replace its rows (Reads.held, #4766)
+    property bool held: false
+    property string late: ""
+    onHeldChanged: if (!held) Qt.callLater(resume)
+    function resume() { if (late && !held) { const t = late; late = ""; take(t) } }
+
     function take(text) {
+        if (held) { late = text; return }
         try {
             const d = JSON.parse(text)
             all = Array.isArray(d.rows) ? d.rows : []

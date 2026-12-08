@@ -17,6 +17,17 @@ QtObject {
     required property var askMenu
     required property var keyRoot       // the item that takes the window's keys
 
+    // The picked row stays on its task when the rows change (a sync, Claude's tools, a run's end): by its place alone, a
+    // row come or gone above it moved the frame to the next task, and d, Ctrl+D or ⏎ acted on that one (#4766). A
+    // task gone from the view leaves its place, at most the last row. at: the place it had
+    function repick(id, at) {
+        const shown = app.shown
+        // Its place first: one task may show twice, also inside another
+        const i = !id || shown[at] && shown[at].id === id ? -1 : shown.findIndex(t => t.id === id)
+        app.current = i >= 0 ? i : Math.min(at, shown.length - 1)
+        notePicked()
+    }
+    function notePicked() { const t = app.shown[app.current]; app.pickedId = t ? t.id : "" }
     function picked() { return app.keys ? app.shown[app.current] || null : null }
     // The first key shows a row picked but hidden (the search's first) where it is; the next ones move it
     // ↓ ↑ j k pick the task the pointer last moved onto, before going on from the picked one, even as the first key; with

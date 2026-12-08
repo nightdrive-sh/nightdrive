@@ -31,6 +31,7 @@ Scope {
         property string places: ""      // History's places as JSON; "": none kept (a first start)
         property int at: -1
         property int current: -1
+        property string pickedId: ""   // its task: the landing that reloads the window moves rows too (#4766)
         property bool keys: false
         property int pane: 0
         property string pmChoice: ""    // the window's null, true, false as "", "on", "off"
@@ -66,6 +67,7 @@ Scope {
         function onSidebarChoiceChanged() { if (keep.live) kept.sidebarChoice = keep.choice(keep.app.sidebarChoice) }
         function onKindFilterChanged() { if (keep.live) kept.kindFilter = keep.app.kindFilter }
         function onCurrentChanged() { if (keep.live) kept.current = keep.app.current }
+        function onPickedIdChanged() { if (keep.live) kept.pickedId = keep.app.pickedId }
         function onKeysChanged() { if (keep.live) kept.keys = keep.app.keys }
         function onInFrontChanged() { if (keep.live && keep.app.inFront) kept.front = "" }
     }
@@ -91,7 +93,7 @@ Scope {
     // own, Needs you or Today, as on a first start)
     function restore() {
         // Read before anything is set: opening the task resets the page's pane
-        const k = { at: kept.at, current: kept.current, keys: kept.keys, pane: kept.pane, pmChoice: kept.pmChoice,
+        const k = { at: kept.at, current: kept.current, pickedId: kept.pickedId, keys: kept.keys, pane: kept.pane, pmChoice: kept.pmChoice,
                     sidebarChoice: kept.sidebarChoice, kindFilter: kept.kindFilter, draft: kept.draft, pmDraft: kept.pmDraft,
                     pmTyping: kept.pmTyping, pmCursor: kept.pmCursor, front: kept.front }
         const field = parse(kept.field, null), windows = parse(kept.windows, [])
@@ -113,7 +115,7 @@ Scope {
             if (!drafts && k.draft) page.draft = k.draft
             if (!pmDrafts && k.pmDraft) pm.draft = k.pmDraft
             app.setKindFilter(k.kindFilter)
-            app.current = Math.min(k.current, app.shown.length - 1)      // -1: none picked (#4156)
+            app.repick(k.pickedId, k.current)       // -1: none picked (#4156)
             app.keys = k.keys
             page.pane = k.pane
             back = true
@@ -130,7 +132,7 @@ Scope {
         live = true
         // What was put back is kept again as it is now
         savePlaces()
-        kept.current = app.current; kept.keys = app.keys; kept.pane = page.pane
+        kept.current = app.current; kept.pickedId = app.pickedId; kept.keys = app.keys; kept.pane = page.pane
         kept.pmChoice = choice(app.pmChoice); kept.sidebarChoice = choice(app.sidebarChoice); kept.kindFilter = app.kindFilter
         kept.drafts = JSON.stringify(page.drafts); kept.pmDrafts = JSON.stringify(pm.drafts); kept.draft = ""; kept.pmDraft = ""
         kept.field = JSON.stringify(field); kept.pmTyping = k.pmTyping; kept.pmCursor = k.pmCursor

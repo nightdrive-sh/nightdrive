@@ -80,6 +80,8 @@ FloatingWindow {
     property int current: 0                 // KindMenu's filter sets it; nothing here filters
     readonly property var marks: QtObject { readonly property int count: 0; readonly property var tasks: []; function clear() {} }
     readonly property var inbox: main.inbox
+    readonly property var mover: main.mover             // a move inside holds the main window's reads
+    readonly property bool dragging: taskPage.dragging
     readonly property var work: taskRuns
     function load() { main.load() }
     function patchTasks(to) { return main.patchTasks(to) }
@@ -266,7 +268,7 @@ FloatingWindow {
             onDoInner: t => taskRuns.start("do", t)
             onUndoAdded: sids => undoSteps.undo({ sid: sids[0], sids: sids })
             onAddInside: taskEdits.add(tw.openTask.id, "", "")
-            onMoveInside: (t, where) => taskEdits.moveInside(t, where)
+            onMoveInside: (t, where, failed) => taskEdits.moveInside(t, where, failed)
             onSend: text => talk.send(text)
             onEdit: (old, text) => talk.edit(old, text)     // a queued message changed (↑, #4052), as the main window's
             onRetry: line => talk.retry(line)

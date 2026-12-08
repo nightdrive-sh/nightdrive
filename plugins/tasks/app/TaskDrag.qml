@@ -21,26 +21,34 @@ Item {
     property var sidebar: null             // Sidebar: its projects take a dragged task
     property var edits: null               // TaskEdits: moveTo
 
+    property bool held: false              // a row is dragged inside the window: the reads wait (Reads.held, #4766)
+    property var target: null              // the project under it, itself: its row's place may change before the drop
+
     // Inside the window: the project under the pointer, if it is another one than the task's own
     function over(scenePos, t) {
         at = scenePos
         inside = true
+        held = true
         if (!sidebar) return
         sidebar.dropIndex = sidebar.dropAt(scenePos, i => {
             const s = sidebar.sources[i]
             return s.kind === "list" && s.id !== t.list_id
         })
+        target = sidebar.sources[sidebar.dropIndex] || null
     }
     // On release: moved to the project under it, true; else false (the reorder's drop goes on)
     function drop(t) {
-        inside = false
-        if (!sidebar || sidebar.dropIndex < 0) return false
-        const s = sidebar.sources[sidebar.dropIndex]
-        sidebar.dropIndex = -1
+        const s = target
+        leave()
+        if (!s) return false
         edits.moveTo(t, s)
         return true
     }
-    function leave() { inside = false; if (sidebar) sidebar.dropIndex = -1 }
+    // The button is up (shell.qml) and the row never said so: the list scrolled it away under the drag. Else the reads
+    // would wait for its drop for good
+    function lost(mover) { if (held) { mover.cancel(); leave() } }
+    // Out of the window, or the rows replaced under it (TaskList): it drops on nothing
+    function leave() { inside = false; held = false; target = null; if (sidebar) sidebar.dropIndex = -1 }
 
     // The title is words that go into the user's prompt: one line, no control or direction characters, its double
     // quotes made single so the quoted title ends where it seems to, cut short (as Mail's refs.js does a subject)
@@ -55,6 +63,7 @@ Item {
     function line(t) { return "Task #" + t.number + ": \"" + clean(t.title) + "\" (" + clean(t.list) + "; read it with tasks_get) " }
 
     function prepare(t) {
+        held = true
         chip.label = "#" + t.number + "  " + (t.title || "")
         chip.grabToImage(r => root.grab = r, Qt.size(chip.width, chip.height))
     }

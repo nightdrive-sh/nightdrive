@@ -52,13 +52,21 @@ Item {
     function sessions() { readSessions.running = true }
     function pollRuns() { readRuns.running = true }
 
+    // While a row or a project is dragged nothing read is set: new rows replace the dragged one under the pointer, which Qt
+    // may give as its drop before the button is let go, or lose the drag (#4766). What came meanwhile is read once it is
+    readonly property bool held: app.dragging
+    onHeldChanged: if (!held) Qt.callLater(resume)     // after the drop, whose move then holds the read (reorder.busy)
+    function resume() { if (again && !held && !listing) { again = false; load() } }
+
     function load() {
         if (reorder.busy) return            // its last move reads again
+        if (held) { again = true; return }
         if (listing) { again = true; return }
         listing = true
         const written = patches.filter(p => p.written), moves = reorder.returned, keep = keptList    // what was so as it began
         listCli.run(["list", "--json", "--view", "all"], (d, err, text) => {
             listing = false
+            if (held) { again = true; return }
             if (again) { again = false; load() }
             if (!d) { toast.show(err, { danger: true }); app.loadFailed = true; return }
             app.loadFailed = false
@@ -73,6 +81,8 @@ Item {
             // another computer): its row is found again by what it is
             // Not on the first read: the view then is source's placeholder, which the first read picks itself
             const was = app.searching || !app.opened ? null : app.view
+            // The picked task too: between the new tasks and the view found again, the rows may be another view's
+            const pick = app.pickedId, at = app.current
             app.tasks = patched(d.tasks, patches)
             app.lists = d.lists
             app.today = d.now.slice(0, 10)
@@ -95,7 +105,7 @@ Item {
                 if (i >= 0) { app.pickSource(i); return }
             }
             if (was && was.kind) app.refind(was)
-            if (app.current >= 0) app.current = Math.min(app.current, app.shown.length - 1)
+            app.repick(pick, at)
         })
     }
     function readThread() {
@@ -127,7 +137,7 @@ Item {
             // Mostly the same as 4 s ago: then nothing is set. A new array, even an equal one, works out every
             // task's state, the sidebar and the rows again, up to 26 ms in which a key typed doesn't show (#3957)
             onStreamFinished: {
-                if (text === reads.sessionsText) return
+                if (reads.held || text === reads.sessionsText) return       // held: the next one, in 4 s, sets it
                 reads.sessionsText = text
                 try { reads.app.sessions = JSON.parse(text) } catch (e) { reads.app.sessions = [] }
             }
@@ -142,7 +152,7 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 // As the sessions' (above): only a change is set, which is seldom (#3957)
-                if (text === reads.runsText) return
+                if (reads.held || text === reads.runsText) return
                 let r = {}
                 try { r = JSON.parse(text) } catch (e) { return }
                 reads.runsText = text

@@ -17,8 +17,8 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-APP = HERE.parent / "app"
-REPO = HERE.parents[2]
+sys.path.insert(0, str(HERE))
+from window_run import window  # noqa: E402
 
 # In cli.py's place: the real one, but a change takes a moment, FAIL's done fails and HANG's never returns. Land is only
 # a file here, and LAND's branch waits until it is there: landing itself is landing_test.py's
@@ -110,9 +110,6 @@ DRIVER = r'''
 }
 '''
 
-# The big preview is a layer over the screen, which offscreen has none of
-PREVIEW = "import QtQuick\nItem { property var c; signal dismissed(); function open(list, i) {} }\n"
-
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
 class Reads(unittest.TestCase):
@@ -120,26 +117,7 @@ class Reads(unittest.TestCase):
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            app, lib = tmp / "plugins/tasks/app", tmp / "plugins/tasks/lib"
-            app.mkdir(parents=True)
-            lib.mkdir()
-            (tmp / "config").symlink_to(REPO / "config")
-            for f in APP.iterdir():
-                if f.name not in ("shell.qml", "kit"):
-                    (app / f.name).symlink_to(f.resolve())
-            (app / "kit").mkdir()
-            for f in (APP / "kit").resolve().iterdir():
-                if f.name != "AppImagePreview.qml":
-                    (app / "kit" / f.name).symlink_to(f)
-            (app / "kit/AppImagePreview.qml").write_text(PREVIEW)
-            shell = (APP / "shell.qml").read_text().rstrip()
-            assert shell.endswith("}")
-            # AppReload watches the files for a change: none comes here
-            (app / "shell.qml").write_text(shell[:-1].replace("    AppReload {}\n", "") + DRIVER)
-            for f in HERE.iterdir():
-                if f.name != "cli.py":
-                    (lib / f.name).symlink_to(f)
-            (lib / "cli.py").write_text(CLI)
+            app = window(tmp, DRIVER, CLI)
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", NIGHTDRIVE_TASKS_DIR=str(tmp / "tasks"),
                        XDG_STATE_HOME=str(tmp / "state"), REAL_CLI=str(HERE / "cli.py"), LANDED=str(tmp / "landed"))
             ids = {}

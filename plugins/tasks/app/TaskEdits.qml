@@ -158,9 +158,17 @@ QtObject {
 
     // A task inside another dragged to another place on its page (InnerList, #4095): where is --before or --after a
     // task inside the same one. The page shows the move already, so no toast, as Reorder's; ⌘Z takes it back
-    function moveInside(t, where) {
+    // failed: the page's, which puts the order back. The reads wait for it as for Reorder's, else one begun before it was
+    // written would show the old order for a moment
+    function moveInside(t, where, failed) {
         if (!t) return
-        cli.run(["move", "--json"].concat(where).concat(["--", t.id]), (d, err) => { if (!done(d, err, () => "")) app.load() })
+        const mover = app.mover
+        mover.begin()
+        cli.run(["move", "--json"].concat(where).concat(["--", t.id]), (d, err) => {
+            const ok = done(d, err, () => "")
+            mover.settle()
+            if (!ok && failed) failed()
+        })
     }
 
     function trash(t) {

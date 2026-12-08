@@ -90,7 +90,7 @@ ShellRoot {
             return out
         }
         readonly property var sources: Status.sources(tasks, lists, states, today, now, projectPins.fold, quickData.rows.length)
-        QuickData { id: quickData; cli: cli; undos: undoSteps; now: win.now }
+        QuickData { id: quickData; cli: cli; undos: undoSteps; now: win.now; held: win.dragging }
         readonly property var quick: quickData
         // Each project's icon and colour by its id, for the rows and a task's page (#3882)
         readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
@@ -130,6 +130,9 @@ ShellRoot {
         // The list's picked row, -1 for none: a view comes with none, and the first ↓ ↑ j k or a click picks one
         // (#4156). The first row picked at once looked like the keys' place before any key was pressed
         property int current: -1
+        property string pickedId: ""        // its task, which it stays on when the rows change (ListKeys.repick, #4766)
+        onCurrentChanged: listKeys.notePicked()
+        function repick(id, at) { listKeys.repick(id, at) }
         property bool keys: false           // the keys have moved in the list: its picked row shows
         function unpick() { current = -1; keys = false }
         // Several tasks marked at once (Marks, #3928): another view drops them, a read the ones gone from it
@@ -152,7 +155,7 @@ ShellRoot {
             if (f && typeof f.text === "string" && f.text.length && !taskList.searchBar.typing) return
             if (d < 0) history.back(); else history.forward()
         }
-        onShownChanged: markSet.prune()
+        onShownChanged: { markSet.prune(); repick(pickedId, current) }
 
         // The sidebar gives way in a narrow window (as the old Tasks window's). There ⌘B, h, the list's sidebar button
         // or the 1–9 keys' views open it in the list's place, the window's whole width, as Inbox's one pane (#4191): a
@@ -218,6 +221,9 @@ ShellRoot {
             app: win; listCli: listCli; threadCli: threadCli; toast: toast; viewKeep: viewKeep; threads: threads; talk: talk
             reorder: reorder; runs: taskRuns
         }
+        // A row, a project or a task inside is dragged, here or in a task's own window: what is read waits (Reads.held)
+        readonly property bool dragging: taskDrag.held || reorder.dragging || side.dragging || taskPage.dragging
+                                         || taskWindows.windows.some(w => w.dragging)
         function load() { reads.load(); builds.load() }
         function patchTasks(to) { return reads.patch(to) }   // shown before its command returns (#4219)
         function settled(shown, ok) { reads.settle(shown, ok) }
@@ -340,7 +346,7 @@ ShellRoot {
                         taskWindows.pressed(point.scenePosition)
                         taskPage.letGo(point.scenePosition)
                         pmPane.letGo(point.scenePosition)
-                    }
+                    } else Qt.callLater(() => taskDrag.lost(reorder))       // after the row's own drop
                 }
                 // Back and forward: only those buttons, so nothing under it misses a click it takes
                 TapHandler {
@@ -498,7 +504,7 @@ ShellRoot {
                 onDoInner: t => taskRuns.start("do", t)
                 onUndoAdded: sids => undoSteps.undo({ sid: sids[0], sids: sids })
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
-                onMoveInside: (t, where) => taskEdits.moveInside(t, where)
+                onMoveInside: (t, where, failed) => taskEdits.moveInside(t, where, failed)
                 onSend: text => talk.send(text)
                 onEdit: (old, text) => talk.edit(old, text)
                 onRetry: line => talk.retry(line)

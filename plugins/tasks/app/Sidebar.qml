@@ -19,6 +19,11 @@ AppSidebar {
     // A pinned project dragged among the pinned: the row it goes before (or after, the last), where a line shows
     property int pinFrom: -1
     property int pinTo: -1
+    property var pinRows: null        // the rows it began in
+    readonly property bool dragging: pinFrom >= 0
+    // Replaced, the dragged row is gone, and Qt may or may not say the drag ended: it ends here, with nothing moved (#4766)
+    onSourcesChanged: if (dragging && sources !== pinRows) pinCancel()
+    function pinCancel() { pinFrom = -1; pinTo = -1; pinRows = null }
     property bool pinAfter: false
     function pinOver(scenePos) {
         let last = -1
@@ -32,8 +37,9 @@ AppSidebar {
         pinTo = last; pinAfter = true
     }
     function pinDrop() {
-        if (pinFrom >= 0 && pinTo >= 0 && pins) pins.moveTo(sources[pinFrom].id, sources[pinTo].id, pinAfter)
-        pinFrom = -1; pinTo = -1
+        const f = pinFrom, t = pinTo, same = sources === pinRows
+        pinCancel()
+        if (f >= 0 && t >= 0 && same && pins) pins.moveTo(sources[f].id, sources[t].id, pinAfter)
     }
     // The row under a point of the window, if take(index) says it would take the drop; else -1
     function dropAt(scenePos, take) {
@@ -153,7 +159,7 @@ AppSidebar {
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     cursorShape: Qt.ClosedHandCursor
                     onActiveChanged: {
-                        if (active) { side.pinFrom = entry.index; side.pinOver(centroid.scenePosition) }
+                        if (active) { side.pinRows = side.sources; side.pinFrom = entry.index; side.pinOver(centroid.scenePosition) }
                         else side.pinDrop()
                     }
                     onCentroidChanged: if (active) side.pinOver(centroid.scenePosition)

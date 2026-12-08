@@ -26,7 +26,8 @@ Flickable {
     signal copyNumber(var task)
     signal addInside()
     signal doInner(var task)        // a task inside's Do task (InnerList, #4461)
-    signal moveInside(var task, var where)
+    readonly property bool dragging: innerList.dragging     // a task inside is dragged: the reads wait (Reads.held)
+    signal moveInside(var task, var where, var failed)
     signal editNote()
 
     // Lines a long note shows before Show more: about half a 1400×900 window, so what is under it stays in sight
@@ -179,7 +180,7 @@ Flickable {
             onOpenNumber: n => view.openNumber(n)
             onAddInside: view.addInside()
             onDoTask: t => view.doInner(t)
-            onMove: (t, where) => view.moveInside(t, where)
+            onMove: (t, where, failed) => view.moveInside(t, where, failed)
         }
 
         Attachments {
