@@ -179,7 +179,9 @@ Every computer has all the files, so losing the Hub loses no tasks, notes or rec
 address or another) and join it on each computer (`nightdrive hub join URL`). At the same address the sync stops
 when it notices another Hub there, since a machine given the old one's name would answer the same way: the top bar
 shows a red shield, Settings › Hub says so, and joining again (*Use the new Hub…* there, or `nightdrive hub join URL`)
-says whose machine it is and asks before syncing. The first computer fills the new Hub, and the others add what only they have. Nothing is deleted on any
+says whose machine it is and asks before syncing. [Ask Claude on the Hub](#ask-claude-on-the-hub) has nobody to
+ask, so it stops syncing too: once a computer has joined the new Hub, run `nightdrive hub setup you@server ask on` again
+there, which points it at the Hub that computer syncs with. The first computer fills the new Hub, and the others add what only they have. Nothing is deleted on any
 of them, even a task deleted while the Hub was gone (it comes back: delete it again). Each computer remembers what its
 files were before, so a task changed on only one computer takes that change everywhere; only one changed on two is
 merged or kept twice, as above.
@@ -227,7 +229,8 @@ newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https:/
 
 - **What runs:** `nightdrive-hub-ask`, a system service that runs as your user beside the Hub, not inside it. It is a Hub
   client like a computer, named `hub`, with its own copy of Tasks, Notes and Inbox in
-  `~/.local/share/nightdrive/hub-ask/home`. It syncs before and after each request. A request runs `claude -p` as the
+  `~/.local/share/nightdrive/hub-ask/home`. It syncs before and after each request, with the Hub (address and id)
+  this computer synced with when you ran `ask on`; a sync that fails is said in the conversation. A request runs `claude -p` as the
   desktop's Ask Claude does, but with only these tools. Claude can read and change, but not delete, run commands, use
   the web or reach Mail, Deck or devices; secrets stay hidden from it. Every change can be undone: ask Claude to undo it.
 - **Who gets in:** `tailscale serve` on port 8471 (`https://server.tailnet.ts.net:8471`), for your own Tailscale login

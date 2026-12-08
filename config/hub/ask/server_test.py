@@ -62,7 +62,7 @@ class HubAskTest(unittest.TestCase):
         self.state = self.home / ".local/state/nightdrive/ask"
         self.state.mkdir(parents=True)
         self.runner = turn.Runner(self.home, claude, self.state)
-        self.runner.sync = lambda cid=None: True       # no Hub here: the sync's own tests are config/hub/lib's
+        self.runner.sync = lambda cid=None: None       # no Hub here: the sync's own tests are config/hub/lib's
         self.sock = str(root / "run/ask.sock")
         self.srv = server.Server(self.sock, server.HubAsk(self.runner, server.Counter(root / "count.json", 3)),
                                  OWNER, peer=os.getuid())

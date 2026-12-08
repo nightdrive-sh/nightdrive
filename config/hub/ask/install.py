@@ -83,12 +83,14 @@ true
 """
 
 
-def unit(user, home, python, hub, owner, limit):
-    """The system unit, run as the user, sandboxed to its own folder (UMask 077: what it writes is the user's alone)."""
+def unit(user, home, python, hub, hub_id, owner, limit):
+    """The system unit, run as the user, sandboxed to its own folder (UMask 077: what it writes is the user's alone).
+    hub_id: the Hub's id as this computer syncs with it; the service's copy joins that Hub again when its own differs
+    (joined.py), and only this, run by the person, changes it (#4679)."""
     base = "%s/%s" % (home, BASE)
     cmd = " ".join(shlex.quote(w) for w in (
-        python, base + "/src/config/hub/ask/server.py", "--socket", SOCK, "--hub", hub, "--owner", owner,
-        "--claude", home + "/.local/bin/claude", "--limit", str(limit)))
+        python, base + "/src/config/hub/ask/server.py", "--socket", SOCK, "--hub", hub, "--hub-id", hub_id,
+        "--owner", owner, "--claude", home + "/.local/bin/claude", "--limit", str(limit)))
     return """[Unit]
 Description=Nightdrive Hub's Ask Claude: Tasks, Notes and Inbox while your computer is off
 After=network-online.target tailscaled.service
@@ -238,6 +240,12 @@ def on(target, limit=30, again=False, ssh=None):
         print("Join the Hub first (nightdrive hub setup or join): the service syncs with the Hub this computer "
               "uses.", file=sys.stderr)
         return 1
+    st = settings.read_json(settings.status_file(), {}) or {}
+    if not cfg.get("server") or st.get("state") == "hub_changed":
+        # The service takes the Hub this computer syncs with, by its id: one this computer hasn't confirmed isn't it
+        print("This computer doesn't sync with the Hub at %s yet%s: nightdrive hub join %s first, then this again." %
+              (cfg["url"], " (another Hub answers there)" if cfg.get("server") else "", cfg["url"]), file=sys.stderr)
+        return 1
     owner = remote.local_login()
     if not owner:
         print("Tailscale doesn't say who you are here (tailscale status): the service lets in only your login.",
@@ -267,7 +275,8 @@ def on(target, limit=30, again=False, ssh=None):
                   "key (%s)" % CRED)
         print("  - with sudo there: the service %s (as %s, sandboxed, at most %d requests a day), and tailscale "
               "serve on port %d for %s only" % (NAME, user, limit, PORT, owner))
-        print("  - sync it with the Hub at %s" % cfg["url"])
+        print("  - sync it with the Hub at %s (%s), joining it again if it synced with another" %
+              (cfg["url"], cfg["server"]))
         if not remote.confirm("Go ahead?"):
             print("Nothing changed on %s." % ssh.target)
             return 0
@@ -282,7 +291,7 @@ def on(target, limit=30, again=False, ssh=None):
             tok_path = '${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/%s-token' % NAME
             put(ssh, tok_path, tok + "\n")
         unit_path = "%s/%s/%s.service" % (home, BASE, NAME)
-        put(ssh, unit_path, unit(user, home, facts["python"], cfg["url"], owner, limit))
+        put(ssh, unit_path, unit(user, home, facts["python"], cfg["url"], cfg["server"], owner, limit))
         env = "TOKEN=%s\nUNIT=%s\nUNIT_NAME=%s\nPORT=%d\nSOCK=%s\nCRED=%s\nBASE=\"$HOME/%s\"\n" % (
             tok_path and '"%s"' % tok_path, shlex.quote(unit_path), NAME, PORT, SOCK, CRED, BASE)
         print("\nWhat needs root on %s (sudo asks there):" % ssh.target)

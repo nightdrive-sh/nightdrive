@@ -8,7 +8,10 @@ toast's AskClaudeEvents.js) reads these too:
     {"type":"nightdrive_end","status":done|error|timeout|cancelled,"message":…,"at":ms}
 
 The copy of Tasks, Notes and Inbox is synced with the Hub before the turn (what the phone just changed) and after it
-(what Claude changed). Everything lives in the service's own HOME: the copy, Claude Code's settings and sessions, the
+(what Claude changed), joined to it again first when `ask on` named another (joined.py). A sync that fails is said in
+the conversation, in a line of text before Claude's answer or after it (notice()), and Claude is told of the first in
+its system prompt: else Claude would answer from an old copy, and its changes stay on the server, unseen (#4679).
+Everything lives in the service's own HOME: the copy, Claude Code's settings and sessions, the
 conversations (~/.local/state/nightdrive/ask, the desktop's layout).
 """
 import json
@@ -18,6 +21,8 @@ import sys
 import threading
 import time
 from pathlib import Path
+
+import joined
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -83,10 +88,26 @@ def mcp_config(cid):
                                              str(REPO / "config/mcp/hub.py")]}}}
 
 
-def flags(cid, resumed, name, mcp, model=None):
+def unsynced(why):
+    """The system prompt's line for a turn whose sync before it failed."""
+    return (" Syncing with the Hub failed just before this request (%s), so their Tasks, Notes and Inbox here may be "
+            "out of date, and what you change reaches their devices only once it syncs. They see this too; mention it "
+            "only when it matters to the answer." % why)
+
+
+def notice(text):
+    """A line of text in the conversation as Claude's own text comes (a block of its own), which every reader of the
+    events shows: the desktop's AskClaudeEvents.js and Companion's, through lib/ask.py's slim()."""
+    return (line({"type": "stream_event", "nightdrive": "sync",
+                  "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": text}}}) +
+            line({"type": "stream_event", "nightdrive": "sync", "event": {"type": "content_block_stop"}}))
+
+
+def flags(cid, resumed, name, mcp, model=None, extra=""):
     sess = ["--resume", cid] if resumed else ["--session-id", cid] + (["-n", name] if name else [])
     return (["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"] + sess +
-            (["--model", model] if model else []) + FIXED + ["--mcp-config", mcp, "--append-system-prompt", SYSTEM])
+            (["--model", model] if model else []) + FIXED +
+            ["--mcp-config", mcp, "--append-system-prompt", SYSTEM + extra])
 
 
 def ended(events):
@@ -110,9 +131,10 @@ def ended(events):
 class Runner:
     """Runs one turn at a time in a thread of the server. claude: Claude Code's path; home: the service's HOME."""
 
-    def __init__(self, home, claude, state_dir, model=None, limit=LIMIT):
+    def __init__(self, home, claude, state_dir, model=None, limit=LIMIT, hub=None, hub_id=None):
         self.home, self.claude, self.dir = Path(home), str(claude), Path(state_dir)
         self.model, self.limit = model, limit
+        self.hub, self.hub_id = hub, hub_id     # what `ask on` named (server.py's --hub, --hub-id)
         self.lock = threading.Lock()
         self.proc = None
         self.thread = None
@@ -122,14 +144,21 @@ class Runner:
         return self.thread is not None and self.thread.is_alive()
 
     def sync(self, cid=None):
-        """One sync of the copy with the Hub; False when it didn't go (the turn goes on with the copy as it is)."""
-        cmd = [sys.executable, str(REPO / "config/hub/lib/cli.py"), "sync", "--quiet"]
+        """One sync of the copy with the Hub: None when it went, else why not in a line (the turn goes on with the
+        copy as it is)."""
+        if self.hub:
+            why = joined.ensure(self.home, self.hub, self.hub_id, env=child_env(self.home, None))
+            if why:
+                return why
+        cmd = [sys.executable, str(REPO / "config/hub/lib/cli.py"), "sync", "--quiet", "--json"]
         try:
-            return subprocess.run(cmd, env=child_env(self.home, cid), cwd=str(self.home), timeout=SYNC_WAIT,
-                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL).returncode == 0
-        except (OSError, subprocess.SubprocessError):
-            return False
+            r = subprocess.run(cmd, env=child_env(self.home, cid), cwd=str(self.home), timeout=SYNC_WAIT,
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        except subprocess.TimeoutExpired:
+            return "it took over %d seconds" % SYNC_WAIT
+        except (OSError, subprocess.SubprocessError) as e:
+            return str(e)
+        return sync_failure(r.returncode, r.stdout, r.stderr)
 
     def start(self, cid, prompt, name=None, resumed=False):
         """Writes the turn's first line and starts it; False while one runs."""
@@ -156,7 +185,12 @@ class Runner:
         conv = self.dir / cid
         ev = conv / "events.jsonl"
         start = ev.stat().st_size
-        self.sync(cid)
+        before = self.sync(cid)
+        if before:
+            with open(ev, "ab") as f:
+                f.write(notice("Couldn't sync with the Hub first, so this answer may come from an older copy of "
+                               "Tasks, Notes and Inbox: %s\n" % before))
+            start = ev.stat().st_size
         status, message = "error", ""
         mcp = conv / "mcp.json"
         try:
@@ -170,7 +204,9 @@ class Runner:
                 with self.lock:
                     if self.cancelled:
                         raise _Cancelled()
-                    self.proc = subprocess.Popen([self.claude] + flags(cid, resumed, name, str(mcp), self.model) +
+                    self.proc = subprocess.Popen([self.claude] +
+                                                 flags(cid, resumed, name, str(mcp), self.model,
+                                                       unsynced(before) if before else "") +
                                                  ["--", prompt], cwd=str(self.home), env=env, stdout=out,
                                                  stderr=err, stdin=subprocess.DEVNULL)
                 try:
@@ -205,13 +241,38 @@ class Runner:
                 mcp.unlink()
             except OSError:
                 pass
+        # Synced before the end line, so what the phone reads once the turn ended is on the Hub already
+        after = self.sync(cid)
         with open(ev, "ab") as f:
+            if after:
+                f.write(notice("What Claude changed hasn't reached the Hub yet: %s\n" % after))
             f.write(end_line(status, message))
-        self.sync(cid)
 
 
 class _Cancelled(Exception):
     pass
+
+
+def sync_failure(code, out, err):
+    """None for a sync that went (`hub sync --quiet --json`), else why not. Nothing printed and 0: another sync held
+    the lock, which syncs the same."""
+    try:
+        st = json.loads(out)
+    except ValueError:
+        st = None
+    if isinstance(st, dict) and st.get("state") in ("ok", None) and not code:
+        return None
+    if isinstance(st, dict) and st.get("state") == "offline":
+        return "the Hub is out of reach (%s)" % (st.get("error") or "")
+    if isinstance(st, dict) and st.get("state") == "hub_changed":
+        return ("another Hub answers at %s (its id changed): once your computer has joined it, run nightdrive hub "
+                "setup … ask on again there" % st.get("url"))
+    if isinstance(st, dict) and st.get("error"):
+        return str(st["error"])[:300]
+    if not code and not out.strip():
+        return None
+    lines = [ln for ln in (err or "").splitlines() if ln.strip()]
+    return (lines[-1][:300] if lines else "exit %d" % code)
 
 
 def last_line(path):

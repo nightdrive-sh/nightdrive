@@ -25,7 +25,6 @@ import re
 import socket
 import socketserver
 import struct
-import subprocess
 import sys
 import time
 import uuid
@@ -37,6 +36,7 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "config/companion/lib"))
 import ask  # noqa: E402  (Companion's: the same conversations, read the same way)
+import joined  # noqa: E402
 import turn  # noqa: E402
 
 TAILSCALED_UID = 0      # tailscaled runs as root; the unit has no user namespace, so it shows as 0
@@ -232,35 +232,35 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         return conn, ("tailscale", 0)
 
 
-def prepare(home, hub):
-    """The service's home: the apps it syncs, and joined to the Hub at the first start (its first sync fetches all)."""
+def prepare(home, hub, hub_id=None):
+    """The service's home: the apps it syncs, and joined to the Hub `ask on` named (joined.py; its first sync fetches
+    all). None, or why it isn't: each turn tries again, and says so if it still isn't."""
     home = Path(home)
     plugins = home / ".cache/nightdrive/plugins"
     plugins.parent.mkdir(parents=True, exist_ok=True)
     plugins.write_text(PLUGINS)
-    if not (home / ".config/nightdrive/hub.json").exists():
-        r = subprocess.run([sys.executable, str(REPO / "config/hub/lib/cli.py"), "join", hub, "--no-timer", "--yes"],
-                           env=turn.child_env(home, None), cwd=str(home), stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, timeout=600)
-        out = (r.stdout + r.stderr).strip().splitlines()
-        print("Joining %s: %s" % (hub, out[-1] if out else "exit %d" % r.returncode), flush=True)
+    why = joined.ensure(home, hub, hub_id, env=turn.child_env(home, None))
+    if why:
+        print(why, flush=True)
+    return why
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="nightdrive-hub-ask")
     p.add_argument("--socket", required=True)
     p.add_argument("--hub", required=True, help="the Hub's address, which the copy syncs with")
+    p.add_argument("--hub-id", default=None, help="the Hub's id, as the computer that ran ask on syncs with it")
     p.add_argument("--owner", required=True, help="the Tailscale login let in")
     p.add_argument("--claude", default=str(Path.home() / ".local/bin/claude"))
     p.add_argument("--limit", type=int, default=DAY_LIMIT, help="requests a day")
     p.add_argument("--model", default=None)
     a = p.parse_args(argv)
     home = Path.home()
-    prepare(home, a.hub)
+    prepare(home, a.hub, a.hub_id)
     state = home / ".local/state/nightdrive/ask"
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
     turn.seal(state)
-    runner = turn.Runner(home, a.claude, state, model=a.model)
+    runner = turn.Runner(home, a.claude, state, model=a.model, hub=a.hub, hub_id=a.hub_id)
     srv = Server(a.socket, HubAsk(runner, Counter(home / ".local/state/nightdrive/hub-ask/count.json", a.limit)),
                  a.owner)
     print("Listening on %s for %s" % (a.socket, a.owner), flush=True)

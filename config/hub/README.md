@@ -133,8 +133,10 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 requests on a Unix socket behind `tailscale serve --https=8471` and lets in only tailscaled and the owner's login, one
 request a connection (a body left unread must not become the next request). `turn.py` runs one `claude -p` with the
 desktop's flags, the Hub's MCP server (`config/mcp/hub.py`) and the desktop's `events.jsonl` form. `install.py` is `hub
-setup … ask on|off`. Tests: `server_test.py` (a fake Claude), `install_test.py` (a fake machine), `e2e_test.py` (the
-real server and MCP tools against the Hub in memory).
+setup … ask on|off`; it gives the unit the Hub's address and id as this computer has them, and `joined.py` joins the
+service's copy again when its own differ (never on a restart alone, #4679). Tests: `server_test.py` (a fake Claude),
+`install_test.py` (a fake machine), `joined_test.py` (a Hub set up again or moved), `e2e_test.py` (the real server and
+MCP tools against the Hub in memory).
 
 `e2e_test.py` runs the sync scenarios against the real Hub when its checkout is in `~/Projects/nightdrive-hub` (or
 `NIGHTDRIVE_HUB_SRC`), as `merge_sync_test.py` does its merges; the other tests need nothing.
