@@ -72,7 +72,11 @@ class Computer:
                              capture_output=True, text=True, timeout=TIMEOUT)
         if got.returncode != 0:
             raise OSError((got.stderr or got.stdout).strip() or "Calendar didn't answer")
-        return json.loads(got.stdout or "{}").get("events", [])
+        got = json.loads(got.stdout or "{}")
+        events = got.get("events") if isinstance(got, dict) else None
+        if not isinstance(events, list):     # a 500 with the reason, not a dropped request (#4781)
+            raise ValueError("Calendar's answer has no events")
+        return [e for e in events if isinstance(e, dict)]
 
     def _synced_at(self):
         try:

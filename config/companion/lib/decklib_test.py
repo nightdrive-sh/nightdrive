@@ -107,6 +107,18 @@ class Lib(unittest.TestCase):
         lib = self.lib.library()
         self.assertEqual((lib["shelf"], lib["curated"]["albums"], lib["history"], lib["heard"]), ([], [], [], {}))
 
+    def test_library_with_odd_files(self):
+        # a file of the wrong shape is as good as none: the request isn't dropped with an AttributeError
+        cfg, state = self.home / ".config/deck", self.home / ".local/state/deck"
+        for f in (cfg / "genres.json", cfg / "curated.json", cfg / "shelf.json", state / "listened.json",
+                  state / "history.json"):
+            f.write_text(json.dumps(["x"] if f.name in ("genres.json", "listened.json", "curated.json") else {"a": 1}))
+        lib = self.lib.library()
+        self.assertEqual((lib["shelf"], lib["curated"]["albums"], lib["history"], lib["heard"]), ([], [], [], {}))
+        self.assertFalse(any(g["fav"] for g in lib["genres"]))
+        (cfg / "genres.json").write_text(json.dumps({"favorites": "synthwave"}))
+        self.assertFalse(any(g["fav"] for g in self.lib.library()["genres"]))
+
     def test_spotify_answers_are_kept(self):
         self.answer("deck", "album-tracks", {"album": {"uri": ALBUM}, "tracks": []})
         self.answer("deck", "search", {"artists": [], "albums": [], "songs": []})

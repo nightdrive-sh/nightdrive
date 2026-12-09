@@ -48,10 +48,13 @@ class Failed(Exception):
 
 
 def _json_file(path, default):
+    """The file's JSON, or default when it is missing, broken or of another type (a list where a dict belongs): an
+    odd file must not fail the request with an AttributeError (#4781)."""
     try:
-        return json.loads(Path(path).read_text())
+        got = json.loads(Path(path).read_text())
     except (OSError, ValueError):
         return default
+    return got if isinstance(got, type(default)) else default
 
 
 def _deck_file(home, name, old):
@@ -111,11 +114,13 @@ class Library:
         at, got = self.genre_list
         if not got or time.monotonic() - at > GENRES_AGE:
             try:
-                got = [g for g in self._json(self.playback + ["genres"]) if isinstance(g, dict) and g.get("id")]
+                got = self._json(self.playback + ["genres"])
+                got = [g for g in (got if isinstance(got, list) else []) if isinstance(g, dict) and g.get("id")]
                 self.genre_list = (time.monotonic(), got)
             except Failed:
                 pass
-        favs = _json_file(_deck_file(self.home, "genres.json", CONFIG), {}).get("favorites") or []
+        favs = _json_file(_deck_file(self.home, "genres.json", CONFIG), {}).get("favorites")
+        favs = [f for f in favs if isinstance(f, str)] if isinstance(favs, list) else []
         rows = [{"id": g["id"], "name": g.get("name") or g["id"], "fav": g["id"] in favs, "own": bool(g.get("own"))}
                 for g in got]
         order = {g: i for i, g in enumerate(favs)}
@@ -127,7 +132,7 @@ class Library:
         curated = _json_file(_deck_file(self.home, "curated.json", CONFIG), {})
         history = _json_file(_deck_file(self.home, "history.json", STATE), [])
         heard = {}
-        for uri, l in (_json_file(_deck_file(self.home, "listened.json", STATE), {}) or {}).items():
+        for uri, l in _json_file(_deck_file(self.home, "listened.json", STATE), {}).items():
             if isinstance(l, dict) and l.get("listened"):
                 heard[uri] = "Listened"
             elif isinstance(l, dict) and l.get("played") and l.get("tracks"):

@@ -102,6 +102,15 @@ class View(unittest.TestCase):
         self.assertIn("khal broke", body["error"])
         self.assertEqual(calendarview.get(self.view, ["week"])[0], 404)
 
+    def test_an_odd_answer_is_a_500(self):
+        for odd in ([], {"events": "x"}, 5):
+            self.out.write_text(json.dumps(odd))
+            self.view.changed()
+            self.assertEqual(calendarview.get(self.view, ["today"])[0], 500, odd)
+        self.out.write_text(json.dumps({"events": [EVENTS[0], "x", None]}))
+        self.view.changed()
+        self.assertEqual([e["title"] for e in calendarview.get(self.view, ["today"])[1]["events"]], ["Stand-up"])
+
     def test_no_bus_without_runtime_dir(self):
         # The listener finds the bus only through XDG_RUNTIME_DIR (#3816): without it, nothing is reached
         with mock.patch.dict(os.environ), mock.patch.object(calendarview.time, "sleep", side_effect=SystemExit):
