@@ -22,7 +22,7 @@ def heads(wt):
     worktree's own: --reflog takes the shared refs' too)"""
     try:
         lines = (git_dir(wt) / "logs" / "HEAD").read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
+    except (OSError, ValueError):   # no git folder at all
         return []
     out = []
     for line in reversed(lines):
