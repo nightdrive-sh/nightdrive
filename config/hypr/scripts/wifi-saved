@@ -1,0 +1,45 @@
+#!/bin/bash
+# Saved Wi-Fi profiles by the SSID stored in them, for WifiMenu.qml and the launcher's Settings › Wi-Fi (#4754):
+#   wifi-saved ssids            the saved networks' SSIDs, one per line
+#   wifi-saved disconnect SSID  takes down the active connection(s) to SSID
+#   wifi-saved forget SSID      deletes every profile of SSID (its password too), which also disconnects
+# A profile's name can differ from its SSID (a second one for the same network is "Home 1"), so nothing here goes by
+# the name. `-e no`: with -g nmcli escapes ':' and '\' in a value ("Cafe\:Guest"), which then matches no SSID.
+# A failure exits 1 with one line on stderr, which the menus show.
+
+# The UUIDs of the Wi-Fi profiles (all, or with --active the active ones) whose SSID is $1
+profiles() {
+  local active=() uuid type
+  [[ $2 == --active ]] && active=(--active)
+  while IFS=: read -r uuid type; do
+    [[ $type == 802-11-wireless ]] || continue
+    [[ $(nmcli -e no -g 802-11-wireless.ssid connection show uuid "$uuid" 2>/dev/null) == "$1" ]] && echo "$uuid"
+  done < <(nmcli -t -f UUID,TYPE connection show "${active[@]}")
+}
+
+case $1 in
+  ssids)
+    nmcli -t -f UUID,TYPE connection show | while IFS=: read -r uuid type; do
+      [[ $type == 802-11-wireless ]] && nmcli -e no -g 802-11-wireless.ssid connection show uuid "$uuid" 2>/dev/null
+    done
+    exit 0 ;;
+  disconnect|forget)
+    ssid=$2
+    [[ -n $ssid ]] || { echo "Usage: wifi-saved $1 SSID" >&2; exit 2; }
+    if [[ $1 == disconnect ]]; then mapfile -t uuids < <(profiles "$ssid" --active)
+    else mapfile -t uuids < <(profiles "$ssid"); fi
+    if (( ${#uuids[@]} == 0 )); then
+      [[ $1 == disconnect ]] && echo "Not connected to $ssid" >&2 || echo "No saved network $ssid" >&2
+      exit 1
+    fi
+    rc=0
+    for uuid in "${uuids[@]}"; do
+      if [[ $1 == disconnect ]]; then err=$(nmcli connection down uuid "$uuid" 2>&1 >/dev/null)
+      else err=$(nmcli connection delete uuid "$uuid" 2>&1 >/dev/null); fi
+      # shellcheck disable=SC2181 # the status of the assignment's command substitution
+      if (( $? != 0 )); then rc=1; echo "${err##*$'\n'}" >&2; fi
+    done
+    exit "$rc" ;;
+  *)
+    echo "Usage: wifi-saved ssids | disconnect SSID | forget SSID" >&2; exit 2 ;;
+esac

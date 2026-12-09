@@ -128,6 +128,12 @@ Column {
     Timer { interval: 3000; repeat: true; running: true; onTriggered: m.refresh() }
     Timer { interval: 10000; repeat: true; running: true; onTriggered: m.rescan() }
 
+    // A failed disconnect or forget shows its last line, as a failed connect does: they used to fail silently (#4754)
+    function failed(proc, text) {
+        if (proc.exitCode === 0) { m.message = ""; return }
+        const lines = text.trim().split("\n")
+        m.message = (lines[lines.length - 1] || "Failed").replace(/^Error:\s*/, "")
+    }
     function connectTo(n, password) {
         m.message = ""
         m.connecting = n.ssid
@@ -159,13 +165,11 @@ Column {
     }
     Sh {
         id: knownProc
-        command: ["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"]
+        // By the SSID stored in each profile, not its name ("Home 1"), which listProc's SSIDs would miss (#4754)
+        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/wifi-saved", "ssids"]
         onResult: text => {
             const set = {}
-            for (const line of text.split("\n")) {
-                const f = m.splitTerse(line)
-                if (f.length >= 2 && f[1] === "802-11-wireless") set[f[0]] = true
-            }
+            for (const line of text.split("\n")) if (line !== "") set[line] = true
             m.knownSet = set
         }
     }
@@ -205,8 +209,9 @@ Column {
     }
     Sh {
         id: disconnectProc
-        script: 'nmcli connection down id "$SSID"'
-        onResult: text => { m.connecting = ""; m.refresh() }
+        // By the active profile's UUID: its name can differ from the SSID (#4754)
+        script: '"$HOME/.config/hypr/scripts/wifi-saved" disconnect "$SSID" 2>&1 >/dev/null'
+        onResult: text => { m.connecting = ""; m.failed(disconnectProc, text); m.refresh() }
     }
     // Forget: deletes the saved connection(s) of the network (its password too), which also disconnects. By the SSID
     // stored in each profile, as a profile's name can differ from it ("Home 1"). Needs a second click within 4 s.
@@ -221,10 +226,8 @@ Column {
     }
     Sh {
         id: forgetProc
-        script: 'nmcli -t -f UUID,TYPE connection show | while IFS=: read -r uuid type; do
-  [ "$type" = 802-11-wireless ] && [ "$(nmcli -g 802-11-wireless.ssid connection show "$uuid")" = "$SSID" ] && nmcli connection delete uuid "$uuid"
-done; true'
-        onResult: text => { m.connecting = ""; m.refresh(); TopBar.refresh("wifi") }
+        script: '"$HOME/.config/hypr/scripts/wifi-saved" forget "$SSID" 2>&1 >/dev/null'
+        onResult: text => { m.connecting = ""; m.failed(forgetProc, text); m.refresh(); TopBar.refresh("wifi") }
     }
 
     // An IP line under the network's name: a click copies the address (wl-copy). Under the mouse a faint background and a

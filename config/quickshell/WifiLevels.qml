@@ -121,6 +121,13 @@ Item {
     }
     function wifiRefresh() { radioProc.running = true; knownProc.running = true; listProc.running = true }
     function rescan() { Quickshell.execDetached(["nmcli", "device", "wifi", "rescan"]) }
+    // A failed disconnect or forget shows its last line, as a failed connect does: they used to fail silently (#4754)
+    function failed(proc, text) {
+        s.sel()   // the hint row comes or goes: keep the selection on its row
+        if (proc.exitCode === 0) { s.wifiMessage = ""; return }
+        const lines = text.trim().split("\n")
+        s.wifiMessage = (lines[lines.length - 1] || "Failed").replace(/^Error:\s*/, "")
+    }
     function connectTo(ssid, password) {
         wifiMessage = ""
         connecting = ssid
@@ -204,13 +211,11 @@ Item {
     }
     Sh {
         id: knownProc
-        command: ["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"]
+        // By the SSID stored in each profile, not its name ("Home 1"), which listProc's SSIDs would miss (#4754)
+        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/wifi-saved", "ssids"]
         onResult: text => {
             const set = {}
-            for (const line of text.split("\n")) {
-                const f = s.splitTerse(line)
-                if (f.length >= 2 && f[1] === "802-11-wireless") set[f[0]] = true
-            }
+            for (const line of text.split("\n")) if (line !== "") set[line] = true
             if (JSON.stringify(set) !== JSON.stringify(s.knownSet)) s.knownSet = set
         }
     }
@@ -257,7 +262,7 @@ Item {
             const v = ipProc.exitCode === 0 && /^[0-9a-fA-F:.]{3,45}$/.test(ip) ? ip : "unavailable"
             if (v === s.publicIp) return
             s.sel()
-            s.publicIp = ipProc.exitCode === 0 && /^[0-9a-fA-F:.]{3,45}$/.test(ip) ? ip : "unavailable"
+            s.publicIp = v
         }
     }
     Sh {
@@ -276,14 +281,13 @@ Item {
     }
     Sh {
         id: disconnectProc
-        script: 'nmcli connection down id "$SSID"'
-        onResult: text => { s.connecting = ""; s.wifiRefresh() }
+        // By the active profile's UUID: its name can differ from the SSID (#4754)
+        script: '"$HOME/.config/hypr/scripts/wifi-saved" disconnect "$SSID" 2>&1 >/dev/null'
+        onResult: text => { s.connecting = ""; s.failed(disconnectProc, text); s.wifiRefresh() }
     }
     Sh {
         id: forgetProc   // by the SSID stored in each profile: a profile's name can differ from it ("Home 1")
-        script: 'nmcli -t -f UUID,TYPE connection show | while IFS=: read -r uuid type; do
-  [ "$type" = 802-11-wireless ] && [ "$(nmcli -g 802-11-wireless.ssid connection show "$uuid")" = "$SSID" ] && nmcli connection delete uuid "$uuid"
-done; true'
-        onResult: text => { s.connecting = ""; s.wifiRefresh(); TopBar.refresh("wifi") }
+        script: '"$HOME/.config/hypr/scripts/wifi-saved" forget "$SSID" 2>&1 >/dev/null'
+        onResult: text => { s.connecting = ""; s.failed(forgetProc, text); s.wifiRefresh(); TopBar.refresh("wifi") }
     }
 }
