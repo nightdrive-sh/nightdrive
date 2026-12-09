@@ -1,11 +1,19 @@
 #!/bin/bash
 # Tailscale on/off: a right click on its top bar icon (module.jsonc). The icon itself: ./status. Not logged in: ./login.
+# A failure is told as the menu tells it (TailscaleMenu.qml): the permission's fix, else tailscale's last line.
 state=$(tailscale status --json 2>/dev/null | jq -r '.BackendState // "Stopped"')
 if [[ $state == NeedsLogin ]]; then
   msg=$("$(dirname "$0")"/login) || notify-send "Tailscale" "$msg"
   exit 0
 fi
 if [[ $state == Running ]]; then cmd=down; else cmd=up; fi
-tailscale $cmd 2>&1 | grep -qiE 'access denied|operator' \
-  && notify-send "Tailscale" "Permission denied. Run once: sudo tailscale set --operator=\$USER"
+if ! out=$(tailscale $cmd 2>&1); then
+  if grep -qiE 'access denied|operator' <<<"$out"; then
+    notify-send "Tailscale" "Permission denied. Run once: sudo tailscale set --operator=\$USER"
+  else
+    # tailscaled stopped, among others: its last line says what
+    last=$(sed '/^[[:space:]]*$/d' <<<"$out" | tail -n1)
+    notify-send "Tailscale" "${last:-tailscale $cmd failed}"
+  fi
+fi
 exit 0
