@@ -109,6 +109,16 @@ class Together(Base):
             all_at_once([(access.set_value, (a, "read", "no", self.file)) for a in AREAS])
         self.assertLess(len(self.written().get("areas", {})), WRITERS)
 
+    def test_a_stuck_writer_fails_the_next_with_why(self):
+        # One that holds the lock too long (a CLI stopped mid-write) doesn't hang the others: they fail, saying so
+        access.set_level("normal", self.file)
+        # (flock: another open of the lock file conflicts even in this process)
+        with filelock.held(self.file), mock.patch.object(filelock, "WAIT", 0.2):
+            with self.assertRaises(OSError) as caught:
+                access.set_value("mail", "read", "no", self.file)
+            self.assertIn("held by another writer", str(caught.exception))
+        self.assertNotIn("areas", self.written())
+
     def test_the_lock_is_beside_the_file(self):
         access.set_level("open", self.file)
         lock = filelock.lock_path(self.file)
@@ -135,9 +145,17 @@ class Broken(Base):
                      {"version": 2, "level": "open", "areas": {"mail": {"read": "maybe"}}}):
             with self.subTest(data=data):
                 self.put(data)
-                access.set_level("normal", self.file)
-                self.assertEqual(json.loads(self.copy().read_text()), data)
+                kept = access.set_level("normal", self.file)
+                self.assertEqual(json.loads(kept.read_text()), data)
                 self.assertEqual(self.written(), {"version": 2, "level": "normal"})
+
+    def test_an_earlier_copy_is_kept_too(self):
+        self.put("{")
+        access.set_level("normal", self.file)
+        self.put("{,")
+        second = access.set_level("normal", self.file)
+        self.assertEqual(self.copy().read_text(), "{")
+        self.assertEqual(second.read_text(), "{,")
 
     def test_a_good_file_isnt_copied(self):
         access.set_level("open", self.file)
@@ -156,39 +174,38 @@ class Broken(Base):
         self.assertEqual((home / ".config/nightdrive/claude-access.json.broken").read_text(), "{")
 
 
-def act_tools(area, right):
-    """A right whose every tool asks on the card (Printing's Modify, Software's Modify and Delete)"""
-    return [SimpleNamespace(area=area, right=right, cls="act", name="print_file", spec={"title": "Print a file"})]
+def tool(area, right, cls):
+    return SimpleNamespace(area=area, right=right, cls=cls, name=f"{area}_{right}_{cls}", spec={})
 
 
 class Count(Base):
-    """The title's count of own choices is the rows' dots: an Ask where every tool asks anyway is the level's"""
+    """The title's count of own choices is the rows' dots: an Ask where every tool asks anyway shows as the level's
+    and has none, nor has a value where no tool is"""
 
-    def test_ask_where_allow_shows_as_ask_isnt_own(self):
-        tools = act_tools("printing", "modify")
+    def summary(self, tools):
+        return access.load(self.file).summary(tools)
+
+    def test_ask_where_every_tool_asks_has_no_dot_and_isnt_counted(self):
+        tools = [tool("printing", "modify", "act")]
         access.set_level("normal", self.file)
-        access.set_value("printing", "modify", "no", self.file, tools)
-        self.assertEqual(access.load(self.file).summary(tools)["own"], 1)
-        access.set_value("printing", "modify", "ask", self.file, tools)   # No → Ask: back to the level
-        self.assertNotIn("areas", self.written())
-        summary = access.load(self.file).summary(tools)
-        self.assertEqual((summary["own"], summary["custom"]), (0, False))
-
-    def test_where_a_tool_doesnt_ask_ask_is_own(self):
-        tools = act_tools("printing", "modify") + [SimpleNamespace(area="printing", right="modify", cls="change",
-                                                                    name="x", spec={})]
-        access.set_level("normal", self.file)
-        access.set_value("printing", "modify", "ask", self.file, tools)
-        self.assertEqual(self.written()["areas"], {"printing": {"modify": "ask"}})
-        self.assertEqual(access.load(self.file).summary(tools)["own"], 1)
-
-    def test_one_written_by_hand_counts_as_its_row_shows(self):
-        tools = act_tools("printing", "modify")
-        self.put({"version": 2, "level": "normal", "areas": {"printing": {"modify": "ask"}, "mail": {"read": "no"}}})
-        summary = access.load(self.file).summary(tools)
+        access.set_value("printing", "modify", "no", self.file)
+        self.assertEqual(self.summary(tools)["own"], 1)
+        access.set_value("printing", "modify", "ask", self.file)   # No → Ask
+        summary = self.summary(tools)
         rights = {r["id"]: r["rights"] for r in summary["areas"]}
         self.assertFalse(rights["printing"]["modify"]["own"])
-        self.assertEqual(summary["own"], 1)   # mail's No, which has its dot
+        self.assertEqual((summary["own"], summary["custom"]), (0, False))
+        # kept as the user's Ask: a tool that doesn't ask, added to the right later, asks too
+        self.assertEqual(self.written()["areas"], {"printing": {"modify": "ask"}})
+        later = tools + [tool("printing", "modify", "change")]
+        self.assertEqual(access.load(self.file).decide("change", "printing", "modify"), "ask")
+        self.assertEqual(self.summary(later)["own"], 1)
+
+    def test_a_value_without_tools_isnt_counted(self):
+        self.put({"version": 2, "level": "normal", "areas": {"mail": {"read": "no", "modify": "no"}},
+                  "options": {"home-assistant": {"unlock": True}}})
+        self.assertEqual(self.summary([tool("mail", "read", "read")])["own"], 1)   # Mail's Read: the one with a row
+        self.assertEqual(self.summary([])["own"], 0)
 
 
 class Load(Base):

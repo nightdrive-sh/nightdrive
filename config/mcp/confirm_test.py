@@ -252,9 +252,12 @@ class Phone(unittest.TestCase):
         self.assertIs(self.ask(), True)
         self.assertIn("close", self.calls)
         self.taken, self.calls = None, []
+        real = self.qs   # the close times out on the same busy Quickshell: tried again
+        closes = [None, None, ""]
+        confirm.qs = lambda *a: closes.pop(0) if a[0] == "close" else real(*a)
         with self.assertRaises(confirm.ToolError):
             self.ask()
-        self.assertIn("close", self.calls)
+        self.assertEqual(closes, [])
 
 
 class Conversation(unittest.TestCase):

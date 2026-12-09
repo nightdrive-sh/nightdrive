@@ -62,21 +62,21 @@ QtObject {
     // One write at a time: a second choice while the first runs isn't lost, nor done out of order
     property var queue: []
     property Process writer: Process {
-        // The exit and the end of stderr come in either order: the error is settled once both are in
-        property var code: null
-        property var said: null
-        function settle() {
-            if (code === null || said === null) return
-            const why = said.trim().replace(/^access: /, "")
+        // stderr is in by the exit (as MarkdownSaver and Today read theirs), and the next write starts only after
+        // it, so an error is always this write's own (#4734)
+        stderr: StdioCollector { id: writeErr }
+        onExited: code => {
+            const why = writeErr.text.trim().replace(/^access: /, "")
             store.error = why || (code !== 0 ? "Your choice couldn't be saved (exit " + code + ")." : "")
+            Qt.callLater(store.advance)   // once the process is down, so the next can start
         }
-        stderr: StdioCollector { onStreamFinished: { store.writer.said = text; store.writer.settle() } }
-        onExited: (exitCode, status) => { code = exitCode; settle() }
-        onRunningChanged: if (!running) { if (store.queue.length) store.next(); else store.refresh() }
+    }
+    function advance() {
+        if (writer.running) return   // a choice made meanwhile started it: its own exit comes back here
+        if (queue.length) next(); else refresh()
     }
     function run(args) { queue = queue.concat([args]); if (!writer.running) next() }
     function next() {
-        writer.code = null; writer.said = null
         writer.command = [nd, "mcp", "access"].concat(queue[0])
         queue = queue.slice(1)
         writer.running = true

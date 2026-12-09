@@ -203,6 +203,15 @@ def qs(*args):
     return out.stdout.strip() if out.returncode == 0 else None
 
 
+def close_card(cid, tries=3):
+    """Close a card whose open or answer timed out on a busy Quickshell: the close may time out too, so it is tried
+    again until Quickshell takes it (#4734)."""
+    for _ in range(tries):
+        if qs("close", cid) is not None:
+            return True
+    return False
+
+
 def show(request, queue=True):
     """Shows the card: its id, or ToolError when it can't be shown as written. queue: wait while another card is up
     (not when the phone has this one: it waits there meanwhile)."""
@@ -224,7 +233,7 @@ def show(request, queue=True):
             if said is None or not (said == "busy" or said.startswith("shown ")):
                 # In case something did open: nothing stays on screen. None too: a busy Quickshell may have opened
                 # it after the call timed out (#4734)
-                qs("close", request["id"])
+                close_card(request["id"])
                 raise ToolError(f"{request['tool']} wasn't run: Nightdrive's confirmation card couldn't be shown "
                                 "(Quickshell isn't running on this desktop, or is a version without the card). "
                                 "Tell the user; it can't be run without their answer on screen.")
@@ -284,7 +293,7 @@ def wait(cid, tool, timeout, desk=True, remote=False):
                         # Or a busy Quickshell's answer timed out, the card still up: an Allow there would do
                         # nothing and hold every other card back, so it is closed once before it is let go (#4734)
                         if said is None:
-                            qs("close", cid)
+                            close_card(cid)
                         desk = False
                     else:
                         remote = False

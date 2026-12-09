@@ -39,6 +39,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -111,11 +112,6 @@ class Access:
         """All of an area's own choices as {id: bool}: what its tools' commands get (run.environment)."""
         return {o["id"]: self.option(area, o["id"]) for o in areas.options(area)}
 
-    def count_own(self):
-        own = sum(len(v) for v in self.own.values())
-        return own + sum(on != option_default(self.level, area, option)
-                         for area, chosen in self.own_options.items() for option, on in chosen.items())
-
     def summary(self, tools=()):
         """What applies now, for the Access window and the launcher: every area that has tools, with its rights, and
         each right's tools; a right without tools isn't there. tools: registry's Tool objects (the installed ones)."""
@@ -124,7 +120,6 @@ class Access:
             by_area.setdefault(t.area, {}).setdefault(t.right, []).append(t)
         names = [a for a in AREAS if a in by_area] + sorted(a for a in by_area if a not in AREAS)
         rows = []
-        hidden = 0   # own values that show as the level's (an Ask where everything asks): no dot, so not counted
         for a in names:
             rights = {}
             for r in RIGHTS:
@@ -143,14 +138,15 @@ class Access:
                     "tools": [{"name": t.name, "title": t.spec.get("title") or t.name,
                                "asks": t.cls == "act", "undo": t.cls == "change"} for t in found],
                 }
-                hidden += r in self.own.get(a, {}) and not rights[r]["own"]
             options = [{**o, "value": self.option(a, o["id"]), "preset": option_default(self.level, a, o["id"]),
                         "own": self.option(a, o["id"]) != option_default(self.level, a, o["id"])}
                        for o in areas.options(a)]
             rows.append({"id": a, "name": areas.name(a), "glyph": areas.glyph(a), "rights": rights,
                          "options": options})
-        # The title's count is the rows' dots (#4734)
-        own = self.count_own() - hidden
+        # The title's count is the rows' dots (#4734): not an Ask that shows as the level's (every tool asks
+        # anyway), nor a value of an area or right without tools, which nothing shows and nothing applies to
+        own = sum(r["own"] for row in rows for r in row["rights"].values()) + \
+            sum(o["own"] for row in rows for o in row["options"])
         # custom: a level the user has changed shows as Custom, not as that level (#1902); level stays the one it's from
         return {"file": str(FILE), "chosen": FILE.exists(), "level": self.level, "levels": list(LEVELS),
                 "own": own, "custom": own > 0, "areas": rows, **({"problem": self.problem} if self.problem else {})}
@@ -306,6 +302,8 @@ def write(now, path=None):
 def keep_broken(path):
     """A copy of a file that couldn't be read as written, beside it, before a change replaces it: the path, or None."""
     copy = path.with_name(path.name + BROKEN_COPY)
+    if copy.exists():   # an earlier one is what the user wrote before: kept too
+        copy = copy.with_name(f"{copy.name}-{time.strftime('%Y%m%d-%H%M%S')}")
     try:
         shutil.copy2(path, copy)
     except FileNotFoundError:
@@ -326,20 +324,13 @@ def change(edit, path=FILE):
     return kept
 
 
-def everything_asks(area, right, tools=None):
-    """Whether every tool of the right asks on the card (class act): Allow there is the Ask it shows as."""
-    found = [t for t in list(installed_tools() if tools is None else tools) + builtin_tools()
-             if t.area == area and t.right == right]
-    return bool(found) and all(t.cls == "act" for t in found)
-
-
 def set_level(level, path=FILE):
     if level not in LEVELS:
         raise ValueError(f"unknown level {level!r}: {', '.join(LEVELS)}")
     return change(lambda now: Access(level), path)
 
 
-def set_value(area, right, value, path=FILE, tools=None):
+def set_value(area, right, value, path=FILE):
     if not AREA_ID.fullmatch(area):
         raise ValueError(f"not an area: {area!r}")
     if right not in RIGHTS:
@@ -351,13 +342,9 @@ def set_value(area, right, value, path=FILE, tools=None):
                          "its own tools in the background")
 
     def edit(now):
-        preset = now.preset(area, right)
-        # The level's Allow shows as Ask where every tool asks anyway: Ask there is the level's, not one of the user's
-        # own, which would count in the title with no dot on its row (#4734)
-        if value == preset or (value == "ask" and preset == "allow" and everything_asks(area, right, tools)):
-            now.own.get(area, {}).pop(right, None)
-        else:
-            now.own.setdefault(area, {})[right] = value
+        # An Ask where the level's Allow shows as Ask (every tool asks anyway) is kept as the user's: a tool that
+        # doesn't ask, added to the right later, then asks too. summary() doesn't count it, as it has no dot (#4734)
+        now.own.setdefault(area, {})[right] = value
         return now
     return change(edit, path)
 
