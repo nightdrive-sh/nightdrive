@@ -89,11 +89,13 @@ Item {
         if (!filePath) return false
         if (!text) { run(["paste"], doc.area.cursorPosition); return true }
         const lines = text.split("\n").map(l => l.trim()).filter(l => l)
-        const files = lines.map(l => l.startsWith("file://") ? decodeURIComponent(l.slice(7)) : l)
+        // a raw % in a file:// line (not an escape) is taken as it is: decodeURIComponent threw and lost the paste
+        const files = lines.map(l => l.startsWith("file://") ? decoded(l.slice(7)) : l)
         if (!files.length || !files.every(f => f.startsWith("/") && exts.test(f))) return false
         run(["add"].concat(files), doc.area.cursorPosition)
         return true
     }
+    function decoded(s) { try { return decodeURIComponent(s) } catch (e) { return s } }
     // Files dropped at a place in the text
     function add(files, at) { if (filePath && files.length) run(["add"].concat(files), at) }
 
@@ -117,17 +119,26 @@ Item {
     }
 
     function run(args, at) {
-        const p = runner.createObject(root, { at: at, forFile: filePath })
+        // The text on each side of the place, to find it again once the script is done: text typed meanwhile moves it
+        const p = runner.createObject(root, { at: at, forFile: filePath, before: doc.text.slice(0, at), after: doc.text.slice(at) })
         p.command = ["python3", "-I", script].concat([args[0], "--dir", toDir, "--base", toBase, "--"], args.slice(1))
         p.running = true
     }
     // Its links written in, each a picture of its own line when more than one
-    function took(r, at, forFile) {
+    function took(r, at, forFile, before, after) {
         if (forFile !== filePath) return
         if (r.skipped && r.skipped.length) message("Not a picture: " + r.skipped.join(", "), true)
         if (!r.links || !r.links.length) return
         const s = r.links.map(l => "![](" + l + ")").join("\n")
-        doc.insert(Math.max(0, Math.min(at, doc.length)), s)
+        doc.insert(placeAgain(at, before, after), s)
+    }
+    // The place taken before the script ran, where it is now (#4775): the same when the text before it is unchanged,
+    // as far from the end when only the text before it changed, else the cursor's
+    function placeAgain(at, before, after) {
+        const t = doc.text
+        if (t.startsWith(before)) return at
+        if (t.endsWith(after)) return t.length - after.length
+        return Math.max(0, Math.min(doc.area.cursorPosition, doc.length))
     }
 
     // Each picture loaded once at its own size, to learn it
@@ -192,11 +203,13 @@ Item {
             id: proc
             property int at: 0
             property string forFile: ""
+            property string before: ""
+            property string after: ""
             stdout: StdioCollector {
                 onStreamFinished: {
                     let r = null
                     try { r = JSON.parse(text) } catch (e) {}
-                    if (r) root.took(r, proc.at, proc.forFile)
+                    if (r) root.took(r, proc.at, proc.forFile, proc.before, proc.after)
                 }
             }
             stderr: StdioCollector {

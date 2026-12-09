@@ -375,7 +375,7 @@ Item {
         onPositionChanged: e => place(e)
         onExited: at = -1
         onDropped: e => {
-            const files = e.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, ""))).filter(p => p.startsWith("/"))
+            const files = e.urls.map(u => images.decoded(u.toString().replace(/^file:\/\//, ""))).filter(p => p.startsWith("/"))
             const at = drop.at
             drop.at = -1
             if (!files.length) return

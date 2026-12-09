@@ -6,7 +6,8 @@
 
 // The line around pos: where it starts and ends, and its text
 function lineAt(text, pos) {
-    const start = text.lastIndexOf("\n", pos - 1) + 1
+    // lastIndexOf with -1 looks at index 0 all the same: a text starting with "\n" gave the next line (#4775)
+    const start = pos > 0 ? text.lastIndexOf("\n", pos - 1) + 1 : 0
     let end = text.indexOf("\n", pos)
     if (end < 0) end = text.length
     return { start: start, end: end, text: text.slice(start, end) }

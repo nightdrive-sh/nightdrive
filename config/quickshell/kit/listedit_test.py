@@ -58,6 +58,8 @@ CASES = {
     "quote_off": ("quote", "> «said»", "«said»"),
     "whole_lines": ("bullet", "«a\nb\n»c", "- «a\n- b\n»c"),
     "blank_line": ("bullet", "a\n«»\nb", "a\n- «»\nb"),
+    # #4775: an empty first line is its own line (left alone, as blank lines are), not the next one
+    "blank_first_line": ("heading", "«»\n- a\nb", "«»\n- a\nb"),
     "code_inline": ("code", "run «ls» now", "run `«ls»` now"),
     "code_inline_off": ("code", "run `«ls»` now", "run «ls» now"),
     "code_block": ("code", "a\n«x = 1\ny = 2»\nb", "a\n```\n«x = 1\ny = 2»\n```\nb"),
