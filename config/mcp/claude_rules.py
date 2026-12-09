@@ -49,7 +49,8 @@ ANY_SUBCOMMAND = re.compile(r"(?:uv (?:tool )?run|npm (?:exec|x)|pnpm (?:exec|dl
                             r"git -c|hyprctl dispatch|flatpak run|docker run|podman run|gio (?:launch|open)|"
                             r"qs (?:-p|--path|-c|--config))[\s:]*\*.*")
 # What a command's arguments start with when they are its options or variables, not a script or a subcommand
-OPTIONS_FIRST = re.compile(r"-|[A-Za-z_]\w*=")
+OPTIONS_FIRST = re.compile(r"-|[A-Za-z_]\w*=|\d")
+VARIABLES = re.compile(r"^\s*(?:[A-Za-z_]\w*=\S*\s+)+")
 # Commands that take one to run anywhere in their arguments (find -exec, sed's e, xargs): with a * at the end, what
 # Claude adds there is theirs, so Bash(find ~/Notes -name *) runs anything too
 EXEC_ANYWHERE = re.compile(r"find|fd|xargs|parallel|g?sed")
@@ -111,14 +112,20 @@ def any_command(rule):
         return True
     # Any arguments to the command itself; not one subcommand of it (Bash(nightdrive release *)) nor one command as it
     # is (Bash(nightdrive mcp status))
+    # Variables first are the command's environment: Bash(FOO=1 python3 *) is python3's
+    inner = VARIABLES.sub("", inner)
     name, rest = split_command(inner)
     if rest.startswith("*"):
         return bool(ANY_COMMAND.fullmatch(name))
-    # Options or a variable first and any arguments after them are any arguments too: Bash(python3 -c *),
-    # Bash(env FOO=1 *), Bash(sudo -u root *), Bash(git -C ~/x *) (#4736); a script or subcommand first isn't
-    # (Bash(python3 tools/build.py *))
-    if ANY_COMMAND.fullmatch(name) and OPTIONS_FIRST.match(rest) and inner.endswith("*"):
-        return True
+    if ANY_COMMAND.fullmatch(name) and "*" in rest:
+        # Options, a variable or a number first and any arguments after them are any arguments too: Bash(python3 -c
+        # *), Bash(env FOO=1 *), Bash(sudo -u root *), Bash(timeout 10 *), Bash(python3 -c * --x) (#4736); a script
+        # or subcommand first isn't (Bash(python3 tools/build.py *))
+        if OPTIONS_FIRST.match(rest):
+            return True
+        # One that runs what follows it, given another that does: Bash(sudo bash *), Bash(env python3 *)
+        if rest != inner and any_command(f"Bash({rest})"):
+            return True
     return bool(ANY_SUBCOMMAND.fullmatch(f"{name} {rest}")) or (bool(EXEC_ANYWHERE.fullmatch(name))
                                                                 and inner.endswith("*"))
 

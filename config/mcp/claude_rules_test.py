@@ -34,13 +34,16 @@ ANY = ["Bash", "Bash(*)", "Bash(*:*)", "Bash(:*)", " Bash(* ) ", "Bash(nightdriv
        "Bash(sqlite3 *)", "Bash(busybox:*)", "Bash(patch *)", "Bash(toybox *)", "Bash(ed *)",
        # #4736: options or a variable before any arguments
        "Bash(python3 -c *)", "Bash(bash -c:*)", "Bash(perl -e *)", "Bash(node -e *)", "Bash(env FOO=1 *)",
-       "Bash(sudo -u root *)", "Bash(git -C ~/x *)", "Bash(nightdrive --json *)"]
+       "Bash(sudo -u root *)", "Bash(git -C ~/x *)", "Bash(nightdrive --json *)", "Bash(timeout 10 *)",
+       "Bash(taskset 0x1 *)", "Bash(sudo bash *)", "Bash(env python3 *)", "Bash(nohup python3:*)",
+       "Bash(FOO=1 python3 *)", "Bash(python3 -c * --x)"]
 NOT_ANY = ["Bash(nightdrive release *)", "Bash(nightdrive mcp status)", "Bash(git status)", "Bash(ls:*)", "Read(*)",
            "Bash(python3 tools/build.py *)", "mcp__nightdrive", "Bashful", "WebFetch(*)", None, 42, ["Bash"],
            "Bash(git add:*)", "Bash(git log *)", "Bash(uv run pytest *)", "Bash(npm run build)", "Bash(hyprctl clients)",
            "Bash(find . -name x)", "Bash(qs ipc call launcher rows)", "Bash(jq *)", "Bash(grep *)", "Bash(rg:*)",
            "Bash(cat *)", "Bash(edit *)", "Bash(sqlite3x)", "Bash(python3 -c print(1))", "Bash(grep -r *)",
-           "Bash(bash scripts/test.sh *)"]
+           "Bash(bash scripts/test.sh *)", "Bash(FOO=1 ls *)",
+           "Bash(sudo nightdrive release *)"]
 # What presses a key or clicks: Enter on the card is Allow
 TYPING = ["Bash(wtype *)", "Bash(wtype:*)", "Bash(wtype -k Return)", "Bash(ydotool *)", "Bash(/usr/bin/xdotool key *)",
           "Bash(dotool)", "Bash(dotoolc:*)", "Bash(wlrctl *)"]

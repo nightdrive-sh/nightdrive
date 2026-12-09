@@ -242,7 +242,7 @@ ShellRoot {
                 width: parent.width
                 // Lists that hide stay as they are (#4736): a level going back to its own would show what they hide
                 readonly property int kept: store.now ? store.now.kept || 0 : 0
-                readonly property int own: store.now ? store.now.own - kept : 0
+                readonly property int own: store.now ? store.now.own : 0
                 text: (own === 1 ? "Your own choice goes back to the level's."
                                  : own > 1 ? "Your " + own + " own choices go back to the level's." : "")
                       + (kept > 0 ? (own > 0 ? " " : "") + "What you hide from Claude stays hidden." : "")

@@ -215,7 +215,8 @@ class Count(Base):
         access.set_option("screen", "apps", "add", "kitty", self.file)
         access.set_value("mail", "read", "no", self.file)
         summary = self.summary([tool(a, "read", "read") for a in ("mail", "notifications", "screen")])
-        self.assertEqual((summary["own"], summary["kept"]), (4, 2))
+        # what hides has no part in Custom: a new level keeps it
+        self.assertEqual((summary["own"], summary["kept"]), (2, 2))
         access.set_level("open", self.file)
         now = access.load(self.file)
         self.assertEqual(now.option("mail", "blocked"), ["bank.example"])
@@ -225,6 +226,15 @@ class Count(Base):
         self.assertLessEqual(set(access.option_default("open", "notifications", "apps")), set(apps))
         self.assertEqual(now.option("screen", "apps"), [])   # what doesn't hide goes back to the level's
         self.assertEqual(now.value("mail", "read"), access.preset("open", "mail", "read"))
+        # and the level is the level again, not Custom, so it can be picked
+        self.assertEqual(now.summary([tool("mail", "read", "read")])["own"], 0)
+
+    def test_a_level_keeps_read_closed_over_a_list_not_read_whole(self):
+        self.put({"version": 2, "level": "normal", "options": {"mail": {"blocked": ["ok.example", "bad\u0001"]}}})
+        self.assertEqual(access.load(self.file).value("mail", "read"), "no")
+        access.set_level("open", self.file)
+        now = access.load(self.file)
+        self.assertEqual((now.option("mail", "blocked"), now.value("mail", "read")), (["ok.example"], "no"))
 
 
 class Load(Base):

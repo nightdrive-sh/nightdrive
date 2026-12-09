@@ -145,9 +145,10 @@ class Access:
                          "options": options})
         # The title's count is the rows' dots (#4734): not an Ask that shows as the level's (every tool asks
         # anyway), nor a value of an area or right without tools, which nothing shows and nothing applies to
+        # A list that hides has its dot but isn't counted: a new level keeps it (set_level, #4736), so it doesn't make
+        # the level Custom; kept is their count, for the window's question
         own = sum(r["own"] for row in rows for r in row["rights"].values()) + \
-            sum(o["own"] for row in rows for o in row["options"])
-        # Of those, the lists that hide, which a new level keeps (set_level): the window's question says so
+            sum(o["own"] for row in rows for o in row["options"] if not o.get("hides"))
         kept = sum(o["own"] for row in rows for o in row["options"] if o.get("hides"))
         # custom: a level the user has changed shows as Custom, not as that level (#1902); level stays the one it's from
         return {"file": str(FILE), "chosen": FILE.exists(), "level": self.level, "levels": list(LEVELS),
@@ -334,14 +335,20 @@ def set_level(level, path=FILE):
         # A list that hides (Mail's blocked senders, the apps whose notifications Claude doesn't see) stays as the
         # user made it, with what the new level hides besides: going back to the level's would show Claude what they
         # hid (#4736)
-        hidden = {}
+        hidden, closed = {}, {}
+        unread = set(re.findall(r"[\w-]+(?:\.[\w-]+)?", now.problem.split(": unknown value for ", 1)[-1])) \
+            if now.problem and ": unknown value for " in now.problem else set()
         for area, chosen in now.own_options.items():
             for o in areas.options(area):
                 if o.get("hides") and isinstance(chosen.get(o["id"]), list):
                     own = chosen[o["id"]]
                     hidden.setdefault(area, {})[o["id"]] = own + [
                         i for i in option_default(level, area, o["id"]) if i.lower() not in {x.lower() for x in own}]
-        return Access(level, own_options=hidden)
+                    # A list that couldn't be read whole keeps the area's Read closed, as load closed it: what its
+                    # lost entries hid stays hidden
+                    if {area, f"{area}.{o['id']}"} & unread:
+                        closed[area] = {"read": "no"}
+        return Access(level, own=closed, own_options=hidden)
     return change(edit, path)
 
 

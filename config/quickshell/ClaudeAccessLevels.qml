@@ -108,7 +108,7 @@ Item {
     function footer(level, query) {
         const cur = launcher.results[launcher.selIndex] || {}
         if (cur.kind === "caserver") return "Enter: on/off"
-        if (cur.kind === "capreset") return now && now.own > (now.kept || 0) ? "Enter: use it (your own choices go back to it)" : "Enter: use it"
+        if (cur.kind === "capreset") return now && now.own ? "Enter: use it (your own choices go back to it)" : "Enter: use it"
         if (cur.kind === "cawindow" || cur.kind === "cacustom") return "Enter: open"
         return ""
     }
