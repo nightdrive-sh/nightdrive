@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -154,6 +155,9 @@ class Files:
     def __init__(self, root=None):
         self.root = Path(root) if root else store.DATA
         self.parsed = {}        # path: ((mtime_ns, size), task json or None)
+        # GET /api/tasks and /api/tasks/live read at once on the server's threads: both deleting a gone file's key
+        # raised KeyError in one, and the server dropped its request (#4779)
+        self.lock = threading.Lock()
 
     def scan(self):
         """[(list id, path, stat)] and the lists' names, by a stat of each file"""
@@ -185,21 +189,22 @@ class Files:
                                         [sorted(l.items()) for l in lists]).encode()).hexdigest()[:16]
         if since and since == sig:
             return {"version": sig, "same": True}
-        tasks, seen = [], set()
-        for list_id, f, stat in files:
-            key = str(f)
-            seen.add(key)
-            old = self.parsed.get(key)
-            if not old or old[0] != stat:
-                try:
-                    old = (stat, task_json(list_id, ics.Task(f.read_text(encoding="utf-8", errors="replace"))))
-                except (OSError, ValueError):
-                    old = (stat, None)
-                self.parsed[key] = old
-            if old[1]:
-                tasks.append(old[1])
-        for gone in set(self.parsed) - seen:
-            del self.parsed[gone]
+        with self.lock:
+            tasks, seen = [], set()
+            for list_id, f, stat in files:
+                key = str(f)
+                seen.add(key)
+                old = self.parsed.get(key)
+                if not old or old[0] != stat:
+                    try:
+                        old = (stat, task_json(list_id, ics.Task(f.read_text(encoding="utf-8", errors="replace"))))
+                    except (OSError, ValueError):
+                        old = (stat, None)
+                    self.parsed[key] = old
+                if old[1]:
+                    tasks.append(old[1])
+            for gone in set(self.parsed) - seen:
+                del self.parsed[gone]
         now = now or datetime.now()
         return {"version": sig, "today": now.date().isoformat(), "lists": lists, "tasks": shown(tasks, now),
                 "source": "computer"}

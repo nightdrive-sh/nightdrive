@@ -459,6 +459,20 @@ def serve_old_socket():
     print(f"companion: also on {access.SOCKET}, until tailscale serve moves to the port", flush=True)
 
 
+def stopper(state):
+    """The SIGTERM handler: logout, shutdown, `nightdrive companion off`."""
+    def stopping(*_):
+        # stopped (logout, shutdown, nightdrive companion off): a shared screen stops, Extend's virtual one removed
+        # with it (wayvnc dies with the service, but the output and its windows stayed until the next start, #4779),
+        # and the last look goes to the Hub, as it was
+        state.vnc.stop("the server stopped")
+        if state.snapshot:
+            state.snapshot.flush()
+            state.calendarcopy.flush(fresh=False)
+        raise SystemExit(0)
+    return stopping
+
+
 def serve(port, demo):
     state = State(demo)
     Handler.state = state
@@ -466,13 +480,7 @@ def serve(port, demo):
     if state.snapshot:
         state.calendarcopy.start()
         sleepwatch.start(state.before_sleep, state._snapshots)
-
-        def stopping(*_):
-            # stopped (logout, shutdown, nightdrive companion off): the last look goes to the Hub, as it was
-            state.snapshot.flush()
-            state.calendarcopy.flush(fresh=False)
-            raise SystemExit(0)
-        signal.signal(signal.SIGTERM, stopping)
+    signal.signal(signal.SIGTERM, stopper(state))
     if demo:
         Handler.port = port
         httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)

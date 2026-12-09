@@ -19,6 +19,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 
 SCRIPT = os.path.expanduser("~/.config/hypr/scripts/ask-claude")
@@ -113,6 +114,7 @@ class Ask:
         self.dir = state_dir
         self.seen = {}      # id → [bytes read, last request's start, last end's status, its end's time (ms), running]
         self.asked = 0      # when ask-claude --current was last asked about a turn that may be stuck
+        self.fixing = None  # the thread that asks it
 
     def conv_dir(self, cid):
         if not isinstance(cid, str) or not ID.match(cid):
@@ -169,9 +171,18 @@ class Ask:
         # A turn that ended without its end line (killed with the session, the machine off): --current writes it
         if running and time.time() - st.st_mtime > STUCK_AFTER and time.time() - self.asked > STUCK_AFTER:
             self.asked = time.time()
-            self._run(["--current"])
+            # on a thread of its own: state() runs inside the server's look, which it would hold up to START_WAIT,
+            # and an AskError there failed the whole look (#4779)
+            self.fixing = threading.Thread(target=self._current, daemon=True)
+            self.fixing.start()
         return {"id": cid, "size": bytes_read, "at": int(st.st_mtime * 1000), "running": running,
                 "prompt": prompt, "status": status, "ended": ended}
+
+    def _current(self):
+        try:
+            self._run(["--current"])
+        except AskError as e:
+            print("companion: ask-claude --current:", e, flush=True)
 
     def read(self, cid, start):
         """GET /api/ask: {id, lines, next, more} from byte `start` of its events"""

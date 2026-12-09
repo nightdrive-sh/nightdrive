@@ -2,7 +2,7 @@
 a window up, starts a new session, and runs the six action slots (protocol.md › Sessions, Actions).
 
 Typing goes the way Send to Claude pasted (hypr/scripts/claude-send-paste, gone in #4441): the text on the clipboard, Shift+Insert in
-the window, and the clipboard's old text back after the terminal has read it.
+the window, and the clipboard's old content back after the terminal has read it, as a password still if it was one.
 """
 import json
 import os
@@ -23,6 +23,8 @@ FOCUS_WAIT = 0.25       # seconds for a window brought up to get the keyboard
 FOCUS_TRIES = 6         # FOCUS_WAITs before giving up: the keys would go to another window
 RESTORE_DELAY = 0.8     # seconds before the clipboard gets its old text back: the terminal reads it when it pastes
 MAX_TEXT = 8000         # characters a send takes
+PASSWORD_HINT = "x-kde-passwordManagerHint"     # what `wl-copy --sensitive` offers beside the text
+TEXT_TYPES = ("text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT", "STRING")   # a text's types, best first
 # One at a time: two sends at once would swap the clipboard and the window under each other
 _typing = threading.Lock()
 
@@ -111,11 +113,7 @@ def _paste(addr, text, submit):
         bring_up(addr)
     elif app_field() and _wtype(text):
         return      # typed into the app's own field (Tasks' PM, a task's Claude), as dictation types: no Enter, no clipboard
-    try:
-        old = subprocess.run(["wl-paste", "--no-newline", "--type", "text"], capture_output=True, timeout=2)
-        old = old.stdout if old.returncode == 0 else None
-    except (OSError, subprocess.SubprocessError):
-        old = None
+    old = _clipboard()
     subprocess.run(["wl-copy", "--sensitive"], input=text.encode(), timeout=5)
     _key("Insert", "SHIFT")
     if submit:
@@ -123,9 +121,33 @@ def _paste(addr, text, submit):
         _key("Return")
     time.sleep(RESTORE_DELAY)
     if old is not None:
-        subprocess.run(["wl-copy"], input=old, timeout=5)
+        data, mime, sensitive = old
+        # a password copied with --sensitive (PasswordLevels, ClipCopy) goes back so too: else cliphist, which skips
+        # only that, kept it on disk (#4779)
+        typed = [] if mime in TEXT_TYPES else ["--type", mime]     # plain wl-copy offers text under all its names
+        subprocess.run(["wl-copy"] + typed + (["--sensitive"] if sensitive else []), input=data, timeout=5)
     else:
         subprocess.run(["wl-copy", "--clear"], timeout=5)
+
+
+def _clipboard():
+    """The clipboard as it was: (bytes, its type, whether it was offered as a password), or None when empty or unread.
+    Text when it offers any, else its first type: a picture copied stays one rather than cleared (#4779)."""
+    try:
+        listed = subprocess.run(["wl-paste", "--list-types"], capture_output=True, timeout=2)
+        if listed.returncode != 0:
+            return None
+        types = [t for t in listed.stdout.decode(errors="replace").splitlines() if t.strip()]
+        sensitive = PASSWORD_HINT in types
+        offered = [t for t in types if t != PASSWORD_HINT]
+        mime = next((t for t in TEXT_TYPES if t in offered), None) or next(
+            (t for t in offered if t.startswith("text/")), None) or (offered[0] if offered else None)
+        if not mime:
+            return None
+        got = subprocess.run(["wl-paste", "--no-newline", "--type", mime], capture_output=True, timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (got.stdout, mime, sensitive) if got.returncode == 0 else None
 
 
 def app_field():

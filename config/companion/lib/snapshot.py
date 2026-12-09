@@ -101,6 +101,9 @@ class Writer:
         self.written = None       # the public sessions last written
         self.written_at = 0.0
         self.version = 0          # the Hub's version of the file as last seen: a write's base
+        # After a failed write, the next not before this: a look offered meanwhile (every 1.5 s while the page is open)
+        # would wake the thread at once, and an unreachable Hub got a request each time (#4779)
+        self.retry_at = 0.0
         self.lock = threading.Lock()     # one write at a time: the thread's or a flush's
         self.thread = None
 
@@ -119,10 +122,13 @@ class Writer:
         """Seconds until the latest look is to be written (0: now), or None when it needn't be."""
         if self.latest is None:
             return None
-        gap = self.clock() - self.written_at
+        now = self.clock()
+        gap = now - self.written_at
         if self.latest[0] != self.written:
-            return max(0.0, MIN_GAP - gap)
-        return max(0.0, (HEARTBEAT if self.heartbeat is None else self.heartbeat) - gap)
+            wait = MIN_GAP - gap
+        else:
+            wait = (HEARTBEAT if self.heartbeat is None else self.heartbeat) - gap
+        return max(0.0, wait, self.retry_at - now)
 
     def _loop(self):
         while True:
@@ -131,10 +137,7 @@ class Writer:
                 if wait is None or wait > 0:
                     self.cond.wait(wait)
                     continue
-            self.write()
-            with self.cond:
-                if self.due() == 0:      # it failed: the Hub out of reach; try again in a while, not at once
-                    self.cond.wait(MIN_GAP)
+            self.write()     # a failure sets retry_at, which due() keeps to
 
     def flush(self):
         """Write the latest look now, whatever the gap (before sleep, at shutdown). True when it was written."""
@@ -144,7 +147,10 @@ class Writer:
         cfg = self.config()
         with self.cond:
             latest = self.latest
-        if not cfg or latest is None:
+        if latest is None:
+            return False
+        if not cfg:
+            self._failed()      # not joined: looked at again in a while
             return False
         sessions, at = latest
         body = self.make(sessions, self.name, at)
@@ -159,12 +165,18 @@ class Writer:
                     except hubclient.Conflict as c:     # a first write, or written before this server started
                         self.version = c.state.version
                 else:
+                    self._failed()
                     return False
             except (hubclient.Offline, hubclient.ServerChanged, hubclient.HubError, ValueError) as e:
                 print(f"companion: {self.file} not written to the Hub:", e, flush=True)
+                self._failed()
                 return False
             finally:
                 hub.close()
         with self.cond:
-            self.written, self.written_at = sessions, self.clock()
+            self.written, self.written_at, self.retry_at = sessions, self.clock(), 0.0
         return True
+
+    def _failed(self):
+        with self.cond:
+            self.retry_at = self.clock() + MIN_GAP

@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ask  # noqa: E402
@@ -80,7 +81,22 @@ class State(Base):
     def test_a_stuck_turn_is_asked_about(self):
         self.conversation([TURN], age=ask.STUCK_AFTER + 10)
         self.ask.state()
+        self.ask.fixing.join(5)
         self.assertEqual(self.args(), ["--current"])
+
+    def test_asking_holds_nothing_up(self):
+        # the server's whole look waited on it, and its AskError failed the look (#4779)
+        self.conversation([TURN], age=ask.STUCK_AFTER + 10)
+        with open(self.script, "w") as f:
+            f.write("#!/bin/sh\nsleep 3\n")
+        start = time.time()
+        self.assertTrue(self.ask.state()["running"])
+        self.assertLess(time.time() - start, 1)
+        os.remove(self.script)      # ask-claude gone: an AskError, on the thread, not here
+        self.ask.asked = 0
+        with mock.patch("builtins.print"):
+            self.assertTrue(self.ask.state()["running"])
+            self.ask.fixing.join(5)
 
 
 class Read(Base):

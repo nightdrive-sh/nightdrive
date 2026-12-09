@@ -9,9 +9,11 @@ import base64
 import os
 import sys
 import tempfile
+import threading
 import time
 import subprocess
 import unittest
+from unittest import mock
 from datetime import date, datetime
 from pathlib import Path
 
@@ -112,6 +114,42 @@ class Read(unittest.TestCase):
         again = self.files.read(first["version"], now=self.now)
         self.assertNotIn("same", again)
         self.assertIn("Inside, renamed", [t["title"] for t in again["tasks"]])
+
+    def test_two_reads_at_once(self):
+        # /api/tasks and /api/tasks/live read at once: both deleted a gone file's key, and one raised KeyError (#4779).
+        # The second waits for the first, whose drop of what went can't be paused here to show the race itself
+        self.files.read(now=self.now)
+        self.files.parsed["/gone.ics"] = ((0, 0), None)
+        time.sleep(0.01)
+        write(self.root / "home/b.ics", "SUMMARY:Changed", uid="b")
+        inside, go, errors = threading.Event(), threading.Event(), []
+        real, calls = taskview.task_json, []
+
+        def slow(*a):
+            calls.append(1)
+            if len(calls) == 1:     # the first read waits here, after its look and before it drops what went
+                inside.set()
+                go.wait(5)
+            return real(*a)
+
+        def read():
+            try:
+                self.files.read(now=self.now)
+            except Exception as e:
+                errors.append(e)
+        with mock.patch.object(taskview, "task_json", slow):
+            first = threading.Thread(target=read)
+            first.start()
+            self.assertTrue(inside.wait(5))
+            second = threading.Thread(target=read)
+            second.start()
+            time.sleep(0.2)
+            self.assertTrue(second.is_alive())
+            go.set()
+            first.join(5)
+            second.join(5)
+        self.assertEqual(errors, [])
+        self.assertNotIn("/gone.ics", self.files.parsed)
 
     def test_due_fields(self):
         self.assertEqual(taskview.due_fields("2026-12-04"), {"day": "2026-12-04", "time": ""})

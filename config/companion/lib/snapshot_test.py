@@ -121,7 +121,27 @@ class WriterTest(unittest.TestCase):
         w.latest = (snapshot.public([ASKING]), time.time())
         with mock.patch("builtins.print"):
             self.assertFalse(w.flush())
-        self.assertEqual(w.due(), 0)            # still to be written: the thread tries again after a gap
+        self.assertGreater(w.due(), 0)          # still to be written, but after a gap: not at the next look
+
+    def test_a_failed_write_waits_through_offers(self):
+        # the page open offers a look every 1.5 s, each waking the thread: an unreachable Hub got a put each time (#4779)
+        self.hub.stop()
+        w = self.writer()
+        puts = []
+        real = snapshot.hubclient.Client.put
+
+        def put(client, *a, **k):
+            puts.append(1)
+            return real(client, *a, **k)
+        with mock.patch.object(snapshot.hubclient.Client, "put", put), mock.patch("builtins.print"), \
+                mock.patch.object(snapshot, "MIN_GAP", 5):
+            w.offer([ASKING])
+            self.assertTrue(self.wait_for(lambda: puts))
+            for i in range(10):
+                w.offer([ASKING, PERMISSION] if i % 2 else [ASKING])
+                time.sleep(0.05)
+            self.assertEqual(len(puts), 1)
+            self.assertGreater(w.due(), 3)
 
 
 if __name__ == "__main__":
