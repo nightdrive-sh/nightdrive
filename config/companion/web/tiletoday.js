@@ -163,10 +163,14 @@ function tap(e) {
   if (ev) open(ev);
 }
 
-const wired = new WeakSet();
+// The tile's element is drawn anew when the tiles change (home.js): one observer and one phone listener follow the
+// newest, so the old ones' aren't left behind with each (#4781). Its click and key listeners go with it.
+let wired = null;
+const resized = new ResizeObserver(() => wired && fit(wired.querySelector(".tile-body")));
+phone.addEventListener("change", () => wired && fit(wired.querySelector(".tile-body")));
 function wire(el) {
-  if (wired.has(el)) return;
-  wired.add(el);
+  if (wired === el) return;
+  wired = el;
   el.addEventListener("click", tap);
   el.addEventListener("keydown", e => {
     if ((e.key === "Enter" || e.key === " ") && e.target.closest(".td-row") && !e.target.closest(".td-join")) {
@@ -174,9 +178,8 @@ function wire(el) {
       tap(e);
     }
   });
-  const b = el.querySelector(".tile-body");
-  new ResizeObserver(() => fit(b)).observe(b);
-  phone.addEventListener("change", () => fit(b));
+  resized.disconnect();
+  resized.observe(el.querySelector(".tile-body"));
 }
 
 export const todayTile = {

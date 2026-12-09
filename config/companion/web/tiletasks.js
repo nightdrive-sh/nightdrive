@@ -60,7 +60,9 @@ function fit(bodyEl) {
   let cut = false;
   for (const r of rows) r.hidden = cut = cut || r.getBoundingClientRect().bottom > bottom + 1;
 }
-const watched = new WeakSet();
+// One observer on the newest tile body: home.js draws the tile anew when the tiles change (#4781)
+let watched = null;
+const resized = new ResizeObserver(() => watched && fit(watched));
 
 export const tasksTile = {
   id: "tasks", name: "Tasks", size: "tall", app: "tasks", on: [onTasks, onLive], tap,
@@ -72,6 +74,6 @@ export const tasksTile = {
     put(el, ".tile-foot", due());
     const b = el.querySelector(".tile-body");
     fit(b);
-    if (!watched.has(b)) { watched.add(b); new ResizeObserver(() => fit(b)).observe(b); }
+    if (watched !== b) { watched = b; resized.disconnect(); resized.observe(b); }
   },
 };
