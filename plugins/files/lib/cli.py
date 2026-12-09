@@ -35,6 +35,8 @@ the window closes (detached), and one that fails partway has "error" beside what
 an empty last argument stays): the window runs every change so (Ops.qml), as 20 000 paths in argv pass ARG_MAX and the
 process never starts (#4722). A "%" in them comes as "%25", and a byte of a name that isn't UTF-8 (a Latin-1 one
 from an old USB stick or a Windows zip) as "%XX" (Format.wire): Qt drops it when it writes the string out (#4721).
+`cli.py --wire …` takes the arguments in argv, each written so: the reads of one path (info, peek, archive-list,
+member-peek) come so, as a search hit's Latin-1 name lost its byte there and wasn't found (#4895).
 
 The JSON is ASCII (\\uXXXX): such a byte is Python's lone surrogate (surrogateescape), which UTF-8 can't carry and
 the window's JSON.parse keeps, so the name goes there and back whole.
@@ -244,10 +246,17 @@ def args_from(stream):
     return [os.fsdecode(unquote_to_bytes(b)) for b in data.split(b"\0")] if data else []
 
 
+def unwire(args):
+    """Arguments in argv as Format.wire writes them ("%XX" a byte), so a name that isn't UTF-8 stays whole"""
+    return [os.fsdecode(unquote_to_bytes(a)) for a in args]
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:2] == ["--args-from", "-"]:
         argv = args_from(sys.stdin.buffer) + argv[2:]
+    elif argv[:1] == ["--wire"]:
+        argv = unwire(argv[1:])
     a = parser().parse_args(argv)
     if a.verb in ("copy", "move"):
         return detached(lambda: answer(a))

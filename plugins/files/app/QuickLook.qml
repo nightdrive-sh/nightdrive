@@ -46,7 +46,7 @@ PanelWindow {
         asked = p
         info = null
         if (peeker.running) peeker.running = false
-        peeker.command = file.member !== undefined ? app.archive.peek(file, true) : ["python3", app.helper, "peek", p, "--long"]
+        peeker.command = file.member !== undefined ? app.archive.peek(file, true) : ["python3", app.helper, "--wire", "peek", Format.wire(p), "--long"]
         peeker.running = true
     }
     Process {

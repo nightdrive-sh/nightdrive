@@ -5,6 +5,7 @@
   apps.py open APP.desktop [--default] FILE...
                                            open the files in APP; --default makes it the type's default first
   apps.py --args-from - ...                the arguments from stdin instead, as cli.py takes them (OpenWith.qml)
+  apps.py --wire ...                       the arguments in argv as Format.wire writes them (list: #4895)
 
 The list is GIO's (the same the desktop's "Open with" dialogs show): the default first, then the apps recommended for
 the type, then the rest that say they open it ("type"), and after them every other app the launcher shows ("other"):
@@ -131,6 +132,8 @@ def args_from(stream):
 def main(args):
     if args[:2] == ["--args-from", "-"]:
         args = args_from(sys.stdin.buffer) + args[2:]
+    elif args[:1] == ["--wire"]:
+        args = [os.fsdecode(unquote_to_bytes(a)) for a in args[1:]]
     if len(args) >= 2 and args[0] == "list":
         print(json.dumps(offer(content_type(args[1]))))
     elif len(args) >= 3 and args[0] == "open":

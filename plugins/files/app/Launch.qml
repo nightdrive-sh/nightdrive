@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.kit
+import "Format.js" as Format
 
 // Opening a file (⏎, a double click, ⌘O): lib/launch.py opens it in its default app, or answers that it is a program
 // or that no app opens it (#3417; before, gio open did nothing at all for either). A program runs only from this
@@ -21,7 +22,8 @@ AppConfirm {
 
     function open(path) {
         if (opener.running) return
-        opener.command = ["python3", "-I", helper, "open", path]
+        // --wire: Qt drops a byte that isn't UTF-8 from argv, so a search hit's Latin-1 name wasn't found (#4895)
+        opener.command = ["python3", "-I", helper, "--wire", "open", Format.wire(path)]
         opener.running = true
     }
     function ask(p) {
@@ -48,7 +50,7 @@ AppConfirm {
         visible = false
         app.toList()
         if (!p) return
-        const r = runner.createObject(root, { command: ["python3", "-I", helper, "run", p.path]
+        const r = runner.createObject(root, { command: ["python3", "-I", helper, "--wire", "run", Format.wire(p.path)]
             .concat(terminal ? ["--terminal"] : []).concat(p.executable ? [] : ["--chmod"]), name: p.name })
         r.running = true
     }

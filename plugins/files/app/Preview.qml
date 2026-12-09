@@ -32,7 +32,7 @@ Rectangle {
         asked = p
         if (peeker.running) peeker.running = false
         // A file in an archive is taken out first, into the window's slot (Archive, lib/members.py)
-        peeker.command = file.member !== undefined ? app.archive.peek(file, false) : ["python3", app.helper, "peek", p]
+        peeker.command = file.member !== undefined ? app.archive.peek(file, false) : ["python3", app.helper, "--wire", "peek", Format.wire(p)]
         peeker.running = true
     }
     // A change in the folder (the picked file written again) reads it again

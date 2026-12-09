@@ -6,6 +6,7 @@ as it is. A file that can't be drawn gets an empty mark under fail/nightdrive-fi
 changes.
 
     thumbs.py SIZE PATH...      # SIZE: large (256 px) or x-large (512 px)
+    thumbs.py --wire SIZE PATH...   # the paths as Format.wire writes them: a byte that isn't UTF-8 as "%XX" (#4895)
 
 prints one JSON line per file it has a thumbnail for, {"path", "thumb"}, as each is ready: those in the cache first,
 then the ones drawn, a few at a time. Files of other kinds print nothing. Pictures are drawn with GdkPixbuf, a PDF's
@@ -14,7 +15,7 @@ first page with pdftoppm and a video's frame with ffmpeg (the same kinds the pre
 import hashlib, json, os, stat, subprocess, shutil, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote_to_bytes
 
 from peek import IMAGES, VIDEOS
 
@@ -36,7 +37,7 @@ def uri(path):
         from gi.repository import GLib
         return GLib.filename_to_uri(str(path), None)
     except Exception:
-        return "file://" + quote(str(path), safe="/!$&'()*+,=:@")
+        return "file://" + quote(os.fsencode(str(path)), safe="/!$&'()*+,=:@")   # bytes: a Latin-1 name too
 
 
 def kind(path):
@@ -166,6 +167,8 @@ def emit(path, thumb):
 
 
 def main(argv):
+    if argv[1:2] == ["--wire"]:
+        argv = argv[:1] + [os.fsdecode(unquote_to_bytes(a)) for a in argv[2:]]
     if len(argv) < 2 or argv[1] not in SIZES:
         print("usage: thumbs.py large|x-large PATH...", file=sys.stderr)
         return 2

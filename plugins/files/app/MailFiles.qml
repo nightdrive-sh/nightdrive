@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Format.js" as Format
 
 // m: the marked files, or the picked one, attached to a new message in Mail (`nightmail new FILE…`; a message already
 // being written takes them instead). A mail can't carry a folder: the folders among them are left out with a word to
@@ -21,6 +22,12 @@ QtObject {
         const folders = rows.length - files.length
         if (!files.length) {
             app.say(folders === 1 ? "A folder can't be attached: compress it first (c)" : "Folders can't be attached: compress them first (c)", true)
+            return
+        }
+        // Mail takes the paths over IPC as text, where a byte that isn't UTF-8 is lost and the file not found (#4895)
+        const raw = files.find(f => Format.raw(f))
+        if (raw !== undefined) {
+            app.say("“" + Format.base(raw) + "” has a name that isn't UTF-8, which Mail can't attach: rename it first (r)", true)
             return
         }
         if (files.length > attachMax) {

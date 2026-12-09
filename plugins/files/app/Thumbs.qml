@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Format.js" as Format
 
 // The grid's thumbnails: lib/thumbs.py finds or draws them in the freedesktop cache (~/.cache/thumbnails, shared with
 // Nautilus and the others) and prints each as it is ready; got maps a file's path to its thumbnail's. Asked for the
@@ -25,7 +26,8 @@ Item {
         const want = rows.filter(r => !r.dir && got[r.path] === undefined).map(r => r.path)
         if (runner.running) runner.running = false
         if (!want.length) return
-        runner.command = ["python3", helperDir + "/thumbs.py", size].concat(want)
+        // --wire: a Latin-1 name (a search hit) keeps its byte, which Qt drops from argv (#4895)
+        runner.command = ["python3", helperDir + "/thumbs.py", "--wire", size].concat(want.map(Format.wire))
         runner.running = true
     }
 

@@ -110,6 +110,8 @@ function _escaped(m, rest) {
 function wire(s) {
     return String(s).replace(/%|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uDC80-\uDCFF]/g, m => _escaped(m, m => m === "%" ? "%25" : m))
 }
+// A name with such a byte: what goes to a command that can't take it back (Mail's IPC) is refused with a word
+function raw(s) { return wire(s) !== String(s).replace(/%/g, "%25") }
 function _component(s) {
     try { return encodeURIComponent(s) } catch (e) {}
     return s.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uDC80-\uDCFF]|[^\uD800-\uDFFF]+/g, m => _escaped(m, encodeURIComponent))

@@ -36,7 +36,7 @@ AppPanel {
         visible = true
         forceActiveFocus()
     }
-    function load() { reader.command = ["python3", "-I", app.helper, "info", path]; reader.running = true }
+    function load() { reader.command = ["python3", "-I", app.helper, "--wire", "info", Format.wire(path)]; reader.running = true }
     function close() { visible = false }
 
     // The switch: info.py's executable, whose undo the window's ⌘Z and the toast's Undo run

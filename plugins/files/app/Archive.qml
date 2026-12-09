@@ -55,7 +55,7 @@ Item {
         loading = true; done = 0; error = ""; children = ({}); rows = []; total = 0
         if (reader.running) reader.running = false   // another archive's read: its listing is no longer wanted
         reader.asked = file
-        reader.command = ["python3", app.helper, "archive-list", file]
+        reader.command = ["python3", app.helper, "--wire", "archive-list", Format.wire(file)]
         reader.running = true
     }
     Process {
@@ -137,7 +137,7 @@ Item {
 
     // The preview's read of a row (Preview, QuickLook): a member is taken out first, into the slot
     function peek(row, long) {
-        const a = ["python3", app.helper, "member-peek", file, row.member, "--slot", slot]
+        const a = ["python3", app.helper, "--wire", "member-peek", Format.wire(file), Format.wire(row.member), "--slot", slot]
         return long ? a.concat(["--long"]) : a
     }
 }

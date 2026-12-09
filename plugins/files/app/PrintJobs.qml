@@ -73,7 +73,8 @@ QtObject {
         const job = queue[0]
         queue = queue.slice(1)
         printer.file = job.path
-        printer.command = [nightdrive, "printers", "print", job.path].concat(job.args).concat(["--json"])
+        // --wire, every argument so: a Latin-1 name keeps the byte Qt drops from argv (#4895)
+        printer.command = [nightdrive, "printers", "--wire", "print", Format.wire(job.path)].concat(job.args.map(Format.wire)).concat(["--json"])
         printer.running = true
     }
     function done() {

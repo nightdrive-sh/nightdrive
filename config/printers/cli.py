@@ -21,6 +21,8 @@ Settings › Printers, the top bar, Files' Print and Claude's printing tools use
 
 NAME is a queue name as list gives it, the name print dialogs show (its mDNS name) or its UUID, in any case; without
 --printer, the default. Errors go to stderr with exit 1 ({"error": …} on stdout too with --json).
+`printers --wire …` takes the arguments with "%25" a "%" and "%XX" a byte that isn't UTF-8: Files' Print sends a
+Latin-1 name so, as Qt drops that byte from argv (#4895).
 """
 import argparse
 import json
@@ -96,6 +98,10 @@ def show_jobs(jobs):
 
 
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["--wire"]:
+        from urllib.parse import unquote_to_bytes
+        argv = [os.fsdecode(unquote_to_bytes(a)) for a in argv[1:]]
     args = parser().parse_args(argv)
     cmd = args.cmd or "list"
     if cmd == "serve":

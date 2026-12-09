@@ -21,7 +21,7 @@ Item {
         const fs = app.selection()
         if (!fs.length) return
         files = fs
-        lister.command = ["python3", "-I", helper, "list", fs[0]]
+        lister.command = ["python3", "-I", helper, "--wire", "list", Format.wire(fs[0])]
         lister.running = true
     }
     function show(d) {

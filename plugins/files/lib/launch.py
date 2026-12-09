@@ -11,8 +11,12 @@ What a program is, is decided here and only here (program()): an ELF executable 
 starts with #! and may run (x bit). A downloaded file never runs from a double click: open never runs anything, and the
 window's confirm is the only way to run. A script without its x bit is text and opens as such (an editor), but an ELF
 without it is still a program: the window offers to make it executable.
+
+`launch.py --wire …` takes the arguments as Format.wire writes them ("%25" a "%", "%XX" a byte that isn't UTF-8),
+as Qt drops such a byte from argv: a search hit's Latin-1 name wasn't found (#4895).
 """
 import json, os, stat, subprocess, sys
+from urllib.parse import unquote_to_bytes
 
 TERMINAL = os.path.expanduser("~/.config/hypr/scripts/terminal")   # the desktop's default terminal (Default apps)
 # hypr/scripts in this checkout: fitting_app.py, which xdg-open's no-app shares (a test runs the checkout's own)
@@ -115,6 +119,8 @@ def run(path, terminal=False, make_executable=False):
 
 
 def main(args):
+    if args[:1] == ["--wire"]:
+        args = [os.fsdecode(unquote_to_bytes(a)) for a in args[1:]]
     try:
         if len(args) == 2 and args[0] == "open":
             print(json.dumps(open_file(args[1])))
