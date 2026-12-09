@@ -23,16 +23,28 @@ case ${1:-status} in
     if (( mode >= 4 )); then
       text=
       if (( mode == 4 )); then   # its account's sessions; the first's has those on a dir no account lists too
-        text=$("$dir/claude-sessions" | jq --arg a "$account" --argjson first "$(( n == 1 ))" \
+        # Through cached, as the bar's Claude.qml keeps a scan there every few seconds: no scan of its own (#4746)
+        text=$("$dir/cached" claude-sessions 5000 "$dir/claude-sessions" | jq --arg a "$account" --argjson first "$(( n == 1 ))" \
                  '[.[] | select(.account == $a or ($first == 1 and .accountDefault))] | length')
       fi
       emit bot "$text"; exit
     fi
     key=$( (( mode % 2 )) && echo weekly || echo session )
-    pct=$("$dir/claude-usage" --account "$account" | jq -r --arg k "$key" '(.windows // [] | map(select(.key == $k)) | first // {}).percent // -1')
-    if (( pct < 0 )); then emit bot "" off; exit; fi
+    # Fields split on \x1f: tabs are whitespace to read, so an empty resetsAt would shift the error into its place
+    IFS=$'\x1f' read -r pct resets err < <("$dir/claude-usage" --account "$account" | jq -r --arg k "$key" \
+      '(.windows // [] | map(select(.key == $k)) | first // {}) as $w
+       | [($w.percent // -1 | floor | tostring), ($w.resetsAt // "" | tostring), (.error // "" | tostring | gsub("[\n\u001f]"; " "))]
+       | join("\u001f")')
+    [[ $pct =~ ^[0-9]+$ ]] || { emit bot "" off; exit; }
+    # A window whose reset has passed starts again from nothing: its old number would only alarm
+    if [[ -n $resets ]] && r=$(date -d "$resets" +%s 2>/dev/null) && (( r <= $(date +%s) )); then pct=0; fi
     # The colour only when the limit is near, of the window shown
     if (( pct > 95 )); then cls=critical; elif (( pct > 90 )); then cls=warning; else cls=; fi
+    # Not fetched now (an expired sign-in, offline): the last numbers, faded, never in alarm colours (#4746)
+    if [[ -n $err ]]; then
+      cls=stale
+      (( pct == 0 )) && { emit bot "" stale; exit; }   # reset since: no number known
+    fi
     # 0 and 1: the percentage beside it; 2 and 3: drawn as a thin bar under it (bot-bar@N, TopBar.qml)
     if (( mode < 2 )); then emit bot "$pct%" "$cls"; else emit "bot-bar@$pct" "" "$cls"; fi ;;
 esac

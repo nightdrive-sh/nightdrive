@@ -27,7 +27,7 @@
 | `nightdrive theme font "DM Sans"` | The font of the menus, the Launcher and the apps: an installed family (`fc-list : family`); `default` goes back to Inter |
 | `nightdrive wallpaper set IMAGE` | The wallpaper. An image from elsewhere (Downloads) is copied to your own backgrounds first; `wallpaper current` prints it |
 | `nightdrive bar-style opacity 80` | The top bar's opacity; also `icons`, `icon-opacity` and `highlight` |
-| `nightdrive topbar adjust` | The top bar's icon and text sizes, half a pixel at a time, live |
+| `nightdrive topbar adjust` | The top bar's icon and text sizes, half a pixel at a time, live; kept in `~/.config/topbar/local.adjust.conf`, so updates still come |
 | `nightdrive topbar date dmy` | The clock's date: `dmy` 19.10., `mdy` 10/19, `iso` 10-19, or `auto` for the region's |
 | `nightdrive region set fi` | How dates and times are written: `fi`, `se`, `de`, `uk`, `us` or `iso` ([Region](desktop.md#region)) |
 | `nightdrive appearance` | The wallpaper, theme, night light and the top bar's look now, as JSON |

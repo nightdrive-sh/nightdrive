@@ -45,6 +45,8 @@ case $kind in
     if [[ -n $(bluetoothctl devices Connected 2>/dev/null) ]]; then emit bluetooth-connected ""; else emit bluetooth ""; fi ;;
   volume)
     v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+    # No answer (no default sink, PipeWire down): crossed out, not a volume of 0 drawn as a normal one (#4746)
+    [[ $v == Volume:* ]] || { emit volume-x "" off; exit; }
     pct=$(awk '{printf "%d", $2*100+0.5}' <<<"$v")
     if grep -q MUTED <<<"$v"; then emit volume-x "" off
     elif (( pct < 50 )); then emit volume-1 ""

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Top bar sizes (adjust.conf + a private overlay's local.adjust.conf): `nightdrive topbar adjust`.
-# A terminal UI: pick a row, change its size half a pixel at a time. Every change is saved at once and the bar
-# (Quickshell, which watches the files) redraws immediately. Modules without a row of their own are listed too
+# Top bar sizes (adjust.conf, overridden by the git-ignored local.adjust.conf): `nightdrive topbar adjust`.
+# A terminal UI: pick a row, change its size half a pixel at a time. Every change is saved at once, to local.adjust.conf
+# only (adjust.conf is the repo's), and the bar (Quickshell, which watches the files) redraws immediately. Modules without a row of their own are listed too
 # (with the `icon` defaults, or a plugin module's own size); changing one adds its row.
 import curses, json, os, sys
 
@@ -9,6 +9,7 @@ TOP = os.path.expanduser("~/.config/topbar")
 CONF, LOCAL_CONF = os.path.join(TOP, "adjust.conf"), os.path.join(TOP, "local.adjust.conf")
 MODULES, LOCAL_MODULES = os.path.join(TOP, "modules.jsonc"), os.path.join(TOP, "local.modules.jsonc")
 PLUGINS = os.path.expanduser("~/.local/state/nightdrive/plugins.d/bar.json")   # the installed plugin folders' modules
+LOCAL_HEADER = ["# Your top bar sizes over adjust.conf's (`nightdrive topbar adjust`; not in git): element size", ""]
 
 
 def fmt(v):
@@ -37,48 +38,74 @@ class Row:
     def __init__(self, path, idx, el, size):
         self.path, self.idx, self.el = path, idx, el      # idx None = not in the file yet
         self.size = self.size0 = float(size)
+        self.override = None                               # its line in local.adjust.conf, when it isn't already there
+
+    @property
+    def own(self):
+        """A row of local.adjust.conf's own: changed in place there. The rest (adjust.conf's, defaults) get an
+        override line there instead, as adjust.conf is tracked: changing it would stop `nightdrive update` (#4746)."""
+        return self.path == LOCAL_CONF and self.idx is not None
+
+
+def read_rows(path):
+    try:
+        lines = open(path).read().split("\n")
+    except OSError:
+        return None, []
+    rows = []
+    for i, line in enumerate(lines):
+        f = line.split("#", 1)[0].split()
+        if len(f) >= 2:                                    # an old third column (y) is ignored
+            try:
+                rows.append(Row(path, i, f[0], f[1]))
+            except ValueError:
+                pass
+    return lines, rows
 
 
 def load():
-    rows, lines = [], {}
-    for p in (CONF, LOCAL_CONF):
-        if not os.path.exists(p):
-            continue
-        lines[p] = open(p).read().split("\n")
-        for i, line in enumerate(lines[p]):
-            f = line.split("#", 1)[0].split()
-            if len(f) >= 2:                                # an old third column (y) is ignored
-                rows.append(Row(p, i, f[0], f[1]))
+    lines = {}
+    lines[CONF], public_rows = read_rows(CONF)
+    lines[LOCAL_CONF], local_rows = read_rows(LOCAL_CONF)
+    if lines[LOCAL_CONF] is None:
+        lines[LOCAL_CONF] = list(LOCAL_HEADER)
+    mine = {r.el for r in local_rows}
+    rows = local_rows + [r for r in public_rows if r.el not in mine]    # the bar reads local's over adjust.conf's too
     have = {r.el for r in rows}
     icon = next((r for r in rows if r.el == "icon"), Row(CONF, None, "icon", 16))
     local, public = modules(LOCAL_MODULES), modules(MODULES)
     plugins, plugin_sizes = plugin_modules()
     for name in local + public + plugins:
         if name not in have and name != "calendar":      # calendar is text only
-            p = LOCAL_CONF if name in local and LOCAL_CONF in lines else CONF
-            rows.append(Row(p, None, name, plugin_sizes.get(name, icon.size)))
+            rows.append(Row(LOCAL_CONF if name in local else CONF, None, name, plugin_sizes.get(name, icon.size)))
+            have.add(name)
     order = ["text", "workspaces", "icon"] + local + public + plugins
     rows.sort(key=lambda r: order.index(r.el) if r.el in order else len(order))
     return rows, lines
 
 
 def save(rows, lines):
-    for p in lines:
-        for r in rows:
-            if r.path != p or (r.idx is None and r.size == r.size0):
-                continue
-            row = f"{r.el:<18}{fmt(r.size)}"
-            if r.idx is None:
-                while lines[p] and lines[p][-1] == "":
-                    lines[p].pop()
-                lines[p] += [row, ""]
-                r.idx = len(lines[p]) - 2
+    """Writes local.adjust.conf only (created if missing, through its link into an overlay). A row back at its
+    adjust.conf size loses the override line this run added, so a later change upstream reaches it again."""
+    loc = lines[LOCAL_CONF]
+    for r in rows:
+        row = f"{r.el:<18}{fmt(r.size)}"
+        if r.own:
+            loc[r.idx] = row
+        elif r.size != r.size0:
+            if r.override is None:
+                while loc and loc[-1] in ("", None):
+                    loc.pop()
+                loc += [row, ""]
+                r.override = len(loc) - 2
             else:
-                lines[p][r.idx] = row
-        real = os.path.realpath(p)      # local.adjust.conf is a link into the overlay
-        with open(real + ".tmp", "w") as f:
-            f.write("\n".join(lines[p]))
-        os.replace(real + ".tmp", real)
+                loc[r.override] = row
+        elif r.override is not None:
+            loc[r.override] = None                       # dropped when written; keeps the others' places
+    real = os.path.realpath(LOCAL_CONF)
+    with open(real + ".tmp", "w") as f:
+        f.write("\n".join(l for l in loc if l is not None))
+    os.replace(real + ".tmp", real)
 
 
 HELP = "↑↓ row   ←→ / a d size ½ px   r reset row   R reset all   q quit"
@@ -97,7 +124,7 @@ def ui(scr, rows, lines):
         h, w = scr.getmaxyx()
         put = lambda y, x, s, a=0: y < h and scr.addnstr(y, x, s, max(0, w - x - 1), a)
         put(0, 2, "Top bar adjust", curses.A_BOLD | curses.color_pair(1))
-        put(1, 2, "size in px; saved to adjust.conf as you go", curses.A_DIM)
+        put(1, 2, "size in px; saved to local.adjust.conf as you go", curses.A_DIM)
         put(3, 4, f"{'element':<18}{'size':>7}", curses.A_DIM)
         for i, r in enumerate(rows[:max(0, h - 7)]):
             changed = r.size != r.size0
@@ -139,13 +166,14 @@ def main():
     if len(sys.argv) > 1:
         sys.exit("usage: adjust   (no arguments: a terminal UI)")
     rows, lines = load()
-    if CONF not in lines:
+    if lines[CONF] is None:
         sys.exit(f"missing {CONF}")
     curses.wrapper(ui, rows, lines)
     changed = [r for r in rows if r.size != r.size0]
     for r in changed:
         print(f"{r.el}: size {fmt(r.size0)} → {fmt(r.size)}")
-    print("Saved in adjust.conf." if changed else "No changes.")
+    print(f"Saved in {LOCAL_CONF}." if changed else "No changes.")
 
 
-main()
+if __name__ == "__main__":
+    main()

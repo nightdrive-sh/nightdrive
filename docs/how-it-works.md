@@ -6,7 +6,8 @@
 `config/topbar/scripts/status <name>` (an icon name, a text and a class), and a click opens `<Name>Menu.qml` under it.
 
 Icons are SVGs: Lucide by name, or `pack:name` from any [Iconify](https://icon-sets.iconify.design) set (fetched once).
-Sizes are in `config/topbar/adjust.conf`.
+Sizes are in `config/topbar/adjust.conf`; `nightdrive topbar adjust` saves yours over them in the git-ignored
+`local.adjust.conf` beside it.
 
 The menus use ordinary command-line tools such as `wpctl`, `nmcli`, `bluetoothctl`, `upower`, `tailscale`, `cliphist` and
 `dnf`. Deck writes its playing state to a small JSON file, which the bar, the music menu and the Launcher read.
