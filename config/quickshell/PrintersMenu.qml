@@ -26,6 +26,14 @@ Column {
         onLoadFailed: m.st = null
     }
 
+    // CUPS hears nothing from an idle printer, so a problem fixed there (paper put in) would stay in the state file:
+    // the service reads the printers again as this opens (its SIGUSR1, service.py). Its main process alone: USR1
+    // would end an ipptool it is running.
+    function reread() {
+        Quickshell.execDetached(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", "nightdrive-printers.service"])
+    }
+    Component.onCompleted: reread()   // the bar loads the menu each time it opens
+
     readonly property var jobs: st ? st.jobs || [] : []
     readonly property var printers: st ? st.printers || [] : []
     function printerOf(name) { return printers.find(p => p.name === name) || null }

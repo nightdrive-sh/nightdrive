@@ -13,6 +13,9 @@ the network this computer is on, and writes what the top bar and Settings › Pr
    --json`], error, updated}.
   default is CUPS's (it may be a printer not here); chosen.why: network, recent or only (choose.py).
 
+SIGUSR1 reads the printers again (`systemctl --user kill --kill-whom=main -s USR1 nightdrive-printers.service`): a
+printer that is idle sends CUPS nothing, so the menu and Settings ask for it as they open.
+
 Every change is waited out for SETTLE seconds, so joining a network (many changes of NetworkManager and Avahi at once)
 is one round. Nothing is polled: while nothing changes, it only waits for D-Bus."""
 import json
@@ -137,6 +140,10 @@ class Service:
             json.dump(dict(st, updated=int(time.time())), f, ensure_ascii=False, indent=1)
         os.replace(tmp, path)  # whole or not at all: FileView may read it at any moment
 
+    def reread(self):
+        self.later("printers")
+        return True  # GLib: keep the handler
+
     def stop(self, loop):
         self.cups.close()
         loop.quit()
@@ -145,6 +152,8 @@ class Service:
 
 def main():
     loop = GLib.MainLoop()
+    # Until its handler below is there, a menu's USR1 (reread) must not end the service: systemd would call that a failure
+    signal.signal(signal.SIGUSR1, signal.SIG_IGN)
     try:
         service = Service()
     except GLib.Error as e:
@@ -153,6 +162,9 @@ def main():
         return 0
     for sig in (signal.SIGTERM, signal.SIGINT):
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, service.stop, loop)
+    # SIGUSR1: read the printers again. Settings › Printers and the bar's menu send it as they open (reread()): CUPS
+    # hears nothing from an idle printer, so a problem fixed there (paper put in) stayed until the next change
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, service.reread)
     loop.run()
     return 0
 

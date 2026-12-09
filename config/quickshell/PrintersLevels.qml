@@ -82,6 +82,13 @@ Item {
         if (levels.indexOf(level) < 0) return
         message = ""
         if (!fileOk && !readProc.running) readProc.running = true
+        else if (level === "printers") reread()
+    }
+    // CUPS hears nothing from an idle printer, so a problem fixed there (paper put in) would stay in the state file:
+    // the service reads the printers again as this opens (its SIGUSR1, service.py). Its main process alone: USR1
+    // would end an ipptool it is running.
+    function reread() {
+        Quickshell.execDetached(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", "nightdrive-printers.service"])
     }
     function footer(level, query) { return "" }   // each row has its own
 
