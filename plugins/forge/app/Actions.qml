@@ -49,13 +49,16 @@ Item {
                 toast.show("Renamed to " + d.name, { action: "Undo", run: () => store.act(["rename", "--", p.id, d.was]) }))
         })
     }
-    // An id already on its way is not sent again: a second `trash` of it would fail, and its error replace the Undo (#4790)
-    property var trashing: ({})
+    // An id already on its way is not sent again: a second `trash` of it would fail, and its error replace the Undo (#4790).
+    // One trashed stays here until the library has been read again: until then the list still shows it, and a second
+    // press would send it again. A failed one is free at once.
+    property var trashing: ({})             // id → "sent", or "done" until the list changes
+    function trashed(id) { trashing[id] = "done" }
     function trash(p) {
         if (!p || trashing[p.id]) return
-        trashing[p.id] = true
+        trashing[p.id] = "sent"
         store.act(["trash", p.id], d => {
-            delete trashing[p.id]
+            trashed(p.id)
             app.gone(p.id)
             toast.show("Moved " + d.name + " to the trash", { action: "Undo", run: () =>
                 store.act(["restore", d.trashed], () => store.picked = p.id) })
@@ -74,8 +77,8 @@ Item {
             } })
         }
         for (const p of ps) {
-            trashing[p.id] = true
-            store.act(["trash", p.id], d => { delete trashing[p.id]; gone.push(d); settle() }, () => { delete trashing[p.id]; settle() })
+            trashing[p.id] = "sent"
+            store.act(["trash", p.id], d => { trashed(p.id); gone.push(d); settle() }, () => { delete trashing[p.id]; settle() })
         }
     }
 
@@ -121,6 +124,7 @@ Item {
         target: actions.store
         function onLoadedChanged() { actions.lookForAgain() }
         function onPrinterChanged() { actions.lookForAgain() }
+        function onPrintsChanged() { for (const id in actions.trashing) if (actions.trashing[id] === "done") delete actions.trashing[id] }
     }
     function nextMaterial() {
         const ms = store.materials

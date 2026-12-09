@@ -22,7 +22,8 @@ ShellRoot {
     QtObject {
         id: store
         property var prints: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }]
-        readonly property var current: prints.filter(p => root.gone.indexOf(p.id) < 0)[0] || null
+        // As in Store.qml, the list shows a trashed one until it is read again: a list read after each change
+        readonly property var current: prints[0] || null
         property string picked: ""
         function find(id) { return prints.find(p => p.id === id) || null }
         // Answers 150 ms later, as AppCli does one call after another: a second trash of an id fails
@@ -33,6 +34,7 @@ ShellRoot {
                 if (fails) { root.toasts = root.toasts.concat(["error"]); if (otherwise) otherwise(); return }
                 if (args[0] === "trash") root.gone = root.gone.concat([args[1]])
                 if (then) then({ name: args[1], trashed: args[1] + ".1" })
+                later.queue.push(() => { prints = prints.filter(p => root.gone.indexOf(p.id) < 0) })
             })
             if (!later.running) later.start()
         }
@@ -114,8 +116,13 @@ class HeldKeys(unittest.TestCase):
         r = self.run_steps(("root.gone = ['a']; actions.trash(store.find('a'))", 300), ("actions.trash(store.find('a'))", 1))
         self.assertEqual((r["acts"], r["toasts"]), (["trash a", "trash a"], ["error", "error"]))
 
+    def test_a_press_before_the_list_is_read_again(self):
+        # The trash's answer has come (150 ms), the list read hasn't (300 ms): a is still on show
+        r = self.run_steps((D % "false", 220), (D % "false", 1))
+        self.assertEqual((r["acts"], r["toasts"]), (["trash a"], ["Moved a to the trash [Undo]"]))
+
     def test_separate_presses_trash_each(self):
-        r = self.run_steps((D % "false", 300), (D % "false", 300))
+        r = self.run_steps((D % "false", 400), (D % "false", 400))
         self.assertEqual(r["acts"], ["trash a", "trash b"])
 
 
