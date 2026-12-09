@@ -47,10 +47,16 @@ def wanted():
         return True
 
 
+def find_deck():
+    """The `deck` command: on PATH, or in ~/.local/bin, where one built from its source goes, which a systemd service's
+    PATH (the live sync's, the timer's) doesn't have (#4685)."""
+    return shutil.which("deck") or shutil.which("deck", path=str(Path.home() / ".local/bin"))
+
+
 def deck_merge(name, base, mine, theirs):
     """`deck merge`'s answer as bytes, or None when there is no Deck, it fails, or it takes too long. base None: no
     agreed version, given to Deck as an empty path."""
-    deck = shutil.which("deck")
+    deck = find_deck()
     if not deck:
         return None
     with tempfile.TemporaryDirectory(prefix="hub-deck-") as tmp:

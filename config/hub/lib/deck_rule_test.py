@@ -5,6 +5,7 @@ here a fake `deck` on PATH that writes down how it was called.
 """
 import json
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -82,6 +83,17 @@ class DeckRuleTest(unittest.TestCase):
             self.assertIsNone(self.rule.merge("shelf.json", b"[]", b"[1]", b"[2]"), how)
         os.environ["PATH"] = "/nonexistent"
         self.assertIsNone(self.rule.merge("shelf.json", b"[]", b"[1]", b"[2]"))
+
+    def test_a_deck_built_from_source_is_found_without_it_on_path(self):
+        # A systemd service's PATH has no ~/.local/bin, where Deck's own build puts it (#4685)
+        local = os.path.join(HOME, ".local/bin")
+        os.makedirs(local, exist_ok=True)
+        shutil.copy(os.path.join(BIN, "deck"), os.path.join(local, "deck"))
+        os.environ["PATH"] = "/nonexistent"
+        try:
+            self.assertEqual(self.rule.merge("shelf.json", b"[1]", b"[1,2]", b"[1,3]"), b"merged:shelf.json")
+        finally:
+            os.unlink(os.path.join(local, "deck"))
 
     def test_another_file_is_never_merged(self):
         self.assertIsNone(self.rule.merge("config.toml", b"", b"a", b"b"))
