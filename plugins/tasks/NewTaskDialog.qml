@@ -108,7 +108,8 @@ FloatingWindow {
             visible: win.projects.length > 0
             c: look
             label: "Project"
-            options: win.projects.map(p => ({ id: p.id, name: p.name, color: p.color }))
+            // Each project's icon in its colour, as the sidebar has it (Status.projectRows): a folder when it has none
+            options: win.projects.map(p => ({ id: p.id, name: p.name, color: p.color, icon: p.icon || "folder" }))
             picked: ""
             onAccepted: prompt.answer(true, false)
             onEscaped: prompt.answer(false)

@@ -3,12 +3,13 @@ import qs
 
 // One of a few, as chips in a row that wraps, for the panels (the list a new task goes in): a handful people see all at
 // once, where a menu would hide them. Tab reaches it; ← → (h l) move the pick, as the arrows do elsewhere in the apps;
-// ⏎ comes out as accepted (the panel saves), Esc as escaped. An option with a color gets a dot of it.
+// ⏎ comes out as accepted (the panel saves), Esc as escaped. An option with an icon gets that glyph, in its color or the
+// name's (a project's, as the Tasks sidebar draws it, #4825); one with only a color gets a dot of it.
 FocusScope {
     id: root
     required property QtObject c
     property string label
-    property var options: []            // [{ id, name, color? }]
+    property var options: []            // [{ id, name, color?, icon? }]
     property string picked: ""          // the id
     signal accepted()
     signal escaped()
@@ -51,13 +52,21 @@ FocusScope {
                     id: row
                     anchors.centerIn: parent
                     spacing: 7
+                    Text {
+                        visible: !!chip.modelData.icon
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: visible ? Icons.g(chip.modelData.icon) : ""
+                        font.family: Icons.familyLight; font.pixelSize: 15
+                        color: chip.modelData.color || name.color
+                    }
                     Rectangle {
-                        visible: !!chip.modelData.color
+                        visible: !!chip.modelData.color && !chip.modelData.icon
                         anchors.verticalCenter: parent.verticalCenter
                         width: 9; height: 9; radius: 5
                         color: chip.modelData.color || "transparent"
                     }
                     Text {
+                        id: name
                         textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: chip.modelData.name
