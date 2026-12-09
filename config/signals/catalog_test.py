@@ -69,6 +69,28 @@ class CatalogTest(unittest.TestCase):
             os.remove(os.path.join(fresh, "new"))      # plugins install
             self.assertEqual([o for _, o in catalog.files(repo, ext, fresh)], ["kept", "new"])
 
+    def test_an_off_plugin_keeps_its_signals_but_acts_on_none(self):
+        """Rules may name an off plugin's signals, but the bus runs none of its commands nor shows its notifications."""
+        entry = {**GOOD, "name": "quiet.ping", "area": "quiet", "sent_on": {"on": "day.first_unlock", "run": ["quiet"]},
+                 "notify": {"title": "Ping"}}
+        with tempfile.TemporaryDirectory() as d:
+            repo, ext, fresh, off = (os.path.join(d, x) for x in ("repo", "ext", "fresh", "off"))
+            os.makedirs(os.path.join(repo, "config/signals"))
+            os.makedirs(os.path.join(ext, "quiet"))
+            with open(os.path.join(ext, "quiet", "signals.json"), "w") as f:
+                json.dump({"signals": [entry]}, f)
+            os.makedirs(off)
+            open(os.path.join(off, "quiet"), "w").close()        # plugins off quiet
+            entries, problems = catalog.load(repo, ext, fresh, off)
+            self.assertEqual(problems, [])
+            self.assertEqual([e["name"] for e in entries], ["quiet.ping"])
+            self.assertNotIn("sent_on", entries[0])
+            self.assertNotIn("notify", entries[0])
+            os.remove(os.path.join(off, "quiet"))                # plugins on quiet
+            entries, _ = catalog.load(repo, ext, fresh, off)
+            self.assertEqual(entries[0]["sent_on"], entry["sent_on"])
+            self.assertEqual(entries[0]["notify"], entry["notify"])
+
     def test_known(self):
         known = catalog.known_matcher([{"name": "mail.new"}, {"name": "user.*"}])
         self.assertTrue(known("mail.new") and known("user.anything.else"))

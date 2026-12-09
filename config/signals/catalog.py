@@ -41,6 +41,11 @@ EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
 # An external plugin added but not yet installed (bin/nightdrive's $fresh): none of its code may run, and a signal's
 # sent_on is a command the bus would run (#4689)
 FRESH = os.path.expanduser("~/.local/state/nightdrive/plugins-new")
+# A plugin switched off (nightdrive plugins off, bin/nightdrive's $off): its signals stay listed, so rules that name them
+# stay valid, but what the bus would do for it is left out, its sent_on command and its default notification (#4915)
+OFF = os.path.expanduser("~/.local/state/nightdrive/plugins-off")
+# What an off plugin's entries lose: each makes the bus act on the plugin's behalf (rules_defaults.py)
+ACTS = ("sent_on", "notify")
 KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify", "hide_unless",
         "sent_on"}
 NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "glyph", "when", "shown_by",
@@ -216,12 +221,14 @@ def check_file(path, known_areas=None):
     return out
 
 
-def load(repo=REPO, external=EXTERNAL):
+def load(repo=REPO, external=EXTERNAL, fresh=FRESH, off=OFF):
     """(entries, problems): every sound entry, each with its owner, sorted by name; a bad file or entry is left out
-    and told in problems as "path: name: problem", so one plugin's mistake doesn't hide the rest."""
+    and told in problems as "path: name: problem", so one plugin's mistake doesn't hide the rest. A plugin that is off
+    keeps its entries without ACTS (#4915)."""
     known = areas()
     entries, problems, owner_of = [], [], {}
-    for path, owner in files(repo, external):
+    for path, owner in files(repo, external, fresh):
+        switched_off = owner != "core" and os.path.exists(os.path.join(off, owner))
         bad = check_file(path, known)
         problems += [f"{path}: {n or '-'}: {p}" for n, p in bad]
         if any(n is None for n, _ in bad):
@@ -234,6 +241,8 @@ def load(repo=REPO, external=EXTERNAL):
                 problems.append(f"{path}: {e['name']}: also in {owner_of[e['name']]}'s catalogue")
                 continue
             owner_of[e["name"]] = owner
+            if switched_off:
+                e = {k: v for k, v in e.items() if k not in ACTS}
             entries.append({"data": {}, "examples": [], "source": "", **e, "owner": owner})
     entries.sort(key=lambda e: e["name"])
     return entries, problems
