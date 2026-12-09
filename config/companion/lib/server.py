@@ -95,6 +95,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return self._send(403, {"error": "Only this computer's own Tailscale user"})
         path = self.path.split("?")[0]
+        if path != "/api/events" and self.state.devices:    # the stream counts itself (_events)
+            self.state.devices.touched(self.headers)         # a device that only GETs (curl) is seen too
         if path == "/api/state":
             return self._send(200, self.state.json.encode())
         if path == "/api/push":
@@ -265,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "Only this computer's own Tailscale user"})
         if self.headers.get("X-Companion") != "1":
             return self._send(403, {"error": "Missing X-Companion header"})
-        if self.state.devices:       # a device that only POSTs is seen (and warned about when new) too
+        if self.state.devices:       # a device that only POSTs is seen (and warned about when new) too, as on GET
             self.state.devices.touched(self.headers)
         try:
             n = int(self.headers.get("Content-Length") or 0)

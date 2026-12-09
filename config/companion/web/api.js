@@ -64,9 +64,10 @@ window.addEventListener("pageshow", check);
 window.addEventListener("online", check);
 
 // A request on a connection that hangs gives up, so a view's refresh every few seconds doesn't pile them up (#4781).
-// A POST may take longer: the computer runs a command for it (an attachment up, a task started).
-const GET_TIMEOUT_MS = 15000;
-const POST_TIMEOUT_MS = 60000;
+// Each is past the server's own longest wait for it, so a slow answer isn't given up on: a run's log waits up to 30 s
+// for `tasks thread`, a task's Do up to 70 s for `tasks show` and `start`.
+const GET_TIMEOUT_MS = 45000;
+const POST_TIMEOUT_MS = 120000;
 const timeout = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);   // iOS 16+; without it, none
 
 // quiet: no toast when it fails (what the page sends by itself, unasked: mic.js)

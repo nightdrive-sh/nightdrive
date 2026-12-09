@@ -1,11 +1,11 @@
 """Which devices have Companion open, on the signal bus (Dashboard #3815, docs/signals.md, config/signals/companion.json).
 
 A device counts as connected while it has an event stream open (GET /api/events): the page in Safari or in
-Nightdrive's iOS app keeps one open as long as it is shown. A POST without one (curl, a script) counts as a stream
-opened and closed at once, so such a device is seen too. It is told apart by its Tailscale node: tailscale serve
-passes the device's tailnet address as X-Forwarded-For, and `tailscale whois` names the node (ipad, iphone: the first
-label of its MagicDNS name, as tailscale.peer.online calls it). A page's own id (mic.py) is new on every load, so it
-can't say which device it is.
+Nightdrive's iOS app keeps one open as long as it is shown. Any other request (curl, a script) counts as a stream
+opened and closed at once (server.py), so a device that never opens one is seen too. It is told apart by its
+Tailscale node: tailscale serve passes the device's tailnet address as X-Forwarded-For, and `tailscale whois` names
+the node (ipad, iphone: the first label of its MagicDNS name, as tailscale.peer.online calls it). A page's own id
+(mic.py) is new on every load, so it can't say which device it is.
 
 Both events and a state, coalesced:
 - companion.connected / companion.disconnected (events) for "when the iPad connects", and companion.active (a state
@@ -163,7 +163,7 @@ class Devices:
         return d
 
     def touched(self, headers):
-        """A request without a stream (a POST from curl or a script): the device counts as connected for a moment, so
+        """A request other than the stream (curl, a script): the device counts as connected for a moment, so
         one that never opens the event stream is still seen, and warned about when it is new."""
         self.closed(self.opened(headers))
 

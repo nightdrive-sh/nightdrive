@@ -116,6 +116,8 @@ class Lib(unittest.TestCase):
         lib = self.lib.library()
         self.assertEqual((lib["shelf"], lib["curated"]["albums"], lib["history"], lib["heard"]), ([], [], [], {}))
         self.assertFalse(any(g["fav"] for g in lib["genres"]))
+        (state / "listened.json").write_text(json.dumps({"a": {"played": 3, "tracks": 9}, "b": {"played": [1]}}))
+        self.assertEqual(self.lib.library()["heard"], {})
         (cfg / "genres.json").write_text(json.dumps({"favorites": "synthwave"}))
         self.assertFalse(any(g["fav"] for g in self.lib.library()["genres"]))
 

@@ -135,7 +135,7 @@ class Library:
         for uri, l in _json_file(_deck_file(self.home, "listened.json", STATE), {}).items():
             if isinstance(l, dict) and l.get("listened"):
                 heard[uri] = "Listened"
-            elif isinstance(l, dict) and l.get("played") and l.get("tracks"):
+            elif isinstance(l, dict) and isinstance(l.get("played"), list) and l["played"] and l.get("tracks"):
                 heard[uri] = f"{len(l['played'])} of {l['tracks']}"
         lists = lambda v: v if isinstance(v, list) else []
         return {"shelf": [_album(a) for a in lists(shelf) if isinstance(a, dict)],
