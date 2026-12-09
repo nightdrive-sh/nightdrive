@@ -219,6 +219,12 @@ systemctl --user enable --now nightdrive-signals.service nightdrive-signals-logi
   nightdrive-signals-hyprland.service nightdrive-signals-devices.service \
   nightdrive-signals-pipewire.service nightdrive-signals-downloads.service \
   nightdrive-signals-journal.service 2>/dev/null || true
+# enable --now doesn't restart a running one, which keeps the code it started with (an update's, #4689): restarted when
+# a file it loads is newer than its start, not every time, as a restart empties the bus's history and the sensors send
+# their states again (config/signals/stale.py). Then the bus reads the catalogue again, a plugin's signals.json too.
+mapfile -t stale < <(python3 -I "$repo/config/signals/stale.py" 2>/dev/null)
+(( ${#stale[@]} )) && systemctl --user try-restart "${stale[@]}" 2>/dev/null && echo "restarted   ${stale[*]} (new code)"
+"$repo/config/hypr/scripts/signals" reload >/dev/null 2>&1 || true
 # The Hub's sync on every change (#4069) came after the timer: on wherever the timer is, as `nightdrive hub timer on`
 # turns both on now. Restarted when it runs, as a long-running Python keeps the code it started with (an update).
 [[ $(systemctl --user is-enabled nightdrive-hub-sync.timer 2>/dev/null) == enabled ]] &&

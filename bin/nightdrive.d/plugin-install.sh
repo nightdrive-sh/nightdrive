@@ -104,6 +104,7 @@ plugin_add() {
   fi
   : > "$fresh/$id"      # before it is in place: never read as a plugin whose test may run
   mv "$tmp/$id" "$external/$id" && rmdir "$tmp"
+  bus_reload      # its signals.json joins the catalogue now: the catalogue is read from every plugin there, unrun too
   qs ipc call bar refresh >/dev/null 2>&1 || true
   name=$(sed -n 's/^name=//p' "$external/$id/plugin.conf" | head -1); name=${name//[[:cntrl:]]/}
   echo "Added ${name:-$id} ($id) in $external/$id. Nothing of it has run yet: read it there first."
@@ -141,6 +142,7 @@ plugin_remove() {
   rm -rf "${dir:?}" && rm -f "$off/$id" "$fresh/$id"
   systemctl --user daemon-reload 2>/dev/null
   plugins_installed >/dev/null
+  bus_reload
   qs ipc call bar refresh >/dev/null 2>&1 || true
   bus_signal plugin.removed plugins "name=$id" "title=$name" source=external
   echo "Removed $name ($dir). What its installer set up elsewhere (packages, settings) stays."

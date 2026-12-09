@@ -51,6 +51,7 @@ With Logs installed, a failing service's notification (`unit.failed`) opens its 
 | `signals state [PATTERN…] [--json]` | Each state's latest value |
 | `signals list [PATTERN…] [--json]` | The catalogue: every signal Nightdrive sends, what it means and its data |
 | `signals held [--json]`, `signals decide ID go\|cancel` | The requests a rule holds now, and the answer its card would give |
+| `signals reload` | The bus reads its catalogue and the rules again: after editing a plugin's `signals.json` (an update and `plugins add`/`remove` do it themselves) |
 | `alarm TEXT`, `alarm list`, `alarm ack ID\|all` | Raises an alarm, lists the ones up, acknowledges (Rules, below) |
 | `power sleep\|lock\|logout\|restart\|shutdown` | Does it, as the Power dialog does, asking the rules first (below). `--by WHO` says what asked (a rule can check it), `--dry-run` only asks and prints the answer, `--json` |
 

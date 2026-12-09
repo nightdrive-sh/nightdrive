@@ -10,6 +10,12 @@ bus_signal() {
   "${NIGHTDRIVE_SIGNALS:-$scripts/signals}" emit "$topic" "$@" --src "$src" -q >/dev/null 2>&1 || true
 }
 
+# The bus reads its catalogue again (a plugin's signals.json, added or removed, #4689): a signal it doesn't know there
+# would go without its default notification until the next login. With no bus, nothing: it reads them when it starts.
+bus_reload() {
+  "${NIGHTDRIVE_SIGNALS:-$scripts/signals}" reload >/dev/null 2>&1 || true
+}
+
 # The update channel in a word, as `version` and `channel` name it
 channel_name() {
   case $(git -C "$repo" branch --show-current 2>/dev/null) in main) echo stable ;; dev) echo dev ;; *) echo custom ;; esac

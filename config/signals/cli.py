@@ -273,6 +273,7 @@ def main():
             p.add_argument("--for-claude", action="store_true")
         if name == "recent":
             p.add_argument("--state", action="store_true", help="each state's latest instead (Claude's one tool)")
+    sub.add_parser("reload", help="the bus reads its catalogue and the rules again (a plugin's signals.json)")
     p = sub.add_parser("held", help="the requests held now")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("decide", help="answer a held request: decide ID go|cancel")
@@ -290,6 +291,8 @@ def main():
         except ValueError:
             fail("signals shows: --json takes the data as a JSON object", 2)
         sys.exit(0 if rules_shown.shows(a.topic, data if isinstance(data, dict) else {}) else 1)
+    if a.cmd == "reload":
+        return ask_once({"op": "reload"}) and None
     if a.cmd in ("held", "decide"):
         return held(a)
     pats = patterns_of(a.patterns)
