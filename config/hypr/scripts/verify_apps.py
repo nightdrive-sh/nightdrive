@@ -65,14 +65,16 @@ def touched(root, files, deleted=()):
     out = []
     for app in apps(root):
         reached, dirs = reach(root, app)
-        if files & reached or any(os.path.dirname(f) in dirs for f in deleted):
+        # a shared component is linked file by file (Theme.qml): its dangling link is still in reached
+        if files & reached or any(f in reached or os.path.dirname(f) in dirs for f in deleted):
             out.append(app)
     return out
 
 
 def deleted_files(root, base):
-    """Files gone since base, committed or not: a QML file an app still uses breaks its load as surely as a typo."""
-    r = subprocess.run(["git", "diff", "--name-only", "--diff-filter=D", base, "--"], cwd=root, capture_output=True,
+    """Files gone since base, committed or not: a QML file an app still uses breaks its load as surely as a typo. A moved
+    one counts as gone from its old place (--no-renames), where the links still point."""
+    r = subprocess.run(["git", "diff", "--name-only", "--no-renames", "--diff-filter=D", base, "--"], cwd=root, capture_output=True,
                        text=True)
     return [f for f in r.stdout.split("\n") if f]
 
@@ -80,10 +82,11 @@ def deleted_files(root, base):
 def environment(home, isolated):
     env = isolated(home)
     env.update(QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
-    # the user's own commands (deck, tasks, nightdrive) stay out of reach: the app finds none, as in a new home
-    local = os.path.join(os.path.expanduser("~"), ".local", "bin")
-    env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep) if p and os.path.realpath(p) !=
-                                  os.path.realpath(local))
+    # the user's own commands (deck, tasks, nightdrive: ~/.local/bin, the live checkout's bin) stay out of reach, so
+    # the app finds none, as in a new home: only what is installed for the system stays on PATH
+    home = os.path.realpath(os.path.expanduser("~")) + os.sep
+    env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep)
+                                  if p and not os.path.realpath(p).startswith(home))
     return env
 
 

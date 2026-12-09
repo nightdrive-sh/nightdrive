@@ -73,6 +73,26 @@ class AppsTest(unittest.TestCase):
         self.assertEqual(deleted, ["plugins/two/app/Widget.qml"])
         self.assertEqual(verify_apps.touched(self.root, [], deleted), ["plugins/two/app"])
 
+    def test_a_deleted_shared_component_linked_by_itself(self):
+        # apps link Theme.qml and the like file by file, not as a folder
+        os.symlink("../../../config/quickshell/Shared.qml", os.path.join(self.root, "plugins/two/app/Shared.qml"))
+        self.write("config/quickshell/Shared.qml", LABEL)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "shared")
+        base = self.git("rev-parse", "HEAD")
+        self.git("rm", "-q", "config/quickshell/Shared.qml")
+        self.assertEqual(verify_apps.touched(self.root, [], verify_apps.deleted_files(self.root, base)),
+                         ["plugins/two/app"])
+
+    def test_a_moved_file_is_gone_from_its_place(self):
+        os.makedirs(os.path.join(self.root, "elsewhere"))
+        self.git("mv", "plugins/one/app/Widget.qml", "elsewhere/Widget.qml")
+        self.assertEqual(verify_apps.deleted_files(self.root, self.base), ["plugins/one/app/Widget.qml"])
+
+    def test_the_users_own_commands_are_off_path(self):
+        env = verify_apps.environment("/tmp/x", lambda h: {"PATH": os.path.expanduser("~/.local/bin") + ":/usr/bin"})
+        self.assertEqual(env["PATH"], "/usr/bin")
+
     def test_where_names_the_repo_file(self):
         self.assertEqual(verify_apps.where(self.root, "plugins/one/app", "@kit/Label.qml[4:9]: Expected token"),
                          "config/quickshell/kit/Label.qml:4:9: Expected token")
