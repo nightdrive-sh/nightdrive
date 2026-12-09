@@ -75,7 +75,8 @@ def own():
 
 
 def caldav_url(values, extra):
-    """The account's CalDAV address, or None: Google's CalDAV wants OAuth, so a Google calendar comes as ICS"""
+    """The account's CalDAV address, or None: a Google account isn't CalDAV here but vdirsyncer's google_calendar
+    storage, with its OAuth token (google_token)"""
     kind = values.get("type")
     if kind == "icloud":
         return ICLOUD_URL

@@ -22,7 +22,9 @@ import colors  # noqa: E402
 import google  # noqa: E402
 import google_account  # noqa: E402
 import google_move  # noqa: E402
+import remind  # noqa: E402
 import sources  # noqa: E402
+import sync_signals  # noqa: E402
 from google_test import Base  # noqa: E402
 
 TWO = """# mine
@@ -113,7 +115,10 @@ class RemoveTest(Stubs):
         self.folder("old/default")              # an ICS calendar named old too: its folder stays
         (sources.STATUS_DIR / "old").mkdir(parents=True)
         colors.save({"old/old@example.com": "#7ae2de", "old/default": "#4f8fe6", "work/me@example.com": "#83d998"})
-        google_move.SEEN.write_text(json.dumps({"old/old@example.com|u1": "end", "work/me@example.com|u2": "end"}))
+        remind.SEEN.write_text(json.dumps({"old/old@example.com|u1": "end", "work/me@example.com|u2": "end",
+                                           "old/default|u3": "end"}))      # the ICS calendar's reminder stays given
+        sync_signals.SNAPSHOT.write_text(json.dumps(
+            {"events": {"old/old@example.com/a.ics": [1], "old/default/b.ics": [2]}}))
         google_account.remove("old")
         conf = sources.CALENDARS.read_text()
         self.assertNotIn("[google old]", conf)
@@ -127,7 +132,9 @@ class RemoveTest(Stubs):
         self.assertTrue((sources.DATA_DIR / "old/default").exists())
         self.assertFalse((sources.STATUS_DIR / "old").exists())
         self.assertEqual(colors.chosen(), {"old/default": "#4f8fe6", "work/me@example.com": "#83d998"})
-        self.assertEqual(json.loads(google_move.SEEN.read_text()), {"work/me@example.com|u2": "end"})
+        self.assertEqual(json.loads(remind.SEEN.read_text()), {"work/me@example.com|u2": "end", "old/default|u3": "end"})
+        self.assertEqual(json.loads(sync_signals.SNAPSHOT.read_text()),
+                         {"events": {"old/default/b.ics": [2]}})
 
     def test_no_such_account(self):
         with self.assertRaises(SystemExit):

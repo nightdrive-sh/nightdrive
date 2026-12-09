@@ -21,7 +21,9 @@ import calendars  # noqa: E402
 import colors  # noqa: E402
 import google  # noqa: E402
 import google_move  # noqa: E402
+import remind  # noqa: E402
 import sources  # noqa: E402
+import sync_signals  # noqa: E402
 
 GROUP = "abc123@group.calendar.google.com"
 ICS_URL = f"https://calendar.google.com/calendar/ical/{urllib.parse.quote(GROUP)}/private-x/basic.ics"
@@ -50,9 +52,9 @@ class Base(unittest.TestCase):
         saved = {(sources, "DATA_DIR"): root / "data", (sources, "CALENDARS"): root / "config/calendars.conf",
                  (sources, "CONFIG_DIR"): root / "config", (sources, "VDIRSYNCER_CONFIG"): root / "config/vdirsyncer",
                  (sources, "STATE_DIR"): root / "state", (colors, "COLORS"): root / "config/colors.json",
-                 (google_move, "SEEN"): root / "state/reminded.json",
-                 (google_move, "SNOOZED"): root / "state/snoozed.json",
-                 (google_move, "SNAPSHOT"): root / "state/before-sync.json",
+                 (remind, "SEEN"): root / "state/reminded.json",
+                 (remind, "SNOOZED"): root / "state/snoozed.json",
+                 (sync_signals, "SNAPSHOT"): root / "state/before-sync.json",
                  (google_move, "forget"): lambda ics: self.forgot.append(ics),
                  (sources.contacts, "ACCOUNTS"): root / "none.conf"}
         self.saved = [(m, n, getattr(m, n)) for m, n in saved]
@@ -126,8 +128,8 @@ class MoveTest(Base):
         self.folder(f"work/{GROUP}", "Koti")
         self.folder("other/default")
         colors.save({"home/default": "#7ae2de"})
-        google_move.SEEN.write_text(json.dumps({"home/default|u1|2026-12-01|x": "end", "acc/a|u2": "end"}))
-        google_move.SNAPSHOT.write_text(json.dumps({"events": {"home/default/e.ics": [1], "acc/a/f.ics": [2]}}))
+        remind.SEEN.write_text(json.dumps({"home/default|u1|2026-12-01|x": "end", "acc/a|u2": "end"}))
+        sync_signals.SNAPSHOT.write_text(json.dumps({"events": {"home/default/e.ics": [1], "acc/a/f.ics": [2]}}))
         moved = google_move.move("work")
         self.assertEqual(moved, [("Home", f"work/{GROUP}")])
         conf = sources.CALENDARS.read_text()
@@ -137,9 +139,9 @@ class MoveTest(Base):
         self.assertIn("# mine", conf)               # the user's comments stay
         self.assertIn(f"client-secret-cmd = echo s3\nname {GROUP} = Home\n", conf)
         self.assertEqual(colors.chosen(), {f"work/{GROUP}": "#7ae2de"})
-        self.assertEqual(json.loads(google_move.SEEN.read_text()),
+        self.assertEqual(json.loads(remind.SEEN.read_text()),
                          {f"work/{GROUP}|u1|2026-12-01|x": "end", "acc/a|u2": "end"})
-        self.assertEqual(json.loads(google_move.SNAPSHOT.read_text()), {"events": {"acc/a/f.ics": [2]}})
+        self.assertEqual(json.loads(sync_signals.SNAPSHOT.read_text()), {"events": {"acc/a/f.ics": [2]}})
         self.assertFalse((sources.DATA_DIR / "home").exists())
         self.assertEqual(self.forgot, ["home"])
         home = next(c for c in calendars.calendars() if c["id"] == f"work/{GROUP}")
@@ -180,7 +182,7 @@ class SignInTest(Base):
         google.keyring_put = lambda name, token: kept.__setitem__(name, token)
         try:
             self.assertEqual(google.tokens(["work", "nobody"]), 1)   # nobody isn't signed in
-            path = google.token_file("work")
+            path = google.sources.google_token("work")
             self.assertEqual(json.loads(path.read_text()), kept["work"])
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)

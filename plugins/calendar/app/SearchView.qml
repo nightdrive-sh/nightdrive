@@ -60,6 +60,9 @@ FocusScope {
             onStreamFinished: {
                 let d
                 try { d = JSON.parse(text) } catch (e) { return }
+                // Words cleared or changed while it ran: these aren't theirs (cleared, search() emptied query; changed,
+                // onExited searches again)
+                if (!root.query || field.text.trim() !== root.query) return
                 root.found = d.events
                 // The first one from today on, as the agenda starts there; else the last before it
                 const all = [].concat(...root.groups.map(g => g.events))

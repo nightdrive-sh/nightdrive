@@ -34,8 +34,12 @@ AppPanel {
     function open() { row = 0; load(); visible = true; forceActiveFocus() }
     function close() { visible = false; closed() }
     function load() { reader.running = true; google.load() }
+    // A choice shows at once, so a second ← → goes on from it; one made while the last is still being written waits
+    // for it (the latest only), rather than being dropped
+    property var pending: null
     function set(key, value) {
-        if (writer.running) return
+        const shown = Object.assign({}, settings); shown[key] = value; settings = shown
+        if (writer.running) { pending = { key: key, value: value }; return }
         writer.command = [app.command, "reminders", "--json"].concat(
             key === "reminders" ? [value ? "on" : "off"] : key === "join_notice" ? ["join", value ? "on" : "off"]
                 : ["default", value === null ? "none" : String(value)])
@@ -49,8 +53,10 @@ AppPanel {
     }
     Process {
         id: writer
-        stdout: StdioCollector { onStreamFinished: { try { root.settings = JSON.parse(text).settings } catch (e) {} } }
+        // With a choice waiting, the written one would only flash back before it
+        stdout: StdioCollector { onStreamFinished: { if (root.pending) return; try { root.settings = JSON.parse(text).settings } catch (e) {} } }
         stderr: StdioCollector { onStreamFinished: if (text.trim()) root.app.say(text.trim().split("\n").pop(), false, true) }
+        onExited: if (root.pending) { const p = root.pending; root.pending = null; root.set(p.key, p.value) }
     }
 
     onOutsideTapped: close()

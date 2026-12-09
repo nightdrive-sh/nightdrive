@@ -44,7 +44,6 @@ AppPanel {
         if (!s || busy) return
         if (i === current()) { close(); return }
         busy = true
-        setter.calendarName = calendar.name
         setter.command = [app.command, "color", "--json", calendar.id, s.value]
         setter.running = true
     }
@@ -73,7 +72,6 @@ AppPanel {
     }
     Process {
         id: setter
-        property string calendarName: ""
         stdout: StdioCollector { id: out }
         stderr: StdioCollector { id: err }
         onExited: code => {

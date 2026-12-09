@@ -51,11 +51,6 @@ ERRORS = {
 }
 
 
-def token_file(name):
-    """The account's token file for vdirsyncer: on the runtime tmpfs, never in the home folder"""
-    return sources.google_token(name)
-
-
 def keyring_get(name):
     """The account's token as a dict from the login keyring, or None"""
     try:
@@ -106,9 +101,9 @@ def tokens(names):
             print(f"calendar: Google account {name} isn't signed in: calendar google {name}", file=sys.stderr)
             status = 1
             continue
-        have = read_file(token_file(name))
+        have = read_file(sources.google_token(name))
         if not have or have.get("refresh_token") != token["refresh_token"]:
-            write_private(token_file(name), json.dumps(token))
+            write_private(sources.google_token(name), json.dumps(token))
     return status
 
 
@@ -116,14 +111,14 @@ def save(names):
     """A token vdirsyncer refreshed back into the keyring: the access token too, so the next sync doesn't refresh
     again before it is needed (an hour), and a new refresh token should Google ever send one"""
     for name in names:
-        have, kept = read_file(token_file(name)), keyring_get(name)
+        have, kept = read_file(sources.google_token(name)), keyring_get(name)
         if have and have.get("refresh_token") and have != kept:
             keyring_put(name, have)
 
 
 def logout(name):
     subprocess.run(["secret-tool", "clear", "service", KEYRING_SERVICE, "google", name], capture_output=True)
-    token_file(name).unlink(missing_ok=True)
+    sources.google_token(name).unlink(missing_ok=True)
 
 
 def account(name):
@@ -224,7 +219,7 @@ def login(name):
     if "error" in answer:
         sys.exit(f"calendar: {ERRORS.get(answer['error'], answer['error'])}")
     keyring_put(name, exchange(client_id, secret, answer["code"], redirect, verifier))
-    token_file(name).unlink(missing_ok=True)   # the next sync copies the new one
+    sources.google_token(name).unlink(missing_ok=True)   # the next sync copies the new one
     print(f"Signed in: the token is in the login keyring (service {KEYRING_SERVICE} google {name}).")
 
 

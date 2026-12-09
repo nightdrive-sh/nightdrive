@@ -128,7 +128,7 @@ AppPanel {
             root.shownRegion = Regional.key
             if (!root.visible || !was) return
             const base = KitDates.parse(startDay.text, was, root.app.today) || root.app.today
-            for (const f of [startDay, endDay]) { const v = KitDates.parse(f.text, was, base); if (v) f.text = root.showDay(v) }
+            for (const f of [startDay, endDay, untilDay]) { const v = KitDates.parse(f.text, was, base); if (v) f.text = root.showDay(v) }
             for (const f of [startTime, endTime]) { const v = Regional.parseTime(f.text); if (v) f.text = root.showTime(v) }
         }
     }

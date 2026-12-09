@@ -25,7 +25,9 @@ import urllib.request
 import colors
 import google
 import google_move
+import remind
 import sources
+import sync_signals
 
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 # What a state means in a line (the CLI's list; the window words its own)
@@ -129,9 +131,11 @@ def remove(name):
     picked = colors.chosen()
     if any(k.startswith(prefix) and not k.startswith(prefix + sources.FEED) for k in picked):
         colors.save({k: v for k, v in picked.items() if not k.startswith(prefix) or k.startswith(prefix + sources.FEED)})
-    # Its events leave the reminders' and the sync's state, so the next sync doesn't announce each as removed
-    for path in (google_move.SEEN, google_move.SNOOZED, google_move.SNAPSHOT):
-        google_move.rename_keys(path, prefix, "", drop=True)
+    # Its events leave the reminders' and the sync's state, so the next sync doesn't announce each as removed; an ICS
+    # calendar of the same name (NAME/default|… and NAME/default/…) keeps its own
+    own_feed = (f"{prefix}{sources.FEED}|", f"{prefix}{sources.FEED}/")
+    for path in (remind.SEEN, remind.SNOOZED, sync_signals.SNAPSHOT):
+        google_move.rename_keys(path, prefix, "", drop=True, keep=own_feed)
     try:
         sources.write()      # vdirsyncer's config without its pair
     except SystemExit:

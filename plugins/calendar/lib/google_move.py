@@ -20,12 +20,10 @@ import sys
 import urllib.parse
 
 import colors
+import google
+import remind
 import sources
-
-KEYRING_SERVICE = "nightdrive-calendar"
-SEEN = sources.STATE_DIR / "reminded.json"        # remind.py's: {"<calendar id>|<uid>|…": …}
-SNOOZED = sources.STATE_DIR / "snoozed.json"
-SNAPSHOT = sources.STATE_DIR / "before-sync.json"  # sync_signals.py's: {"events": {"<calendar id>/<file>": …}}
+import sync_signals
 
 
 def ics_calendar_id(url):
@@ -63,16 +61,17 @@ def add_option(text, header, line):
     return "\n".join(lines[:end] + [line] + lines[end:])
 
 
-def rename_keys(path, old, new, drop=False):
-    """A state file's keys of the calendar old as new's (drop: taken out instead); a missing file is left alone"""
+def rename_keys(path, old, new, drop=False, keep=()):
+    """A state file's keys of the calendar old as new's (drop: taken out instead), but those starting with one of keep;
+    a missing file is left alone"""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return
-    inner = data.get("events") if path == SNAPSHOT else data
+    inner = data.get("events") if path == sync_signals.SNAPSHOT else data
     if not isinstance(inner, dict):
         return
-    for key in [k for k in inner if k.startswith(old)]:
+    for key in [k for k in inner if k.startswith(old) and not k.startswith(tuple(keep))]:
         value = inner.pop(key)
         if not drop:
             inner[new + key[len(old):]] = value
@@ -88,7 +87,7 @@ def address(values):
 
 def forget(ics):
     """The ICS address out of the keyring: the calendar is the account's now"""
-    subprocess.run(["secret-tool", "clear", "service", KEYRING_SERVICE, "ics", ics], capture_output=True)
+    subprocess.run(["secret-tool", "clear", "service", google.KEYRING_SERVICE, "ics", ics], capture_output=True)
 
 
 def move(name):
@@ -117,10 +116,10 @@ def move(name):
         if color and new not in picked:
             picked[new] = color.lower()
         colors.save(picked)
-        rename_keys(SEEN, old + "|", new + "|")
-        rename_keys(SNOOZED, old + "|", new + "|")
+        rename_keys(remind.SEEN, old + "|", new + "|")
+        rename_keys(remind.SNOOZED, old + "|", new + "|")
         # Its events leave the snapshot with their folder: else the next sync would announce each as removed
-        rename_keys(SNAPSHOT, old + "/", "", drop=True)
+        rename_keys(sync_signals.SNAPSHOT, old + "/", "", drop=True)
         forget(ics)
         shutil.rmtree(sources.DATA_DIR / old, ignore_errors=True)
         if ics != name:
