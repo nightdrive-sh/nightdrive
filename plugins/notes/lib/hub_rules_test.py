@@ -42,6 +42,13 @@ class Rules(unittest.TestCase):
         self.assertEqual(pick, "Other/Plan.md")
         self.assertIsNone(hub_rules.moved("Plan.md", OLD, ["Note.md"], files.__getitem__))
 
+    def test_moved_reads_no_file_of_another_kind(self):
+        # The candidates may be a whole first sync's pictures (#4685)
+        read = []
+        files = {"a.png": b"x", "Shopping.md": OLD}
+        pick = hub_rules.moved("Plan.md", OLD, list(files), lambda p: read.append(p) or files[p])
+        self.assertEqual((pick, read), ("Shopping.md", ["Shopping.md"]))
+
     def test_carried(self):
         edit = b"# Plan\n\nBuy milk\nand bread\n"
         self.assertEqual(hub_rules.carried("Plan.md", OLD, OLD, edit), edit)

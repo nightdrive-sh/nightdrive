@@ -59,9 +59,10 @@ def moved(path, old, candidates, read):
     the same bytes before the same text: a note moved to another folder keeps its name and its bytes."""
     folder = path.rpartition("/")[0]
     found = []
+    suffix = Path(path).suffix.lower()
     for c in candidates:
-        if c == path:
-            continue
+        if c == path or Path(c).suffix.lower() != suffix:
+            continue        # never the same (same): not read, as the candidates may be a whole first sync's (#4685)
         try:
             data = read(c)
         except OSError:

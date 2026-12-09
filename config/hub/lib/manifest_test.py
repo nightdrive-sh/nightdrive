@@ -84,7 +84,7 @@ class ManifestTest(unittest.TestCase):
         m = mf.Manifest("tasks")
         self.assertTrue(m.start("hub-1"))
 
-    def test_arrivals_kept_for_an_hour_and_saved(self):
+    def test_arrivals_kept_for_a_while_and_saved(self):
         m = mf.Manifest("notes")
         m.arrive("New.md")
         m.arrived["Old.md"] = 1     # long ago

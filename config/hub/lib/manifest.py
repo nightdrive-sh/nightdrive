@@ -18,9 +18,10 @@ lists aren't missing but elsewhere, and the collection starts afresh there (rest
 A change on the Hub that couldn't be taken in here (trouble.py) is kept as `held` and tried again on every sync, as the
 cursor goes past it and the Hub wouldn't tell of it again (#4676).
 
-The paths that came new from the Hub in the last hour are kept as `arrived` (#4685): a rename on another device is its
+The paths that came new from the Hub in the last ten minutes are kept as `arrived` (#4685): a rename on another device is its
 new name written and then its old name deleted, and a live sync may take the two in syncs of their own, seconds apart
-(more for a big folder moved); the deletion still finds where the file went.
+(more for a big folder moved); the deletion still finds where the file went. Not longer: each is a candidate a
+deletion reads, and one with the same text that isn't the note renamed (a copy) would take its place.
 """
 import hashlib
 import os
@@ -34,7 +35,7 @@ import trouble
 CHUNK = 1 << 20
 PAST = 8        # earlier contents remembered per file: enough to know an old copy, small for thousands of files
 CACHED = 1 << 20    # bytes: a file this big or bigger has its hash kept by its stat (Hashes)
-ARRIVED_FOR = 3600  # seconds a path new from the Hub stays a place a rename there may have gone (arrived)
+ARRIVED_FOR = 600   # seconds a path new from the Hub stays a place a rename there may have gone (arrived)
 
 
 def file_hash(path):
