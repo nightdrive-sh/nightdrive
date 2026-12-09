@@ -46,9 +46,10 @@ is_nightdrive_origin() {
 use_clone() {
   local want=$1 cur
   # A clone cut off (killed, power lost) leaves .git with the right origin and no commit or files checked out: install.sh
-  # would then be missing (#4728)
-  if ! git -C "$DIR" rev-parse -q --verify HEAD >/dev/null || [[ ! -f $DIR/install.sh ]]; then
-    die "$DIR is an unfinished Nightdrive clone (its download was cut off): remove it (rm -rf $DIR) and run this again."
+  # would then be missing, or part of the tree when it was cut off during the checkout (#4728)
+  if ! git -C "$DIR" rev-parse -q --verify HEAD >/dev/null || [[ ! -f $DIR/install.sh ]] ||
+    [[ -n $(git -C "$DIR" ls-files --deleted) ]]; then
+    die "$DIR is an unfinished Nightdrive clone (its download was cut off, or files are missing): move it aside (mv $DIR $DIR.old) and run this again."
   fi
   cur=$(git -C "$DIR" branch --show-current)
   if [[ $cur != "$want" ]]; then

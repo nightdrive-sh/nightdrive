@@ -8,6 +8,14 @@ repo=$(cd "$(dirname "$0")" && pwd)
 link() {
   local src=$1 dst=$2
   if [[ -L $dst && $(readlink -f "$dst") == $(readlink -f "$src") ]]; then echo "ok          $dst"; return; fi
+  # A dead link to the same file of a checkout that was moved (mv ~/dotfiles ~/elsewhere): replaced, not moved aside as
+  # a .bak, which in ~/.local/bin is a command and in ~/.config/systemd/user a unit (#4728). Only on the same path in the
+  # repo and of two parts at least (bin/foo, config/hypr): one ending in just /wallpapers may be a drive of the user's
+  # that isn't mounted, and is kept as a .bak
+  local rel=${src#"$repo/"}
+  if [[ -L $dst && ! -e $dst && $src == "$repo/"* && $rel == */* && $(readlink "$dst") == */"$rel" ]]; then
+    rm "$dst" && echo "removed     $dst (a moved checkout's)"
+  fi
   if [[ -e $dst || -L $dst ]]; then
     local bak; bak=$dst.bak-$(date +%s)
     # ~/.bashrc sources every file in ~/.bashrc.d but hidden ones: yours would still run, after Nightdrive's
@@ -27,27 +35,16 @@ link() {
 # only dead links into the repo (or an external plugin's folder, also a removed one's): a link of your own to somewhere
 # else stays. A Nightdrive unit's dead .wants link goes too (enable points it at the unit's file in the repo, not at the
 # link), and the unit is enabled again once its new link is in place (below): otherwise it wouldn't start at the next
-# login. A link into a checkout that was moved (mv ~/dotfiles ~/elsewhere) is dead too, its target outside this $repo:
-# it goes when its target ends in a path this repo has (bin/…, config/…, plugins/…), as it is linked again below (#4728).
+# login. A link into a checkout that was moved (mv ~/dotfiles ~/elsewhere) is left to link() (#4728).
 external=$HOME/.local/share/nightdrive/plugins   # plugins from elsewhere (nightdrive plugins add)
 reenable=()
-# Whether dead link target $1 is this repo's file under the path of an earlier checkout: a tail of it, starting at one
-# of the folders link.sh links from, is in the repo
-moved_repo() {
-  local s=$1
-  while [[ $s == */* ]]; do
-    s=${s#*/}
-    [[ $s == @(bin|config|plugins)/* || $s == @(wallpapers|sounds) ]] && [[ -e $repo/$s ]] && return 0
-  done
-  return 1
-}
 for l in "$HOME"/.config/* "$HOME"/.config/{systemd/user,systemd/user/wireplumber.service.d,keyd,alsa,voxtype,gtk-3.0,gtk-4.0}/* \
   "$HOME"/.config/systemd/user/*.wants/* "$HOME"/.config/fontconfig/conf.d/* "$HOME"/.config/wireplumber/wireplumber.conf.d/* \
   "$HOME"/.local/bin/* "$HOME"/.local/share/* "$HOME"/.local/share/{applications,nightdrive,easyeffects/output,voxtype/quickshell}/* \
   "$HOME"/.local/share/nautilus-python/extensions/* "$HOME"/.bashrc.d/* "$HOME"/.local/state/nightdrive/plugins.d/icons/*; do
   [[ -L $l && ! -e $l ]] || continue
   t=$(readlink "$l")
-  if [[ $l == *.wants/* && ${l##*/} == nightdrive-* ]] || [[ $t == "$repo/"* || $t == "$external/"* ]] || moved_repo "$t"; then
+  if [[ $l == *.wants/* && ${l##*/} == nightdrive-* ]] || [[ $t == "$repo/"* || $t == "$external/"* ]]; then
     [[ $l == *.wants/* ]] && reenable+=("${l##*/}")
     rm "$l" && echo "removed     $l (its file is gone)"
   fi

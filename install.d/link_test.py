@@ -64,13 +64,20 @@ class Setup(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.home)), [".claude.json", "real.json"])
 
     def test_links_of_a_moved_checkout_go(self):
-        fn = f'repo={REPO}\n' + function(REPO + "/link.sh", "moved_repo")
         old = f"{self.home}/old-dotfiles"
-        for target, gone in ((f"{old}/bin/nightdrive", True), (f"{old}/config/hypr", True), (f"{old}/wallpapers", True),
-                             (f"{old}/bin/no-such-command", False), ("/mnt/nas/music", False),
-                             (f"{old}/notbin/nightdrive", False)):
-            r = self.sh(fn + f'moved_repo "{target}"')
-            self.assertEqual(r.returncode == 0, gone, target)
+        bin_, share = f"{self.home}/.local/bin", f"{self.home}/.local/share"
+        os.makedirs(bin_); os.makedirs(share)
+        os.symlink(f"{old}/bin/nightdrive", f"{bin_}/nightdrive")           # the moved checkout's: replaced
+        os.symlink("/mnt/nas/tools/tasks", f"{bin_}/tasks")                 # the user's own, dead: kept as a .bak
+        os.symlink("/run/media/u/USB/wallpapers", f"{share}/wallpapers")    # a drive not mounted: kept as a .bak
+        fn = f'repo={REPO}\n' + function(REPO + "/link.sh", "link")
+        r = self.sh(fn + f'link "$repo/bin/nightdrive" "{bin_}/nightdrive"; link "$repo/bin/tasks" "{bin_}/tasks"\n'
+                    f'link "$repo/wallpapers" "{share}/wallpapers"')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(os.readlink(f"{bin_}/nightdrive"), REPO + "/bin/nightdrive")
+        self.assertEqual([f for f in os.listdir(bin_) if f.startswith("nightdrive.bak")], [])
+        self.assertEqual(len([f for f in os.listdir(bin_) if f.startswith("tasks.bak")]), 1)
+        self.assertEqual(len([f for f in os.listdir(share) if f.startswith("wallpapers.bak")]), 1)
 
     @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_a_clone_cut_off_says_so(self):
@@ -87,6 +94,18 @@ class Setup(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertIn("unfinished Nightdrive clone", r.stderr)
         self.assertNotIn("No such file", r.stderr)
+        # Cut off during the checkout: HEAD and install.sh are there, another file of the commit isn't
+        for name in ("install.sh", "link.sh"):
+            with open(f"{d}/{name}", "w") as f: f.write("exit 0\n")
+        git = ["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(git + ["add", "."], check=True)
+        subprocess.run(git + ["commit", "-qm", "t"], check=True)
+        subprocess.run(git + ["branch", "-qM", "main"], check=True)
+        os.remove(f"{d}/link.sh")
+        r = subprocess.run(["bash", REPO + "/bootstrap.sh"], env={**self.env, "PATH": stubs + ":" + os.environ["PATH"]},
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, start_new_session=True)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("unfinished Nightdrive clone", r.stderr)
 
 
 if __name__ == "__main__":
