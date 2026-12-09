@@ -67,8 +67,15 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive printers jobs` | What is waiting, `--completed` what is done; `printers cancel ID` (or `--all`) cancels |
 | `nightdrive printers default NAME` | Sets the default and remembers it for this Wi-Fi |
 | `nightdrive printers testpage` | Prints CUPS's test page |
+| `nightdrive wake learn NAME` | While NAME is on: reads over ssh its wired card and network and says how to turn Wake-on-LAN on if it is off. `--via HOST` adds a helper for waking it from away |
+| `nightdrive wake NAME` | Starts NAME: the magic packet from here on its network, else through the helper; waits until its ssh answers (`--timeout S`, `--no-wait`, `--json`). `wake list`, `wake forget NAME` |
 
 A printer is named as `printers` lists it, as print dialogs show it, or by its UUID ([Printing](printing.md)).
+
+NAME in `wake` is the name `ssh NAME` reaches the machine by (its Tailscale name, a `Host` in `~/.ssh/config`), with a key
+so ssh asks nothing. A helper is any Linux on that network that is always on and has `python3` (Home Assistant with its
+SSH add-on, a NAS): `learn` checks that it sees the machine's card. Waking works through the wired card only, with
+Wake-on-LAN on in the machine's firmware too; learned machines are kept in `~/.config/nightdrive/wake.json`.
 
 ## Reminders, notifications and rules
 

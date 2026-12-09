@@ -69,6 +69,7 @@ the shared file.
 | Region | `~/.config/locale.conf` | `region.json` | `nightdrive region set` |
 | Browser | `~/.config/nightdrive/firefox` | `firefox.json` | `firefox-prefs apply` |
 | Places | `~/.config/nightdrive/places.json` | `places.json` | – |
+| Machines to wake | `~/.config/nightdrive/wake.json` | `wake.json` | – |
 | Snippets | `~/.config/nightdrive/snippets.json` | `snippets.json` | – |
 | Text from a screenshot | `~/.config/nightdrive/ocr-languages` | `screenshot.json` | – |
 | Translate | `~/.config/nightdrive/translate/` | `translate/` | – |
