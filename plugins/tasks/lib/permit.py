@@ -94,11 +94,12 @@ class Permit:
             return verdict({"behavior": "deny", "message": plan_mode.NOT_HERE.format(n=n)})
         # pid and until: runs.asking leaves out a card no one waits for any more (this process killed, #4243)
         now = int(time.time() * 1000)
-        write(self.ask_path, {"id": qid, "tool": tool, "input": given, "at": now, "until": now + WAIT * 1000,
-                              "pid": os.getpid()})
-        # on the bus too, as task.asking: Companion takes it to the phone while nobody is at the computer (#4361)
-        signal_emit.asking(n, self.spec().get("name", ""), self.sid, tool, given)
         try:
+            # In the try (#4709): an error between the card and its wait (the signal's) left it up for no one
+            write(self.ask_path, {"id": qid, "tool": tool, "input": given, "at": now, "until": now + WAIT * 1000,
+                                  "pid": os.getpid()})
+            # on the bus too, as task.asking: Companion takes it to the phone while nobody is at the computer (#4361)
+            signal_emit.asking(n, self.spec().get("name", ""), self.sid, tool, given)
             answer, answers, said = self.wait(qid)
         finally:
             self.ask_path.unlink(missing_ok=True)      # answered, given up, cancelled or stopped: the card goes

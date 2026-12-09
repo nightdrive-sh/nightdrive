@@ -41,6 +41,7 @@ import os, subprocess, sys
 a = sys.argv[1:]
 while a and a[0] == "-o":
     a = a[2:]
+a = a[1:] if a[:1] == ["--"] else a
 home = os.environ["HOME"]
 if os.path.exists(os.path.join(home, "ssh-down")):
     sys.stderr.write("ssh: connect to host {{}} port 22: Connection timed out\\n".format(a[0]))

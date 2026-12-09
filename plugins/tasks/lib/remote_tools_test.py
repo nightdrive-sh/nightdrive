@@ -64,6 +64,15 @@ class Server(unittest.TestCase):
                       env={"NIGHTDRIVE_REMOTE_WAIT": "0.5"})
             self.assertIn("is kept", got[2]["result"]["content"][0]["text"])
 
+    def test_a_lone_surrogate_doesnt_end_the_server(self):
+        # JSON may carry "\ud800" alone, which UTF-8 can't write: the server died of the call's line (#4709)
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "s.tools.json").write_text(json.dumps([{"name": "tasks_done", "inputSchema": {}}]))
+            got = mcp(Path(d), "s", {"name": "tasks_done", "arguments": {"id": "\ud800"}},
+                      {"name": "tasks_done", "arguments": {"id": "2"}}, env={"NIGHTDRIVE_REMOTE_WAIT": "0.3"})
+            self.assertEqual(sorted(got), [1, 2, 3])
+            self.assertIn("\\ud800", (Path(d) / "s.calls.jsonl").read_text())
+
 
 class Here(unittest.TestCase):
     def test_host_paths_arent_taken(self):

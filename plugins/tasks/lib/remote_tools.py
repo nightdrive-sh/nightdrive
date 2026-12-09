@@ -89,19 +89,21 @@ def call(sid, name, arguments):
         return text_result(str(e), True)
     cid = uuid.uuid4().hex
     f = files(sid)
-    line = json.dumps({"id": cid, "name": name, "arguments": arguments, "files": carried, "at": int(time.time())},
-                      ensure_ascii=False) + "\n"
-    with open(f["lock"], "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)     # one line at a time, as Claude may call while another call waits
-        with open(f["calls"], "a", encoding="utf-8") as out:
-            out.write(line)
+    # ASCII: a lone surrogate (JSON may carry one, "\ud800") can't be written as UTF-8, and the server died of it
+    line = json.dumps({"id": cid, "name": name, "arguments": arguments, "files": carried,
+                       "at": int(time.time())}) + "\n"
     answer = f["results"] / f"{cid}.json"
     waiting = f["results"] / f"{cid}.wait"      # remote_agent writes an answer only for a call that waits for it
+    # Before the call is written, not after (#4709): an answer that came in between was dropped as no one's
     waiting.touch()
     try:
+        with open(f["lock"], "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)     # one line at a time, as Claude may call while another call waits
+            with open(f["calls"], "a", encoding="utf-8") as out:
+                out.write(line)
         return wait(answer)
     finally:
-        waiting.unlink()
+        waiting.unlink(missing_ok=True)
 
 
 def wait(answer):
@@ -155,7 +157,7 @@ def main(sid):
             continue
         out = handle(sid, msg)
         if out is not None:
-            sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
+            sys.stdout.write(json.dumps(out) + "\n")     # ASCII, as the call's line: a lone surrogate is no error
             sys.stdout.flush()
 
 

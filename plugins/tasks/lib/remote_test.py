@@ -9,6 +9,7 @@ ssh by hand: README › On another computer), and Claude Code is work_test.py's 
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tarfile
@@ -30,6 +31,7 @@ import os, sys
 a = sys.argv[1:]
 while a and a[0] == "-o":
     a = a[2:]
+a = a[1:] if a[:1] == ["--"] else a
 host, cmd = a[0], a[1]
 if host == "nowhere":
     sys.stderr.write("ssh: Could not resolve hostname nowhere\\n")
@@ -45,6 +47,11 @@ class Parse(unittest.TestCase):
         self.assertEqual(remote.parse("jari@mac.local:/Users/jari/app"), ("jari@mac.local", "/Users/jari/app"))
         for here in ("/home/x/dotfiles", "~/dotfiles", "./x:y", "", "host:", "a/b:c"):
             self.assertIsNone(remote.parse(here), here)
+        # A host that is an ssh option isn't one (#4709), and ssh is told where its options end
+        self.assertIsNone(remote.parse("-oProxyCommand=touch$IFS/tmp/x:/srv"))
+        self.assertEqual(remote.ssh_argv("server")[-3:-1], ["--", "server"])
+        hint = remote.terminal_hint("server:~/my app", "s1").split("`")[1]
+        self.assertEqual(shlex.split(hint), ["ssh", "-t", "server", "cd ~/'my app' && claude --resume s1"])
 
     def test_remote_spec_leaves_this_computers_paths(self):
         import remote

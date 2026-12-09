@@ -366,6 +366,14 @@ class Mirror:
                     at = buf.find(b"\n")
             inbox.put(None)
         threading.Thread(target=read, daemon=True).start()
+        said = []       # ssh's and the host's last complaints, for the log when the link ends
+
+        def complaints():
+            # Read whoever writes: a host that says much on stderr (a login banner, warnings) filled the pipe, and
+            # ssh stopped, the run's events with it (#4709)
+            for line in p.stderr:
+                said[:] = (said + [line.decode("utf-8", "replace").rstrip()])[-5:]
+        threading.Thread(target=complaints, daemon=True).start()
         self.sent = self.answer_sent = None
         # The host's place is the calls made (the rest come again), and the newest answers go once more, as one
         # may have been lost with the last link
@@ -384,6 +392,8 @@ class Mirror:
                 except queue.Empty:
                     msg = {}
                 if msg is None:
+                    if said:
+                        log(f"the link ended: {said[-1]}")
                     return False
                 if self.stopped():
                     return True

@@ -189,7 +189,8 @@ class Keeper:
         self.f["ssh"].unlink(missing_ok=True)
         self.said = []
         p = self.ssh = subprocess.Popen(
-            [*remote.SSH, *remote.SSH_OPTS, *SSH_OPTS, "-N", "-T", "-L", f"{self.f['ssh']}:localhost:{self.port}", self.host],
+            [*remote.SSH, *remote.SSH_OPTS, *SSH_OPTS, "-N", "-T", "-L", f"{self.f['ssh']}:localhost:{self.port}",
+             "--", self.host],      # -- : a host is never an option (#4709)
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         hearing = threading.Thread(target=self.hear, args=(p,), daemon=True)
         hearing.start()

@@ -57,8 +57,9 @@ SSH = shlex.split(os.environ.get("NIGHTDRIVE_TASKS_SSH") or "ssh")
 SSH_OPTS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=10",
             "-o", "ServerAliveCountMax=3")
 BOOT = "import sys,zlib,base64;exec(zlib.decompress(base64.b64decode(sys.stdin.readline())))"
-# HOST:PATH: a host has no slash, colon or space, and a local path begins with / ~ or . anyway
-HOST_PATH = re.compile(r"^([^\s/:~.][^\s/:]*):(\S.*)$")
+# HOST:PATH: a host has no slash, colon or space, and a local path begins with / ~ or . anyway. Nor a dash first: ssh
+# would read it as an option (-oProxyCommand=…), #4709; its command lines have -- before the host too
+HOST_PATH = re.compile(r"^([^\s/:~.-][^\s/:]*):(\S.*)$")
 CALL_TIMEOUT = 60       # s: a launch, stop or check
 # s: for the host's first line (ssh's ConnectTimeout, then Python starting there); a link that dies just then would
 # otherwise leave connect waiting for good (#4706)
@@ -133,8 +134,11 @@ def folder_of(sid):
 
 def terminal_hint(where, sid):
     host, path = parse(where)
+    # The path quoted in the command ssh runs there too (#4709): a space in it broke the cd. ~/ stays outside the
+    # quotes, for that shell to expand
+    there = "~/" + shlex.quote(path[2:]) if path.startswith("~/") and path[2:] else shlex.quote(path)
     return (f"This session runs on {host}: open it there with `ssh -t {host} "
-            f"{shlex.quote(f'cd {path} && claude --resume {sid}')}`.")
+            f"{shlex.quote(f'cd {there} && claude --resume {sid}')}`.")
 
 
 # The connection
@@ -156,7 +160,7 @@ def bundle():
 
 
 def ssh_argv(host):
-    return [*SSH, *SSH_OPTS, host, "python3 -u -c " + shlex.quote(BOOT)]
+    return [*SSH, *SSH_OPTS, "--", host, "python3 -u -c " + shlex.quote(BOOT)]
 
 
 class Unclear(ValueError):
