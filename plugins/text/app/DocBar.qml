@@ -28,7 +28,7 @@ Item {
             { id: "theirs", glyph: "rotate-ccw", label: "Take theirs", tip: "The file as it is now; yours is lost" }]
         : [
             { id: "save", glyph: "save", label: "Save", strong: doc.dirty || doc.gone, tip: "Save the file", keys: "⌘S" },
-            { id: "close", glyph: "x", label: "Close", tip: "Close the file", keys: "⌘W" }]
+            { id: "close", glyph: "x", label: "Close", tip: "Close the file", keys: "⇧⌘W" }]
 
     Column {
         anchors.left: parent.left; anchors.leftMargin: 28

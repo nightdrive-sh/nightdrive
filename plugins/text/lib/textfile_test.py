@@ -82,14 +82,10 @@ class TextFileTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertEqual(open(path, "rb").read(), b"one\n")
 
-    def test_new_never_over_a_file(self):
-        path = os.path.join(self.dir, "n.txt")
-        self.assertEqual(json.loads(run("new", path).stdout)["text"], "")
-        os.chmod(path, 0o644)
-        with open(path, "w") as f:
-            f.write("kept")
-        self.assertEqual(run("new", path).returncode, 3)
-        self.assertEqual(open(path).read(), "kept")
+    def test_mixed_line_ends_take_the_most(self):
+        # #4775: shown with LF all through (no stray CR), saved with the kind most lines had
+        self.assertEqual(textfile.decode(b"a\r\nb\nc\r\n"), ("a\nb\nc\n", True))
+        self.assertEqual(textfile.decode(b"a\r\nb\nc\n"), ("a\nb\nc\n", False))
 
     def test_save_sends_text_saved(self):
         path = self.file("notes.txt", b"one\n")

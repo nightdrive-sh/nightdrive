@@ -7,10 +7,9 @@
                                         stdin written to PATH; --expect: only while the file is still the text whose
                                         read gave that md5 (else exit 3, written over by nothing); --md5: only if stdin
                                         is that text, whole (a cut stdin is refused); --crlf: its lines end in CR LF again
-  textfile.py new PATH                  an empty file made (not over one that is there: exit 3), then read
 
 The window shows the text with LF line ends: a file read with CR LF says so (crlf) and is written back with them, so a
-Windows file stays one. md5 is of the text as the window has it (LF), so the window can compare its own text with it.
+Windows file stays one. One with both kinds is written with what most of its lines had. md5 is of the text as the window has it (LF), so the window can compare its own text with it.
 
 A save keeps what the file is: through a symlink (the dotfiles' config is links into the repo) the file it points at is
 written, and the new file takes the old one's mode (a script stays executable). It is written beside and renamed over,
@@ -39,7 +38,8 @@ def md5(text):
 
 
 def decode(data):
-    """The text with LF line ends, and whether it had CR LF."""
+    """The text with LF line ends, and whether it is written back with CR LF: when most of its lines had them. A file
+    with both kinds is saved with one (#4775): per line, they wouldn't survive an edit that moves lines."""
     if len(data) > MAX_BYTES:
         raise NotText(f"too big to edit here ({len(data) // (1024 * 1024)} MB)")
     if b"\0" in data:
@@ -50,8 +50,8 @@ def decode(data):
         raise NotText("not UTF-8 text")
     if text.startswith("﻿"):
         raise NotText("UTF-8 with a byte order mark, which saving here would lose")
-    crlf = "\r\n" in text
-    return (text.replace("\r\n", "\n") if crlf else text), crlf
+    crlfs = text.count("\r\n")
+    return text.replace("\r\n", "\n"), crlfs > text.count("\n") - crlfs
 
 
 def info(path, text, crlf):
@@ -109,13 +109,6 @@ def umask():
     return mask
 
 
-def new(path):
-    """An empty file, never over one that is there."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
-    os.close(fd)
-    return read(path)
-
-
 def fail(message, code=1):
     print(message, file=sys.stderr)
     sys.exit(code)
@@ -133,18 +126,13 @@ def saved_signal(path, out):
 
 
 def main(args):
-    if len(args) < 2 or args[0] not in ("read", "write", "new"):
+    if len(args) < 2 or args[0] not in ("read", "write"):
         fail(__doc__.strip(), 2)
     cmd, path, opts = args[0], os.path.abspath(os.path.expanduser(args[1])), args[2:]
     name = os.path.basename(path)
     try:
         if cmd == "read":
             out = read(path)
-        elif cmd == "new":
-            try:
-                out = new(path)
-            except FileExistsError:
-                fail(f"{name} is there already", 3)
         else:
             expect = opts[opts.index("--expect") + 1] if "--expect" in opts else None
             want = opts[opts.index("--md5") + 1] if "--md5" in opts else None
