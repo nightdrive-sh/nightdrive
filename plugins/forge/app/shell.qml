@@ -243,7 +243,8 @@ ShellRoot {
             }
         }
 
-        // The model alone, full screen (f, or the button on a page's 3D view): over the window, under its panels
+        // The model alone, full screen (f, or the button on a page's 3D view): over the window, under its panels, declared
+        // after it and before them
         Preview { id: preview; anchors.fill: parent; c: win.look }
 
         AppPrompt { id: namePanel; behind: content; c: win.look; onClosed: content.forceActiveFocus() }

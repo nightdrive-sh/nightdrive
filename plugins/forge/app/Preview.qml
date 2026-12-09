@@ -14,7 +14,6 @@ Item {
     property var source: null               // the page's Stage
     signal closed()
     visible: source !== null
-    z: 50
 
     property Item returnTo: null            // what had the keys: they go back there
     property var madeFull: null             // the window's toplevel, when this made it full screen
@@ -24,6 +23,7 @@ Item {
 
     function open(stage) {
         returnTo = Window.activeFocusItem
+        keys.closing = false
         source = stage
         held = ({})
         keys.forceActiveFocus()
@@ -32,19 +32,28 @@ Item {
         const t = ToplevelManager.activeToplevel
         if (Window.active && t && t.title === Window.window.title && !t.fullscreen) { t.fullscreen = true; madeFull = t }
     }
-    function close() {
+    // keep: the keys went elsewhere (a panel, ⌘B, Forge opened on another print), so they stay there
+    function close(keep) {
         if (!source) return
         source = null
         held = ({})
         if (madeFull) { madeFull.fullscreen = false; madeFull = null }
-        if (returnTo) returnTo.forceActiveFocus()
+        if (returnTo && !keep) returnTo.forceActiveFocus()
         returnTo = null
         closed()
+    }
+    // Whatever takes the keys from it closes it: else they would act on the page hidden under it (d trashes)
+    function lost() {
+        const f = Window.activeFocusItem
+        for (let i = f; i; i = i.parent) if (i === preview) return
+        if (f) close(true)          // none: the window itself went out of use, and the keys come back with it
     }
     // The page it came from went away (its print to the trash, another template): nothing to show
     Connections { target: preview.source; function onVisibleChanged() { if (!preview.source.visible) preview.close() } }
 
     Rectangle { anchors.fill: parent; color: Theme.bg }
+    // Clicks stop here: the 3D view's handlers grab only passively, and the press would go on to the page under it
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: w => w.accepted = true }
     Stage {
         id: view
         anchors.fill: parent
@@ -72,6 +81,7 @@ Item {
     Item {
         id: keys
         anchors.fill: parent
+        property bool closing: false
         readonly property var arrows: ({ [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down" })
         function flyKey(e) {
             const t = e.text.toLowerCase()
@@ -88,26 +98,29 @@ Item {
             // A tap is a step of its own (a tenth of a second's), however short it is
             if (k) { if (!e.isAutoRepeat) { hold(k, true); preview.move({ [k]: true, fast: preview.held.fast }, 0.1) } }
             else if (e.key === Qt.Key_Shift) hold("fast", true)
-            else if (e.key === Qt.Key_Escape || e.text === "f") preview.close()
+            // Closed as it is let go: a held Esc's repeats would go on to the page and leave it too
+            // (the f that opened it is let go here too: only one pressed here closes it)
+            else if (e.key === Qt.Key_Escape || e.text === "f") { if (!e.isAutoRepeat) closing = true }
             else if (e.text === "0") view.reset()
             else e.accepted = false
         }
         Keys.onReleased: e => {
             if (e.isAutoRepeat) return
+            if ((e.key === Qt.Key_Escape || e.text === "f") && closing) { e.accepted = true; closing = false; preview.close(false); return }
             const k = flyKey(e)
             // A letter let go with ⇧ held comes upper case: either case lets it go
             if (k) hold(k, false)
             else if (e.key === Qt.Key_Shift) hold("fast", false)
         }
         // A key let go in another window never comes here: nothing flies on by itself
-        onActiveFocusChanged: if (!activeFocus) preview.held = ({})
+        onActiveFocusChanged: if (!activeFocus) { preview.held = ({}); if (preview.visible) Qt.callLater(preview.lost) }
     }
 
     AppIconButton {
         anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 14
         c: preview.c
         glyph: "minimize"; tip: "Back to the page"; keys: "Esc"; tipAlign: "right"
-        onClicked: preview.close()
+        onClicked: preview.close(false)
     }
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
