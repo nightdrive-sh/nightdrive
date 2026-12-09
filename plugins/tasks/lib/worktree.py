@@ -208,7 +208,15 @@ def off_branch(wt, branch, into):
     land the branch without them, and removing the worktree would leave them to git's gc."""
     out = git(wt, "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
     if out == branch:
-        return ""
+        # Back on it, the detached commits left behind are only in the worktree's reflog, which Done removes (#4843)
+        from strays import strays   # it imports this module
+        lost = strays(wt, branch, into)
+        if not lost:
+            return ""
+        return (f"{wt} has commits made on a detached HEAD that no branch has, which removing it would lose: "
+                + "; ".join(lost[:5]) + (f" and {len(lost) - 5} more" if len(lost) > 5 else "")
+                + f". Bring them to {branch} (git cherry-pick), or keep them on a branch of their own "
+                f"(git branch NAME HASH) if they aren't wanted, first.")
     p = git(wt, "log", "--format=%h %s", "HEAD", "--not", into, branch, check=False)
     mine = p.stdout.splitlines() if p.returncode == 0 else []
     has = f"{out} out" if out else "a detached HEAD"

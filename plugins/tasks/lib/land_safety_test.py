@@ -12,6 +12,7 @@ import unittest
 
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 
+import worktree  # noqa: E402
 import worktree_test  # noqa: E402
 
 
@@ -52,6 +53,8 @@ class LandSafety(worktree_test.Worktree):
         self.assertEqual(self.git(self.repo, "log", "-1", "--format=%P").count(" "), 1)   # one merge commit
         self.assertEqual(self.git(self.repo, "log", "-1", "--first-parent", "--format=%s", "HEAD^"),
                          "Someone else lands meanwhile")
+        # The rebase it threw away left copies on the worktree's detached HEAD: they aren't work to keep (#4843)
+        self.assertEqual(worktree.off_branch(self.wt, "task/1", "dev"), "")
 
     def test_a_merge_of_its_own_that_conflicts_as_a_whole_stops(self):
         # The review's case: the branch's merge with dev conflicts, so there is no tree to check the rebase against,
@@ -116,6 +119,58 @@ class LandSafety(worktree_test.Worktree):
         self.tasks("undone", "1")
         self.assertTrue(self.tasks("land", "--json", "1")["landed"])
         self.assertEqual((self.repo / "work.txt").read_text(), "work\n")
+
+    def test_commits_left_on_a_detached_head_stop_land_and_done(self):
+        # #4843: back on its branch, the commit made detached was only in the worktree's reflog, which Done removed
+        self.started()
+        self.write(self.wt / "a.txt", "a\n")
+        self.commit(self.wt, "On the branch (#1)")
+        self.git(self.wt, "switch", "-q", "--detach")
+        self.write(self.wt / "work.txt", "work\n")
+        self.commit(self.wt, "Detached work (#1)")
+        sha = self.git(self.wt, "rev-parse", "HEAD")
+        self.git(self.wt, "switch", "-q", "task/1")
+        err = self.tasks("land", "1", ok=False).stderr
+        self.assertIn("made on a detached HEAD", err)
+        self.assertIn("Detached work (#1)", err)
+        self.assertNotIn("On the branch", err)
+        self.finished()
+        self.tasks("done", "1")
+        self.assertTrue(self.wt.exists())
+        # Brought to the branch, it lands, and the original counts as there (the same patch)
+        self.git(self.wt, "cherry-pick", sha)
+        self.assertEqual(worktree.off_branch(self.wt, "task/1", "dev"), "")
+        self.tasks("undone", "1")
+        self.assertTrue(self.tasks("land", "--json", "1")["landed"])
+        self.assertEqual((self.repo / "work.txt").read_text(), "work\n")
+
+    def test_what_the_branch_left_on_purpose_isnt_a_stray(self):
+        # An amend, a reset and an aborted rebase on the branch leave commits only reflogs reach: none stops Done
+        self.started()
+        self.write(self.wt / "a.txt", "a\n")
+        self.commit(self.wt, "First (#1)")
+        self.git(self.wt, "commit", "-q", "--amend", "-m", "First, reworded (#1)")
+        self.write(self.wt / "b.txt", "b\n")
+        self.commit(self.wt, "Unwanted (#1)")
+        self.git(self.wt, "reset", "-q", "--hard", "HEAD~1")
+        self.write(self.wt / "c.txt", "mine\n")
+        self.commit(self.wt, "Mine (#1)")
+        self.write(self.repo / "c.txt", "theirs\n")
+        self.commit(self.repo, "Theirs")
+        self.write(self.repo / "d.txt", "d\n")
+        self.commit(self.repo, "More on dev")
+        # The rebase applies First (a detached copy), stops on Mine, and is given up
+        self.assertNotEqual(run(self, self.wt, "rebase", "dev").returncode, 0)
+        run(self, self.wt, "rebase", "--abort")
+        self.assertEqual(worktree.off_branch(self.wt, "task/1", "dev"), "")
+        # A commit made detached and then left as unwanted counts until it is on a branch
+        self.git(self.wt, "switch", "-q", "--detach")
+        self.write(self.wt / "e.txt", "e\n")
+        self.commit(self.wt, "Try (#1)")
+        self.git(self.wt, "switch", "-q", "task/1")
+        self.assertIn("Try (#1)", worktree.off_branch(self.wt, "task/1", "dev"))
+        self.git(self.wt, "branch", "keep-try", "HEAD@{1}")
+        self.assertEqual(worktree.off_branch(self.wt, "task/1", "dev"), "")
 
     def test_work_taken_back_lands_again(self):
         # 4_unland_reland.py: the landed commits stayed in dev's history, so the next Land took only the new one, and
