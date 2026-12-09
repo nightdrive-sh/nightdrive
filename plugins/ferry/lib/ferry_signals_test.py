@@ -17,8 +17,11 @@ import ferry_signals as fs   # noqa: E402
 
 NOW = 1_800_000_000.0
 TEXT = {"id": "a1", "to": "computer", "kind": "text", "text": "my secret words", "from": "iPhone", "time": NOW - 1}
-PHOTO = {"id": "b2", "to": "computer", "kind": "image", "name": "IMG_1.jpg", "from": "iPhone", "time": NOW - 1,
-         "path": "/home/u/Downloads/IMG_1.jpg"}
+# As Ferry gives it: a file, with its MIME type (Ferry's docs/protocol.md › Items)
+PHOTO = {"id": "b2", "to": "computer", "kind": "file", "type": "image/jpeg", "name": "IMG_1.jpg", "from": "iPhone",
+         "time": NOW - 1, "path": "/home/u/Downloads/IMG_1.jpg"}
+PDF = {"id": "d4", "to": "computer", "kind": "file", "type": "application/pdf", "name": "a.pdf", "from": "iPhone",
+       "time": NOW - 1, "path": "/home/u/Downloads/a.pdf"}
 FOR_PHONE = {"id": "c3", "to": "phone", "kind": "file", "name": "x.pdf", "for": "iphone", "time": NOW - 1}
 
 
@@ -31,6 +34,10 @@ class Diff(unittest.TestCase):
                                 "path": "/home/u/Downloads/IMG_1.jpg"})])
         self.assertEqual(keep["items"], ["a1", "b2", "c3"])
         self.assertNotIn("secret", json.dumps(events))
+
+    def test_a_file_that_isnt_a_picture_stays_a_file(self):
+        events, _ = fs.diff({"items": [PDF]}, {"items": [], "sent": 0}, NOW)
+        self.assertEqual(events[0][1]["kind"], "file")
 
     def test_seen_items_send_nothing_again(self):
         self.assertEqual(fs.diff({"items": [TEXT]}, {"items": ["a1"], "sent": 0}, NOW)[0], [])

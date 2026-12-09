@@ -54,7 +54,11 @@ def send(topic, data):
 
 def received(item):
     text = item.get("kind") == "text"
-    return {"kind": item.get("kind") or "", "name": "" if text else str(item.get("name") or "")[:NAME_MAX],
+    # Ferry's items are text or file; a picture is a file whose MIME type is image/… (its docs/protocol.md)
+    kind = item.get("kind") or ""
+    if kind == "file" and str(item.get("type") or "").startswith("image/"):
+        kind = "image"
+    return {"kind": kind, "name": "" if text else str(item.get("name") or "")[:NAME_MAX],
             "device": item.get("from") or "", "path": "" if text else item.get("path") or ""}
 
 

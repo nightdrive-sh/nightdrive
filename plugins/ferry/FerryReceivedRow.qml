@@ -15,6 +15,8 @@ Item {
     // A picture only for what Qt reads (HEIC from an iPhone keeps the icon)
     readonly property bool hasThumb: /^image\/(png|jpeg|gif|webp|bmp)$/.test(modelData.type || "")
     readonly property string thumbFile: menu.thumbDir + "/" + modelData.id + ".png"
+    // Each part encoded: encodeURI leaves # and ? as they are, which end a path in a URL (a photo "a#1.jpg")
+    function fileUrl(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
     property bool fromCopy: true   // the small copy, until it turns out there's none yet
     readonly property bool lit: rowArea.containsMouse && !MenuPointer.pointerAway || navSelected
     property bool navSelected: false
@@ -44,7 +46,7 @@ Item {
         anchors.fill: parent
         property var grab: null   // the drag's picture (kept so its url stays valid)
         function start() {
-            DragOut.start(dragSource, r.isFile ? { "text/uri-list": "file://" + encodeURI(r.modelData.path || "") + "\r\n" }
+            DragOut.start(dragSource, r.isFile ? { "text/uri-list": r.fileUrl(r.modelData.path || "") + "\r\n" }
                 : { "text/plain": r.modelData.text || "", "text/plain;charset=utf-8": r.modelData.text || "" },
                 grab ? grab.url : "", r.isFile ? Qt.point(30, height / 2) : Qt.point(12, 12))
         }
@@ -83,7 +85,7 @@ Item {
                 autoTransform: true
                 anchors.fill: parent
                 source: !r.hasThumb || !r.modelData.path ? ""
-                    : "file://" + (r.fromCopy ? r.thumbFile : r.modelData.path)
+                    : r.fileUrl(r.fromCopy ? r.thumbFile : r.modelData.path)
                 sourceSize: Qt.size(80, 80)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true

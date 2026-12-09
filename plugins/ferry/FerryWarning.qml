@@ -8,7 +8,7 @@ Rectangle {
     required property var menu
     readonly property var st: menu.st
     readonly property string why: !st ? ""
-        : !st.on ? "Ferry's server isn't running. Turn it on: Launcher › System › Install › Plugins › Ferry."
+        : !st.on ? "Ferry's server isn't running. Turn it on: Settings › Apps › Nightdrive apps › Ferry."
         : !st.tailscale ? "Tailscale is off: your other devices can't reach this computer."
         : !st.serving ? "Not on the tailnet yet. Run once: sudo tailscale set --operator=$USER, then: ferry enable"
         : ""
