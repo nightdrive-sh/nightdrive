@@ -104,6 +104,11 @@ class Rule:
         wins and brings the file back). The default: never."""
         return False
 
+    def goes_with(self, path):
+        """The path whose deletion here takes path with it (an Inbox message's file goes with its message.json), so a
+        file new from elsewhere isn't fetched into what was deleted here; None: path goes on its own (the default)."""
+        return None
+
     def after_pull(self, paths):
         return []
 

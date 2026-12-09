@@ -232,6 +232,11 @@ class Sync(sync_big.BigFiles):
                 # The Hub's copy is old: agreed at its version, so the push sends this computer's with it as base
                 self.man.set(path, c["version"], c["hash"])
                 return
+        if here is None and not m and self.rule.deletion_wins(path) and self.went_with(path):
+            # New from another device inside what was deleted here (a file an update added to a message taken back
+            # here): never fetched; agreed at the Hub's version, so the push deletes it there too
+            self.man.set(path, c["version"], c["hash"])
+            return
         if (c.get("size") or 0) > sync_big.transfer.BIG:
             return self.pull_big(c, here, m, way)      # read as it comes, never merged (sync_big.py)
         st = self.hub.get(self.name, path)
@@ -256,6 +261,11 @@ class Sync(sync_big.BigFiles):
         self.pulled.append(path)
         if here is None and not m:
             self.made_there.append(path)
+
+    def went_with(self, path):
+        """Whether what path goes with (Rule.goes_with) was here and is deleted here."""
+        whole = self.rule.goes_with(path)
+        return bool(whole and self.man.get(whole) and self.local_hash(whole) is None)
 
     def pull_deletion(self, path, version, m):
         here = self.local_hash(path)

@@ -189,6 +189,19 @@ class Scenarios:
         self.take_back()
         self.gone_everywhere()
 
+    def test_taken_back_while_an_update_added_a_file(self):
+        # The file the update added isn't fetched into the folder taken back, and goes from the Hub with the rest
+        self.posted_and_shared()
+        with open(os.path.join(self.ib.root, M1, "q.png"), "wb") as f:
+            f.write(b"\x89PNG2")
+        self.ib.change(M1, updated="2026-12-02T14:00:00+02:00")
+        self.b.sync()
+        self.take_back()
+        self.a.sync()
+        self.assertIsNone(self.ia.files(M1))
+        self.assertEqual(self.on_hub(), [])
+        self.gone_everywhere()
+
     def sync_with_other_between(self, dev, other):
         r = subprocess.run([sys.executable, "-I", "-c", OTHER_BETWEEN, devices.LIB], env=dict(dev.env, OTHER=json.dumps(
             other.env)), capture_output=True, text=True, timeout=60)

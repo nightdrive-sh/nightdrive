@@ -85,6 +85,11 @@ class InboxRule(apps.Rule):
         # back alone left a message without its pictures on every computer (#4680)
         return True
 
+    def goes_with(self, path):
+        # A file an update made elsewhere added, its message taken back here: deleted, not fetched into an empty folder
+        mid, name = path.split("/")
+        return None if name == store.MESSAGE else mid + "/" + store.MESSAGE
+
     def relink(self, moves):
         # The message names its files (attachments, buttons), and so do its versions kept for an undo of an update,
         # which deletes every file the older version doesn't name (store.revert)
