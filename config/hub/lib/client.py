@@ -13,10 +13,15 @@ import http.client
 import io
 import json
 import re
+import socket
 import ssl
 from urllib.parse import quote, urlsplit
 
 TIMEOUT = 30        # seconds a send or a read may wait: a big file goes in pieces, read as it comes (transfer.py)
+# The most a connection's kernel send buffer holds (Linux doubles it). The last write of a body returns once its bytes
+# are in that buffer, and the answer's one TIMEOUT then covers sending them: left to grow (tcp_wmem, 4 MiB), the tail
+# of an upload would need ~1.1 Mbit/s up. 1 MiB lets a 0.6 Mbit/s uplink finish in time and still fills a fast one (#4677)
+SEND_BUFFER = 1024 * 1024
 PROTOCOL = 1
 # A proxy's answers when the server behind it is down: tailscale serve answers 502 while the Hub is stopped
 GATEWAY_DOWN = (502, 503, 504)
@@ -110,6 +115,21 @@ def file_url(collection, path, kind="files"):
     return "/v1/c/%s/%s/%s" % (quote(collection, safe=""), kind, "/".join(quote(s, safe="") for s in path.split("/")))
 
 
+class _SmallSendBuffer:
+    """A connection whose send buffer stays at SEND_BUFFER, so an upload's tail can cross in the answer's timeout."""
+    def connect(self):
+        super().connect()
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, SEND_BUFFER)
+
+
+class _HTTP(_SmallSendBuffer, http.client.HTTPConnection):
+    pass
+
+
+class _HTTPS(_SmallSendBuffer, http.client.HTTPSConnection):
+    pass
+
+
 class Client:
     def __init__(self, url, server=None, timeout=TIMEOUT):
         u = urlsplit(url.rstrip("/"))
@@ -128,9 +148,8 @@ class Client:
 
     def _connect(self):
         if self.scheme == "https":
-            return http.client.HTTPSConnection(self.host, self.port, timeout=self.timeout,
-                                               context=ssl.create_default_context())
-        return http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
+            return _HTTPS(self.host, self.port, timeout=self.timeout, context=ssl.create_default_context())
+        return _HTTP(self.host, self.port, timeout=self.timeout)
 
     def request(self, method, url, body=None, headers=None):
         """(status, headers, body). Opens the connection again once when a kept one has gone stale."""

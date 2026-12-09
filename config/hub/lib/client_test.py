@@ -126,15 +126,11 @@ class SlowUplinkTest(unittest.TestCase):
         self.srv.listen(1)
         self.stalled = threading.Event()
         self.got = None
+        # The client's own cap on its send buffer, scaled to this test's timeout: what's left in the buffer after the
+        # last write has to cross within one timeout too
+        self.addCleanup(setattr, hc, "SEND_BUFFER", hc.SEND_BUFFER)
+        hc.SEND_BUFFER = self.BUF
         self.c = hc.Client("http://127.0.0.1:%d" % self.srv.getsockname()[1], timeout=self.TIMEOUT)
-        connect = self.c._connect
-
-        def small_send_buffer():
-            conn = connect()
-            conn.connect()
-            conn.sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, self.BUF)
-            return conn
-        self.c._connect = small_send_buffer
 
     def tearDown(self):
         self.stalled.set()
@@ -154,7 +150,10 @@ class SlowUplinkTest(unittest.TestCase):
             size = int(next(ln.split(b":")[1] for ln in head.split(b"\r\n") if ln.lower().startswith(b"content-length")))
             while len(body) < size:
                 time.sleep(self.PAUSE)
-                body += conn.recv(self.READ)
+                more = conn.recv(self.READ)
+                if not more:
+                    return          # the client gave up
+                body += more
             self.got = body
             out = b'{"version": 1, "hash": "x", "changed": true}'
             conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s" % (len(out), out))
