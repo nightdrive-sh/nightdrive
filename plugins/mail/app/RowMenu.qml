@@ -51,12 +51,14 @@ Item {
             { text: "Reply to Sender", glyph: "reply", keys: "⇧R", run: () => win.compose("reply") },
             { text: "Forward", glyph: "forward", keys: "f", run: () => win.compose("forward") }
         ]
+        const here = ops.hereDir()
+        // In Archive, a does nothing; in Trash, d deletes for good (it asks first)
+        const archive = here === "Archive" ? [] : [{ text: "Archive", glyph: "archive", keys: "a", run: () => ops.archive() }]
         return [
             { text: many ? "Copy Message IDs" : "Copy Message ID", glyph: "copy", keys: "⌘C", run: () => copy(win.targets()) },
-        ].concat(write, [
-            { text: "Archive", glyph: "archive", keys: "a", run: () => ops.archive() },
-            { text: "Move to Trash", glyph: "trash-2", keys: "d", run: () => ops.trash() },
-            { text: ops.hereDir() === "Spam" ? "Not Spam" : "Spam", glyph: "ban", keys: "!", run: () => ops.spam() },
+        ].concat(write, archive, [
+            { text: here === "Trash" ? "Delete for Good…" : "Move to Trash", glyph: "trash-2", keys: "d", run: () => ops.trash() },
+            { text: here === "Spam" ? "Not Spam" : "Spam", glyph: "ban", keys: "!", run: () => ops.spam() },
             { text: unread ? "Mark Read" : "Mark Unread", glyph: unread ? "mail-open" : "mail", keys: "u", run: () => ops.toggleRead() },
             { text: "Move to Folder", glyph: "folder-input", keys: "m", run: () => win.menus.moveMenu() }
         ])

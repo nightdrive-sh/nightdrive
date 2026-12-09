@@ -11,7 +11,6 @@ Item {
     property string heading: "New message"
     property string status: ""
     property bool failed: false
-    property bool busy: false
     property string inReplyTo: ""
     property string references: ""
     property int message: 0             // one per message: an answer that comes late (files picked, pasted) knows its own
@@ -145,7 +144,7 @@ Item {
         to.text = f.to || ""; cc.text = f.cc || ""; bcc.text = f.bcc || ""; subject.text = f.subject || ""; body.text = f.body || ""
         inReplyTo = f.in_reply_to || ""; references = f.references || ""; replyId = ""; gen++
         draftId = f.draft_id || ""; forwardId = ""; attachments = f.attachments || []
-        status = ""; failed = false; busy = false; armed = false
+        status = ""; failed = false; armed = false
         showCc = cc.text !== ""; showBcc = bcc.text !== ""
         // Set text leaves the cursor at its end, which scrolls a long To or Cc to its last address and hides the
         // first ones, as if a name had lost its start (#3593): each shows from the start.
@@ -158,12 +157,12 @@ Item {
     property bool showCc: false
     property bool showBcc: false        // only for a draft that came with them, from another app (#4711)
 
-    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: root.visible && !root.busy; onActivated: root.send(root.fields()) }
+    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: root.visible; onActivated: root.send(root.fields()) }
     // ⌘⇧C again on the card writes another version of the same request.
     Shortcut { sequences: ["Meta+Shift+C", "Ctrl+Shift+C"]; enabled: root.visible && !consent.visible; onActivated: root.rewrite() }
-    Shortcut { sequence: "Ctrl+S"; enabled: root.visible && !root.busy; onActivated: root.save(root.fields(), false) }
-    Shortcut { sequences: ["Ctrl+Shift+A", "Meta+Shift+A"]; enabled: root.visible && !root.busy; onActivated: root.pickFiles() }
-    Shortcut { sequence: "Escape"; enabled: root.visible && !root.busy && !consent.visible; onActivated: root.escPressed() }
+    Shortcut { sequence: "Ctrl+S"; enabled: root.visible; onActivated: root.save(root.fields(), false) }
+    Shortcut { sequences: ["Ctrl+Shift+A", "Meta+Shift+A"]; enabled: root.visible; onActivated: root.pickFiles() }
+    Shortcut { sequence: "Escape"; enabled: root.visible && !consent.visible; onActivated: root.escPressed() }
 
     component Field: RowLayout {
         id: f
@@ -273,7 +272,7 @@ Item {
         radius: 8
         color: ah.hovered ? root.c.hover : "transparent"
         HoverHandler { id: ah; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: if (!root.busy) a.clicked() }
+        TapHandler { onTapped: a.clicked() }
         Row {
             id: row
             anchors.centerIn: parent
@@ -568,7 +567,6 @@ Item {
         }
     }
 
-    readonly property alias toInput: toRow.input
     property alias to: toRow.input
     property alias cc: ccRow.input
     property alias bcc: bccRow.input

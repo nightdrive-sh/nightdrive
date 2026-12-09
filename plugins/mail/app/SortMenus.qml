@@ -2,10 +2,11 @@ import QtQuick
 import qs.kit
 
 // Your own folders' menu and questions (#3733): m's menu of the open or picked threads, deleting a folder (⌫ in the
-// folders), the name of a new folder and a new name for one (#3791). The right button does nothing in Mail (#3825):
-// every one of these has a key, and a new folder has its row in the sidebar. Moving into one of your folders sorts the sender
-// there from now on, as a drag does (Actions.sortInto); there is no "always move" of its own. Apart from Actions.qml,
-// which does the moving, and shell.qml, which holds the menu and the prompt (menu, prompt).
+// folders), the name of a new folder and a new name for one (#3791). A folder has no right-click menu (#3825): each of
+// these has a key, a new folder has its row in the sidebar, and a thread's right-click menu (RowMenu.qml) opens m's
+// with Move to Folder. Moving into one of your folders sorts the sender there from now on, as a drag does
+// (Actions.sortInto); there is no "always move" of its own. Apart from Actions.qml, which does the moving, and
+// shell.qml, which holds the menu and the prompt (menu, prompt).
 QtObject {
     id: menus
     required property var win
@@ -61,10 +62,12 @@ QtObject {
         const f = win.folders[i], acc = win.account
         const rules = sorter.rules.filter(r => r.account === acc.id && r.folder === f.dir)
         win.mailer.run(["count", "--output=threads", "--exclude=false", win.folderQuery(i)], out => {
-            const n = parseInt(out) || 0
+            // A count that failed (no number) isn't an empty folder: its mail still goes back, uncounted
+            const n = /^\s*\d+\s*$/.test(out) ? parseInt(out) : -1
             win.confirm = {
                 title: "Delete the folder " + f.name + "?",
-                detail: (n ? (n === 1 ? "Its thread goes" : "Its " + n + " threads go") + " back to the inbox, unannounced. " : "")
+                detail: (n < 0 ? "Its mail goes back to the inbox, unannounced. "
+                         : n ? (n === 1 ? "Its thread goes" : "Its " + n + " threads go") + " back to the inbox, unannounced. " : "")
                         + (rules.length ? "Mail from " + rules.map(r => sorter.describe(r)).join(", ") + " comes to the inbox again. " : "")
                         + "The folder is deleted on the server (" + acc.address + ") too. This can't be undone.",
                 action: "Delete folder",

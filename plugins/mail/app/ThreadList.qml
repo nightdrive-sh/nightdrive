@@ -3,8 +3,9 @@ import qs
 import QtQuick.Layouts
 import qs.kit
 
-// The thread list's column: the search, the list (ThreadRow.qml, its keys in ListKeys.qml), Empty Trash (or Spam) and
-// the quiet line for what just happened. Apart from shell.qml, which places it between the folders and the open thread.
+// The thread list's column: the search, the list (ThreadRow.qml, its keys in ListKeys.qml) and Empty Trash (or Spam);
+// what just happened shows in the window's toast (shell.qml say). Apart from shell.qml, which places it between the
+// folders and the open thread.
 //
 // In one pane it fills the window, and while the thread shows it is there at no width: it keeps the keyboard, so j k
 // and the rest go on working from the thread.

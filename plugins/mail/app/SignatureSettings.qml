@@ -23,27 +23,36 @@ Column {
     readonly property bool editing: area.input.activeFocus
     spacing: 10
 
+    // The account the field's text is of, and its signature as loaded: switching accounts (Ctrl Tab) while it is
+    // being written saves it to the account it was written for, not over the next one's, and before the field
+    // shows the next one's
+    property string forId: ""
+    property string forSaved: ""
+    function load() { forId = win.account.id; forSaved = saved; area.text = saved }
+
     function edit() { area.input.forceActiveFocus(); area.input.cursorPosition = area.text.length }
     function save() {
-        const id = win.account.id, t = area.text
-        if (!id || t.replace(/\s+$/, "") === saved) return
-        win.mailer.nightmail(["signature", id, "--set", t, "--json"], out => {
+        const id = forId, t = area.text, was = forSaved
+        if (!id || t.replace(/\s+$/, "") === forSaved) return
+        forSaved = t.replace(/\s+$/, "")      // not saved twice as the focus moves on; back if it fails
+        // On stdin ("-"): as an argument a signature of just "-" was read as "take it from stdin" and emptied it
+        win.mailer.nightmail(["signature", id, "--set", "-", "--json"], out => {
             let r
             try { r = JSON.parse(out) } catch (e) { r = { error: out.trim() || "No answer from nightmail signature" } }
             root.error = r.error || ""
-            if (r.error) return
+            if (r.error) { if (root.forId === id) root.forSaved = was; return }
             root.justSaved = true
             savedTimer.restart()
             win.reloadAccounts()
-        })
+        }, t)
     }
 
-    // The field follows the account (Ctrl Tab, a reload) unless it is being written in
-    onSavedChanged: if (!editing) area.text = saved
-    Component.onCompleted: area.text = saved
+    // The field follows the account's (a reload) unless it is being written in
+    onSavedChanged: if (!editing && forId === win.account.id) load()
+    Component.onCompleted: load()
     Connections {
         target: root.win
-        function onAcctChanged() { root.error = ""; area.text = root.saved }
+        function onAcctChanged() { root.save(); root.error = ""; root.load() }
     }
     // Leaving it any way saves: Esc, Tab, a click elsewhere, the panel closing
     Connections {

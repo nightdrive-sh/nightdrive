@@ -4,8 +4,9 @@ import qs.kit
 
 // The folders, with each one's unread count (in Drafts, every draft: they are read), ✓ under the pointer marking them all
 // read, and in Spam and Trash a bin beside it emptying them; after a gap the account's own folders, which sort by sender
-// (#3733: a double click or F2 renames one, #3791, ⌫ deletes it; the right button does nothing in Mail, #3825), and New folder; the accounts at the foot and the fetch and outbox signs by the
-// title. Apart from shell.qml, which places it first in the window's row.
+// (#3733: a double click or F2 renames one, #3791, ⌫ deletes it; a folder has no right-click menu, #3825), and New
+// folder; the accounts at the foot and the fetch and outbox signs by the title. Apart from shell.qml, which places it
+// first in the window's row.
 //
 // The title's line and the search's are as high (headerHeight) and as far from the top, so the first
 // folder and the first message line up.

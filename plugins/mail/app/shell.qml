@@ -112,6 +112,7 @@ ShellRoot {
         }
         Sorting {
             id: sorting
+            mailer: nm
             // The folder on show keeps showing under its new name (onFoldersChanged finds it by folderDir)
             onRenamed: (acc, was, now) => { if (acc === win.account.id && win.folderDir === was) win.folderDir = now }
         }

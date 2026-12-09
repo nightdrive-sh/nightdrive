@@ -186,7 +186,9 @@ QtObject {
     function markAllRead(i, here) {
         const q = "(" + (here ? win.query() : win.folderQuery(i)) + ") and tag:unread"
         steps.queue(next => nm.run(["count", "--output=threads", q], t => {
-            const n = parseInt(t) || 0
+            // A count that failed prints nothing: that isn't "nothing unread"
+            if (!/^\s*\d+\s*$/.test(t)) { win.say("The mail index didn't answer: try again", { danger: true }); next(); return }
+            const n = parseInt(t)
             if (!n) { win.say("Nothing unread here"); next(); return }
             const mark = undoTag + Date.now()
             nm.tag(["-unread", "+" + mark], q, ok => {

@@ -130,9 +130,10 @@ QtObject {
         } })
     }
 
-    // Mail's own command (bin/nightmail), e.g. for Claude's card: its output as text.
-    function nightmail(args, done) {
-        proc.createObject(nm, { command: [Quickshell.shellDir + "/../bin/nightmail"].concat(args), done: done })
+    // Mail's own command (bin/nightmail), e.g. for Claude's card: its output as text. input: text for its stdin
+    function nightmail(args, done, input) {
+        proc.createObject(nm, { command: [Quickshell.shellDir + "/../bin/nightmail"].concat(args), input: input ?? null,
+                                done: done })
     }
 
     // The writing side (lib/compose.py): every command answers with one JSON object.
@@ -140,70 +141,44 @@ QtObject {
     readonly property string composer: Quickshell.shellDir + "/../lib/compose.py"
     // input: text for its stdin (send's and draft's JSON: `compose.py send` with none on the command line)
     function compose(args, done, input) { python(composer, args, done, input) }
+    // Mail's Python scripts each answer with one JSON object: done (when given) gets it, or { error } with what the
+    // script printed instead, or that it gave no answer (it didn't start, or died)
     function python(script, args, done, input) {
-        proc.createObject(nm, { command: ["python3", script].concat(args), input: input ?? null, done: t => {
-            let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from " + script.replace(/^.*\//, "") } }
-            done(r)
-        } })
+        proc.createObject(nm, { command: ["python3", script].concat(args), input: input ?? null,
+                                done: t => { if (done) done(answer(t, script)) } })
+    }
+    function answer(t, script) {
+        try { return JSON.parse(t) } catch (e) { return { error: t.trim() || "No answer from " + script.replace(/^.*\//, "") } }
     }
 
     // Moves a query's messages to a folder of their account (lib/move.py), e.g. "Trash".
     readonly property string mover: composer.replace(/compose\.py$/, "move.py")
     // from: the folders the files may move from ("account/INBOX"); a message's files elsewhere stay
-    function move(folder, query, from, done) {
-        proc.createObject(nm, { command: ["python3", mover, folder, query].concat(from), done: t => {
-            let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() } }
-            if (done) done(r)
-        } })
-    }
+    function move(folder, query, from, done) { python(mover, [folder, query].concat(from), done) }
 
     // Deletes a query's messages in Trash (or folder: "Spam") for good (lib/erase.py); done gets { erased } or { error }.
     readonly property string eraser: composer.replace(/compose\.py$/, "erase.py")
-    function erase(query, from, done, folder) {
-        proc.createObject(nm, { command: ["python3", eraser, "--folder", folder || "Trash", query].concat(from), done: t => {
-            let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from erase.py" } }
-            done(r)
-        } })
-    }
+    function erase(query, from, done, folder) { python(eraser, ["--folder", folder || "Trash", query].concat(from), done) }
 
     // An attachment of a message being read (lib/parts.py): "open" copies it where it can be opened from, "save" to
     // the downloads folder, or to dir when given (never over a file there: "name (2).pdf"). done gets { path } or { error }.
     readonly property string parter: composer.replace(/compose\.py$/, "parts.py")
     function part(cmd, msgid, part, name, done, dir) {
-        const to = dir ? ["--to", dir] : []
-        proc.createObject(nm, { command: ["python3", parter, cmd].concat(to, [msgid, String(part), name]), done: t => {
-            let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from parts.py" } }
-            done(r)
-        } })
+        python(parter, [cmd].concat(dir ? ["--to", dir] : [], [msgid, String(part), name]), done)
     }
 
     // The message's HTML as a page for the browser, with nothing in it that loads from the network; done gets
     // { path } or { error }.
-    function page(msgid, done) {
-        proc.createObject(nm, { command: ["python3", parter, "html", msgid], done: t => {
-            let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from parts.py" } }
-            done(r)
-        } })
-    }
+    function page(msgid, done) { python(parter, ["html", msgid], done) }
 
     // All of a message's attachments ({ part, name }) to the downloads folder, or dir; done gets { paths } or { error }.
     function saveAll(msgid, files, done, dir) {
         const pairs = files.reduce((a, f) => a.concat([String(f.part), f.name]), [])
-        const to = dir ? ["--to", dir] : []
-        proc.createObject(nm, { command: ["python3", parter, "save-all"].concat(to, [msgid], pairs), done: t => {
-            let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from parts.py" } }
-            done(r)
-        } })
+        python(parter, ["save-all"].concat(dir ? ["--to", dir] : [], [msgid], pairs), done)
     }
 
     // What earlier runs left in the attachments' cache (parts.py prune), as Mail starts
-    function pruneParts() { proc.createObject(nm, { command: ["python3", parter, "prune"], done: t => {} }) }
+    function pruneParts() { python(parter, ["prune"]) }
 
     // Show in folder: the folder the saved files are in, with them picked, in the file manager (parts.py show)
     function showSaved(paths) { proc.createObject(nm, { command: ["python3", parter, "show"].concat(paths), done: t => {} }) }

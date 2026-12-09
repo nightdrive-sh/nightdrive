@@ -12,22 +12,10 @@ QtObject {
     property var publicDomains: []      // gmail.com and the like: no domain rule for them (rules.py public)
     readonly property string lib: Quickshell.shellDir + "/../lib/"
 
-    readonly property Component proc: Component {
-        Process {
-            id: p
-            property var done: null
-            running: true
-            stdout: StdioCollector { onStreamFinished: { if (p.done) p.done(text); p.destroy() } }
-        }
-    }
+    required property var mailer        // Notmuch.qml: runs the scripts (python)
+
     // Every script here answers with one JSON object, { error } when it fails
-    function call(script, args, done) {
-        proc.createObject(sorter, { command: ["python3", lib + script].concat(args), done: t => {
-            let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || script + " gave no answer" } }
-            if (done) done(r)
-        } })
-    }
+    function call(script, args, done) { mailer.python(lib + script, args, done) }
 
     function load(done) {
         call("folders.py", ["list"], r => { if (r.folders) byAccount = r.folders; if (done) done() })
