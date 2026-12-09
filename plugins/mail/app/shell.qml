@@ -45,8 +45,8 @@ ShellRoot {
             notifyFailures: !win.visible
             // The answered or forwarded message gets the flag phones and webmail show too (after the next sync).
             onSent: job => {
-                if (job.replyId) nm.tag(["+replied"], "id:\"" + job.replyId + "\"")
-                if (job.forwardId) nm.tag(["+passed"], "id:\"" + job.forwardId + "\"")
+                if (job.replyId) nm.tag(["+replied"], nm.idQuery(job.replyId))
+                if (job.forwardId) nm.tag(["+passed"], nm.idQuery(job.forwardId))
                 win.reload(true)
             }
             onWarned: text => win.say(text, { danger: true })

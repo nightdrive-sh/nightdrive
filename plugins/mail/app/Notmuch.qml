@@ -229,6 +229,11 @@ QtObject {
         })
     }
 
+    // A message's id as a query, quoted as notmuch's syntax wants: a sender's Message-ID can hold " and words such as
+    // OR, and unquoted <x"OR-tag:"inbox"OR-id:"y@z> found the whole inbox, so marking it read, replied or undoing a
+    // move reached every message there (#4712). Every id put in a query goes through it.
+    function idQuery(id) { return "id:\"" + String(id).replace(/"/g, "\"\"") + "\"" }
+
     // done(ok): whether notmuch took them (it prints nothing itself, and a Process gives only its output here)
     function tag(changes, query, done) {
         proc.createObject(nm, { command: ["sh", "-c", "notmuch tag \"$@\" && echo ok", "tag"].concat(changes, ["--", query]),

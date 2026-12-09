@@ -115,7 +115,7 @@ QtObject {
     function moveIds(to, query, from, done) {
         nm.move(to, query, from, r => {
             if (r.error !== undefined) { done(r.error || "no answer from move.py", ""); return }
-            const ids = (r.ids || []).map(i => "id:\"" + i.replace(/"/g, "\"\"") + "\"").join(" or ")
+            const ids = (r.ids || []).map(i => nm.idQuery(i)).join(" or ")
             if (!ids) { done("nothing was there to move. Try again after the next sync", ""); return }
             tagMoved(to, ids, ok => done(ok ? "" : untagged, ids))
         })
@@ -334,7 +334,7 @@ QtObject {
     // out (order.js), the next sync takes it off the server, and ⌘Z brings it back to Drafts. after(): the window's
     // own update (a message window's thread is its own copy).
     function trashDraft(draftId, after) {
-        const q = "id:\"" + draftId.replace(/"/g, "\"\"") + "\""
+        const q = nm.idQuery(draftId)
         steps.queue(next => nm.move("Trash", q, [], r => {
             if (r.error !== undefined || !(r.ids || []).length) win.say(r.error || "The draft isn't there any more", { danger: true })
             else {

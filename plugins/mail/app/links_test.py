@@ -28,6 +28,13 @@ ShellRoot {
         onTriggered: {
             const out = {}
             for (const [name, text] of Object.entries(%s)) out[name] = Links.rich(text, "green", "gray")
+            const took = {}
+            for (const [name, text] of Object.entries(%s)) {
+                const t = Date.now()
+                Links.rich(text, "green", "gray")
+                took[name] = Date.now() - t
+            }
+            out.took = took
             console.warn("RESULT " + JSON.stringify(out))
             Qt.quit()
         }
@@ -67,7 +74,18 @@ CASES = {
     "outlook_alone": "See <https://example.com/a> now",
     "outlook_line": "Download Teams<https://aka.ms/getteams> | Join on the web<https://example.com/join>",
     "picture_query": "Logo [https://cdn.example/logo.PNG?w=40] and [https://example.com/page.png.html]",
+    # A link whose words are another site's address (#4712): the real one shows beside them
+    "outlook_spoof": "Log in at www.bank.example<https://evil.example/login> today",
+    "markdown_spoof": "[https://bank.example](https://evil.example/x)",
+    "domain_spoof": "Pay at bank.example<https://evil.example/pay>",
+    "same_site": "[www.example.com/page](https://example.com/page?utm=1), Report.xlsx<https://files.example/r>",
+    # format=flowed paragraphs come as one line: a long one with an address far in it is linked, and quickly (#4712)
+    "long_line": "word " * 200 + "https://far.example/end " + "word " * 20,
+    "parens_tail": "https://example.com/a" + ")" * 3000,
 }
+# Lines that made the old pattern go back over the whole line from every character
+LONG = {"plain": ("lorem ipsum dolor " * 50 + "\n") * 200, "angle": "x" * 50000 + "<https://a.example>",
+        "unclosed": "[" * 20000 + "https://a.example " * 1000, "parens": "https://a.example/" + ")" * 50000}
 
 
 def links(html):
@@ -85,7 +103,7 @@ class Links(unittest.TestCase):
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
             shell = Path(tmp) / "shell.qml"
-            shell.write_text(RUNNER % ((HERE / "links.js").as_uri(), json.dumps(CASES)))
+            shell.write_text(RUNNER % ((HERE / "links.js").as_uri(), json.dumps(CASES), json.dumps(LONG)))
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
             run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=30)
         log = run.stdout + run.stderr
@@ -151,7 +169,28 @@ class Links(unittest.TestCase):
         self.assertEqual(text(self.out["bracketed_text"]), CASES["bracketed_text"])
 
     def test_markdown_link_with_an_address_as_its_text(self):
-        self.assertEqual(links(self.out["bracketed_markdown"]), [("https://real.example", "https://shown.example")])
+        # Another site's address as a link's words: they show as written, and the real address as the link
+        self.assertEqual(links(self.out["bracketed_markdown"]), [("https://real.example", "https://real.example")])
+        self.assertEqual(text(self.out["bracketed_markdown"]), "https://shown.example (https://real.example)")
+
+    def test_spoofed_address_shows_the_real_one(self):
+        # Outlook's words are the whole clause: one of them an address is enough
+        self.assertEqual(text(self.out["outlook_spoof"]),
+                         "Log in at www.bank.example (https://evil.example/login) today")
+        self.assertEqual(links(self.out["outlook_spoof"]), [("https://evil.example/login", "https://evil.example/login")])
+        self.assertEqual(text(self.out["markdown_spoof"]), "https://bank.example (https://evil.example/x)")
+        self.assertEqual(text(self.out["domain_spoof"]), "Pay at bank.example (https://evil.example/pay)")
+
+    def test_same_site_and_file_names_stay_words(self):
+        self.assertEqual(links(self.out["same_site"]), [("https://example.com/page?utm=1", "www.example.com/page"),
+                                                        ("https://files.example/r", "Report.xlsx")])
+
+    def test_long_lines(self):
+        self.assertEqual(links(self.out["long_line"]), [("https://far.example/end", "https://far.example/end")])
+        self.assertEqual(links(self.out["parens_tail"])[0][0], "https://example.com/a")
+        for name, ms in self.out["took"].items():
+            with self.subTest(name=name):
+                self.assertLess(ms, 100)
 
     def test_bracketed_in_a_quote(self):
         self.assertTrue(self.out["bracketed_quoted"].startswith('<span style="color:gray">'))
