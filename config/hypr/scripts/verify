@@ -13,7 +13,7 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
   6. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
   7. the shots asked for: --shot in the sandbox, --win of an app's window through testwin
   8. whether a new agent reviews the diff before it lands (#4823): one line, "review: needed (why)" or "not needed",
-     never a problem. Needed past REVIEW_LINES lines of code, or when a path is risky (RISKS); REVIEW.md says how
+     never a problem. Needed past a number of lines of code or on a risky path (verify_review.py); REVIEW.md says how
 
   nightdrive verify [--base REV] [--sandbox | --no-sandbox] [--name ID] [--shot NAME[=IPC…]]… [--win NAME=CMD]…
                     [--win-size W[xH]] [--all-tests] [--json]
@@ -49,37 +49,6 @@ SANDBOX_PATHS = ("config/hypr/", "config/quickshell/", "config/topbar/", "plugin
 SANDBOX_SUFFIXES = (".qml", ".lua", ".js", ".jsonc", ".conf")
 SHOT_DIR = os.path.expanduser("~/.cache/nightdrive/verify")   # --win pictures, one folder per checkout
 
-# A review by a new agent (REVIEW.md, #4823) for a change past this many lines of code, added and removed: in two
-# weeks' 975 commits 39 % were. The PM tunes it from the first runs' findings and cost
-REVIEW_LINES = 100
-# Not code, for the count and the risks: tests, docs and generated files (a test named save_test.py saves nothing)
-NOT_CODE = re.compile(r"(_test\.py|\.md|\.png|\.jpg|\.svg|\.ttf|\.otf)$|(^|/)(docs|tests?|fixtures|screenshots)/"
-                      r"|(^|/)(Icons\.qml|icon-words\.json|mask_samples\.json)$")
-
-
-def _words(*words):
-    """A path whose file name has one of the words as a part of it (files_move.py, folder-delete, save.py)."""
-    return rf"(^|/)([^/]*[-_.])?({'|'.join(words)})([-_.][^/]*)?$"
-
-
-# Risky whatever the size: a few lines here can lose data, send something, or open a door. By path only; a risk a
-# path doesn't tell (a delete in tasks' cli.py) is the session's to judge (AGENTS.md)
-RISKS = (
-    ("deletes, moves or saves user data",
-     _words("delete", "erase", "empty", "trash", "move", "moves", "rename", "archive", "save", "store", "backup",
-            "restore", "undo", "sync", "isync", "drafts") + r"|^config/backup/"),
-    ("sends something out",
-     _words("send", "outgoing", "compose", "smtp", "push", "upload", "share", "remote") +
-     r"|^config/hub/|^plugins/(ferry|localsend|vnc-display|tailscale)/"),
-    ("Claude's access", r"^config/claude-access/|^config/mcp/(access|allowed|areas|confirm|mask|levels|permit)"
-                        r"|^plugins/tasks/lib/permit|^config/mcp/server\.py$"),
-    ("passwords", _words("passw[a-z]*", "secrets?", "keyring", "credentials?", "signin", "pam") + r"|^plugins/1password/"),
-    ("the lock", _words("lock", "relock", "locks", "lid", "hypridle", "idle") + r"|^config/greeter/"),
-    ("install or update",
-     r"^(install|bootstrap|link|setup-[^/]*)\.sh$|^install\.d/|(^|/)install\.sh$|^packages[^/]*\.txt$"
-     r"|^bin/nightdrive\.d/(update|channel|plugin-install|plugin-switch|repos)\.sh$"
-     r"|^config/hypr/scripts/(release[^/]*|software-apply)$"),
-)
 
 
 def git(root, *args):
@@ -318,41 +287,6 @@ def windows(root, wanted, size):
     return out, paths
 
 
-def code_lines(root, base, files):
-    """Lines of code added and removed since base, uncommitted and new files too; tests, docs and generated left out."""
-    count = 0
-    for line in git(root, "diff", "--numstat", base, "--").splitlines():
-        added, removed, path = (line.split("\t", 2) + ["", ""])[:3]
-        if added.isdigit() and removed.isdigit() and not NOT_CODE.search(path):
-            count += int(added) + int(removed)
-    tracked = set(git(root, "ls-files", "--", *files).splitlines()) if files else set()
-    for f in files:
-        if f not in tracked and not NOT_CODE.search(f):
-            try:
-                with open(os.path.join(root, f), "rb") as fh:
-                    count += fh.read().count(b"\n")
-            except OSError:
-                pass
-    return count
-
-
-def review(root, base, files):
-    """Whether a new agent reviews the change before it lands: {needed, lines, risks: [(what, path)…], line}."""
-    lines = code_lines(root, base, files)
-    risks = []
-    for what, pattern in RISKS:
-        hit = next((f for f in files if not NOT_CODE.search(f) and re.search(pattern, f, re.I)), None)
-        if hit:
-            risks.append((what, hit))
-    why = ([f"{lines} lines of code (over {REVIEW_LINES})"] if lines > REVIEW_LINES else []) + \
-          [f"{what}: {path}" for what, path in risks]
-    if why:
-        line = f"review: needed ({'; '.join(why)}): a new agent reads `git diff {base[:12]}` before landing, see REVIEW.md"
-    else:
-        line = f"review: not needed ({lines} lines of code, no risky paths), unless the change is risky in a way its paths don't tell"
-    return {"needed": bool(why), "lines": lines, "risks": risks, "line": line}
-
-
 def main():
     ap = argparse.ArgumentParser(prog="nightdrive verify", description=__doc__.split("\n")[0],
                                  epilog=__doc__.split("\n", 2)[2], formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -374,6 +308,8 @@ def main():
     sys.path.insert(0, os.path.join(root, ".github/ci"))
     import check   # noqa: E402  (check.py and tests.py: the same syntax, shellcheck and test runs as CI)
     import tests   # noqa: E402
+    sys.path.insert(0, HERE)
+    import verify_review   # noqa: E402  (whether a new agent reviews the change, #4823)
 
     base = args.base or default_base(root)
     files, commits = changed(root, base)
@@ -401,7 +337,7 @@ def main():
         p, got = windows(root, args.win, args.win_size)
         problems += p; paths += got
 
-    rv = review(root, base, files)
+    rv = verify_review.review(root, base)
     findings = [line for line in problems if not line.startswith("  ")]
     summary = (f"{len(files)} files, {len(commits)} commits since {base[:8]}, {ran} test files, "
                f"sandbox {'checked' if use_sandbox else 'not needed'}")

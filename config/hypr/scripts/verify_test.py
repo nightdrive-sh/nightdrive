@@ -6,9 +6,9 @@ commits (#4572) and whether a change needs a review (#4823) are tested: the othe
 import importlib.machinery
 import importlib.util
 import os
-import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -16,6 +16,8 @@ SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "verify")
 _loader = importlib.machinery.SourceFileLoader("verify", SCRIPT)
 verify = importlib.util.module_from_spec(importlib.util.spec_from_loader("verify", _loader))
 _loader.exec_module(verify)
+sys.path.insert(0, os.path.dirname(SCRIPT))   # python3 -I leaves the test's folder out
+import verify_review   # noqa: E402
 
 TESTS = {
     "plugins/tasks/lib/cli_test.py": "import cli\n",
@@ -108,13 +110,17 @@ class SecretsTest(unittest.TestCase):
 
 
 class ReviewTest(unittest.TestCase):
-    """A big change, or a small one on a risky path, says a review is needed; a small ordinary one says it isn't."""
+    """verify_review.py: a big change, or a small one on a risky path, says a review is needed; a small ordinary one
+    says it isn't (#4823)."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
         self.git("init", "-q")
         self.write("plugins/today/lib/view.py", "x = 1\n")
+        self.write("plugins/mail/lib/outgoing.py", "send = 1\n")
+        self.write("plugins/today/lib/view_test.py", "t = 1\n" * 60)
+        self.write("plugins/today/README.md", "words\n" * 60)
         self.git("add", "-A")
         self.git("commit", "-qm", "base")
         self.base = self.git("rev-parse", "HEAD")
@@ -123,14 +129,13 @@ class ReviewTest(unittest.TestCase):
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
                                *args], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
 
-    def write(self, path, text):
+    def write(self, path, text, mode="w"):
         os.makedirs(os.path.join(self.root, os.path.dirname(path)), exist_ok=True)
-        with open(os.path.join(self.root, path), "w") as f:
+        with open(os.path.join(self.root, path), mode) as f:
             f.write(text)
 
-    def review(self):
-        files, _ = verify.changed(self.root, self.base)
-        return verify.review(self.root, self.base, files)
+    def review(self, base=None):
+        return verify_review.review(self.root, base or self.base)
 
     def test_a_big_change_needs_one(self):
         self.write("plugins/today/lib/view.py", "".join(f"x{i} = {i}\n" for i in range(80)))   # 80 added, 1 removed
@@ -138,32 +143,10 @@ class ReviewTest(unittest.TestCase):
         self.write("plugins/today/lib/new.py", "y = 1\n" * 30)   # new, not yet in git
         rv = self.review()
         self.assertTrue(rv["needed"], rv)
-        self.assertEqual(rv["lines"], 111)
-        self.assertEqual(rv["risks"], [])
+        self.assertEqual((rv["lines"], rv["risks"]), (111, []))
         self.assertTrue(rv["line"].startswith("review: needed (111 lines of code (over 100))"), rv["line"])
-
-    def test_tests_and_docs_dont_count(self):
-        self.write("plugins/today/lib/view_test.py", "t = 1\n" * 300)
-        self.write("plugins/today/README.md", "words\n" * 300)
-        self.write("plugins/today/lib/save_test.py", "t = 1\n")   # a test's name is no risk
-        rv = self.review()
-        self.assertFalse(rv["needed"], rv)
-        self.assertEqual(rv["lines"], 0)
-
-    def test_a_small_risky_change_needs_one(self):
-        self.write("plugins/mail/lib/folder_delete.py", "rm = 1\n")
-        self.write("config/hypr/scripts/lock", "#!/bin/sh\n")
-        rv = self.review()
-        self.assertTrue(rv["needed"], rv)
-        self.assertEqual(rv["risks"], [("deletes, moves or saves user data", "plugins/mail/lib/folder_delete.py"),
-                                       ("the lock", "config/hypr/scripts/lock")])
-        self.assertIn("the lock: config/hypr/scripts/lock", rv["line"])
-
-    def test_each_risk(self):
-        for path in ("config/hub/lib/client.py", "config/mcp/access.py", "plugins/1password/x.sh",
-                     "config/greeter/nightdrive-lock.pam", "bin/nightdrive.d/update.sh", "install.sh",
-                     "config/backup/excludes.txt", "plugins/files/lib/Store.qml"):
-            self.assertTrue(any(re.search(p, path, re.I) for _, p in verify.RISKS), path)
+        # the reviewer's diff names the new file, which git diff leaves out
+        self.assertIn("and the new files plugins/today/lib/new.py", rv["line"])
 
     def test_a_small_ordinary_change_needs_none(self):
         self.write("plugins/today/lib/view.py", "x = 2\n")
@@ -172,6 +155,58 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(rv["lines"], 2)
         self.assertTrue(rv["line"].startswith("review: not needed (2 lines of code, no risky paths)"), rv["line"])
 
+    def test_a_small_risky_change_needs_one(self):
+        self.write("plugins/calendar/app/EventDelete.qml", "Item {}\n")
+        self.write("config/hypr/scripts/lock", "#!/bin/sh\n")
+        rv = self.review()
+        self.assertTrue(rv["needed"], rv)
+        self.assertEqual(rv["risks"], [("the lock", "config/hypr/scripts/lock"),
+                                       ("deletes, moves or saves user data", "plugins/calendar/app/EventDelete.qml")])
+        self.assertIn("the lock: config/hypr/scripts/lock", rv["line"])
+
+    def test_a_deleted_risky_file_counts(self):
+        self.git("rm", "-q", "plugins/mail/lib/outgoing.py")
+        self.git("commit", "-qm", "gone")
+        self.assertEqual(self.review()["risks"], [("sends something out", "plugins/mail/lib/outgoing.py")])
+
+    def test_tests_and_docs_dont_count_moved_either(self):
+        self.write("plugins/today/lib/more_test.py", "t = 1\n" * 300)
+        self.write("plugins/today/lib/save_test.py", "t = 1\n")   # a test's name is no risk
+        self.git("mv", "plugins/today/lib/view_test.py", "plugins/today/lib/look_test.py")
+        self.git("mv", "plugins/today/README.md", "plugins/today/GUIDE.md")
+        self.write("plugins/today/lib/look_test.py", "t = 2\n", "a")
+        self.write("plugins/today/GUIDE.md", "more\n", "a")
+        self.git("commit", "-qam", "renamed")
+        rv = self.review()
+        self.assertEqual((rv["needed"], rv["lines"]), (False, 0), rv)
+
+    def test_a_new_binary_doesnt_count(self):
+        self.write("sounds/new.ogg", "\0\n" * 500)
+        self.assertEqual(self.review()["lines"], 0)
+
+    def test_a_wrong_base_says_so(self):
+        rv = self.review("nosuchrev")
+        self.assertIsNone(rv["needed"])
+        self.assertTrue(rv["line"].startswith("review: unknown (no commit nosuchrev)"), rv["line"])
+
+    def test_on_dev_it_says_only_uncommitted_counted(self):
+        self.git("checkout", "-qb", "dev")
+        self.write("plugins/today/lib/view.py", "x = 2\n")
+        self.assertIn("2 uncommitted lines", self.review(self.git("rev-parse", "HEAD"))["line"])
+        self.assertIn("--base", self.review(self.git("rev-parse", "HEAD"))["line"])
+
+    def test_risky_paths(self):
+        risky = ("config/hub/lib/client.py", "config/mcp/access.py", "config/mcp/registry.py", "plugins/mail/mcp.json",
+                 "config/mcp/tools/mail.json", "config/quickshell/kit/ClaudePermit.qml", "plugins/1password/x.sh",
+                 "config/greeter/nightdrive-lock.pam", "config/hypr/hyprlock.conf", "bin/nightdrive.d/update.sh",
+                 "install.sh", "config/quickshell/InstallLevels.qml", "config/backup/excludes.txt",
+                 "plugins/files/lib/Store.qml", "plugins/files/lib/fsops.py", "plugins/mail/app/SendStatus.qml",
+                 "config/inbox/sender.py", "plugins/netdrive/lib/uploads.py", "config/quickshell/RemoveLevels.qml",
+                 "config/systemd/user/nightdrive-update-check.timer", "config/companion/lib/permission.py")
+        self.assertEqual([p for p in risky if not verify_review.risk(p)], [])
+        ordinary = ("plugins/today/lib/view.py", "config/quickshell/Clock.qml", "plugins/tasks/lib/due.py",
+                    "config/hypr/scripts/async-thing", "config/quickshell/Launcher.qml", "plugins/mail/lib/save_test.py")
+        self.assertEqual([p for p in ordinary if verify_review.risk(p)], [])
 
 if __name__ == "__main__":
     unittest.main()
