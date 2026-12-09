@@ -50,7 +50,10 @@ PanelWindow {
             if (e.key === Qt.Key_Escape) win.open = false
             else if (e.key === Qt.Key_Left || e.key === Qt.Key_Backtab) win.step(-1)
             else if (e.key === Qt.Key_Right || e.key === Qt.Key_Tab) win.step(1)
-            else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) win.run(win.index)
+            // Not a repeat: a held key from before the dialog opened mustn't shut down (#4760, as #4753 in the launcher)
+            else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
+                if (!e.isAutoRepeat) win.run(win.index)
+            }
             else return
             e.accepted = true
         }

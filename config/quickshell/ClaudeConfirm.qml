@@ -56,10 +56,12 @@ PanelWindow {
         target: win.inlineTo
         function onViewingChanged() { if (!win.inlineTo.viewing) win.uninline() }
     }
-    // Out of the conversation (out of view, or moved to a window): the full card, armed afresh
+    // Out of the conversation (out of view, or moved to a window): the full card, armed afresh. The conversation's
+    // pause may have keyTimer running: left to fire, it armed Enter here before the card had the keyboard (#4760)
     function uninline() {
         if (!inlined || !open) return
         inlined = false; inlineTo = null; keyArmed = false; armed = false
+        keyTimer.stop()
         armTimer.restart()
     }
 
@@ -102,6 +104,8 @@ PanelWindow {
         if (!open || grabbed) return
         grabbed = true
         keys.forceActiveFocus()
+        // Enter counts only armDelay after the keyboard came, whatever armed it before (#4760)
+        keyArmed = false
         keyTimer.restart()
     }
 
