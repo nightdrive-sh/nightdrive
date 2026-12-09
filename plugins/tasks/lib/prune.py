@@ -27,7 +27,8 @@ import turn
 STAMP = ".pruned"           # in the runs folder: its mtime is the last prune
 EVERY = 86400               # s
 ORPHAN_DAYS = 30            # as long as the trash keeps a task (store.KEEP_TRASH)
-SESSION_ID = re.compile(r"X-NIGHTDRIVE-SESSION:([0-9A-Za-z-]+)")
+# Any session id a task names (its session, an Ask set aside, X-NIGHTDRIVE-ASKED, one outside Tasks): a UUID
+SESSION_ID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
 
 
 def maybe():
@@ -135,11 +136,15 @@ def run(now=None):
     runs.ensure()
     now = time.time() if now is None else now
     refs = referenced()
+    # Removed only when the tasks were read, and the tasks folder is this runs folder's: one named alone (a test's,
+    # with the real state folder) or not there (a mount not up) would make every session an orphan
+    sure = bool(refs) and store.DATA.is_dir() and not (os.environ.get("NIGHTDRIVE_TASKS_DIR")
+                                                       and not os.environ.get("XDG_STATE_HOME"))
     trimmed, removed = [], []
     for sid, paths in sessions().items():
         if busy(sid):
             continue
-        if number(sid) > 0 and sid not in refs and now - newest(paths) > ORPHAN_DAYS * 86400:
+        if sure and number(sid) > 0 and sid not in refs and now - newest(paths) > ORPHAN_DAYS * 86400:
             remove(paths)
             removed.append(sid)
             continue

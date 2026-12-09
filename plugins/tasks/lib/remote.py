@@ -299,9 +299,25 @@ def launch(sid, spec):
         raise
     if got.get("held"):
         runs.say(sid, spec["prompt"])
+    if got.get("fresh"):
+        forget_places(sid)
     ensure_mirror(sid)
     wait_started(sid)
     return got
+
+
+def forget_places(sid):
+    """The host's run files are new (#4707: it removes a session's after a month): the mirror reads them from their
+    start, not from where it got to in the old ones, which would put it mid-line. Claude Code's transcript there is
+    the same file: its place stays, or the mirrored conversation would come twice"""
+    path = files(sid)["mirror"]
+    try:
+        kept = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if isinstance(kept, dict):
+        kept.update(events=0, calls=0, taken=0, returned=0, seen=0)
+        private.write(path, json.dumps(kept) + "\n")
 
 
 def wait_started(sid):

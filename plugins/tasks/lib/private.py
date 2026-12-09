@@ -10,12 +10,26 @@ import secrets
 from pathlib import Path
 
 UMASK = 0o077
+USER = None             # the umask before umask() made it private: what a child that works for the user gets
 
 
 def umask():
     """This process's own files private from now on; returns the umask before, for a child that should keep the
     user's (Claude, and what it makes in their project)"""
-    return os.umask(UMASK)
+    global USER
+    was = os.umask(UMASK)
+    USER = was if USER is None else USER
+    return USER
+
+
+def user_umask():
+    """The user's umask, for a child that makes their files (Popen's umask=): the one before umask(), or the
+    current one when it was never changed"""
+    if USER is not None:
+        return USER
+    now = os.umask(0o022)
+    os.umask(now)
+    return now
 
 
 def folder(path):

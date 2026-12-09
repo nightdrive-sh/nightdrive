@@ -15,6 +15,7 @@ start one Claude Code never asked about. Without `nightdrive`, the tasks_* tools
 the `tasks` command (NO_NIGHTDRIVE).
 """
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -177,14 +178,16 @@ def env(lst, conf, folder):
     """A terminal session's (terminal-or-claude): the connectors' variable, and the servers as one --mcp-config"""
     out = dict(connectors.env(lst))
     picked = servers(lst, conf, folder)
-    out[VAR] = None if picked is None else str(given_file(lst, picked))
+    out[VAR] = None if picked is None else str(given_file(lst, conf, picked))
     return out
 
 
-def given_file(lst, picked):
+def given_file(lst, conf, picked):
     """The servers as a file for --mcp-config, not the JSON on its command line: their env and headers hold tokens,
     which ps shows anyone for as long as the session runs (#4707). Kept, as Claude Code reads it whenever the terminal
     gets to start it; written again each time, so it is never older than the project's choice"""
-    return private.write(private.folder(GIVEN) / f"{os.path.basename(str(lst['id']))}.json",
+    # One a project and account: what the servers are depends on both, and two terminals may start at once
+    acct = hashlib.sha256(str(account.env_value(conf) or "").encode()).hexdigest()[:8]
+    return private.write(private.folder(GIVEN) / f"{os.path.basename(str(lst['id']))}-{acct}.json",
                          json.dumps({"mcpServers": picked}, ensure_ascii=False))
 

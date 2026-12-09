@@ -149,6 +149,8 @@ def launch(a):
     spec.update(dir=d, claude=claude)
     private.folder(RUNS)
     drop_old_sessions(sid)
+    # None of its files here (a new session, or one drop_old_sessions removed): the mirror's places in them are old
+    fresh = not any(path(sid, s).exists() for s in (".jsonl", ".calls.jsonl", ".taken", ".returned"))
     # Nightdrive's tools as Tasks' computer lists them for this session (remote_calls.tools): turn.py gives Claude
     # remote_tools.py with them, which writes the calls for the mirror
     tools = [t for t in a.get("tools") or [] if isinstance(t, dict)]
@@ -160,7 +162,7 @@ def launch(a):
         return {"held": True}
     with locked(sid):
         put_queue(sid, a.get("queue") or [])
-    return dict(start(sid), linger=linger() if systemd_here() else None, claude=claude)
+    return dict(start(sid), fresh=fresh, linger=linger() if systemd_here() else None, claude=claude)
 
 
 def start(sid):

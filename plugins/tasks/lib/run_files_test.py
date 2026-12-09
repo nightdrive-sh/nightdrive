@@ -122,6 +122,25 @@ class RunFiles(lost_test.Base):
         self.assertEqual(self.tasks("runs", "--json")[kept]["status"], "done")
         self.assertEqual(self.prune(), {"trimmed": [], "removed": []})    # nothing more
 
+    def test_prune_keeps_what_a_task_names_and_removes_nothing_unsure(self):
+        self.project()
+        self.fakes()
+        asked = self.tasks("start", "--json", "1")["session"]
+        self.ended(asked, 1)
+        # Set aside as an Ask's once the work began (work.set_aside): the thread still shows it
+        for f in Path(self.env["NIGHTDRIVE_TASKS_DIR"]).rglob("*.ics"):
+            if asked in f.read_text():
+                f.write_text(f.read_text().replace("X-NIGHTDRIVE-SESSION:", "X-NIGHTDRIVE-ASKED:"))
+        old = time.time() - 40 * 86400
+        for p in self.runs().iterdir():
+            os.utime(p, (old, old))
+        self.assertEqual(self.prune()["removed"], [])
+        # A tasks folder that can't be read (a mount not up): every session would read as an orphan
+        tasks = Path(self.env["NIGHTDRIVE_TASKS_DIR"])
+        tasks.rename(tasks.with_name("away"))
+        self.assertEqual(self.prune()["removed"], [])
+        self.assertTrue((self.runs() / f"{asked}.json").exists())
+
     def test_prune_once_a_day(self):
         self.project()
         self.fakes()
@@ -162,6 +181,34 @@ class Host(unittest.TestCase):
             remote_agent.drop_old_sessions("launching")
             self.assertEqual(mode(runs), 0o700)
             self.assertEqual(sorted({p.name.split(".")[0] for p in runs.iterdir()}), ["launching", "new", "running"])
+
+
+class Places(unittest.TestCase):
+    def test_new_host_files_start_the_mirror_over(self):
+        """remote_agent.launch says fresh when the host has none of the session's files: the mirror's places in them
+        go back to 0, its place in Claude Code's transcript (the same file there) stays"""
+        import tempfile
+        import remote
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "s.mirror.json"
+            f.write_text(json.dumps({"events": 900, "transcript": 5000, "calls": 200, "taken": 3, "returned": 1,
+                                     "seen": 3, "pid": 1}))
+            files = remote.files
+            remote.files = lambda sid: dict(files(sid), mirror=f)
+            self.addCleanup(setattr, remote, "files", files)
+            remote.forget_places("s")
+            self.assertEqual(json.loads(f.read_text()), {"events": 0, "transcript": 5000, "calls": 0, "taken": 0,
+                                                         "returned": 0, "seen": 0, "pid": 1})
+            self.assertEqual(mode(f), 0o600)
+
+    def test_user_umask_for_what_works_for_them(self):
+        import private
+        p = subprocess.run([sys.executable, "-I", "-c", f"import os, sys; sys.path.insert(0, {str(HERE)!r}); "
+                            "os.umask(0o002); import private; private.umask(); "
+                            "print(oct(private.user_umask()), oct(os.umask(0)))"],
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.stdout.split(), ["0o2", "0o77"], p.stderr)
+        self.assertIsNotNone(private.user_umask())
 
 
 if __name__ == "__main__":

@@ -393,7 +393,9 @@ def send(p, obj):
 
 
 def main(sid):
-    private.umask()             # the mirrored conversation is its user's alone (#4707)
+    # The mirrored conversation is its user's alone (#4707). What it runs for the host's tool calls gets the user's
+    # umask back (remote_calls: a worktree, a task's file)
+    private.umask()
     private.folder(runs.RUNS)
     lock = open(remote.files(sid)["lock"], "a")
     try:

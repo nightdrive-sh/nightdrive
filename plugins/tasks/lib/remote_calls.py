@@ -31,6 +31,7 @@ import threading
 from pathlib import Path
 
 import given_mail
+import private
 import remote_address
 import runs
 
@@ -88,7 +89,8 @@ def rpc(messages, env, cwd, timeout):
                       "params": {"protocolVersion": PROTOCOL, "clientInfo": {"name": "nightdrive-remote"}}},
                      {"jsonrpc": "2.0", "method": "notifications/initialized"}, *messages])
     p = subprocess.Popen([sys.executable, str(SERVER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                         stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env, cwd=cwd)
+                         stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env, cwd=cwd,
+                         umask=private.user_umask())     # the mirror's own files are private, the user's aren't
     timer = threading.Timer(timeout, p.kill)
     timer.start()
     out = {}
