@@ -102,7 +102,9 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
         self.bases = hubbases.Bases(self.name, rule)
         self.report = Report(self.name)
         self.pulled = []            # paths written from the Hub in this sync's pull, for the rule's after_pull
-        self.made_there = []        # of those, the ones new to this computer: where a rename on the Hub may have gone
+        # The paths new to this computer from the Hub, in this sync and lately (Manifest.arrived): where a rename on
+        # the Hub may have gone, its deletion of the old name perhaps taken in a sync after the new name's (#4685)
+        self.made_there = self.man.recent_arrivals()
         self._made_here = None      # paths new here since the last sync (made_here)
         self.kept = {}              # path: hash of this side as last put aside (keep_both)
         self.damaged = {}           # path: the Hub's live version whose content it lost (sync_damaged.py)
@@ -269,8 +271,16 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
         self.write(path, data, here)
         self.agreed(path, st.version, st.hash, st.body)
         self.pulled.append(path)
-        if here is None and not m:
-            self.made_there.append(path)
+        self.arrive(path, here, m)
+
+    def arrive(self, path, here, m):
+        """path was fetched from the Hub (here: this side's hash before, m: its manifest entry): when it is new to this
+        computer, a rename on the Hub may have gone to it. A name used before (A → B → A) has a tombstone, and counts
+        as new as in made_here (#4685)."""
+        if here is None and not (m and m["h"]):
+            if path not in self.made_there:
+                self.made_there.append(path)
+            self.man.arrive(path)
 
     def went_with(self, path):
         """Whether what path goes with (Rule.goes_with) was here and is deleted here."""

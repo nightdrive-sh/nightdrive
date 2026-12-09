@@ -135,6 +135,34 @@ class Scenarios:
         self.assertEqual(sorted(self.nb.files()), ["Shopping.md"])
         self.assertEqual(self.nb.trashed(), [])
 
+    def test_rename_taken_in_two_syncs_goes_without_a_copy_in_the_trash(self):
+        # A live sync between the new name's write and the old name's deletion (#4685)
+        self.na.write("Plan.md", PLAN)
+        self.join_both()
+        self.na.write("Shopping.md", PLAN)
+        self.a.sync()
+        self.b.sync()
+        self.na.remove("Plan.md")
+        self.a.sync()
+        rep = self.rep(self.b)
+        self.assertEqual(rep["renamed"], [["Plan.md", "Shopping.md"]])
+        self.assertEqual(sorted(self.nb.files()), ["Shopping.md"])
+        self.assertEqual(self.nb.trashed(), [])
+
+    def test_renamed_back_to_a_name_used_before_goes_without_a_copy_in_the_trash(self):
+        # A → B → A: the old name has a tombstone here, and still counts as new (#4685)
+        self.na.write("Plan.md", PLAN)
+        self.join_both()
+        self.na.rename("Plan.md", "Shopping.md")
+        self.a.sync()
+        self.b.sync()
+        self.na.rename("Shopping.md", "Plan.md")
+        self.a.sync()
+        rep = self.rep(self.b)
+        self.assertEqual(rep["renamed"], [["Shopping.md", "Plan.md"]])
+        self.assertEqual(sorted(self.nb.files()), ["Plan.md"])
+        self.assertEqual(self.nb.trashed(), [])
+
     def test_renamed_there_edited_here_edit_follows_the_name(self):
         self.na.write("Plan.md", PLAN)
         self.join_both()

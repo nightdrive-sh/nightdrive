@@ -43,8 +43,7 @@ class BigFiles:
         both = here is not None and not (m and m["h"] == here) and way != fresh.HUBS
         self.place(path, st, part, here, keep_ours=both)
         self.pulled.append(path)
-        if here is None and not m:
-            self.made_there.append(path)
+        self.arrive(path, here, m)
 
     def place(self, path, st, part, decided, keep_ours):
         """Puts the fetched file in place, this side's first kept aside when it differs. decided: the hash of this side

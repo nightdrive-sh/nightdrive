@@ -17,10 +17,15 @@ lists aren't missing but elsewhere, and the collection starts afresh there (rest
 
 A change on the Hub that couldn't be taken in here (trouble.py) is kept as `held` and tried again on every sync, as the
 cursor goes past it and the Hub wouldn't tell of it again (#4676).
+
+The paths that came new from the Hub in the last hour are kept as `arrived` (#4685): a rename on another device is its
+new name written and then its old name deleted, and a live sync may take the two in syncs of their own, seconds apart
+(more for a big folder moved); the deletion still finds where the file went.
 """
 import hashlib
 import os
 import stat
+import time
 from pathlib import Path
 
 import settings
@@ -29,6 +34,7 @@ import trouble
 CHUNK = 1 << 20
 PAST = 8        # earlier contents remembered per file: enough to know an old copy, small for thousands of files
 CACHED = 1 << 20    # bytes: a file this big or bigger has its hash kept by its stat (Hashes)
+ARRIVED_FOR = 3600  # seconds a path new from the Hub stays a place a rename there may have gone (arrived)
 
 
 def file_hash(path):
@@ -163,6 +169,7 @@ class Manifest:
         self.before = data.get("before") or {}      # the entries of the Hub before a fresh start (fresh.py)
         self.held = data.get("held") or {}          # {path: the Hub's change} not taken in yet (hold)
         self.place = data.get("place")              # the folder's root_check.place when it last synced
+        self.arrived = data.get("arrived") or {}    # {path: time} new from the Hub lately (arrive)
 
     def start(self, server, newest=None):
         """Make this manifest the one for `server`, whose newest version in the collection is `newest` (None: not
@@ -182,7 +189,7 @@ class Manifest:
         """Starts over with `server`, empty and from cursor 0: a fresh start. The entries it had stay as `before`."""
         # A fresh start broken off and started again keeps the entries of the one before it too
         self.before.update(self.entries)
-        self.server, self.cursor, self.entries, self.held = server, 0, {}, {}
+        self.server, self.cursor, self.entries, self.held, self.arrived = server, 0, {}, {}, {}
 
     def ancestor(self, path):
         """The content this computer last agreed on for `path` before a fresh start (a hash), or None."""
@@ -198,6 +205,16 @@ class Manifest:
         this side when it was put aside already (Sync.keep_both)."""
         c = {k: change.get(k) for k in ("path", "version", "hash", "size", "deleted")}
         self.held[change["path"]] = dict(c, kept=kept) if kept else c
+
+    def arrive(self, path):
+        """path came new to this computer from the Hub: a rename there may have gone to it (Sync.made_there)."""
+        self.arrived[path] = int(time.time())
+
+    def recent_arrivals(self):
+        """The paths that came new from the Hub in the last ARRIVED_FOR seconds, oldest first."""
+        now = time.time()
+        self.arrived = {p: t for p, t in self.arrived.items() if 0 <= now - t < ARRIVED_FOR}
+        return sorted(self.arrived, key=self.arrived.get)
 
     def get(self, path):
         return self.entries.get(path)
@@ -227,6 +244,8 @@ class Manifest:
             data["held"] = self.held
         if self.place:
             data["place"] = self.place
+        if self.arrived:
+            data["arrived"] = self.arrived
         settings.write_json(self.path, data)
 
     def pending(self, local):
