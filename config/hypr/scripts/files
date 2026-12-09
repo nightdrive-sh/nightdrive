@@ -206,12 +206,35 @@ def cmd_folders(a):
 
 # --- trash and restore (the freedesktop.org trash: Trash/files + Trash/info/NAME.trashinfo) ----------------------------
 
+class TrashError(OSError):
+    """What keeps one path from the trash, raised rather than died on, so cmd_trash's all-or-none rollback puts back
+    what went before it (#4749)."""
+
+
+def trash_dev():
+    """The disk the home's trash is on, or would be once made (the nearest folder of it that exists)."""
+    p = TRASH / "files"
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    return p.stat().st_dev
+
+
+def on_trash_disk(paths):
+    """Dies, before anything is moved, when a path is on another disk than the trash: a rename can't take it there,
+    and the move would stop halfway through a list (#4749). --check asks the same, so Claude's card doesn't promise
+    what can't be done."""
+    dev = trash_dev()
+    for path in paths:
+        if path.lstat().st_dev != dev:
+            die(f"{path} is on another disk than your home's trash: nothing was moved.")
+
+
 def trash_one(path):
     """Moves one path to the trash; its name there."""
     (TRASH / "files").mkdir(parents=True, exist_ok=True, mode=0o700)
     (TRASH / "info").mkdir(parents=True, exist_ok=True, mode=0o700)
     if path.lstat().st_dev != (TRASH / "files").stat().st_dev:
-        die(f"{path} is on another disk than your home's trash: it isn't moved.")
+        raise TrashError(f"{path} is on another disk than your home's trash")
     stem, suffix = (path.stem, path.suffix) if not path.is_dir() else (path.name, "")
     when = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     for n in range(1, 1000):
@@ -231,7 +254,7 @@ def trash_one(path):
             info.unlink()
             raise e
         return name
-    die(f"{path}: the trash has too many by that name.")
+    raise TrashError(f"{path}: the trash has too many by that name")
 
 
 def trashed_at(name):
@@ -267,6 +290,7 @@ def restore_one(name, target=None):
 def cmd_trash(a):
     paths = [checked(p, moving=True) for p in a.paths]   # every one checked before any is moved
     what = what_of(paths)   # before the move: a folder in the trash is no folder here
+    on_trash_disk(paths)
     if a.check:
         print(json.dumps({"To the trash": "\n".join(what_goes(p) for p in dict.fromkeys(paths))}, ensure_ascii=False))
         return
@@ -277,6 +301,8 @@ def cmd_trash(a):
         except OSError as e:
             for n in reversed(names):   # all or none: what went already comes back
                 restore_one(n)
+            if isinstance(e, TrashError):
+                die(f"{e}; nothing was moved.")
             die(f"{path} couldn't be moved to the trash ({e.strerror}); nothing was.")
     out = {"trashed": [str(p) for p in paths], "names": names, "what": what}
     trashed_signal(paths)

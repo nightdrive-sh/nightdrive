@@ -52,7 +52,7 @@ class Guard(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_script(self, *args, folders=OPEN, script="files"):
+    def run_script(self, *args, folders=OPEN, script="files", wrap=()):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "NIGHTDRIVE_MCP", "NOTES_DIR"))}
         env["HOME"] = str(self.home)
         if folders is not None:
@@ -60,7 +60,7 @@ class Guard(unittest.TestCase):
             env["NIGHTDRIVE_MCP_OPTIONS"] = json.dumps({"folders": folders} if script == "files" else {})
             env["NIGHTDRIVE_MCP_OPTIONS_FROM"] = json.dumps({} if script == "files" else {"apps-files": {"folders": folders}})
         cmd = [sys.executable, "-I", str(self.bin / script)] if script == "files" else [str(self.bin / script)]
-        p = subprocess.run(cmd + list(args), env=env, capture_output=True, text=True, timeout=30)
+        p = subprocess.run(list(wrap) + cmd + list(args), env=env, capture_output=True, text=True, timeout=30)
         return p.returncode, p.stdout, p.stderr
 
     def p(self, rel):
@@ -103,6 +103,34 @@ class Guard(unittest.TestCase):
     def test_your_own_trash_isnt_guarded(self):
         status, _, err = self.run_script("trash", "--check", self.p("Notes/plan.md"), folders=None)
         self.assertEqual(status, 0, err)
+
+    # --- trash on another disk: all or none (#4749) ---
+
+    def test_trash_on_another_disk_is_refused_by_check_too(self):
+        # The trash on a disk of its own (a tmpfs apart from the home's), so a rename can't reach it
+        with tempfile.TemporaryDirectory(dir="/dev/shm") as other:
+            (self.home / ".local").mkdir()
+            (self.home / ".local/share").symlink_to(other)
+            if os.stat(other).st_dev == os.stat(self.home).st_dev:
+                self.skipTest("/dev/shm is on the same disk as the temporary folder")
+            status, out, err = self.run_script("trash", "--check", self.p("Downloads/a.txt"))
+            self.assertNotEqual(status, 0, out)
+            self.assertIn("on another disk", err)
+
+    @unittest.skipUnless(shutil.which("unshare") and subprocess.run(["unshare", "-rm", "true"],
+                         capture_output=True).returncode == 0, "needs unshare -rm (user and mount namespaces)")
+    def test_trash_with_one_on_another_disk_moves_nothing(self):
+        (self.home / "Documents/sub").mkdir(parents=True)
+        (self.home / "Documents/a.txt").write_text("a")
+        sub = self.p("Documents/sub")
+        # A tmpfs at ~/Documents/sub in a mount namespace of the test's own; b.txt is made inside it
+        wrap = ["unshare", "-rm", "sh", "-c", 'mount -t tmpfs none "$0" && echo b > "$0/b.txt" && exec "$@"', sub]
+        status, out, err = self.run_script("trash", "--json", self.p("Documents/a.txt"), sub + "/b.txt", wrap=wrap)
+        self.assertNotEqual(status, 0, out)
+        self.assertIn("on another disk", err)
+        self.assertTrue((self.home / "Documents/a.txt").exists())
+        self.assertEqual(list((self.home / ".local/share/Trash/files").glob("*")) if
+                         (self.home / ".local/share/Trash/files").exists() else [], [])
 
     def test_notes_dir_elsewhere_is_guarded(self):
         (self.home / "Documents/MyNotes").mkdir(parents=True)
