@@ -22,7 +22,12 @@ MAX_COPIES = 99        # what printers commonly take (copies-supported 1-99)
 SIDES = {"long": "two-sided-long-edge", "short": "two-sided-short-edge", "off": "one-sided"}
 
 # Printed as they are: CUPS's filters (cups-filters) turn these into what the printer takes
-DIRECT_TYPES = ("application/pdf", "application/postscript", "image/", "text/")
+DIRECT_TYPES = ("application/pdf", "application/postscript", "image/png", "image/jpeg", "image/tiff", "image/svg+xml",
+                "image/x-portable-", "text/")
+# Any other picture (GIF, BMP, WebP, HEIC, AVIF…) CUPS has no filter for to paper (cupsfilter --list-filters): ImageMagick,
+# which Nightdrive installs, turns it into a PNG first. HEIC and AVIF only where its build reads them.
+CONVERT_IMAGE_TIMEOUT = 60  # seconds for one picture
+IMAGE_EXT = {".gif", ".bmp", ".webp", ".heic", ".heif", ".avif"}  # by name too: Python may not know the newer ones
 # Through LibreOffice: documents, spreadsheets and presentations, theirs and Microsoft's
 OFFICE_EXT = {".odt", ".ods", ".odp", ".odg", ".fodt", ".fods", ".doc", ".docx", ".rtf", ".xls", ".xlsx",
               ".ppt", ".pptx", ".pages", ".numbers", ".key", ".wpd", ".pub", ".vsd", ".vsdx"}
@@ -42,13 +47,18 @@ def mime_type(path):
 
 
 def kind(path):
-    """"office", "direct", or None for what can't be printed (an archive, a program)."""
-    if os.path.splitext(path)[1].lower() in OFFICE_EXT:
+    """"office", "image" (to PNG first), "direct", or None for what can't be printed (an archive, a program)."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext in OFFICE_EXT:
         return "office"
+    if ext in IMAGE_EXT:
+        return "image"
     t = mime_type(path) or ""
     if t.startswith("application/vnd.oasis.opendocument") or t.startswith("application/vnd.openxmlformats"):
         return "office"
-    return "direct" if t.startswith(DIRECT_TYPES) else None
+    if t.startswith(DIRECT_TYPES):
+        return "direct"
+    return "image" if t.startswith("image/") else None
 
 
 def libreoffice():
@@ -78,6 +88,24 @@ def to_pdf(path, outdir):
         raise CupsError(f"LibreOffice couldn't turn {os.path.basename(path)} into a PDF"
                         + (f": {lines[-1].strip()}" if lines else ""))
     return pdf
+
+
+def to_png(path, outdir):
+    """The picture as a PNG in outdir, by ImageMagick: its first frame (a GIF's), turned as its camera says (a HEIC's)."""
+    if not shutil.which("magick"):
+        raise CupsError(f"Printing {os.path.basename(path)} needs ImageMagick to turn it into a PNG, and it isn't "
+                        "installed (sudo dnf install ImageMagick). PNG, JPEG, TIFF and SVG print without it.")
+    png = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + ".png")
+    try:
+        r = subprocess.run(["magick", path + "[0]", "-auto-orient", png], capture_output=True, text=True,
+                           timeout=CONVERT_IMAGE_TIMEOUT, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise CupsError(f"ImageMagick didn't turn {os.path.basename(path)} into a PNG in {CONVERT_IMAGE_TIMEOUT} s")
+    if r.returncode or not os.path.isfile(png):
+        lines = [ln for ln in (r.stderr or r.stdout).splitlines() if ln.strip()]
+        raise CupsError(f"Couldn't turn {os.path.basename(path)} into a PNG to print"
+                        + (f": {lines[-1].strip()}" if lines else ""))
+    return png
 
 
 def destination(name):
@@ -132,8 +160,12 @@ def print_file(path, printer=None, copies=1, duplex=None, pages=None):
             os.mkdir(os.path.join(tmp, "doc"))
             src = os.path.join(tmp, "doc", title)
             os.symlink(path, src)
-        job = lp(dest, to_pdf(src, tmp) if what == "office" else src, title, options)
-    return {"job": job, "printer": dest, "file": path, "converted": what == "office"}
+        if what == "office":
+            src = to_pdf(src, tmp)
+        elif what == "image":
+            src = to_png(src, tmp)
+        job = lp(dest, src, title, options)
+    return {"job": job, "printer": dest, "file": path, "converted": what != "direct"}
 
 
 def testpage(printer=None):

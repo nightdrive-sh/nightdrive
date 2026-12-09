@@ -137,7 +137,8 @@ def main(argv=None):
     elif cmd == "cancel":
         print(f"Canceled {', '.join(map(str, out['canceled']))}." if out["canceled"] else "No jobs to cancel.")
     elif cmd in ("print", "testpage"):
-        print(f"Job {out['job']} on {out['printer']}" + (" (made a PDF with LibreOffice)" if out.get("converted") else ""))
+        print(f"Job {out['job']} on {out['printer']}" + (f" (made a {'PNG' if send.kind(out['file']) == 'image' else 'PDF with LibreOffice'} first)"
+                                                          if out.get("converted") else ""))
     elif out.get("network"):
         print(f"{out['default']}, remembered for {out['network']}")
     else:

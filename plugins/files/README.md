@@ -40,7 +40,7 @@ found by a search for "files" or "nautilus" after Files.
 | `n` or `a` | A new file; a name ending in `/` makes a folder (⌘⇧N: a folder) |
 | `z` | Compress the marked files, else the picked one, into an archive here: its name and format (zip, tar.gz, tar.xz, tar; ↑ ↓ change it) |
 | `m` | Mail the marked files, else the picked one: a new message in Mail with them attached (or the message being written takes them), at most 100. Folders can't go: compress them first |
-| ⌘P | Print the marked files, else the picked one (also Print in the preview): the printer, from those on this network with its default picked, the copies (↑ ↓ count them), the pages of one file and two-sided where the printer can. PDFs, pictures and texts print as they are, Office documents through LibreOffice when it is installed; folders and what isn't a document are left out. (docs/printing.md) |
+| ⌘P | Print the marked files, else the picked one (also Print in the preview): the printer, from those on this network with its default picked, the copies (↑ ↓ count them), the pages of one file and two-sided where the printer can. PDFs, pictures and texts print as they are (a GIF, BMP or WebP as a PNG), Office documents through LibreOffice when it is installed; folders and what isn't a document are left out. (docs/printing.md) |
 | `e` or ⏎ | Extract the picked archive (zip, tar, tar.gz, tar.bz2, tar.xz) beside it |
 | ⌘Z | Undo the last change (also Undo in the message at the top) |
 | `b` | Bookmark the picked folder (with a file picked, the one you're in), or take it away |

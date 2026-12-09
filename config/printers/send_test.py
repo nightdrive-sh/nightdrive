@@ -83,6 +83,29 @@ class Print(Base):
             send.print_file(self.file("Broken.odt", "x"))
         self.assertEqual(self.fake.calls("lp"), [])
 
+    def test_pictures_cups_has_no_filter_for_go_as_png(self):
+        # GIF, BMP, WebP, HEIC, AVIF: cups-filters takes them to braille only (#4812)
+        self.fake.answer("magick", touch="last")
+        for name in ("Cat.gif", "Scan.bmp", "Photo.webp", "IMG_1.heic", "Pic.avif"):
+            got = send.print_file(self.file(name, "x"))
+            self.assertTrue(got["converted"], name)
+            magick = self.fake.calls("magick")[-1]
+            self.assertEqual(magick[0], os.path.join(self.files, name) + "[0]")  # the first frame
+            lp = self.fake.calls("lp")[-1]
+            self.assertEqual(lp[3], name)
+            self.assertTrue(lp[-1].endswith(os.path.splitext(name)[0] + ".png"))
+
+    def test_pictures_cups_takes_go_as_they_are(self):
+        for name in ("a.png", "b.jpg", "c.tiff", "d.svg", "e.pnm"):
+            self.assertFalse(send.print_file(self.file(name, "x"))["converted"], name)
+        self.assertEqual(self.fake.calls("magick"), [])
+
+    def test_a_picture_imagemagick_cant_read(self):
+        self.fake.answer("magick", err="magick: no decode delegate for this image format `HEIC'\n", rc=1)
+        with self.assertRaisesRegex(CupsError, "Couldn't turn IMG_2.heic into a PNG.*no decode delegate"):
+            send.print_file(self.file("IMG_2.heic", "x"))
+        self.assertEqual(self.fake.calls("lp"), [])
+
     def test_what_isnt_printed(self):
         for name, args, error in [
             ("a.zip", {}, "isn't something to print"),

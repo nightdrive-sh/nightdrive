@@ -3,10 +3,12 @@
 // What Files offers to print (⌘P, the preview's Print): the same kinds `nightdrive printers print` takes
 // (config/printers/send.py: DIRECT_TYPES and OFFICE_EXT), told here by the name alone, so the panel can say at once
 // what it leaves out. A name without an ending is let through: the command looks at its content (a README, a script).
+// GIF, BMP and WebP go too: the command turns them into a PNG first, as CUPS has no filter for them. Not HEIC or AVIF,
+// which Fedora's ImageMagick doesn't read (send.py still tries one given by name).
 //   kind(name) → "direct" (PDF, PostScript, a picture, a text), "office" (through LibreOffice) or "" (not printable)
 
 const DIRECT = ["pdf", "ps", "eps",
-    "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "svg", "avif", "heic",
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "svg", "pnm",
     "txt", "md", "csv", "log", "json", "xml", "yml", "yaml", "toml", "ini", "conf",
     "py", "js", "ts", "qml", "sh", "lua", "c", "h", "cpp", "rs", "go", "php", "rb", "java", "css", "html"]
 const OFFICE = ["odt", "ods", "odp", "odg", "fodt", "fods", "doc", "docx", "rtf", "xls", "xlsx",

@@ -10,10 +10,11 @@ import stat
 import sys
 import tempfile
 
-COMMANDS = ("lpstat", "ipptool", "lp", "cancel", "lpoptions", "soffice")
+COMMANDS = ("lpstat", "ipptool", "lp", "cancel", "lpoptions", "soffice", "magick")
 
 # The fake itself: rules from $FAKECUPS/rules.json, one JSON line per call in $FAKECUPS/calls.jsonl. A rule's
-# "touch" makes a file (LibreOffice's PDF: the path after --outdir, named for the last argument).
+# "touch" makes a file (LibreOffice's PDF: the path after --outdir, named for the last argument; "last": the last
+# argument itself, ImageMagick's PNG).
 FAKE = r'''#!PYTHON
 import json, os, sys
 d = os.environ["FAKECUPS"]
@@ -24,7 +25,9 @@ rules = json.load(open(os.path.join(d, "rules.json"))).get(name, [])
 line = " ".join(argv)
 for r in rules:
     if all(w in line for w in r.get("when", [])):
-        if r.get("touch"):
+        if r.get("touch") == "last":
+            open(argv[-1], "w").write("PNG")
+        elif r.get("touch"):
             out = argv[argv.index("--outdir") + 1]
             open(os.path.join(out, os.path.splitext(os.path.basename(argv[-1]))[0] + ".pdf"), "w").write("%PDF")
         sys.stdout.write(r.get("out", ""))
