@@ -30,8 +30,7 @@ def check(args):
 
 def versions(args):
     found = design.versions(args.id)
-    now = design.text(os.path.join(design.folder(args.id), templates.FILE))
-    latest = max((n for n, path in found if design.text(path) == now), default=None)
+    latest = design.now_version(args.id)            # its name aside: a rename is no other version (#4789)
     cli.out(args, [{"number": n, "file": path, "now": n == latest} for n, path in found],
             ["%d%s  %s" % (n, " (now)" if n == latest else "", path) for n, path in found] or ["none yet"])
 

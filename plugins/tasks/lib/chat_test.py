@@ -31,6 +31,23 @@ class Chat(unittest.TestCase):
         return self.tasks("chat", "--json", "--dir", str(folder or self.home), "--name", name, "--system", system,
                           "say", KEY, *text)
 
+    def test_what_it_may_not_run(self):
+        """An app's rules deny tools on every turn, auto mode or not, and its tools know whose conversation it is (#4789)"""
+        log = self.fakes()
+        rule = "Bash(nightforge print:*)"
+        sid = self.tasks("chat", "--json", "--dir", str(self.home), "--deny", rule, "--deny", "Bash(nightforge stop:*)",
+                         "say", KEY, "Print it")["session"]
+        first = self.calls(log, 1)[0]
+        a = first["argv"]
+        self.assertEqual(a[a.index("--permission-mode") + 1], "auto")
+        denied = a[a.index("--disallowedTools") + 1:a.index("--disable-slash-commands")]
+        self.assertIn(rule, denied)
+        self.assertIn("Bash(nightforge stop:*)", denied)
+        self.assertEqual(first["chat"], KEY)
+        self.ended(sid, 1)
+        self.tasks("chat", "--json", "--dir", str(self.home), "--deny", rule, "say", KEY, "Again")
+        self.assertIn(rule, self.calls(log, 2)[1]["argv"])         # a resumed turn too
+
     def test_none_until_written(self):
         shown = self.tasks("chat", "--json", "show", KEY)
         self.assertEqual((shown["session"], shown["thread"], shown["running"]), ("", [], False))

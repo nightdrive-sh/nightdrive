@@ -5,10 +5,16 @@
     versions/       every template it has been, 1.scad the first. Going back to one adds it as the latest, so nothing is lost
     asked.txt       what the user asked for, its name until there is a template
     check.png       the last check's picture
+    .chat           its conversation's id (design_chat.key): another template later in a folder of the same name
+                    doesn't take up this one's conversation (#4789)
+    .lock           what keep, accept, back and rename hold while they read a version and write the next
 """
+import contextlib
+import fcntl
 import os
 import re
 import tempfile
+import uuid
 
 import library
 import templates
@@ -17,6 +23,8 @@ from templates import FILE, TemplateError
 DRAFT, VERSIONS, PICTURE = "draft.scad", "versions", "check.png"
 NAME_MOST = 40              # letters of what was asked that its name until then takes
 KEPT = 50                   # versions
+CHAT, LOCK = ".chat", ".lock"
+_held = {}                  # the folders this process holds the lock of: how many times, so accept within back doesn't wait for itself
 
 
 def folder(name):
@@ -42,6 +50,41 @@ def write(path, content):
         f.write(content)
     os.chmod(tmp, 0o644)
     os.replace(tmp, path)
+
+
+@contextlib.contextmanager
+def locked(name):
+    """Its versions and template to itself: a `design check` while the window renames wrote the same N.scad twice (#4789)"""
+    path = folder(name)
+    if _held.get(path):
+        _held[path] += 1
+        try:
+            yield path
+        finally:
+            _held[path] -= 1
+        return
+    with open(os.path.join(path, LOCK), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _held[path] = 1
+        try:
+            yield path
+        finally:
+            _held.pop(path, None)
+
+
+def body(content):
+    """What it is, without its name (line 1): a rename doesn't make it another version to go back to (#4789)"""
+    return content.partition("\n")[2] if content and content.startswith("// ") else content
+
+
+def named(content, name):
+    """`content` called `name`, when it has a name line"""
+    return "// %s\n%s" % (name, body(content)) if content and content.startswith("// ") else content
+
+
+def chat_id(path):
+    """Its conversation's id, or "" for one begun before there was one (its conversation then goes by its folder alone)"""
+    return (text(os.path.join(path, CHAT)) or "").strip()
 
 
 def short(asked):
@@ -71,6 +114,7 @@ def new(asked="", source=None):
                 pass
         n += 1
     path = folder(found)
+    write(os.path.join(path, CHAT), uuid.uuid4().hex + "\n")      # a new conversation, though an old one had its folder's name
     write(os.path.join(path, templates.ASKED), name + "\n")
     if begun:
         write(os.path.join(path, DRAFT), templates.source(begun))
@@ -87,52 +131,63 @@ def versions(name):
 
 def keep(name, content):
     """Its latest version, unless it is that already."""
-    path, before = os.path.join(folder(name), VERSIONS), versions(name)
-    if before and text(before[-1][1]) == content:
-        return
-    os.makedirs(path, exist_ok=True)
-    write(os.path.join(path, "%d.scad" % (before[-1][0] + 1 if before else 1)), content)
-    for _, old in before[:max(0, len(before) + 1 - KEPT)]:
-        os.unlink(old)
+    with locked(name) as here:
+        path, before = os.path.join(here, VERSIONS), versions(name)
+        if before and text(before[-1][1]) == content:
+            return
+        os.makedirs(path, exist_ok=True)
+        write(os.path.join(path, "%d.scad" % (before[-1][0] + 1 if before else 1)), content)
+        for _, old in before[:max(0, len(before) + 1 - KEPT)]:
+            os.unlink(old)
 
 
 def accept(name, content=None):
     """The draft, as it was checked (`content`), is the template. One changed by hand meanwhile is kept as a version."""
-    path = folder(name)
-    content = text(os.path.join(path, DRAFT)) if content is None else content
-    was = text(os.path.join(path, FILE))
-    if was is not None:
-        keep(name, was)
-    keep(name, content)
-    if was != content:
-        write(os.path.join(path, FILE), content)
+    with locked(name) as path:
+        content = text(os.path.join(path, DRAFT)) if content is None else content
+        was = text(os.path.join(path, FILE))
+        if was is not None:
+            keep(name, was)
+        keep(name, content)
+        if was != content:
+            write(os.path.join(path, FILE), content)
+
+
+def now_version(name):
+    """The number of the latest version that is the template as it is, its name aside, or None"""
+    now = body(text(os.path.join(folder(name), FILE)))
+    return max((n for n, path in versions(name) if body(text(path)) == now), default=None)
 
 
 def fresh(name):
     """Before Claude goes on: a template changed by hand since is what it goes on from."""
-    path = folder(name)
-    template, draft = os.path.join(path, FILE), os.path.join(path, DRAFT)
-    now = text(template)
-    if now is not None and now != text(draft) and (not os.path.exists(draft) or os.path.getmtime(template) > os.path.getmtime(draft)):
-        write(draft, now)
+    with locked(name) as path:
+        template, draft = os.path.join(path, FILE), os.path.join(path, DRAFT)
+        now = text(template)
+        if now is not None and now != text(draft) and (not os.path.exists(draft) or os.path.getmtime(template) > os.path.getmtime(draft)):
+            write(draft, now)
 
 
 def back(name, number=None):
-    """To a version, the one before this by default. Returns its number."""
-    all_of = versions(name)
-    now = text(os.path.join(folder(name), FILE))
-    if number is None:
-        earlier = [n for n, path in all_of if text(path) != now]
-        if not earlier:
-            raise TemplateError("there is no version before this one")
-        number = earlier[-1]
-    found = dict(all_of).get(number)
-    if not found:
-        raise TemplateError("no version %s (there are %s)" % (number, ", ".join(str(n) for n, _ in all_of) or "none"))
-    content = text(found)
-    write(os.path.join(folder(name), DRAFT), content)
-    accept(name, content)
-    return number
+    """To a version, the one before this by default: one that differs in more than its name. It keeps the name it has
+    now, as a rename is the user's and not a change to the model. Returns its number."""
+    with locked(name) as path:
+        all_of = versions(name)
+        now = text(os.path.join(path, FILE))
+        if number is None:
+            earlier = [n for n, file in all_of if body(text(file)) != body(now)]
+            if not earlier:
+                raise TemplateError("there is no version before this one")
+            number = earlier[-1]
+        found = dict(all_of).get(number)
+        if not found:
+            raise TemplateError("no version %s (there are %s)" % (number, ", ".join(str(n) for n, _ in all_of) or "none"))
+        content = text(found)
+        if now and now.startswith("// "):
+            content = named(content, now.partition("\n")[0][3:])
+        write(os.path.join(path, DRAFT), content)
+        accept(name, content)
+        return number
 
 
 def rename(name, new_name):
@@ -140,15 +195,15 @@ def rename(name, new_name):
     new_name = " ".join(new_name.split())
     if not new_name:
         raise TemplateError("a template needs a name")
-    path = folder(name)
-    was = next(t["name"] for t in templates.own_templates() if t["id"] == name)
-    write(os.path.join(path, templates.ASKED), new_name + "\n")
-    fresh(name)
-    for file in (FILE, DRAFT):              # the draft last: one Claude is in the middle of stays the newer one (fresh)
-        content = text(os.path.join(path, file))
-        if content and content.startswith("// "):
-            write(os.path.join(path, file), "// %s\n%s" % (new_name, content.partition("\n")[2]))
-    return was
+    with locked(name) as path:
+        was = next(t["name"] for t in templates.own_templates() if t["id"] == name)
+        write(os.path.join(path, templates.ASKED), new_name + "\n")
+        fresh(name)
+        for file in (FILE, DRAFT):          # the draft last: one Claude is in the middle of stays the newer one (fresh)
+            content = text(os.path.join(path, file))
+            if content and content.startswith("// "):
+                write(os.path.join(path, file), named(content, new_name))
+        return was
 
 
 def trash(name):

@@ -3,6 +3,7 @@
 what the conversation is started with: `.github/ci/check.py --test plugins/forge/lib/design_test.py`."""
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -107,17 +108,76 @@ class Folder(Library):
         with self.assertRaises(TemplateError):
             design.rename(name, "  ")
 
+    def test_back_after_a_rename(self):
+        """A rename is no version to go back to, and going back keeps the name (#4789)"""
+        name = design.new(source="hook")
+        design.rename(name, "Coat hook")
+        with self.assertRaisesRegex(TemplateError, "no version before"):
+            design.back(name)                       # it was only ever the one model
+        hook = self.now(name)
+        self.put(name, hook.replace("// Coat hook", "// Coat hook\n// wider", 1))
+        design.accept(name)
+        design.rename(name, "Big hook")
+        # 2 is the renamed hook, kept as the template was when the wider one came
+        self.assertEqual(design.now_version(name), 3)               # (now), its name aside
+        self.assertEqual(design.back(name), 2)
+        self.assertEqual(self.now(name), hook.replace("// Coat hook", "// Big hook", 1))
+        self.assertEqual(templates.find(name)["name"], "Big hook")
+
+    def test_one_at_a_time(self):
+        """keep, accept, back and rename hold the folder's lock: a check and a rename don't write the same N.scad (#4789)"""
+        import fcntl
+        name = design.new("clip")
+        self.put(name, "1")
+        with design.locked(name) as path:
+            design.accept(name)                     # within the lock: it doesn't wait for itself
+            with open(os.path.join(path, design.LOCK)) as other:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with open(os.path.join(path, design.LOCK)) as other:
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)       # let go after
+
 
 class Chat(Library):
+    def test_a_new_conversation_in_a_trashed_ones_folder(self):
+        """Asked for again after the first went to the trash: the same folder, but not its conversation (#4789)"""
+        import shutil
+        name = design.new("clip")
+        first = design_chat.key(design.folder(name))
+        shutil.rmtree(design.folder(name))
+        self.assertEqual(design.new("clip"), name)
+        self.assertNotEqual(design_chat.key(design.folder(name)), first)
+        self.assertTrue(first.startswith("forge:" + os.path.realpath(os.path.join(self.root, "Templates")) + "/clip#"), first)
+        os.unlink(os.path.join(design.folder(name), design.CHAT))              # one begun before there were ids
+        self.assertEqual(design_chat.key(design.folder(name)), "forge:" + os.path.realpath(design.folder(name)))
+
+    def test_it_never_prints(self):
+        name = design.new("clip")
+        a = design_chat.argv(name, "say", ["--", "Print it"])
+        denied = [a[i + 1] for i, o in enumerate(a) if o == "--deny"]
+        for rule in ("Bash(nightforge print:*)", "Bash(nightforge stop:*)", "Bash(%s pause:*)" % design_chat.NIGHTFORGE):
+            self.assertIn(rule, denied)
+        self.assertLess(a.index("--deny"), a.index("say"))
+
+    def test_its_command_quoted(self):
+        with mock.patch.dict(os.environ, {"FORGE_LIBRARY": "/tmp/it's a library"}):
+            said = shlex.split(design_chat.command())
+        self.assertEqual(said[0], "FORGE_LIBRARY=/tmp/it's a library")
+
+    def test_a_stop_that_doesnt_answer(self):
+        name = design.new("clip")
+        with mock.patch.object(design_chat.subprocess, "run", side_effect=subprocess.TimeoutExpired("tasks", 30)):
+            design_chat.stop(name)                  # nothing to stop is fine, and so is no answer
+
     def test_its_rules(self):
         name = design.new("clip")
         a = design_chat.argv(name, "say", ["--json", "--field=width=30", "--", "Wider", "please"])
         folder = design.folder(name)
-        self.assertEqual(a[-4:], ["forge:" + os.path.realpath(folder), "--", "Wider", "please"])
+        self.assertEqual(a[-4:], [design_chat.key(folder), "--", "Wider", "please"])
         self.assertEqual((a[a.index("--dir") + 1], a[a.index("--name") + 1]), (folder, "Clip · Forge"))
         self.assertNotIn("--field=width=30", a)
         rules = a[a.index("--system") + 1]
-        for said in (folder + "/draft.scad", "design check clip", "FORGE_LIBRARY='%s'" % self.root, "220 × 220", "{field}", '{"width": "30"}',
+        for said in (folder + "/draft.scad", "design check clip", "FORGE_LIBRARY=%s" % shlex.quote(self.root), "220 × 220", "{field}", '{"width": "30"}',
                      "no draft.scad yet", "// Print: Hook {reach} mm"):
             self.assertIn(said, rules)
         self.assertNotIn("{folder}", rules)
@@ -214,7 +274,18 @@ class Cli(cli_test.Cli):
         d = self.design("new", "Clip", "--json")
         r = subprocess.run([cli_test.COMMAND, "design", "chat", "clip", "show", "--json"], env=self.env, capture_output=True, text=True)
         shown = json.loads(r.stdout)
-        self.assertEqual((shown["session"], shown["key"]), ("", "forge:" + os.path.realpath(d["folder"])))
+        self.assertEqual((shown["session"], shown["key"]), ("", design_chat.key(d["folder"])))
+
+    def test_the_printer_isnt_its(self):
+        """In a Forge conversation's tools the printer's commands are refused, however they are spelled (#4789)"""
+        self.forge("add", self.hook)
+        env = dict(self.env, NIGHTDRIVE_CHAT="forge:/x/clip#1")
+        for args in (("print", "pipe-hook", "--yes"), ("pause",), ("stop",), ("cancel",), ("printer", "http://x")):
+            r = subprocess.run([cli_test.COMMAND, *args], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=100)
+            self.assertNotEqual(r.returncode, 0, args)
+            self.assertIn("the printer is the user's", r.stderr)
+        self.assertEqual(list(self.machine.files), [])
+        self.assertEqual(self.forge("list", "--json")[0]["id"], "pipe-hook")       # the rest as before
 
 
 for _name in [n for n in dir(cli_test.Cli) if n.startswith("test_")]:

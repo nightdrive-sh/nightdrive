@@ -8,6 +8,7 @@ folder. Forge gives it its key, its name and its rules.
 """
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,7 @@ from templates import TemplateError
 HERE = os.path.dirname(os.path.abspath(__file__))
 TASKS_CLI = os.path.join(HERE, "..", "..", "tasks", "lib", "cli.py")
 NIGHTFORGE = os.path.join(os.path.dirname(HERE), "bin", "nightforge")
+STOP_WAIT = 30              # s
 ACTIONS = ("show", "say", "stop", "permit", "new")
 EXAMPLE = "hook"
 
@@ -44,7 +46,7 @@ No code and no file names: they see the model.
 6. Say at once when this isn't the way to it: figures, faces, organic and sculpted shapes don't come out of OpenSCAD well, and \
 a ready model from the web is better (Forge takes STL, 3MF, OBJ and STEP). What holds a person, a load overhead, mains \
 electricity, heat or food isn't safe printed like this: say so, and don't design what someone would be hurt by if it broke.
-7. Never print or touch the printer: no `nightforge print`, `pause` or `stop`. Only the user sees whether the bed is empty. \
+7. Never print or touch the printer: no `nightforge print`, `pause`, `stop` or the rest (they are refused here). Only the user sees whether the bed is empty. \
 Change nothing outside {folder}, and template.scad and versions/ there only through the commands above.
 
 How a template is written. Line 1 `// its name`, 2 `// what it is, in a sentence`, 3 `// Icon: a Lucide icon's name`, 4 \
@@ -69,7 +71,20 @@ One of Forge's own, as an example:
 
 
 def key(folder):
-    return "forge:" + os.path.realpath(folder)
+    """Its folder and the id it was made with: a template asked for again after the first went to the trash has the
+    same folder, and would resume the trashed one's conversation (#4789). One begun before there were ids has none."""
+    own = design.chat_id(folder)
+    return "forge:" + os.path.realpath(folder) + ("#" + own if own else "")
+
+
+def denied():
+    """--deny rules for tasks chat: the printer's commands (cli.DESIGN_CHAT_REFUSES, as rule 7 says) as the session could
+    spell them. Denied on every turn, whatever auto mode would allow; cli.py refuses them too in a Forge conversation's
+    environment (NIGHTDRIVE_CHAT), however they are spelled (#4789)."""
+    from cli import DESIGN_CHAT_REFUSES
+    cli = os.path.join(HERE, "cli.py")
+    runs = {"nightforge", NIGHTFORGE, os.path.realpath(NIGHTFORGE), command(), cli, "python3 " + cli, "python3 -I " + cli}
+    return [o for run in sorted(runs) for word in DESIGN_CHAT_REFUSES for o in ("--deny", "Bash(%s %s:*)" % (run, word))]
 
 
 def command():
@@ -78,7 +93,7 @@ def command():
     found = shutil.which("nightforge")
     run = "nightforge" if found and os.path.realpath(found) == os.path.realpath(NIGHTFORGE) else NIGHTFORGE
     own = os.environ.get("FORGE_LIBRARY")
-    return "FORGE_LIBRARY='%s' %s" % (own, run) if own else run
+    return "FORGE_LIBRARY=%s %s" % (shlex.quote(own), shlex.quote(run)) if own else shlex.quote(run)
 
 
 def system(name, fields=()):
@@ -113,7 +128,7 @@ def argv(name, action, rest):
     if action == "say":
         design.fresh(name)
         called = next(t["name"] for t in templates.own_templates() if t["id"] == name)
-        options = ["--dir", folder, "--name", called + " · Forge", "--system", system(name, fields), *options]
+        options = ["--dir", folder, "--name", called + " · Forge", "--system", system(name, fields), *denied(), *options]
     return [sys.executable, TASKS_CLI, "chat", *options, action, key(folder), "--", *words]
 
 
@@ -124,5 +139,9 @@ def run(name, action, rest):
 
 
 def stop(name):
-    """Its turn, if one runs: the template goes to the trash from under it. Nothing to stop is fine."""
-    subprocess.run(argv(name, "stop", []), capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
+    """Its turn, if one runs: the template goes to the trash from under it. Nothing to stop is fine, and so is one that
+    doesn't answer: the trash shouldn't fail with a traceback and leave the template (#4789)."""
+    try:
+        subprocess.run(argv(name, "stop", []), capture_output=True, stdin=subprocess.DEVNULL, timeout=STOP_WAIT)
+    except subprocess.TimeoutExpired:
+        pass

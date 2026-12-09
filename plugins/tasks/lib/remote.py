@@ -228,7 +228,7 @@ def remote_spec(spec):
     """What the host's turn.py is given: the spec without this computer's paths (its account's folder, MCP servers,
     tasks folder), its folder the host's"""
     out = {k: spec.get(k) for k in ("sid", "number", "name", "mode", "prompt", "model", "effort", "opener",
-                                    "project", "system")}
+                                    "project", "system", "deny")}
     out.update(dir=parse(spec["dir"])[1], mcp=None, claude="",
                env={k: v for k, v in (spec.get("env") or {}).items() if k not in runs.PASS or k in REMOTE_ENV})
     return out

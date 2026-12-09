@@ -111,6 +111,7 @@ def argv(spec, resume, extras=False):
         denied += ASK_WRITES
     else:
         a += ["--permission-mode", permission_mode(spec)]
+    denied += spec.get("deny") or []        # an app's conversation's own (chat.py --deny, #4789)
     if denied:
         a += ["--disallowedTools", *denied]
     if not extras:

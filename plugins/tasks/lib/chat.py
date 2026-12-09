@@ -11,11 +11,14 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
   session: the app puts what the session should know there (Story: the overview and the characters).
 - **Its rules** (--system) are added to the system prompt on every turn, so the conversation begins with what the user
   wrote and the app can change them later.
+- **What it may not run** (--deny, a Claude Code permission rule such as "Bash(nightforge print:*)", once for each) is
+  denied on every turn, auto mode or not (#4789), and its tools' environment has NIGHTDRIVE_CHAT=KEY, so a command
+  can refuse what an app's conversation shouldn't do even when a rule misses its spelling.
 - **Its account** is the one it began on (account.of_session), else the caller's.
 - Not in the sessions bar (runs_bar lists a task's and a PM's runs): its app's window shows it.
 
     cli.py chat [--json] show KEY            its session, state and conversation ({session: ""} before one)
-    cli.py chat [--json] --dir DIR --name NAME [--system TEXT] [--address A] [--replace OLD] say KEY TEXT
+    cli.py chat [--json] --dir DIR --name NAME [--system TEXT] [--deny RULE]... [--address A] [--replace OLD] say KEY TEXT
                                              the user's line: kept while a turn runs, else a turn (a new session the
                                              first time)
     cli.py chat [--json] stop KEY            cli.py chat [--json] [--answer T]... [--say T] permit KEY allow|deny
@@ -38,6 +41,7 @@ import work
 
 CHATS = work.CONFIG / "chats.json"
 EARLIER_MAX = 10
+CHAT_VAR = "NIGHTDRIVE_CHAT"        # its key, in its tools' environment
 
 
 def every():
@@ -105,13 +109,13 @@ def config(sid):
     return (account.env_value(kept) or "") if kept else None
 
 
-def start(key, text, folder, name, system=""):
+def start(key, text, folder, name, system="", deny=()):
     """A turn with text; while one runs, text goes to it (already, delivered: runs.say)"""
     with starting(key):
-        return _start(key, text, folder, name, system)
+        return _start(key, text, folder, name, system, deny)
 
 
-def _start(key, text, folder, name, system):
+def _start(key, text, folder, name, system, deny=()):
     row = entry(key)
     sid = row.get("session", "")
     if one_run.alive(sid):
@@ -126,12 +130,13 @@ def _start(key, text, folder, name, system):
     kept = runs.remember(sid, dir=where, name=name, config=conf or "")
     resumed = bool(work.transcript(sid))
     how = runs.launch(sid, 0, kept.get("name") or name, where, "do", text, kept.get("model", ""),
-                      kept.get("effort", ""), system=system, config=conf, env={pm.COMPACT_VAR: pm.COMPACT_WINDOW})
+                      kept.get("effort", ""), system=system, config=conf, deny=list(deny),
+                      env={pm.COMPACT_VAR: pm.COMPACT_WINDOW, CHAT_VAR: key})
     out = {"key": key, "session": sid, "resumed": resumed, "dir": where}
     return out if how == "turn" else dict(out, already=True, delivered=how)
 
 
-def say(key, text, folder="", name="", system="", address="", replace=""):
+def say(key, text, folder="", name="", system="", address="", replace="", deny=()):
     """The user's line: in a running turn's queue, typed into a terminal that shows the session, else a turn.
     replace: your queued message this one takes the place of (#4052)"""
     sid = session(key)
@@ -150,7 +155,7 @@ def say(key, text, folder="", name="", system="", address="", replace=""):
         import control
         control.type_text(address, text, True)
         return dict(out, session=sid, typed=True, queued=False)
-    out = start(key, text, folder, name, system)
+    out = start(key, text, folder, name, system, deny)
     return dict(out, typed=False, replaced=False, **runs.went(out))
 
 
@@ -209,7 +214,8 @@ def cmd_chat(a):
         return out if a.json else f"{out['tool']} " + ("allowed." if out["allowed"] else "denied.")
     if not text and not a.replace:
         raise ValueError("Nothing to say.")
-    out = say(a.key, text, a.dir or "", a.name or "", a.system or "", a.address or "", a.replace or "")
+    out = say(a.key, text, a.dir or "", a.name or "", a.system or "", a.address or "", a.replace or "",
+              a.deny or [])
     return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"]
                                else "Kept for the next turn." if out["queued"] else "Sent to the running turn." if out.get("sent")
                                else "A turn with it.")
@@ -220,6 +226,7 @@ def add_commands(command):
     c.add_argument("--dir", help="say: the folder a new session works in")
     c.add_argument("--name", help="say: the session's name")
     c.add_argument("--system", help="say: added to the system prompt on every turn")
+    c.add_argument("--deny", action="append", metavar="RULE", help="say: a permission rule it may not run (#4789)")
     c.add_argument("--address")
     c.add_argument("--replace", help="say: your queued message to change into this one (#4052)")
     c.add_argument("--answer", dest="chosen", action="append")

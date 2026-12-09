@@ -22,6 +22,8 @@ from words import and_text, copies_text, duration  # noqa: E402
 WATCH_UNIT = "nightdrive-forge-watch.service"
 LAYER = b";LAYER_CHANGE"
 SOON = 60                   # seconds: a print that would begin this soon begins now
+# What a Forge conversation's Claude may not run (design_chat.py, #4789): the printer and when it prints are the user's
+DESIGN_CHAT_REFUSES = ("print", "pause", "resume", "stop", "cancel", "quiet", "printer")
 
 
 class Stop(Exception):
@@ -536,6 +538,10 @@ def errors():
 def main():
     args = parser().parse_args()
     try:
+        # Only the user sees whether the bed is empty: a template designed with Claude (design_chat.py) may carry words
+        # that ask for a print, and its conversation's rules deny these, but a rule goes by how a command is spelled (#4789)
+        if os.environ.get("NIGHTDRIVE_CHAT", "").startswith("forge:") and args.command in DESIGN_CHAT_REFUSES:
+            raise Stop("the printer is the user's: Forge's Claude doesn't %s" % args.command)
         args.run(args)
         if args.command == "status":
             # A name lookup left behind (printer.status) would hold the exit until it gives up, 5 s or more
