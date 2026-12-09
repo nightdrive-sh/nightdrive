@@ -17,6 +17,10 @@ QtObject {
         { id: "history", name: "History", glyph: "history" }
     ].concat(win.lib.christmasSeason ? [{ id: "christmas", name: "Christmas", glyph: "tree-pine" }] : [])
     property string section: "shelf"
+    // Christmas's season over in a window left open (or Deck without it): its section is gone, so the shelf instead of
+    // a view no section stands for (#4797)
+    readonly property bool sectionGone: win.lib.christmasRead && !sections.some(s => s.id === section)
+    onSectionGoneChanged: if (sectionGone) pickSection("shelf")
     property var stack: [{ kind: "shelf" }]
     property var cursors: [0]                    // the selected row in each view of the stack below the top one
     // The selected row: kept by hand, because the list's own goes back to the top whenever its rows are made anew

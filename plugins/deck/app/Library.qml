@@ -72,12 +72,15 @@ Item {
     // in a window left open; a Deck without the command has no Christmas.
     property var christmas: []
     property bool christmasSeason: false
+    // Deck has answered once: until then a window reloaded on Christmas keeps it, though the section isn't there yet
+    property bool christmasRead: false
     function loadChristmas() {
         win.deck.run(["christmas", "--json"], text => {
             const j = JSON.parse(text)
             christmas = j.tracks
             christmasSeason = j.season
-        }, err => christmasSeason = false)
+            christmasRead = true
+        }, err => { christmasSeason = false; christmasRead = true })
     }
     Component.onCompleted: { loadGenres(); loadChristmas() }
     Timer { interval: 3 * 3600 * 1000; repeat: true; running: true; onTriggered: root.loadChristmas() }

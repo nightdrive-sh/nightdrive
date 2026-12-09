@@ -200,7 +200,7 @@
       },
       "command": ["python3", "lib/playback.py", "like", "{liked}"],
       "before": ["python3", "lib/playback.py", "snapshot"],
-      "undo": ["python3", "lib/playback.py", "like", "{liked}"],
+      "undo": ["python3", "lib/playback.py", "like", "{liked}", "{track_uri}"],
       "class": "change",
       "area": "deck"
     },

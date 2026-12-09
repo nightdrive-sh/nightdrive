@@ -8,8 +8,10 @@ Deck's own commands do the work (`deck ctl …`, `deck status --json`); this add
   with no snapshot, nothing played before, so it pauses.
 - unqueue LENGTH URI…: the tracks a queue-album or queue-song put at the end of a queue LENGTH long come off it, and
   nothing else: not one the user queued since, nor one already played (#1860).
-- control ACTION / undo-control ACTION SNAPSHOT PLAYING: play, pause, next, previous, and back.
-- like true|false: the like as asked (Deck's own `like` toggles it).
+- control ACTION / undo-control ACTION SNAPSHOT PLAYING: play, pause, next, previous, and back (play and pause to
+  whether it played before, so an undo of a pause that changed nothing doesn't start the music).
+- like true|false [TRACK]: the like as asked (Deck's own `like` toggles it), of the track that plays; with TRACK (the
+  undo's, from the snapshot) only if that track still plays, as Deck can only like what plays.
 - play-album, play-song, queue-album, queue-song, pick, radio GENRE: Deck's, started first if no Deck runs, waiting a
   moment for the new track so the answer (and the notification) can name it.
 - now-playing: `deck status --json`; genres: the genre radios there are, without their seeds.
@@ -49,6 +51,9 @@ def deck(*args, check=True):
         res = subprocess.run(["deck", *args], capture_output=True, text=True, timeout=20)
     except FileNotFoundError:
         raise Failed("Deck isn't installed (no deck command).")
+    except subprocess.TimeoutExpired:
+        # A stuck Deck: Claude gets words, not a traceback
+        raise Failed(f"Deck didn't answer (deck {args[0]} took over 20 seconds).")
     # Deck exits 2 with its usage for a command it doesn't know: one older than status --json and ctl save
     if res.returncode == 2 and (res.stderr or res.stdout).lstrip().startswith("usage: deck"):
         raise Failed(TOO_OLD)
@@ -103,7 +108,7 @@ def snapshot():
             old.unlink(missing_ok=True)
     st = status()
     state = {"snapshot": "", "playing": bool(st.get("playing")), "queue_length": len(st.get("queue") or []),
-             "liked": st.get("liked")}
+             "liked": st.get("liked"), "track_uri": st.get("track_uri") or ""}
     if not st.get("track_uri"):
         return state
     # The running Deck writes it, with the position now: its own playback.json is saved only when the track
@@ -178,21 +183,26 @@ def control(action):
 
 def undo_control(action, path, was_playing):
     if action in ("play", "pause"):
-        ctl("pause" if action == "play" else "play")
+        # Back to what it was, not the opposite of the action: a pause while paused changed nothing
+        ctl("play" if was_playing == "true" else "pause")
         return {}
     return restore(path, was_playing)
 
 
-def like(value):
+def like(value, track=""):
     st = status()
     if not st.get("track_uri"):
         raise Failed("Nothing plays in Deck, so there's nothing to like.")
+    # An undo's like is the liked track's, and Deck likes only what plays: another track's like would change the
+    # wrong song in the user's Liked Songs on Spotify (#4797)
+    if track and st["track_uri"] != track:
+        raise Failed("Another track plays now, so the like can't be undone here: Deck only likes what plays.")
     if st.get("liked") is None:
         raise Failed("Likes aren't available in this Deck (it needs to be signed in to Spotify's Web API).")
     want = value == "true"
     if st["liked"] != want:
         ctl("like")
-    return {"liked": want, "title": st.get("title"), "artist": st.get("artist")}
+    return {"liked": want, "title": st.get("title"), "artist": st.get("artist"), "track_uri": st["track_uri"]}
 
 
 def play(kind, *uris):
@@ -232,7 +242,7 @@ def genres():
 
 
 def christmas():
-    """Deck's Christmas songs, a radio of their own (`deck christmas --json`, Deck 0.1.3 on), in their season only: so
+    """Deck's Christmas songs, a radio of their own (`deck christmas --json`, Deck 0.2.0 on), in their season only: so
     "play some Christmas music" finds them. None out of season or from an older Deck."""
     try:
         j = json.loads(deck("christmas", "--json"))
@@ -265,7 +275,7 @@ COMMANDS = {
     "unqueue": (-1, unqueue),   # LENGTH, then the URIs (an undo logged before them has none: it refuses)
     "control": (1, control),
     "undo-control": (3, undo_control),
-    "like": (1, like),
+    "like": (-1, like),         # LIKED, then the track (an undo logged before it has none)
     "play-album": (1, lambda uri: play("play-album", uri)),
     "play-song": (2, lambda track, album: play("play-song", track, album)),
     "queue-album": (1, lambda uri: play("queue-album", uri)),

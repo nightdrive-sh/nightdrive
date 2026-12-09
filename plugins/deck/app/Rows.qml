@@ -52,7 +52,8 @@ QtObject {
         if (v.kind === "artist") return v.artist.name
         if (v.kind === "album") return v.album.name
         if (v.kind === "station") return v.genre.name
-        return win.nav.sections.find(s => s.id === v.kind).name
+        // A section that is gone (Christmas after its season, or before Deck has said) has no entry
+        return (win.nav.sections.find(s => s.id === v.kind) || {}).name || 
     }
     readonly property string subheading: {
         const v = win.nav.view

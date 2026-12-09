@@ -22,29 +22,20 @@ Item {
     readonly property bool configRead: configDone && keysDone
     property string configText: ""
     property bool configDone: false
-    FileView {
+    MissingFile {
         path: root.win.home + "/.config/deck/config.toml"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
         onLoaded: { root.configText = text(); root.configDone = true }
         onLoadFailed: { root.configText = ""; root.configDone = true }
     }
     property string keysText: ""
     property bool keysDone: false
-    FileView {
+    MissingFile {
         path: root.win.home + "/.config/deck/keys.toml"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
         onLoaded: { root.keysText = text(); root.keysDone = true }
         onLoadFailed: { root.keysText = ""; root.keysDone = true }
     }
-    FileView {
+    MissingFile {
         path: root.win.home + "/.config/deck/taste.md"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
         onLoaded: root.hasNotes = text().trim() !== ""
         onLoadFailed: root.hasNotes = false
     }
