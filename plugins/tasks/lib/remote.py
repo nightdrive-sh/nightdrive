@@ -34,12 +34,14 @@ import sys
 import tarfile
 import threading
 import time
+import uuid
 import zlib
 from pathlib import Path
 
 import message_queue
 import remote_calls
 import runs
+import store
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -112,7 +114,8 @@ def files(sid):
     return {k: runs.RUNS / f"{sid}{s}" for k, s in (("remote", ".remote"), ("mirror", ".mirror.json"),
                                                   ("lock", ".mirror.lock"), ("transcript", ".transcript.jsonl"),
                                                   ("revive", ".revive"), ("calls", ".calls.json"),
-                                                  ("carried", ".carried.json"), ("stopped", ".stopped"))}
+                                                  ("carried", ".carried.json"), ("stopped", ".stopped"),
+                                                  ("unclear", ".unclear.json"))}
 
 
 def transcript(sid):
@@ -262,28 +265,37 @@ def launch(sid, spec):
     # The files the prompt and the queue name go first, and the message names them there (#4309)
     if isinstance(there.get("prompt"), str):
         there["prompt"] = remote_files.sent_all(host, sid, [there["prompt"]])[0]
+    there["launch"] = uuid.uuid4().hex      # the host's spec keeps it: the mirror tells whether this launch got there
     asked = ["launch", {"spec": there, "queue": remote_files.sent_all(host, sid, queued_texts(sid)),
                         "tools": remote_calls.tools(host)}]
     # The marker before the call (#4706): a link that breaks once the host has begun the turn leaves a run that Stop
     # and the mirror must find, or Claude works there unseen, its cards never shown and Stop finding nothing
     runs.RUNS.mkdir(parents=True, exist_ok=True)
     marker = files(sid)["remote"]
-    had = marker.exists()
+    try:
+        had = marker.read_text(encoding="utf-8")
+    except OSError:
+        had = None
     marker.write_text(spec["dir"] + "\n", encoding="utf-8")
     files(sid)["stopped"].unlink(missing_ok=True)
     try:
         got = call(host, asked)
     except Unclear as e:
-        # Begun there or not: the mirror asks the host, and shows the turn when it runs
+        # Begun there or not: the mirror asks the host, shows the turn when it runs, and puts the prompt in the queue
+        # when the launch didn't get there or found Claude held (mirror.settle_unclear)
+        store.write(files(sid)["unclear"], json.dumps({"launch": there["launch"], "text": spec["prompt"]},
+                                                      ensure_ascii=False) + "\n")
         ensure_mirror(sid)
         if wait_started(sid):
             return {"started": True}
-        raise Unclear(f"{e} Whether the turn began there isn't known yet: Tasks shows it once {host} answers.")
+        raise Unclear(f"{e} Whether the turn began there isn't known yet: Tasks shows it once {host} answers, or "
+                      "puts your message back in the queue.")
     except ValueError:
-        if had:
-            ensure_mirror(sid)      # an earlier turn may run there ("runs already"): shown, and Stop reaches it
-        else:
+        if had is None:
             marker.unlink(missing_ok=True)
+        else:
+            marker.write_text(had, encoding="utf-8")   # the run it named, perhaps on another host, is still the one
+            ensure_mirror(sid)      # an earlier turn may run there ("runs already"): shown, and Stop reaches it
         raise
     if got.get("held"):
         runs.say(sid, spec["prompt"])

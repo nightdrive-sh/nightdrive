@@ -200,6 +200,39 @@ class Calls(unittest.TestCase):
         runs.files(self.sid)["pid"].unlink()
 
 
+class Unclear(unittest.TestCase):
+    """A launch whose answer was lost: its prompt back in the queue unless the host ran it (the review's findings)"""
+    def setUp(self):
+        self.sid = f"uncl{time.time_ns()}-0000-0000-0000-000000000000"
+        runs.RUNS.mkdir(parents=True, exist_ok=True)
+        remote.files(self.sid)["remote"].write_text("host:/srv\n")
+        self.m = mirror.Mirror(self.sid)
+
+    def settle(self, **st):
+        remote.files(self.sid)["unclear"].write_text(json.dumps({"launch": "L1", "text": "Do it"}))
+        self.m.settle_unclear(st)
+        self.assertFalse(remote.files(self.sid)["unclear"].exists())
+        got = runs.message_queue.texts(runs.files(self.sid)["queue"])
+        runs.files(self.sid)["queue"].unlink(missing_ok=True)
+        return got
+
+    def test_requeued_unless_it_ran_there(self):
+        self.assertEqual(self.settle(launch="L0", running=False, hold=None), ["Do it"])     # never got there
+        self.assertEqual(self.settle(launch="L1", running=True, hold=None), [])            # runs
+        self.assertEqual(self.settle(launch="L1", running=False, hold=None), [])           # ran and ended
+        self.assertEqual(self.settle(launch="L1", running=False, hold=[]), ["Do it"])      # Claude held: not taken
+
+    def test_failed_launch_keeps_the_marker_it_had(self):
+        f = remote.files(self.sid)["remote"]
+        f.write_text("hostA:/p\n")
+        spec = {"sid": self.sid, "dir": "hostB:/q", "prompt": "x", "env": {}}
+        with mock.patch.object(remote, "call", side_effect=ValueError("No such folder on this host: /q")), \
+                mock.patch.object(remote, "ensure_mirror"), mock.patch.object(remote_calls, "tools", return_value=[]):
+            with self.assertRaises(ValueError):
+                remote.launch(self.sid, spec)
+        self.assertEqual(f.read_text(), "hostA:/p\n")
+
+
 class Small(unittest.TestCase):
     def test_pm_stays_on_its_host(self):
         lst = {"name": "Nightdrive", "id": "x"}

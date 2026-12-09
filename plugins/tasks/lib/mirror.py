@@ -178,6 +178,7 @@ class Mirror:
     def apply(self, st):
         """The host's state, as Tasks reads a run here"""
         self.there = st
+        self.settle_unclear(st)
         pid = f"{os.getpid()}\n"
         if st.get("running"):
             if not self.f["pid"].exists() or self.f["pid"].read_text() != pid:
@@ -211,6 +212,22 @@ class Mirror:
         if spec and st.get("mode") and spec.get("mode") != st["mode"]:     # a plan approved there: do from now
             spec["mode"] = st["mode"]
             store.write(self.f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
+
+    def settle_unclear(self, st):
+        """A launch whose answer was lost (remote.launch, #4706): its prompt waits in the queue here again unless the
+        host has its spec (the launch id) and didn't hold Claude, so it ran. Whoever removes the file acts on it"""
+        u = self.read_json(self.r["unclear"])
+        if not isinstance(u, dict):
+            return
+        try:
+            self.r["unclear"].unlink()
+        except OSError:
+            return
+        if st.get("launch") == u.get("launch") and (st.get("running") or st.get("hold") is None):
+            return
+        text = u.get("text")
+        if isinstance(text, str) and text and text not in self.queue_texts():
+            message_queue.requeue(self.f["queue"], [text])
 
     def take(self, msg):
         op = msg.get("op")

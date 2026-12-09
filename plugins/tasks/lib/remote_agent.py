@@ -350,6 +350,7 @@ def state(sid):
     live = bool(pid) and path(sid, ".live").exists()
     return {"running": bool(pid), "started": started, "hold": (hold or {}).get("tasks") if hold else None,
             "ask": read_json(path(sid, ".ask.json")) if pid else None, "mode": spec.get("mode", ""), "calls": calls,
+            "launch": spec.get("launch") or "",
             "live": live, "sent": sent.texts(path(sid, ".sent")) if pid else []}
 
 
