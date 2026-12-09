@@ -190,7 +190,7 @@ def run(args):
         if sys.stdin.isatty():
             raise StoryError(f"write {args.id}: the file's new text goes on stdin (story -p NAME write ID < file).")
         text = stdin_text()
-        if not text and args.md5 is None and not args.empty:
+        if not text.strip() and args.md5 is None and not args.empty:
             raise StoryError(f"write {args.id}: no text came, so the file was left as it was (--empty to empty it).")
         write(root, args.id, text, args.expect, args.md5)
         return brief(name, root, args.id, text), f"Saved {args.id}"
@@ -199,6 +199,13 @@ def run(args):
         return found, "\n".join(f"{d['id']}  {d['file']}:{d['line']}  {d['title']}".rstrip() for d in found) or "No drafts."
     if args.command == "draft":
         return draft(name, root, args)
+    # The tree read, changed and written back under the story's lock: a move, a trash or a picture added by another
+    # command at the same moment isn't written over with what this one read before it (#4795)
+    with projects.locked(root):
+        return tree_command(name, root, args)
+
+
+def tree_command(name, root, args):
     tree = Tree(root)
     if args.command == "tree":
         rows = tree.rows()

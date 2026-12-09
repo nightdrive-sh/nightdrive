@@ -8,6 +8,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -25,15 +26,34 @@ characters when it helps you write.
 """
 
 
+# The folders this thread holds locked, and how deep: a command's lock and Tree.save's inside it. Per thread, as
+# another thread's flock (an fd of its own) must wait as another process's does.
+_local = threading.local()
+
+
 @contextmanager
 def locked(path):
     """One writer at a time over a file kept as JSON (#4795): the story's .story.json (tree.py, drafts.py) or the
-    window's state, read again and written back inside, so two commands at once don't lose what the other wrote.
-    The lock is on the folder itself (flock), so a story gets no lock file of its own."""
-    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    window's state, read and written back inside, so two commands at once don't lose what the other wrote. The lock is
+    on the folder itself (flock), so a story gets no lock file of its own; taken again inside, it is already held (a
+    second flock of this process's would wait for itself)."""
+    key = os.path.realpath(path)
+    _held = _local.__dict__.setdefault("held", {})
+    if key in _held:
+        _held[key][1] += 1
+        try:
+            yield
+        finally:
+            _held[key][1] -= 1
+        return
+    fd = os.open(key, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
+        _held[key] = [fd, 1]
+        try:
+            yield
+        finally:
+            del _held[key]
     finally:
         os.close(fd)
 

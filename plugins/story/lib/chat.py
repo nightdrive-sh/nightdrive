@@ -11,7 +11,9 @@ user's to add to. Hidden (a dot folder), so the tree doesn't list it among the s
                                                           stop, permit, new; say adds --dir, --name and --system
 """
 
+import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -97,12 +99,29 @@ def guide(name, root):
     """The story's .claude/CLAUDE.md, made when it has none (nor a CLAUDE.md of its own)"""
     root = Path(root)
     path = root / CLAUDE_MD
-    if path.exists() or (root / "CLAUDE.md").exists():
+    if path.exists():
+        rewrite_quoted(path, name)
+        return path
+    if (root / "CLAUDE.md").exists():
         return path
     path.parent.mkdir(exist_ok=True)
     path.write_text(GUIDE.format(name=name, overview=OVERVIEW, characters=CHARACTERS, quoted=quoted(name)),
                     encoding="utf-8")
     return path
+
+
+def rewrite_quoted(path, name):
+    """A story's CLAUDE.md made before #4795 named it in double quotes, where "$5" or a backtick is the shell's: those
+    commands get the safe quoting, the rest of the file (maybe the user's) as it was"""
+    if re.fullmatch(r"[\w.-]+", name):
+        return
+    old = "story -p " + json.dumps(name, ensure_ascii=False)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return
+    if old in text:
+        path.write_text(text.replace(old, "story -p " + quoted(name)), encoding="utf-8")
 
 
 def pictures(root):
@@ -129,7 +148,7 @@ def system(name, root=None):
     run = [] if found and Path(found).resolve() == STORY else [f"by its path, {STORY}"]
     # Stories kept elsewhere (STORIES_DIR, a test's): its sessions don't inherit the window's environment
     if os.environ.get("STORIES_DIR"):
-        run.append(f"with STORIES_DIR={projects.ROOT} before it")
+        run.append(f"with STORIES_DIR={shlex.quote(str(projects.ROOT))} before it")
     if run:
         text += "\n8. Run `story` " + " and ".join(run) + "."
     return text + (pictures(root) if root else "")

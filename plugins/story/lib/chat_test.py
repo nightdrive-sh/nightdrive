@@ -55,6 +55,15 @@ class ChatTest(unittest.TestCase):
             self.assertEqual(out.stdout, name)
         self.assertFalse((self.root / "x").exists())
 
+    def test_an_older_guide_gets_the_safe_quoting(self):
+        # A CLAUDE.md made before #4795 had story -p "Cost $5": rewritten there, the user's own lines kept
+        root = Path(TMP.name) / "older"
+        (root / ".claude").mkdir(parents=True)
+        md = root / ".claude/CLAUDE.md"
+        md.write_text('Run `story -p "Cost $5" tree`.\nMy own line.\n')
+        chat.guide("Cost $5", root)
+        self.assertEqual(md.read_text(), "Run `story -p 'Cost $5' tree`.\nMy own line.\n")
+
     def test_guide_is_the_users_once_made(self):
         path = self.root / ".claude/CLAUDE.md"
         path.write_text("Mine\n")

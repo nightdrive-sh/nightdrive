@@ -171,9 +171,10 @@ class StoryTest(unittest.TestCase):
     def test_an_empty_write_leaves_the_file(self):
         # Nothing on stdin (an empty pipe, a terminal) emptied the file; now only --md5 (the window's) or --empty (#4795)
         old = (self.root / "Overview.md").read_text()
-        code, _, err = self.p("write", "Overview.md", stdin="")
-        self.assertEqual(code, 1)
-        self.assertIn("--empty", err)
+        for given in ("", "\n"):        # an unset variable echoed is a line break alone
+            code, _, err = self.p("write", "Overview.md", stdin=given)
+            self.assertEqual(code, 1)
+            self.assertIn("--empty", err)
         self.assertEqual((self.root / "Overview.md").read_text(), old)
         code, _, _ = run("-p", self.name, "write", "Overview.md", "--empty", tty=True)
         self.assertEqual(code, 1)
@@ -199,6 +200,27 @@ class StoryTest(unittest.TestCase):
         data = json.loads((self.root / ".story.json").read_text())
         self.assertEqual((data["drafts"], data["images"]), (given, {"Overview.md": ["x.png"]}))
         self.assertEqual([p.name for p in self.root.iterdir() if p.name.endswith(".tmp")], [])
+
+    def test_a_tree_command_waits_for_another_one(self):
+        # Each read .story.json alone, so a move made meanwhile was written over by what the other had read (#4795)
+        import subprocess
+        self.p("create", "C1"); self.p("create", "C2")
+        env = dict(os.environ)
+        with projects.locked(self.root):
+            other = subprocess.Popen([sys.executable, "-I", str(Path(story.__file__)), "-p", self.name, "move", "C2.md",
+                                      "--up"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                other.wait(timeout=1)
+            # What this one writes meanwhile, the other reads once it has the lock
+            tree = Tree(self.root)
+            tree.kept["images"] = {"C1.md": ["x.png"]}
+            tree.save()
+        self.assertEqual(other.wait(timeout=30), 0, other.stderr.read())
+        other.stderr.close()
+        data = json.loads((self.root / ".story.json").read_text())
+        self.assertEqual(data["images"], {"C1.md": ["x.png"]})
+        ids = [r["id"] for r in Tree(self.root).rows()]
+        self.assertLess(ids.index("C2.md"), ids.index("C1.md"))
 
     def test_state_writers_at_once_keep_each_others(self):
         # pick as j and k go by and prefs at once: each kept the other's or failed on one .tmp name (#4795)
