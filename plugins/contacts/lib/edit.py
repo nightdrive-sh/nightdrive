@@ -291,6 +291,10 @@ def save(data):
         card.single("FN", escape(name))
     if old is None and company and not (given or family):
         card.single("X-ABSHOWAS", "COMPANY")      # the iPhone lists it under the company
+    elif old is not None and (given or family) and not any(now[:2]) and card.text("X-ABSHOWAS").upper() == "COMPANY":
+        # A company's card that has a person's name now: listed under the name, as the window shows it (a person's
+        # card marked a company on the phone keeps its mark)
+        card.single("X-ABSHOWAS", "")
 
     for key in ("title", "nickname", "note"):
         typed = data.get(key, "").strip()

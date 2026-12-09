@@ -73,6 +73,8 @@ def person(text):
 
 def card(topic, cid, text, by):
     """One card's signal: {id, name, account, by}; id is the card's path under the folder, the key"""
+    if by == "user":
+        written(cid)
     name = person(text) if text is not None else ""
     if name is None:
         return False
@@ -126,6 +128,27 @@ def before(names, root=DATA_DIR):
     known = {cid: quick_name(root / cid) for book in cards.values() for cid in book}
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps({"cards": cards, "names": known}))
+
+
+def written(cid, root=DATA_DIR):
+    """A card the window saved or removed during a sync (before() has kept its snapshot): its state now goes into the
+    snapshot, so after() doesn't send it once more, by sync, after edit.py's by user. Changed again by the server
+    meanwhile, its size or time differs from this and it is sent as the sync's"""
+    try:
+        was = json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return                  # no sync running
+    book = was.get("cards", {}).get(cid.split("/")[0])
+    if book is None:
+        return                  # an account seen for the first time: after() sends nothing of it anyway
+    try:
+        st = (root / cid).stat()
+        book[cid] = [st.st_size, st.st_mtime_ns]
+    except OSError:
+        book.pop(cid, None)     # removed
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(was))
+    tmp.replace(STATE)
 
 
 def after(names, root=DATA_DIR):

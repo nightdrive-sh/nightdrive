@@ -125,6 +125,16 @@ class Saving(unittest.TestCase):
         self.assertEqual(sorted(self.lines(text, "TEL")), ["+358 40 111 1111", "+358 9 777 7777"])
         self.assertEqual(self.lines(text, "NOTE"), ["new here"])
 
+    def test_a_company_given_a_name_is_shown_by_it(self):
+        draft = self.open(card("N:;;;;", "FN:Acme", "ORG:Acme", "X-ABShowAs:COMPANY"))
+        draft["given"] = "Maija"
+        self.assertEqual(self.lines(self.save(draft), "X-ABSHOWAS"), [])
+
+    def test_a_persons_card_marked_a_company_keeps_its_mark(self):
+        draft = self.open(card("N:Virtanen;Maija;;;", "FN:Maija Virtanen", "ORG:Acme", "X-ABShowAs:COMPANY"))
+        draft["title"] = "CEO"
+        self.assertEqual(self.lines(self.save(draft), "X-ABSHOWAS"), ["COMPANY"])
+
     def test_relabel_keeps_a_value_with_commas_whole(self):
         number, maps = "+358 9 123 4567,,89", "https://www.google.com/maps/@60.17,24.94,15z"
         draft = self.open(card("FN:Maija", "TEL;TYPE=HOME:" + number, "URL:" + maps))

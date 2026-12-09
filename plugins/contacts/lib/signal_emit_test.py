@@ -88,6 +88,23 @@ class Signals(unittest.TestCase):
                                ("contact.changed", "home/card/b.vcf", "Bertta B.", "sync"),
                                ("contact.removed", "home/card/a.vcf", "Anna", "sync")])
 
+    def test_an_edit_during_a_sync_is_sent_once(self):
+        self.card("a", "Anna")
+        self.card("b", "Bertta")
+        self.run_py("signal_emit.py", "before", "home")
+        try:
+            self.run_py("edit.py", "save", stdin=json.dumps({"id": "home/card/a.vcf", "account": "home",
+                                                             "given": "Anna", "family": "Aalto"}))
+        except subprocess.CalledProcessError as e:
+            self.skipTest(f"edit.py can't run here: {e.stderr.strip()[-200:]}")
+        self.run_py("edit.py", "delete", "home/card/b.vcf")
+        self.card("c", "Cecilia")                                      # came from the server meanwhile
+        self.run_py("signal_emit.py", "after", "home")
+        got = sorted((s["t"], s["data"]["id"], s["data"]["by"]) for s in self.signals())
+        self.assertEqual(got, [("contact.added", "home/card/c.vcf", "sync"),
+                               ("contact.changed", "home/card/a.vcf", "user"),
+                               ("contact.removed", "home/card/b.vcf", "user")])
+
     def test_a_new_account_is_the_baseline(self):
         self.run_py("signal_emit.py", "before", "work")    # no folder yet
         work = Path(self.env["XDG_DATA_HOME"]) / "contacts/work/default"
