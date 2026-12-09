@@ -34,7 +34,7 @@ jobs:
       # log names each skip's reason.
       - name: Install the tools
         run: >-
-          dnf -y -q install git-core python3 ShellCheck gitleaks nodejs ImageMagick jq
+          dnf -y -q install git-core python3 ShellCheck gitleaks nodejs ImageMagick jq gnupg2
           tzdata jq lua glib2 shared-mime-info xdg-user-dirs notmuch khal ffmpeg-free fd-find ripgrep restic
           python3-icalendar python3-dateutil python3-vobject python3-cryptography python3-numpy
           python3-gobject gdk-pixbuf2 libxkbcommon poppler-utils xdg-utils perl-File-MimeInfo dbus-daemon desktop-file-utils
