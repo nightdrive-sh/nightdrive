@@ -14,7 +14,9 @@ turns key codes into characters with the same layout Hyprland uses (xkbcommon), 
 memory only. When they end with a trigger, it types Backspaces over it and the text in its place (wtype). The access
 to the keyboards is a udev rule (uaccess): only the user at the screen gets it, and it works without logging out.
 """
+import contextlib
 import ctypes
+import fcntl
 import json
 import os
 import selectors
@@ -34,22 +36,53 @@ BUFFER = 32          # characters kept: enough for the longest trigger
 RESCAN = 3.0         # seconds between looks for a newly plugged keyboard
 
 
-def load():
+class Broken(Exception):
+    """snippets.json is there but isn't a list of snippets: it is never written over (#4749)."""
+
+
+def read_file():
+    """The snippets as the file has them; [] when there is no file. Raises Broken when it can't be read as a list."""
     try:
         with open(FILE) as f:
-            return [s for s in json.load(f) if s.get("trigger") and "text" in s]
-    except (OSError, ValueError):
+            data = json.load(f)
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as e:
+        raise Broken(str(e))
+    if not isinstance(data, list):
+        raise Broken("it isn't a list")
+    return [s for s in data if isinstance(s, dict) and isinstance(s.get("trigger"), str) and s["trigger"]
+            and isinstance(s.get("text"), str)]
+
+
+def load():
+    """The snippets to show and expand: none from a broken file (the daemon goes on; set and remove refuse)."""
+    try:
+        return read_file()
+    except Broken:
         return []
 
 
-def save(snips):
+@contextlib.contextmanager
+def editing():
+    """The snippets as a list to change in place, under a lock (the launcher and a command may land together), and
+    written back atomically, mode 600 (may hold work details: a VAT number). A file that doesn't parse is left as it
+    is and nothing is written: the next set would otherwise keep only the new one."""
     os.makedirs(os.path.dirname(FILE), exist_ok=True)
-    tmp = FILE + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(sorted(snips, key=lambda s: s["trigger"]), f, ensure_ascii=False, indent=2)
-        f.write("\n")
-    os.chmod(tmp, 0o600)     # may hold work details (VAT number etc.)
-    os.replace(tmp, FILE)
+    with open(FILE + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            snips = read_file()
+        except Broken as e:
+            sys.exit(f"snippets: {FILE} can't be read ({e}): fix it or move it aside; nothing was changed.")
+        yield snips
+        tmp = FILE + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(sorted(snips, key=lambda s: s["trigger"]), f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        os.chmod(tmp, 0o600)     # a .tmp left from before keeps its mode through O_TRUNC
+        os.replace(tmp, FILE)
 
 
 def readable_keyboards():
@@ -327,9 +360,11 @@ def main():
         trig = a[1].strip()
         # From stdin only the one line break that ends it goes: a text's own last line breaks are kept (#4755)
         text = sys.stdin.read().removesuffix("\n") if a[2] == "-" else a[2]
-        save([s for s in load() if s["trigger"] != trig] + [{"trigger": trig, "text": text}])
+        with editing() as snips:
+            snips[:] = [s for s in snips if s["trigger"] != trig] + [{"trigger": trig, "text": text}]
     elif cmd == "remove" and len(a) == 2:
-        save([s for s in load() if s["trigger"] != a[1]])
+        with editing() as snips:
+            snips[:] = [s for s in snips if s["trigger"] != a[1]]
     elif cmd == "status":
         print(status())
     elif cmd == "enable":
