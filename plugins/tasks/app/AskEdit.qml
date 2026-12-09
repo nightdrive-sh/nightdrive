@@ -35,14 +35,28 @@ AppPanel {
     }
     function close() { visible = false; closed() }
 
-    // The whole list saved; what comes back (keys given to new ones) is the truth. undo: the list before, for the message
+    // The whole list saved; what comes back (keys given to new ones) is the truth. undo: the list before, for the message.
+    // The list shows at once, so a second move or edit before the answer builds on the first rather than on the list
+    // before it (#4768); only the last save's answer is taken, as one before it would undo what came after. A failed
+    // one goes back to the list last saved
+    property int saving: 0
+    property var saved: []
     function save(list, said, undo) {
+        if (!saving) saved = questions
+        saving++
+        questions = list
+        current = Math.max(0, Math.min(current, questions.length - 1))
         cli.run(["ask", "--json", "--set-questions", "-"], (d, err) => {
-            if (!d) { toast.show(err, { danger: true }); return }
-            questions = d.questions
-            askMenu.questions = d.questions
+            saving--
+            if (!d) toast.show(err, { danger: true })
+            else {
+                saved = d.questions
+                if (said) toast.show(said, undo ? { action: "Undo", run: () => root.save(undo, "") } : {})
+            }
+            if (saving) return
+            questions = saved
+            askMenu.questions = saved
             current = Math.max(0, Math.min(current, questions.length - 1))
-            if (said) toast.show(said, undo ? { action: "Undo", run: () => root.save(undo, "") } : {})
         }, JSON.stringify(list.map(q => ({ key: q.key, title: q.title, prompt: q.prompt, glyph: q.glyph, mode: q.mode || "ask" }))))
     }
     function edit(i) {

@@ -15,7 +15,7 @@ import "app/Status.js" as Status
 // ⌃⇧⏎ adds it and opens it in the Tasks window (`tasks task N`, #4100), Esc closes it. Under the field the project it
 // goes in and its due, as chips (Tab, then ← →); the project last
 // added to is kept for the next time (STATE_FILE), the due starts at Today each time, as in the window. Everything is
-// `tasks …` as it is: nothing is worked out here. A failed add opens the card again with the text and the error.
+// `tasks …` as it is: nothing is worked out here. A failed add opens the card again with the text and cli.py's error.
 //   qs ipc call newTask open | toggle | close
 FloatingWindow {
     id: win
@@ -58,15 +58,34 @@ FloatingWindow {
         function close(): void { win.hide() }
     }
 
-    // then: "" to only add it, else the `tasks` subcommand that takes it next by its number: do, or task (open it)
+    // then: "" to only add it, else the `tasks` subcommand that takes it next by its number: do, or task (open it).
+    // Each add keeps its own title and then in its call (#4768): a second quick add no longer takes the first one's.
+    // Before the projects are read (a quick ⏎ on the first open) it waits for them, so it goes in the project kept
+    // rather than the default list, which would then be kept too
+    property var waiting: []
+    property bool loaded: false
     function add(title, then) {
         if (!title) return
-        adder.title = title
-        adder.then = then
+        if (!loaded) { waiting = waiting.concat([{ title: title, then: then, due: due }]); return }
+        send(title, then, listId, due)
+    }
+    function send(title, then, list, when) {
         // "--" before the title: one that starts with "-" is no option
-        adder.command = [app, "add", "--json"].concat(listId ? ["--list", listId] : [])
-            .concat(due !== "none" ? ["--due", due] : []).concat(["--", title])
-        adder.running = true
+        adder.run(["add", "--json"].concat(list ? ["--list", list] : []).concat(when !== "none" ? ["--due", when] : [])
+                  .concat(["--", title]), (x, err) => {
+            // err: cli.py's own words, its last line on stderr (AppCli)
+            if (!x || !x.number) { win.show(title, err || "Couldn't add the task."); return }
+            keep.command = ["bash", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/quick-add-list"', "sh",
+                            win.stateDir, x.list_id || list]
+            keep.running = true
+            if (then) Quickshell.execDetached([win.app, then, String(x.number)])
+        })
+    }
+    function flush() {
+        loaded = true
+        const w = waiting
+        waiting = []
+        for (const a of w) send(a.title, a.then, listId, a.due)
     }
 
     visible: open
@@ -110,6 +129,8 @@ FloatingWindow {
             label: "Project"
             // Each project's icon in its colour, as the sidebar has it (Status.projectRows): a folder when it has none
             options: win.projects.map(p => ({ id: p.id, name: p.name, color: p.color, icon: p.icon || "folder" }))
+            // Hundreds of projects keep the window on the screen (#4768): five rows, the rest scrolled to, the pick in sight
+            maxHeight: 5 * 30 + 4 * 6
             picked: ""
             onAccepted: prompt.answer(true, false)
             onEscaped: prompt.answer(false)
@@ -133,26 +154,17 @@ FloatingWindow {
         onResult: text => {
             const cut = text.indexOf("\n")
             const last = text.slice(0, cut).trim()
-            let all = []
-            try { all = JSON.parse(text.slice(cut + 1)) } catch (e) { return }
-            win.projects = Status.ordered(all.filter(l => !l.archived))
-            if (!win.projects.find(p => p.id === win.listId))
-                win.listId = (win.projects.find(p => p.id === last) || win.projects[0] || { id: "" }).id
+            let all = null
+            try { all = JSON.parse(text.slice(cut + 1)) } catch (e) { }
+            if (all) {
+                win.projects = Status.ordered(all.filter(l => !l.archived))
+                if (!win.projects.find(p => p.id === win.listId))
+                    win.listId = (win.projects.find(p => p.id === last) || win.projects[0] || { id: "" }).id
+            }
+            // Unreadable, an add waiting goes all the same: in the list a task goes in when none is named
+            win.flush()
         }
     }
     Sh { id: keep }
-    Sh {
-        id: adder
-        property string title: ""
-        property string then: ""
-        onResult: text => {
-            let x = null
-            try { x = JSON.parse(text) } catch (e) { }
-            if (!x || !x.number) { win.show(adder.title, text.trim() || "Couldn't add the task."); return }
-            keep.command = ["bash", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/quick-add-list"', "sh",
-                            win.stateDir, x.list_id || win.listId]
-            keep.running = true
-            if (adder.then) Quickshell.execDetached([win.app, adder.then, String(x.number)])
-        }
-    }
+    AppCli { id: adder; command: [win.app]; failure: "Couldn't add the task." }
 }

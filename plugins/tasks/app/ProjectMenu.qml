@@ -197,7 +197,8 @@ Item {
         })
     }
     function setWord(l, text) {
-        cli.run(["folder", "--json", "--land-word", text, l.id], (d, err) => {
+        // "=": a word that starts with "-" is no option to argparse (#4768)
+        cli.run(["folder", "--json", "--land-word=" + text, l.id], (d, err) => {
             if (!d) { toast.show(err, { danger: true }); return }
             toast.show(l.name + "'s Land button says “" + (d.land_word || root.defaultWord(d.base)) + "”")
         })

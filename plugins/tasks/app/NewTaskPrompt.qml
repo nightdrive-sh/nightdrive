@@ -30,6 +30,13 @@ Item {
     anchors.fill: parent
 
     function open(title, due, then, alt, draft, opener) {
+        // Already open with something typed or pasted (`tasks new --inbox ID`, `tasks new LIST` meanwhile, #4768): it
+        // stays as it is, rather than its title and project being replaced and its pictures going to the other task
+        if (shown && (prompt.input.text.trim() !== "" || pastes.files.length)) {
+            if (toast) toast.show("New task is open: add it or close it (Esc) first")
+            prompt.input.forceActiveFocus()
+            return
+        }
         root.due = due
         root.then = then
         root.alt = alt
