@@ -278,6 +278,19 @@ class Attachments(Base):
         self.assertEqual(str(got["Subject"]), "Inner")
         self.assertEqual(got.get_content().strip(), "Inside")
 
+    def test_every_text_part(self):
+        # Apple Mail's text, picture, text: the forward and the reply's quote both went only to the picture (#4923)
+        msg = EmailMessage()
+        msg["From"], msg["To"], msg["Subject"] = "x@example.com", "me@example.org", "Photo"
+        msg["Message-ID"] = "<photo@example.com>"
+        msg["Date"] = "Wed, 09 Dec 2026 10:00:00 +0200"
+        msg.set_content("Before the picture")
+        msg.add_attachment(b"\x89PNG", maintype="image", subtype="png", filename="photo.png", disposition="inline")
+        msg.add_attachment("After the picture", subtype="plain", disposition="inline")
+        msgid = self.insert(msg)
+        self.assertIn("Before the picture\n\nAfter the picture", compose.forward(msgid)["body"])
+        self.assertIn("> Before the picture\n>\n> After the picture", compose.reply(msgid, False)["body"])
+
     def test_names_a_folder_cant_take(self):
         outer = EmailMessage()
         outer["From"], outer["To"], outer["Subject"] = "x@example.com", "me@example.org", "Names"

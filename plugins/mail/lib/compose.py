@@ -38,7 +38,6 @@ import configparser
 import email
 import email.policy
 import hashlib
-import html
 import json
 import mimetypes
 import os
@@ -55,6 +54,7 @@ import blanks
 import ids
 import newfile
 import recipients
+import textparts
 
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "nightmail", "account.conf")
 PARTS = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "nightmail", "parts")
@@ -110,37 +110,9 @@ def signature(acc):
     return "-- \n" + sig if sig else ""
 
 
-def html_text(h):
-    """Enough of an HTML-only message as text to quote it or give it to Claude (as Notmuch.qml's htmlToText)."""
-    h = re.sub(r"(?is)<(style|script|head)\b.*?</\1>", "", h)
-    h = re.sub(r"(?i)<br\s*/?>", "\n", h)
-    h = re.sub(r"(?i)</(p|div|tr|h\d|li)>", "\n\n", h)
-    h = html.unescape(re.sub(r"<[^>]+>", "", h)).replace("\xa0", " ")
-    h = "\n".join(line.strip() for line in h.split("\n"))
-    return re.sub(r"\n{3,}", "\n\n", h).strip()
-
-
-def plain_entities(t):
-    """A plain part with HTML's entities in it ("Hei&nbsp;Jari") read as text (as Notmuch.qml's plainText): only when
-    it has one that only HTML writes, since a plain &amp; or &lt; may quote HTML on purpose."""
-    if not re.search(r"(?i)&(nbsp|[a-z]+(uml|acute|grave|ring|circ|tilde|cedil|slash)|#x?[0-9a-f]+);", t):
-        return t
-    return html.unescape(t).replace("\xa0", " ")
-
-
-def plain_text(parts, kind="text/plain"):
-    """The message's first text part; an HTML-only message's HTML as text."""
-    for part in parts:
-        if part.get("content-disposition") == "attachment":
-            continue
-        content = part.get("content")
-        if isinstance(content, list):
-            text = plain_text(content, kind)
-            if text:
-                return text
-        elif part.get("content-type", "").lower() == kind and content:
-            return plain_entities(content) if kind == "text/plain" else html_text(content)
-    return plain_text(parts, "text/html") if kind == "text/plain" else ""
+def plain_text(parts):
+    """The message's text from notmuch's JSON body: every text part, as the read view shows it (textparts.py)."""
+    return textparts.text(parts)
 
 
 def reply(msgid, to_all):
@@ -152,9 +124,10 @@ def reply(msgid, to_all):
     h, orig = data["reply-headers"], data["original"]
     when = parsedate_to_datetime(orig["headers"]["Date"]).strftime("%a %d %b %Y, %H:%M") if orig["headers"].get("Date") else ""
     name, addr = parseaddr(orig["headers"].get("From", ""))
-    # notmuch reply leaves an HTML part's text out: an HTML-only message is read from its file. Its blank lines are
-    # tidied as the read view shows them (blanks.py): no long runs of ">" lines from a newsletter's padding.
-    quoted = "\n".join(">" + line if line.startswith(">") else "> " + line if line else ">" for line in blanks.tidy(plain_text(orig.get("body", [])) or body_text(parsed(msgid))).split("\n"))
+    # The text is read from the file, as notmuch reply leaves an HTML part's text out, and a message's text may be
+    # several parts, plain and HTML in turn (#4923). Its blank lines are tidied as the read view shows them
+    # (blanks.py): no long runs of ">" lines from a newsletter's padding.
+    quoted = "\n".join(">" + line if line.startswith(">") else "> " + line if line else ">" for line in blanks.tidy(body_text(parsed(msgid))).split("\n"))
     return {
         "to": h.get("To", ""),
         "cc": h.get("Cc", ""),
@@ -225,11 +198,8 @@ def content(part):
 
 
 def body_text(msg):
-    part = msg.get_body(preferencelist=("plain",))
-    if part:
-        return content(part)
-    part = msg.get_body(preferencelist=("html",))
-    return html_text(content(part)) if part else ""
+    """The text of a message read from its file: all its text parts, not only the first (#4923)."""
+    return textparts.text([textparts.tree(msg, content)])
 
 
 def forward(msgid):
