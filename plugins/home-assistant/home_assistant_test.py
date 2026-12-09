@@ -84,6 +84,29 @@ class Automation(unittest.TestCase):
         self.assertEqual(c.posts, [("/api/services/automation/turn_off", {"entity_id": "automation.lights"})])
 
 
+class Failure(unittest.TestCase):
+    """A failed toggle says what went wrong in one line, which Home.qml's notification shows (#4809)"""
+
+    def fails(self, error):
+        c = mock.Mock()
+        c.call.side_effect = error
+        with mock.patch.object(ha, "Client", return_value=c), mock.patch("sys.argv", ["ha", "toggle", "light.a"]), \
+                mock.patch("sys.stderr", io.StringIO()) as err, self.assertRaises(SystemExit) as e:
+            ha.main()
+        self.assertEqual(e.exception.code, 1)
+        return err.getvalue()
+
+    def test_one_line(self):
+        for error in (ha.urllib.error.HTTPError("http://h/api/services/light/toggle", 500, "Server Error", {}, None),
+                      ha.urllib.error.URLError(ConnectionRefusedError(111, "Connection refused")),
+                      TimeoutError("timed out"), ha.http.client.IncompleteRead(b"")):
+            with self.subTest(error=type(error).__name__):
+                out = self.fails(error)
+                self.assertEqual(len(out.strip().splitlines()), 1, out)
+                self.assertNotIn("Traceback", out)
+                self.assertTrue(out.startswith("Home Assistant"), out)
+
+
 class House:
     """Home Assistant's states by id, its scripts' and automations' configs by (kind, key), and the services called"""
 

@@ -32,6 +32,12 @@ POLL = 2              # s between looks at the rules file, and the socket's wait
 PING = 30             # s between pings; no pong in two of them and the connection is taken for dead
 BACKOFF = (5, 15, 60, 300)   # s before trying again after a failed connection, growing
 REFUSED_WAIT = 600    # s after Home Assistant refused the token: a new one comes from the installer, not soon
+# Told once a session: Home Assistant lets only an admin's token subscribe a trigger, and an ordinary user's token
+# does everything else, so without this nobody would know why no rule fires
+NOT_ADMIN_TOLD = f"{client.RUNTIME}/nightdrive-ha-signals-not-admin"
+NOT_ADMIN = ("Rules on Home Assistant's devices need an admin's token: this one's user isn't an admin, so no rule on "
+             "a device fires. Make one as an admin (HA › Profile › Security), then: nightdrive plugins install "
+             "home-assistant")
 
 
 class Refused(Exception):
@@ -44,6 +50,20 @@ def log(msg):
 
 def command():
     return os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.expanduser("~/.config/hypr/scripts/signals")
+
+
+def not_admin():
+    """Home Assistant refused the subscription: said in the journal each time, and as a notification once a session"""
+    log("Home Assistant: " + NOT_ADMIN)
+    if os.path.exists(NOT_ADMIN_TOLD):
+        return
+    try:
+        open(NOT_ADMIN_TOLD, "w").close()
+        subprocess.run([os.environ.get("NIGHTDRIVE_NOTIFY") or "notify-send", "-a", "Home Assistant", "-i",
+                        "lucide:house", "Home Assistant's rules don't run", NOT_ADMIN],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def emit(entity, state, old, s):
@@ -166,6 +186,9 @@ class Watcher:
                 e = s.get("entity_id")
                 if e in self.ask_values and have.get(e) != s.get("state"):
                     emit(e, s.get("state", ""), have.get(e) or "", s)
+        elif kind == "result" and msg.get("id") == self.sub and not msg.get("success", True) \
+                and (msg.get("error") or {}).get("code") == "unauthorized":
+            not_admin()   # subscribe_trigger is an admin's (Home Assistant's websocket_api: require_admin)
         elif kind == "result" and not msg.get("success", True):
             log(f"Home Assistant: {(msg.get('error') or {}).get('message', 'a request failed')}")
         elif kind == "pong":
@@ -201,6 +224,7 @@ class Watcher:
                 failures = 0
             except Refused as e:
                 log(str(e))
+                client.forget_token()   # HA_TOKEN_CMD's answer: the 1Password item may have a new one by now
                 self.disconnect()
                 time.sleep(REFUSED_WAIT)
             except (OSError, ws.Closed, ValueError) as e:

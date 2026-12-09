@@ -208,6 +208,40 @@ class Watcher(unittest.TestCase):
             self.assertEqual(w.load(), ([], []))
             w.disconnect()
 
+    def test_a_token_that_isnt_an_admins(self):
+        """subscribe_trigger is an admin's: refused, it is said in the journal and once as a notification (#4809)"""
+        def script(msg):
+            if msg.get("type") == "auth":
+                return [frame(b'{"type": "auth_ok"}')]
+            if msg.get("type") == "subscribe_trigger":
+                return [frame(json.dumps({"id": msg["id"], "type": "result", "success": False, "error": {
+                    "code": "unauthorized", "message": "Unauthorized"}}).encode())]
+            return []
+
+        house = House(script)
+        fake = mock.Mock(tok="user")
+        fake.pick.return_value = (f"http://127.0.0.1:{house.port}", None)
+        told = os.path.join(self.dir, "notified")
+        notify = os.path.join(self.dir, "notify")
+        with open(notify, "w") as f:
+            f.write(f'#!/bin/sh\nprintf "%s\\n" "$*" >> {told}\n')
+        os.chmod(notify, 0o755)
+        self.write_rules([{"on": T, "if": [{"field": "entity", "op": "eq", "value": "binary_sensor.doorbell"}]}])
+        w = state_signals.Watcher(self.rules)
+        with mock.patch.object(state_signals.client, "Client", return_value=fake), \
+                mock.patch.object(state_signals, "NOT_ADMIN_TOLD", os.path.join(self.dir, "told")), \
+                mock.patch.dict(os.environ, {"NIGHTDRIVE_NOTIFY": notify}), \
+                mock.patch.object(state_signals, "log") as log:
+            w.connect()
+            w.subscribe(*w.load())
+            w.pump()
+            w.subscribe(["light.a"], [])   # a rule changed: refused again, not told again
+            w.pump()
+            w.disconnect()
+        self.assertEqual(len(Path(told).read_text().splitlines()), 1)
+        self.assertIn("admin", Path(told).read_text())
+        self.assertEqual(sum("admin" in str(c) for c in log.call_args_list), 2)
+
 
 class Frames(unittest.TestCase):
     def test_fragments_long_and_ping(self):

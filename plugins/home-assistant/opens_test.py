@@ -53,6 +53,14 @@ STATES = {
     "script.open_up": {"state": "off", "attributes": {"friendly_name": "Open up"}},
     "script.loop_a": {"state": "off", "attributes": {}},
     "group.doors": {"state": "locked", "attributes": {"entity_id": ["lock.back_door"]}},
+    # A group in a group in a group: the garage door is two levels down (#4809)
+    "automation.nested": auto("1016"),
+    "group.outer": {"state": "on", "attributes": {"entity_id": ["light.hall", "group.middle"]}},
+    "group.middle": {"state": "on", "attributes": {"entity_id": ["group.inner", "group.outer"]}},   # and back up
+    "group.inner": {"state": "open", "attributes": {"entity_id": ["cover.garage"]}},
+    "automation.blueprint": auto("1017", "Motion light"),
+    "script.blueprint": {"state": "off", "attributes": {"friendly_name": "From a blueprint"}},
+    "automation.no_actions": auto("1018"),
 }
 CONFIGS = {
     ("automation", "1001"): {"triggers": [{"trigger": "state", "entity_id": "person.x"}],
@@ -83,6 +91,13 @@ CONFIGS = {
     ("automation", "1014"): {"actions": [{"action": "{{ 'lock.' ~ what }}", "target": {"entity_id": "lock.x"}}]},
     ("automation", "1015"): {"actions": [call("light.turn_on", "light.hall"), call("script.turn_on", "script.loop_a"),
                                          call("scene.turn_on", "scene.deleted")]},   # a scene that isn't: sets nothing
+    ("automation", "1016"): {"actions": [call("homeassistant.turn_on", "group.outer")]},
+    # A blueprint's: its actions are in the blueprint, which Home Assistant's API doesn't give
+    ("automation", "1017"): {"alias": "Motion light", "use_blueprint": {
+        "path": "homeassistant/motion_light.yaml", "input": {"motion_entity": "binary_sensor.hall",
+                                                              "light_target": {"entity_id": "light.hall"}}}},
+    ("script", "blueprint"): {"alias": "From a blueprint", "use_blueprint": {"path": "x/open.yaml", "input": {}}},
+    ("automation", "1018"): {"alias": "Nothing to read", "triggers": []},
     ("script", "open_up"): {"sequence": [{"delay": 5}, call("cover.open_cover", "cover.garage")]},
     # Scripts that start each other: followed once each
     ("script", "loop_a"): {"sequence": [{"action": "script.loop_b"}]},
@@ -90,7 +105,8 @@ CONFIGS = {
 }
 OPENING = ["automation.leave", "automation.via_script", "automation.via_scene", "automation.via_service",
            "automation.chain", "automation.choose", "automation.area", "automation.ha_area",
-           "automation.device_unlock", "automation.group", "automation.templated", "script.open_up"]
+           "automation.device_unlock", "automation.group", "automation.templated", "script.open_up",
+           "automation.nested", "automation.blueprint", "script.blueprint", "automation.no_actions"]
 HARMLESS = ["automation.guarded_if", "automation.lock_up", "automation.device_lock", "automation.lights"]
 
 
@@ -124,6 +140,25 @@ class Run(unittest.TestCase):
                 mock.patch("sys.stderr", io.StringIO()):
             ha.set_state(house, "automation.via_script", "run")
         self.assertEqual(house.posts, [])
+
+    def test_a_group_in_a_group_is_followed(self):
+        self.assertIn("may open or unlock cover.garage", self.refused("automation.nested"))
+        _, card = self.set("automation.nested", check=True, options=UNLOCK)
+        self.assertEqual(json.loads(card)["Sets"], "cover.garage")
+
+    def test_groups_past_the_limit_count_as_unread(self):
+        states = {f"group.g{i}": {"state": "on", "attributes": {"entity_id": [f"group.g{i + 1}"]}}
+                  for i in range(ha.opens.MAX_FOLLOW + 5)}
+        hits = ha.opens.opens_in(House(states), {"attributes": {"entity_id": ["group.g0"]}})
+        self.assertEqual(len(hits), 1)
+        self.assertTrue(hits[0].endswith(ha.opens.UNREAD))
+
+    def test_a_blueprint_cant_be_read(self):
+        for eid in ("automation.blueprint", "script.blueprint", "automation.no_actions"):
+            with self.subTest(eid=eid):
+                self.assertIn("can't be read", self.refused(eid))
+                _, card = self.set(eid, check=True, options=UNLOCK)
+                self.assertIn(eid, json.loads(card)["Sets"])
 
     def test_what_cant_be_read_is_refused(self):
         for eid in ("automation.yaml", "automation.gone"):

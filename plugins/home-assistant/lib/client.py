@@ -27,9 +27,14 @@ CACHE = f"{HOME}/.cache/nightdrive/home-assistant-url"
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
 # HA_TOKEN_CMD's answer, until logout. Never in /tmp: a file another user made there first would get the token.
 TOKEN_CACHE = f"{RUNTIME}/nightdrive-ha-token"
+TOKEN_FAILED = f"{RUNTIME}/nightdrive-ha-token-failed"   # why HA_TOKEN_CMD failed last, and when (its mtime)
 ASKED = f"{RUNTIME}/nightdrive-ha-asked"   # the networks asked about this session (ask_home)
 PROBE_TIMEOUT = 1.5      # s per address while looking for one that answers
 TIMEOUT = 8              # s for a request to the chosen address
+TOKEN_CMD_TIMEOUT = 20   # s for HA_TOKEN_CMD (1Password may ask to be unlocked first)
+TOKEN_RETRY = 120        # s: a failed HA_TOKEN_CMD isn't run again before this (the bar asks every 30 s)
+# POSTs that change nothing in Home Assistant: sent again as a GET is when the address stopped answering
+READ_ONLY_POSTS = ("/api/template",)
 RECHECK = 300            # s: a fallback address is used this long before the preferred ones are tried again
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "home-assistant")
 
@@ -63,18 +68,56 @@ def token(cfg):
         return ""
     # Asking 1Password every few seconds would be slow (and may prompt): keep the answer in the runtime dir
     try:
-        return open(TOKEN_CACHE).read().strip()
+        with open(TOKEN_CACHE) as f:
+            return f.read().strip()
     except FileNotFoundError:
         pass
-    t = subprocess.run(["bash", "-c", cfg["HA_TOKEN_CMD"]], capture_output=True, text=True).stdout.strip()
-    if t:
+    # A command that failed (1Password locked) isn't run at every poll of the bar: it would prompt again and again
+    try:
+        if time.time() - os.path.getmtime(TOKEN_FAILED) < TOKEN_RETRY:
+            with open(TOKEN_FAILED) as f:
+                failed = f.read().strip()
+            die(failed or "Home Assistant: HA_TOKEN_CMD failed", 3)
+    except FileNotFoundError:
+        pass
+    why = ""
+    try:
+        r = subprocess.run(["bash", "-c", cfg["HA_TOKEN_CMD"]], capture_output=True, text=True,
+                           timeout=TOKEN_CMD_TIMEOUT, stdin=subprocess.DEVNULL)
+        t = r.stdout.strip()
+        if not t:
+            why = (r.stderr.strip().splitlines() or [f"exit status {r.returncode}"])[-1]
+    except subprocess.TimeoutExpired:
+        t, why = "", f"no answer in {TOKEN_CMD_TIMEOUT} s"
+    if not t:
+        msg = (f"Home Assistant: the token command (HA_TOKEN_CMD) failed: {why[:200]}. Is 1Password unlocked? "
+               f"Tried again in {TOKEN_RETRY // 60} min")
         try:
-            fd = os.open(TOKEN_CACHE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            os.write(fd, t.encode())
-            os.close(fd)
-        except OSError:   # no runtime dir (outside a login session): asked again next time
+            with open(TOKEN_FAILED, "w") as f:
+                f.write(msg)
+        except OSError:
             pass
+        die(msg, 3)
+    try:
+        os.remove(TOKEN_FAILED)
+    except OSError:
+        pass
+    try:
+        fd = os.open(TOKEN_CACHE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.write(fd, t.encode())
+        os.close(fd)
+    except OSError:   # no runtime dir (outside a login session): asked again next time
+        pass
     return t
+
+
+def forget_token():
+    """The cached answer of HA_TOKEN_CMD: a 401 may mean the item in 1Password has a new token"""
+    for f in (TOKEN_CACHE, TOKEN_FAILED):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -87,7 +130,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(NoRedirect)
 
 
-def request(base, tok, method, path, body=None, timeout=TIMEOUT, host=None):
+def request(base, tok, method, path, body=None, timeout=None, host=None):
     """base's path. No token (tok None) for asking whether it answers; host: the Host header of a pinned address"""
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Content-Type": "application/json"}
@@ -96,7 +139,7 @@ def request(base, tok, method, path, body=None, timeout=TIMEOUT, host=None):
     if host:
         headers["Host"] = host
     req = urllib.request.Request(base.rstrip("/") + path, data=data, method=method, headers=headers)
-    with OPENER.open(req, timeout=timeout) as r:
+    with OPENER.open(req, timeout=timeout or TIMEOUT) as r:
         raw = r.read().decode()
     return json.loads(raw) if raw.strip().startswith(("{", "[")) else raw
 
@@ -118,7 +161,7 @@ class Client:
     re-checked after RECHECK seconds, so the local address comes back when you're home."""
 
     def __init__(self):
-        cfg = load_config()
+        cfg = self.cfg = load_config()
         self.urls = cfg.get("HA_URLS", "").split()
         self.tok = token(cfg)
         if not self.urls or not self.tok:
@@ -176,22 +219,43 @@ class Client:
         except OSError:
             pass
 
-    def call(self, method, path, body=None):
+    def call(self, method, path, body=None, fresh=False):
         if not self.base:
             self.base, self.host = self.pick()
         try:
-            return request(self.base, self.tok, method, path, body, host=self.host)
+            return self.send(method, path, body)
         except urllib.error.HTTPError as e:
             # The config API wants an admin's token: its 401 says the token's user isn't one, not that it's wrong
-            if e.code == 401 and not path.startswith("/api/config/"):
-                die("Home Assistant refused the token (401): make a new one in HA › Profile › Security")
-            raise
-        except (urllib.error.URLError, TimeoutError, OSError):
-            # The remembered address stopped answering (left home, Wi-Fi changed): look again once
-            forget_choice()
-            self.net = network.current()
-            self.base, self.host = self.pick()
+            if e.code != 401 or path.startswith("/api/config/"):
+                raise
+            e.close()
+            # A token from HA_TOKEN_CMD is kept until logout: a new one in the same 1Password item is read once
+            if self.cfg.get("HA_TOKEN_CMD") and not self.cfg.get("HA_TOKEN") and not fresh:
+                forget_token()
+                self.tok = token(self.cfg)
+                return self.call(method, path, body, fresh=True)
+            die("Home Assistant refused the token (401): make a new one in HA › Profile › Security")
+
+    def send(self, method, path, body):
+        try:
             return request(self.base, self.tok, method, path, body, host=self.host)
+        except urllib.error.HTTPError:
+            raise
+        except urllib.error.URLError:
+            # urllib wraps what happens before the request is sent (refused, no route, a name that doesn't resolve, a
+            # connection that didn't come): the remembered address stopped answering (left home, Wi-Fi changed), and
+            # nothing reached Home Assistant, so it's sent once more to the address that answers now
+            pass
+        except (TimeoutError, OSError):
+            # Sent, and the answer didn't come (a timeout, the connection dropped). A service call answers only when
+            # the service is done and goes on after we hang up: a toggle sent again would turn a garage door back.
+            if method == "POST" and path not in READ_ONLY_POSTS:
+                die(f"Sent to Home Assistant, but no answer in {TIMEOUT} s: it may still be doing it "
+                    f"({path.removeprefix('/api/services/').replace('/', '.')}). Not sent again.", 6)
+        forget_choice()
+        self.net = network.current()
+        self.base, self.host = self.pick()
+        return request(self.base, self.tok, method, path, body, host=self.host)
 
 
 def forget_choice():

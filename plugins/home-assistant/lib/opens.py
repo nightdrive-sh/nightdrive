@@ -4,8 +4,8 @@ covers a lock or a cover set directly (#1880, #1923). bin/home-assistant asks it
 A scene sets the entities it lists, and its states aren't in what Home Assistant tells: one that lists a lock or a cover
 (or a group of one) counts, whether it locks or unlocks. A script or an automation is read from Home Assistant's config
 (its sequence, its actions), with what those start in turn: a scene, a script, another automation. One whose config
-can't be read (made in YAML outside the UI's files, or a token whose user isn't an admin) counts as one that opens, as
-a group that can't be read does: Claude's call is refused rather than run on a guess.
+can't be read (made in YAML outside the UI's files, from a blueprint, or a token whose user isn't an admin) counts as
+one that opens, as a group that can't be read does: Claude's call is refused rather than run on a guess.
 """
 import re
 import urllib.parse
@@ -26,18 +26,24 @@ MAX_FOLLOW = 25
 UNREAD = " (can't be read)"
 
 
-def opens_in(c, now, nested=False):
-    """The locks and covers a scene (or a group in it, one level down) sets, by id: running it does what they do"""
+def opens_in(c, now, seen=None):
+    """The locks and covers a scene (or a group in it, however deep) sets, by id: running it does what they do"""
+    seen = set() if seen is None else seen
     members = now.get("attributes", {}).get("entity_id")
     members = [m for m in members if isinstance(m, str)] if isinstance(members, list) else []
     out = [m for m in members if m.split(".", 1)[0] in OPENS]
     for m in members:
-        if m.split(".", 1)[0] == "group" and not nested:
-            try:
-                group = c.call("GET", "/api/states/" + m) if ENTITY.fullmatch(m) else None
-                out += opens_in(c, group if isinstance(group, dict) else {}, nested=True)
-            except Exception:
-                out.append(m)   # a group that can't be read may hold one: counted, so it's refused rather than run
+        if m.split(".", 1)[0] != "group" or m in seen:
+            continue
+        seen.add(m)
+        if len(seen) > MAX_FOLLOW:
+            out.append(m + UNREAD)   # groups of groups past the limit: what's left counts as opening
+            continue
+        try:
+            group = c.call("GET", "/api/states/" + m) if ENTITY.fullmatch(m) else None
+            out += opens_in(c, group if isinstance(group, dict) else {}, seen)
+        except Exception:
+            out.append(m)   # a group that can't be read may hold one: counted, so it's refused rather than run
     return out
 
 
@@ -107,7 +113,7 @@ def what(c, call):
     if service in SAFE:
         return [], []
     ids, other = named(call)
-    hits = opens_in(c, {"attributes": {"entity_id": ids}})   # locks and covers, and groups one level down
+    hits = opens_in(c, {"attributes": {"entity_id": ids}})   # locks and covers, and the groups they're in
     if domain in OPENS and not hits:
         hits = [service]   # an area's, a device's or a template's: which ones isn't known
     elif domain == "homeassistant" and other:
@@ -158,10 +164,13 @@ def opens(c, eid, now=None, seen=None):
     if kind not in ("script", "automation"):
         return []
     cfg = config(c, eid, now)
-    if cfg is None:
+    actions = cfg.get("sequence") if kind == "script" else cfg.get("actions", cfg.get("action")) if cfg else None
+    # A blueprint's automation or script is {alias, use_blueprint: {path, input}}: its actions are in the blueprint,
+    # which the API doesn't give, so what it does can't be read; nor can a config with no actions at all
+    if cfg is None or "use_blueprint" in cfg or not isinstance(actions, (list, dict)):
         return [eid + UNREAD]
     calls = []
-    calls_in(cfg.get("sequence") if kind == "script" else cfg.get("actions", cfg.get("action")), calls)
+    calls_in(actions, calls)
     hits = []
     for call in calls:
         h, follow = what(c, call)
@@ -184,8 +193,8 @@ def refusal(c, eid, now):
         why.append(("it sets " if eid.startswith("scene.") else "it may open or unlock ") + ", ".join(known))
     if unread:
         why.append(f"what {', '.join(unread)} does can't be read from Home Assistant (a script's or an "
-                   "automation's config needs an admin's token, and one in YAML outside the UI's files has none), so "
-                   "it may open or unlock")
+                   "automation's config needs an admin's token, one in YAML outside the UI's files has none, and a "
+                   "blueprint's actions aren't in it), so it may open or unlock")
     return (f"{eid} wasn't run: {'; '.join(why)}, and the user's Access (Settings › Claude › Access › Home Assistant) "
             "lets Claude only lock locks and close covers. That is theirs to do; don't try it another way.")
 

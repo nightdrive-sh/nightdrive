@@ -27,7 +27,8 @@
   home-assistant bar               the top bar module's state line (modules.jsonc format)
   home-assistant open              opens the Home Assistant webapp (focuses it if already open)
   home-assistant test URL < TOKEN  checks an address and a token, read from stdin to keep it out of argv (install.sh);
-                                   exit 5 for a plain http address off a home network (it isn't sent there)
+                                   exit 5 for a plain http address off a home network (it isn't sent there);
+                                   "· not an admin" after the version when the token's user isn't one (no signals)
   home-assistant home [list]       the networks answered for, and this one, as JSON {current: {uuid, mac, name,
                                    answer} or null, networks: [{answer, uuid, mac, name}]}
   home-assistant home add|not      this network is a home network (plain http addresses get the token here) | isn't
@@ -51,7 +52,7 @@ sensors, the input_booleans that say whether anyone is home, read or set, and a 
 app). One that isn't there is off. The launcher and the bar don't set it, so the user's own controls are as they
 were.
 """
-import json, os, re, sys, urllib.error
+import http.client, json, os, re, sys, urllib.error
 
 # The checks beside this command's folder (it is linked to ~/.local/bin): what running a scene, a script or an
 # automation would open or unlock (#1923)
@@ -431,8 +432,37 @@ def home(args):
     print({"add": f"home: {net.name}", "not": f"not home: {net.name}", "forget": f"forgot {net.name}"}[sub])
 
 
+# What `test` adds when the token's user isn't an admin (install.sh looks for it): all but the rules on devices works
+ADMIN_NOTE = "· not an admin"
+
+
+def admin(route, tok):
+    """Whether the token's user is an admin: the config API answers an admin 404 for an automation that isn't, anyone
+    else 401. Rules on devices need one (subscribe_trigger, lib/state_signals.py); unknown counts as one"""
+    try:
+        request(route[0], tok, "GET", "/api/config/automation/config/nightdrive-admin-check", timeout=5, host=route[1])
+    except urllib.error.HTTPError as e:
+        e.close()
+        return e.code != 401
+    except Exception:
+        pass
+    return True
+
+
 def main():
-    a = sys.argv[1:]
+    """One line for what went wrong, never a traceback: Home.qml shows stderr's first line in its notification"""
+    try:
+        run(sys.argv[1:])
+    except urllib.error.HTTPError as e:
+        die(f"Home Assistant answered HTTP {e.code} ({e.reason})" + (f" to {e.url.split('/api/', 1)[-1]}" if
+                                                                     "/api/" in (e.url or "") else ""))
+    except urllib.error.URLError as e:
+        die(f"Home Assistant didn't answer ({e.reason})")
+    except (TimeoutError, OSError, ValueError, http.client.HTTPException) as e:
+        die(f"Home Assistant: {type(e).__name__}: {e}" if str(e) else f"Home Assistant: {type(e).__name__}")
+
+
+def run(a):
     cmd = a[0] if a else ""
     if cmd == "configured":
         cfg = load_config()
@@ -475,7 +505,8 @@ def main():
             die(f"{a[1]}: plain http, used only on your home network (not tested here)", 5)
         try:
             r = request(route[0], tok, "GET", "/api/config", timeout=5, host=route[1])
-            print(r.get("location_name", "Home Assistant"), r.get("version", ""))
+            print(r.get("location_name", "Home Assistant"), r.get("version", ""), ADMIN_NOTE if not admin(
+                route, tok) else "")
         except urllib.error.HTTPError as e:
             die(f"{a[1]}: HTTP {e.code}" + (" (the token was refused)" if e.code == 401 else ""))
         except Exception as e:
