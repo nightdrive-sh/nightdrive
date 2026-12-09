@@ -11,7 +11,7 @@ save valid, then check:
   `--no-tests`, `--test FILE…`). A test that needs a missing tool skips itself with the reason (`skipUnless`); one that can't pass in
   CI goes in `SKIP` in `.github/ci/tests.py` with its reason. A new test's packages go in ci.yml's install line.
   A shellcheck warning not in its baseline fails it: fix it, or add a `# shellcheck disable=SCxxxx` with the reason. A
-  made-up key in a test goes in a `_test.py` or `.gitleaks.toml`; another harmless line ends in `gitleaks:allow (why)`,
+  made-up key in a test goes in `.gitleaks.toml`'s list of them (a test file isn't skipped); another harmless line ends in `gitleaks:allow (why)`,
   before it is pushed; one already pushed has its fingerprint in `.gitleaksignore` (landing changes a commit's id).
 - No test reaches the user's signal bus, where a signal sets off their rules (#3816). Run a test only through
   `check.py --test FILE`, never as `python3 FILE`: by hand it has the desktop's `XDG_RUNTIME_DIR`, and so the bus.

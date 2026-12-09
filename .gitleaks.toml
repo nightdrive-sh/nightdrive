@@ -1,8 +1,17 @@
-# Secret scan settings (CI: .github/ci/check.py --secrets). Gitleaks' own rules, and two places that hold made-up
-# keys on purpose: the masking samples Claude's tools are tested against, and the Python tests' sample mail.
+# Secret scan settings (CI: .github/ci/check.py --secrets). Gitleaks' own rules, the masking samples Claude's tools are
+# tested against, and the made-up keys the tests use by name: a real token in a test file is still found (#4732).
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "Made-up keys in tests and masking samples"
-paths = ['''config/mcp/mask_samples\.json$''', '''_test\.py$''']
+description = "Masking samples: made-up keys on purpose"
+paths = ['''config/mcp/mask_samples\.json$''']
+
+[[allowlists]]
+description = "Made-up keys in the tests (sample mail, masking, verify's secret scan, a curl sample)"
+regexes = [
+  '''^Zx81kQp0aLm29sVb$''',
+  '''^Ab12Cd34Ef56Gh78Ij$''',
+  '''^api_key=q7Zt2LxV9bNc4KwR8mYp3HsD6fJg1TaE$''',
+  '''^me:hunter2$''',
+]
