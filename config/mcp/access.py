@@ -147,9 +147,11 @@ class Access:
         # anyway), nor a value of an area or right without tools, which nothing shows and nothing applies to
         own = sum(r["own"] for row in rows for r in row["rights"].values()) + \
             sum(o["own"] for row in rows for o in row["options"])
+        # Of those, the lists that hide, which a new level keeps (set_level): the window's question says so
+        kept = sum(o["own"] for row in rows for o in row["options"] if o.get("hides"))
         # custom: a level the user has changed shows as Custom, not as that level (#1902); level stays the one it's from
         return {"file": str(FILE), "chosen": FILE.exists(), "level": self.level, "levels": list(LEVELS),
-                "own": own, "custom": own > 0, "areas": rows, **({"problem": self.problem} if self.problem else {})}
+                "own": own, "kept": kept, "custom": own > 0, "areas": rows, **({"problem": self.problem} if self.problem else {})}
 
 
 def builtin_tools():
@@ -327,7 +329,20 @@ def change(edit, path=FILE):
 def set_level(level, path=FILE):
     if level not in LEVELS:
         raise ValueError(f"unknown level {level!r}: {', '.join(LEVELS)}")
-    return change(lambda now: Access(level), path)
+
+    def edit(now):
+        # A list that hides (Mail's blocked senders, the apps whose notifications Claude doesn't see) stays as the
+        # user made it, with what the new level hides besides: going back to the level's would show Claude what they
+        # hid (#4736)
+        hidden = {}
+        for area, chosen in now.own_options.items():
+            for o in areas.options(area):
+                if o.get("hides") and isinstance(chosen.get(o["id"]), list):
+                    own = chosen[o["id"]]
+                    hidden.setdefault(area, {})[o["id"]] = own + [
+                        i for i in option_default(level, area, o["id"]) if i.lower() not in {x.lower() for x in own}]
+        return Access(level, own_options=hidden)
+    return change(edit, path)
 
 
 def set_value(area, right, value, path=FILE):

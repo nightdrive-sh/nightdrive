@@ -207,6 +207,25 @@ class Count(Base):
         self.assertEqual(self.summary([tool("mail", "read", "read")])["own"], 1)   # Mail's Read: the one with a row
         self.assertEqual(self.summary([])["own"], 0)
 
+    def test_a_level_keeps_what_hides(self):
+        # #4736: a new level put the blocked senders back to its empty list, and Claude read that mail again
+        access.set_level("normal", self.file)
+        access.set_option("mail", "blocked", "add", "bank.example", self.file)
+        access.set_option("notifications", "apps", "add", "Signal", self.file)
+        access.set_option("screen", "apps", "add", "kitty", self.file)
+        access.set_value("mail", "read", "no", self.file)
+        summary = self.summary([tool(a, "read", "read") for a in ("mail", "notifications", "screen")])
+        self.assertEqual((summary["own"], summary["kept"]), (4, 2))
+        access.set_level("open", self.file)
+        now = access.load(self.file)
+        self.assertEqual(now.option("mail", "blocked"), ["bank.example"])
+        # with what the level hides besides, as the safe side
+        apps = now.option("notifications", "apps")
+        self.assertIn("Signal", apps)
+        self.assertLessEqual(set(access.option_default("open", "notifications", "apps")), set(apps))
+        self.assertEqual(now.option("screen", "apps"), [])   # what doesn't hide goes back to the level's
+        self.assertEqual(now.value("mail", "read"), access.preset("open", "mail", "read"))
+
 
 class Load(Base):
     """What access.load makes of a file it can't use as written: Strict, No, or Read closed, never more"""

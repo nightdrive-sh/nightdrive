@@ -178,8 +178,8 @@ undo that puts the sound back on such a speaker or a light back to its brightnes
 was made with (a draft's text) only for an area it may read now without asking, masked as that area's reads are.
 
 **How much:** an area takes 20 changes a minute without asking; past that each one asks on the card, which says how
-many there were. When you asked for them (fifty tasks), **Allow all** (⇧ Enter) on that card lets the area take up
-to 100 more without a card for a minute; what Access sets to Ask still asks. A call you refused on the card isn't shown to you again for two minutes (Claude is told to ask you in
+many there were. When you asked for them (fifty tasks), **Allow all** (⇧ Enter) on that card lets the area take up to
+100 changes, this one among them, without a card for a minute; what Access sets to Ask still asks. A call you refused on the card isn't shown to you again for two minutes (Claude is told to ask you in
 the chat), and a text Claude gives a tool is at most 100 000 characters. The last 20 notifications keep their Undo
 button; an older one says to ask Claude, who can still undo each change.
 
@@ -203,7 +203,7 @@ Launcher › Settings › Claude › *Access*, much like the privacy settings of
   - *No*: Claude doesn't see those tools at all.
 
   The picked row says in plain words what its choices let Claude do, and **More ›** lists every tool in the area. A dot
-  marks a choice of your own; picking a level again puts them back to the level's (it asks first). An app's area shows
+  marks a choice of your own; picking a level again puts them back to the level's (it asks first), but for what you hide from Claude (Mail's blocked senders, apps' notifications), which stays hidden. An app's area shows
   while the app is installed.
 - **An area's own choices**, in its details (**More ›**), are on or off, and the level sets them too: off on Strict and Normal, on
   on Open (but *Remove what Nightdrive needs* and *Codes, card numbers and passwords*, off on every level, and Contacts'
