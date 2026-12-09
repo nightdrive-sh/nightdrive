@@ -183,5 +183,6 @@ def run():
     r = Receiver()
     server = Server(r)
     threading.Thread(target=r.multicast, daemon=True).start()
+    threading.Thread(target=r.expire, daemon=True).start()
     print(f"LocalSend: {info()['alias']} on port {PORT}, files to {r.dest}", flush=True)
     server.serve_forever()

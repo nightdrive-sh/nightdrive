@@ -10,6 +10,7 @@ import shutil
 import socket
 import struct
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.request
@@ -22,7 +23,11 @@ from common import (GROUP, PORT, certificate, clean, client_context, close_notif
 SESSION_IDLE = 300           # seconds without an upload before a session is dropped (the sender went away)
 REJOIN = 30                  # seconds between multicast re-joins: a Wi-Fi reconnect drops the membership
 ANNOUNCE_EVERY = 600         # seconds between own announcements (also sent at start)
-TEXT_MAX = 64 * 1024         # characters of a text shown and copied
+EXPIRE_EVERY = 30            # seconds between checks for an idle session, so its Receiving notification goes in time
+TEXT_MAX = 64 * 1024         # bytes of a text copied (UTF-8): stdin has no limit, but a text this long is a mistake
+PREVIEW_MAX = 200            # characters of a text shown in the notification (its body is visible to every local user)
+UMASK = os.umask(0)          # read once at import (single-threaded then): a received file gets the usual mode, not
+os.umask(UMASK)              # mkstemp's 0600
 
 
 class TooBig(ValueError):
@@ -44,6 +49,22 @@ def safe_path(root, name):
     return os.path.join(root, *parts)
 
 
+def place(tmp, path):
+    """Moves the finished upload tmp to path, or "name (2).ext" when something took that name meanwhile: never over an
+    existing file (a hard link fails when the name exists; a file system without them gets a checked rename)."""
+    while True:
+        path = unique(path, ())
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            continue
+        except OSError:
+            os.rename(tmp, path)
+            return path
+        os.remove(tmp)
+        return path
+
+
 def unique(path, taken):
     """path, or "name (2).ext" when it exists or another file of this send already has it."""
     base, ext = os.path.splitext(path)
@@ -58,7 +79,7 @@ def size_of(f):
     """A file's size as the sender gave it, or None when it isn't a whole number ≥ 0."""
     try:
         n = int(f.get("size") or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):   # OverflowError: 1e999 is JSON's infinity
         return None
     return n if n >= 0 else None
 
@@ -102,18 +123,22 @@ class Receiver:
             if time.monotonic() - last > ANNOUNCE_EVERY:
                 last = time.monotonic()
                 self.send_multicast(s, announce=True)
-            if not select.select([s], [], [], REJOIN)[0]:
-                continue
+            if select.select([s], [], [], REJOIN)[0]:
+                self.heard(s)
+
+    def heard(self, s):
+        """One packet. Anything on the LAN can send one, unauthenticated: whatever it holds (deeply nested JSON, a lone
+        surrogate, a full disk under remember) is logged and dropped, never the end of the discovery thread (#4807)."""
+        try:
             data, (ip, _) = s.recvfrom(65535)
-            try:
-                msg = json.loads(data)
-            except ValueError:
-                continue
+            msg = json.loads(data)
             if not isinstance(msg, dict) or msg.get("fingerprint") == self.fingerprint:
-                continue
+                return
             remember(ip, msg, self.fingerprint)
             if msg.get("announce") or msg.get("announcement"):
                 threading.Thread(target=self.reply, args=(s, ip, msg), daemon=True).start()
+        except Exception as e:
+            print(f"discovery packet dropped: {e!r:.200}", flush=True)
 
     def send_multicast(self, s, announce):
         d = info()
@@ -138,12 +163,24 @@ class Receiver:
 
     # --- Transfers ---------------------------------------------------------------------------------------------
     def current(self):
-        """The session, or None once it has been idle too long (the sender went away mid-transfer)."""
-        s = self.session
-        if s and time.monotonic() - s.touched > SESSION_IDLE:
-            self.end(s, interrupted=True)
-            return None
-        return s
+        """The session, or None once it has been idle too long (the sender went away mid-transfer). Takes the lock
+        itself and ends an expired session outside it: end() takes it too, and a Lock isn't reentrant (#4807)."""
+        with self.lock:
+            s = self.session
+            if not (s and time.monotonic() - s.touched > SESSION_IDLE):
+                return s
+            self.session = None
+        self.finish(s, interrupted=True)
+        return None
+
+    def expire(self):
+        """Ends an idle session by the clock, not only at the next request: its Receiving notification has no timeout."""
+        while True:
+            time.sleep(EXPIRE_EVERY)
+            try:
+                self.current()
+            except Exception as e:
+                print(f"expiring the session failed: {e!r}", flush=True)
 
     def prepare(self, ip, body, pin):
         """A send: (status, answer). Nothing happens before the sender has typed the code shown on the screen."""
@@ -157,8 +194,7 @@ class Receiver:
             return 400, None
         who = clean(sender.get("alias")) or ip
 
-        with self.lock:
-            s = self.current()
+        s = self.current()
         if s and s.ip == ip:
             self.end(s, quiet=True)   # the same sender again: its last send failed on its side and was left open
         elif s:
@@ -183,9 +219,13 @@ class Receiver:
             return 507, None
 
         if text:
-            text = str(text)[:TEXT_MAX]
-            p, _ = notify(f"Text from {who}", text, actions=[("copy", "Copy")])
-            follow(p, {"copy": lambda: subprocess.run(["wl-copy", "--", text])})
+            # Cut by bytes, not characters: a long non-Latin text is several bytes a character. The text may be a
+            # password, and a command's arguments are readable by every local user (/proc/PID/cmdline): wl-copy gets it
+            # on stdin, and the notification shows only its start.
+            text = str(text).encode("utf-8", "replace")[:TEXT_MAX].decode("utf-8", "ignore")
+            shown = text if len(text) <= PREVIEW_MAX else text[:PREVIEW_MAX - 1] + "…"
+            p, _ = notify(f"Text from {who}", shown, actions=[("copy", "Copy")])
+            follow(p, {"copy": lambda: subprocess.run(["wl-copy"], input=text.encode())})
             return 204, None
         taken, out = set(), {}
         for (fid, f), size in zip(files.items(), sizes):
@@ -194,8 +234,10 @@ class Receiver:
             out[str(fid)] = {"token": secrets.token_hex(16), "path": path, "size": size,
                              "sha256": str(f.get("sha256") or "").lower(), "done": False}
         s = Session(who, ip, out)
+        if self.current():
+            return 409, None
         with self.lock:
-            if self.current():
+            if self.session:
                 return 409, None
             self.session = s
         # Shown until the files are in, then replaced by Received (end)
@@ -205,8 +247,7 @@ class Receiver:
 
     def upload(self, ip, q, length, chunks):
         """One file of the session. chunks(limit) yields the body and raises TooBig past limit bytes."""
-        with self.lock:
-            s = self.current()
+        s = self.current()
         if not s or s.id != q.get("sessionId"):
             return 409 if s else 403
         f = s.files.get(q.get("fileId", ""))
@@ -215,11 +256,20 @@ class Receiver:
             return 403
         if length is not None and length > f["size"]:
             return 413
-        os.makedirs(os.path.dirname(f["path"]), exist_ok=True)
-        part = f["path"] + ".part"
+        folder = os.path.dirname(f["path"])
         h = hashlib.sha256()
         try:
-            with open(part, "wb") as out:
+            os.makedirs(folder, exist_ok=True)
+            # A temp file of this upload's own, removed only by it: a fixed "<name>.part" was also an older upload's
+            # still stuck in its read (which removed the new one's when it failed) and another program's (yt-dlp)
+            name = os.path.basename(f["path"])[:200]   # room for mkstemp's part within the 255 bytes of a name
+            fd, part = tempfile.mkstemp(prefix=f".{name}.", suffix=".part", dir=folder)
+        except OSError as e:
+            print(f"upload of {f['path']} failed: {e}", flush=True)
+            return 500
+        try:
+            with os.fdopen(fd, "wb") as out:
+                os.fchmod(out.fileno(), 0o666 & ~UMASK)
                 for chunk in chunks(f["size"]):
                     out.write(chunk)
                     h.update(chunk)
@@ -236,7 +286,17 @@ class Receiver:
             print(f"checksum mismatch: {f['path']}", flush=True)
             self.remove(part)
             return 422
-        os.replace(part, f["path"])
+        with self.lock:
+            gone = self.session is not s
+        if gone:   # the session ended while this upload ran (expired, cancelled, the sender started again)
+            self.remove(part)
+            return 409
+        try:
+            f["path"] = place(part, f["path"])   # the name again: another file may have taken it meanwhile
+        except OSError as e:
+            print(f"saving {f['path']} failed: {e}", flush=True)
+            self.remove(part)
+            return 500
         f["done"] = True
         if s.finished():
             self.end(s)
@@ -255,10 +315,11 @@ class Receiver:
             if self.session is not s:
                 return
             self.session = None
+        self.finish(s, interrupted, quiet)
+
+    def finish(self, s, interrupted=False, quiet=False):
+        """The notification for a session already taken out. An unfinished upload removes its own temp file."""
         done = [f["path"] for f in s.files.values() if f["done"]]
-        for f in s.files.values():
-            if not f["done"]:
-                self.remove(f["path"] + ".part")
         if quiet:
             close_notification(s.nid)
             return
