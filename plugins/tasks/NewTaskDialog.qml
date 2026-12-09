@@ -41,6 +41,8 @@ FloatingWindow {
                    t => win.add(t, "task"))
         lists.running = true
     }
+    // Opened anew: a failed add waiting comes first, so it isn't left until the card closes again
+    function fresh() { if (failed.length) nextFailure(); else show("", "") }
     function hide() { if (prompt.visible) prompt.answer(false); open = false }
     // Already open behind another window: brought forward with what is typed in it, rather than started again. By its
     // address, as Hyprland ignores Qt's requestActivate here and a title alone could match another app's window
@@ -53,8 +55,8 @@ FloatingWindow {
 
     IpcHandler {
         target: "newTask"
-        function open(): void { if (win.open) win.raise(); else win.show("", "") }
-        function toggle(): void { if (!win.open) win.show("", ""); else if (win.inFront) win.hide(); else win.raise() }
+        function open(): void { if (win.open) win.raise(); else win.fresh() }
+        function toggle(): void { if (!win.open) win.fresh(); else if (win.inFront) win.hide(); else win.raise() }
         function close(): void { win.hide() }
     }
 
@@ -74,12 +76,26 @@ FloatingWindow {
         adder.run(["add", "--json"].concat(list ? ["--list", list] : []).concat(when !== "none" ? ["--due", when] : [])
                   .concat(["--", title]), (x, err) => {
             // err: cli.py's own words, its last line on stderr (AppCli)
-            if (!x || !x.number) { win.show(title, err || "Couldn't add the task."); return }
+            if (!x || !x.number) {
+                win.failed = win.failed.concat([{ title: title, due: when, error: err || "Couldn't add the task." }])
+                win.nextFailure()
+                return
+            }
             keep.command = ["bash", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/quick-add-list"', "sh",
                             win.stateDir, x.list_id || list]
             keep.running = true
             if (then) Quickshell.execDetached([win.app, then, String(x.number)])
         })
+    }
+    // Failed adds, each shown with its own title, error and due in turn: only in a card closed or still empty, so a
+    // second failure or one coming in while something new is typed never replaces what the field has (#4768)
+    property var failed: []
+    function nextFailure() {
+        if (!failed.length || open && prompt.input.text.trim() !== "") return
+        const f = failed[0]
+        failed = failed.slice(1)
+        due = f.due
+        show(f.title, f.error)
     }
     function flush() {
         loaded = true
@@ -110,7 +126,7 @@ FloatingWindow {
         cardTop: 0
         altLabel: "Add and do"
         thirdLabel: "Add and open"
-        onClosed: win.open = false
+        onClosed: { win.open = false; Qt.callLater(win.nextFailure) }
         // Tab and ⇧Tab go round the field, Project and Due; the field passes on the keys it doesn't use, and so do the chips
         Keys.onPressed: e => {
             if (e.key !== Qt.Key_Tab && e.key !== Qt.Key_Backtab) return
