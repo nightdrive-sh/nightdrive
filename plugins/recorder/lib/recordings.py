@@ -57,6 +57,26 @@ def unique(folder, name):
     return candidate
 
 
+def put_new(tmp, folder, name):
+    """Moves the finished file tmp (in folder) to folder/<unique name>.wav without ever replacing a file: one put there
+    after unique() looked (the Hub's sync bringing another computer's recording of the same minute, #4678) makes it
+    look again. Returns the path."""
+    while True:
+        path = folder / (unique(folder, name) + ".wav")
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            continue
+        except OSError:
+            # A disk without hard links (exFAT): replaced after a look, as before
+            if path.exists():
+                continue
+            os.replace(tmp, path)
+            return path
+        os.unlink(tmp)
+        return path
+
+
 def files_of(path):
     """The WAV and every file beside it that belongs to it, the transcript and exports."""
     return [path] + [p for p in (path.with_suffix(ext) for ext in (".txt",) + EXPORTS) if p.exists()]

@@ -250,8 +250,14 @@ def toggle():
 def write_recording(name):
     folder = settings.recordings_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / (recordings.unique(folder, name) + ".wav")
-    wav.join(pieces(), path)
+    # Joined under a hidden name of its own, then given the recording's: a long one takes seconds to join, and its
+    # name, free when the join began, may be taken by then
+    tmp = folder / (".saving-%d.part" % os.getpid())
+    try:
+        wav.join(pieces(), tmp)
+        path = recordings.put_new(tmp, folder, name)
+    finally:
+        tmp.unlink(missing_ok=True)
     return recordings.brief(path)
 
 

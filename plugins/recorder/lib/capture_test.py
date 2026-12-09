@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -93,6 +94,25 @@ class Wav(unittest.TestCase):
         with self.assertRaises(wav.WavError):
             wav.join([self.piece("a.wav", 0), self.dir / "junk.wav"], self.dir / "out.wav")
         self.assertFalse((self.dir / "out.wav").exists())
+
+    def test_a_name_taken_while_saving_isnt_replaced(self):
+        # The Hub's sync puts another computer's recording under the name after unique() looked (#4678)
+        import recordings
+        tmp = self.dir / ".saving.part"
+        tmp.write_bytes(b"mine")
+        real, came = os.link, []
+
+        def link(src, dst):
+            if not came:
+                came.append(dst)
+                Path(dst).write_bytes(b"theirs")
+            return real(src, dst)
+        with mock.patch("os.link", link):
+            path = recordings.put_new(tmp, self.dir, "Standup")
+        self.assertEqual(path.name, "Standup (2).wav")
+        self.assertEqual(path.read_bytes(), b"mine")
+        self.assertEqual((self.dir / "Standup.wav").read_bytes(), b"theirs")
+        self.assertFalse(tmp.exists())
 
 
 class Capture(Env):

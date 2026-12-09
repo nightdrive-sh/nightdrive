@@ -58,15 +58,8 @@ class BigFiles:
         try:
             move_into(part, tmp)
             with self.rule.locked():
-                now = self.local_hash(path)
-                if now is None or now == st.hash:
-                    keep_ours = False       # nothing here, or the same file: nothing to keep
-                elif now != decided:
-                    keep_ours = True
-                if keep_ours:
-                    self.report.kept_both.append(path)
-                    self.rule.keep_file(path)
-                os.replace(tmp, full)
+                while not self.put(path, tmp, full, st.hash, decided, keep_ours):
+                    pass        # a file came under the name between the look and the move: looked at again
         except BaseException:
             try:
                 os.replace(tmp, part)       # back to the state folder, where the next sync finds it fetched
@@ -75,6 +68,34 @@ class BigFiles:
             raise
         self.report.fetched += 1
         self.agreed(path, st.version, st.hash)
+
+    def put(self, path, tmp, full, theirs, decided, keep_ours):
+        """place's look and move, False when a file took the name in between. An app without a lock the Hub knows
+        (Recorder saves without one) may put a file there at any moment: so an empty name is taken with a hard link,
+        which never replaces one, and only a file that is the Hub's or was agreed to go is replaced."""
+        now = self.local_hash(path)
+        if now is None or now == theirs:
+            keep_ours = False       # nothing here, or the same file: nothing to keep
+        elif now != decided:
+            keep_ours = True
+        if keep_ours:
+            self.report.kept_both.append(path)
+            self.rule.keep_file(path)
+        if now is not None and not keep_ours:
+            os.replace(tmp, full)
+            return True
+        try:
+            os.link(tmp, full)
+        except FileExistsError:
+            return False
+        except OSError:
+            # A disk without hard links (exFAT): replaced after a look, as before
+            if os.path.lexists(full):
+                return False
+            os.replace(tmp, full)
+            return True
+        os.unlink(tmp)
+        return True
 
     def push_big(self, path, h):
         """Sends one big file; yields the path of this side's copy when the Hub had another file of the name."""
