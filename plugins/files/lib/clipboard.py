@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Files on the desktop's clipboard, offered as several types at once (#3304): `clipboard.py copy|cut PATH…`.
+"""Files on the desktop's clipboard, offered as several types at once (#3304): `clipboard.py copy|cut PATH…`,
+or `clipboard.py copy|cut --paths-from -` with the paths on stdin, separated by NUL (Clip.qml: 20 000 paths in argv
+pass ARG_MAX and the helper never started, leaving the clipboard as it was, #4722). It exits once the clipboard is
+taken (0) or not (1, why on stderr), and goes on in the background answering pastes.
 
 y / ⌘C and x / ⌘X in Files put the paths here. wl-copy offers one type a time, and one type can't serve everyone who
 pastes: a file browser wants the files, a terminal or a text field wants the paths as text, so the one who pastes picks
@@ -17,6 +20,7 @@ import itertools
 import os
 import socket
 import struct
+import subprocess
 import sys
 from urllib.parse import quote
 
@@ -179,15 +183,34 @@ def daemonize():
         os.dup2(null, fd)
 
 
+def paths_from(stream):
+    """NUL-separated paths, as Clip.qml writes them; empty ones (a trailing NUL) dropped"""
+    return [os.fsdecode(b) for b in stream.read().split(b"\0") if b]
+
+
+def fallback(uris):
+    """wl-copy with the uri-list on its stdin: as one argument, 20 000 paths pass the kernel's 128 KiB a string.
+    wl-copy forks to serve and its first process exits once it has the clipboard, as this one does."""
+    try:
+        return subprocess.run(["wl-copy", "--type", "text/uri-list"], input=uris, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode
+    except OSError as e:
+        print("clipboard.py: wl-copy: %s" % e, file=sys.stderr)
+        return 1
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     # Options only before "--": after it a name may start with a dash
     opts, paths = (argv[:argv.index("--")], argv[argv.index("--") + 1:]) if "--" in argv else (argv, [])
     foreground = "--foreground" in opts
-    opts = [a for a in opts if a != "--foreground"]
+    from_stdin = opts[-2:] == ["--paths-from", "-"]
+    opts = [a for a in (opts[:-2] if from_stdin else opts) if a != "--foreground"]
     paths = opts[1:] + paths
+    if from_stdin:
+        paths += paths_from(sys.stdin.buffer)
     if not opts or opts[0] not in ("copy", "cut") or not paths:
-        print("usage: clipboard.py copy|cut [--foreground] [--] PATH…", file=sys.stderr)
+        print("usage: clipboard.py copy|cut [--foreground] [--paths-from - | [--] PATH…]", file=sys.stderr)
         return 2
     paths = [os.path.abspath(p) for p in paths]
     data = payloads(paths, opts[0] == "cut")
@@ -197,7 +220,7 @@ def main(argv=None):
         print("clipboard.py: %s" % e, file=sys.stderr)
         taken = None
     if not taken:
-        os.execvp("wl-copy", ["wl-copy", "--type", "text/uri-list", "--", data["text/uri-list"].decode()])
+        return fallback(data["text/uri-list"])
     if not foreground:
         daemonize()
     try:

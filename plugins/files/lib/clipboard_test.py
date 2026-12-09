@@ -3,8 +3,10 @@
 files for file browsers (Nautilus's type with copy or cut, a uri-list), and the paths as text for a terminal or a
 text field, one a line; and the Wayland strings the helper writes and reads."""
 
+import io
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -42,6 +44,23 @@ class Offers(unittest.TestCase):
             b = clipboard._string(s)
             self.assertEqual(len(b) % 4, 0)
             self.assertEqual(clipboard._read_string(b + b"tail", 0), (s, len(b)))
+
+    def test_paths_from_stdin(self):
+        """Clip.qml writes them NUL-separated (#4722): names with a newline or a dash are names"""
+        self.assertEqual(clipboard.paths_from(io.BytesIO("\0".join(PATHS + ["/a\nb"]).encode())), PATHS + ["/a\nb"])
+        self.assertEqual(clipboard.paths_from(io.BytesIO(b"/a\0")), ["/a"])
+        with mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(b""))):
+            self.assertEqual(clipboard.main(["copy", "--paths-from", "-"]), 2)   # none: usage, nothing taken
+
+    def test_fallback_through_stdin(self):
+        """Without data-control, wl-copy gets the uri-list on stdin: one argument passes 128 KiB with 20 000 paths"""
+        with mock.patch.object(clipboard.subprocess, "run") as r:
+            r.return_value.returncode = 0
+            self.assertEqual(clipboard.fallback(b"file:///a\r\n"), 0)
+            self.assertEqual(r.call_args.args[0], ["wl-copy", "--type", "text/uri-list"])
+            self.assertEqual(r.call_args.kwargs["input"], b"file:///a\r\n")
+        with mock.patch.object(clipboard.subprocess, "run", side_effect=FileNotFoundError("wl-copy")):
+            self.assertEqual(clipboard.fallback(b"x"), 1)
 
     def test_usage(self):
         self.assertEqual(clipboard.main(["copy"]), 2)

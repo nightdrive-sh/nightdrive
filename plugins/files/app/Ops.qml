@@ -7,17 +7,21 @@ import "Format.js" as Format
 // rename, new, compress, extract, and the trash's restore and delete. A change's result names its undo (cli.py's "undo"), which the toast's
 // Undo and ⌘Z run. A copy or move that takes a while shows how far it is in a toast that stays, with Stop (SIGTERM:
 // cli.py removes the file it was writing and keeps what it had done, Undo included).
+// The arguments go on stdin (cli.py --args-from -), never argv: 20 000 paths pass ARG_MAX, and a process that doesn't
+// start calls no onExited, so the change did nothing and said nothing (#4722). One that fails to start all the same
+// (no python3) is told through then, as a failure is.
 QtObject {
     id: root
     required property var app             // the window: helper, say(), offer(), toast, done(result) to pick what came
     property var undos: []                // newest last: [{ undo: [cli args], said }]
     readonly property int undoDepth: 30
-    property int busy: 0                  // changes under way
 
     readonly property Component runner: Component {
         Process {
             id: p
             property var then: null
+            property var args: []
+            property bool began: false
             property var last: null
             property string label: ""     // "Copying", "Moving": the progress toast's word
             stdout: SplitParser {
@@ -32,16 +36,24 @@ QtObject {
                 }
             }
             stderr: StdioCollector { id: err }
+            stdinEnabled: true
+            // NUL between the arguments and none after the last, so an empty last one (place-move's --before) stays;
+            // closing stdin waits for what is written to go
+            onStarted: { began = true; write(args.join("\0")); args = []; stdinEnabled = false }
             onExited: code => {
-                root.busy--
                 then(code === 0 ? last : null, err.text.trim().split("\n").pop() || "That didn't work: files log says why.")
+                destroy()
+            }
+            // Never started: running goes false with no started before it, and no exited after
+            onRunningChanged: if (!running && !began) {
+                then(null, "That didn't work: Files couldn't start its helper.")
                 destroy()
             }
         }
     }
     function run(args, then, label) {
-        busy++
-        const p = runner.createObject(root, { command: ["python3", app.helper].concat(args), then: then, label: label || "" })
+        const p = runner.createObject(root, { command: ["python3", app.helper, "--args-from", "-"], args: args,
+                                              then: then, label: label || "" })
         p.running = true
     }
 
@@ -101,9 +113,10 @@ QtObject {
     function trash(paths) {
         if (paths.length) change(["trash", "--"].concat(paths), "Moved " + count(paths.length, Format.base(paths[0])) + " to the trash")
     }
-    function rename(path, name) { change(["rename", path, name], "Renamed to " + name) }
+    // "--" before the names: a name that starts with a dash is a name, not an option cli.py refuses
+    function rename(path, name) { change(["rename", "--", path, name], "Renamed to " + name) }
     function create(folder, name, isDir) {
-        change(["new", folder, name].concat(isDir ? ["--dir"] : []), (isDir ? "New folder " : "New file ") + name)
+        change(["new"].concat(isDir ? ["--dir"] : [], ["--", folder, name]), (isDir ? "New folder " : "New file ") + name)
     }
     // The trash's own: back where they were (Undo trashes them again), and for good (no undo: AppConfirm asks first)
     function restore(ids) {

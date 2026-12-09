@@ -30,6 +30,10 @@ the window closes (detached), and one that fails partway has "error" beside what
   info PATH                    owner, permissions, size, times and type (info.py)
   executable PATH on|off       the execute bit (x wherever r is; off: for no one)   undo: set-mode
   set-mode PATH MODE           a file's mode back as it was (octal)
+
+`cli.py --args-from -` reads the command's arguments from stdin instead, separated by NUL (no NUL after the last, so
+an empty last argument stays): the window runs every change so (Ops.qml), as 20 000 paths in argv pass ARG_MAX and the
+process never starts (#4722).
 """
 import argparse, json, os, signal, sys, time
 from pathlib import Path
@@ -228,7 +232,16 @@ def parser():
     return p
 
 
+def args_from(stream):
+    """The arguments as Ops.qml writes them: UTF-8, separated by NUL. A name that isn't UTF-8 comes as argv would."""
+    data = stream.read()
+    return [os.fsdecode(b) for b in data.split(b"\0")] if data else []
+
+
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:2] == ["--args-from", "-"]:
+        argv = args_from(sys.stdin.buffer) + argv[2:]
     a = parser().parse_args(argv)
     if a.verb in ("copy", "move"):
         return detached(lambda: answer(a))

@@ -29,7 +29,9 @@ DropArea {
     onPathsChanged: {
         probe.running = false
         folders = own ? true : null
-        if (!own && paths.length) {
+        // Thousands of paths pass ARG_MAX and the probe never starts (#4722): so many are no places to add anyway
+        if (!own && paths.length > 500) folders = false
+        else if (!own && paths.length) {
             probe.asked = paths
             probe.command = ["sh", "-c", 'for p; do [ -d "$p" ] || exit 1; done', "sh"].concat(paths)
             probe.running = true

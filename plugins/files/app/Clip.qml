@@ -16,11 +16,33 @@ QtObject {
     readonly property var cut: shared.cut   // the paths of the last cut, while the clipboard still holds them
     readonly property var cutSet: { const s = {}; for (const p of cut) s[p] = true; return s }
 
+    // The paths go on clipboard.py's stdin, NUL between them: in argv 20 000 of them passed ARG_MAX, the helper never
+    // started, and "Copied" was said over what the clipboard held before, which p then pasted (#4722). It exits once
+    // it has the clipboard (then serves in the background), so the toast and the cut wait for that.
     function copy(paths, isCut) {
         if (!paths.length) return
-        Quickshell.execDetached(["python3", Quickshell.shellDir + "/../lib/clipboard.py", isCut ? "cut" : "copy", "--"].concat(paths))
-        shared.cut = isCut ? paths.slice() : []
-        app.say((isCut ? "Cut " : "Copied ") + (paths.length === 1 ? Format.base(paths[0]) : paths.length + " items"))
+        copier.createObject(root, { paths: paths.slice(), isCut: !!isCut })
+    }
+    readonly property Component copier: Component {
+        Process {
+            id: c
+            property var paths: []
+            property bool isCut: false
+            property bool began: false
+            running: true
+            command: ["python3", Quickshell.shellDir + "/../lib/clipboard.py", isCut ? "cut" : "copy", "--paths-from", "-"]
+            stdinEnabled: true
+            stderr: StdioCollector { id: cerr }
+            onStarted: { began = true; write(paths.join("\0")); stdinEnabled = false }
+            onExited: code => {
+                if (code === 0) {
+                    root.shared.cut = c.isCut ? c.paths : []
+                    root.app.say((c.isCut ? "Cut " : "Copied ") + (c.paths.length === 1 ? Format.base(c.paths[0]) : c.paths.length + " items"))
+                } else root.app.say("Not copied: " + (cerr.text.trim().split("\n").pop() || "the clipboard couldn't be taken"), true)
+                destroy()
+            }
+            onRunningChanged: if (!running && !began) { root.app.say("Not copied: Files couldn't start its clipboard helper", true); destroy() }
+        }
     }
 
     // Reads the types on offer, then the one wanted; then copies or moves into the folder
