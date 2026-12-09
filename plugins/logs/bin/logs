@@ -24,10 +24,12 @@ install_app() {
   command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
   "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
   echo "Installed: $apps/nightdrive-logs.desktop"
+  # the alerts kept through an uninstall follow again (#4803)
+  python3 "$LIB/alert.py" resume
 }
 
 # Takes Logs out of the desktop's apps, and stops its alerts; the files and alerts you added stay in
-# ~/.config/nightdrive/logs.json
+# ~/.config/nightdrive/logs.json, and install starts the alerts again
 uninstall_app() {
   local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true

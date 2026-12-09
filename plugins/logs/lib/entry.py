@@ -27,6 +27,9 @@ LEVEL_WORD = re.compile(r'\b(CRITICAL|FATAL|EMERGENCY|ALERT|PANIC|ERROR|ERR|WARN
 # A level in brackets in any case, as MariaDB's [Note] [Warning] [ERROR] and many servers write it
 BRACKET_LEVEL = re.compile(r'\[(note|notice|info|warn|warning|error|err|crit|critical|fatal|alert|emerg|debug)\]', re.I)
 ERROR_WORD = re.compile(r'(^|[\s:\]])(\w*Error|\w*Exception|Traceback)\b')
+# A program's colours (\x1b[31mERROR\x1b[0m, as containers often write): taken out before a level is guessed, as "m"
+# and "E" would make one word of it and \b wouldn't match (#4803)
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 FLUSH_IDLE = 0.3   # s without a new line before a pending row (its trace may go on) is let out while following
 
 
@@ -39,7 +42,7 @@ def level_name(word):
 
 def guess_level(text):
     """The level of a plain log line from its words; info when it names none"""
-    head = text[:300]
+    head = ANSI.sub("", text[:300])
     m = BRACKET_LEVEL.search(head) or LEVEL_WORD.search(head)
     if m:
         return level_name(m.group(1))

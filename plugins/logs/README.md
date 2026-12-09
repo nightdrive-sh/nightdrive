@@ -33,7 +33,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 
 - A window keeps the last 5000 entries of its source; it reads the last 1000 when the source opens.
 - A signal's rules (`rule.fired`) show under the signal that fired them.
-- `log.error` comes from the logs you picked with `a` (or `logs alert add`), at error or worse and from then on: at most one a minute per log (the rest counted in its `count`), its message cut to 300 characters with codes and keys hidden. A service of its own follows them (`nightdrive-logs-alert.service`), running only while one is picked. The signal bus itself can't be picked.
+- `log.error` comes from the logs you picked with `a` (or `logs alert add`), at error or worse and from then on: at most one a minute per log (the rest counted in its `count`), its message cut to 300 characters with codes and keys hidden. A service of its own follows them (`nightdrive-logs-alert.service`), running only while one is picked (`logs uninstall` stops it, `logs install` starts it again). A service's Python traceback counts as an error, as in the window. The signal bus itself can't be picked.
 - What goes to Claude has its codes, keys and passwords hidden first, as `logs_recent`'s; at most the last 50 marked entries, each trace its last 60 lines.
 - Below 720 px the sidebar and the entries take turns (`Tab` or the header's button shows the sources), and below 560 px an entry's time and unit go on a line over its message.
 
@@ -43,7 +43,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | --- | --- |
 | `journal:UNIT` | A user unit (`journal:nightdrive-mail-sync.service`); `journal:user` all of them |
 | `journal:system`, `journal:system:UNIT` | The system journal, or one of its units (all of it only in the `wheel` or `systemd-journal` group) |
-| `file:PATH` | A log file; a glob reads its newest match. Laravel's format is read with its context and trace; Apache's and nginx's error and access logs (a 4xx a warning, a 5xx an error), PHP's error log and PHP-FPM's with their levels and times; any other line by line, its level guessed from words such as ERROR and WARN |
+| `file:PATH` | A log file; a glob reads its newest match. Laravel's format is read with its context and trace; Apache's and nginx's error and access logs (a 4xx a warning, a 5xx an error), PHP's error log and PHP-FPM's with their levels and times; any other line by line, its level guessed from words such as ERROR and WARN, coloured or not |
 | `docker:NAME`, `podman:NAME` | A container's log (`docker logs`), stdout and stderr, at the engine's times. Docker's are listed only when you may use it (the `docker` group) |
 | `ssh:HOST`, `ssh:HOST:journal:…`, `ssh:HOST:file:PATH` | Another computer's journal (its system journal by default, any `journal:` source as above) or a file there (absolute, or in the home you log in to; no glob), read over ssh. Read only: only `journalctl` and `tail` run there. ssh asks nothing (BatchMode), so a key or agent must let you in and its host key be known: `ssh HOST` once in a terminal first |
 | `signals`, `signals:PATTERN` | The signal bus ([docs/signals.md](../../docs/signals.md)); `rule.fired` points at the signal that fired it. Only read, never kept |
@@ -51,7 +51,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 - Found by themselves: `~/Projects/*/storage/logs/*.log`; a daily log's files (`laravel-2026-12-05.log` …) are one source, its newest file.
 - Web: Apache's, nginx's and PHP-FPM's services (their lines in the system journal) and current logs in `/var/log/httpd`, `apache2`, `nginx` and `php-fpm`. Fedora lets only root read `/var/log/httpd`: its `error_log` shows with a lock, and opening it gives the one-time command that lets you read it (`sudo setfacl -R -m u:$USER:rX /var/log/httpd && sudo setfacl -d -m u:$USER:rX /var/log/httpd`).
 - Your own files and remote logs (`logs add`) are kept in `~/.config/nightdrive/logs.json`, on this machine only.
-- Following a file goes on through its rotation (`tail -F`).
+- Following a file goes on through its rotation (`tail -F`); a glob's moves on to a newer match (a daily log's next day) within 30 seconds.
 
 ## Commands
 

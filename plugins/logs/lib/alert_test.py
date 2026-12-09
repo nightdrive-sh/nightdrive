@@ -14,8 +14,10 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LOGS = os.path.join(os.path.dirname(HERE), "bin", "logs")
 sys.path.insert(0, HERE)
 import alert    # noqa: E402
+import filelog  # noqa: E402
 import sources  # noqa: E402
 
 
@@ -74,6 +76,27 @@ class PickTest(unittest.TestCase):
         calls.clear()
         alert.service(run)
         self.assertEqual(calls, [["disable", "--now", alert.UNIT]])
+
+
+    def test_install_follows_the_picks_kept_through_an_uninstall(self):
+        # logs install with a stand-in systemctl first in PATH: what it was asked goes to a file
+        bindir, called = os.path.join(self.tmp, "bin"), os.path.join(self.tmp, "systemctl.calls")
+        os.makedirs(bindir)
+        with open(os.path.join(bindir, "systemctl"), "w") as f:
+            f.write(f'#!/bin/sh\necho "$@" >> {called}\n')
+        os.chmod(os.path.join(bindir, "systemctl"), 0o755)
+        env = dict(os.environ, PATH=bindir + os.pathsep + os.environ["PATH"],
+                   XDG_DATA_HOME=os.path.join(self.tmp, "data"))
+
+        def install():
+            return subprocess.run([LOGS, "install"], env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(install().returncode, 0)
+        self.assertFalse(os.path.exists(called))       # nothing picked: no service
+        alert.add("journal:a.service")
+        r = install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(called) as f:
+            self.assertEqual(f.read().splitlines(), [f"--user enable {alert.UNIT_FILE}", f"--user restart {alert.UNIT}"])
 
 
 class LimiterTest(unittest.TestCase):
@@ -153,6 +176,41 @@ class WatchTest(unittest.TestCase):
         stop.set()
         self.assertEqual([d["message"] for d in sent], ["ERROR now it broke"])
         self.assertEqual(sent[0]["title"], self.log)
+
+    def test_a_daily_log_moves_on_to_its_new_file(self):
+        # laravel-*.log: yesterday's is followed, then today's comes, and its error is sent (#4803)
+        old, new = os.path.join(self.tmp, "app-2026-12-08.log"), os.path.join(self.tmp, "app-2026-12-09.log")
+        os.rename(self.log, old)
+        os.utime(old, (time.time() - 3600,) * 2)
+        sent, stop = [], threading.Event()
+        lim = alert.Limiter(sent.append)
+        with mock.patch.object(filelog, "SWITCH_EVERY", 0.3):
+            t = threading.Thread(target=alert.watch, args=("file:" + self.tmp + "/app-*.log", lim, stop), daemon=True)
+            t.start()
+            time.sleep(0.7)
+            with open(new, "w") as f:
+                f.write("2026-12-09 00:00:01 ERROR a new day, broken\n")
+            for _ in range(50):
+                if sent:
+                    break
+                time.sleep(0.1)
+            stop.set()
+            t.join(5)
+        self.assertEqual([d["message"] for d in sent], ["ERROR a new day, broken"])
+        self.assertFalse(t.is_alive())      # stop ends tail too
+
+    def test_a_traceback_at_priority_6_is_sent(self):
+        # a service's traceback on stderr: every line at info in the journal, an error only once folded (#4803)
+        argv, parser, _ = alert.command("journal:a.service")
+        self.assertNotIn("-p", argv)
+        sent = []
+        lim = alert.Limiter(sent.append)
+        for i, msg in enumerate(["Traceback (most recent call last):", '  File "/x/a.py", line 1, in <module>',
+                                 "KeyError: 'token'", "next run"]):
+            for e in parser.push(json.dumps({"__REALTIME_TIMESTAMP": str(1796457600000000 + i), "PRIORITY": "6",
+                                             "_SYSTEMD_USER_UNIT": "a.service", "_PID": "7", "MESSAGE": msg})):
+                lim.offer(e)
+        self.assertEqual([(d["message"], d["level"]) for d in sent], [("KeyError: 'token'", "error")])
 
 
 if __name__ == "__main__":

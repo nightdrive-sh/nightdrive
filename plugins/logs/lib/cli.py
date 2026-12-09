@@ -97,21 +97,15 @@ def show(a):
     emit, follow_with = printer(a.json and a.follow), None
 
     if kind == "journal":
-        # journalctl filters itself (matches() again only for rows folded together); following, one journalctl -f
-        # gives the last N and what comes after, with no gap between them
-        if a.follow:
-            rows = []
-            follow_with = (journal.argv(a.source, a.n, since, level, a.grep, follow=True), journal.Parser(a.source))
-        else:
-            rows = run_lines(journal.argv(a.source, a.n, since, level, a.grep), journal.Parser(a.source))
-            rows.sort(key=lambda e: e["ts"] or 0)   # a traceback held while other units' lines passed
+        rows, follow_with = journal_rows(a, keep, lambda n, follow, after: journal.argv(
+            a.source, n, since, level, a.grep, follow, after))
     elif kind == "file":
         path = filelog.resolve(a.source[len("file:"):])
         if not path:
             fail(filelog.denied_hint(a.source[len("file:"):]) or f"{a.source}: no such file")
         file_kind = filelog.kind_of(path)
         rows = filelog.tail(path, a.source, a.n, keep, file_kind, since)
-        follow_with = (filelog.tail_argv(path), filelog.parser(file_kind, a.source))
+        follow_with = lambda: follow_file(a.source, path, keep, emit)   # noqa: E731
     elif kind in containers.ENGINES:
         rows, follow_with = container_rows(a, since)
     elif kind == "ssh":
@@ -131,9 +125,46 @@ def show(a):
         return
     for e in rows:
         emit(e)
-    if a.follow:
+    if a.follow and callable(follow_with):
+        follow_with()
+    elif a.follow:
         argv, parser, *merge = follow_with
         follow(argv, Filtered(parser, keep), emit, *merge)
+
+
+def follow_file(source, path, keep, emit):
+    """A file followed as follow() follows a command, moving on to a glob's newer file (filelog.follow)"""
+    err = tempfile.TemporaryFile()
+    try:
+        code = filelog.follow(source[len("file:"):], source, lambda e: keep(e) and emit(e), path=path, stderr=err)
+    except OSError as e:
+        fail(f"tail: {e}")
+    except (KeyboardInterrupt, BrokenPipeError):
+        return
+    if code:
+        err.seek(0)
+        fail(last_line(err.read(), ["tail"], code))
+
+
+def journal_rows(a, keep, make_argv):
+    """A journal's last N rows that pass, here or over ssh (make_argv(n, follow, after) → journalctl's command), and
+    how it is followed. Where journalctl filters itself (matches() again only for rows folded together), one
+    journalctl -f gives the last N and what comes after, with no gap. A level it can't filter (journal.cuts: a
+    traceback at info) is read without it, again with more lines until N rows pass, and followed after the last
+    line's cursor."""
+    filtered = journal.cuts(entry.level_name(a.level) if a.level else None)
+    if a.follow and not filtered:
+        return [], (make_argv(a.n, True, None), journal.Parser(a.source))
+    want = journal.read_more(a.n, filtered)
+    while True:
+        counted = journal.Counted(journal.Parser(a.source))
+        rows = run_lines(make_argv(want, False, None), counted)
+        rows.sort(key=lambda e: e["ts"] or 0)   # a traceback held while other units' lines passed
+        if not filtered or counted.lines < want or want >= journal.MAX_LINES or \
+                sum(1 for e in rows if keep(e)) >= a.n:
+            break
+        want = min(want * journal.MORE, journal.MAX_LINES)
+    return rows, ((make_argv(0, True, counted.cursor()), journal.Parser(a.source)) if a.follow else None)
 
 
 def remote_rows(a, since, level, keep):
@@ -141,10 +172,8 @@ def remote_rows(a, since, level, keep):
     file's end read whole and its kind told from it (remote.py)"""
     _, inner = remote.split(a.source)
     if inner.startswith("journal:"):
-        argv = remote.journal_argv(a.source, a.n, since, level, a.grep, follow=a.follow)
-        if a.follow:
-            return [], (argv, journal.Parser(a.source))
-        return sorted(run_lines(argv, journal.Parser(a.source)), key=lambda e: e["ts"] or 0), None
+        return journal_rows(a, keep, lambda n, follow, after: remote.journal_argv(
+            a.source, n, since, level, a.grep, follow, after))
     if a.follow:
         marker = remote.new_marker()
         return [], (remote.file_argv(a.source, a.n, marker), remote.FollowParser(a.source, a.n, keep, marker))

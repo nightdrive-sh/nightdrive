@@ -69,9 +69,17 @@ def scope(source):
     return False, None if rest == "user" else rest
 
 
-def argv(source, n=200, since=None, level=None, grep=None, follow=False):
-    """The journalctl command for a source: the last N rows (since: epoch seconds; level: the least urgent one shown;
-    grep: case-insensitive, journalctl's own -g), then following with -f"""
+def cuts(level):
+    """Whether journalctl's -p for LEVEL would leave rows out that folding makes LEVEL: a service's traceback on stderr
+    is at info (6), and only Folder makes it an error (#4803). So above info, the level is filtered after folding,
+    reading every line: the caller asks for more lines (read_more) and filters itself."""
+    return bool(level) and level in MAX_PRIORITY and MAX_PRIORITY[level] < MAX_PRIORITY["info"]
+
+
+def argv(source, n=200, since=None, level=None, grep=None, follow=False, after=None):
+    """The journalctl command for a source: the last N rows (since: epoch seconds; level: the least urgent one shown,
+    passed to journalctl only where it cuts nothing, see cuts(); grep: case-insensitive, journalctl's own -g), then
+    following with -f; after: a cursor, what comes after it instead of the last N"""
     system, unit = scope(source)
     cmd = ["journalctl", "-o", "json", "--no-pager", "-q", "-n", str(n)]
     if not system:
@@ -80,13 +88,48 @@ def argv(source, n=200, since=None, level=None, grep=None, follow=False):
         cmd += ["-u", unit]
     if since is not None:
         cmd += ["--since", "@%d" % int(since)]
-    if level and level in MAX_PRIORITY:
+    if level and level in MAX_PRIORITY and not cuts(level):
         cmd += ["-p", "0..%d" % MAX_PRIORITY[level]]
     if grep:
         cmd += ["-g", grep, "--case-sensitive=false"]
+    if after:
+        cmd += ["--after-cursor", after]     # overrides -n
     if follow:
         cmd.append("-f")
     return cmd
+
+
+def read_more(n, filtered):
+    """How many lines to read first for N rows: N, or with a level filtered after folding many more (read again with
+    MORE times as many until N rows pass, or the journal's start, or MAX_LINES)"""
+    return max(n * 10, 2000) if filtered else n
+
+
+MORE = 4
+MAX_LINES = 200000
+
+
+class Counted:
+    """A parser that counts the lines it was given and keeps the last one's cursor: whether journalctl gave all it
+    was asked (so there may be more before), and where following goes on from"""
+
+    def __init__(self, parser):
+        self.parser, self.lines, self.last = parser, 0, None
+
+    def push(self, line):
+        if line.strip():
+            self.lines += 1
+            self.last = line
+        return self.parser.push(line)
+
+    def flush(self):
+        return self.parser.flush()
+
+    def cursor(self):
+        try:
+            return json.loads(self.last).get("__CURSOR") if self.last else None
+        except ValueError:
+            return None
 
 
 def parse_units(out):

@@ -78,9 +78,9 @@ def ssh(host, words):
     return SSH + ["--", host, shlex.join(words)]
 
 
-def journal_argv(source, n=200, since=None, level=None, grep=None, follow=False):
+def journal_argv(source, n=200, since=None, level=None, grep=None, follow=False, after=None):
     host, inner = split(source)
-    return ssh(host, journal.argv(inner, n, since, level, grep, follow))
+    return ssh(host, journal.argv(inner, n, since, level, grep, follow, after))
 
 
 def lines_for(n):

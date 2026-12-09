@@ -2,13 +2,19 @@
 """Tests for Logs' parsers on the fixtures in testdata/: Laravel with a trace (laravel.py), the journal's JSON
 (journal.py), the bus's signals (signals_src.py), plain files (filelog.py) and what they share (entry.py). No journal,
 no bus: only fixtures."""
+import argparse
 import datetime
+import json
 import os
+import shutil
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import cli          # noqa: E402
 import entry        # noqa: E402
 import filelog      # noqa: E402
 import journal      # noqa: E402
@@ -85,9 +91,12 @@ class JournalTest(unittest.TestCase):
         self.assertEqual((e["message"], e["trace"]), ("hi�", "two"))
 
     def test_argv(self):
-        self.assertEqual(journal.argv("journal:x.service", 5, 1000.5, "warning", "boom"),
+        self.assertEqual(journal.argv("journal:x.service", 5, 1000.5, "info", "boom"),
                          ["journalctl", "-o", "json", "--no-pager", "-q", "-n", "5", "--user", "-u", "x.service",
-                          "--since", "@1000", "-p", "0..4", "-g", "boom", "--case-sensitive=false"])
+                          "--since", "@1000", "-p", "0..6", "-g", "boom", "--case-sensitive=false"])
+        # above info, -p would leave a traceback out (at info until folded): filtered after folding instead
+        self.assertNotIn("-p", journal.argv("journal:x.service", level="error"))
+        self.assertEqual(journal.argv("journal:user", after="c9", follow=True)[-3:], ["--after-cursor", "c9", "-f"])
         self.assertNotIn("--user", journal.argv("journal:system"))
         self.assertEqual(journal.argv("journal:system:sshd.service", follow=True)[-3:], ["-u", "sshd.service", "-f"])
         self.assertEqual(journal.scope("journal:user"), (False, None))
@@ -96,6 +105,70 @@ class JournalTest(unittest.TestCase):
         loaded = journal.parse_units("● a.service loaded failed failed A\nb@one.service loaded active running B\n"
                                      "run-123.service loaded active running transient\n")
         self.assertEqual(journal.with_files(loaded, ["a.service", "b@.service"]), ["a.service", "b@one.service"])
+
+
+def traceback_journal(path, infos=30):
+    """A journal as journalctl -o json gives it: a service's Python traceback on stderr, every line at priority 6,
+    among many info lines"""
+    lines, t = [], 1796457600000000
+
+    def add(msg, pid="7"):
+        nonlocal t
+        t += 1000
+        lines.append(json.dumps({"__REALTIME_TIMESTAMP": str(t), "PRIORITY": "6", "_PID": pid, "MESSAGE": msg,
+                                 "_SYSTEMD_USER_UNIT": "app.service", "__CURSOR": f"c{len(lines)}"}))
+    add("starting")
+    add("Traceback (most recent call last):")
+    add('  File "/x/app.py", line 3, in <module>')
+    add("KeyError: 'token'")
+    for i in range(infos):
+        add(f"tick {i}", pid="8")
+    with open(path, "w") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+class JournalLevelTest(unittest.TestCase):
+    """--level error (and logs_recent's level) shows a traceback that only folding makes an error (#4803)"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.path = os.path.join(self.tmp, "journal.jsonl")
+        traceback_journal(self.path)
+        self.asked = []
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def make_argv(self, n, follow, after):
+        # journalctl's -n as tail's: the last N lines
+        self.asked.append((n, follow, after))
+        return ["tail", "-n", str(n), self.path]
+
+    def args(self, **kw):
+        return argparse.Namespace(**{"source": "journal:app.service", "n": 1, "level": "error", "follow": False} | kw)
+
+    def test_a_traceback_at_priority_6_is_an_error(self):
+        rows = feed(journal.Parser("journal:app.service"), open(self.path).read())
+        tb = [e for e in rows if entry.matches(e, "error")]
+        self.assertEqual([(e["message"], e["level"]) for e in tb], [("KeyError: 'token'", "error")])
+
+    def test_read_again_with_more_until_it_passes(self):
+        with mock.patch.object(journal, "read_more", lambda n, filtered: 5 if filtered else n), \
+                mock.patch.object(journal, "MORE", 4):
+            rows, follow_with = cli.journal_rows(self.args(), lambda e: entry.matches(e, "error"), self.make_argv)
+        self.assertEqual([e["message"] for e in rows if entry.matches(e, "error")], ["KeyError: 'token'"])
+        self.assertEqual([n for n, _, _ in self.asked], [5, 20, 80])   # 80 > the journal's 34 lines: its start
+        self.assertIsNone(follow_with)
+
+    def test_following_goes_on_after_the_last_line_read(self):
+        rows, (argv, _) = cli.journal_rows(self.args(follow=True), lambda e: entry.matches(e, "error"),
+                                           self.make_argv)
+        self.assertEqual(self.asked[-1], (0, True, "c33"))
+        self.assertIn("KeyError: 'token'", [e["message"] for e in rows])
+
+    def test_a_level_journalctl_can_filter_is_its_own(self):
+        cli.journal_rows(self.args(level="info", follow=True), lambda e: True, self.make_argv)
+        self.assertEqual(self.asked, [(1, True, None)])
 
 
 class SignalsTest(unittest.TestCase):
@@ -142,6 +215,20 @@ class PlainTest(unittest.TestCase):
         e = self.rows[4]
         self.assertTrue(e["message"].startswith("Exception in thread"))
         self.assertEqual(len(e["trace"].split("\n")), 2)
+
+
+class ColourTest(unittest.TestCase):
+    """A program's colours (a container's) hide neither the level nor the time (#4803)"""
+
+    def test_a_coloured_level(self):
+        self.assertEqual(entry.guess_level("\x1b[31mERROR\x1b[0m db gone"), "error")
+        self.assertEqual(entry.guess_level("\x1b[1;33mWARN\x1b[0m slow"), "warning")
+        self.assertEqual(entry.guess_level("db gone"), "info")
+
+    def test_a_coloured_line_of_a_file(self):
+        rows = filelog.parse_text("\x1b[2m2026-12-05 09:00:00\x1b[0m \x1b[31mERROR\x1b[0m db gone\n", "plain", "f")
+        self.assertEqual((rows[0]["level"], rows[0]["message"]), ("error", "ERROR db gone"))
+        self.assertEqual(rows[0]["time"][:19], "2026-12-05T09:00:00")
 
 
 class EntryTest(unittest.TestCase):

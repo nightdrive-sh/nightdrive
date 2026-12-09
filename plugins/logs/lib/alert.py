@@ -3,10 +3,13 @@
   alert.py add SOURCE | remove SOURCE   pick a source, or let it go (logs.json's "alerts"), and start, restart or stop
                                         the service to match
   alert.py list [--json]                the picked ones
+  alert.py resume                       the service started again when any is picked (logs install: uninstall
+                                        stopped it and kept the picks)
   alert.py run                          the service (nightdrive-logs-alert.service): follows each picked source from
                                         now on and sends log.error for every row at error or worse
 
-Each source is followed by the command Logs follows it with (journalctl -f, tail -F, ENGINE logs -f, the same over
+Each source is followed by the command Logs follows it with (journalctl -f, tail -F and a glob's newer file once
+there is one, ENGINE logs -f, the same over
 ssh), from now on only, and started again RETRY seconds after it ends (a container stopped, a file not there yet, ssh
 down). A source sends at most one signal a GAP: the first error at once, and what comes in the minute after as one
 signal once it is over, its count saying how many (the latest one's message). The message is masked
@@ -19,7 +22,6 @@ import argparse
 import importlib.util
 import json
 import os
-import re
 import subprocess
 import sys
 import threading
@@ -42,7 +44,7 @@ TOPIC = "log.error"
 GAP = 60.0           # s: a source's signals at most this often
 RETRY = 30.0         # s before a source's command that ended is started again
 MESSAGE_MAX = 300    # characters of a message in the signal
-ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+ANSI = entry.ANSI
 
 
 def fail(msg, code=1):
@@ -98,6 +100,12 @@ def remove(source):
     return True
 
 
+def resume(run=subprocess.run):
+    """After logs install: the service again for the picks kept through an uninstall, else nothing (a Logs never
+    picked from has no service to stop). → whether it runs"""
+    return service(run) if picked() else False
+
+
 def service(run=subprocess.run):
     """The service as the picks want it: (re)started while any is picked, else stopped. Enabled by its path, as
     plugins/README.md › Services says, so a plugin not linked yet still has it"""
@@ -126,20 +134,17 @@ def title_of(source):
 
 
 def command(source):
-    """(argv, parser, merge) that follows a source from now on, or None when it can't be now (a file not there)"""
+    """(argv, parser, merge) that follows a source from now on (a file: filelog.follow, in watch)"""
     kind = source.split(":", 1)[0]
+    # The journal unfiltered: journalctl -p 0..3 would leave out a traceback, at info until folded (journal.cuts).
+    # Limiter.offer lets only errors through; every line is parsed, which a desktop's journal keeps up with.
     if kind == "journal":
-        return journal.argv(source, 0, level="error", follow=True), journal.Parser(source), False
-    if kind == "file":
-        path = filelog.resolve(source[len("file:"):])
-        if not path:
-            return None
-        return filelog.tail_argv(path), filelog.parser(filelog.kind_of(path), source), False
+        return journal.argv(source, 0, follow=True), journal.Parser(source), False
     if kind in containers.ENGINES:
         return containers.argv(source, 0, follow=True), containers.Parser(source), True
     _, inner = remote.split(source)
     if inner.startswith("journal:"):
-        return remote.journal_argv(source, 0, level="error", follow=True), journal.Parser(source), False
+        return remote.journal_argv(source, 0, follow=True), journal.Parser(source), False
     marker = remote.new_marker()
     return remote.file_argv(source, 0, marker), remote.FollowParser(source, 0, lambda e: True, marker), False
 
@@ -208,21 +213,30 @@ class Limiter:
 def watch(source, limiter, stop):
     """Follows one source until stop is set, again after RETRY when its command ends"""
     while not stop.is_set():
-        got = command(source)
-        if got is not None:
-            argv, parser, merge = got
+        if source.startswith("file:"):
+            # a glob moves on to its newer file (a daily log's); none there yet: looked for again after RETRY
             try:
-                proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT if merge else subprocess.DEVNULL)
+                code = filelog.follow(source[len("file:"):], source, limiter.offer, stop=stop)
             except OSError as e:
                 print(f"{source}: {e}", file=sys.stderr, flush=True)
             else:
-                try:
-                    entry.follow(proc.stdout, parser, limiter.offer)
-                finally:
-                    proc.terminate()
-                print(f"{source}: {argv[0]} ended ({proc.wait()}), again in {RETRY:.0f} s", file=sys.stderr,
-                      flush=True)
+                if code is not None:
+                    print(f"{source}: tail ended ({code}), again in {RETRY:.0f} s", file=sys.stderr, flush=True)
+            stop.wait(RETRY)
+            continue
+        argv, parser, merge = command(source)
+        try:
+            proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT if merge else subprocess.DEVNULL)
+        except OSError as e:
+            print(f"{source}: {e}", file=sys.stderr, flush=True)
+        else:
+            try:
+                entry.follow(proc.stdout, parser, limiter.offer)
+            finally:
+                proc.terminate()
+            print(f"{source}: {argv[0]} ended ({proc.wait()}), again in {RETRY:.0f} s", file=sys.stderr,
+                  flush=True)
         stop.wait(RETRY)
 
 
@@ -250,9 +264,14 @@ def main(argv=None):
         sub.add_parser(name).add_argument("source")
     sub.add_parser("list").add_argument("--json", action="store_true")
     sub.add_parser("run")
+    sub.add_parser("resume")
     a = p.parse_args(argv)
     if a.cmd == "run":
         return run_service()
+    if a.cmd == "resume":
+        if resume():
+            print(f"Following again for {TOPIC}: {', '.join(picked())}")
+        return
     if a.cmd == "list":
         rows = [{"id": s, "title": title_of(s)} for s in picked()]
         print(json.dumps({"alerts": rows}, ensure_ascii=False, indent=2) if a.json
