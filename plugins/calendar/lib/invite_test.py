@@ -138,6 +138,32 @@ class InviteTest(unittest.TestCase):
         self.assertEqual(invite_write.run(ics("CANCEL", seq=1), "remove", None)["done"], "removed")
         self.assertEqual(self.files(), [])
 
+    def test_an_older_cancellation_or_update_leaves_it(self):
+        # A cancellation sent before the meeting was invited again, or a late update, comes after the newer one (#4741)
+        invite_write.run(ics(seq=3), "add", "acc/home")
+        for old in (ics("CANCEL", seq=1), ics(start="1300", end="1400", seq=2)):
+            self.assertEqual(invite.describe(old)["state"], "older")
+            with self.assertRaises(SystemExit):
+                invite_write.run(old, "remove" if old.get("method") == "CANCEL" else "add", None)
+        self.assertEqual(len(self.files()), 1)
+        self.assertIn("T100000", self.files()[0].read_text())
+        self.assertEqual(invite.describe(ics("CANCEL", seq=3))["state"], "cancelled")   # the same one is the organiser's
+
+    def test_another_organisers_cancellation_or_update_leaves_it(self):
+        # An attendee knows the UID: a file of theirs with it isn't the organiser's word (#4741)
+        invite_write.run(ics(seq=3), "add", "acc/home")
+        for method, action in (("CANCEL", "remove"), ("REQUEST", "add")):
+            forged = ics(method, start="1300", end="1400", seq=5)
+            next(iter(forged.walk("VEVENT")))["organizer"] = icalendar.vCalAddress("mailto:mallory@evil.example")
+            self.assertEqual(invite.describe(forged)["state"], "foreign")
+            with self.assertRaises(SystemExit):
+                invite_write.run(forged, action, "acc/home")
+        self.assertEqual(self.synced, ["acc/home"])   # only the add
+        self.assertIn("T100000", self.files()[0].read_text())
+        same = ics("CANCEL", seq=3)   # the organiser's address in another case is still theirs
+        next(iter(same.walk("VEVENT")))["organizer"] = icalendar.vCalAddress("MAILTO:Maija@Example.com")
+        self.assertEqual(invite.describe(same)["state"], "cancelled")
+
     def test_nothing_goes_in_a_read_only_calendar(self):
         with self.assertRaises(SystemExit):
             invite_write.run(ics(), "add", "feed/google")

@@ -62,6 +62,7 @@ Rectangle {
         case "added": return "In " + where + (ex.read_only ? " (read only here)" : "")
         case "changed": return "Changed" + (changes ? ": " + changes : "") + ". " + where + " has the earlier version."
         case "older": return where + " has a newer version of it."
+        case "foreign": return "From another organiser than the event in " + where + ": not applied."
         case "cancelled": return "Cancelled. It is still in " + where + "."
         case "gone": return "Cancelled, and not in your calendars."
         case "new": return info.calendars.length ? "" : "No calendar here takes new events."

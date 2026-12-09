@@ -6,7 +6,8 @@ event has none), its alarms (the sender's: the user's own reminder, or Calendar'
 or anything else a stranger's file might bring. An update keeps the alarms the user gave the event, and its file and
 calendar: the event stays where it was put, whatever calendar the card picks.
 
-A cancelled event is taken out (its file, or the one time of a recurring event: an EXDATE on it), as a stored copy of
+A cancelled event is taken out, when the cancellation is from the event's organiser and not older than it
+(invite.describe's states foreign and older), (its file, or the one time of a recurring event: an EXDATE on it), as a stored copy of
 a meeting that won't happen only misleads. Then the calendar is synced, as write.py's add does.
 """
 
@@ -74,6 +75,8 @@ def add(ics, calendar_id, info, uid, events):
         sys.exit("A cancelled invitation, or an answer to one, has no event to add.")
     if info["state"] == "older":
         sys.exit(f"{info['existing']['calendar_name']} has a newer version of this event: nothing changed.")
+    if info["state"] == "foreign":
+        sys.exit(f"The event in {info['existing']['calendar_name']} has another organiser: nothing changed.")
     if info["state"] == "added":
         ex = info["existing"]
         return {"done": "none", "uid": uid, "calendar": ex["calendar"], "calendar_name": ex["calendar_name"],
@@ -114,6 +117,10 @@ def add(ics, calendar_id, info, uid, events):
 
 
 def remove(info, uid, events):
+    if info["state"] == "older":
+        sys.exit(f"{info['existing']['calendar_name']} has a newer version of this event: it wasn't removed.")
+    if info["state"] == "foreign":
+        sys.exit(f"The event in {info['existing']['calendar_name']} has another organiser: it wasn't removed.")
     if info["state"] != "cancelled":
         sys.exit("Only a cancelled invitation's event is removed this way, and only from the calendar it is in."
                  if info["state"] != "gone" else "The cancelled event isn't in any calendar.")

@@ -15,7 +15,8 @@ start and end are write.py's local forms (an all-day event's end is its last day
     new        not in any calendar yet: --add puts it in one
     added      in a calendar already, as the invitation has it
     changed    in a calendar, and the invitation is newer (changes: time, place, title): --add updates it there
-    older      in a calendar in a newer version than this one: nothing to do
+    older      in a calendar in a newer version than this one (a higher SEQUENCE): nothing to do, a CANCEL too
+    foreign    in a calendar from another organiser (ORGANIZER differs): neither --add nor --remove touches it
     cancelled  METHOD:CANCEL, and the event is in a calendar: --remove takes it out
     gone       METHOD:CANCEL, and it isn't in any calendar
     reply      METHOD:REPLY, someone's answer to an invitation of yours: nothing to add
@@ -128,6 +129,12 @@ def seq(event):
         return 0
 
 
+def organizer(event):
+    """ORGANIZER's address, lower case, or "" for none: what tells whose event it is"""
+    o = person(event.get("organizer"))
+    return o["address"].lower() if o else ""
+
+
 def find(uid):
     """(calendar, path, the stored VEVENTs of uid) of the calendar the event is in already, or None"""
     for cal in calendars.calendars():
@@ -176,8 +183,17 @@ def describe(ics):
         out["existing"] = {"calendar": cal["id"], "calendar_name": cal["name"], "read_only": cal["read_only"],
                            "title": clean(shown.get("summary")), "start": s, "end": e,
                            "location": clean(shown.get("location"))}
+    # Anyone who knows the UID can send a file with it (an attendee got it in the invitation), and a cancellation
+    # can come late: so a CANCEL or REQUEST only acts on the event when its organiser sent it, and when it isn't
+    # older than the stored copy (#4741). The stored time it is about is compared, else the event itself; a time
+    # of a recurring event stored without changes has only the series' SEQUENCE, which counts the series' changes.
+    base = stored if stored is not None else main_part(found[3]) if found else None
     if method == "REPLY":
         out["state"] = "reply"
+    elif base is not None and organizer(target) != organizer(main_part(found[3])):
+        out["state"] = "foreign"
+    elif base is not None and seq(target) < seq(base) and (method == "CANCEL" or stored is not None):
+        out["state"] = "older"
     elif method == "CANCEL":
         out["state"] = "cancelled" if found and (stored is not None or rid is not None) else "gone"
     elif not found:
@@ -190,10 +206,7 @@ def describe(ics):
         out["changes"] = [name for name, a, b in (("time", (start, end), (ex["start"], ex["end"])),
                                                    ("place", out["location"], ex["location"]),
                                                    ("title", out["title"], ex["title"])) if a != b]
-        if seq(target) < seq(stored):
-            out["state"] = "older"
-        else:
-            out["state"] = "changed" if out["changes"] or seq(target) > seq(stored) else "added"
+        out["state"] = "changed" if out["changes"] or seq(target) > seq(stored) else "added"
     return out
 
 
@@ -208,7 +221,8 @@ def text(info):
         lines.append("From " + (f"{o['name']} <{o['address']}>" if o["name"] else o["address"]))
     ex = info["existing"]
     state = {"new": "Not in a calendar yet.", "reply": "An answer to an invitation: nothing to add.",
-             "gone": "Cancelled, and not in a calendar.", "older": f"{ex and ex['calendar_name']} has a newer version.",
+             "gone": "Cancelled, and not in a calendar.",
+             "foreign": f"From another organiser than the event in {ex and ex['calendar_name']}: not applied.", "older": f"{ex and ex['calendar_name']} has a newer version.",
              "added": f"In {ex and ex['calendar_name']}.", "cancelled": f"Cancelled: still in {ex and ex['calendar_name']}.",
              "changed": f"Changed ({', '.join(info['changes'])}): {ex and ex['calendar_name']} has the old version."}
     return "\n".join(lines + [state[info["state"]]])
