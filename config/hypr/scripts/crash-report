@@ -124,7 +124,8 @@ def harmless(c):
         message = bytes(message).decode(errors="replace")
     top = next((l for l in message.splitlines() if l.startswith("#0 ")), "")
     cmdline = field(c.get("COREDUMP_CMDLINE"))
-    return any(c.get("COREDUMP_COMM") in names and frame in top and (part is None or part in cmdline)
+    comm = as_text(c.get("COREDUMP_COMM"))   # the journal sensor passes its entries as they come
+    return any(comm in names and frame in top and (part is None or part in cmdline)
                for names, frame, part in HARMLESS)
 
 
@@ -132,7 +133,7 @@ def container(c):
     """Where the crash happened when it wasn't on the desktop itself: {"name": …, "sandbox": bool}, or None. A podman
     container is asked for its name and labels; one already removed (sandbox down right after) has its short id, and is
     the sandbox's when its leader ran the sandbox's scripts."""
-    m = PODMAN_SCOPE.search(c.get("COREDUMP_CGROUP") or "")
+    m = PODMAN_SCOPE.search(as_text(c.get("COREDUMP_CGROUP")) or "")
     leader = field(c.get("COREDUMP_CONTAINER_CMDLINE"))
     if not m and not leader:
         return None

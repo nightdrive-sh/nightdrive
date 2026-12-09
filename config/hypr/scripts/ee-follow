@@ -79,11 +79,12 @@ later() {
   { sleep "$1"; [[ $(cat "$run/ee-follow.seq" 2>/dev/null) == "$n" ]] && check; } &
 }
 
-pgrep -x easyeffects >/dev/null || start_ee
 # pactl subscribe ends when it loses the server (pipewire-pulse restarted, upgraded or crashed): connect again after
 # RETRY seconds, catching up first on what may have changed meanwhile, rather than ending until the next login (#4745)
 # Right after such a restart is when EasyEffects most often stays unlinked, so each connection checks once.
 while :; do
+  # EasyEffects may have ended with the server: started again once it answers, as at login (nothing else quits it)
+  pgrep -x easyeffects >/dev/null || { pactl info >/dev/null 2>&1 && start_ee; }
   later 10   # at login, or the server back: give EasyEffects time to link
   # pactl without the lock too: it outlives a killed ee-follow until its next event
   while read -r line; do

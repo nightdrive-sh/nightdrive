@@ -4,7 +4,7 @@
   journal.py [--dir DIR]     DIR: the bus's sockets (wire.runtime_dir() unless given)
   journal.py --print         no bus: prints each signal as a JSON line, until Ctrl+C
 
-One `journalctl -f` for three messages, so it wakes only when one comes (system.json has the signals' data):
+One `journalctl -f` for four messages, so it wakes only when one comes (system.json has the signals' data):
   systemd-coredump's "dumped core"        app.crashed: your own programs', whether crash reports are on or not (their
                                           notification is crash-report's, a setting of its own); left out as there:
                                           Nightdrive's sandbox and crash-report's HARMLESS; one program at most once
@@ -13,6 +13,8 @@ One `journalctl -f` for three messages, so it wakes only when one comes (system.
   or a clean stop ("Stopped")            streak (unit_failed.recover). Every timer's run says this, so it is only
                                           a lookup in a small file. A long-running unit says "Started" at every
                                           start, restarts after a failure too: for it only a clean stop counts
+  "Failed with result"                    none: a "Stopped" right after it isn't a clean stop (a unit that fails as
+                                          it is stopped logs both)
 
 journalctl ending (the journal rotated, a restart) is started again after RETRY_S. Sending never waits (a datagram),
 and a bus that isn't running loses the signal, nothing else.
@@ -35,6 +37,8 @@ _loader.exec_module(crash_report)
 
 FINISHED = unit_failed.FINISHED
 STOPPED_OK = unit_failed.STOPPED_OK
+FAILED = unit_failed.FAILED
+FAILED_STOP_S = 5     # a "Stopped" this soon after the unit's "Failed with result" is the same failed stop
 COREDUMP = crash_report.COREDUMP_MESSAGE
 QUIET_S = 60          # a crash loop: one app.crashed per program in this time
 RETRY_S = 5
@@ -61,13 +65,14 @@ class Journal:
         self.send, self.recover, self.cr, self.clock = send, recover, cr, clock
         self.uid = str(os.getuid() if uid is None else uid)
         self.last = {}
+        self.failed = {}      # unit: its last "Failed with result", journal time
 
     def handle(self, e):
         mid = e.get("MESSAGE_ID")
         if mid == COREDUMP:
             self.crashed(e)
-        elif mid in (FINISHED, STOPPED_OK) and e.get("USER_UNIT") and e.get("_UID") == self.uid:
-            self.finished(e, clean=mid == STOPPED_OK)
+        elif mid in (FINISHED, STOPPED_OK, FAILED) and e.get("USER_UNIT") and e.get("_UID") == self.uid:
+            self.finished(e, clean=mid == STOPPED_OK, failed=mid == FAILED)
 
     def crashed(self, e):
         name = self.cr.field(e.get("COREDUMP_COMM")) or "?"
@@ -84,12 +89,17 @@ class Journal:
                                   "signal": self.cr.field(e.get("COREDUMP_SIGNAL_NAME")),
                                   "container": where["name"] if where else ""})
 
-    def finished(self, e, clean=False):
+    def finished(self, e, clean=False, failed=False):
         unit = e["USER_UNIT"]
         try:
             ts = int(e.get("__REALTIME_TIMESTAMP")) / 1e6
         except (TypeError, ValueError):
             ts = time.time()
+        if failed:
+            self.failed[unit] = ts
+            return
+        if clean and ts - self.failed.get(unit, -FAILED_STOP_S - 1) <= FAILED_STOP_S:
+            return            # it failed as it was stopped: no success
         try:
             n = self.recover(unit, ts, clean=clean)
         except OSError as err:
@@ -101,7 +111,7 @@ class Journal:
 
 def follow(journal):
     cmd = ["journalctl", "--all", "-f", "-n", "0", "-o", "json", "MESSAGE_ID=" + COREDUMP, "MESSAGE_ID=" + FINISHED,
-           "MESSAGE_ID=" + STOPPED_OK]
+           "MESSAGE_ID=" + STOPPED_OK, "MESSAGE_ID=" + FAILED]
     while True:
         try:
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")

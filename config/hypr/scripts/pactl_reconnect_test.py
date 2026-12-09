@@ -22,6 +22,8 @@ case "$1 $2" in
   "list sinks") [[ $3 == short ]] && printf '5\\tbluez_output.AA_BB_CC_DD_EE_FF.1\\tmodule\\ts16le 2ch\\tIDLE\\n' ;;
   "get-sink-volume "*) echo "Volume: front-left: 20000 /  30% / -31 dB" ;;
   "get-default-sink "*) echo "alsa_output.speakers" ;;
+  "list cards") [[ -e $PACTL_DOWN ]] && exit 1   # the server away
+                [[ -n $PACTL_JACK ]] && printf '\\t\\theadphones: Headphones (type: Headphones, priority: 100, available)\\n' ;;
 esac
 exit 0
 """
@@ -48,13 +50,14 @@ class Reconnect(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_watcher(self, name, event, seconds=1.5):
-        """The pactl calls of NAME run for SECONDS with subscribe ending at once each time."""
+    def run_watcher(self, name, event, seconds=1.5, during=None, **env):
+        """The pactl calls of NAME run for SECONDS with subscribe ending at once each time. during(): called meanwhile,
+        instead of the sleep."""
         env = {"HOME": self.tmp.name, "PATH": self.bin + ":/usr/bin:/bin", "XDG_RUNTIME_DIR": self.run_dir,
-               "STUB_LOG": self.log, "PACTL_EVENT": event}
+               "STUB_LOG": self.log, "PACTL_EVENT": event, "PACTL_DOWN": os.path.join(self.tmp.name, "down"), **env}
         p = subprocess.Popen(["bash", os.path.join(HERE, name)], env=env, stdin=subprocess.DEVNULL,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        time.sleep(seconds)
+        (during or (lambda: time.sleep(seconds)))()
         alive = p.poll() is None
         os.killpg(p.pid, 9)
         p.wait()
@@ -80,6 +83,27 @@ class Reconnect(unittest.TestCase):
         self.assertGreaterEqual(len(subs), 2)
         after = calls[subs[1]:]                   # the second connection's: the server came back
         self.assertIn("set-default-sink bluez_output.AA_BB_CC_DD_EE_FF.1", after)
+
+    def test_jack_kept_while_the_server_is_away(self):
+        # Headphones in the jack, PipeWire away for a while: not an unplug, which would forget what is in it, turn
+        # it down to SAFE and ask again once the server is back
+        state = os.path.join(self.tmp.name, ".local/state/nightdrive/jack")
+        os.makedirs(state)
+        with open(os.path.join(state, "current"), "w") as f:
+            f.write("headphones\n")
+        down = os.path.join(self.tmp.name, "down")
+
+        def outage():
+            time.sleep(0.6)
+            open(down, "w").close()
+            time.sleep(0.6)
+            os.remove(down)
+            time.sleep(0.6)
+        alive, calls = self.run_watcher("jack-volume", "Event 'change' on card #1", during=outage, PACTL_JACK="1")
+        self.assertTrue(alive)
+        with open(os.path.join(state, "current")) as f:
+            self.assertEqual(f.read().strip(), "headphones")
+        self.assertFalse([c for c in calls if c.startswith("set-sink-volume")])
 
 
 if __name__ == "__main__":

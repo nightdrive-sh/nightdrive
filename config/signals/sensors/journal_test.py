@@ -56,13 +56,21 @@ class JournalTest(unittest.TestCase):
         self.j.handle({**done, "_UID": "0", "UNIT": "x.service"})          # the system manager's
         self.assertEqual(self.sent, [("unit.recovered", {"unit": "nightdrive-mail-sync.service", "streak": 3})])
 
+    def test_a_name_cut_inside_a_character(self):
+        # journalctl gives a COMM split inside a UTF-8 character as a list of bytes: harmless() raised on it (#4745)
+        self.j.handle(core([102, 105, 0xe2, 0x82]))
+        self.assertEqual(self.sent[0][1]["name"], "fi\ufffd")
+
     def test_long_running_unit_recovers_on_a_clean_stop_only(self):
         # A simple unit with Restart=on-failure says "Started" before each failure: that isn't a success (#4745)
         self.streaks["simple-hub.service"] = 2
         base = {"_UID": UID, "__REALTIME_TIMESTAMP": "1795813024532896", "USER_UNIT": "simple-hub.service"}
         self.j.handle({**base, "MESSAGE_ID": journal.FINISHED})
         self.assertEqual(self.sent, [])
-        self.j.handle({**base, "MESSAGE_ID": journal.STOPPED_OK})
+        self.j.handle({**base, "MESSAGE_ID": journal.FAILED})              # failed as it was stopped (logout)
+        self.j.handle({**base, "MESSAGE_ID": journal.STOPPED_OK, "__REALTIME_TIMESTAMP": "1795813024632896"})
+        self.assertEqual(self.sent, [])
+        self.j.handle({**base, "MESSAGE_ID": journal.STOPPED_OK, "__REALTIME_TIMESTAMP": "1795813124532896"})
         self.assertEqual(self.sent, [("unit.recovered", {"unit": "simple-hub.service", "streak": 2})])
 
 

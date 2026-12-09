@@ -31,10 +31,12 @@ FINISHED = "39f53479d3a045ac8e11786248231fbf"
 JOURNAL = ["journalctl", "--user", "--no-pager", "-o", "json"]
 # The user manager's "Starting UNIT" and "Started UNIT": a run's start (SD_MESSAGE_UNIT_STARTING, FINISHED)
 RUN_START = {"7d4958e842da4a758f6c1cdc7b36dcc5", FINISHED}
-# "Stopped UNIT" (SD_MESSAGE_UNIT_STOPPED): a stop job done, a clean stop whatever the unit's type. Restart=on-failure's
-# own restart logs no such line (failure, "Scheduled restart job", "Started"), and the user manager here doesn't log
+# "Stopped UNIT" (SD_MESSAGE_UNIT_STOPPED): a stop job done. Clean unless "Failed with result" (SD_MESSAGE_UNIT_FAILURE_
+# RESULT) came just before it: a unit that fails as it is stopped (killed at logout) logs both. Restart=on-failure's own
+# restart logs no "Stopped" (failure, "Scheduled restart job", "Started"), and the user manager here doesn't log
 # "Deactivated successfully" at all
 STOPPED_OK = "9d1aaa27d60140bd96365438aad20286"
+FAILED = "d9b373ed55a64feb8242e02dbe79a49c"
 STAY_UP = 10 * 60            # a long-running unit up this long before it failed had worked: a new streak
 RUN_BACK = 30                # Logs opens at most this long before the failed run's last line
 BURST_GAP = 0.5              # a pause between two of its lines this long ends the error's burst
@@ -138,17 +140,27 @@ def last_success(unit, now=None, is_oneshot=None):
                 return _ts(e)
         return None
     now = time.time() if now is None else now
-    best, newest_start = None, True
-    for e in _entries(_run(JOURNAL + ["-u", unit, "MESSAGE_ID=" + FINISHED, "MESSAGE_ID=" + STOPPED_OK,
-                                      "-n", "10", "-r"])):
-        ts = _ts(e)
-        if ts is None:
-            continue
-        if e.get("MESSAGE_ID") == STOPPED_OK:
+    found = [(e.get("MESSAGE_ID"), _ts(e)) for e in _entries(_run(JOURNAL + [
+        "-u", unit, "MESSAGE_ID=" + FINISHED, "MESSAGE_ID=" + STOPPED_OK, "MESSAGE_ID=" + FAILED, "-n", "20", "-r"]))]
+    return long_running_success([(mid, ts) for mid, ts in found if ts is not None], now)
+
+
+def long_running_success(found, now):
+    """last_success for a long-running unit from its (message id, time) entries, newest first. What is newer than the
+    newest failure (the one being handled) is already the restart's; from there back to the failure before: a clean
+    stop, or a start that stayed up STAY_UP before the failure."""
+    first = next((i for i, (mid, _) in enumerate(found) if mid == FAILED), None)
+    failed_at = found[first][1] if first is not None else now
+    rest = found[first + 1:] if first is not None else found
+    best, first_start = None, True
+    for i, (mid, ts) in enumerate(rest):
+        if mid == FAILED:
+            break                                       # the failure before: what is older was before it
+        if mid == STOPPED_OK and (i + 1 >= len(rest) or rest[i + 1][0] != FAILED):
             return max(best or 0, ts)
-        if newest_start:            # the failed run's own start: older starts are earlier runs'
-            newest_start = False
-            if now - ts >= STAY_UP:
+        if mid == FINISHED and first_start:             # the failed run's own start (older ones: earlier runs')
+            first_start = False
+            if failed_at - ts >= STAY_UP:
                 best = ts
     return best
 

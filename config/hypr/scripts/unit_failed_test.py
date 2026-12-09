@@ -269,6 +269,15 @@ class Command(unittest.TestCase):
             uf._run = lambda cmd: "\n".join([entry(now - 5, uf.FINISHED), entry(now - 60, uf.STOPPED_OK),
                                               entry(now - 3600, uf.FINISHED)])  # stopped cleanly, then started
             self.assertEqual(uf.last_success(UNIT, now, is_oneshot=False), now - 60)
+            # Newest first: the restart's start (newer than the failure being handled), the failure, the failed
+            # run's start a day ago: it had worked, whatever the restart's start says
+            uf._run = lambda cmd: "\n".join([entry(now - 1, uf.FINISHED), entry(now - 2, uf.FAILED),
+                                              entry(now - 86400, uf.FINISHED), entry(now - 90000, uf.FAILED)])
+            self.assertEqual(uf.last_success(UNIT, now, is_oneshot=False), now - 86400)
+            # It failed as it was stopped (killed at logout): "Stopped" after "Failed with result" isn't clean
+            uf._run = lambda cmd: "\n".join([entry(now - 2, uf.FAILED), entry(now - 5, uf.FINISHED),
+                                              entry(now - 60, uf.STOPPED_OK), entry(now - 60.1, uf.FAILED)])
+            self.assertIsNone(uf.last_success(UNIT, now, is_oneshot=False))
             uf._run = lambda cmd: entry(now - 5, uf.FINISHED)                 # a oneshot's "Finished" is one
             self.assertEqual(uf.last_success(UNIT, now, is_oneshot=True), now - 5)
         finally:
