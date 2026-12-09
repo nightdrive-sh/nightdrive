@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """testwin's guards on a picture (#4241): `.github/ci/check.py --test config/hypr/scripts/testwin_shot_test.py`.
 A picture all of one colour (the black one under the login screen) is caught, one with anything else in it isn't,
-and the lock is looked for only among this session's processes, as presence.py does."""
+and the lock is looked for only among this session's processes, as presence.py does. A layer over the test screen
+(the screensaver's, #4897) is named."""
 
 import os
 import sys
@@ -73,6 +74,43 @@ class Locked(unittest.TestCase):
     def test_no_pgrep(self):
         with mock.patch.object(tw.subprocess, "run", side_effect=FileNotFoundError):
             self.assertFalse(tw.locked())
+
+
+def layer(ns, x, y, w, h, pid=1):
+    return {"namespace": ns, "x": x, "y": y, "w": w, "h": h, "pid": pid}
+
+
+class Covering(unittest.TestCase):
+    """The layers named when a picture is all one colour (#4897): the screensaver's black window over the test screen,
+    as `hyprctl -j layers` gave it then."""
+    SLOT = (-40000, -40000, 1400, 900)
+
+    def layers(self, **levels):
+        return {"HEADLESS-AGENT-X100": {"levels": {"0": [layer("wallpaper", -40000, -40000, 3840, 2160)], **levels}},
+                "HDMI-A-1": {"levels": {"3": [layer("nightdrive-bar", 2560, 0, 2560, 36)]}}}
+
+    def test_screensaver(self):
+        got = tw.covering(self.layers(**{"3": [layer("nightdrive-clock", -40000, -40000, 3840, 2160)]}),
+                          "HEADLESS-AGENT-X100", self.SLOT, lambda pid: False)
+        self.assertEqual(got, ["nightdrive-clock"])
+
+    def test_background_and_other_screens_not(self):
+        # The wallpaper is under the windows, the bar on another screen
+        self.assertEqual(tw.covering(self.layers(), "HEADLESS-AGENT-X100", self.SLOT, lambda pid: False), [])
+
+    def test_beside_the_slot_not(self):
+        beside = layer("osd", -40000 + 1400, -40000, 200, 100)
+        self.assertEqual(tw.covering(self.layers(**{"2": [beside]}), "HEADLESS-AGENT-X100", self.SLOT,
+                                     lambda pid: False), [])
+
+    def test_test_programs_own(self):
+        own = layer("quicklook", -39900, -39900, 400, 300, pid=77)
+        self.assertEqual(tw.covering(self.layers(**{"3": [own]}), "HEADLESS-AGENT-X100", self.SLOT,
+                                     lambda pid: pid == 77), [])
+
+    def test_no_screen_or_no_json(self):
+        self.assertEqual(tw.covering(self.layers(), "HEADLESS-AGENT-X200", self.SLOT, lambda pid: False), [])
+        self.assertEqual(tw.covering([], "HEADLESS-AGENT-X100", self.SLOT, lambda pid: False), [])
 
 
 if __name__ == "__main__":

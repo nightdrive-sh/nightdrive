@@ -5,6 +5,7 @@
 // The face goes in through a Loader: if it fails to load, the screen is black and any input still ends it.
 // With more screens than one, the face shows on the main one only (main-screen: the Displays window's Main display) and
 // the others are black (#4062): one picture to look at, not the same one beside itself.
+// A Claude session's test screen (nightdrive testwin, out of sight) gets none: it would cover the test windows there.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -37,8 +38,10 @@ Scope {
     readonly property string faceScreen: shown.some(s => s.name === mainName) ? mainName
                                        : !mainRead && shown.length > 1 ? "" : shown.length ? shown[0].name : ""
 
+    // Not on a test screen either: its black window there covered every test window, so each picture `nightdrive testwin`
+    // took while the user was away came out black (#4897)
     Variants {
-        model: Quickshell.screens
+        model: root.shown
         PanelWindow {
             required property var modelData
             screen: modelData

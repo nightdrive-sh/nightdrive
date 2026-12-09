@@ -53,7 +53,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from testwin_slots import (DIR, PREFIX, WINDOW, Lock, free_spot, read_slot, screen_name, screen_size,  # noqa: E402
                            slot_path, slots, write_slot)
-from testwin_shot import LOCKED, blank, locked  # noqa: E402
+from testwin_shot import LOCKED, blank, covering, locked  # noqa: E402
 from testwin_keys import KeyRefused, lua, quiet_keys, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
 
@@ -339,8 +339,14 @@ def shoot(name, path):
         die(f"grim: {r.stderr.strip()}")
     colour = blank(region)
     if colour:
-        print(f"testwin: the picture is all one colour ({colour}): the window hadn't drawn yet (a longer --wait), "
-              "drew nothing, or the session got locked", file=sys.stderr)
+        over = covering(hypr_json("layers"), (read_slot(name) or {}).get("output", ""), g,
+                        lambda pid: b"\0NIGHTDRIVE_TESTWIN=" in b"\0" + environ(pid))
+        if over:
+            print(f"testwin: the picture is all one colour ({colour}): a layer of another program is over the test "
+                  f"screen ({', '.join(over)}), and grim gets it instead of the window", file=sys.stderr)
+        else:
+            print(f"testwin: the picture is all one colour ({colour}): the window hadn't drawn yet (a longer --wait), "
+                  "drew nothing, or the session got locked", file=sys.stderr)
     return path, colour
 
 

@@ -61,3 +61,23 @@ def blank(region):
         return one_colour(r.stdout) if r.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return None
+
+
+# Hyprland's layer levels above the windows: top and overlay (0 background, 1 bottom are under them)
+ABOVE = ("2", "3")
+
+
+def covering(layers, output, box, is_test):
+    """The namespaces of the layers over box ((x, y, w, h) in the layout) on output, from `hyprctl -j layers`, but a
+    test program's own (is_test(pid)): what grim gets instead of the window. The screensaver's black windows on every
+    screen made each picture black while the user was away, with nothing saying why (#4897)."""
+    x, y, w, h = box
+    found = []
+    screen = layers.get(output) if isinstance(layers, dict) else None
+    levels = (screen or {}).get("levels") or {}
+    for level in ABOVE:
+        for l in levels.get(level) or []:
+            if (l.get("x", 0) < x + w and x < l.get("x", 0) + l.get("w", 0) and l.get("y", 0) < y + h
+                    and y < l.get("y", 0) + l.get("h", 0) and not is_test(l.get("pid", 0))):
+                found.append(l.get("namespace") or "?")
+    return sorted(set(found))
