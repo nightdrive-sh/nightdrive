@@ -41,7 +41,7 @@ Item {
     function opened() {}
     function entered(level) {
         if (level === "swsearch") results = []
-        if (level === "swcat") { swList = null; swProc.command = [scripts + "/pkg-search", "--list", swCat.key]; swProc.running = true }
+        if (level === "swcat") { swList = null; swProc.command = [scripts + "/pkg-search", "--list", swCat.key]; swProc.reread() }
         if (level === "plugins" || level === "recommended" || level === "webapp" || level === "ndapps") pluginsProc.running = true
     }
     function shiftActivate(it) {}
@@ -185,6 +185,7 @@ Item {
     // Software › a category: pkg-search --list (the most installed apps this machine can run)
     Sh {
         id: swProc
+        // Started with reread(): a category opened while another's list is still read drops that answer and reads its own
         onResult: text => {
             if (n.launcher.level !== "swcat") return
             let r

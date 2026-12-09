@@ -55,7 +55,8 @@ Item {
         if (cur.kind === "sessionold") return "Enter: continue in a terminal, in " + home(cur.dir)
         return ""
     }
-    function opened() { listProc.running = true }
+    // Read when the page opens, not on every launcher open: up to 1000 sessions, and the root row shows no count (#3428)
+    function opened() {}
     function entered(level) { if (level === "sessions") listProc.running = true }
     function shiftActivate(it) {}
 

@@ -245,7 +245,6 @@ PanelWindow {
     // The level openLevel opened (a key, a menu, a script), "" when the launcher was opened as itself: back() closes there
     property string keyLevel: ""
     // Opens a level with this already typed (Deck's Search Spotify row)
-    function goSearch(target, text) { go(target); field.text = text }
     function go(target, goingBack) {
         const cur = results[selIndex]
         if (cur && cur.name && target !== level && (parents[target] || "root") === level)   // going down one level

@@ -20,7 +20,8 @@ Rectangle {
     Text {
         anchors { left: parent.left; leftMargin: 10; right: chev.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
         elide: Text.ElideRight
-        textFormat: Text.StyledText
+        // Rich text only for the caller's own `text`: an option's name is shown as it is (a < or & stays one)
+        textFormat: dd.text !== "" ? Text.StyledText : Text.PlainText
         text: dd.text !== "" ? dd.text : ((dd.model.find(o => o.value === dd.current) || {}).name || "")
         color: Theme.text
         font { family: Theme.font; pixelSize: Theme.size.body }
@@ -70,6 +71,7 @@ Rectangle {
                                       right: mark.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                             elide: Text.ElideRight
                             text: parent.modelData.name
+                            textFormat: Text.PlainText
                             color: parent.on ? Theme.accent : Theme.text
                             font { family: Theme.font; pixelSize: Theme.size.body }
                         }

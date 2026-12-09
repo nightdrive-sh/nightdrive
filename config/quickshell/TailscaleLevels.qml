@@ -117,7 +117,9 @@ Item {
         const menu = TopBar.plugin.menus.tailscale || ""
         if (menu === "") { tsMessage = "Turn the Tailscale plugin on to log in here, or run tailscale up in a terminal"; return }
         tsMessage = ""
-        tsToggle.script = "'" + menu.replace(/[^/]*$/, "login") + "'"
+        // The path in the environment, not quoted into the script: a ' in it would break the quoting
+        tsToggle.environment = { LOGIN: menu.replace(/[^/]*$/, "login") }
+        tsToggle.script = '"$LOGIN"'
         tsToggle.loggingIn = true
         tsToggle.running = true
     }

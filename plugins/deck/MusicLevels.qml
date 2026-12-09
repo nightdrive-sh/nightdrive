@@ -123,7 +123,7 @@ Item {
             l.go("artist")
             return true
         }
-        if (it.kind === "spotifysearch") { l.goSearch("musicsearch", it.value); return true }
+        if (it.kind === "spotifysearch") { l.search("musicsearch", it.value); return true }
         if (it.kind === "decksearch") { l.open = false; Quickshell.execDetached([bin + "/deck-ctl", "search", it.value]); return true }
         return false
     }

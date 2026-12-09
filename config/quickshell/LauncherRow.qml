@@ -290,7 +290,8 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         anchors.fill: parent
         hoverEnabled: true
-        enabled: !row.isHeader && !row.isNote
+        // Not on a row the keyboard skips (a quote too): hovering it would select a row Enter can't act on
+        enabled: !row.launcher.fixedRow(row.modelData)
         // row.slider (Home's lights): a sideways drag sets the brightness, a click still turns it on/off
         property real pressX: -1
         property bool sliding: false
