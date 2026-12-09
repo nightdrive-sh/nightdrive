@@ -37,7 +37,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 
 - It takes STL, 3MF, OBJ and STEP files, and the zip they came in. Files' Open with has Forge for them too.
 - Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
-- Without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in; if Forge was installed before it had templates: `sudo dnf install openscad`.
+- Without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields: Settings (`e`) opens them over the model, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in; if Forge was installed before it had templates: `sudo dnf install openscad`.
 - For what no template is, say it to Claude: see [Your own model with Claude](#your-own-model-with-claude).
 - Marked models go on one plate, each with its own copies, brim and supports, in one material (Forge asks when theirs differ). One that has no room stays marked for the next plate. The plate is a print of its own in the library, so `p` prints it again, also when its models are gone.
 - Nothing is sent before Forge has asked whether the bed is empty and the filament the right one: only you can see it.

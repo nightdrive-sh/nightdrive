@@ -53,7 +53,8 @@ ShellRoot {
             // Beside the user's own, where both have room; at Forge's it comes with ⌘J
             designs.shown = form.template.own && !p && desk.both
             toList()
-            if (form.template.fields.length) desk.page.focusFirst(); else desk.show(true)
+            // A print's fields open at once, to be changed; a template's page opens on its model, Settings or e for them
+            if (!form.template.fields.length) desk.show(true); else if (p) desk.page.focusFirst()
         }
         // A new one with Claude: the empty bed, and what is written makes it
         function beginDesign() { form.blank(); view = "templates"; pageOpen = false; templateOpen = true; toList(); desk.show(true) }

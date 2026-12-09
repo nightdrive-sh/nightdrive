@@ -37,6 +37,7 @@ Item {
         asks: pane.ask !== null
         claudeButton: desk.designs.can && !desk.claude
         onBack: desk.back()
+        onLeave: desk.leave()
         onDone: (p, printIt) => desk.done(p, printIt)
         onToClaude: desk.show(true)
     }

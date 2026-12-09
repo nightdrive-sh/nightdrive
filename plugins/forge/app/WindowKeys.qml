@@ -37,7 +37,8 @@ QtObject {
         e.accepted = true
         // ⌘⌫ and ⌘A come as Ctrl or Meta; every other key with them is a Shortcut's or nobody's
         if (ctrl) {
-            if (k === Qt.Key_Backspace && app.view === "templates" && !app.templateOpen && !app.inSidebar) designs.trash(templates.picked)
+            if (enter && app.view === "templates" && app.templateOpen && !app.inSidebar) { if (!e.isAutoRepeat) templatePage.save(false) }
+            else if (k === Qt.Key_Backspace && app.view === "templates" && !app.templateOpen && !app.inSidebar) designs.trash(templates.picked)
             else if (k === Qt.Key_Backspace && marked) actions.trashAll(marks.prints)
             else if (k === Qt.Key_Backspace && p && !app.inSidebar) actions.trash(p)
             else if (k === Qt.Key_A && inList) marks.all()
@@ -83,12 +84,12 @@ QtObject {
         else if (e.text === "S") actions.askStop()
         else e.accepted = false
     }
-    // On a template's page the keys are in its fields (TemplatePage): these are for when they were taken out of them
+    // On a template's page with its settings closed (TemplatePage); in them the keys are its fields' (TemplateForm)
     function onTemplates(e, d, gg, enter, on, back) {
         if (app.templateOpen) {
             if (enter) { if (!e.isAutoRepeat) templatePage.go() }
             else if (back) app.closeTemplate()
-            else if (d) templatePage.focusFirst()
+            else if (d || e.text === "e") templatePage.focusFirst()
             else if (e.text === "0") templatePage.lookAgain()
             else e.accepted = false
         }

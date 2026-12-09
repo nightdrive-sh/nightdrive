@@ -30,19 +30,16 @@ Item {
 
     AppPageHeader {
         id: head
-        width: parent.width
+        // The back arrow before it has room of its own (PageBack); beside the choices it is the bed's alone, as they
+        // run the window's height (#4848)
+        x: backButton.room; width: (page.stacked ? parent.width : parent.width - page.sideWidth) - x
         c: page.c
         title: page.row ? page.row.name : ""
         subtitle: page.item ? [page.several ? page.store.amount(page.item, 1) : page.draft.model, page.item.size.map(n => Math.round(n)).join(" × ") + " mm"].join("  ·  ") : ""
         AppIconButton { c: page.c; glyph: "pencil"; tip: "Rename"; keys: "r"; tipAlign: "right"; onClicked: page.actions.rename(page.row) }
         AppIconButton { c: page.c; glyph: "trash-2"; tip: "To the trash"; keys: "d"; tipAlign: "right"; onClicked: page.actions.trash(page.row) }
     }
-    AppIconButton {
-        x: head.indent - width - 4        // in the page's margin, so the name starts where the library's does
-        y: head.nameItem.y + (head.nameItem.height - height) / 2
-        c: page.c; glyph: "arrow-left"; glyphSize: 16; tip: "Back"; keys: "h"
-        onClicked: page.back()
-    }
+    PageBack { id: backButton; c: page.c; head: head; keys: "h"; onClicked: page.back() }
 
     // --- The bed ---
     Stage {
@@ -66,7 +63,7 @@ Item {
             color: page.c.faint
         }
     }
-    Rectangle { visible: !page.stacked; x: stage.width; anchors.top: stage.top; anchors.bottom: parent.bottom; width: 1; color: page.c.divider }
+    Rectangle { visible: !page.stacked; x: stage.width; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 1; color: page.c.divider }
 
     // --- The choices ---
     component Head: Text {
@@ -77,7 +74,7 @@ Item {
         id: side
         readonly property int pad: page.stacked ? head.indent : 20
         x: page.stacked ? 0 : stage.width + 1
-        y: page.stacked ? stage.y + stage.height + 8 : stage.y
+        y: page.stacked ? stage.y + stage.height + 8 : 0
         width: parent.width - x
         height: parent.height - y
 
@@ -85,6 +82,7 @@ Item {
             id: flick
             TouchScroll { view: flick }
             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: foot.top
+            anchors.topMargin: page.stacked ? 0 : stage.y     // the choices begin level with the bed
             contentHeight: choices.height + 16
             boundsBehavior: Flickable.StopAtBounds
             clip: true

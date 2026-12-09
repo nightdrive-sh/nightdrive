@@ -34,11 +34,12 @@ QtObject {
             Shared.line("undo")] },
         { title: "A template's page", keys: [
             ["⌘J", "To Claude, who changes it; in its field, hide Claude"],
-            ["Tab", "The next field"],
+            ["e  ↓", "Settings: its sizes and text, over the model"],
+            ["Tab", "In Settings: the next field"],
             ["↑ ↓", "In a number: a step up or down"],
             ["⏎", "Print it, or save its fields when it is in the library already"],
             ["⌘⏎", "Only to the library"],
-            Shared.line("close", "Back")] },
+            Shared.line("close", "Close Settings; on the page, back")] },
         { title: "Before it prints", keys: [
             Shared.like("open", "⏎", "The bed is empty, the filament is right: print"),
             ["f", "Print with another filament"],
