@@ -7,10 +7,13 @@
   (org.cups.cupsd.Notifier: JobCreated, JobState, JobCompleted, PrinterStateChanged…; their arguments: alerts.py). Each calls
   cups_event(member, args); the notifications of #3685 listen to the same.
 
-The subscription lasts LEASE seconds and is made anew every RENEW, so one left behind by a service that died ends by
-itself. Its id is kept in the runtime folder, and the next start ends it at once."""
+The subscription lasts LEASE seconds and is made anew once half of it has passed by the wall clock, so one left behind
+by a service that died ends by itself. Its id is kept in the state folder, and the next start (after a reboot too)
+ends it at once."""
 import getpass
+import json
 import os
+import time
 
 import cups
 from cups import CupsError
@@ -19,8 +22,8 @@ AVAHI = "org.freedesktop.Avahi"
 BROWSER = "org.freedesktop.Avahi.ServiceBrowser"
 SERVICE_TYPES = ("_ipp._tcp", "_ipps._tcp")  # what IPP Everywhere and AirPrint printers announce
 NOTIFIER = "org.cups.cupsd.Notifier"
-LEASE = 86400        # seconds a subscription lasts unless renewed
-RENEW = 12 * 3600    # seconds between renewals: well inside the lease, and CUPS is woken twice a day at most
+LEASE = 86400        # seconds a subscription lasts unless renewed, by the wall clock
+CHECK = 3600         # seconds between looks at the lease: CUPS is asked only when it is due, twice a day at most
 
 
 def _gio():
@@ -78,24 +81,33 @@ class Printers:
 
 class CupsEvents:
     """CUPS's job and printer events over D-Bus, while the subscription lasts. ensure() makes one when there is none
-    (CUPS wasn't installed or didn't answer before); close() ends it."""
+    (CUPS wasn't installed or didn't answer before) or renews it once less than half its lease is left; close() ends it.
+
+    The lease runs on CUPS's wall clock, which goes on while the computer sleeps, so its end is kept by that clock
+    too: a GLib timer stands still in suspend, and a renewal timed by it alone came after the lease had ended (8 h
+    awake and 16 h asleep: no events at all). The timer only looks every CHECK seconds; the service's rounds (a network
+    change after a wake among them) call ensure() as well."""
 
     def __init__(self, bus, cups_event):
         Gio, GLib = _gio()
-        self.id = None
-        self.idfile = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}",
-                                   "nightdrive", "printers-subscription")
+        self.id, self.expires = None, 0.0
+        state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+        # In the state folder, not the runtime one: a subscription outlives a reboot in CUPS, so the next boot's
+        # service must find it to end it (each boot left one behind for a day)
+        self.idfile = os.path.join(state, "nightdrive", "printers-subscription")
         bus.signal_subscribe(None, NOTIFIER, None, None, None, Gio.DBusSignalFlags.NONE,
                              lambda _c, _s, _p, _i, member, params: cups_event(member, params.unpack()))
-        self._end(self._saved())  # a previous service's, if it died without ending it
-        GLib.timeout_add_seconds(RENEW, self._renew)
+        self._end(*self._saved())  # a previous service's, if it died without ending it
+        GLib.timeout_add_seconds(CHECK, self._check)
 
     def _saved(self):
+        """The id and end of the subscription saved last, (None, 0) when there is none."""
         try:
             with open(self.idfile) as f:
-                return int(f.read().strip())
-        except (OSError, ValueError):
-            return None
+                d = json.load(f)
+            return int(d["id"]), float(d["expires"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None, 0.0
 
     def _save(self):
         os.makedirs(os.path.dirname(self.idfile), exist_ok=True)
@@ -104,17 +116,25 @@ class CupsEvents:
                 os.unlink(self.idfile)
             except FileNotFoundError:
                 pass
-        else:
-            with open(self.idfile, "w") as f:
-                f.write(str(self.id))
+            return
+        tmp = self.idfile + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({"id": self.id, "expires": self.expires}, f)
+        os.replace(tmp, self.idfile)
 
-    def _end(self, sid):
-        if sid is not None:
+    def _end(self, sid, expires):
+        # Only one still running: CUPS has forgotten an ended one, and its id may be another's by now
+        if sid is not None and expires > time.time():
             cups.ipp(cups.CUPS_URI, "unsubscribe.test", user=getpass.getuser(), id=sid)
 
     def ensure(self):
-        """Subscribes if not subscribed; True when it is. A failure is only logged: the next change tries again."""
-        if self.id is not None:
+        """Subscribes if not subscribed, renews when less than half the lease is left; True while there is one. A
+        failure is only logged: the next round tries again, and a subscription not yet ended stays until then."""
+        now = time.time()
+        if self.id is not None and now >= self.expires:
+            self.id = None  # ended while asleep or while CUPS didn't answer
+            self._save()
+        if self.id is not None and self.expires - now > LEASE / 2:
             return True
         got = cups.ipp(cups.CUPS_URI, "subscribe.test", timeout=10, user=getpass.getuser(), lease=LEASE)
         sid = next((g.get("notify-subscription-id") for g in got or [] if "notify-subscription-id" in g), None)
@@ -124,20 +144,18 @@ class CupsEvents:
             except CupsError as e:
                 why = str(e)
             print(f"printers: no CUPS subscription ({why or 'CUPS did not answer'})", flush=True)
-            return False
-        self.id = sid
+            return self.id is not None
+        old = (self.id, self.expires)
+        self.id, self.expires = sid, now + LEASE
         self._save()
+        self._end(*old)
         return True
 
-    def _renew(self):
-        old, self.id = self.id, None
-        if self.ensure():
-            self._end(old)
-        else:
-            self.id = old  # keep the one there is until it ends
+    def _check(self):
+        self.ensure()
         return True  # GLib: keep the timer
 
     def close(self):
-        self._end(self.id)
-        self.id = None
+        self._end(self.id, self.expires)
+        self.id, self.expires = None, 0.0
         self._save()
