@@ -9,17 +9,19 @@ function pad(n) { return (n < 10 ? "0" : "") + n }
 
 function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) }
 
-// [day, time] minutes after day's time: an hour past 23:30 is the next day
+// [day, time] minutes after day's time on the wall clock: an hour past 23:30 is the next day. Counted in UTC, which
+// has no daylight saving, as between() is: in local time a night that skips or repeats an hour moved the end with it,
+// and an event over the change (an all-day 28.–30.3.) came back a day short (#4740)
 function later(dayText, timeText, minutes) {
     const p = dayText.split("-"), t = timeText.split(":")
-    const x = new Date(+p[0], +p[1] - 1, +p[2], +t[0], +t[1] + minutes)
-    return [iso(x), pad(x.getHours()) + ":" + pad(x.getMinutes())]
+    const x = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], +t[0], +t[1] + minutes))
+    return [x.toISOString().slice(0, 10), pad(x.getUTCHours()) + ":" + pad(x.getUTCMinutes())]
 }
 
-// Minutes from (day, time) to (day, time); negative when the second is before
+// Wall-clock minutes from (day, time) to (day, time), negative when the second is before: what later() adds back
 function between(d0, t0, d1, t1) {
     const a = d0.split("-"), b = d1.split("-"), x = t0.split(":"), y = t1.split(":")
-    return (new Date(+b[0], +b[1] - 1, +b[2], +y[0], +y[1]) - new Date(+a[0], +a[1] - 1, +a[2], +x[0], +x[1])) / 60000
+    return (Date.UTC(+b[0], +b[1] - 1, +b[2], +y[0], +y[1]) - Date.UTC(+a[0], +a[1] - 1, +a[2], +x[0], +x[1])) / 60000
 }
 
 // A new event's fields on dayText: from hour (and minute) when given (a click in the week's hours), else on today the
