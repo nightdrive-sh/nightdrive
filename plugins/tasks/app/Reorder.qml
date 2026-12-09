@@ -7,7 +7,7 @@ import QtQuick
 // The rows change at once (the window's arranged), and `cli.py move` writes the new place behind them (lib/order.py:
 // the moved task's file alone). The moves queue in Cli one after another, so ⌥↓ held down ends where the rows show
 // it, and the window's reads wait until the last is written. Each move is one step of ⌘Z, with no toast: the move
-// itself is what the user sees.
+// itself is what the user sees. A marked row dragged moves the marked ones together (sendMarked, #4857).
 // It goes in the ListView's content (parent), so the drop line is placed in the rows' own coordinates and scrolls with
 // them.
 Item {
@@ -95,6 +95,57 @@ Item {
         })
     }
 
+    // The marked rows (each with those open under it) into the gap t, in the list's order, the dragged one at f among
+    // them (#4857). They move only all together: among the rows due when the dragged one is (lo … hi), as one row does,
+    // so a move never changes a due; an inner task open under a row that isn't marked moves on its page. The first goes
+    // before the first row after the gap that stays, or after the last before it, and each next one after the one
+    // before it: Cli runs them one after another, so each is written beside the last. One ⌘Z step puts them all back
+    function sendMarked(rows, f, t, lo, hi) {
+        const marked = i => app.marks.has(rows[i])
+        const tops = []
+        for (let i = 0; i < rows.length; i++) {
+            if (!marked(i)) continue
+            if (!rows[i].depth) { tops.push(i); continue }
+            let up = i
+            while (up > 0 && rows[up].depth) up--
+            if (!marked(up)) { toast.show("A marked task inside another moves on that task's page: let it go, or drag it alone"); return }
+        }
+        if (tops.some(i => i < lo || i > hi)) {
+            toast.show("The marked tasks move together only among those due when the dragged one is: Upcoming, or a due, moves the others")
+            return
+        }
+        let where = null
+        for (let j = t; j <= hi && !where; j = near(j, 1)) if (!marked(j)) where = ["--before", rows[j].id]
+        for (let j = near(t, -1); j >= lo && !where; j = near(j, -1)) if (!marked(j)) where = ["--after", rows[j].id]
+        if (!where) return                  // every row of its span is marked: no other place to go
+        // The rows as they will be, before the files say so; none changed, nothing is written
+        const moved = [], rest = []
+        for (let i = 0; i < rows.length; i = blockEnd(rows, i)) {
+            const block = rows.slice(i, blockEnd(rows, i))
+            if (marked(i)) moved.push(block); else rest.push(block)
+        }
+        let at = rest.findIndex(b => b[0].id === where[1])
+        if (where[0] === "--after") at++
+        const blocks = rest.slice(0, at).concat(moved, rest.slice(at))
+        const after = [].concat.apply([], blocks)
+        if (after.every((r, i) => r.id === rows[i].id)) return
+        app.arrange(after, after.indexOf(rows[f]))
+        const ids = moved.map(b => b[0].id), sids = []
+        let left = ids.length, failed = ""
+        ids.forEach((id, k) => {
+            begin()
+            cli.run(["move", "--json"].concat(k ? ["--after", ids[k - 1]] : where).concat(["--", id]), (d, err) => {
+                if (d) sids.push(d.undo)
+                else failed = failed || err
+                if (!--left) {
+                    if (sids.length) undos.push({ sid: sids[0], sids: sids, id: "", list: "" }, "")
+                    if (failed) toast.show(failed, { danger: true })
+                }
+                settle()
+            })
+        })
+    }
+
     // Dragging: the row's index, the gap it would go in (lo … hi + 1 of its span), and where the pointer is in the view
     property int from: -1
     property var dragged: null          // the rows it began in
@@ -139,6 +190,8 @@ Item {
         // A gap among the tasks open under a row is the gap after them (#4175)
         let t = s
         while (t < rows.length && rows[t].depth) t++
+        // A marked row dragged takes the other marked ones along (#4857)
+        if (app.marks && app.marks.count > 1 && app.marks.has(rows[f])) { sendMarked(rows, f, t, range.lo, hi); return }
         // The gap just before or after itself: it stays
         if (t === f || t === blockEnd(rows, f)) return
         // Past the last of its span, after that one: the row below is another due's

@@ -3,8 +3,8 @@ import QtQuick
 // x and p (#4125), as Files cuts and pastes: x cuts the picked task, or the marked ones, or the task whose page is
 // open (in its own window too); p moves them into the project on show, or inside the task whose page is open. A new x takes the place of the
 // cut before, Esc in the list lets it go, and a paste uses it up. The cut tasks' rows are faded where they show.
-// The move is TaskEdits' (each: cli.py edit --list / --parent, one after another, one toast and one ⌘Z step), as a
-// drag to a project in the sidebar moves one. A task moves with the tasks inside it: left behind, a plan's steps would
+// The move is TaskEdits' (each: cli.py edit --list / --parent, one toast and one ⌘Z step), moveInto here, which a
+// drag to a project in the sidebar uses too (TaskDrag: the marked tasks, when the dragged one is among them, #4857). A task moves with the tasks inside it: left behind, a plan's steps would
 // be rows of their own in the old project. Today, Upcoming and the other views aren't a place a task is in, as the
 // drag's sidebar takes only projects, so p there says where it pastes instead.
 QtObject {
@@ -84,11 +84,17 @@ QtObject {
             toast.show("Can't move " + num(page) + " inside itself or a task inside it", { danger: true })
             return
         }
-        // Those cut with the task they are in go with it, staying inside it
+        keep({})
+        moveInto(ts, page, page ? page.list_id : view.id, view.name)
+    }
+    // ts into the project listId (listName), or inside the task page: p's paste, and the marked tasks dragged onto a
+    // project in the sidebar (TaskDrag, #4857). Each keeps its place in the order (lib/order.py's key goes with the
+    // file), and all of it is one ⌘Z step (TaskEdits.each)
+    function moveInto(ts, page, listId, listName) {
+        // Those moved with the task they are in go with it, staying inside it
         const under = {}
         for (const u of ts) for (const x of inside(u)) under[x.id] = true
         const tops = ts.filter(t => !under[t.id])
-        const listId = page ? page.list_id : view.id
         const args = {}, order = []
         const add = (t, a) => { if (!args[t.id]) order.push(t); args[t.id] = (args[t.id] || []).concat(a) }
         for (const t of tops) {
@@ -99,9 +105,8 @@ QtObject {
             if (a.length) add(t, a)
             for (const x of inside(t)) if (x.list_id !== listId) add(x, ["--list=" + listId])
         }
-        const where = page ? "inside " + num(page) : "to " + (view.name || "the project")
-        if (!order.length) { keep({}); toast.show(named(tops) + (tops.length === 1 ? " is " : " are ") + "there already"); return }
-        keep({})
+        const where = page ? "inside " + num(page) : "to " + (listName || "the project")
+        if (!order.length) { toast.show(named(tops) + (tops.length === 1 ? " is " : " are ") + "there already"); return }
         edits.each(order, t => ["edit"].concat(args[t.id]), () => "Moved " + named(tops) + " " + where)
     }
 }

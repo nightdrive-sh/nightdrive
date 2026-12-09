@@ -153,12 +153,6 @@ QtObject {
         })
     }
 
-    // To another project (a task dragged onto it in the sidebar, TaskDrag.qml); ⌘Z takes it back
-    function moveTo(t, list) {
-        if (!t || !list) return
-        cli.run(["edit", "--json", "--list", list.id, t.id], (d, err) => done(d, err, () => num(t) + " to " + list.name))
-    }
-
     // A task inside another dragged to another place on its page (InnerList, #4095): where is --before or --after a
     // task inside the same one. The page shows the move already, so no toast, as Reorder's; ⌘Z takes it back
     // failed: the page's, which puts the order back. The reads wait for it as for Reorder's, else one begun before it was

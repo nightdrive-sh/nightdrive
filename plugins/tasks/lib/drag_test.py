@@ -229,7 +229,7 @@ class Drag(unittest.TestCase):
 
     def test_a_project_the_pointer_is_over_gets_nothing_before_the_drop(self):
         self.same(over="Other", overDuring=[], readAfter=True,
-                  toProject=[f"edit --json --list {self.lists['Other']} {self.ids['a']}"])
+                  toProject=[f"edit --list={self.lists['Other']} --json {self.ids['a']}"])
 
     def test_rows_replaced_all_the_same_move_nothing(self):
         self.same(otherView=0, letGo=True, pageClosed=True, pinAgain=True, pinReplaced=True, replacedSent=0)

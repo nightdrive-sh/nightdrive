@@ -246,7 +246,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `⇧N` in the list, ⌘⇧N | New project (also the + by Projects) |
 | ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due the order is yours; a move never changes a due |
 | Drag on a task's page | The tasks inside it have an order of their own, whatever their dues: drag one up or down (⌘Z takes it back). One made or moved inside goes last |
-| Drag to a project | A task dropped on another project in the sidebar moves there (⌘Z takes it back) |
+| Drag to a project | A task dropped on another project in the sidebar moves there, with the tasks inside it (⌘Z takes it back). A marked task takes the other marked ones along, in their order, here and in the list |
 | Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |
 | Drop in | A mail dragged from Mail's list (or any text, a link, files) let go on the task list or a project in the sidebar opens New task there, the mail's line as the title, `Mail: "…" – Name, 3.12.2026 (thread:…, read it with mail_thread)`, so Claude reads the mail when it does the task (more lines go in the note, files are attached). On the Project Manager's pane, or a task's Claude field, it goes into the message instead |
 | ⌘Z | Undo the last changes, one by one |

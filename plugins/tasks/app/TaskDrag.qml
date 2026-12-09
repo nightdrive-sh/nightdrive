@@ -19,12 +19,16 @@ Item {
     property var chain: []
     readonly property bool active: src.Drag.active
     property var sidebar: null             // Sidebar: its projects take a dragged task
-    property var edits: null               // TaskEdits: moveTo
+    property var marks: null               // Marks: a marked task dragged takes the other marked ones along (#4857)
+    property var mover: null               // CutTasks: moveInto, as p's paste
 
     property bool held: false              // a row is dragged inside the window: the reads wait (Reads.held, #4766)
     property var target: null              // the project under it, itself: its row's place may change before the drop
 
-    // Inside the window: the project under the pointer, if it is another one than the task's own
+    // The tasks a drag of t moves: the marked ones, in the list's order, when t is one of them; else t alone (#4857)
+    function group(t) { return marks && marks.has(t) && marks.count > 1 ? marks.tasks : [t] }
+
+    // Inside the window: the project under the pointer, if one of the dragged tasks isn't in it already
     function over(scenePos, t) {
         at = scenePos
         inside = true
@@ -32,7 +36,7 @@ Item {
         if (!sidebar) return
         sidebar.dropIndex = sidebar.dropAt(scenePos, i => {
             const s = sidebar.sources[i]
-            return s.kind === "list" && s.id !== t.list_id
+            return s.kind === "list" && group(t).some(x => x.list_id !== s.id)
         })
         target = sidebar.sources[sidebar.dropIndex] || null
     }
@@ -41,7 +45,7 @@ Item {
         const s = target
         leave()
         if (!s) return false
-        edits.moveTo(t, s)
+        mover.moveInto(group(t), null, s.id, s.name)
         return true
     }
     // The button is up (shell.qml) and the row never said so: the list scrolled it away under the drag. Else the reads
@@ -64,7 +68,8 @@ Item {
 
     function prepare(t) {
         held = true
-        chip.label = "#" + t.number + "  " + (t.title || "")
+        const ts = group(t)
+        chip.label = ts.length > 1 ? ts.length + " tasks" : "#" + t.number + "  " + (t.title || "")
         chip.grabToImage(r => root.grab = r, Qt.size(chip.width, chip.height))
     }
     function start(item, t) {
@@ -72,7 +77,7 @@ Item {
         const c = []
         for (let o = item; o; o = o.parent) c.push(o)
         chain = c
-        src.Drag.mimeData = { "text/plain": line(t) }
+        src.Drag.mimeData = { "text/plain": group(t).map(line).join("\n") }
         src.Drag.imageSource = grab ? grab.url : ""
         src.Drag.hotSpot = Qt.point(chip.room - 12, chip.height / 2)     // the chip just right of the pointer
         src.Drag.active = true
