@@ -54,7 +54,7 @@ later, and says why, once a day (the invitation asks, so they are ready when you
 | Command | |
 | --- | --- |
 | `today` | The window |
-| `today show [--json]` | The day's review; `--json` as the window reads it: `date`, `now`, `events`, `tasks`, `needs`, `quick`, `mail`, `inbox`, `sessions`, `counts`, `summary`, `light`, `suggestions`, `settings`, and `errors` for a source that failed |
+| `today show [--json]` | The day's review; `--json` as the window reads it: `date`, `now`, `sources`, `events`, `tasks`, `needs`, `quick`, `mail`, `inbox`, `sessions`, `counts`, `summary`, `light`, `suggestions`, `settings`, and `errors` for a source that failed |
 | `today suggest [--force] [--json]` | Claude's suggestions for a light day |
 | `today invite` | The morning invitation, as the rule sends it |
 | `today set suggest on\|off`, `today set few N` | Settings (`~/.config/nightdrive/today.json`); both at once: `today set suggest off few 5` |

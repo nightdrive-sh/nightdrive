@@ -42,7 +42,7 @@ Item {
     // while a delegate on its way out still reads it
     property var rowData: []
     readonly property var current: index >= 0 && index < rows.count ? rows.get(index) : null
-    signal changed()                             // a task done, a day set: the toast says so
+    signal changed(string said)                  // a task done, a day set: the toast says so (said: its words)
 
     // The sections there are: a source not installed has none; suggestions only on a light day or once made
     readonly property var shown: !data ? [] : sections.filter(s => s.key === "suggest"
