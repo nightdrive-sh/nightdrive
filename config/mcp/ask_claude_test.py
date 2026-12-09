@@ -201,6 +201,21 @@ class AskClaude(unittest.TestCase):
         self.assertEqual(files.stat().st_mode & 0o777, 0o700)
         self.assertFalse(old.exists())
 
+    def test_server_and_model_from_claude_config_dir(self):
+        # #4920: in another account's session (CLAUDE_CONFIG_DIR) the server and the model are in that account's files
+        acct = self.tmp / "acct"
+        acct.mkdir()
+        (acct / ".claude.json").write_text(json.dumps(
+            {"mcpServers": {"nightdrive": {"command": "/acct/bin/nightdrive", "args": ["mcp"]}}}))
+        (acct / "settings.json").write_text(json.dumps({"model": "sonnet"}))
+        (self.home / ".claude.json").unlink()
+        self.extra = {"CLAUDE_CONFIG_DIR": str(acct)}
+        claude, _ = self.ask("hello", "Hi.")
+        self.assertEqual(len(claude), 1)
+        self.assertEqual(claude[0][claude[0].index("--model") + 1], "sonnet")
+        server = json.loads(Path(f"{self.log}.mcp").read_text())["mcpServers"]["nightdrive"]
+        self.assertEqual(server["args"][-2:], ["/acct/bin/nightdrive", "mcp"])
+
     def test_unreadable_settings_leave_the_model_out(self):
         (self.home / ".claude/settings.json").write_text("{ not json")
         claude, _ = self.ask("hello", "Hi.")

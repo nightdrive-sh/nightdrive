@@ -181,7 +181,8 @@ if jq -e --arg c "$cn" --argjson t "$hook_timeout" 'any(.hooks.PermissionRequest
   jq_edit "$cs" --arg c "$cn" --argjson t "$hook_timeout" \
     '.hooks.PermissionRequest[]?.hooks[]? |= (if .command == $c then .timeout = $t else . end)' || true
 fi
-cg="$HOME/.claude.json"
+# Where Claude Code keeps it: CLAUDE_CONFIG_DIR's, when link.sh runs in another account's terminal (#4920)
+cg="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
 if [[ -s $cg ]] && jq -e '.preferredNotifChannel == null or .preferredNotifChannel == "auto"' "$cg" >/dev/null 2>&1; then
   jq_edit "$cg" '.preferredNotifChannel = "notifications_disabled"' || true
 fi

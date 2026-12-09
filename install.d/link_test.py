@@ -63,6 +63,20 @@ class Setup(unittest.TestCase):
         with open(real) as f: self.assertEqual(f.read(), "not json")
         self.assertEqual(sorted(os.listdir(self.home)), [".claude.json", "real.json"])
 
+    @unittest.skipUnless(shutil.which("jq"), "needs jq")
+    def test_notification_channel_goes_in_claude_config_dirs_file(self):
+        # #4920: in another account's terminal Claude Code keeps .claude.json in CLAUDE_CONFIG_DIR, not ~
+        with open(REPO + "/link.sh") as f: src = f.read()
+        m = re.search(r'^cg=.*?^fi\n', src, re.M | re.S)
+        self.assertIsNotNone(m)
+        acct = f"{self.home}/acct"
+        os.makedirs(acct)
+        with open(f"{acct}/.claude.json", "w") as f: f.write("{}")
+        r = self.sh(function(REPO + "/link.sh", "jq_edit") + m.group(0), CLAUDE_CONFIG_DIR=acct)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(f"{acct}/.claude.json") as f: self.assertIn('"notifications_disabled"', f.read())
+        self.assertFalse(os.path.exists(f"{self.home}/.claude.json"))
+
     def test_links_of_a_moved_checkout_go(self):
         old = f"{self.home}/old-dotfiles"
         bin_, share = f"{self.home}/.local/bin", f"{self.home}/.local/share"
