@@ -21,7 +21,9 @@ Item {
     property real now: Date.now()
     readonly property bool idle: state === "idle"
     readonly property bool recording: state === "recording"
-    readonly property real elapsed: recording ? elapsedAt + Math.max(0, now - readAt) / 1000 : elapsedAt
+    // At most a few seconds past the last read: after a suspend Date.now() has jumped by the sleep, which the next read
+    // (from the file, capture.py status) leaves out
+    readonly property real elapsed: recording ? elapsedAt + Math.min(3000, Math.max(0, now - readAt)) / 1000 : elapsedAt
     Timer { interval: 250; repeat: true; running: store.recording; onTriggered: store.now = Date.now() }
 
     function clock(seconds) {
@@ -36,6 +38,7 @@ Item {
         state = st.state
         name = st.name || ""
         recMic = st.mic || ""
+        if (state !== "paused") resumeMic = ""
         elapsedAt = st.elapsed || 0
         readAt = now = Date.now()
     }
@@ -140,7 +143,6 @@ Item {
     property var queue: []
     property var reply: null                   // the running command's then
     property var replyFailed: null             // … and its otherwise
-    readonly property bool busy: runner.running
     function run(args) { act(args, null) }
     function act(args, then, otherwise) { queue = queue.concat([{ args: args, then: then, otherwise: otherwise }]); next() }
     function next() {
@@ -154,7 +156,14 @@ Item {
         queue = queue.slice(1)
         runner.running = true
     }
-    function record() { run(mic ? ["record", "--mic", mic] : ["record"]) }
+    // A paused recording goes on from its own mic (plain record), as the bar's toggle does: Settings' mic would switch
+    // one started elsewhere with another --mic (a rule, `recorder record --mic`) mid-recording. Only a mic picked here
+    // while it is paused (pickMic) is one it goes on from.
+    property string resumeMic: ""
+    function record() {
+        if (state === "paused") { run(resumeMic ? ["record", "--mic", resumeMic] : ["record"]); resumeMic = ""; return }
+        run(mic ? ["record", "--mic", mic] : ["record"])
+    }
     function pause() { run(["pause"]) }
     function toggle() { if (idle || state === "paused") record(); else pause() }
     function save() { if (!idle) run(["save"]) }
@@ -162,6 +171,7 @@ Item {
     // A mic picked while idle or paused: Settings' mic, and a paused recording goes on from it
     function pickMic(node) {
         mic = node
+        resumeMic = state === "paused" ? node : ""
         run(["config", "mic", node])
     }
     Process {

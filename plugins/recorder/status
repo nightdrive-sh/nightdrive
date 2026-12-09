@@ -1,12 +1,20 @@
 #!/bin/bash
 # Recorder's top bar module (module.jsonc): the microphone and the time while a recording is being made (pulse) or paused
 # (off), hidden otherwise. It runs every second, so it reads lib/capture.py's runtime state with jq rather than starting
-# Python: {state, pid, since, done} (capture.py's docstring), the time = done + the running piece's seconds.
+# Python: {state, pid, piece, byte_rate, since, done} (capture.py's docstring), the time = done + the running piece's
+# seconds, from its file's size: the time since it began would count a suspend too (#4787). A state from before
+# byte_rate (a recording that ran across an update) falls back to that.
 . ~/.config/topbar/scripts/emit
 f="${XDG_RUNTIME_DIR:-/run/user/$UID}/recorder/state.json"
 [[ -f $f ]] || { emit "" ""; exit; }
-read -r state pid secs < <(jq -r '[.state, (.pid // 0),
-  ((.done // 0) + (if .state == "recording" then (now - .since) else 0 end) | floor)] | @tsv' "$f" 2>/dev/null)
+IFS=$'\t' read -r state pid before since rate piece < <(jq -r '[.state, (.pid // 0), (.done // 0), (.since // 0),
+  (.byte_rate // 0), (.piece // "")] | @tsv' "$f" 2>/dev/null)
+size=0
+[[ $state == recording ]] && size=$(stat -c %s -- "$piece" 2>/dev/null || echo 0)
+# 44: a plain header; a few bytes more in one with more chunks is a few milliseconds
+secs=$(awk -v st="$state" -v d="$before" -v since="$since" -v r="$rate" -v s="$size" -v now="$EPOCHREALTIME" 'BEGIN {
+  run = st != "recording" ? 0 : r > 0 ? (s > 44 ? (s - 44) / r : 0) : now - since
+  printf "%d", d + run }')
 [[ $state == recording || $state == paused ]] || { emit "" ""; exit; }
 # A pw-record that died by itself is a pause (capture.py's current() says so at its next command)
 [[ $state == recording && ! -d /proc/$pid ]] && state=paused

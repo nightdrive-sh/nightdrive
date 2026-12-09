@@ -15,7 +15,7 @@ header) and going on starts the next one. Save joins them (wav.join) into one WA
 Where things are kept:
 - the pieces and the recording's name, on disk: ~/.local/state/recorder/session/ (meta.json, piece-NNN.wav), so a
   crash or a power cut loses nothing;
-- what is going on now (pw-record's pid, when the piece began, the seconds of the pieces before it), in
+- what is going on now (pw-record's pid, its piece, the seconds of the pieces before it), in
   $XDG_RUNTIME_DIR/recorder/state.json, which a reboot or a logout clears.
 A Bluetooth headset (bluetooth.py) is recorded from by its card: the first piece switches it to its headset profile,
 and meta.json keeps the profile it was in ("bt"), which save, a mic picked instead, or recover put back.
@@ -173,7 +173,9 @@ def start_piece(mic, done):
         piece.unlink(missing_ok=True)
         why = (RUNTIME / "pw-record.log").read_text(errors="replace").strip().splitlines()
         raise CaptureError("Recording didn't start" + (f": {why[-1]}" if why else "."))
-    state = {"state": "recording", "pid": proc.pid, "piece": str(piece), "since": since, "done": done}
+    # byte_rate: the bar's status reads the running piece's length from its size with it (status())
+    state = {"state": "recording", "pid": proc.pid, "piece": str(piece), "since": since, "done": done,
+             "byte_rate": RATE * CHANNELS * 2}
     write_json(STATE, state)
     return state
 
@@ -204,7 +206,9 @@ def status(state=None):
     if not state:
         return {"state": "idle", "name": None, "mic": None, "elapsed": 0, "started": None}
     meta = read_json(SESSION / "meta.json") or {}
-    elapsed = state.get("done", 0) + (time.time() - state["since"] if state["state"] == "recording" else 0)
+    # The running piece's length from its file, not the time since it began: that counts a suspend too, and the clock
+    # jumped by the sleep until the next pause read it from the file (#4787)
+    elapsed = state.get("done", 0) + (wav.duration(state.get("piece", "")) if state["state"] == "recording" else 0)
     return {"state": state["state"], "name": meta.get("name"), "mic": meta.get("mic") or "",
             "elapsed": round(elapsed, 1), "started": meta.get("started")}
 

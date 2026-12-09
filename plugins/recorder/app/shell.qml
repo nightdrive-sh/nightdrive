@@ -74,14 +74,12 @@ ShellRoot {
         IpcHandler {
             target: "recorder"
             function refresh(): void { store.refresh() }
-            function pick(name: string): void { store.picked = name; store.refresh() }
-            // Picked, and in a narrow window its page opened (as ⏎)
-            function open(name: string): void { store.picked = name; win.open() }
             function openSettings(): void { settingsPanel.open() }   // the kit's `recorder settings`
         }
 
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-        Shortcut { sequence: "Ctrl+Z"; onActivated: toast.act() }    // the toast's Undo: a rename, a trash
+        // The toast's Undo (a rename, a trash), and only an Undo: an export's toast offers Show, which ⌘Z mustn't run
+        Shortcut { sequence: "Ctrl+Z"; onActivated: if (toast.action === "Undo") toast.act() }
         Shortcut { sequence: "Ctrl+,"; onActivated: settingsPanel.open() }
 
         ColumnLayout {
