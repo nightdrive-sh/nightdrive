@@ -109,7 +109,7 @@ class Queue(unittest.TestCase):
 
 class Tail(unittest.TestCase):
     def test_a_file_cut_and_grown_again_is_sent_from_its_start(self):
-        """serve's tail knows a cut file by its inode, even when it is already longer than the place the mirror got
+        """serve's tail knows a cut file by its inode and first line, even when it is already longer than the place the mirror got
         to (#4922)"""
         import remote_agent
         with tempfile.TemporaryDirectory() as d, mock.patch.object(remote_agent, "say") as say:
@@ -130,6 +130,18 @@ class Tail(unittest.TestCase):
             self.assertEqual(say.call_args_list, [])
             self.assertEqual(remote_agent.tail("events", f, 4, {"events": "1"}), 12)
             self.assertEqual(say.call_args_list[0].args[0]["op"], "reset")
+            # The same inode again (ext4 gives a freed one back), its first line another turn's
+            say.reset_mock()
+            with open(f, "r+") as w:
+                w.write("six, longer\n")
+            self.assertEqual(remote_agent.tail("events", f, 4, ids), 12)
+            self.assertEqual([c.args[0]["op"] for c in say.call_args_list], ["reset", "tail"])
+            # A first line still being written: no identity yet, nothing reset
+            g = Path(d) / "t.jsonl"
+            g.write_text("half")
+            say.reset_mock()
+            self.assertEqual(remote_agent.tail("transcript", g, 0, ids), 0)
+            self.assertEqual(say.call_args_list, [])
 
 
 class Remote(unittest.TestCase):

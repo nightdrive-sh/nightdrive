@@ -53,6 +53,7 @@ TAKEN_ENV = "NIGHTDRIVE_TAKEN"      # turn.take_queue then writes down what it t
 POLL = 0.3          # s
 BEAT = 10           # s: the state is sent at least this often, so the mirror knows the link is alive
 CHUNK = 1 << 20     # bytes of a file in one message
+FIRST_LINE = 4096   # bytes of a file's start that identity hashes (a turn's first line is shorter)
 FIND_EVERY = 2      # s: how often a transcript not there yet is looked for
 PASTED_DAYS = 30    # a session's pasted files are kept on the host this long after the last came
 SESSION_DAYS = 30   # a session's run files too, after anything last touched them (drop_old_sessions)
@@ -316,33 +317,47 @@ def find_transcript(sid, spec):
     return None
 
 
+def identity(f, st):
+    """The open file's inode and its first line's hash, "" while that line is unfinished: turn.py's cut renames a new
+    file over SID.jsonl (#4922), and a freed inode comes back soon on ext4, but the cut one starts with a turn's line
+    whose time is its own"""
+    import hashlib
+    f.seek(0)
+    head = f.read(FIRST_LINE)
+    end = head.find(b"\n")
+    if end < 0 and len(head) < FIRST_LINE:
+        return ""
+    return f"{st.st_ino}:{hashlib.sha1(head[:end + 1] if end >= 0 else head).hexdigest()[:16]}"
+
+
 def tail(name, file, at, ids=None):
-    """What is new in file after at, whole lines, as messages; returns the new place. ids[name] is the file's inode
-    as the mirror last had it: turn.py's cut renames a new file over SID.jsonl (#4922), which may have grown past at
-    again before this looks (or while the link was down), so its size alone wouldn't tell"""
+    """What is new in file after at, whole lines, as messages; returns the new place. ids[name] is the file's identity
+    as the mirror last had it: a cut file may have grown past at again before this looks (or while the link was
+    down), so its size alone wouldn't tell. All read from one open file, so a cut meanwhile isn't read from at"""
     if file is None:
         return at
-    try:
-        st = file.stat()
-    except OSError:
-        return at
-    size, ident = st.st_size, str(st.st_ino)
     ids = {} if ids is None else ids
-    if size < at or (at and ids.get(name) and ids[name] != ident):  # made again, or cut: the mirror starts over
-        say({"op": "reset", "file": name})
-        at = 0
-    ids[name] = ident
-    while at < size:
+    try:
         with open(file, "rb") as f:
-            f.seek(at)
-            data = f.read(min(size - at, CHUNK))
-        cut = data.rfind(b"\n")
-        if cut < 0 and len(data) < CHUNK:
-            break                       # a line still being written
-        data = data[:cut + 1] if cut >= 0 else data
-        say({"op": "tail", "file": name, "at": at, "to": at + len(data), "id": ident,
-             "data": data.decode("utf-8", "replace")})
-        at += len(data)
+            st = os.fstat(f.fileno())
+            size, ident = st.st_size, identity(f, st)
+            if size < at or (at and ident and ids.get(name) and ids[name] != ident):    # made again, or cut
+                say({"op": "reset", "file": name})                                      # the mirror starts over
+                at = 0
+            if ident:
+                ids[name] = ident
+            while at < size:
+                f.seek(at)
+                data = f.read(min(size - at, CHUNK))
+                cut = data.rfind(b"\n")
+                if cut < 0 and len(data) < CHUNK:
+                    break                       # a line still being written
+                data = data[:cut + 1] if cut >= 0 else data
+                say({"op": "tail", "file": name, "at": at, "to": at + len(data), "id": ident,
+                     "data": data.decode("utf-8", "replace")})
+                at += len(data)
+    except OSError:
+        pass
     return at
 
 
