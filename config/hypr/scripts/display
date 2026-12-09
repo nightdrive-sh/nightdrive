@@ -9,7 +9,8 @@
 #   display scale <out> <s>   saves the scale for that output (auto: the default again) and reloads Hyprland
 #   display rates             one line per output: name, current refresh rate, the chosen one (or auto: the display's
 #                             preferred mode, often 60 Hz on a TV that does 120), then every rate at its current resolution
-#   display rate <out> <hz>   saves that rate (at the current resolution) or auto for that output and reloads Hyprland
+#   display rate <out> <hz>   saves that rate (at the current resolution) or auto for that output and reloads Hyprland;
+#                             with --keep, on trial as a resolution is (below)
 #   display side [<side>]     where the laptop's own screen is next to the external one: left, right, above, below or
 #                             auto (Hyprland's choice: side by side); without one, prints the saved side. The Displays
 #                             window (arrange) places every screen and replaces it: once it has, this goes to arrange
@@ -19,7 +20,7 @@
 #                             panel's brightness (percent)
 #   display mode <out> <WxH>  the resolution (at its highest rate; WxH@HZ for another one, auto for the display's
 #                             preferred) for that output, saved like a scale
-# scale and mode take --keep last: then Nightdrive's card asks whether to keep it, and it goes back unless the user
+# scale, mode and rate take --keep last: then Nightdrive's card asks whether to keep it, and it goes back unless the user
 # does (config/mcp/keep.py), so a screen left unreadable comes back by itself. Until they keep it, the new value is on
 # trial in the runtime dir (display.lua reads it over the saved one), which a restart empties: a hard restart on a
 # black screen comes back with the value saved before (#1887). Keep saves it.
@@ -140,8 +141,15 @@ case ${1:-} in
     [[ $hz == auto || $hz =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad rate: $hz" >&2; exit 1; }
     size=$(hyprctl -j monitors | jq -r --arg o "$out" '.[] | select(.name == $o) | "\(.width)x\(.height)"')
     [[ -n $size ]] || { echo "no output: $out" >&2; exit 1; }
-    mkdir -p "${state%/*}"
-    { grep -v "^mode $out " "$state" 2>/dev/null || true; [[ $hz == auto ]] || echo "mode $out $size@$hz"; } > "$state.tmp" && mv "$state.tmp" "$state"
+    [[ $hz == auto ]] && exec "$0" mode "$out" auto
+    # The mode at this resolution with that rate, as the display lists it (rates prints 60 for its 60.00), so mode
+    # takes it: a rate the cable can't carry leaves the screen dark, and --keep's trial brings the old one back (#4747)
+    m=$(hyprctl -j monitors | jq -r --arg o "$out" '.[] | select(.name == $o) | .availableModes[] | sub("Hz$"; "")' |
+        awk -F@ -v s="$size" -v hz="$hz" '$1 == s && ($2 - hz) ^ 2 < 0.0001 { print; exit }')
+    [[ -n $m ]] || m="$size@$hz"     # one it doesn't list (a virtual screen): as before, Hyprland picks the nearest
+    if [[ ${4:-} == --keep ]]; then exec "$0" mode "$out" "$m" --keep; fi
+    put "$state" "mode $out " "mode $out $m"
+    put "$trial" "mode $out "
     reload ;;
   side)
     if [[ -z ${2:-} ]]; then
@@ -158,5 +166,5 @@ case ${1:-} in
       exec "$here/arrange" side builtin "${side/auto/right}" main >/dev/null
     fi
     hyprctl reload >/dev/null ;;
-  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

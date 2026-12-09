@@ -167,7 +167,8 @@ Item {
             const r = Object.assign({}, rates)
             r[it.output] = Object.assign({}, r[it.output], { chosen: it.value === "auto" ? "auto" : parseFloat(it.value) })
             rates = r
-            Quickshell.execDetached([scripts + "/display", "rate", it.output, it.value])
+            // On trial, kept or back by itself: a rate the cable can't carry leaves the screen dark (#4747)
+            Quickshell.execDetached([scripts + "/display", "rate", it.output, it.value].concat(it.value === "auto" ? [] : ["--keep"]))
             return true
         }
         if (it.kind === "scale") {        // stays open like the theme rows; Hyprland reloads with the new scale

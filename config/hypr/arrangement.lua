@@ -7,8 +7,9 @@
 --     set <screen>|<screen>…   the places after it are that set of displays' alone (#4883)
 --
 -- <screen> is an external display's "desc:<description>" (its make, model and serial: its place follows it to another
--- port), else its output's name (eDP-1, HEADLESS-IPAD). display.lua and virtual-display.lua read it at every load; a
--- screen it doesn't name keeps their places (display side, vnc-display place), and without the file nothing changes.
+-- port), else its output's name (eDP-1, HEADLESS-IPAD), as is each of two displays with one description (#4747).
+-- display.lua and virtual-display.lua read it at every load; a screen it doesn't name keeps their places (display side,
+-- vnc-display place), and without the file nothing changes.
 --
 -- The places before any set are the desk's whole arrangement. With some of its displays missing (unplugged, dark after
 -- a wake, the lid closed), a set saved for the displays there is used; without one, the whole one's places compacted
@@ -51,10 +52,29 @@ end
 away[""] = nil
 local places = whole   -- the places in use: resolve's
 
+-- Descriptions two connected displays share (one model without distinct serials): they go by their outputs, as one
+-- key for both put them at one place (#4747). Noted from each list resolve and ordered get.
+local twins = {}
+local function noteTwins(list)
+    local seen = {}
+    twins = {}
+    for _, m in ipairs(list or {}) do
+        local d = m.description
+        if d and d ~= "" then
+            if seen[d] then twins[d] = true end
+            seen[d] = true
+        end
+    end
+end
+
+local function byDesc(m)
+    return m.description and m.description ~= "" and not twins[m.description]
+end
+
 -- The names a monitor goes by in the file: its description first (an external display), then its output
 local function keys(m)
     local k = {}
-    if m.description and m.description ~= "" then k[#k + 1] = "desc:" .. m.description end
+    if byDesc(m) then k[#k + 1] = "desc:" .. m.description end
     k[#k + 1] = m.name
     return k
 end
@@ -66,7 +86,7 @@ end
 
 -- The key scripts/arrange gives a screen: an external display's description, else its output
 local function keyOf(m)
-    if not isBuiltin(m.name) and not isVirtual(m.name) and m.description and m.description ~= "" then
+    if not isBuiltin(m.name) and not isVirtual(m.name) and byDesc(m) then
         return "desc:" .. m.description
     end
     return m.name
@@ -84,6 +104,7 @@ end
 -- for the displays on is taken as it is; else, when some of the whole arrangement's displays are missing, its places
 -- for the rest go through arrange_layout.py's compact, which brings any cut off back beside the main display's.
 function M.resolve(list, size, off)
+    noteTwins(list)
     local desk, keys, present = {}, {}, {}
     for _, m in ipairs(list) do
         if not isVirtual(m.name) and isOn(m, off) then
@@ -148,6 +169,7 @@ end
 
 -- Hyprland's monitors with the main display first, so code that takes "the first external display" takes it
 function M.ordered(list)
+    noteTwins(list)
     local out = {}
     for _, m in ipairs(list) do if M.isMain(m) then out[#out + 1] = m end end
     for _, m in ipairs(list) do if not M.isMain(m) then out[#out + 1] = m end end

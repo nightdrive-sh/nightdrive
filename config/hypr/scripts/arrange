@@ -13,9 +13,9 @@ Display's iPads), as the Displays window (config/displays) shows and moves them.
 The places before any set are the desk's whole arrangement. Arranged with some of its displays missing (one unplugged
 or dark, the lid closed), the window saves a set of those present instead, leaving the whole one as it was for when the
 others come back; a set with none saved gets the whole one's places compacted, so they still touch (arrange_layout's
-compact). A screen is an external display's description (desc:LG Electronics LG HDR 4K 0x0006756A), so its place follows it to
-another port, else its output (eDP-1, HEADLESS-IPAD). Without the file, Hyprland's places stand (display side,
-vnc-display place). The changes write the whole arrangement, as the screens are now, reload Hyprland and print it.
+compact). A screen is an external display's description (desc:LG Electronics LG HDR 4K 0x0006756A), so its place
+follows it to another port, else its output (eDP-1, HEADLESS-IPAD), as is each of two displays with one description
+(#4747). Without the file, Hyprland's places stand (display side, vnc-display place). The changes write the whole arrangement, as the screens are now, reload Hyprland and print it.
 
   arrange                 the screens, one a line; --json for the window and Claude's tool: { screens: [{ id, key,
                           name, kind (builtin | external | virtual), w, h, x, y, on, note, away, main }] }
@@ -108,8 +108,16 @@ def is_desk_key(key):
     return not VIRT.match(key)
 
 
-def key_of(mon):
-    if not BUILTIN.match(mon["name"]) and not VIRT.match(mon["name"]) and mon.get("description"):
+def twin_descs(mons):
+    """Descriptions more than one connected display shares (two of a model without distinct serials): those go by their
+    outputs instead, as one key for both put them at one place (#4747)."""
+    descs = [m.get("description") for m in mons if m.get("description")]
+    return {d for d in descs if descs.count(d) > 1}
+
+
+def key_of(mon, twins=frozenset()):
+    if not BUILTIN.match(mon["name"]) and not VIRT.match(mon["name"]) and mon.get("description") \
+            and mon["description"] not in twins:
         return "desc:" + mon["description"]
     return mon["name"]
 
@@ -132,12 +140,14 @@ def screens():
     places, away, main, sets = read_state()
     virtual = read_virtual()
     out = []
-    for m in hypr_monitors():
+    mons = hypr_monitors()
+    twins = twin_descs(mons)
+    for m in mons:
         kind = "builtin" if BUILTIN.match(m["name"]) else "virtual" if VIRT.match(m["name"]) else "external"
         w, h = logical(m["width"], m["height"], m["scale"] or 1, m.get("transform", 0))
         name = "Built-in display" if kind == "builtin" else virtual_name(m["name"]) if kind == "virtual" else \
             " ".join(x for x in (m.get("make"), m.get("model")) if x) or m["name"]
-        out.append({"id": m["name"], "key": key_of(m), "name": name, "kind": kind, "w": w, "h": h,
+        out.append({"id": m["name"], "key": key_of(m, twins), "name": name, "kind": kind, "w": w, "h": h,
                     "x": m["x"], "y": m["y"], "on": not m.get("disabled"),
                     "note": "Lid closed" if m.get("disabled") and kind == "builtin" else "Off" if m.get("disabled") else ""})
     seen = {s["id"] for s in out}

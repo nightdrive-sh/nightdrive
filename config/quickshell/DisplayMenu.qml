@@ -242,7 +242,8 @@ Column {
                     onClicked: {
                         if (modelData.cur) return
                         const name = d.name, value = modelData.value
-                        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/display", "rate", name, value])
+                        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/display", "rate", name, value]
+                                                .concat(value === "auto" ? [] : ["--keep"]))   // a trial (#4747)
                         const r = Object.assign({}, m.rates)
                         r[name] = Object.assign({}, r[name], { chosen: value === "auto" ? "auto" : parseFloat(value) })
                         m.rates = r
