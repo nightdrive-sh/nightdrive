@@ -94,7 +94,8 @@ def save(rows, lines):
             loc[r.idx] = row
         elif r.size != r.size0:
             if r.override is None:
-                while loc and loc[-1] in ("", None):
+                # Only blank lines: a dropped override's None keeps its place, or a new row would take its index
+                while loc and loc[-1] == "":
                     loc.pop()
                 loc += [row, ""]
                 r.override = len(loc) - 2

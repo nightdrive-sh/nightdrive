@@ -81,6 +81,16 @@ class Adjust(unittest.TestCase):
         self.assertEqual(self.local(), {"wifi": "18", "claude": "17"})
         self.assertEqual((self.top / "adjust.conf").read_text(), PUBLIC)
 
+    def test_a_reset_row_keeps_its_place(self):
+        # A row reset and changed again after another row was added: both lines survive (review of #4746)
+        rows, lines = self.change("wifi", 17.5)
+        self.change_row(rows, lines, "wifi", 17)
+        self.change_row(rows, lines, "volume", 18)
+        self.change_row(rows, lines, "wifi", 19)
+        self.assertEqual(self.local(), {"volume": "18", "wifi": "19"})
+        self.change_row(rows, lines, "volume", 14)
+        self.assertEqual(self.local(), {"volume": "14", "wifi": "19"})
+
     def change_row(self, rows, lines, el, size):
         next(r for r in rows if r.el == el).size = size
         self.a.save(rows, lines)
