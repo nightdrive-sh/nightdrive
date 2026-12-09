@@ -159,6 +159,24 @@ class Uploads(Base):
         with open(os.path.join(self.dest, "a (2).txt"), "rb") as f:
             self.assertEqual(f.read(), b"abc")
 
+    def test_broken_link_under_the_name_is_kept(self):
+        """A dangling link named a.txt: the name check said free while the link said taken, and place() looped"""
+        os.symlink("/nonexistent", os.path.join(self.dest, "a.txt"))
+        q = self.prepare()
+        t, out = self.in_thread(self.r.upload, IP, q, 3, lambda n: [b"abc"])
+        t.join(WAIT)
+        self.assertEqual(out.get("r"), 200)
+        self.assertTrue(os.path.islink(os.path.join(self.dest, "a.txt")))
+        with open(os.path.join(self.dest, "a (2).txt"), "rb") as f:
+            self.assertEqual(f.read(), b"abc")
+
+    def test_long_non_latin_name(self):
+        """244 bytes in 122 characters fits a name; its temp file has to fit too"""
+        name = "ä" * 120 + ".jpg"
+        q = self.prepare(body(name))
+        self.assertEqual(self.r.upload(IP, q, 3, lambda n: [b"abc"]), 200)
+        self.assertEqual(os.listdir(self.dest), [name])
+
     def test_upload_of_an_ended_session_is_not_saved(self):
         q = self.prepare()
 

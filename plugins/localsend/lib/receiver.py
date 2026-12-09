@@ -69,7 +69,7 @@ def unique(path, taken):
     """path, or "name (2).ext" when it exists or another file of this send already has it."""
     base, ext = os.path.splitext(path)
     n = 1
-    while os.path.exists(path) or path in taken:
+    while os.path.lexists(path) or path in taken:   # lexists: a broken link is a name taken too
         n += 1
         path = f"{base} ({n}){ext}"
     return path
@@ -262,7 +262,8 @@ class Receiver:
             os.makedirs(folder, exist_ok=True)
             # A temp file of this upload's own, removed only by it: a fixed "<name>.part" was also an older upload's
             # still stuck in its read (which removed the new one's when it failed) and another program's (yt-dlp)
-            name = os.path.basename(f["path"])[:200]   # room for mkstemp's part within the 255 bytes of a name
+            # Room for mkstemp's part within the 255 bytes of a name: cut by bytes, a non-Latin name is several each
+            name = os.path.basename(f["path"]).encode()[:200].decode("utf-8", "ignore")
             fd, part = tempfile.mkstemp(prefix=f".{name}.", suffix=".part", dir=folder)
         except OSError as e:
             print(f"upload of {f['path']} failed: {e}", flush=True)
@@ -286,18 +287,19 @@ class Receiver:
             print(f"checksum mismatch: {f['path']}", flush=True)
             self.remove(part)
             return 422
+        # Under the lock, so a session ending meanwhile (expired, cancelled, the sender started again) either counts
+        # this file as received or never gets it: a link or rename is quick
         with self.lock:
             gone = self.session is not s
-        if gone:   # the session ended while this upload ran (expired, cancelled, the sender started again)
+            if not gone:
+                try:
+                    f["path"] = place(part, f["path"])   # the name again: another file may have taken it meanwhile
+                    f["done"] = True
+                except OSError as e:
+                    print(f"saving {f['path']} failed: {e}", flush=True)
+        if gone or not f["done"]:
             self.remove(part)
-            return 409
-        try:
-            f["path"] = place(part, f["path"])   # the name again: another file may have taken it meanwhile
-        except OSError as e:
-            print(f"saving {f['path']} failed: {e}", flush=True)
-            self.remove(part)
-            return 500
-        f["done"] = True
+            return 409 if gone else 500
         if s.finished():
             self.end(s)
         return 200
