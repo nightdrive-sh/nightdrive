@@ -158,11 +158,13 @@ mkdir -p "$HOME/Projects"
 # ~/.claude/settings.json, each added once and kept beside your own hooks). Its own terminal notification (kitty's, the
 # same for every session) goes off, unless you picked a channel.
 cn='~/.config/hypr/scripts/claude-notify'
-cs="$HOME/.claude/settings.json"
+# In CLAUDE_CONFIG_DIR when link.sh runs in another account's terminal, with the .claude.json below: the hooks go to
+# the same account whose own notification goes off (#4920)
+cs="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 # A permission request or question waits in the hook for Companion's answer as long as it is open in the terminal, up
 # to a day (claude-notify's WAIT_OPEN, #3162), not Claude Code's default 600 s: its PermissionRequest hook gets this
 hook_timeout=86400
-mkdir -p "$HOME/.claude"; [[ -s $cs ]] || echo '{}' > "$cs"
+mkdir -p "$(dirname "$cs")"; [[ -s $cs ]] || echo '{}' > "$cs"
 # jq's output replaces the file the path leads to, keeping its mode: a plain `> tmp && mv tmp FILE` made a 0600
 # ~/.claude.json (MCP servers' env can hold secrets) readable by all, and a symlinked settings.json a plain file (#4728).
 # The new file is written beside the target and moved over it, so Claude Code never reads half of one
@@ -181,7 +183,6 @@ if jq -e --arg c "$cn" --argjson t "$hook_timeout" 'any(.hooks.PermissionRequest
   jq_edit "$cs" --arg c "$cn" --argjson t "$hook_timeout" \
     '.hooks.PermissionRequest[]?.hooks[]? |= (if .command == $c then .timeout = $t else . end)' || true
 fi
-# Where Claude Code keeps it: CLAUDE_CONFIG_DIR's, when link.sh runs in another account's terminal (#4920)
 cg="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
 if [[ -s $cg ]] && jq -e '.preferredNotifChannel == null or .preferredNotifChannel == "auto"' "$cg" >/dev/null 2>&1; then
   jq_edit "$cg" '.preferredNotifChannel = "notifications_disabled"' || true

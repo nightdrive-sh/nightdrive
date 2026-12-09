@@ -14,6 +14,9 @@
 # The parts share their globals with ask-claude, which sources them all (shellcheck can't follow its loop)
 # shellcheck disable=SC2034,SC2154
 
+# The caller's variables a unit gets too: the user manager has none of a terminal's. CLAUDE_CONFIG_DIR, so the turn
+# reads the server from the account's .claude.json that ready() found it in (setup.sh, #4920)
+pass_env=(); [[ -n ${CLAUDE_CONFIG_DIR:-} ]] && pass_env=(-E CLAUDE_CONFIG_DIR)
 systemd_here() { [[ -S ${XDG_RUNTIME_DIR:-/run/user/$UID}/systemd/private ]] && command -v systemd-run >/dev/null; }
 
 current_id() { local id; read -r id 2>/dev/null <"$ask_state/current" && [[ $id =~ ^[0-9a-f-]{36}$ ]] && echo "$id"; }
@@ -62,7 +65,7 @@ seal() {   # id status message
 # A command that outlives the unit: a notification's buttons are waited on after the turn has ended, and the unit's
 # processes go with it
 detach() {
-  if systemd_here; then systemd-run --user --collect --quiet -E PATH -- "$@" >/dev/null 2>&1
+  if systemd_here; then systemd-run --user --collect --quiet -E PATH "${pass_env[@]}" -- "$@" >/dev/null 2>&1
   else setsid -f "$@" >/dev/null 2>&1 </dev/null; fi
 }
 
@@ -119,7 +122,7 @@ start_locked() {   # id mode name resume prompt
   if systemd_here; then
     # RuntimeMaxSec only backs up run.sh's own limit, which can say the turn ran out of time. KillMode=mixed: Cancel's
     # SIGTERM goes to run.sh alone, which stops Claude and writes the end before the rest is killed
-    if ! systemd-run --user --unit "$unit" --collect --quiet -E PATH -p RuntimeMaxSec=$(( LIMIT + 60 )) \
+    if ! systemd-run --user --unit "$unit" --collect --quiet -E PATH "${pass_env[@]}" -p RuntimeMaxSec=$(( LIMIT + 60 )) \
            -p KillMode=mixed --description "Ask Claude" -- "${cmd[@]}" >/dev/null 2>"$dir/start.err"; then
       # Its own reason, not "busy": that said "Claude is still working" with nothing running (#4735). Busy only when
       # the unit is there after all

@@ -17,10 +17,9 @@ claude_bin="$HOME/.local/bin/claude"   # where terminal-or-claude runs it too
 ask_state="${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/ask"   # one folder per conversation, beside `current`
 work_dir="$HOME/Projects"; [[ -d $work_dir ]] || work_dir=$HOME   # terminal-or-claude's, so --resume finds the session
 icon=lucide:bot
-# Claude Code's own files: in CLAUDE_CONFIG_DIR when it is set (another account's session, as `claude-accounts` lists
-# them), where `claude mcp add -s user` writes the server and the settings are; else ~/.claude.json and ~/.claude (#4920)
+# Where `claude mcp add -s user` keeps the server: in CLAUDE_CONFIG_DIR when it is set (another account's session, as
+# `claude-accounts` lists them), as register.py reads it (#4920). unit.sh passes the variable on to the turn's unit
 claude_json="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
-claude_settings="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
 
 # Nightdrive's server as Claude Code has it (nightdrive mcp install: "nightdrive"; a checkout of one's own may have
 # registered `…/bin/nightdrive mcp` under another name): {command, args}, or nothing when the tools are off
@@ -94,8 +93,9 @@ on with this conversation in a terminal from the notification."
   # server but ours (the user's own, claude.ai's connectors), and dontAsk refuses whatever isn't allowed instead of
   # asking, as nobody could answer here. --restricted skips the user's and the project's settings files too, so no hook
   # or plugin of theirs runs on what the tools read (a mail can carry a prompt injection); only the model they chose is
-  # kept. --disallowedTools only says the same again, in case managed settings add tools.
-  model=$(jq -r '.model // empty | strings' "$claude_settings" 2>/dev/null)
+  # kept. --disallowedTools only says the same again, in case managed settings add tools. The default account's model:
+  # run.sh clears CLAUDE_CONFIG_DIR, so the turn runs in that account whichever one's file had the server
+  model=$(jq -r '.model // empty | strings' "$HOME/.claude/settings.json" 2>/dev/null)
   local builtin allowed denied
   if (( web )); then builtin=(--tools "WebSearch,WebFetch"); allowed=(WebSearch WebFetch); denied=()
   else builtin=(--tools ""); allowed=(); denied=(WebFetch WebSearch); fi

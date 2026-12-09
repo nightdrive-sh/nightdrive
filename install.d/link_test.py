@@ -64,18 +64,21 @@ class Setup(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.home)), [".claude.json", "real.json"])
 
     @unittest.skipUnless(shutil.which("jq"), "needs jq")
-    def test_notification_channel_goes_in_claude_config_dirs_file(self):
+    def test_claude_notifications_go_to_claude_config_dirs_account(self):
         # #4920: in another account's terminal Claude Code keeps .claude.json in CLAUDE_CONFIG_DIR, not ~
         with open(REPO + "/link.sh") as f: src = f.read()
-        m = re.search(r'^cg=.*?^fi\n', src, re.M | re.S)
+        m = re.search(r'^cn=.*?^cg=.*?^fi\n', src, re.M | re.S)
         self.assertIsNotNone(m)
         acct = f"{self.home}/acct"
         os.makedirs(acct)
         with open(f"{acct}/.claude.json", "w") as f: f.write("{}")
-        r = self.sh(function(REPO + "/link.sh", "jq_edit") + m.group(0), CLAUDE_CONFIG_DIR=acct)
+        r = self.sh(m.group(0), CLAUDE_CONFIG_DIR=acct)   # from the hooks to the channel, jq_edit with them
         self.assertEqual(r.returncode, 0, r.stderr)
         with open(f"{acct}/.claude.json") as f: self.assertIn('"notifications_disabled"', f.read())
+        # and the hooks that take its place go to the same account (review)
+        with open(f"{acct}/settings.json") as f: self.assertIn("claude-notify", f.read())
         self.assertFalse(os.path.exists(f"{self.home}/.claude.json"))
+        self.assertFalse(os.path.exists(f"{self.home}/.claude"))
 
     def test_links_of_a_moved_checkout_go(self):
         old = f"{self.home}/old-dotfiles"
