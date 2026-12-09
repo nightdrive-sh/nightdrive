@@ -68,11 +68,11 @@ ShellRoot {
         readonly property Item search: threadList.search
         readonly property Item readerView: reader     // the open thread (MailKeep keeps its scroll)
 
-        // Settings (⌘,), kept in ~/.config/nightmail/settings.json.
+        // Settings (⌘,), kept in $XDG_CONFIG_HOME/nightmail/settings.json (~/.config), as the rest of Mail.
         property var settings: ({ composeFloats: true, view: 0 })
         FileView {
             id: settingsFile
-            path: Quickshell.env("HOME") + "/.config/nightmail/settings.json"
+            path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nightmail/settings.json"
             watchChanges: true
             onFileChanged: reload()
             onLoaded: { try { win.settings = Object.assign({ composeFloats: true, view: 0 }, JSON.parse(text())) } catch (e) {} }
@@ -226,7 +226,7 @@ ShellRoot {
             say("Opening " + f.name + "…")
             nm.part("open", msg.id, f.part, f.name, r => {
                 if (r.error) { say(r.error); return }
-                Qt.openUrlExternally("file://" + r.path)
+                Qt.openUrlExternally(fileUrl(r.path))
                 say("")
             })
         }
@@ -237,11 +237,14 @@ ShellRoot {
             if (!m) { say("This thread has no HTML version"); return }
             nm.page(m.id, r => {
                 if (r.error) { say(r.error); return }
-                Qt.openUrlExternally("file://" + r.path)
+                Qt.openUrlExternally(fileUrl(r.path))
             })
         }
         // Saving goes straight to the downloads folder, without asking (#3627), or to dir (the chip menu's Save to…,
         // #4307); the toast says where, with Open and Show in folder, and no folder opens by itself
+        // A path as a URL: a name with #, ? or %xx ("Invoice #12.pdf") is a fragment, a query or an escape otherwise,
+        // and the file isn't found
+        function fileUrl(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
         function savePart(msg, f, dir) { nm.part("save", msg.id, f.part, f.name, r => saved(r.error, r.path ? [r.path] : []), dir) }
         function saveAll(msg, dir) { nm.saveAll(msg.id, msg.files, r => saved(r.error, r.paths || []), dir) }
         function saved(error, paths) {
@@ -251,7 +254,7 @@ ShellRoot {
             const show = { label: "Show in folder", run: () => nm.showSaved(paths) }
             if (paths.length === 1)
                 say("Saved " + paths[0].replace(/^.*\//, "") + " to " + dir,
-                    { actions: [{ label: "Open", run: () => Qt.openUrlExternally("file://" + paths[0].split("/").map(encodeURIComponent).join("/")) }, show] })
+                    { actions: [{ label: "Open", run: () => Qt.openUrlExternally(fileUrl(paths[0])) }, show] })
             else say("Saved " + paths.length + " attachments to " + dir, { actions: [show] })
         }
         function size(n) {

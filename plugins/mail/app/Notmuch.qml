@@ -5,6 +5,7 @@ import "blanks.js" as Blanks
 import "flowed.js" as Flowed
 import "html.js" as Html
 import "order.js" as Order
+import "parts.js" as Parts
 
 // The only part that talks to notmuch, and the only Quickshell import besides the window:
 // a later native host replaces this file and keeps the same functions.
@@ -255,8 +256,7 @@ QtObject {
     }
 
     function message(m, parent) {
-        const parts = { plain: "", html: "", files: [], invite: false }
-        collect(m.body || [], parts, "")
+        const parts = collect(m.body || [])
         const file = Array.isArray(m.filename) ? m.filename[0] : m.filename
         const flowable = parts.plain !== "" && !!file && Flowed.maybe(parts.plain)
         return {
@@ -285,23 +285,9 @@ QtObject {
         }
     }
 
-    // The first plain and HTML text, and the attachments: parts sent as attachments or with a file name. Pictures an
-    // HTML text points at (in multipart/related, with a Content-ID) belong to the HTML and are left out.
-    function collect(list, parts, parent) {
-        for (const part of list) {
-            const type = (part["content-type"] || "").toLowerCase()
-            if (Array.isArray(part.content)) { collect(part.content, parts, type); continue }
-            // An invitation's own text/calendar part (in multipart/alternative, no file name), or an .ics attached
-            if (type === "text/calendar" || type === "application/ics" || /\.ics$/i.test(part.filename || "")) parts.invite = true
-            if (part["content-disposition"] === "attachment" || part.filename && type.indexOf("text/") !== 0) {
-                if (parent === "multipart/related" && part["content-id"] && part["content-disposition"] !== "attachment") continue
-                parts.files.push({ part: part.id, name: part.filename || "attachment", size: part["content-length"] || (part.content || "").length || -1 })
-            }
-            else if (type === "text/plain" && parts.plain === "") parts.plain = part.content || ""
-            else if (type === "text/html" && parts.html === "") parts.html = part.content || ""
-            else if (part.filename) parts.files.push({ part: part.id, name: part.filename, size: part["content-length"] || -1 })
-        }
-    }
+    // The text the sender meant to be read, every piece of it in order, a message forwarded as an attachment with
+    // its headers, and the attachments (parts.js)
+    function collect(list) { return Parts.collect(list, Html.text) }
 
     // HTML for Qt's rich text with nothing in it that loads from the sender's server (html.js): as sent, for the paper
     // page, and darkened, with the sender's colours left out and links in link, for the dark one
