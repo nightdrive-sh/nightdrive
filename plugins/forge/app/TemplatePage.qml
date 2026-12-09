@@ -26,8 +26,12 @@ Item {
 
     readonly property alias settingsOpen: settings.visible
     // The settings' card, at its first field: a print's fields to change, e, ↓ or Settings on the page
-    function focusFirst() { settings.open(0) }
-    function openSettings() { if (settings.visible) settings.close(); else settings.open(0) }
+    // Nothing to set while it is being designed: no card then
+    function focusFirst() { if (!empty) settings.open(0) }
+    function openSettings() { if (settings.visible) settings.close(); else focusFirst() }
+    function closeSettings() { settings.close() }
+    // A card left open would greet the next visit without the keys, and Esc there would leave the page
+    onVisibleChanged: if (!visible) settings.hide()
     function lookAgain() { stage.reset() }
     function save(printIt) { if (ready) form.save(d => page.done(d, printIt)) }
     function go() { save(canPrint) }
@@ -102,7 +106,9 @@ Item {
         readonly property int margin: 14
         width: Math.min(400, parent.width - 2 * margin)
         x: parent.width - width - margin
-        height: Math.min(fullHeight, bar.y - margin - (page.width < 620 ? stage.y + 170 : stage.y))
+        // A narrow page keeps some of the bed above it, which gives way first in a short window
+        readonly property real room: bar.y - margin - stage.y
+        height: Math.max(0, Math.min(fullHeight, page.width < 620 ? Math.max(room - 170, Math.min(room, 200)) : room))
         y: bar.y - margin - height
         z: 2
         c: page.c

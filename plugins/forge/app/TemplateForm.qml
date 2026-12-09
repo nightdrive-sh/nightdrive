@@ -32,6 +32,8 @@ Rectangle {
     }
     function open(i) { visible = true; focusAt(i || 0) }
     function close() { if (!visible) return; visible = false; closed() }
+    // The page went (Back, printed, another view): shut with it, the keys already elsewhere
+    function hide() { visible = false }
     function focusAt(i) {
         const f = fields.itemAt(Math.max(0, Math.min(fields.count - 1, i)))
         if (f) { f.input.forceActiveFocus(); f.input.selectAll() }

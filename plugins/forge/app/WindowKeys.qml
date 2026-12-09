@@ -88,6 +88,8 @@ QtObject {
     function onTemplates(e, d, gg, enter, on, back) {
         if (app.templateOpen) {
             if (enter) { if (!e.isAutoRepeat) templatePage.go() }
+            // Settings open with the keys out of them (Claude and back): Esc closes it first
+            else if (e.key === Qt.Key_Escape && templatePage.settingsOpen) templatePage.closeSettings()
             else if (back) app.closeTemplate()
             else if (d || e.text === "e") templatePage.focusFirst()
             else if (e.text === "0") templatePage.lookAgain()
