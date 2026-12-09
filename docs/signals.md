@@ -94,8 +94,8 @@ nightdrive rules add mail.sent --if 'to contains matti' --unless 'mail.new threa
 | --- | --- |
 | `ON` | The signal's topic (`mail.new`) or a pattern (`mail.*`). `clock` with `--at HH:MM` and `--days mon,fri` is a time of day that comes again; one the computer slept over comes as it wakes, if less than an hour late |
 | `--if 'FIELD OP VALUE'` | A field of the signal: `from`, `device.name`, or `@key`, `@src`, `@ts` (its Unix time: `@ts ge …` is not before then). Ops: `eq`, `ne`, `contains`, `glob`, `in` (a JSON list), `lt`, `le`, `gt`, `ge`, `exists`. Text compares without case |
-| `--while 'TOPIC[@KEY] FIELD OP VALUE'` | A state that must hold when the signal comes (`place.current place eq home`). One the bus hasn't seen since it started doesn't hold |
-| `--for TIME` | Fires once its conditions have held that long (`90s`, `10m`, `2h`) |
+| `--while 'TOPIC[@KEY] FIELD OP VALUE'` | A state that must hold when the signal comes (`place.current place eq home`). One the bus hasn't seen since it started doesn't hold. Without `@KEY`, a state of the rule's own topic is the signal's own (that session, that app) |
+| `--for TIME` | Fires once its conditions have held that long (`90s`, `10m`, `2h`), counted for each session or app on its own. A restart of the bus doesn't reset the count |
 | `--unless 'TOPIC [FIELD OP VALUE]' --within TIME` | Fires only when that signal doesn't come within TIME (`3d`) after its own (below). `{field}` in VALUE is its own signal's |
 | `--notify TITLE [--body TEXT]` | A notification. `{field}` in any text is the signal's value |
 | `--remind TEXT` | The Remind banner, open until its Done (`remind open`); each firing replaces the rule's last one still open |
@@ -108,7 +108,10 @@ nightdrive rules add mail.sent --if 'to contains matti' --unless 'mail.new threa
 | `--instead` | Nightdrive's own notification for that signal doesn't show when this rule fires (below). On a request, the request doesn't happen and the rule's actions do |
 
 Actions run in the order given. `--remind`, `--claude` and `--run` wait for the screen to be unlocked
-(a day at most, then a notification says it failed); notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after. Each firing passes the bus
+(a day at most, then a notification says it failed); notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after.
+A rule on a state fires when it changes: the same value sent again (as a sensor does when it starts) fires nothing, nor
+does the first value each state has as you log in, as nothing changed ("when the charger is plugged in" doesn't fire
+if it already was). A `--for` count starts from that first value all the same. Each firing passes the bus
 as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
 and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The launcher's Tools ›
 Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications (Enter mutes one);

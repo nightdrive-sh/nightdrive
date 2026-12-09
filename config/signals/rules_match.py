@@ -5,7 +5,9 @@ A rule (rules_store.py) has
   if      [{field, op, value}]: the signal's own fields, all of which must hold
   while   [{topic, key?, field, op, value}]: states that must hold as the signal comes (the bus's latest value of
           place.current; history.current()), so "when the computer is unlocked at home" is on unlock, while
-          place.current place eq home. A state the bus hasn't seen yet doesn't hold.
+          place.current place eq home. A state the bus hasn't seen yet doesn't hold. With no key, a while on the
+          signal's own topic reads the signal's own key (session.status's id: the session that changed, #4687);
+          on another topic, the state with no key.
 A field is a data field by name (from, percent), a dotted path into one (device.name), or one of the signal's own
 fields: @key, @src, @topic, @ts (its Unix time: `@ts ge …` is "not before then"). Missing, it doesn't hold, but for `exists`.
 
@@ -123,16 +125,29 @@ def problems(rule):
     return out
 
 
+def state_key(c, topic, key):
+    """The key a while condition reads: its own, else the signal's when it names the signal's topic (a keyed state:
+    `session.status --while 'session.status status eq waiting'` means that session), else none."""
+    if "key" in c:
+        return c["key"]
+    return key if c["topic"] == topic else ""
+
+
+def while_holds(rule, topic, key, current):
+    """Whether all of rule's while conditions hold now, for a signal of topic and key."""
+    for c in rule.get("while", ()):
+        state = current(c["topic"], state_key(c, topic, key))
+        if state is None or not holds(c["op"], field_of(state, c["field"]), c.get("value")):
+            return False
+    return True
+
+
 def matches(rule, msg, current):
     """Whether rule fires for msg; current(topic, key) gives a state's latest signal (History.current)."""
     for c in rule.get("if", ()):
         if not holds(c["op"], field_of(msg, c["field"]), c.get("value")):
             return False
-    for c in rule.get("while", ()):
-        state = current(c["topic"], c.get("key", ""))
-        if state is None or not holds(c["op"], field_of(state, c["field"]), c.get("value")):
-            return False
-    return True
+    return while_holds(rule, msg["t"], msg.get("key", ""), current)
 
 
 class Index:

@@ -8,7 +8,12 @@ that must hold for a while. Both run in the broker's once-a-second tick, with no
 - For: {"on": "session.status", "while": [{"topic": "session.status", "key": "ID", "field": "status", "op": "eq",
   "value": "waiting"}], "for": 600} fires once its on, if and while have held for 600 s on end: a signal on its on
   topic that matches starts the count, and one on its on or while topics that no longer does stops it. It fires once
-  per such stretch (once more only after the conditions broke and held again).
+  per such stretch (once more only after the conditions broke and held again). The count is the signal's key's own
+  (#4687): Zoom's microphone, one session, so another app's or session's change doesn't reset it. After the bus's
+  restart the states it kept (states_file.py) start the counts again from their own time; one that had held long
+  enough already counts as fired, as it fired before the restart (or the bus was down as it would have).
+- A time zone change (time.zone) moves the clock rules' times to the new zone's (retime): the broker calls
+  time.tzset() first, as a running Python reads /etc/localtime only once.
 """
 import datetime
 
@@ -75,6 +80,10 @@ class Clock:
         self.rules = {r["id"]: r for r in rules if r.get("on") == "clock"}
         self.due = {rid: self.due.get(rid) or next_time(r, now) for rid, r in self.rules.items()}
 
+    def retime(self, now):
+        """Every clock rule's next time again from now: the time zone changed, so 18:00 is another moment."""
+        self.due = {rid: next_time(r, now) for rid, r in getattr(self, "rules", {}).items()}
+
     def tick(self, now):
         """[(rule, signal)] of those due now; each is set to its next time."""
         out = []
@@ -93,7 +102,8 @@ class Clock:
 
 class Durations:
     def __init__(self):
-        self.rules, self.watch, self.armed = {}, {}, {}
+        self.rules, self.watch = {}, {}
+        self.armed = {}             # (rule id, the signal's key) → (when it fires, the signal that started it)
 
     def load(self, rules):
         self.rules = {r["id"]: r for r in rules if "for" in r}
@@ -101,27 +111,37 @@ class Durations:
         for r in self.rules.values():
             for t in {r["on"], *(c["topic"] for c in r.get("while", ()))}:
                 self.watch.setdefault(t, []).append(r)
-        self.armed = {rid: v for rid, v in self.armed.items() if rid in self.rules}
+        self.armed = {k: v for k, v in self.armed.items() if k[0] in self.rules}
 
     def on_signal(self, msg, current, now):
         for r in self.watch.get(msg["t"], ()):
             rid = r["id"]
             if msg["t"] == r["on"]:
+                k = (rid, msg.get("key", ""))
                 if rules_match.matches(r, msg, current):
-                    self.armed.setdefault(rid, (now + r["for"], msg))
+                    self.armed.setdefault(k, (now + r["for"], msg))
                 else:
-                    self.armed.pop(rid, None)
-            elif rid in self.armed and not all(
-                    rules_match.holds(c["op"], rules_match.field_of(current(c["topic"], c.get("key", "")) or {},
-                                                                    c["field"]), c.get("value"))
-                    for c in r.get("while", ())):
-                self.armed.pop(rid, None)
+                    self.armed.pop(k, None)
+                continue
+            for k in [k for k in self.armed if k[0] == rid]:     # a while state changed: each count checked again
+                if not rules_match.while_holds(r, r["on"], k[1], current):
+                    self.armed.pop(k)
+
+    def restored(self, states, current, now):
+        """The counts after the bus's restart, from the states it kept: each from the state's own time."""
+        for msg in states:
+            for r in self.watch.get(msg["t"], ()):
+                k = (r["id"], msg.get("key", ""))
+                if msg["t"] != r["on"] or k in self.armed or not rules_match.matches(r, msg, current):
+                    continue
+                at = msg.get("ts", now) + r["for"]
+                self.armed[k] = (at if at > now else float("inf"), msg)
 
     def tick(self, now):
         """[(rule, the signal that started its count)] whose conditions have now held long enough."""
         out = []
-        for rid, (at, msg) in list(self.armed.items()):
+        for k, (at, msg) in list(self.armed.items()):
             if at <= now:
-                self.armed[rid] = (float("inf"), msg)      # fired: not again until the conditions break
-                out.append((self.rules[rid], msg))
+                self.armed[k] = (float("inf"), msg)      # fired: not again until the conditions break
+                out.append((self.rules[k[0]], msg))
         return out

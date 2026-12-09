@@ -8,7 +8,13 @@ started without waiting for them.
 - A rule fires at most RULE_BURST times at once and RULE_PER_MIN a minute after: a rule on a busy topic, or one
   whose own command sends the signal it waits for, can't fill the machine with processes. Over it, a firing is
   dropped and told in the journal.
-- A once rule fires once: it is spent here at once, before the runner removes it from the file. An expired one is
+- A state that comes again unchanged (a sensor's start sends how things stand) fires nothing: "when the charger is
+  plugged in" means a change (#4687). Nor does a state's first value in the bus's first FIRST_S, as the session's
+  sensors tell how things stand at login: nothing changed. A for count (rules_time.py) starts from it all the same, and
+  the default notifications (none is on a state) don't look at this. A first value later (a new session, an app that
+  starts recording) is a change.
+- A once rule fires once: it is spent here at once, and the runner takes it out of the file before its actions
+  (actions.py), so a restart of the bus meanwhile doesn't fire it again. An expired one is
   spent as its time comes (checked each second, so a suspend over it counts too) and its on_expire runs.
 - A rule with unless (rules_wait.py) starts a wait as it fires, written here under the rules lock; the wait's own
   signal coming cancels it here too (rule.wait.started, rule.wait.cancelled), and its expiry runs the rule's actions
@@ -27,6 +33,8 @@ from rules_time import Clock, Durations
 
 RULE_BURST = 10
 RULE_PER_MIN = 10
+FIRST_S = 60.0            # s after the bus starts in which a state's first value is how things stand, not a change
+UNKNOWN = object()        # on_signal's prev when the caller can't tell (a test's): the state counts as changed
 QUIET = ("rule.fired", "rule.wait.started", "rule.wait.cancelled")   # the rules' own: they fire nothing (no loop)
 STAT_EVERY = 1.0          # s between looks at the rules file's time
 RUNNER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "actions.py")
@@ -65,7 +73,12 @@ class Engine:
         self.mtime, self.looked = None, 0.0
         self.left_out = []            # what the last read left out, so the journal has it once, not on every reload
         self.direct = os.environ.get("NIGHTDRIVE_RULES_DIRECT") == "1"
+        self.started = time.monotonic()
         self.reload()
+
+    def restored(self, states):
+        """The states the bus kept across its restart (states_file.py): the for counts start again from them."""
+        self.durations.restored(states, self.current, time.time())
 
     # --- the file ---------------------------------------------------------------------------------------------------
 
@@ -148,16 +161,27 @@ class Engine:
 
     # --- signals -------------------------------------------------------------------------------------------------
 
-    def on_signal(self, msg):
-        """Fires the rules this signal fires → those rules (a request's answer depends on them: holds.py)."""
+    def on_signal(self, msg, prev=UNKNOWN):
+        """Fires the rules this signal fires → those that fired (a request's answer depends on them: holds.py). prev:
+        a state's value before this one (None: it had none), from the broker's history."""
+        if msg["t"] == "time.zone":
+            # A running Python keeps the zone it started in: the clock rules would stay at the old zone's 18:00
+            time.tzset()
+            self.clock.retime(time.time())
         if msg["t"] in QUIET or not (self.rules or self.defaults or self.triggers):
             return []
         self.durations.on_signal(msg, self.current, time.time())
+        first = False
+        if msg.get("kind") == "state" and prev is not UNKNOWN:
+            if prev is not None and prev.get("data") == msg.get("data"):
+                return []             # the same again: nothing happened
+            first = prev is None and time.monotonic() - self.started < FIRST_S
         instead = False
-        fired = [r for r in self.index.fired(msg, self.current) if r["id"] not in self.spent]
-        for r in fired:
-            self.fire(r, msg)
-            instead = instead or r.get("instead", False)
+        fired = []
+        for r in [] if first else self.index.fired(msg, self.current):
+            if r["id"] not in self.spent and self.fire(r, msg):    # one over its rate didn't fire: no instead
+                fired.append(r)
+                instead = instead or r.get("instead", False)
         default = self.defaults.get(msg["t"])
         # A template's "when" is its default rule's if: Tasks' one by one only when few came at once
         # One with shown_by is its source's to show (rules_shown.py): Bluetooth's, the internet's, the battery's
@@ -171,17 +195,20 @@ class Engine:
         return fired
 
     def fire(self, r, msg):
+        """r's actions (or its wait) on their way → False when its rate dropped it."""
         if not self.rate.take(r["id"], time.monotonic()):
             self.log(f"rules: {r['id']} fired too often: {msg['t']} dropped")
-            return
+            return False
         if r.get("once"):
             self.spend(r)
         if "unless" in r or rules_wait.is_wait(r):
-            return self.wait(r, msg)
+            self.wait(r, msg)
+            return True
         self.deliver({"t": "rule.fired", "kind": "event", "src": "signals",
                       "data": {"rule": r["id"], "label": r.get("label", ""), "signal": msg.get("id", ""),
                                "topic": msg["t"]}})
         self.start(r, msg, "fired")
+        return True
 
     def wait(self, r, msg):
         """An unless rule fired: its wait begins. A wait woke: it is cancelled. Both in the file, under its lock (a

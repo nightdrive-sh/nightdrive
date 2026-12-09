@@ -10,10 +10,12 @@ doesn't rise or set (a polar winter or summer).
 
 Times come from the sunrise equation (NOAA's, within a minute or two of an almanac). The tick reads the wall clock, so a
 sleep doesn't shift it as a monotonic timer would; an event missed by more than LATE_S (the computer was asleep or
-off) isn't sent late, as "the sun set" two hours on would trigger a rule at the wrong time.
+off) isn't sent late, as "the sun set" two hours on would trigger a rule at the wrong time. A zone change calls
+time.tzset() (#4687): a running Python keeps the zone it started in, and `at` and the day would stay the old zone's.
 """
 import datetime
 import math
+import time
 
 ZONES = "/usr/share/zoneinfo/zone1970.tab"
 LATE_S = 600          # s past the moment an event may still be sent (the tick's minute and a slow wake)
@@ -82,6 +84,8 @@ class Sun:
         """[(topic, unix time)] around now: yesterday's, today's and tomorrow's, in the zone's place."""
         z = self.zone()
         if self.place[0] != z:
+            if self.place[0] is not None:
+                time.tzset()          # /etc/localtime changed: local times from now on are the new zone's
             self.place = (z, coords(z, self.tab) if z else None)
         where = self.place[1]
         if where is None:

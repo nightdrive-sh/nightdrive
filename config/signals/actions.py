@@ -25,7 +25,9 @@ The broker never waits for an action. A rule of notify actions alone, kept nowhe
 the broker with notify-send; any other is run here, in a unit of its own (systemd-run), so a long command, or one that
 waits for the unlock, outlives a restart of the bus. remind, claude and run wait for the screen to be unlocked, as
 schedule's lines do (nothing runs behind the lock); notify and tool don't (the lights go down as you come in, before
-you have unlocked). A once rule is removed here once its actions have run, and an expired one after its on_expire.
+you have unlocked). A once rule, and an expired one, is taken out of the file here before its actions run (#4687), as
+a row is claimed: a restart of the bus while they wait (an unlock, a notification's button) would read it from the
+file again and fire it twice. Whichever runner removed it acts; one that finds it gone does nothing.
 A row's rule (rules_rows.py: schedule, remind, a mail watch) is claimed instead, after the unlock and before it acts
 (its expiry too), so it acts once whoever else starts it; a `run` action gets that rule in NIGHTDRIVE_RULE (`schedule fire` runs the row in it).
 
@@ -383,6 +385,10 @@ def run_job(rule, msg, why="fired"):
         rule = take_row(rule, todo)
         if rule is None:
             return 0
+    elif rule.get("once") or why == "expired":
+        if not rules_store.remove(rule["id"], why=why):
+            log(f"rule {rule['id']}: removed already (another runner, or the user)")
+            return 0
     label = rule.get("label") or rule["on"]
     failed = []
     for a in todo:
@@ -397,8 +403,6 @@ def run_job(rule, msg, why="fired"):
         except Exception as e:      # one action's failure doesn't stop the rest
             failed.append(f"{a['type']}: {e}")
             log(f"rule {rule['id']} ({label}): {a['type']} failed: {e}")
-    if (rule.get("once") or why == "expired") and not row:   # a row's claim took it out already
-        rules_store.remove(rule["id"], why=why)
     if failed:
         subprocess.run(notify_argv("A rule failed: " + label, "\n".join(failed)[:TEXT_MAX] +
                                    f"\njournalctl --user -u 'nightdrive-rule-{rule['id']}*'", "lucide:zap-off",

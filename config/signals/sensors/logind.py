@@ -40,13 +40,20 @@ def state_dir():
     return os.path.expanduser("~/.local/state/nightdrive")
 
 
+def local_today():
+    """Today's date where the computer is now: tzset() first, as a running Python keeps the zone it started in, and
+    the day's first unlock after a flight would go by the old zone's day (#4687)."""
+    time.tzset()
+    return time.strftime("%Y-%m-%d")
+
+
 class Logic:
     """What to send for each of logind's changes, apart from D-Bus so the tests can drive it. send(topic, data,
     kind) does the sending; today() and now() are the clock."""
 
     def __init__(self, send, today=None, now=None, first_unlock_file=None):
         self.send = send
-        self.today = today or (lambda: time.strftime("%Y-%m-%d"))
+        self.today = today or local_today
         self.now = now or time.time
         self.first_unlock_file = first_unlock_file or os.path.join(state_dir(), "first-unlock")
         self.slept_at = None

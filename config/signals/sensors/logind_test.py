@@ -2,7 +2,7 @@
 """logind's changes as signals (sensors/logind.py, Dashboard #3753): what each one sends, without D-Bus. The first
 look at a state sends no event, the day's first unlock comes once a day, and an inhibitor is wanted only while a
 rule waits for sleep.before."""
-import json, os, sys, tempfile, unittest
+import json, os, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -78,6 +78,25 @@ class LogicTest(unittest.TestCase):
             with open(path, "w") as f:
                 json.dump({"rules": [{"id": "r", "on": on, "do": [note]}]}, f)
             self.assertEqual(logind.sleep_rules_wanted(path), wanted, on)
+
+
+class TodayTest(unittest.TestCase):
+    def test_today_follows_a_zone_change(self):
+        """The day's first unlock goes by the zone the computer is in now, not the one logind.py started in (#4687).
+        TZ stands for /etc/localtime, which a running process reads only once without tzset."""
+        old = os.environ.get("TZ")
+        try:
+            os.environ["TZ"] = "Pacific/Kiritimati"           # UTC+14
+            time.tzset()
+            here = logind.local_today()
+            os.environ["TZ"] = "Pacific/Pago_Pago"            # UTC-11: always another day
+            self.assertNotEqual(logind.local_today(), here)
+        finally:
+            if old is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old
+            time.tzset()
 
 
 if __name__ == "__main__":

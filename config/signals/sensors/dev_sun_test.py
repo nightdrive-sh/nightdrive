@@ -1,5 +1,5 @@
 """dev_sun.py: the zone's coordinates, sunrise and sunset within minutes of an almanac, each sent once and never late."""
-import datetime, os, sys, tempfile, unittest
+import datetime, os, sys, tempfile, time, unittest, zoneinfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dev_sun as S  # noqa: E402
@@ -54,6 +54,28 @@ class SunTest(unittest.TestCase):
         late = S.Sun(lambda t, d, k="event": sent.append(t), lambda: "Europe/Helsinki", self.tab)
         late.tick(rise + S.LATE_S + 5)          # woke long after: not told
         self.assertEqual(sent, [])
+
+    def test_zone_change_takes_the_new_zones_time(self):
+        """Helsinki → New York: `at` is New York's time after the zone changes, though the process started in
+        Helsinki's (tzset, #4687). TZ stands for /etc/localtime, which a running process reads only once."""
+        old = os.environ.get("TZ")
+        try:
+            os.environ["TZ"] = "Europe/Helsinki"
+            time.tzset()
+            zone, sent = ["Europe/Helsinki"], []
+            sun = S.Sun(lambda t, d, k="event": sent.append(d), lambda: zone[0], self.tab)
+            sun.tick(utc(2026, 12, 21, 3, 0))
+            zone[0] = os.environ["TZ"] = "America/New_York"
+            rise, _ = S.sun_times(datetime.date(2026, 12, 21), 40.7142, -74.0064)
+            sun.tick(rise + 20)
+            want = datetime.datetime.fromtimestamp(rise, zoneinfo.ZoneInfo("America/New_York")).strftime("%H:%M")
+            self.assertEqual(sent, [{"at": want, "zone": "America/New_York"}])
+        finally:
+            if old is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old
+            time.tzset()
 
     def test_zone_without_place(self):
         sent = []

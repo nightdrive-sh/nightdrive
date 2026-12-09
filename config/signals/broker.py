@@ -82,6 +82,7 @@ class Broker:
         self.rules = Engine(self.deliver, self.history.current, log,     # rules_engine.py: the rules (#3752)
                             alarm=self.alarms.from_action)
         self.rules.set_catalogue(self.entries)                           # and the default ones (#3776)
+        self.rules.restored(self.history.state())                        # their for counts go on (#4687)
         self.holds = Holds(self.rules, self.deliver, lambda c, obj: self.send(c, dumps(obj)),
                            lambda: self.showing("hold"), log)
         self.running = True
@@ -366,6 +367,7 @@ class Broker:
             if msg is None:
                 log(f"signals: one of the bus's own refused: {why}")
                 return []
+        prev = self.history.current(msg["t"], msg.get("key", "")) if msg["kind"] == "state" else None
         self.history.add(msg)
         if msg["kind"] == "state":
             self.states.changed()
@@ -374,7 +376,7 @@ class Broker:
             if c.watch is not None and c.watch(msg["t"]):
                 line = line or dumps(msg)
                 self.send(c, line)
-        fired = self.rules.on_signal(msg)
+        fired = self.rules.on_signal(msg, prev) if msg["kind"] == "state" else self.rules.on_signal(msg)
         self.holds.on_signal(msg)
         return fired
 
