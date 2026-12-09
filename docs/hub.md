@@ -114,8 +114,9 @@ each saying which one it was left on.
   message before they synced, both marks stay; a message its sender updated meanwhile is unread again, as an update
   makes it here.
 - A message's buttons that act on the computer it was left on (open, run, session, Try, Land) work only there.
-- A message taken back by its sender (`inbox_post`'s undo) goes from every computer. Its undo of an update stays on
-  the computer that made the update.
+- A message taken back by its sender (`inbox_post`'s undo) goes from every computer, with its files, even when another
+  computer marked or updated it before they synced. Its undo of an update stays on the computer that made
+  the update.
 - The first sync sends the whole inbox, archive too, pictures and all.
 
 Nightdrive's iOS app keeps its own copy of the inbox by the same rules ([Companion](companion.md)): read and archived

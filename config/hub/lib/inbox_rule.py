@@ -6,7 +6,9 @@ message.json and its files, every computer's messages on every computer (each sa
 - A message's files never change once it is left (an update adds new names), so they need no rule of their own.
 - history/ (the message before each update, for inbox_post's undo) stays on the computer that made the update.
 - A message deleted on another computer (inbox_post's undo, a message just left) just goes, with its folder: it never
-  was the user's to keep.
+  was the user's to keep. So its deletion wins over an edit made meanwhile elsewhere (#4680): a mark (read, archived,
+  a task made) and its sender's update too, as the deletion took the message's files, and the message.json the edit
+  would bring back names them.
 - Archiving was a move to archive/<id>/ before; the store's migrate() brings an old inbox to the folder-per-message
   shape before the first scan, so an archive is a field and sends nothing but message.json again.
 """
@@ -77,6 +79,11 @@ class InboxRule(apps.Rule):
         # Inbox's own lock, which every change of a message holds from its read to its write (store.py): a message
         # marked read while the sync brings its sender's update keeps both (#4678)
         return store.locked()
+
+    def deletion_wins(self, path):
+        # Any file of a message: the edit that would win is message.json's (its files never change), and bringing it
+        # back alone left a message without its pictures on every computer (#4680)
+        return True
 
     def relink(self, moves):
         # The message names its files (attachments, buttons), and so do its versions kept for an undo of an update,

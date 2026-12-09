@@ -7,7 +7,9 @@ last agreed on, manifest.py). The rules, in short:
   isn't here is fetched, unless the manifest says this computer had it and deleted it. Only a tombstone deletes here,
   and only a file unchanged since the last agreement.
 - A deletion never wins over an edit: an edited file comes back over a tombstone (written with the tombstone's version
-  as base), and a deletion the Hub refuses because of an edit fetches the edit.
+  as base), and a deletion the Hub refuses because of an edit fetches the edit. Unless the app's rule says its
+  deletion wins (Rule.deletion_wins: an Inbox message its sender took back, #4680): then the edit goes, in either
+  order, and the deletion is made on the edit's version.
 - Both sides edited: the app's rule merges them from the version both last agreed on, which the client keeps for it
   (bases.py); when it can't, it keeps both (apps.py).
 - A fresh start (the first sync, another Hub, or this Hub restored from a backup: manifest.start) has no agreement with
@@ -235,6 +237,10 @@ class Sync(sync_big.BigFiles):
         st = self.hub.get(self.name, path)
         if st.deleted or st.version == 0:
             return      # deleted since the list was made: its tombstone is in a later page
+        if here is None and m and m["h"] and self.rule.deletion_wins(path):
+            # Deleted here, edited on another device: the deletion wins, made by the push on the edit's version
+            self.agreed(path, st.version, st.hash, st.body)
+            return
         if here is None and m and m["h"] and self.follow(path, m, st.body, self.made_here()):
             # Renamed here, edited on another device: the edit is in the new name; agreed at the Hub's version, the
             # old name's deletion goes with the push
@@ -263,6 +269,10 @@ class Sync(sync_big.BigFiles):
             else:
                 self.rule.put_away(path)
                 self.report.deleted_here += 1
+        elif m and m["h"] and self.rule.deletion_wins(path):
+            # Edited here, deleted on another device: the deletion wins all the same
+            self.rule.put_away(path)
+            self.report.deleted_here += 1
         elif (to := self.follow(path, m, self.read(path), self.made_there)):
             # Renamed on another device, edited here: the edit is in the new name, which the push sends
             self.rule.moved_away(path, to)
@@ -332,6 +342,13 @@ class Sync(sync_big.BigFiles):
                 r = self.hub.put(self.name, path, data, base, h)
             except hubclient.Conflict as e:
                 st = e.state
+                if st.deleted and m and m["h"] is not None and self.rule.deletion_wins(path):
+                    # Deleted on another device since the pull, and the deletion wins over this edit
+                    with self.rule.locked():
+                        self.rule.put_away(path)
+                    self.agreed(path, st.version, None)
+                    self.report.deleted_here += 1
+                    return
                 if st.deleted or st.version == 0:
                     # Deleted on the Hub (or a new Hub): the edit wins over the deletion
                     if m and m["h"] is not None and st.deleted:
@@ -373,6 +390,10 @@ class Sync(sync_big.BigFiles):
             elif st.version == 0:
                 self.man.drop(path)
                 self.bases.drop(path)
+            elif self.rule.deletion_wins(path):
+                # Edited on another device since the pull, and this deletion wins: made again on the edit's version
+                self.agreed(path, st.version, st.hash, st.body)
+                self.delete_one(path)
             elif (to := self.follow(path, m, st.body, self.made_here())):
                 # Renamed here, edited on another device since the pull: the edit is in the new name, sent again, and
                 # the old name's deletion made on the edit's version

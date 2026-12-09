@@ -1,12 +1,14 @@
 """Inbox between two devices through a Hub (inbox_rule.py, #3513): each device a throwaway home with an inbox, the Hub
 in memory (testhub.py). A message and its files travel, read and archived meet, an update is news again, an undone
-message goes, an old archive folder is migrated. The same scenarios run against the real Hub in e2e_test.py.
+message goes, even when marked or updated elsewhere in any order and in the moment between a sync's fetch and its send
+(#4680), an old archive folder is migrated. The same scenarios run against the real Hub in e2e_test.py.
 
     .github/ci/check.py --test config/hub/lib/inbox_sync_test.py
 """
 import json
 import os
 import shutil
+import subprocess
 import sys
 import unittest
 
@@ -16,6 +18,20 @@ import devices  # noqa: E402
 import testhub  # noqa: E402
 
 READ = "2026-12-02T13:00:00+02:00"
+
+# A device's sync with another device's whole sync run between its fetch and its send (OTHER: that one's environment)
+OTHER_BETWEEN = """
+import json, os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import cli, sync
+was = sync.Sync.pull
+def pull(self):
+    was(self)
+    subprocess.run([sys.executable, "-I", os.path.join(sys.argv[1], "cli.py"), "sync"], check=True,
+                   env=json.loads(os.environ["OTHER"]), capture_output=True)
+sync.Sync.pull = pull
+sys.exit(cli.main(["sync", "--json"]))
+"""
 
 
 class Inbox:
@@ -130,6 +146,74 @@ class Scenarios:
         self.b.sync()
         self.assertIsNone(self.ib.files(M1))
         self.assertEqual(self.on_hub(), [])
+
+    # Taken back by its sender on A while B marked it (#4680): gone with its folder from both and the Hub, in any order
+
+    def take_back(self):
+        shutil.rmtree(os.path.join(self.ia.root, M1))
+
+    def gone_everywhere(self):
+        for _ in range(2):
+            self.a.sync()
+            self.b.sync()
+        self.assertIsNone(self.ia.files(M1))
+        self.assertIsNone(self.ib.files(M1))
+        self.assertEqual(self.on_hub(), [])
+
+    def posted_and_shared(self):
+        self.ia.post(M1, "Oops", {"p.png": b"\x89PNG"})
+        self.join_both()
+
+    def test_taken_back_after_the_mark_reached_the_hub(self):
+        self.posted_and_shared()
+        self.ib.change(M1, read=READ)
+        self.b.sync()
+        self.take_back()
+        self.assertEqual(self.a.sync()["collections"]["inbox"]["revived"], [])
+        self.gone_everywhere()
+
+    def test_marked_before_the_deletion_reached_it(self):
+        self.posted_and_shared()
+        self.ib.change(M1, read=READ, archived_at=READ)
+        self.take_back()
+        self.a.sync()
+        r = self.b.sync()["collections"]["inbox"]
+        self.assertEqual(r["revived"], [])
+        self.assertIsNone(self.ib.files(M1))
+        self.gone_everywhere()
+
+    def test_taken_back_while_updated_elsewhere(self):
+        self.posted_and_shared()
+        self.ib.change(M1, body="Still running", updated="2026-12-02T14:00:00+02:00")
+        self.b.sync()
+        self.take_back()
+        self.gone_everywhere()
+
+    def sync_with_other_between(self, dev, other):
+        r = subprocess.run([sys.executable, "-I", "-c", OTHER_BETWEEN, devices.LIB], env=dict(dev.env, OTHER=json.dumps(
+            other.env)), capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)["collections"]["inbox"]
+
+    def test_taken_back_between_the_marks_fetch_and_send(self):
+        # B's send of its mark finds the message deleted on the Hub: put away, not sent back
+        self.posted_and_shared()
+        self.ib.change(M1, read=READ)
+        self.take_back()
+        r = self.sync_with_other_between(self.b, self.a)
+        self.assertEqual(r["revived"], [])
+        self.assertIsNone(self.ib.files(M1))
+        self.gone_everywhere()
+
+    def test_marked_between_the_deletions_fetch_and_send(self):
+        # A's deletion finds the mark on the Hub: made again on the mark's version, nothing comes back
+        self.posted_and_shared()
+        self.ib.change(M1, read=READ)
+        self.take_back()
+        r = self.sync_with_other_between(self.a, self.b)
+        self.assertEqual(r["revived"], [])
+        self.assertIsNone(self.ia.files(M1))
+        self.gone_everywhere()
 
     def test_an_old_archive_folder_is_migrated_before_the_first_sync(self):
         old = os.path.join(self.ia.root, "archive")

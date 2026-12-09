@@ -99,6 +99,11 @@ class Rule:
     def locked(self):
         return contextlib.nullcontext()
 
+    def deletion_wins(self, path):
+        """Whether path's deletion on one side wins over an edit of it on the other (the sync's rule is that an edit
+        wins and brings the file back). The default: never."""
+        return False
+
     def after_pull(self, paths):
         return []
 
