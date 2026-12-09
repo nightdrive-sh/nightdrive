@@ -229,14 +229,20 @@ def forget_taken_back(wt):
 
 
 def taken_back(wt, into, branch):
-    """unland's reverts kept for the worktree that are in into but not yet in its branch, in the order made"""
+    """unland's reverts kept for the worktree that are in into and that its branch hasn't undone yet, in the order
+    made. Undone: a commit of the branch not in into names its full hash (a Reland's, or `git revert`'s "This reverts
+    commit"). Not by the branch having the revert: a run that merged into after the unland has it, and has lost the
+    work from its files as well"""
     try:
         shas = (git_dir(wt) / TAKEN_BACK).read_text(encoding="utf-8").split()
     except OSError:
         return []
-    def has(where, sha):
-        return git(wt, "merge-base", "--is-ancestor", sha, where, check=False).returncode == 0
-    return [s for s in shas if has(into, s) and not has(branch, s)]
+    def kept(s):
+        if git(wt, "merge-base", "--is-ancestor", s, into, check=False).returncode:
+            return False
+        p = git(wt, "log", "-1", "--format=%h", "--fixed-strings", f"--grep={s}", f"{into}..{branch}", check=False)
+        return p.returncode == 0 and not p.stdout.strip()
+    return [s for s in shas if kept(s)]
 
 
 def find(n, folder=""):
@@ -338,7 +344,7 @@ def waiting():
                 out.setdefault(int(n), []).append(
                     (int(parts[1]), into, int(parts[3]) if parts[3].isdigit() else 0, numbers[int(n)]))
         for n, wt in numbers.items():   # unland's work waits again (#4697); a file read for the others
-            if n not in out and (git_dir(wt) / TAKEN_BACK).is_file():
+            if not any(w == wt for *_, w in out.get(n, [])) and (git_dir(wt) / TAKEN_BACK).is_file():
                 back = taken_back(wt, into, BRANCH.format(n=n))
                 at = git(wt, "log", "-1", "--format=%ct", back[-1], check=False).stdout.strip() if back else ""
                 if back:

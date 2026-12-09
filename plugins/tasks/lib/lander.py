@@ -46,6 +46,11 @@ def land(wt, n):
     onto = relands(wt, i, n)
     tip = git(wt, "rev-parse", i["branch"])     # old_tip, or a rebase resolved by hand since: what a merge keeps
     expect = merged_tree(wt, onto, tip)
+    reworked = [] if expect else reworked_merges(wt, onto, tip)
+    if reworked:    # nothing to check the rebase against, and it would redo them without their own changes
+        raise ValueError(f"{i['branch']} conflicts with {i['base']} and has merges with changes of their own "
+                         f"({', '.join(reworked)}), which a rebase would drop: merge {i['base']} into it in {wt} "
+                         f"(git merge {i['base']}), resolve the conflict there and commit, then land again.")
     merged = False
     p = git(wt, "rebase", "--rebase-merges", "--onto", onto, i["base"], check=False)
     if p.returncode:
@@ -84,6 +89,19 @@ def merged_tree(wt, onto, branch):
     return p.stdout.split("\n")[0].strip() if p.returncode == 0 else ""
 
 
+def reworked_merges(wt, onto, tip):
+    """The merges tip has that onto lacks whose result differs from git's own merge of their parents (a fix made in
+    the merge, a conflict resolved): --rebase-merges redoes a merge from scratch, without them"""
+    p = git(wt, "log", "--merges", "--remerge-diff", "--format=%x01%h", tip, "--not", onto, check=False)
+    out, cur = [], None
+    for line in p.stdout.splitlines() if p.returncode == 0 else []:
+        if line.startswith("\x01"):
+            cur = line[1:]
+        elif line.strip() and cur and cur not in out:
+            out.append(cur)
+    return out
+
+
 def as_merge(wt, i, n, onto, tip, tree):
     """The branch back at its tip, then one merge commit of it into onto (onto its first parent, so the checkout's
     branch reads as before): the rebase would have lost or redone what the merge keeps"""
@@ -106,9 +124,12 @@ def relands(wt, i, n):
         if p.returncode:
             files = [x for x in lines[1:] if x.strip()]
             raise ValueError(f"Bringing back #{n}'s work taken back in {r[:9]} conflicts with what came after it in: "
-                             f"{', '.join(files) or (p.stderr.strip() or 'git merge-tree failed')}. Revert {r[:9]} "
-                             f"by hand in {i['branch']} (git revert), then land again.")
-        message = f"Reland #{n}: undo {r[:9]}\n\nWhat `tasks unland` took back lands again with its branch.\n\n(#{n})"
+                             f"{', '.join(files) or (p.stderr.strip() or 'git merge-tree failed')}. In {wt}, merge "
+                             f"{i['base']} (git merge {i['base']}), then undo the unland there (git revert {r}: its "
+                             f"message names it), resolve and commit, then land again.")
+        # Its full hash in the message: worktree.taken_back() knows the branch has undone it by that
+        message = (f"Reland #{n}: undo {r[:9]}\n\nWhat `tasks unland` took back in {r} lands again with its "
+                   f"branch.\n\n(#{n})")
         cur = git(wt, "commit-tree", lines[0].strip(), "-p", cur, "-m", message)
     return cur
 
