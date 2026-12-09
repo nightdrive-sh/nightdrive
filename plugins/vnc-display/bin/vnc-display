@@ -153,8 +153,9 @@ move_arrangement() {
   local file=$HOME/.local/state/nightdrive/arrangement tmp
   [[ -f $file ]] || return 0
   tmp=$(mktemp "$file.XXXXXX")
+  # A line the new name has already is stale (a device of that name removed before #4808): the old one's place wins
   awk -v o="$1" -v n="${2:-}" '
-    $NF == o && (($1 == "away" && NF == 2) || ($1 ~ /^-?[0-9]+$/ && NF == 3)) { if (n == "") next; $NF = n }
+    ($1 == "away" && NF == 2) || ($1 ~ /^-?[0-9]+$/ && NF == 3) { if ($NF == n) next; if ($NF == o) { if (n == "") next; $NF = n } }
     { print }' "$file" > "$tmp"
   mv "$tmp" "$file"   # whole, as Hyprland may read it at any moment
 }

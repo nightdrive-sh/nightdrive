@@ -137,7 +137,7 @@ class Cli(unittest.TestCase):
     def test_rename_and_remove_carry_the_arrangement(self):
         self.ok("add", "ipad")
         self.ok("add", "iphone")
-        self.arrangement.write_text("main desc:LG 4K\n0 0 desc:LG 4K\n3840 120 HEADLESS-IPAD\naway HEADLESS-IPHONE\n")
+        self.arrangement.write_text("main desc:LG 4K\n0 0 desc:LG 4K\n3840 120 HEADLESS-IPAD\naway HEADLESS-IPHONE\naway HEADLESS-TABLET\n")  # tablet: stale
         self.ok("rename", "ipad", "tablet")
         self.assertEqual(self.arrangement.read_text().splitlines(),
                          ["main desc:LG 4K", "0 0 desc:LG 4K", "3840 120 HEADLESS-TABLET", "away HEADLESS-IPHONE"])
