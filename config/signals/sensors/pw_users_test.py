@@ -126,6 +126,11 @@ class InUseTest(unittest.TestCase):
                         {"t": topic, "key": "Firefox", "data": {"app": "Firefox", "on": False}}]
         self.assertEqual(P.on_bus(Send(), "mic.in_use"), {"Zoom"})
 
+        class Long:                         # the key cut at wire.MAX_KEY: the name is data's
+            def states(self, topic):
+                return [{"t": topic, "key": "x" * 128, "data": {"app": "x" * 200, "on": True}}]
+        self.assertEqual(P.on_bus(Long(), "mic.in_use"), {"x" * 200})
+
 
 class BatchesTest(unittest.TestCase):
     def test_a_character_cut_between_reads(self):

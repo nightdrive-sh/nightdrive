@@ -85,18 +85,35 @@ class Games(unittest.TestCase):
     def test_a_game_that_ended_while_hyprland_restarted_goes_off(self):
         """#4690: Hyprland's socket starts again with the game gone: off, not on until the next game."""
         self.g.start([win("steam_app_620", 0)], "", "1", "DP-1")
-        self.g.start([win("firefox", 0)], "", "1", "DP-1")
+        self.windows = [win("firefox", 0)]
+        self.g.start(self.windows, "", "1", "DP-1")
+        self.assertEqual(len(self.sent), 1, "not before the windows are read again")
+        self.assertEqual(self.g.due(), self.t)
+        self.g.tick()
         self.assertEqual(self.sent[-1][1], {"on": False, "game": "", "id": ""})
         self.assertEqual(len(self.sent), 2)
 
+    def test_hyprctl_not_answering_at_start_isnt_a_game_ending(self):
+        """#4690's review: snapshot gives [] when hyprctl fails; the game still runs, so nothing is sent."""
+        self.g.start([win("steam_app_620", 0)], "", "1", "DP-1")
+        self.g.clients = lambda: None
+        self.g.start([], "", "1", "DP-1")
+        self.g.tick()
+        self.assertEqual(len(self.sent), 1)
+        self.g.clients = lambda: [win("steam_app_620", 0)]      # it answers at the next window event: still on
+        self.g.line("openwindow>>2,1,firefox,x")
+        self.settle()
+        self.assertEqual(self.sent[-1][1]["on"], True)
+
     def test_a_restarted_sensor_reads_the_bus(self):
-        """#4690: the bus holds on from the sensor's last run (off is sent), off or nothing (nothing sent), or doesn't
-        answer (off: an off the bus already has fires nothing there)."""
-        for bus, sends in ((True, True), (False, False), (None, True)):
+        """#4690: the bus holds on from the sensor's last run (off is sent), off or nothing, or doesn't answer (nothing
+        sent: an off it never had would fire "when the game stops")."""
+        for bus, sends in ((True, True), (False, False), (None, False)):
             sent = []
-            g = hypr_games.Games(lambda t, d, k: sent.append(d), lambda: [], library=lambda: GAMES,
-                                 enabled=lambda: True, proc=self.proc, on_bus=lambda: bus)
+            g = hypr_games.Games(lambda t, d, k: sent.append(d), lambda: [win("firefox", 0)], library=lambda: GAMES,
+                                 enabled=lambda: True, now=lambda: 0.0, proc=self.proc, on_bus=lambda: bus)
             g.start([win("firefox", 0)], "", "1", "DP-1")
+            g.tick()
             self.assertEqual(sent, [{"on": False, "game": "", "id": ""}] if sends else [], bus)
 
     def test_plugins_file(self):

@@ -23,6 +23,7 @@ SETTLE_S = 0.5         # s after a window opened or closed before the windows ar
 LIBRARY_S = 60.0       # s a read of the library is used for
 PLUGINS = os.path.expanduser("~/.cache/nightdrive/plugins")   # the installed plugins that are on, a line each
 NONE = ("", "")
+STALE = ("?", "?")     # on, as the bus last heard, and not seen running since start(): tick tells which
 
 
 def games_on(path=PLUGINS):
@@ -80,11 +81,13 @@ class Games:
         cur = self.running([c for c in clients if c.get("mapped", True)])
         if cur != NONE:
             self.tell(cur)
-        elif self.current != NONE or self.on_bus() is not False:
+        elif self.current != NONE or self.on_bus() is True:
             # On before (here, or on the bus from this sensor's last run) and gone now: it ended while no one read.
-            # A bus that didn't answer gets off too: a state goes again once it is back, and an off it already had
-            # changes nothing there (rules_engine: the same again fires nothing).
-            self.tell(NONE)
+            # Not sent here: an empty list may be a hyprctl that didn't answer (snapshot), so tick reads the windows
+            # at once and sends off only from an answer. A bus that didn't answer sends nothing: an off it never had
+            # would fire "when the game stops" with no game (#4690).
+            self.current = STALE
+            self.due_at = self.now()
 
     def line(self, raw):
         name = raw.partition(">>")[0]

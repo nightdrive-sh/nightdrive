@@ -77,9 +77,10 @@ def follow(in_use):
 
 
 def on_bus(send, topic):
-    """The apps the bus holds as on for mic.in_use or camera.in_use (pw_users.InUse), None when it didn't answer."""
+    """The apps the bus holds as on for mic.in_use or camera.in_use (pw_users.InUse), None when it didn't answer. The
+    app's name from data: the key is cut at wire.MAX_KEY, and a long name would go off and on again."""
     got = send.states(topic)
-    return None if got is None else {m.get("key") or m["data"].get("app") for m in got if m["data"].get("on") is True}
+    return None if got is None else {m["data"].get("app") or m.get("key") for m in got if m["data"].get("on") is True}
 
 
 def run(directory):
