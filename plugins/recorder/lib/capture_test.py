@@ -195,6 +195,16 @@ class Capture(Env):
         self.assertEqual([p.name for p in self.rec.iterdir()], ["Playtest.wav"])
         self.assertFalse(any((Path(self.env["XDG_STATE_HOME"]) / "recorder/session").glob("*")))
 
+    def test_the_clock_is_the_files_not_the_wall_clocks(self):
+        # A suspend while recording: the piece began an hour ago by the wall clock, but its file holds RUN seconds
+        self.cap("record")
+        time.sleep(RUN)
+        path = Path(self.env["XDG_RUNTIME_DIR"]) / "recorder/state.json"
+        state = self.runtime_state()
+        path.write_text(json.dumps(dict(state, since=state["since"] - 3600)))
+        self.assertLess(self.cap("status")["elapsed"], RUN * 3)
+        self.cap("pause")
+
     def test_toggle_records_pauses_and_goes_on(self):
         self.assertEqual([self.cap("toggle")["state"] for _ in range(3)], ["recording", "paused", "recording"])
 
