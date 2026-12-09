@@ -8,7 +8,9 @@
 running() { qs list -p "$QS_DIR" 2>/dev/null | grep -q 'Process ID'; }
 pid() { qs list -p "$QS_DIR" 2>/dev/null | awk '/Process ID/ { print $3; exit }'; }
 # </dev/null: started from a terminal (an installer's), Quickshell would keep its stdin and the terminal would stay open
-start() { setsid -f qs -p "$QS_DIR" </dev/null >/dev/null 2>&1; }
+# env -u: a window an app's Claude conversation opened isn't that conversation's (tasks chat's NIGHTDRIVE_CHAT): Forge
+# would refuse the user's own Print and Stop in it (#4789)
+start() { env -u NIGHTDRIVE_CHAT setsid -f qs -p "$QS_DIR" </dev/null >/dev/null 2>&1; }
 
 stop() {
   running || return 0

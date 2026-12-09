@@ -114,6 +114,7 @@ def check(name):
     """{ok, problems, notes, size, estimate, picture}. With no problems the draft is the template."""
     folder = design.folder(name)
     content = design.text(os.path.join(folder, design.DRAFT))
+    asked = design.text(os.path.join(folder, templates.ASKED)) or ""      # a rename while it is checked: accept keeps it
     if content is None:
         raise TemplateError("there is no %s in %s yet" % (design.DRAFT, folder))
     r = {"id": name, "ok": False, "problems": [], "notes": [], "size": None, "estimate": None, "picture": None}
@@ -155,7 +156,7 @@ def check(name):
             r["notes"] += lines + said
     r["ok"] = not r["problems"]
     if r["ok"]:
-        design.accept(name, content)
+        design.accept(name, content, asked)
     return r
 
 

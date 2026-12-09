@@ -66,7 +66,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - Good for holders, boxes, adapters and spare parts. Figures and other sculpted shapes don't come out well this way: add a ready model of those.
 - ⌘J on one of Forge's templates changes a copy of it, which is yours.
 - They are under Yours in the templates, each with its conversation. `r` renames one (going back skips a version that differs only in its name), and `d` puts it in the trash; one asked for again afterwards begins a conversation of its own.
-- It needs [Claude Code](../../docs/claude.md), signed in, and uses your Claude plan. Claude never starts a print: Forge's printer commands (print, pause, stop, cancel, the printer's address) are refused in its conversation.
+- It needs [Claude Code](../../docs/claude.md), signed in, and uses your Claude plan. Claude never starts a print: its conversation is denied Forge's printer commands (print, pause, stop, cancel, the printer's address), beyond what its rules say.
 
 ## In a terminal
 

@@ -124,6 +124,17 @@ class Folder(Library):
         self.assertEqual(self.now(name), hook.replace("// Coat hook", "// Big hook", 1))
         self.assertEqual(templates.find(name)["name"], "Big hook")
 
+    def test_renamed_while_it_was_checked(self):
+        """A check takes seconds: a rename meanwhile isn't undone by the draft it read before (#4789)"""
+        name = design.new("clip")
+        self.put(name, CLIP)
+        asked = self.now(name, templates.ASKED)
+        design.rename(name, "Cable clip")
+        design.accept(name, CLIP, asked)
+        self.assertEqual(templates.find(name)["name"], "Cable clip")
+        design.accept(name, CLIP.replace("// Clip", "// Paper clip", 1), self.now(name, templates.ASKED))
+        self.assertEqual(templates.find(name)["name"], "Paper clip")     # Claude's own new name, with no rename meanwhile
+
     def test_one_at_a_time(self):
         """keep, accept, back and rename hold the folder's lock: a check and a rename don't write the same N.scad (#4789)"""
         import fcntl
@@ -286,6 +297,22 @@ class Cli(cli_test.Cli):
             self.assertIn("the printer is the user's", r.stderr)
         self.assertEqual(list(self.machine.files), [])
         self.assertEqual(self.forge("list", "--json")[0]["id"], "pipe-hook")       # the rest as before
+
+    def test_a_window_it_opens_is_the_users(self):
+        """A window Claude's nightforge starts doesn't carry the conversation's variable, or the user's Stop is refused (#4789)"""
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "qs"), "w") as f:
+                f.write('#!/bin/sh\necho "${NIGHTDRIVE_CHAT-none}" > "%s/seen"\n' % tmp)
+            os.chmod(os.path.join(tmp, "qs"), 0o755)
+            kit = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "kit", "app.sh")
+            env = dict(self.env, NIGHTDRIVE_CHAT="forge:/x/clip#1", PATH=tmp + ":" + os.environ["PATH"])
+            subprocess.run(["bash", "-c", '. "$1"; start', "-", kit], env=env, check=True, timeout=10)
+            for _ in range(50):
+                if os.path.exists(os.path.join(tmp, "seen")):
+                    break
+                time.sleep(0.1)
+            with open(os.path.join(tmp, "seen")) as f:
+                self.assertEqual(f.read().strip(), "none")
 
 
 for _name in [n for n in dir(cli_test.Cli) if n.startswith("test_")]:

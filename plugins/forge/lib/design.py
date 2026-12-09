@@ -141,10 +141,14 @@ def keep(name, content):
             os.unlink(old)
 
 
-def accept(name, content=None):
-    """The draft, as it was checked (`content`), is the template. One changed by hand meanwhile is kept as a version."""
+def accept(name, content=None, asked=None):
+    """The draft, as it was checked (`content`), is the template. One changed by hand meanwhile is kept as a version.
+    asked: asked.txt as it was when the check began; renamed since (rename writes it), the new name stays (#4789)."""
     with locked(name) as path:
         content = text(os.path.join(path, DRAFT)) if content is None else content
+        now = text(os.path.join(path, templates.ASKED))
+        if asked is not None and now and now != asked:
+            content = named(content, now.strip())
         was = text(os.path.join(path, FILE))
         if was is not None:
             keep(name, was)
