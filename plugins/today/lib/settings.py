@@ -4,8 +4,10 @@
 The morning invitation isn't here: it is the default rule default:today.morning, which Settings mutes and unmutes
 (`nightdrive rules mute`), as any default notification.
 """
+import fcntl
 import json
 import os
+import tempfile
 
 DEFAULTS = {"suggest": True, "few": 3}
 FEW_MAX = 20
@@ -42,16 +44,27 @@ def invite_on():
 
 
 def write(**changes):
-    """Changes some of them → all of them, as kept."""
-    cur = read()
-    for k, v in changes.items():
-        if k == "suggest":
-            cur[k] = bool(v)
-        elif k == "few":
-            cur[k] = max(0, min(FEW_MAX, int(v)))
+    """Changes some of them → all of them, as kept. Under a lock, read and write as one: two writers at once (the
+    window's Save ran `today set` twice side by side) each lost the other's change or broke the file (#4796). The new
+    file is a temporary of its own, so no writer replaces another's half-written one."""
     os.makedirs(os.path.dirname(path()), exist_ok=True)
-    tmp = path() + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(cur, f, indent=1)
-    os.replace(tmp, path())
+    with open(path() + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        cur = read()
+        for k, v in changes.items():
+            if k == "suggest":
+                cur[k] = bool(v)
+            elif k == "few":
+                cur[k] = max(0, min(FEW_MAX, int(v)))
+        fd, tmp = tempfile.mkstemp(prefix=".today-", suffix=".tmp", dir=os.path.dirname(path()))
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(cur, f, indent=1)
+            os.replace(tmp, path())
+        except BaseException:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
     return cur

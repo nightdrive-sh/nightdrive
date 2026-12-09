@@ -208,8 +208,14 @@ def counts(g):
             "sessions": len([s for s in g.get("sessions") or [] if s["status"] != "done"])}
 
 
+# A failed source's name in the summary; tasks' three parts are one command's
+UNREAD = {"events": "calendar", "tasks": "tasks", "needs": "tasks", "quick": "tasks", "mail": "mail",
+          "inbox": "Inbox", "sessions": "sessions"}
+
+
 def summary(g):
-    """'3 events · 5 tasks · 12 unread': what there is, nothing for an empty part."""
+    """'3 events · 5 tasks · 12 unread': what there is, nothing for an empty part. A part that couldn't be read is said,
+    not counted as none: the morning's line was "A clear day" with every source failing (#4796)."""
     c = counts(g)
     parts = []
     for key, one, many in (("events", "event", "events"), ("tasks", "task", "tasks"),
@@ -219,4 +225,7 @@ def summary(g):
         n = c[key]
         if n:
             parts.append(f"{n} {one if n == 1 else many}")
+    failed = list(dict.fromkeys(UNREAD.get(k, k) for k in g.get("errors") or {}))
+    if failed:
+        parts.append(("couldn't read " if parts else "Couldn't read ") + ", ".join(failed))
     return " · ".join(parts) or "A clear day"

@@ -14,6 +14,7 @@ import datetime
 import fcntl
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -73,9 +74,12 @@ def allowed(area):
 
 
 def light(g, few=None):
-    """A light day: fewer than `few` tasks due today or overdue (Settings: today.json's few)."""
+    """A light day: fewer than `few` tasks due today or overdue (Settings: today.json's few). Tasks that couldn't be
+    read (`tasks list` failed or was slow) aren't none: no light day then, so no tokens on what may be a heavy one,
+    and no "failed" kept for the whole day (#4796)."""
     few = settings.read()["few"] if few is None else few
-    return "tasks" in g.get("sources", []) and len(g.get("tasks") or []) < few
+    return ("tasks" in g.get("sources", []) and "tasks" not in g.get("errors", {})
+            and len(g.get("tasks") or []) < few)
 
 
 def candidates(day):
@@ -117,7 +121,8 @@ def prompt(g, cands, cal):
 
 
 def ask_claude(text):
-    claude = os.path.expanduser("~/.local/bin/claude")
+    # Where it is installed, else its installer's place (as config/hub/ask/install.py finds it)
+    claude = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
     argv = [claude, "-p", text, "--model", MODEL, "--restricted", "--tools", "", "--strict-mcp-config",
             "--permission-mode", "dontAsk", "--no-session-persistence", "--output-format", "json"]
     p = subprocess.run(argv, capture_output=True, text=True, timeout=TIMEOUT, cwd=os.path.expanduser("~"),

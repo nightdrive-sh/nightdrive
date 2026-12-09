@@ -29,8 +29,11 @@ AppPanel {
         const nd = Quickshell.env("HOME") + "/.local/bin/nightdrive"
         if (invite.on !== (s.invite !== false))
             Quickshell.execDetached([nd, "rules", invite.on ? "unmute" : "mute", "default:today.morning"])
-        if (suggest.on !== (s.suggest !== false)) Quickshell.execDetached([store.today, "set", "suggest", suggest.on ? "on" : "off"])
-        if (+n !== s.few) Quickshell.execDetached([store.today, "set", "few", n])
+        // Both in one command: two side by side each wrote the file and one change was lost (#4796)
+        let set = []
+        if (suggest.on !== (s.suggest !== false)) set = set.concat(["suggest", suggest.on ? "on" : "off"])
+        if (+n !== s.few) set = set.concat(["few", n])
+        if (set.length) Quickshell.execDetached([store.today, "set"].concat(set))
         done()
         reloadLater.start()
     }

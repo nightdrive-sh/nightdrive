@@ -4,8 +4,8 @@
   cli.py suggest [--force] [--json] [-q]   Claude's suggestions for a light day (suggest.py); --force asks again
                                     whatever the day
   cli.py invite                     the morning invitation (invite.py), which the default rule runs
-  cli.py settings [--json]          Today's settings; set KEY VALUE changes one (suggest on|off, few N)
-  cli.py set KEY VALUE
+  cli.py settings [--json]          Today's settings; set KEY VALUE … changes them (suggest on|off, few N)
+  cli.py set KEY VALUE [KEY VALUE …]  all in one write, as the window's Save does (#4796)
 """
 import argparse
 import json
@@ -76,8 +76,7 @@ def main(argv):
     p = sub.add_parser("settings")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("set")
-    p.add_argument("key", choices=["suggest", "few"])
-    p.add_argument("value")
+    p.add_argument("pairs", nargs="+", metavar="KEY VALUE")
     a = ap.parse_args(argv)
 
     if a.cmd == "show":
@@ -104,15 +103,21 @@ def main(argv):
         s = settings.read()
         print(json.dumps(s) if a.json else "\n".join(f"{k}: {v}" for k, v in s.items()))
     elif a.cmd == "set":
-        if a.key == "suggest":
-            if a.value not in ("on", "off"):
-                ap.error("suggest on|off")
-            s = settings.write(suggest=a.value == "on")
-        else:
-            if not a.value.isdigit():
-                ap.error("few: a number of tasks")
-            s = settings.write(few=int(a.value))
-        print(json.dumps(s))
+        if len(a.pairs) % 2:
+            ap.error("set KEY VALUE [KEY VALUE …]")
+        changes = {}
+        for key, value in zip(a.pairs[::2], a.pairs[1::2]):
+            if key == "suggest":
+                if value not in ("on", "off"):
+                    ap.error("suggest on|off")
+                changes["suggest"] = value == "on"
+            elif key == "few":
+                if not value.isdigit():
+                    ap.error("few: a number of tasks")
+                changes["few"] = int(value)
+            else:
+                ap.error(f"unknown setting {key!r}: suggest, few")
+        print(json.dumps(settings.write(**changes)))
     return 0
 
 

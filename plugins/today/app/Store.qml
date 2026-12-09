@@ -216,26 +216,37 @@ Item {
         else if (a.kind === "inbox") Quickshell.execDetached(a.id ? [bin("inbox"), "show", a.id] : [bin("inbox")])
         else if (a.kind === "session") {
             if (a.task) Quickshell.execDetached([bin("tasks"), "task", String(a.task)])
-            else if (/^0x/.test(a.window)) Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:' + a.window + '" })'])
+            // Only an address: the window comes from the bus, and a quote would end the Lua string (#4796)
+            else if (/^0x[0-9a-fA-F]+$/.test(a.window || "")) Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:' + a.window + '" })'])
             else Quickshell.execDetached([bin("tasks")])   // a project manager's (window task-…) lives in Tasks
         }
     }
-    function join(i) {
-        const a = act(i)
-        if (a && a.meeting) Quickshell.execDetached(["xdg-open", a.meeting])
-        return !!(a && a.meeting)
-    }
-    // Ctrl D: a task done (Claude's own wait for your Done in Tasks); t: a suggestion due today
+    // Ctrl D: a task done (Claude's own wait for your Done in Tasks); t: a suggestion due today. One at a time, in
+    // turn: a second while the first ran was dropped and the first's toast said the second's words (#4796)
+    property var cmdQueue: []
     function taskCmd(argv, said) {
-        cmdProc.said = said
-        cmdProc.command = argv
+        cmdQueue.push({ argv: argv, said: said })
+        runNext()
+    }
+    function runNext() {
+        if (cmdProc.running || !cmdQueue.length) return
+        const c = cmdQueue.shift()
+        cmdProc.said = c.said
+        cmdProc.command = c.argv
         cmdProc.running = true
     }
     Process {
         id: cmdProc
         property string said: ""
+        // The window's changes are the user's, even when it was started from a Claude session's shell and has its
+        // CLAUDECODE (signal_emit.by, as Tasks' own window: plugins/tasks/app/Cli.qml)
+        environment: ({ NIGHTDRIVE_TASKS_BY: "user" })
         stderr: StdioCollector { id: cmdErr }
-        onExited: code => { root.changed(code === 0 ? cmdProc.said : (cmdErr.text.trim() || "It didn't go")); root.reload() }
+        onExited: code => {
+            root.changed(code === 0 ? cmdProc.said : (cmdErr.text.trim() || "It didn't go"))
+            if (root.cmdQueue.length) Qt.callLater(root.runNext)
+            else root.reload()
+        }
     }
     function done(i) {
         const a = act(i)
@@ -245,10 +256,11 @@ Item {
     }
     // w: off today, as Tasks' w moves a due (the menu's pick: tomorrow, mon, +7d, or "" for no day)
     function isTask(i) { const a = act(i); return !!a && (a.kind === "task" || a.kind === "suggest") }
-    function moveDue(i, when, said) {
-        const a = act(i)
-        if (!a) return
-        taskCmd([bin("tasks"), "edit", String(a.task)].concat(when ? ["--due", when] : ["--no-due"]), "#" + a.task + ": " + said)
+    // By the task's number, taken as the menu opened: the review may be built again meanwhile, and a row's index
+    // then is another task's (#4796)
+    function moveDue(task, when, said) {
+        if (!task) return
+        taskCmd([bin("tasks"), "edit", String(task)].concat(when ? ["--due", when] : ["--no-due"]), "#" + task + ": " + said)
     }
     function forToday(i) {
         const a = act(i)

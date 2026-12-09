@@ -4,6 +4,8 @@
 Each source's command is a stand-in in the throwaway home's ~/.local/bin that prints a fixture, so nothing here reads
 the user's calendar, tasks, mail or bus; Claude is a function given to suggest(), never the real one.
 """
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -117,6 +119,21 @@ class GatherTest(Base):
         self.assertNotIn("mail", g)
         self.assertIn("no fixture", g["errors"]["events"])
         self.assertEqual(self.gather.summary({"sources": []}), "A clear day")
+        # What failed is said, not counted as none (#4796)
+        self.assertTrue(self.gather.summary(g).endswith(" · couldn't read calendar"), self.gather.summary(g))
+        self.assertEqual(self.gather.summary({"errors": {"events": "x", "tasks": "y", "needs": "y"}}),
+                         "Couldn't read calendar, tasks")
+
+    def test_failed_tasks_are_no_light_day(self):
+        """`tasks list` failing or slow isn't a day without tasks: no Claude on it, nothing kept for the day (#4796)."""
+        stand_in(self.bin, "tasks", [("open", OPEN_TASKS), ("quick", QUICK)])     # today's view fails
+        g = self.gather.gather(DAY)
+        self.assertIn("tasks", g["errors"])
+        self.assertFalse(self.suggest.light(g, 3))
+        self.assertFalse(self.suggest.light({"sources": ["tasks"], "errors": {"tasks": "no answer in 8 s"}}, 3))
+        self.suggest.allowed = lambda area: True
+        self.assertEqual(self.suggest.suggest(g=g, ask=lambda t: self.fail("Claude was asked"))["state"], "not-light")
+        self.assertIsNone(self.suggest.read(DAY))
 
 
 class SuggestTest(Base):
@@ -173,6 +190,30 @@ class SettingsTest(Base):
         with open(self.settings.path(), "w") as f:
             f.write('{"suggest": "yes", "few": true}')
         self.assertEqual(self.settings.read(), {"suggest": True, "few": 3})
+
+    def test_writers_side_by_side_keep_both(self):
+        """Save changing both settings ran two `today set` at once: each read, changed and wrote, and one change was
+        lost or the file broken (#4796). Under the lock both stay, round after round."""
+        import subprocess
+        cli = [sys.executable, "-I", os.path.join(HERE, "cli.py"), "set"]
+        os.makedirs(os.path.dirname(self.settings.path()))
+        for i in range(15):
+            with open(self.settings.path(), "w") as f:
+                json.dump({"suggest": True, "few": 3}, f)
+            procs = [subprocess.Popen(cli + ["suggest", "off"], stdout=subprocess.DEVNULL),
+                     subprocess.Popen(cli + ["few", str(5 + i % 3)], stdout=subprocess.DEVNULL)]
+            self.assertEqual([p.wait(timeout=20) for p in procs], [0, 0])
+            with open(self.settings.path()) as f:
+                self.assertEqual(json.load(f), {"suggest": False, "few": 5 + i % 3})
+        self.assertEqual([n for n in os.listdir(os.path.dirname(self.settings.path())) if n.endswith(".tmp")], [])
+
+    def test_set_both_in_one(self):
+        import cli
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["set", "suggest", "off", "few", "5"]), 0)
+        self.assertEqual(self.settings.read(), {"suggest": False, "few": 5})
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.main(["set", "few"])
 
 
 class InviteTest(Base):

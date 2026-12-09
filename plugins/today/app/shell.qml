@@ -60,7 +60,7 @@ ShellRoot {
         // w: the picked task off today, as Tasks' w (Jari 5.12.): a few days to pick at its row
         function moveOff() {
             if (!store.isTask(store.index)) return toast.show("w moves a task to another day")
-            dueMenu.index = store.index
+            dueMenu.task = store.act(store.index).task
             dueMenu.open(list.rowItem(store.index) || list, [
                 { text: "Tomorrow", when: "tomorrow", said: "tomorrow" },
                 { text: "Next Monday", when: "mon", said: "next Monday" },
@@ -167,12 +167,12 @@ ShellRoot {
         }
         AppMenu {
             id: dueMenu
-            property int index: -1
+            property int task: 0        // the task's number, not its row: the rows may change while it is open
             c: win.look
             title: "Move it to"
             search: false
             menuWidth: 220
-            onPicked: item => store.moveDue(index, item.when, item.said)
+            onPicked: item => store.moveDue(task, item.when, item.said)
             onClosed: list.forceActiveFocus()
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }

@@ -44,7 +44,7 @@ with `nightdrive rules mute default:today.morning`.
 ## Claude's suggestions
 
 When fewer tasks are due than Settings' light day (3), Claude picks up to five of your open tasks without a day, or due
-later, and says why, once a day (the invitation asks, so they are ready when you open Today). `t` puts one on today.
+later, and says why, once a day (the invitation asks, so they are ready when you open Today). A day whose tasks couldn't be read isn't light. `t` puts one on today.
 
 - Claude gets the day's events and tasks and up to 80 open tasks in its prompt, and no tools: nothing it reads can make it act. Each part only as Settings › Claude › Access lets Claude read it; without Tasks there are no suggestions. No mail.
 - Kept in `~/.cache/nightdrive/today` for the day; `r` or `today suggest --force` asks again.
@@ -54,10 +54,10 @@ later, and says why, once a day (the invitation asks, so they are ready when you
 | Command | |
 | --- | --- |
 | `today` | The window |
-| `today show [--json]` | The day's review; `--json` as the window reads it: `events`, `tasks`, `needs`, `mail`, `inbox`, `sessions`, `counts`, `summary`, `suggestions`, and `errors` for a source that failed |
+| `today show [--json]` | The day's review; `--json` as the window reads it: `date`, `now`, `events`, `tasks`, `needs`, `quick`, `mail`, `inbox`, `sessions`, `counts`, `summary`, `light`, `suggestions`, `settings`, and `errors` for a source that failed |
 | `today suggest [--force] [--json]` | Claude's suggestions for a light day |
 | `today invite` | The morning invitation, as the rule sends it |
-| `today set suggest on\|off`, `today set few N` | Settings (`~/.config/nightdrive/today.json`) |
+| `today set suggest on\|off`, `today set few N` | Settings (`~/.config/nightdrive/today.json`); both at once: `today set suggest off few 5` |
 | `today settings` | The window's Settings |
 | `today install`, `today uninstall` | Today among the desktop's apps, or out of them |
 
