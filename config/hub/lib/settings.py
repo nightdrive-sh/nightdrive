@@ -12,6 +12,7 @@ import fcntl
 import hashlib
 import json
 import os
+import threading
 from pathlib import Path
 
 
@@ -38,10 +39,12 @@ def kept_dir(kind, collection):
 
 def temp_beside(path):
     """A hidden name in path's folder for writing it. Short whatever path's own name is: that may be 255 bytes, the most
-    a name can have, and a longer one made from it never fits (#4676). Its own for each file and process."""
+    a name can have, and a longer one made from it never fits (#4676). Its own for each file, process and thread: the
+    live service's threads, `hub status` and the timer's sync may write the same file at once (#4685), and the last
+    rename wins whole."""
     path = Path(path)
     mark = hashlib.sha256(os.fsencode(path.name)).hexdigest()[:16]
-    return path.with_name(".%s-%d.hub-tmp" % (mark, os.getpid()))
+    return path.with_name(".%s-%d-%d.hub-tmp" % (mark, os.getpid(), threading.get_native_id()))
 
 
 def write_atomic(path, data):

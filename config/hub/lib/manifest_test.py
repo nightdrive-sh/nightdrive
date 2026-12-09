@@ -5,10 +5,12 @@
 import os
 import sys
 import tempfile
+import threading
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import manifest as mf  # noqa: E402
+import settings  # noqa: E402
 
 
 def put(root, rel, text):
@@ -81,6 +83,33 @@ class ManifestTest(unittest.TestCase):
             f.write('{"server": "hub-1", "files": {')
         m = mf.Manifest("tasks")
         self.assertTrue(m.start("hub-1"))
+
+    def test_arrivals_kept_for_an_hour_and_saved(self):
+        m = mf.Manifest("notes")
+        m.arrive("New.md")
+        m.arrived["Old.md"] = 1     # long ago
+        self.assertEqual(m.recent_arrivals(), ["New.md"])
+        m.save()
+        self.assertEqual(mf.Manifest("notes").recent_arrivals(), ["New.md"])
+
+    def test_writers_at_once_each_have_their_own_temporary(self):
+        # The live service's threads, hub status and the timer's sync write the same file (#4685)
+        path = os.path.join(self.tmp.name, "hashes", "notes.json")
+        errors = []
+
+        def write(n):
+            try:
+                for _ in range(200):
+                    settings.write_json(path, {"n": n})
+            except Exception as e:      # noqa: BLE001 - any failure fails the test
+                errors.append(e)
+        threads = [threading.Thread(target=write, args=(n,)) for n in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(errors, [])
+        self.assertIn(settings.read_json(path)["n"], range(4))
 
 
 if __name__ == "__main__":
