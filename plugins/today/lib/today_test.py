@@ -251,11 +251,14 @@ class InviteTest(Base):
 class CommandTest(Base):
     def test_open_without_arguments(self):
         """`today` alone (the launcher's Exec) starts the window: under set -u its open had no $1 and stopped
-        before qs. qs is a stand-in that writes its arguments down; no window is made."""
+        before qs. qs is a stand-in that writes its arguments down; no window is made. Since kit/app.sh's open waits
+        for the window to answer over IPC (#4774), the stand-in answers `ipc show` with Today's target, as the app's
+        IpcHandler would."""
         import subprocess
         called = os.path.join(self.home, "qs-called")
         with open(os.path.join(self.bin, "qs"), "w") as f:
-            f.write('#!/bin/sh\necho "$*" >> "' + called + '"\n')
+            f.write('#!/bin/sh\necho "$*" >> "' + called + '"\n'
+                    'case " $* " in *" ipc "*" show "*) echo "target today" ;; esac\n')
         os.chmod(os.path.join(self.bin, "qs"), 0o755)
         today = os.path.join(HERE, "..", "bin", "today")
         env = {"HOME": self.home, "PATH": self.bin + ":/usr/bin:/bin"}
