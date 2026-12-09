@@ -219,6 +219,8 @@ class Causes(unittest.TestCase):
             remind_open.notify("Plain", "", {"id": "rule-r2", "signal": {}})
         hinted = [any(a.startswith("string:x-nightdrive-cause:") for a in argv) for argv in sent]
         self.assertEqual(hinted, [True, False, False])
+        # A rule's is the bus's own: no notification.received with its text on the bus (Notifs.qml's announce)
+        self.assertEqual(["string:x-nightdrive-src:signals" in argv for argv in sent], [True, False, True])
 
 
 if __name__ == "__main__":

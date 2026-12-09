@@ -84,9 +84,13 @@ def banner(rid, message, note, tries=1):
 
 def notify(summary, body="", r=None):
     # Without the banner: pinned (Notifs.qml's x-nightdrive-pin), so it stays until dismissed and gets through Do Not
-    # Disturb, as an alarm would. A rule's carries its signal as actions.notify_argv's do, for Claude's view (#4822)
-    cause = ["-h", "string:x-nightdrive-cause:" + json.dumps(r.get("signal"), ensure_ascii=False)] \
-        if r and str(r.get("id", "")).startswith(RULE_MADE) and r.get("signal") != {} else []
+    # Disturb, as an alarm would. A rule's is marked as actions.notify_argv marks its own (#4822): the bus's, so it
+    # never comes back as notification.received, whose signal would give Claude its text (remind.came has it, judged
+    # by claude_view), and with the signal it was filled from, for notifications_recent
+    rule = bool(r) and str(r.get("id", "")).startswith(RULE_MADE)
+    cause = ["-h", "string:x-nightdrive-src:signals"] if rule else []
+    if rule and r.get("signal") != {}:
+        cause += ["-h", "string:x-nightdrive-cause:" + json.dumps(r.get("signal"), ensure_ascii=False)]
     subprocess.run(["notify-send", "-a", APP, "-i", ICON, "-h", "boolean:x-nightdrive-pin:true",
                     "-h", "string:x-dunst-stack-tag:remind", *cause, "--", summary, body], capture_output=True)
 
