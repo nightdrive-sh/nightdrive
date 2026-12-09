@@ -210,10 +210,11 @@ end
 if not plugins.keyd then
     hl.bind(mod .. " + BACKSPACE", function ()
         local w = hl.get_active_window()
-        -- Nightdrive's Files (a Quickshell window titled Files) gets Ctrl+Backspace, its ⌘⌫: to the trash at once,
-        -- where its Delete asks first (#4087)
-        if w and w.class == "org.quickshell" and w.title == "Files" then
-            hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = "BackSpace" }))
+        -- Nightdrive's own apps (Quickshell windows) get ⌘⌫ as itself, as keyd's app.conf sends it to them: their lists
+        -- move the picked or marked rows to the trash (Files at once, where its Delete asks, #4087), their text fields
+        -- delete to the line's start (the kit's TextKeys, #4806). Not while the launcher or a menu over it has the keys
+        if w and w.class == "org.quickshell" and not NIGHTDRIVE_LAYER_HAS_KEYBOARD() then
+            hl.dispatch(hl.dsp.send_shortcut({ mods = "SUPER", key = "BackSpace" }))
         elseif w and (w.class == "org.gnome.Nautilus" or w.class == "nautilus") then
             hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "Delete" }))
         else

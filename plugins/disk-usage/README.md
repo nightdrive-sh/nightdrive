@@ -15,7 +15,7 @@ What takes up the space on your disk, folder by folder, biggest first: a bar sho
 | `gg` `G`, Home End | First, last |
 | `o` | Show in Files |
 | `c` or ⌘C | Copy the path |
-| `Delete` | Move to the Trash, after asking |
+| `Delete` or ⌘⌫ | Move to the Trash, after asking |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A place in the sidebar |
 | ⌘O | Choose a folder |
 | ⌘R | Scan again |

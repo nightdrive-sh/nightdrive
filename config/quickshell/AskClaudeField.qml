@@ -120,6 +120,10 @@ Item {
                     f.detach(text); event.accepted = true
                 } else if (cmd && event.key === Qt.Key_H) {
                     f.history(); event.accepted = true
+                } else if (event.key === Qt.Key_Backspace && (event.modifiers & Qt.MetaModifier) && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                    // ⌘⌫ to the line's start: keyd sends it as Meta+Backspace over a Nightdrive window (plugins/keyd/app.conf,
+                    // #4806), which a TextEdit ignores
+                    Words.deleteBack(edit, false); event.accepted = true
                 } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
                     f.paged(event.key === Qt.Key_PageUp ? -1 : 1); event.accepted = true
                 } else if (event.key === Qt.Key_Escape) {

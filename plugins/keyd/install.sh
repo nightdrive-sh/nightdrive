@@ -11,6 +11,13 @@ here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 sudo dnf copr enable -y alternateved/keyd
 sudo dnf install -y keyd nautilus-python
+# A keyd config of the user's own, from before Nightdrive, is kept beside it (#4806): keyd reads only *.conf, so the
+# copy is inert. Copy its sections back into ours if you need them, or put it back to leave the plugin.
+if [[ -e /etc/keyd/default.conf ]] && ! "$here/ours"; then
+  bak=/etc/keyd/default.conf.bak-$(date +%s)
+  sudo cp -a /etc/keyd/default.conf "$bak"
+  echo "Your own keyd config is kept: $bak"
+fi
 sudo install -Dm644 "$here/default.conf" /etc/keyd/default.conf
 # keyd's virtual keyboard counts as the internal one: the trackpad's disable-while-typing keeps working. Added after
 # install.sh's own libinput tweaks: the file is shared.

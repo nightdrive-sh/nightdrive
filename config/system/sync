@@ -12,6 +12,7 @@ set -uo pipefail
 repo=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
 SSHD_CONF=/etc/nightdrive/sshd.conf
 SSHD_LINK=/etc/ssh/sshd_config.d/10-nightdrive.conf
+KEYD_CONF=${NIGHTDRIVE_KEYD_CONF:-/etc/keyd/default.conf}   # another file: the tests (plugins/keyd/ours_test.py)
 
 # One line each: the repo's file, where it goes, its mode
 files() {
@@ -27,8 +28,9 @@ LIST
   # Asahi Macs: macOS's partitions out of the file manager's sidebar (26.10.2026)
   [[ $("$repo/config/hypr/scripts/platform" machine) == asahi ]] &&
     echo "config/system/apple-partitions.rules /etc/udev/rules.d/61-nightdrive-apple-partitions.rules 644"
-  # Mac Keyboard Shortcuts (plugins/keyd): its /etc config follows the repo's, if the plugin is installed
-  [[ -f /etc/keyd/default.conf ]] && echo "plugins/keyd/default.conf /etc/keyd/default.conf 644"
+  # Mac Keyboard Shortcuts (plugins/keyd): its /etc config follows the repo's, if the plugin is installed: if the file
+  # there is ours (plugins/keyd/ours). One of the user's own, from before Nightdrive, is theirs to keep (#4806)
+  NIGHTDRIVE_KEYD_CONF=$KEYD_CONF "$repo/plugins/keyd/ours" && echo "plugins/keyd/default.conf $KEYD_CONF 644"
   # sshd (Remote login, #1741): no root, and no passwords once the user has a key to log in with, so a key added or
   # removed shows up here as a change. In /etc/nightdrive and linked from sshd_config.d (sshd_link), as that folder is
   # root's alone and --check, run as the user, could never compare a file in it
@@ -80,7 +82,7 @@ for line in "${todo[@]}"; do
   case $dst in
     /etc/systemd/logind.conf.d/*) logind=1 ;;
     /etc/udev/rules.d/*) udev=1 ;;
-    /etc/keyd/*) keyd=1 ;;
+    "$KEYD_CONF") keyd=1 ;;
     /etc/NetworkManager/*) nm=1 ;;
     /etc/sysctl.d/*) sysctl=1 ;;
     "$SSHD_CONF") sshd=1 ;;

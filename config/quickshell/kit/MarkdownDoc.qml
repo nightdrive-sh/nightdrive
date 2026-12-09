@@ -3,6 +3,7 @@ import Quickshell
 import "ListEdit.js" as ListEdit
 import "LiveMarkdown.js" as Live
 import "MarkdownMarks.js" as Marks
+import "Words.js" as Words
 
 // The Markdown editor's text (MarkdownEditor.qml, #4092): the file's Markdown, which the TextEdit shows formatted
 // (LiveMarkdown.js), its marks hidden but each character still at its own place. The Markdown here is what is saved;
@@ -229,7 +230,9 @@ QtObject {
             return true
         }
         if (k === Qt.Key_Backspace || k === Qt.Key_Delete) {
-            if (alt || ctrl) return word(k === Qt.Key_Backspace ? -1 : 1)
+            // ⌘ alone (Meta: keyd and bindings.lua send ⌘⌫ so, TextKeys) to the line's start or end, ⌥ or Ctrl a word
+            const meta = (e.modifiers & (Qt.AltModifier | Qt.ControlModifier | Qt.MetaModifier)) === Qt.MetaModifier
+            if (alt || ctrl) return word(k === Qt.Key_Backspace ? -1 : 1, meta)
             if (sel) type("", "")
             else {
                 const r = k === Qt.Key_Backspace ? Marks.backspace(marks, text, area.cursorPosition)
@@ -259,11 +262,11 @@ QtObject {
         return false
     }
 
-    // ⌥⌫ ⌥⌦ (and ⌘⌫ as Qt has it): the word before or after the cursor, its marks kept as with any deleting
-    function word(dir) {
+    // ⌥⌫ ⌥⌦: the word before or after the cursor; ⌘⌫ ⌘⌦ (line) to the line's start or end. Its marks kept as with any deleting
+    function word(dir, line) {
         if (area.selectionStart !== area.selectionEnd) { type("", ""); return true }
         const p = area.cursorPosition
-        const to = Marks.word(text, p, dir)
+        const to = line ? Words.lineEdge(text, p, dir) : Marks.word(text, p, dir)
         if (to === p) return true
         const changes = Marks.cut(marks, text, Math.min(p, to), Math.max(p, to))
         edit(changes, ListEdit.moved(changes, Math.min(p, to)), undefined, "")

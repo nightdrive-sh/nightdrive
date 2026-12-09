@@ -11,12 +11,19 @@ function pos(s, pos, dir) {
     return pos
 }
 
+// The start (dir < 0) or end (dir > 0) of the line pos is on in s: where ⌘⌫ and ⌘⌦ delete to (#4806)
+function lineEdge(s, pos, dir) {
+    if (dir < 0) return pos > 0 ? s.lastIndexOf("\n", pos - 1) + 1 : 0
+    const i = s.indexOf("\n", pos)
+    return i < 0 ? s.length : i
+}
+
 // ⌘⌫ / ⌥⌫ in a text field (TextInput or TextEdit), which Hyprland takes and sends over IPC: the selection, else back to
 // the line's start (⌘) or over the word to the cursor's left (⌥), as in macOS
 function deleteBack(input, word) {
     if (input.selectedText !== "") { input.remove(input.selectionStart, input.selectionEnd); return }
     const end = input.cursorPosition
-    let start = input.text.lastIndexOf("\n", end - 1) + 1
+    let start = lineEdge(input.text, end, -1)
     if (word) {
         start = end
         while (start > 0 && /\s/.test(input.text[start - 1])) start--

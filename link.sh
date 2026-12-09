@@ -94,8 +94,9 @@ link "$repo/config/alsa/$asound" "$HOME/.config/alsa/asoundrc"
 # Mac Keyboard Shortcuts plugin (plugins/keyd): keyd-application-mapper's per-app keys (the link from before the folder,
 # config/keyd, went with the dead links above). The mapper dies when its app.conf goes for a moment (a branch switch
 # moves the file), and the plugin's hyprland.lua starts it only with Hyprland: it starts again here while the plugin is
-# on. It reads the windows from Hyprland, so only inside a Hyprland session.
-if [[ -f /etc/keyd/default.conf ]]; then
+# on. It reads the windows from Hyprland, so only inside a Hyprland session. Only when /etc/keyd's config is the
+# plugin's (plugins/keyd/ours): with a keyd of the user's own from before Nightdrive, our per-app keys would change theirs
+if "$repo/plugins/keyd/ours"; then
   link "$repo/plugins/keyd/app.conf" "$HOME/.config/keyd/app.conf"
   # The mapper is a Python script: its command line starts with python3 and its path. Matching the name anywhere would
   # count any process that mentions it (a grep, an editor), and another user's mapper doesn't read this app.conf.

@@ -5,7 +5,7 @@ The text keys your fingers know from macOS, in every app, and Finder's keys in F
 | Keys | |
 | --- | --- |
 | ⌥⌫ | Deletes the word before the cursor |
-| ⌘⌫ | Deletes to the start of the line; in Files and Nautilus, moves to the trash; in Thunderbird, deletes the message |
+| ⌘⌫ | Deletes to the start of the line; in a list of Nightdrive's apps (Files, Notes, Tasks, Mail …) and in Nautilus, moves the picked rows to the trash; in Thunderbird, deletes the message |
 | ⌘N ⌘O ⌘P ⌘L ⌘B ⌘I ⌘U ⌘K ⌘G ⌘E ⌘Y | The app's Ctrl + the same letter, as a Mac's ⌘ is a PC's Ctrl: new window, open, print, address bar, bold, italic, underline, link, find next … ⇧ too: ⌘⇧N is Ctrl+Shift+N (new folder, private window) |
 | ⌘L | Goes to the address bar in a browser; in Files, types a path |
 | ⌥← / ⌥→ | Moves by word (⇧ selects) in Apostrophe and Chromium too, where Alt+arrows would swap words or go back |
@@ -19,6 +19,8 @@ The ⌘ letters leave terminals alone (there ⌘N, ⌘K are the terminal's own, 
 keyd turns the text keys into real key presses before they reach the desktop, so they work the same everywhere and never get stuck repeating. They take effect from the next login, the Files keys when Files next starts.
 
 If the keyboard ever stops working, press Backspace, Escape and Enter together: that stops keyd.
+
+If you used keyd before Nightdrive, your `/etc/keyd/default.conf` is yours: updates leave it alone and the plugin counts as not installed. Installing the plugin keeps it beside ours as `default.conf.bak-<time>`; copy its sections back if you need them.
 
 Homepage: https://github.com/rvaiya/keyd
 Keys: ⌥⌫, ⌥←/→, ⌘⌫, ⌘ + N O P L B I U K G E Y, ⌘+ ⌘−, ⌘,, and Enter and ⌘O in Files

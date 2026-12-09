@@ -6,7 +6,8 @@ reads app.conf (every matching section applies, a later one wins), checks that
 - every ⌘⇧ + one of those letters Hyprland binds is kept by a [meta+shift] line in default.conf,
 - terminals (the core's TERMINAL_CLASSES) and Nightdrive's own apps keep ⌘ for every one of them.
 Zoom (#4149): ⌘ + minus, equal, slash (the keycodes of + and − on Finnish and US layouts) are Ctrl, terminals keep ⌘,
-⌘0 stays the desktop's, and default.conf's [meta+alt] keeps ⌘⌥ + each of them for window-width.lua. keyd check reads
+⌘0 stays the desktop's, and default.conf's [meta+alt] keeps ⌘⌥ + each of them for window-width.lua. ⌘⌫ in
+Nightdrive's apps is Meta+Backspace, with the plugin and without (#4806). keyd check reads
 default.conf and every app.conf line in a throwaway config, never the live one."""
 import glob
 import os
@@ -143,6 +144,19 @@ class AppConfTest(unittest.TestCase):
             r = subprocess.run(["keyd", "check", path], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("WARNING", r.stdout + r.stderr)
+
+    def test_own_apps_get_cmd_backspace(self):
+        # ⌘⌫ in Nightdrive's apps (#4806): Meta+Backspace, which their lists read as "to the trash" and the kit's
+        # TextKeys as "to the line's start". The default's ⇧Home + Delete picked the list's first row and trashed it
+        for title in ("x", "files", "notes", "tasks"):
+            self.assertEqual(bindings_for(self.config, "org.quickshell", title).get("meta.backspace"), "M-backspace", title)
+        # bindings.lua sends the same without the plugin, to every Quickshell window, not only Files
+        core = open(os.path.join(REPO, "config/hypr/bindings.lua")).read()
+        block = core[core.index('hl.bind(mod .. " + BACKSPACE"'):]
+        block = block[:block.index("\nend\n")]
+        self.assertRegex(block, r'w\.class == "org\.quickshell" and not NIGHTDRIVE_LAYER_HAS_KEYBOARD\(\) then\s+'
+                                r'hl\.dispatch\(hl\.dsp\.send_shortcut\(\{ mods = "SUPER", key = "BackSpace" \}\)\)')
+        self.assertNotIn('w.title == "Files"', block)
 
     def test_files_open_keeps_meta(self):
         # The Nautilus extension (nautilus-python/mac-keys.py) opens the selection on Super+O

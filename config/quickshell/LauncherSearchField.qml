@@ -70,6 +70,12 @@ Row {
             // Delete: removes your own wallpaper in Background, the selected snippet in Snippets (empty search). ⌘⌫
             // arrives as ⇧Home + Delete with the keyd plugin (plugins/keyd/app.conf), so it does the same
             else if (event.key === Qt.Key_Delete && root.launcher.extDelete()) event.accepted = true
+            // Over a Nightdrive window keyd sends ⌘⌫ as Meta+Backspace instead (app.conf's [org-quickshell], #4806): the
+            // same, else to the line's start as macOS (LauncherIpc's deleteSelected, Hyprland's way without keyd)
+            else if (event.key === Qt.Key_Backspace && (event.modifiers & (Qt.MetaModifier | Qt.ControlModifier | Qt.AltModifier)) === Qt.MetaModifier) {
+                if (!root.launcher.extDelete()) root.launcher.deleteBack(false)
+                event.accepted = true
+            }
             // Tab / ⇧Tab: a form's next / previous field, else the level's own use for it (tabPressed)
             else if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && root.launcher.stepField(event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier) ? 1 : -1)) event.accepted = true
             else if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && root.launcher.extTab(event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier) ? 1 : -1)) event.accepted = true

@@ -288,6 +288,8 @@ ShellRoot {
             if (ctrl && k === Qt.Key_Down) stepPlace(1)
             else if (ctrl && k === Qt.Key_Up) stepPlace(-1)
             else if (ctrl && k === Qt.Key_C) copyPath(current)
+            // ⌘⌫ (Meta+Backspace from keyd or Hyprland, #4806): the picked entry to the Trash, as Delete, after asking
+            else if (ctrl && k === Qt.Key_Backspace && !(e.modifiers & Qt.ShiftModifier) && !side) trashItem(current)
             else if (ctrl) return
             else if (t === "g") { gPending = true; gTimer.restart() }
             else if (k >= Qt.Key_1 && k <= Qt.Key_9) { pane = "list"; pickPlace(k - Qt.Key_1) }
@@ -395,7 +397,7 @@ ShellRoot {
             c: win.look
             groups: [
                 { title: "Folders", keys: [Shared.line("move"), Shared.like("open", "⏎  →  l", "Open the folder (a file: show it in Files)"), Shared.like(["back", "close"], "←  h  ⌫  Esc", "Up a folder (h ← at the top: the sidebar)"),
-                                          Shared.line("ends"), ["PgUp PgDn", "Ten up, down"], Shared.like("open", "o", "Show in Files"), Shared.line("copy", "Copy the path"), Shared.like("delete", "Del", "Move to the Trash (asks first)")] },
+                                          Shared.line("ends"), ["PgUp PgDn", "Ten up, down"], Shared.like("open", "o", "Show in Files"), Shared.line("copy", "Copy the path"), Shared.like("delete", "Del  ⌘⌫", "Move to the Trash (asks first)")] },
                 { title: "Window", keys: [Shared.line("views", "A place in the sidebar"), Shared.like(["move", "open", "back", "close"], "j k  l ⏎  h Esc {sidebar}", "Move, open it, back to the list"), ["Ctrl ↑ ↓", "Previous, next place"], ["⌘O", "Choose a folder"], ["⌘R", "Scan again"],
                                          Shared.line("close", "Stop a scan"), ["⌘⇧⌫", "Clean up"], ["⌘B", "Hide or show the sidebar"]] }
             ]
