@@ -41,19 +41,38 @@ class BigFiles:
         if part is None:
             return      # deleted since the list was made: its tombstone is in a later page
         both = here is not None and not (m and m["h"] == here) and way != fresh.HUBS
-        self.place(path, st, part, keep_ours=both and self.local_hash(path) != st.hash)
+        self.place(path, st, part, here, keep_ours=both)
         self.pulled.append(path)
         if here is None and not m:
             self.made_there.append(path)
 
-    def place(self, path, st, part, keep_ours):
-        """Puts the fetched file in place, this side's first kept aside when it differs."""
-        if keep_ours:
-            self.report.kept_both.append(path)
-            self.rule.keep_file(path)
+    def place(self, path, st, part, decided, keep_ours):
+        """Puts the fetched file in place, this side's first kept aside when it differs. decided: the hash of this side
+        when keep_ours was decided, before the download, which may have taken minutes: a file saved or changed under
+        the name since (a recording made meanwhile) is kept aside too, never replaced (#4678). Looked at again and
+        replaced under the rule's lock, so an app writing it waits; the fetched file is first copied beside it, so the
+        lock isn't held over a copy from another disk."""
         full = self.rule.full(path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        move_into(part, full)
+        tmp = settings.temp_beside(full)
+        try:
+            move_into(part, tmp)
+            with self.rule.locked():
+                now = self.local_hash(path)
+                if now is None or now == st.hash:
+                    keep_ours = False       # nothing here, or the same file: nothing to keep
+                elif now != decided:
+                    keep_ours = True
+                if keep_ours:
+                    self.report.kept_both.append(path)
+                    self.rule.keep_file(path)
+                os.replace(tmp, full)
+        except BaseException:
+            try:
+                os.replace(tmp, part)       # back to the state folder, where the next sync finds it fetched
+            except OSError:
+                tmp.unlink(missing_ok=True)
+            raise
         self.report.fetched += 1
         self.agreed(path, st.version, st.hash)
 
@@ -78,11 +97,12 @@ class BigFiles:
                     self.agreed(path, st.version, h)
                     return
                 # Another file of this name on the Hub: this one beside it under a name of its own, the Hub's here
-                new = self.rule.keep_file(path)
+                with self.rule.locked():
+                    new = self.rule.keep_file(path)
                 self.report.kept_both.append(path)
                 got, part = transfer.download(self.hub, self.name, path, st.hash)
                 if part is not None:
-                    self.place(path, got, part, keep_ours=False)
+                    self.place(path, got, part, None, keep_ours=False)     # None: the name was left empty
                 if new:
                     yield new
                 return

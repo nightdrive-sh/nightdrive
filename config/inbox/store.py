@@ -27,6 +27,7 @@ import secrets
 import shutil
 import socket
 import tempfile
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -59,14 +60,32 @@ def now_iso():
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+_held = threading.local()     # {inbox folder: depth} of the locks this thread has
+
+
 @contextlib.contextmanager
 def locked():
-    """One writer at a time, across processes: a message is read, changed and written whole."""
+    """One writer at a time, across processes: a message is read, changed and written whole. Taken again by the thread
+    that has it, it is only counted: the Hub's sync holds it over a write (Rule.locked, #4678), inside which the rule's
+    own relink and migrate() take it too, and a second flock of the same file in one process would wait for itself."""
     base = root()
+    depth = _held.__dict__.setdefault("depth", {})
+    key = str(base)
+    if depth.get(key):
+        depth[key] += 1
+        try:
+            yield base
+        finally:
+            depth[key] -= 1
+        return
     base.mkdir(parents=True, exist_ok=True)
     with open(base / ".lock", "w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
-        yield base
+        depth[key] = 1
+        try:
+            yield base
+        finally:
+            depth[key] = 0
 
 
 def write_json(path, data):

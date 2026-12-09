@@ -73,6 +73,11 @@ class InboxRule(apps.Rule):
     def watcher(self):
         return tree_watch.Watcher(self.root())
 
+    def locked(self):
+        # Inbox's own lock, which every change of a message holds from its read to its write (store.py): a message
+        # marked read while the sync brings its sender's update keeps both (#4678)
+        return store.locked()
+
     def relink(self, moves):
         # The message names its files (attachments, buttons), and so do its versions kept for an undo of an update,
         # which deletes every file the older version doesn't name (store.revert)
