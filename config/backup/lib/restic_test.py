@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -169,6 +170,32 @@ class Real(unittest.TestCase):
         for gone in ("/.local/share/containers/storage/overlay", "/.local/share/containers/storage/overlay-images",
                      "/.var/app/com.valvesoftware.Steam/.local/share/Steam"):
             self.assertNotIn(gone, rel)
+
+
+class ReachTest(unittest.TestCase):
+    """Which host and port reachable() tries (#4732): rest:http:// without a port is 80, and an ssh host behind a
+    ProxyJump or ProxyCommand is left to restic instead of an Offline that is never true."""
+
+    def tried(self, repo, ssh_g=""):
+        seen = []
+        real_connect, real_run = restic.connect, restic.subprocess.run
+        restic.connect = lambda host, port, timeout: seen.append((host, port))
+        restic.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 0, ssh_g, "")
+        try:
+            restic.reachable({"repository": repo})
+        finally:
+            restic.connect, restic.subprocess.run = real_connect, real_run
+        return seen
+
+    def test_rest_ports(self):
+        self.assertEqual(self.tried("rest:http://nas.lan/"), [("nas.lan", 80)])
+        self.assertEqual(self.tried("rest:https://nas.lan/"), [("nas.lan", 443)])
+        self.assertEqual(self.tried("rest:http://nas.lan:8000/"), [("nas.lan", 8000)])
+
+    def test_ssh_alias_and_proxy(self):
+        self.assertEqual(self.tried("sftp:box:/srv/r", "hostname 10.0.0.2\nport 2222\n"), [("10.0.0.2", 2222)])
+        self.assertEqual(self.tried("sftp:box:/srv/r", "hostname box\nport 22\nproxyjump gate\n"), [])
+        self.assertEqual(self.tried("sftp:box:/srv/r", "hostname box\nport 22\nproxycommand nc %h %p\n"), [])
 
 
 if __name__ == "__main__":

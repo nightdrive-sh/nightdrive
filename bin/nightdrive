@@ -191,7 +191,6 @@ case ${1:-} in
   schedule) exec "$scripts/schedule" "${@:2}" ;;
   alarm) exec "$scripts/alarm" "${@:2}" ;;                            # docs/signals.md › Rules
   rules) exec "$scripts/rules" "${@:2}" ;;                            # docs/signals.md › Rules
-  signals) exec "$scripts/signals" "${@:2}" ;;                        # handled at the top, for speed; docs/signals.md                      # commands at a time (timers.py, as remind)
   places) exec "$scripts/places" "${@:2}" ;;                          # names for Wi-Fi networks (places.py)
   restart) exec "$scripts/desktop-shell" restart ;;                   # Quickshell, the supervised way (AGENTS.md)
   brightness) exec "$scripts/brightness" screen "${@:2}" ;;

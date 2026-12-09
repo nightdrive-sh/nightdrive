@@ -58,7 +58,7 @@ class Lock:
             fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             self.f.close()
-            raise Busy("A backup is already running.") from None
+            raise Busy("A backup or check is already running.") from None
         return self
 
     def __exit__(self, *exc):
@@ -180,7 +180,9 @@ def cmd_run(a):
         print(e, file=sys.stderr)
         return 1
     except Busy as e:
-        if not a.quiet:
+        if a.json:              # as a run not due: the status as it is, and why nothing ran
+            print(json.dumps(dict(conf.read_status(), skipped="busy", error=str(e)), indent=1))
+        elif not a.quiet:
             print(e)
         return 0
     if a.json:
@@ -315,11 +317,13 @@ def cmd_snapshots(a):
 
 def cmd_check(a):
     cfg = need_cfg()
-    restic.reachable(cfg)
-    restic.check(cfg, a.read_data)
-    st = conf.read_status()
-    st["last_check"] = conf.now()
-    conf.write_status(st)
+    # Under the run's lock: a backup that read status.json before the check and wrote it after would drop last_check
+    with Lock():
+        restic.reachable(cfg)
+        restic.check(cfg, a.read_data)
+        st = conf.read_status()
+        st["last_check"] = conf.now()
+        conf.write_status(st)
     print("The repository is sound (%s of the data read back)." % a.read_data)
     return 0
 

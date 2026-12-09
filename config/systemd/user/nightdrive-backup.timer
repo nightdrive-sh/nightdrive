@@ -7,7 +7,6 @@ Description=Back up this computer once a day
 [Timer]
 OnStartupSec=10min
 OnUnitActiveSec=1h
-Persistent=true
 RandomizedDelaySec=5min
 
 [Install]

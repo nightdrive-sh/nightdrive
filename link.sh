@@ -246,13 +246,13 @@ mapfile -t stale < <(python3 -I "$repo/config/signals/stale.py" 2>/dev/null)
 # The Hub's sync on every change (#4069) came after the timer: on wherever the timer is, as `nightdrive hub timer on`
 # turns both on now. Restarted when it runs, as a long-running Python keeps the code it started with (an update).
 [[ $(systemctl --user is-enabled nightdrive-hub-sync.timer 2>/dev/null) == enabled ]] &&
-  { systemctl --user enable nightdrive-hub-live.service 2>/dev/null; systemctl --user restart nightdrive-hub-live.service \
+  { systemctl --user enable nightdrive-hub-live.service 2>/dev/null || true; systemctl --user restart nightdrive-hub-live.service \
     2>/dev/null || true; }
 # Home Assistant's states on the bus (#3775) came after its installer had run for some: on where it is set up, unless
 # the plugin is off. Idle while no rule names an entity. Restarted, as hub-live: a running one keeps its old code
 # (enable --now doesn't restart it, #4809)
 [[ -f $HOME/.config/nightdrive/home-assistant && ! -e $HOME/.local/state/nightdrive/plugins-off/home-assistant ]] &&
-  { systemctl --user enable nightdrive-home-assistant-signals.service 2>/dev/null
+  { systemctl --user enable nightdrive-home-assistant-signals.service 2>/dev/null || true
     systemctl --user restart nightdrive-home-assistant-signals.service 2>/dev/null || true; }
 # Forge's printer keeping its computer awake (#4570) came after Forge: on where Forge is installed, unless it is off.
 # Restarted, as it runs all the time with the code it started with.

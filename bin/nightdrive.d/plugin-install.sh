@@ -43,17 +43,21 @@ plugin_install() {
   return $rc
 }
 
-# Links a plugin folder's commands (bin/) and user units (systemd/) as link.sh does. A name that something else already
+# Links a plugin folder's commands (bin/), user units (systemd/) and Files extensions (nautilus-python/) as link.sh does. A name that something else already
 # has is left alone, with a note. For an external plugin that means anywhere: ~/.local/bin comes first in PATH, so its
 # bin/sudo or bin/git would run instead of the real one, and a unit in ~/.config/systemd/user would replace the system's
 # user unit of that name (pipewire.service) (#4726).
 plugin_link() {
   local f dst n ext=0
   [[ $1 == "$external/"* ]] && ext=1
-  for f in "$1"/bin/* "$1"/systemd/*; do
+  for f in "$1"/bin/* "$1"/systemd/* "$1"/nautilus-python/*.py; do
     [[ -f $f ]] || continue
     n=${f##*/}
-    if [[ ${f%/*} == "$1/bin" ]]; then dst=$HOME/.local/bin/$n; else dst=$HOME/.config/systemd/user/$n; fi
+    case ${f%/*} in
+      "$1/bin") dst=$HOME/.local/bin/$n ;;
+      "$1/systemd") dst=$HOME/.config/systemd/user/$n ;;
+      *) dst=$HOME/.local/share/nautilus-python/extensions/$n ;;
+    esac
     if [[ -e $dst || -L $dst ]] && [[ $(readlink -f "$dst") != "$(readlink -f "$f")" ]]; then
       echo "    $dst is already there: not linked" >&2; continue
     fi
@@ -61,7 +65,7 @@ plugin_link() {
       if [[ $dst == "$HOME/.local/bin/"* ]] && { [[ $n != [A-Za-z0-9]* ]] || type -P -- "$n" >/dev/null; }; then
         echo "    $n is already a command: not linked" >&2; continue
       fi
-      if [[ $dst != "$HOME/.local/bin/"* && ( -e /etc/systemd/user/$n || -e /usr/lib/systemd/user/$n ) ]]; then
+      if [[ $dst == "$HOME/.config/systemd/user/"* && ( -e /etc/systemd/user/$n || -e /usr/lib/systemd/user/$n ) ]]; then
         echo "    $n is already a unit: not linked" >&2; continue
       fi
     fi

@@ -3,6 +3,7 @@
 of reach, and a whole setup, backup and restore against a local repository when restic is installed."""
 import contextlib
 import io
+import json
 import os
 import shutil
 import socket
@@ -150,6 +151,22 @@ class HandWritten(unittest.TestCase):
         finally:
             os.remove(conf.CONF)
             os.remove(conf.STATUS)
+
+
+class Busy(unittest.TestCase):
+    def test_run_json_and_check_while_another_runs(self):
+        # #4732: run --json printed text when busy, and check ran beside a backup that could overwrite its last_check
+        conf.save("repository = %s\npassword-cmd = echo x\n" % os.path.join(TMP, "busy-disk", "repo"))
+        try:
+            with cli.Lock():
+                code, out = quiet(cli.main, ["run", "--json"])
+                self.assertEqual(code, 0, out)
+                self.assertEqual(json.loads(out)["skipped"], "busy")
+                code, out = quiet(cli.main, ["check"])
+                self.assertEqual(code, 1, out)
+                self.assertIn("already running", out)
+        finally:
+            os.remove(conf.CONF)
 
 
 @unittest.skipUnless(shutil.which("restic"), "restic isn't installed")

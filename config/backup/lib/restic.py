@@ -180,11 +180,13 @@ def reachable(cfg, timeout=CONNECT_TIMEOUT, setup=False):
     kind, _, rest = repo.partition(":")
     if kind == "sftp":
         host, port = ssh_target(rest)
-        connect(host, port, timeout)
-    elif kind in ("rest", "s3", "b2", "azure", "gs", "swift"):
-        host = urlparse(rest).hostname if "://" in rest else None
         if host:
-            connect(host, urlparse(rest).port or 443, timeout)
+            connect(host, port, timeout)
+    elif kind in ("rest", "s3", "b2", "azure", "gs", "swift"):
+        u = urlparse(rest) if "://" in rest else None
+        if u and u.hostname:
+            # rest:http://host/ without a port is port 80: 443 there told a server that answers Offline
+            connect(u.hostname, u.port or (80 if u.scheme == "http" else 443), timeout)
     elif kind == "rclone":
         return
     else:
@@ -198,7 +200,9 @@ def reachable(cfg, timeout=CONNECT_TIMEOUT, setup=False):
 
 def ssh_target(rest):
     """(host, port) of sftp:[user@]host:/path or sftp://[user@]host[:port]/path, resolved through ~/.ssh/config as
-    ssh would (`ssh -G`): an alias such as backup-server has its HostName and Port there."""
+    ssh would (`ssh -G`): an alias such as backup-server has its HostName and Port there. (None, None) when ssh goes
+    through a ProxyJump or ProxyCommand: the host may be reachable only through it, so restic finds out, rather than
+    a direct connection that fails calling it Offline every time (and stale after 3 days)."""
     if rest.startswith("//"):
         u = urlparse("sftp:" + rest)
         alias, port = u.hostname, u.port
@@ -213,6 +217,8 @@ def ssh_target(rest):
                 host = v
             elif k == "port" and not port:
                 port = int(v)
+            elif k in ("proxyjump", "proxycommand") and v and v != "none":
+                return None, None
     except (OSError, subprocess.SubprocessError, ValueError):
         pass
     return host, port or 22
