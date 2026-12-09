@@ -114,6 +114,9 @@ class BigFiles:
                         self.report.revived.append(path)
                     base = st.version
                     continue
+                if st.damaged:
+                    base = st.version       # its content lost on the Hub: this one goes over it (sync_damaged.py)
+                    continue
                 if st.hash == h:
                     self.agreed(path, st.version, h)
                     return

@@ -73,25 +73,29 @@ def checked_changes(changes):
             raise protocol_error("The Hub sent a change without a path or version")
         if not c.get("deleted"):
             checked_hash(c.get("hash"))
+        if c.get("replaced_lost") is not None:
+            checked_hash(c["replaced_lost"])
     return changes
 
 
 class State:
-    """A file's state on the Hub as a read or a 409 gives it: version 0 = no such file."""
+    """A file's state on the Hub as a read or a 409 gives it: version 0 = no such file. `damaged`: a 409's version
+    whose content the Hub has lost (Hub-Damaged, #4916): no body, nothing to merge with."""
 
-    def __init__(self, version, hash_=None, deleted=False, body=b""):
+    def __init__(self, version, hash_=None, deleted=False, body=b"", damaged=False):
         self.version, self.hash, self.deleted, self.body = version, hash_, deleted, body
+        self.damaged = damaged
 
     @classmethod
     def from_answer(cls, headers, body):
         h = headers.get("Hub-Hash")
         return cls(int(headers.get("Hub-Version") or 0), None if h is None else checked_hash(h),
-                   headers.get("Hub-Deleted") == "1", body)
+                   headers.get("Hub-Deleted") == "1", body, headers.get("Hub-Damaged") == "1")
 
     def verified(self):
         """Itself, once its content is what its hash says: a file's content with its state (a read, a write's 409),
         which the sync writes into the app's folder."""
-        if not (self.deleted or self.version == 0) and \
+        if not (self.deleted or self.version == 0 or self.damaged) and \
                 (self.hash is None or hashlib.sha256(self.body).hexdigest() != self.hash):
             raise protocol_error("The Hub's content doesn't match its hash")
         return self
@@ -223,10 +227,15 @@ class Client:
         """{collection: its newest version} of the collections the Hub has."""
         return {c["name"]: c["version"] for c in self._json("GET", "/v1/collections")["collections"]}
 
-    def changes(self, collection, since):
-        """Every change after `since`, page by page: yields (changes, cursor) per page."""
+    def changes(self, collection, since, damaged=None):
+        """Every change after `since`, page by page: yields (changes, cursor) per page. `damaged`, a dict, gets the
+        Hub's live files whose content it lost ({path: {"path", "version", "hash", "size"}}, protocol.md › Changes):
+        each answer lists them all, whatever `since`."""
         while True:
             d = self._json("GET", "/v1/c/%s/changes?since=%d" % (quote(collection, safe=""), since))
+            if damaged is not None:
+                for c in checked_changes(d.get("damaged") or []):
+                    damaged[c["path"]] = c
             yield checked_changes(d["changes"]), d["cursor"]
             since = d["cursor"]
             if not d.get("more"):

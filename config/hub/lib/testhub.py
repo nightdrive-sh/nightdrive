@@ -34,6 +34,17 @@ class Memory:
         self.garbage = set()    # collections whose changes are answered with a page that isn't JSON (a proxy's)
         self.read_hash = {}     # path: the Hub-Hash a read of it sends instead of its own (a hostile Hub, #4347)
 
+    def lose(self, coll, path):
+        """The live version's content lost (a disk fault): listed as damaged, a read 500, a 409 without content, and
+        the same content sent again gives it back (protocol.md › Changes, #4916)."""
+        with self.lock:
+            self.files[(coll, path)]["lost"] = True
+
+
+def lost_hash(f):
+    """The hash a version made on f names as replaced_lost: f's, when its content is lost."""
+    return f["hash"] if f and f.get("lost") and not f["deleted"] else None
+
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -61,6 +72,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(status, b"", {"Hub-Version": "0"})
         if f["deleted"]:
             return self.send(status, b"", {"Hub-Version": str(f["version"]), "Hub-Deleted": "1"})
+        if f.get("lost"):
+            return self.send(status, b"", {"Hub-Version": str(f["version"]), "Hub-Hash": f["hash"],
+                                           "Hub-Damaged": "1"})
         self.send(status, f["body"], {"Hub-Version": str(f["version"]), "Hub-Hash": f["hash"]})
 
     def do_GET(self):
@@ -95,15 +109,25 @@ class Handler(BaseHTTPRequestHandler):
                     self.mem.lock.wait(left)
                 page = rows[:self.mem.page]
                 cursor = page[-1][1]["version"] if page else since
-                return self.send(200, {"changes": [{"path": p, "version": f["version"], "hash": f["hash"],
-                                                    "size": len(f["body"]), "deleted": f["deleted"]} for p, f in page],
-                                       "cursor": cursor, "more": len(rows) > len(page)})
+                return self.send(200, {"changes": [dict({"path": p, "version": f["version"], "hash": f["hash"],
+                                                         "size": len(f["body"]), "deleted": f["deleted"]},
+                                                        **({"replaced_lost": f["replaced_lost"]}
+                                                           if f.get("replaced_lost") else {}))
+                                                   for p, f in page],
+                                       "cursor": cursor, "more": len(rows) > len(page),
+                                       "damaged": [{"path": k[1], "version": f["version"], "hash": f["hash"],
+                                                    "size": len(f["body"])}
+                                                   for k, f in sorted(self.mem.files.items(),
+                                                                      key=lambda kv: kv[1]["version"])
+                                                   if k[0] == coll and f.get("lost") and not f["deleted"]]})
             path = unquote(rest[len("files/"):])
             f = self.mem.files.get((coll, path))
             if f is None:
                 return self.send(404, {"error": "not_found", "message": "No such file"})
             if f["deleted"]:
                 return self.state(410, f)
+            if f.get("lost"):
+                return self.send(500, {"error": "damaged", "message": "This file's content is lost on the Hub"})
             rng = self.headers.get("Range") if self.mem.chunk else None     # a Hub from before reads whole
             start = int(rng[len("bytes="):].rstrip("-")) if rng else 0
             self.mem.reads.append((path, start))
@@ -146,12 +170,13 @@ class Handler(BaseHTTPRequestHandler):
                 if f["deleted"]:
                     return self.send(200, {"version": f["version"], "changed": False})
             elif f and not f["deleted"] and f["hash"] == h:
+                f.pop("lost", None)     # sent again: the Hub has it back
                 return self.send(200, {"version": f["version"], "hash": h, "size": len(body), "changed": False})
             if (f["version"] if f else 0) != base:
                 return self.state(409, f)
             self.mem.version += 1
             self.mem.files[key] = {"version": self.mem.version, "hash": None if delete else h, "body": body,
-                                   "deleted": delete}
+                                   "deleted": delete, "replaced_lost": lost_hash(f)}
             self.mem.lock.notify_all()
             if delete:
                 return self.send(200, {"version": self.mem.version, "changed": True})
@@ -221,6 +246,7 @@ class Handler(BaseHTTPRequestHandler):
             key = (x["coll"], x["path"])
             f = self.mem.files.get(key)
             if f and not f["deleted"] and f["hash"] == x["hash"]:
+                f.pop("lost", None)
                 del self.mem.uploads[up]
                 return self.send(200, {"version": f["version"], "hash": f["hash"], "size": len(body),
                                        "changed": False})
@@ -230,10 +256,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(409, b"", {"Hub-Version": "0"})
                 if f["deleted"]:
                     return self.send(409, b"", {"Hub-Version": str(f["version"]), "Hub-Deleted": "1"})
-                return self.send(409, b"", {"Hub-Version": str(f["version"]), "Hub-Hash": f["hash"]})
+                return self.send(409, b"", dict({"Hub-Version": str(f["version"]), "Hub-Hash": f["hash"]},
+                                                **({"Hub-Damaged": "1"} if f.get("lost") else {})))
             del self.mem.uploads[up]
             self.mem.version += 1
-            self.mem.files[key] = {"version": self.mem.version, "hash": x["hash"], "body": body, "deleted": False}
+            self.mem.files[key] = {"version": self.mem.version, "hash": x["hash"], "body": body, "deleted": False,
+                                   "replaced_lost": lost_hash(f)}
             self.mem.lock.notify_all()
             self.send(200, {"version": self.mem.version, "hash": x["hash"], "size": len(body), "changed": True})
 

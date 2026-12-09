@@ -27,6 +27,8 @@ last agreed on, manifest.py). The rules, in short:
 - Many files gone here at once (emptied by mistake) aren't sent as deletions unless asked: `--allow-deletes`. A folder
   gone altogether, or with none of its files left (a disk not mounted, its mount point empty), stops the collection's
   sync until it is back; another folder (Recorder's changed in its settings) is a fresh start (root_check.py, #4674).
+- A file whose content the Hub lost is sent again by a computer that has it, and an edit or deletion here goes over
+  it: there is nothing to merge with (sync_damaged.py, #4916).
 - A file that can't be read, written or merged is skipped with its reason (trouble.py), and the rest goes on. One that
   can't be read is never taken for deleted; a change from the Hub that couldn't be taken in is tried again each time.
 
@@ -45,6 +47,7 @@ import nfc
 import root_check
 import settings
 import sync_big
+import sync_damaged
 import trouble
 
 # Deletions made here past this many, and past half the files, are held back (a guard, not a rule for daily use)
@@ -60,6 +63,7 @@ class Report:
         self.kept_both = []         # paths whose two sides were both kept
         self.merged = []            # paths whose two sides were merged into one
         self.revived = []           # paths deleted elsewhere but edited here: brought back
+        self.mended = []            # paths whose content the Hub had lost, sent again from here (sync_damaged.py)
         self.adjusted = []          # paths the app's rule changed after the fetch (after_pull): sent with the rest
         self.renamed = []           # [old, new]: renamed on one side, the old name's edit or deletion followed it
         self.respelled = {}         # old: new path of files whose names weren't NFC (nfc.py)
@@ -80,7 +84,7 @@ class Report:
     def as_json(self):
         return {"collection": self.collection, "fetched": self.fetched, "sent": self.sent,
                 "deleted_here": self.deleted_here, "deleted_there": self.deleted_there,
-                "kept_both": self.kept_both, "merged": self.merged, "revived": self.revived, "adjusted": self.adjusted, "renamed": self.renamed,
+                "kept_both": self.kept_both, "merged": self.merged, "revived": self.revived, "mended": self.mended, "adjusted": self.adjusted, "renamed": self.renamed,
                 "respelled": self.respelled, "skipped": self.skipped,
                 "held_deletes": self.held_deletes, "fresh": self.fresh, "missing": self.missing,
                 "emptied": self.emptied, "moved": self.moved,
@@ -90,7 +94,7 @@ class Report:
         return self.fetched + self.deleted_here + len(self.kept_both)
 
 
-class Sync(sync_big.BigFiles):
+class Sync(sync_big.BigFiles, sync_damaged.Damaged):
     def __init__(self, hub, rule, allow_deletes=False):
         self.hub, self.rule, self.allow_deletes = hub, rule, allow_deletes
         self.name = rule.name
@@ -101,6 +105,7 @@ class Sync(sync_big.BigFiles):
         self.made_there = []        # of those, the ones new to this computer: where a rename on the Hub may have gone
         self._made_here = None      # paths new here since the last sync (made_here)
         self.kept = {}              # path: hash of this side as last put aside (keep_both)
+        self.damaged = {}           # path: the Hub's live version whose content it lost (sync_damaged.py)
         rule.ours = self.ours       # the rule asks which files here aren't agreed yet (sync_big.py)
 
     # Files here
@@ -178,7 +183,7 @@ class Sync(sync_big.BigFiles):
 
     def pull(self):
         tried = set()
-        for changes, cursor in self.hub.changes(self.name, self.man.cursor):
+        for changes, cursor in self.hub.changes(self.name, self.man.cursor, self.damaged):
             for c in changes:
                 self.take(c)
                 tried.add(c["path"])
@@ -188,6 +193,7 @@ class Sync(sync_big.BigFiles):
         for c in sorted(self.man.held.values(), key=lambda c: c["version"]):
             if c["path"] not in tried:
                 self.take(c)
+        self.mend_damaged()
 
     def take(self, c):
         """pull_one, the change held for the next sync when the file here won't have it."""
@@ -217,6 +223,8 @@ class Sync(sync_big.BigFiles):
         m = self.man.get(path)
         if m and m["v"] >= c["version"]:
             return      # this computer's own write coming back: nothing new from elsewhere
+        if c.get("replaced_lost") and m and m["h"] == c["replaced_lost"] == self.local_hash(path):
+            return self.over_lost(c, path, m["h"], m)     # made on a version lost on the Hub but here (#4916)
         if c["deleted"]:
             with self.rule.locked():
                 return self.pull_deletion(path, c["version"], m)
@@ -237,6 +245,8 @@ class Sync(sync_big.BigFiles):
             # here): never fetched; agreed at the Hub's version, so the push deletes it there too
             self.man.set(path, c["version"], c["hash"])
             return
+        if (self.damaged.get(path) or {}).get("version") == c["version"]:
+            return self.lost_there(path, here, m)      # nothing to fetch (sync_damaged.py)
         if (c.get("size") or 0) > sync_big.transfer.BIG:
             return self.pull_big(c, here, m, way)      # read as it comes, never merged (sync_big.py)
         st = self.hub.get(self.name, path)
@@ -365,6 +375,10 @@ class Sync(sync_big.BigFiles):
                         self.report.revived.append(path)
                     base = st.version
                     continue
+                if st.damaged:
+                    # The Hub lost its version's content: nothing to merge with, this side's goes over it (#4916)
+                    base = st.version
+                    continue
                 merged, new = self.settle(path, data, st.body)
                 self.write(path, merged, h)
                 self.agreed(path, st.version, st.hash, st.body)
@@ -400,6 +414,10 @@ class Sync(sync_big.BigFiles):
             elif st.version == 0:
                 self.man.drop(path)
                 self.bases.drop(path)
+            elif st.damaged:
+                # Its newest version's content is lost on the Hub: no edit to bring back, so the deletion goes on it
+                self.agreed(path, st.version, st.hash)
+                self.delete_one(path)
             elif self.rule.deletion_wins(path):
                 # Edited on another device since the pull, and this deletion wins: made again on the edit's version
                 self.agreed(path, st.version, st.hash, st.body)
