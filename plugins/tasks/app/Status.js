@@ -336,6 +336,20 @@ function openInside(task, tasks) {
     return out.sort((a, b) => cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
 }
 
+// Ctrl+D on the marked tasks (#4084, TaskEdits.toggleDoneAll): the open ones not inside another marked one (tops) are
+// done, each with its open tasks inside; extra are those inside not marked themselves, which the user is asked about.
+// withInner whenever any are inside, marked or not (#4767): cli.py refuses a done with open tasks inside without it
+function doneMarked(open, tasks) {
+    const marked = {}, covered = {}, extra = []
+    for (const t of open) marked[t.id] = true
+    for (const t of open) for (const i of openInside(t, tasks)) {
+        if (covered[i.id]) continue
+        covered[i.id] = true
+        if (!marked[i.id]) extra.push(i)
+    }
+    return { tops: open.filter(t => !covered[t.id]), extra: extra, withInner: Object.keys(covered).length > 0 }
+}
+
 // The sidebar: Needs you, Running, Today, Upcoming, the projects (lists), Done
 // With more projects than this and one pinned at least, those not pinned fold under More (#3908)
 const FOLD_OVER = 5
@@ -427,8 +441,9 @@ function shown(view, tasks, states, today, dayLabel, now, lists) {
     if (view.kind === "today") return current(tasks, lists).filter(t => t.due && t.due.slice(0, 10) <= today).sort(byDue)
     if (view.kind === "upcoming") return byDay(current(tasks, lists).filter(t => t.due), today, dayLabel)
     if (view.kind === "search") return found(tasks, view.query)
+    // Only an open parent takes a task into its page: one inside a done task is a row of the project's own (#4767)
     const ids = {}
-    for (const t of tasks) ids[t.id] = true
+    for (const t of open) ids[t.id] = true
     // A project under the same headings as Upcoming (Jari, #3881), and those without a due last, in the user's order
     const mine = open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent]))
     return byDay(mine.filter(t => t.due), today, dayLabel)

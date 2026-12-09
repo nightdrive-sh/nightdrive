@@ -60,7 +60,7 @@ Item {
                            { danger: !asked })
             if (asked) app.started()
             if (again.length) app.askFolder(first.list_id, first.list, () => ask(again, key, title))
-            else app.marks.clear()
+            else app.marks.drop(ts)     // those marked while it asked stay (#4767)
         })
     }
     function askOne(t, key, title) {

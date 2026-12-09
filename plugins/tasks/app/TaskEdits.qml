@@ -112,19 +112,12 @@ QtObject {
     function toggleDoneAll(ts) {
         const open = ts.filter(t => !t.done)
         if (!open.length) { each(ts, "undone", n => "Opened " + n); return }
-        const marked = {}, covered = {}, extra = []
-        for (const t of open) marked[t.id] = true
-        for (const t of open) for (const i of Status.openInside(t, app.tasks)) {
-            if (covered[i.id]) continue
-            covered[i.id] = true
-            if (!marked[i.id]) extra.push(i)
-        }
-        const tops = open.filter(t => !covered[t.id])
+        const plan = Status.doneMarked(open, app.tasks), tops = plan.tops, extra = plan.extra
         // Their steps of yours not ticked (#4205): one question for them all, before the one about tasks inside
         const todo = [].concat.apply([], open.map(t => Status.openSteps(t).map(s => ({ text: num(t) + " " + s.text }))))
         // What still waits on them (#4303): one question for them all, first
         const held = [].concat.apply([], open.map(t => Status.waitsStill(t).map(w => num(t) + ": " + w)))
-        const go = () => each(tops, ["done"].concat(extra.length ? ["--with-inner"] : [], todo.length ? ["--steps-done"] : [],
+        const go = () => each(tops, ["done"].concat(plan.withInner ? ["--with-inner"] : [], todo.length ? ["--steps-done"] : [],
                                                     held.length ? ["--anyway"] : []),
                               n => "Done: " + n)
         const then = () => extra.length ? askInside((extra.length === 1 ? "1 task" : extra.length + " tasks") + " inside these are still open", extra, go)

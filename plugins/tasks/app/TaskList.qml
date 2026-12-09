@@ -207,7 +207,7 @@ Item {
         width: Math.min(720, parent.width - page.pmReserve - 2 * page.c.pad - 8)
         y: header.y + header.nameItem.y + (header.nameItem.height - height) / 2 + 8   // level with the name it stands for
         query: page.query
-        count: page.tasks.length
+        count: page.tasks.filter(t => !t.depth).length     // its own rows, not inner ones opened under them (#4767)
         onEdited: text => page.searchEdited(text)
         onToList: page.searchToList()
         onClosed: page.searchClosed()

@@ -34,14 +34,21 @@ QtObject {
     // ⇧-click: the rows from the anchor (the row picked last by a click or the keys) to row i, in place of the marks
     // before, or beside them (add: ⌘⇧-click), as Files and Finder do
     function markTo(i, add) {
-        // With none picked yet (a view just shown, #4156) the clicked row alone
-        const a = app.current < 0 ? i : Math.min(app.current, app.shown.length - 1)
+        // With none picked yet (a view just shown, #4156) the clicked row alone; so too while searching, which picks
+        // row 0 without the keys (#4767)
+        const a = !app.keys || app.current < 0 ? i : Math.min(app.current, app.shown.length - 1)
         const m = add ? Object.assign({}, ids) : {}
         for (let j = Math.min(a, i); j <= Math.max(a, i); j++) if (app.shown[j]) m[app.shown[j].id] = true
         ids = m
     }
     function all() { const m = {}; for (const t of app.shown) m[t.id] = true; ids = m }
     function clear() { if (Object.keys(ids).length) ids = ({}) }
+    // Only these let go (ts: tasks), the marks made meanwhile stay (an ask's answer, #4767)
+    function drop(ts) {
+        const m = Object.assign({}, ids)
+        for (const t of ts) delete m[t.id]
+        ids = m
+    }
     // After a read: a mark on a task no longer in the view goes (done in Today, trashed, moved away)
     function prune() {
         const m = {}
