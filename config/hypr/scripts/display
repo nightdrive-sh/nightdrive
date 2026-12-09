@@ -52,10 +52,15 @@ keep() {
 
 # Hyprland again with the saved values, then the arrangement fitted to the new sizes (a scale or resolution makes a
 # screen larger or smaller, which would leave it over its neighbour or apart from it): arrange fit, once the Displays
-# window has arranged them
+# window has arranged them. reload <out>: that screen's size before (in layout pixels, as arrange counts them) goes with
+# it, so the saved places of displays not here now make room for its new size too (#4893)
 reload() {
+  local was=""
+  [[ -n ${1:-} ]] && was=$(hyprctl -j monitors | jq -r --arg o "$1" '.[] | select(.name == $o) | . as $m |
+    [(.width / .scale | round), (.height / .scale | round)] | if $m.transform % 2 == 1 then reverse else . end |
+    "\(.[0])x\(.[1])"' 2>/dev/null || true)
   hyprctl reload >/dev/null
-  [[ -f $HOME/.local/state/nightdrive/arrangement ]] && "$here/arrange" fit >/dev/null 2>&1
+  [[ -f $HOME/.local/state/nightdrive/arrangement ]] && "$here/arrange" fit ${was:+"$1" "$was"} >/dev/null 2>&1
   return 0
 }
 
@@ -91,12 +96,12 @@ case ${1:-} in
     if [[ ${4:-} == --keep && $old != "$s" ]]; then
       if (( trying )); then put "$trial" "$out " "$out $s"   # auto as it is: on trial it stands for the saved value too
       else put "$state" "$out " "$([[ $s == auto ]] || echo "$out $s")"; fi
-      reload
+      reload "$out"
       keep scale "$out" "$s" "$old"
     fi
     put "$state" "$out " "$([[ $s == auto ]] || echo "$out $s")"
     put "$trial" "$out "
-    reload ;;
+    reload "$out" ;;
   mode)
     out=${2:?output}; m=${3:?resolution}
     hyprctl -j monitors | jq -e --arg o "$out" 'any(.name == $o)' >/dev/null || { echo "no output: $out" >&2; exit 1; }
@@ -112,12 +117,12 @@ case ${1:-} in
     if [[ ${4:-} == --keep && $old != "$m" ]]; then
       if (( trying )); then put "$trial" "mode $out " "mode $out $m"
       else put "$state" "mode $out " "$([[ $m == auto ]] || echo "mode $out $m")"; fi
-      reload
+      reload "$out"
       keep mode "$out" "$m" "$old"
     fi
     put "$state" "mode $out " "$([[ $m == auto ]] || echo "mode $out $m")"
     put "$trial" "mode $out "
-    reload ;;
+    reload "$out" ;;
   json)
     "$0" list | while IFS=$'\t' read -r name _ _ opts; do
       printf '%s\t%s\t%s\t%s\n' "$name" "$(saved scale "$name")" "$(saved mode "$name")" "$opts"

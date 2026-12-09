@@ -127,6 +127,26 @@ class Sets(unittest.TestCase):
         whole = text.split("\nset ")[0]
         self.assertIn(f"desc:{LG_DP}", whole)
 
+    def test_scale_changed_while_one_missing_refits_the_whole(self):
+        # #4893: eDP at 0,0 (1512 wide) and HDMI right of it; HDMI unplugged, eDP's scale makes it 1890 wide. Back,
+        # HDMI is right of the wider panel, not over it
+        self.state.write_text(f"0 0 eDP-1\n1512 0 desc:{LG_HDMI}\nset desc:{LG_HDMI}|eDP-1|x\n1512 0 desc:{LG_HDMI}\n"
+                              "0 0 eDP-1\n")
+        edp = mon("eDP-1", "Apple Computer Inc", 0, 0, 3024, 1964, 2)       # 1512 wide
+        wider = dict(edp, scale=1.6)                                       # 1890 wide
+        self.arrange("fit", "eDP-1", "1512x982", screens=[wider])
+        text = self.state.read_text()
+        self.assertIn(f"1890 0 desc:{LG_HDMI}", text.split("\nset ")[0])
+        self.assertIn(f"1890 0 desc:{LG_HDMI}", text.split("\nset ")[1])     # another set's place too
+        self.assertNotIn("set eDP-1", text)                                 # nothing here moved: no set frozen
+        back = self.arrange(screens=[wider, mon("HDMI-A-1", LG_HDMI, 1890, 0)])
+        self.assertTrue(self.touch(back["eDP-1"], back["HDMI-A-1"]), back)
+
+    def test_fit_with_the_same_size_changes_nothing(self):
+        self.arrange("fit", "eDP-1", "2016x1309", screens=[EDP, HDMI])
+        whole = self.state.read_text().split("\nset ")[0]
+        self.assertEqual(whole.splitlines()[1:], WHOLE.splitlines()[1:])
+
 
 if __name__ == "__main__":
     unittest.main()

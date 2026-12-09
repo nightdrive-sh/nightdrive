@@ -24,8 +24,10 @@ follows it to another port, else its output (eDP-1, HEADLESS-IPAD), as is each o
   arrange side ID SIDE [OF]  on that side of screen OF, or of the whole desk
   arrange away ID         a virtual screen out of reach; move or side brings it back
   arrange main ID         the main display (not a virtual screen)
-  arrange fit             after a new scale or resolution (display runs it): each screen back beside the others on
-                          its side, none over another; saved and reloaded only if something moved
+  arrange fit [ID WxH]    after a new scale or resolution (display runs it): each screen back beside the others on
+                          its side, none over another; saved and reloaded only if something moved. With the screen
+                          that changed and its size before, the saved places of displays not here now (the whole
+                          arrangement, the other sets) make room for its new size too (#4893)
   arrange reset           the file away: Hyprland's own places again
   arrange --state         the file as it is, as JSON ({ "state": "…" }, "" without one); restore STATE puts it back
                           (Claude's tool undoes a change with them)
@@ -253,6 +255,47 @@ def save(all_screens, reload=True, new_main=False, target=None):
         subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=10)
 
 
+def refit_saved(key, was, now):
+    """A screen's size changed while some displays of the saved arrangements are missing: fit settles only those here,
+    so in the whole arrangement and every other set the displays right of it (or below) move by as much as it grew or
+    shrank, still touching it rather than under it once they are back (#4893). The set of the displays here is fit's own.
+    True when the file changed."""
+    # A pixel's difference is rounding (jq's and Python's round halves apart), not a change
+    dw, dh = [n - w if abs(n - w) > 1 else 0 for n, w in zip(now, was)]
+    if not dw and not dh:
+        return False
+    try:
+        with open(STATE) as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return False
+    # Each block of lines (the whole one, then each set) has places of its own
+    blocks = [[]]
+    for i, line in enumerate(lines):
+        if line.startswith("set "):
+            blocks.append([])
+        blocks[-1].append(i)
+    out, changed = list(lines), False
+    for block in blocks:
+        places = {m[3]: (int(m[1]), int(m[2]), i) for i in block if (m := re.match(r"^(-?\d+) (-?\d+) (.+)$", lines[i]))}
+        if key not in places:
+            continue
+        sx, sy, _ = places[key]
+        for k, (x, y, i) in places.items():
+            if k == key:
+                continue
+            nx = x + dw if x >= sx + was[0] else x
+            ny = y + dh if y >= sy + was[1] else y
+            if (nx, ny) != (x, y):
+                out[i] = f"{nx} {ny} {k}"
+                changed = True
+    if changed:
+        with open(STATE + ".tmp", "w") as f:
+            f.write("\n".join(out) + "\n")
+        os.replace(STATE + ".tmp", STATE)
+    return changed
+
+
 def hypr_json(*what):
     try:
         return json.loads(subprocess.run(["hyprctl", "-j", *what], capture_output=True, text=True, timeout=5).stdout or "[]")
@@ -335,7 +378,7 @@ def change(args, all_screens):
         s["away"] = True
         rest = [t for t in all_screens if not t["away"]]
         return relaid(all_screens, layout.normalize(rest))
-    if cmd == "fit" and len(args) == 1:
+    if cmd == "fit" and len(args) in (1, 3):
         main = next((t["id"] for t in all_screens if t["main"]), None)
         return relaid(all_screens, layout.settle([t for t in all_screens if not t["away"]], main))
     if cmd == "main" and s:
@@ -398,11 +441,22 @@ def main(argv):
     all_screens = screens()
     if not all_screens:
         die("no screens: is Hyprland running?")
+    refitted = False
+    if args[:1] == ["fit"] and len(args) == 3:
+        m = re.match(r"^(\d+)x(\d+)$", args[2])
+        s = find(all_screens, args[1])
+        if m and s["kind"] != "virtual":
+            refitted = refit_saved(s["key"], (int(m[1]), int(m[2])), (s["w"], s["h"]))
+            all_screens = screens() if refitted else all_screens
     if args:
         before = [(t["x"], t["y"]) for t in all_screens]
         all_screens = change(args, all_screens)
-        if args == ["fit"] and [(t["x"], t["y"]) for t in all_screens] == before:
-            show(all_screens, as_json)       # nothing moved: no reload, so display's own reload is the last
+        if args[0] == "fit" and [(t["x"], t["y"]) for t in all_screens] == before:
+            # Nothing here moved: no save (which would freeze a set of these displays), and no reload unless the saved
+            # places did, so display's own reload is the last
+            if refitted and reload:
+                subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=10)
+            show(all_screens, as_json)
             return
         target = find(all_screens, args[1])["key"] if len(args) > 1 and args[0] in ("move", "step", "side") else None
         save(all_screens, reload, new_main=args[0] == "main",
