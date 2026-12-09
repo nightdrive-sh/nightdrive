@@ -14,6 +14,7 @@ QtObject {
     // until the thread read back has the queue without old ("" for text: taken away)
     property var edited: ({})
     property int serial: 0
+    readonly property int hiddenMax: 50
     readonly property int keepMs: 10 * 60 * 1000   // a message typed into a terminal that never shows: not for ever
 
     // How many of your lines in the thread have every one of matches in them: the session's line for a message is
@@ -157,6 +158,7 @@ QtObject {
     }
     function discard(key, line) {
         if (line.local) { drop(key, line.local); return }
-        const o = Object.assign({}, hidden); o[key] = (o[key] || []).concat([line.at]); hidden = o
+        // the newest hiddenMax a thread's: an old failed line has left the session's lines long before (#4775)
+        const o = Object.assign({}, hidden); o[key] = (o[key] || []).concat([line.at]).slice(-hiddenMax); hidden = o
     }
 }

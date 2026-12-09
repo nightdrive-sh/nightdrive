@@ -238,7 +238,8 @@ Item {
                             height: noted ? root.rowHeight + 16 : root.rowHeight
                             radius: root.rowRadius
                             selected: entry.index === root.current
-                            TapHandler { onTapped: (pt, button) => root.pick(entry.index, pt.modifiers) }
+                            // the handler's point has the keys held; the tapped event point passed in has none (#4775: ⌘-click lost its ⌘)
+                            TapHandler { id: tap; onTapped: root.pick(entry.index, tap.point.modifiers) }
                             Image {
                                 id: icon
                                 x: 8; anchors.verticalCenter: parent.verticalCenter

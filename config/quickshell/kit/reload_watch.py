@@ -142,6 +142,15 @@ class Watcher:
         return hit
 
 
+def newer(path, since):
+    """Changed after since; a file a checkout unlinks meanwhile is not: exists() then getmtime() raced it, and the
+    FileNotFoundError ended the watcher at start (#4775)."""
+    try:
+        return os.path.getmtime(path) > since
+    except OSError:
+        return False
+
+
 def main():
     shell_dir = sys.argv[1]
     since = float(sys.argv[2]) if len(sys.argv) > 2 else 0
@@ -149,7 +158,7 @@ def main():
     w.libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
     lock = git_lock(os.path.realpath(shell_dir))
     # Written while the window was reloading, before this watcher was there: as if seen now
-    pending = since > 0 and any(os.path.getmtime(f) > since for f in w.rescan() if os.path.exists(f))
+    pending = since > 0 and any(newer(f, since) for f in w.rescan())
     last = time.monotonic()
     while True:
         wait = max(0.0, last + QUIET - time.monotonic()) if pending else None

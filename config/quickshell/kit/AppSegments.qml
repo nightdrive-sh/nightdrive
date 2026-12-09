@@ -52,6 +52,8 @@ Rectangle {
                 width: row.implicitWidth + (root.large ? 30 : 24); height: parts.height
                 z: hover.hovered ? 1 : 0
                 onZChanged: root.hoveredParts += hover.hovered ? 1 : -1
+                // a part taken away while hovered (the model changed) counts down too, or the row stayed raised (#4775)
+                Component.onDestruction: if (z > 0) root.hoveredParts = Math.max(0, root.hoveredParts - 1)
                 // Under the pointer, the part not picked lights as a button does; the picked one has its fill
                 Rectangle {
                     anchors.fill: parent; anchors.margins: 1

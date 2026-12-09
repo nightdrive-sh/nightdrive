@@ -12,7 +12,7 @@ Rectangle {
     required property QtObject c
     property string cursor: ""          // the day the keys are on, "YYYY-MM-DD": its month is the one shown
     property string picked: ""          // the field's day, filled
-    property string today: Regional.iso(new Date())
+    property string today: Regional.iso(Regional.now)     // Regional.now: the day changes at midnight (#4775)
     signal clicked(string day)
     signal monthMoved(int n)            // the arrows: a month back (-1) or on (+1)
 

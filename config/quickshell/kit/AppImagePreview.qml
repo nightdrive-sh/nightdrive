@@ -40,7 +40,8 @@ PanelWindow {
         autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
         anchors.centerIn: parent
         width: Math.min(parent.width * 0.92, implicitWidth); height: Math.min(parent.height * 0.88, implicitHeight)
-        source: root.files.length ? "file://" + root.files[root.index].path : ""
+        // each part encoded: a # or ? in a name cut the address, a %41 in it read as A (#4775)
+        source: root.files.length ? "file://" + root.files[root.index].path.split("/").map(encodeURIComponent).join("/") : ""
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         MouseArea { anchors.centerIn: parent; width: pic.paintedWidth; height: pic.paintedHeight }

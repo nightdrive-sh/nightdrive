@@ -74,7 +74,8 @@ Flow {
                     autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                     x: 4; y: 4
                     width: 200; height: 120
-                    source: ref.file ? "" : "file://" + ref.modelData.path
+                    // each part encoded: a # or ? in a name cut the address, a %41 in it read as A (#4775)
+                    source: ref.file ? "" : "file://" + ref.modelData.path.split("/").map(encodeURIComponent).join("/")
                     sourceSize.width: 400
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true

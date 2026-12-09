@@ -17,7 +17,7 @@ Item {
     function toggle() { on = !on; toggled() }
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Space) toggle()
-        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) accepted()
+        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) accepted() }   // a held ⏎ once (#4775)
         else return
         e.accepted = true
     }

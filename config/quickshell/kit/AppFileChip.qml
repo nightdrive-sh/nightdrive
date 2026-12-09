@@ -40,5 +40,6 @@ Rectangle {
         }
     }
     HoverHandler { id: hover; cursorShape: chip.opens ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    TapHandler { enabled: chip.opens; onTapped: Qt.openUrlExternally("file://" + chip.path) }
+    // each part encoded: a # or ? in a name cut the address, a %41 in it read as A (#4775)
+    TapHandler { enabled: chip.opens; onTapped: Qt.openUrlExternally("file://" + chip.path.split("/").map(encodeURIComponent).join("/")) }
 }

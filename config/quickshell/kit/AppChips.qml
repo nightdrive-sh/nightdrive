@@ -32,10 +32,12 @@ FocusScope {
             scroller.contentY = chip.y + chip.height - scroller.height
     }
     onPickedChanged: Qt.callLater(reveal)
+    // h and l alone: with Ctrl or ⌘ they are the app's keys; a held ⏎ accepts once, as AppMenu's (#4775)
     Keys.onPressed: e => {
-        if (e.key === Qt.Key_Left || e.key === Qt.Key_H) step(-1)
-        else if (e.key === Qt.Key_Right || e.key === Qt.Key_L) step(1)
-        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) accepted()
+        const letter = !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
+        if (e.key === Qt.Key_Left || (letter && e.key === Qt.Key_H)) step(-1)
+        else if (e.key === Qt.Key_Right || (letter && e.key === Qt.Key_L)) step(1)
+        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) accepted() }
         else if (e.key === Qt.Key_Escape) escaped()
         else return
         e.accepted = true

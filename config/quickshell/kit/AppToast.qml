@@ -27,6 +27,8 @@ Rectangle {
         danger = !!o.danger
         actions = o.actions ? o.actions.filter(a => a.label && a.run) : o.action && o.run ? [{ label: o.action, run: o.run }] : []
         text = t || ""
+        // the same text again with other buttons: onTextChanged doesn't run, and the old Undo stayed (#4775)
+        if (text !== "") heldActions = actions
         if (text === "" || o.sticky) timer.stop()
         else { timer.interval = o.duration || (danger ? dangerDuration : action ? actionDuration : duration); timer.restart() }
     }

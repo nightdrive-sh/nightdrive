@@ -108,7 +108,8 @@ Rectangle {
     property string where: ""          // whose thread (a task's id, a project's): another's ends the change
     // What is written stays with its thread (#4764, ClaudeDrafts): a queued line being changed isn't a draft, it is in
     // the queue still. allDrafts and keepDrafts: every thread's, kept over a reload (Tasks' ViewKeep)
-    onWhereChanged: { if (editing) { stopEditing(); field.text = "" } keeper.moveTo(where) }
+    // a step group opened is another thread's line index there: not open in this one (#4775)
+    onWhereChanged: { if (editing) { stopEditing(); field.text = "" } opened = ({}); keeper.moveTo(where) }
     readonly property var allDrafts: keeper.all
     function keepDrafts(all) { keeper.keep(all, where) }
     ClaudeDrafts { id: keeper; field: field; pastes: pastes }

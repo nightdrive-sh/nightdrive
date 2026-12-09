@@ -48,13 +48,16 @@ FocusScope {
                 text: root.placeholder; color: root.c.faint; font: input.font
             }
             onTextEdited: root.edited()
+            // Return, ↓ and Esc here too, after keyFilter: Keys' own onReturnPressed and the like run before
+            // onPressed and took them, so keyFilter never saw them (#4775). The keypad's Enter is Return.
             Keys.onPressed: e => {
                 if (root.keyFilter) { e.accepted = false; root.keyFilter(e); if (e.accepted) return }
-                TextKeys.key(e, input)
+                e.accepted = true
+                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.returnPressed()
+                else if (e.key === Qt.Key_Down) root.downPressed()
+                else if (e.key === Qt.Key_Escape) root.escapePressed()
+                else { e.accepted = false; TextKeys.key(e, input) }
             }
-            Keys.onReturnPressed: root.returnPressed()
-            Keys.onDownPressed: root.downPressed()
-            Keys.onEscapePressed: root.escapePressed()
         }
     }
 }
