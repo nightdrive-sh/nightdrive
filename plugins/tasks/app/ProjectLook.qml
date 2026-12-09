@@ -2,10 +2,11 @@ import QtQuick
 import qs
 import qs.kit
 
-// A project's icon and colour (#3882), from its menu: the theme's colours as swatches, then icons in a grid, and how
-// the project will look over them. A click picks, Save keeps both by `tasks list-look` (lib/look.py: files in the
-// list's folder, so the Hub syncs them), with its Undo in the toast and ⌘Z. Keys: Tab between the colours and the
-// icons, the arrows (h j k l) in them, ⏎ saves, Esc leaves it as it was.
+// A project's icon and colour (#3882), from its menu: the theme's colours as swatches, then any Lucide icon, searched
+// (IconPicker, #4814), and how the project will look over them. A click picks, Save keeps both by `tasks list-look`
+// (lib/look.py: files in the list's folder, so the Hub syncs them), with its Undo in the toast and ⌘Z. Keys: typing
+// searches the icons, Tab goes round the colours, the search and the icons, ↑ ↓ between them, the arrows (h j k l) in
+// the colours and the icons; ⏎ saves, Esc leaves it as it was.
 AppPanel {
     id: root
     required property var app           // the window: load(), keepList(), keysBack()
@@ -14,12 +15,11 @@ AppPanel {
     required property var undos
     property var list: null             // the sidebar's source: { id, name, glyph, tint }
     property var colors: []             // [{ name, color }], `tasks list-look --palette`
-    property var icons: []
+    property var icons: []              // the icons offered first, `tasks list-look --palette`
     property string icon: ""
     property string color: ""
-    property bool inIcons: false        // where the keys are: the colours' row or the icons' grid
     property int colorAt: 0
-    property int iconAt: 0
+    readonly property bool inColors: activeFocus    // the panel itself has the keys: the colours' row
     property bool busy: false
     visible: false
     cardWidth: Math.min(560, width - 24)
@@ -34,10 +34,9 @@ AppPanel {
         icon = l.glyph === "folder" ? "" : l.glyph
         color = l.tint || ""
         colorAt = Math.max(0, swatches.findIndex(s => s.color === color))
-        iconAt = Math.max(0, icons.indexOf(icon || "folder"))
-        inIcons = false
         visible = true
-        forceActiveFocus()
+        picker.reset()
+        picker.focusField()
     }
     function close() { if (!busy) { visible = false; app.keysBack() } }
     function save() {
@@ -56,23 +55,24 @@ AppPanel {
     Component.onCompleted: cli.run(["list-look", "--palette", "--json"], d => { if (d) { colors = d.colors; icons = d.icons } })
 
     onOutsideTapped: close()
+    // The colours' keys (the panel has the focus there), and Tab from the picker's field and grid. A key that moves
+    // nothing changes nothing: a colour from outside the palette (#RRGGBB, a CalDAV one) stays through ⇧, Space or ↑
     Keys.onPressed: e => {
         const k = e.key
         if (k === Qt.Key_Escape) close()
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!e.isAutoRepeat) save() }     // not the ⏎ still held from the menu (#4599)
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) inIcons = !inIcons
-        else if (!inIcons) {
-            if (k === Qt.Key_Left || k === Qt.Key_H) colorAt = Math.max(0, colorAt - 1)
-            else if (k === Qt.Key_Right || k === Qt.Key_L) colorAt = Math.min(swatches.length - 1, colorAt + 1)
-            else if (k === Qt.Key_Down || k === Qt.Key_J) { inIcons = true; e.accepted = true; return }
-            color = swatches[colorAt].color
-        } else {
-            const n = icons.length, per = iconGrid.perRow
-            if (k === Qt.Key_Left || k === Qt.Key_H) iconAt = Math.max(0, iconAt - 1)
-            else if (k === Qt.Key_Right || k === Qt.Key_L) iconAt = Math.min(n - 1, iconAt + 1)
-            else if (k === Qt.Key_Up || k === Qt.Key_K) { if (iconAt < per) inIcons = false; else iconAt -= per }
-            else if (k === Qt.Key_Down || k === Qt.Key_J) iconAt = Math.min(n - 1, iconAt + per)
-            if (inIcons) icon = icons[iconAt]
+        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) {
+            // Round the three: colours → search → icons → colours, ⇧Tab the other way
+            const zone = inColors ? 0 : picker.inGrid ? 2 : 1
+            const to = (zone + (k === Qt.Key_Tab ? 1 : 2)) % 3
+            if (to === 0) forceActiveFocus(); else if (to === 1) picker.focusField(); else picker.focusGrid()
+        } else if (inColors) {
+            let to = colorAt
+            if (k === Qt.Key_Left || k === Qt.Key_H) to = Math.max(0, colorAt - 1)
+            else if (k === Qt.Key_Right || k === Qt.Key_L) to = Math.min(swatches.length - 1, colorAt + 1)
+            else if (k === Qt.Key_Down || k === Qt.Key_J) picker.focusField()
+            else if (picker.printable(e)) picker.type(e.text)
+            if (to !== colorAt) { colorAt = to; color = swatches[to].color }
         }
         e.accepted = true
     }
@@ -111,7 +111,7 @@ AppPanel {
                 Rectangle {
                     anchors.fill: parent; radius: width / 2
                     color: "transparent"; border.width: 2
-                    border.color: !root.inIcons && sw.index === root.colorAt ? root.c.primary
+                    border.color: root.inColors && sw.index === root.colorAt ? root.c.primary
                                 : swHover.hovered ? root.c.line : "transparent"
                 }
                 Rectangle {
@@ -128,7 +128,7 @@ AppPanel {
                     color: sw.modelData.color ? root.c.solid : root.c.dim
                 }
                 HoverHandler { id: swHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { root.inIcons = false; root.colorAt = sw.index; root.color = sw.modelData.color } }
+                TapHandler { onTapped: { root.forceActiveFocus(); root.colorAt = sw.index; root.color = sw.modelData.color } }
             }
         }
     }
@@ -137,33 +137,18 @@ AppPanel {
         font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold; font.letterSpacing: 1.1
         color: root.c.faint
     }
-    Flow {
-        id: iconGrid
+    IconPicker {
+        id: picker
+        c: root.c
         width: parent.width
-        spacing: 4
-        readonly property int size: 40
-        readonly property int perRow: Math.max(1, Math.floor((width + spacing) / (size + spacing)))
-        Repeater {
-            model: root.icons
-            delegate: Rectangle {
-                id: ic
-                required property string modelData
-                required property int index
-                readonly property bool chosen: modelData === (root.icon || "folder")
-                width: iconGrid.size; height: iconGrid.size; radius: 8
-                color: ic.chosen ? root.c.sel : icHover.hovered ? root.c.hover : "transparent"
-                border.width: root.inIcons && ic.index === root.iconAt ? 2 : 0
-                border.color: root.c.primary
-                Text {
-                    anchors.centerIn: parent
-                    text: Icons.g(ic.modelData)
-                    font.family: Icons.familyLight; font.pixelSize: 20
-                    color: ic.chosen ? (root.color || root.c.accent) : root.c.text
-                }
-                HoverHandler { id: icHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { root.inIcons = true; root.iconAt = ic.index; root.icon = ic.modelData } }
-            }
-        }
+        rows: root.height < 640 ? 3 : 5     // a short window keeps Save in sight with less scrolling
+        suggested: root.icons
+        icon: root.icon
+        tint: root.color || root.c.accent
+        onPicked: name => root.icon = name
+        onAccepted: root.save()
+        onEscaped: root.close()
+        onUp: root.forceActiveFocus()
     }
     Flow {
         width: parent.width

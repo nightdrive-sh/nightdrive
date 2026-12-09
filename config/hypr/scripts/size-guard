@@ -29,7 +29,7 @@ WARN, ERROR = 600, 800
 # The one list of exceptions: generated files, data, documentation and anything that isn't code. Each pattern is
 # matched against the file's path in the repo and against its name alone. Binary files are skipped anyway.
 EXEMPT = [
-    "Icons.qml", "EmojiNames.js", "*data/emoji.tsv", "*data/software.json",   # generated maps and data
+    "Icons.qml", "icon-words.json", "EmojiNames.js", "*data/emoji.tsv", "*data/software.json",   # generated maps and data
     "*fontconfig/*",                                                          # generated font rules
     "*.md", "*.txt", "COPYING*", "LICENSE*",                                  # documentation and licences, not code
     "*.png", "*.jpg", "*.jpeg", "*.gif", "*.svg", "*.webp", "*.ico", "*.icns",

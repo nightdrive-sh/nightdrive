@@ -29,7 +29,8 @@ PALETTE = [
     ("teal", "#7ae2de"), ("blue", "#7198eb"), ("violet", "#c071eb"), ("graphite", "#aeaeae"),
 ]
 
-# The icons offered in the window's picker: things projects are about. Any other lucide name works from the command
+# The icons the window's picker offers first: things projects are about. Any other of the font's is a search away
+# there (IconPicker.qml, #4814), and any lucide name works from the command
 ICONS = [
     "folder", "moon-star", "rocket", "code", "terminal", "bot", "puzzle", "sparkles",
     "disc-3", "music", "film", "camera", "palette", "gamepad-2", "trophy", "book",
