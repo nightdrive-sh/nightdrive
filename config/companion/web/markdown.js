@@ -11,16 +11,20 @@ const NUMBERED = /^(\s*)\d+[.)]\s+(.*)$/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
-// Inline marks on one line of text. Code spans are taken out first, so nothing inside them is touched.
+// Bold and italic, on text already escaped
+const marks = s => s
+  .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+  .replace(/(^|[^\w*])\*([^*\s][^*]*)\*(?!\w)/g, "$1<i>$2</i>")
+  .replace(/(^|[^\w])_([^_\s][^_]*)_(?!\w)/g, "$1<i>$2</i>");
+
+// Inline marks on one line of text. Code spans are taken out first, so nothing inside them is touched, and links
+// next, so a _ or * in an address isn't taken for italic inside its href (#4781): only their text gets the marks.
 function inline(text) {
-  const codes = [];
+  const codes = [], links = [];
   let s = text.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
-  s = esc(s)
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-             (_, t, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${t}</a>`)
-    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-    .replace(/(^|[^\w*])\*([^*\s][^*]*)\*(?!\w)/g, "$1<i>$2</i>")
-    .replace(/(^|[^\w])_([^_\s][^_]*)_(?!\w)/g, "$1<i>$2</i>");
+  s = esc(s).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, url) =>
+    `\u0001${links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${marks(t)}</a>`) - 1}\u0001`);
+  s = marks(s).replace(/\u0001(\d+)\u0001/g, (_, i) => links[i]);
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
 }
 
