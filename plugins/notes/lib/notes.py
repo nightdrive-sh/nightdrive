@@ -38,6 +38,7 @@ terminal and Claude's tools (mcp.json), and the three changes Claude can make, e
 Without --json they print text for a terminal. An error goes to stderr in plain words, with exit status 1.
 """
 
+import hashlib
 import json
 import os
 import tempfile
@@ -124,20 +125,28 @@ def append(who, text):
     if not text.strip():
         raise NoteError("There's nothing to add: the text is empty.")
     p = store.find(who)
-    before = p.stat().st_size
-    with open(p, "rb") as f:
+    # One fd for the size before, the write and the read back: a save elsewhere (os.replace) or another append between
+    # separate looks at the path would give sizes and an MD5 of a file the text never went into, and the undo would
+    # then cut the user's text (#4784)
+    with open(p, "a+b") as f:
+        before = os.fstat(f.fileno()).st_size
         f.seek(max(0, before - 1))
         ends_in_newline = before == 0 or f.read(1) == b"\n"
-    with open(p, "a", encoding="utf-8") as f:
-        f.write(("" if ends_in_newline else "\n") + text.rstrip("\n") + "\n")
-    after = p.read_bytes()
-    # md5: the whole file as append left it, which unappend checks, as the size alone doesn't tell an edit of the same
-    # length ("- milk" made "- eggs") from the text added (#4784)
-    return dict(store.brief(p), size_before=before, size_after=len(after), md5=file_digest(after))
+        added = (("" if ends_in_newline else "\n") + text.rstrip("\n") + "\n").encode("utf-8")
+        f.write(added)
+        f.flush()
+        f.seek(0)
+        after = f.read()
+    # Another append landed with ours: its text is after "before" too, so no undo may truncate there ("none" never
+    # matches an MD5). md5: the whole file as append left it, as the size alone doesn't tell an edit of the same
+    # length ("- milk" made "- eggs") from the text added
+    md5 = file_digest(after) if after[before:] == added else "none"
+    return dict(store.brief(p), size_before=before, size_after=len(after), md5=md5)
 
 
 def file_digest(data):
-    return store.digest(data.decode("utf-8", "replace"))
+    """Of the bytes, not their text: invalid UTF-8 decoded with "replace" would make two different files alike."""
+    return hashlib.md5(data).hexdigest()
 
 
 digest = store.digest

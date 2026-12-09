@@ -80,6 +80,14 @@ class Unappend(Base):
         self.assertEqual(self.unappend(backwards).returncode, 1)
         self.assertEqual(note.read_bytes(), old)       # no NUL padding
 
+    def test_byte_for_byte(self):
+        note = Path(NOTES, "Raw.md")
+        note.write_bytes(b"# Raw \xff\n")
+        added = self.append("Raw.md", "more")
+        note.write_bytes(note.read_bytes().replace(b"\xff", b"\xfe"))     # decoded, both would be U+FFFD
+        self.assertEqual(self.unappend(added).returncode, 1)
+        self.assertEqual(note.read_bytes(), b"# Raw \xfe\nmore\n")
+
     def test_a_note_with_spaces(self):
         note = Path(NOTES, "Work plan.md")
         note.write_text("# Work plan\n")
