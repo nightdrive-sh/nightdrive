@@ -2,7 +2,7 @@
 """The notes that name a landed branch's commits, told their new hashes (#3927).
 
 A run adds its line to the next release's task (`- [ ] … (#N, 18905e6a)`) before it lands, and tasks_land rebases its
-branch, which gives every commit a new hash: the line then named a commit that is in no branch. worktree.rewritten()
+branch, which gives every commit a new hash: the line then named a commit that is in no branch. lander.rewritten()
 pairs the old hashes with the new; here every task's note that names an old one, at any length from 7 characters,
 gets the new one at the same length. Nothing needs to know which task is the release's, and the run's own note is
 put right too. One undo step takes the changes back (store.snapshot).

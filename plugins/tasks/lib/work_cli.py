@@ -260,6 +260,7 @@ def cmd_land(a):
     return (f"#{out['number']}: {len(out['commits'])} commits into {out['base']} of {out['repo']}, now {out['head']}"
             + (", its worktree removed." if out["removed"] else ".")
             + (f" Their new hashes in the notes of {fixed}." if fixed else "")
+            + (" Landed as one merge: rebased, it would have changed." if out.get("merged") else "")
             + (" Hyprland reloaded." if out.get("hypr_reloaded") else ""))
 
 
@@ -320,7 +321,8 @@ def cmd_unland(a):
         return landing.card(a.id, a.head or "")
     out = landing.unland(a.id, a.head or "")
     return out if a.json else (f"#{out['number']}: {len(out['reverted'])} commits reverted in {out['base']}, now {out['head']}."
-                                + (" Hyprland reloaded." if out.get("hypr_reloaded") else ""))
+                                + (" Hyprland reloaded." if out.get("hypr_reloaded") else "")
+                                + (" Its next Land brings them back." if out.get("lands_again") else ""))
 
 
 def cmd_try(a):

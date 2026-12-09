@@ -108,8 +108,11 @@ is told to resolve it and land. A run that also changed another repo has a workt
 repo whose branch waits gets its own Land, named with the repo ("Vie main-haaraan · nightdrive-companion"), and a
 landed one's goes (`tasks land --repo NAME ID`; Ctrl L lands the first). Claude lands only when you ask it to (`tasks_land`, no card for a run's own task;
 another task's branch asks on Nightdrive's card). The branch is rebased onto the one it was made from and that checkout
-fast-forwarded to it, never pushed; a checkout switched to another branch meanwhile refuses it until switched back. The rebase gives the commits new hashes: a task's note that names one (a release line added before it
-landed) gets its new hash. Landing shows no notification; `tasks unland ID`, or Claude's undo of the change, reverts it there (a commit per landing, on the card). Either
+fast-forwarded to it, never pushed; a checkout switched to another branch meanwhile refuses it until switched back, and
+so does a worktree whose HEAD isn't its `task/N`, or an ignored file in the checkout where the branch adds one. A branch
+that would come out different rebased (a fix made in a merge commit) lands as one merge commit instead. The rebase gives the commits new hashes: a task's note that names one (a release line added before it
+landed) gets its new hash. Landing shows no notification; `tasks unland ID`, or Claude's undo of the change, reverts it there (a commit per landing, on the card), and the task waits to land again: its next Land brings
+the work back with what came since. Either
 reloads Hyprland when it changed its config in the desktop's own checkout (a `.lua` in `config/hypr/` or a plugin). On
 a conflict Claude resolves it, or asks. A project's ⋯ menu › **Land without asking** switched on lets its runs land by themselves
 once their tests pass, saying so in the thread (`tasks folder LIST --land auto|ask`). Once the task is done and its

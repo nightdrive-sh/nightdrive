@@ -32,6 +32,7 @@ import account
 import build
 import connectors
 import given_mail
+import lander
 import landing
 import mcp_servers
 import numbering
@@ -464,14 +465,14 @@ def waiting_of(lst, task, repo=""):
 
 
 def land(ref, repo=""):
-    """tasks_land: the task's branch into its project's checkout (worktree.land), and the worktree removed when
+    """tasks_land: the task's branch into its project's checkout (lander.land), and the worktree removed when
     the task is done already. repo: which of its worktrees, when it has them in more than one repo (#4212)"""
     lst, _, task = store.find(ref)
     n = numbering.number(task)
     wt = waiting_of(lst, task, repo)
     if not wt:
         raise ValueError(f"#{n} has no worktree: its work is in its project's checkout.")
-    out = dict(worktree.land(wt, n), repo=worktree.repo_of(wt))
+    out = dict(lander.land(wt, n), repo=worktree.repo_of(wt))
     if out["landed"]:
         landing.record(n, out)
         # The release's line and the notes named the commits before the rebase: now they name the landed ones

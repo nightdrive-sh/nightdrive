@@ -20,7 +20,8 @@ prompt names its branch and the button's word, and a project can have a word of 
 Unland reverts a task's landings in its checkout's branch, newest first, one commit each, never pushed. The revert is
 a three-way merge of the checkout's branch with the state before the landing, the landing's head as the base
 (`git merge-tree --merge-base`): commits that came after it stay, merges inside it are no trouble, and nothing is
-written until it is whole. A conflict stops it with the files.
+written until it is whole. A conflict stops it with the files. The task's worktree keeps the reverts: its next Land
+undoes them before its own commits, so the work taken back lands again with them (lander.py, #4697).
 """
 
 import json
@@ -249,9 +250,14 @@ def unland(ref, head=""):
                    + "\n".join(f"Reverts {c}" for c in r["commits"]) + f"\n\n(#{n})")
         cur = worktree.git(top, "commit-tree", lines[0].strip(), "-p", cur, "-m", message)
         made.append(cur)
-    p = worktree.git(top, "merge", "--ff-only", cur, check=False)
+    # --no-overwrite-ignore: a revert that brings back a file must not overwrite an ignored one there (#4697)
+    p = worktree.git(top, "merge", "--ff-only", "--no-overwrite-ignore", cur, check=False)
     if p.returncode:
         raise ValueError(f"{top} didn't take the revert: " + (p.stderr or p.stdout).strip())
+    # Its worktree's next Land brings the work back (lander.relands): its commits are in base's history all the same
+    wt = worktree.find(n, top)
+    if wt:
+        worktree.keep_taken_back(wt, made)
     with store.locked():
         kept = every()
         for r in kept.get(str(n), []):
@@ -260,7 +266,7 @@ def unland(ref, head=""):
                     r["unlanded"] = sha
         store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
     log = worktree.git(top, "log", "--format=%h %s", f"{start}..HEAD")
-    return {"number": n, "checkout": top, "base": base, "commits": log.splitlines(),
+    return {"number": n, "checkout": top, "base": base, "commits": log.splitlines(), "lands_again": bool(wt),
             "reverted": [c for r in rows for c in r["commits"]],
             "hypr_reloaded": hypr_reload.after(top, start, cur),   # as after a landing (#4166)
             "head": worktree.git(top, "rev-parse", "--short", "HEAD")}

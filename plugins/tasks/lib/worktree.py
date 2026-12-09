@@ -17,8 +17,6 @@ import os
 import subprocess
 from pathlib import Path
 
-import hypr_reload
-
 ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "nightdrive/worktrees"
 BRANCH = "task/{n}"
 LAND_FROM = "nightdrive-land-from"   # in the worktree's git folder: the branch's tip before a rebase that stopped
@@ -27,6 +25,10 @@ LAND_FROM = "nightdrive-land-from"   # in the worktree's git folder: the branch'
 # dev's unreleased commits along), and the common .git folder's parent was the wrong checkout for a project that is
 # itself a worktree (~/dotfiles-calendar landed in ~/dotfiles' dev) or a submodule.
 INTO = "nightdrive-land-into"
+# Also there: `tasks unland`'s revert commits of the task's landings, one a line (#4697). The landed commits stay in
+# the checkout's branch's history, so the branch looked landed, and Land's rebase took the reverted work out of the
+# worktree too: land (lander.py) undoes them first, and until it has, they wait to land.
+TAKEN_BACK = "nightdrive-taken-back"
 
 
 class Conflict(ValueError):
@@ -187,13 +189,54 @@ def check_out(i, n):
 
 
 def info(wt, n):
-    """What land and the cleanup need: the worktree, its checkout, the branch it lands in and its commits not there.
-    Read in the worktree: the branches are the repo's, wherever its checkout is"""
+    """What land and the cleanup need: the worktree, its checkout, the branch it lands in and its commits not there,
+    unland's reverts it undoes first (taken_back, a line each in commits) and why its HEAD isn't the branch
+    (off_branch, "" when it is). Read in the worktree: the branches are the repo's, wherever its checkout is"""
     top, into = target(wt, n)
     branch = BRANCH.format(n=n)
     log = git(wt, "log", "--format=%h %s", f"{into}..{branch}")
+    back = taken_back(wt, into, branch)
+    again = [f"{r[:9]} Reland #{n}: undo {git(wt, 'log', '-1', '--format=%s', r)}" for r in back]
     return {"worktree": str(wt), "checkout": top, "branch": branch, "base": into,
-            "commits": log.splitlines() if log else []}
+            "commits": again + (log.splitlines() if log else []), "taken_back": back,
+            "off_branch": off_branch(wt, branch, into)}
+
+
+def off_branch(wt, branch, into):
+    """Why the worktree's HEAD isn't the task's branch, naming its commits that neither branch has; "" when it is
+    (#4697). A run that switched away (git switch --detach, another branch) commits there: land would rebase that and
+    land the branch without them, and removing the worktree would leave them to git's gc."""
+    out = git(wt, "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
+    if out == branch:
+        return ""
+    p = git(wt, "log", "--format=%h %s", "HEAD", "--not", into, branch, check=False)
+    mine = p.stdout.splitlines() if p.returncode == 0 else []
+    has = f"{out} out" if out else "a detached HEAD"
+    return (f"{wt} has {has}, not {branch}" + (f", with commits {branch} doesn't have: " + "; ".join(mine[:5])
+            + (f" and {len(mine) - 5} more" if len(mine) > 5 else "") if mine else "")
+            + f". Switch back (git switch {branch}) and bring them along (git merge or cherry-pick) first.")
+
+
+def keep_taken_back(wt, shas):
+    """unland's revert commits of the task's landings, for its worktree's next land"""
+    f = git_dir(wt) / TAKEN_BACK
+    old = f.read_text(encoding="utf-8").split() if f.is_file() else []
+    f.write_text("".join(s + "\n" for s in old + list(shas)), encoding="utf-8")
+
+
+def forget_taken_back(wt):
+    (git_dir(wt) / TAKEN_BACK).unlink(missing_ok=True)
+
+
+def taken_back(wt, into, branch):
+    """unland's reverts kept for the worktree that are in into but not yet in its branch, in the order made"""
+    try:
+        shas = (git_dir(wt) / TAKEN_BACK).read_text(encoding="utf-8").split()
+    except OSError:
+        return []
+    def has(where, sha):
+        return git(wt, "merge-base", "--is-ancestor", sha, where, check=False).returncode == 0
+    return [s for s in shas if has(into, s) and not has(branch, s)]
 
 
 def find(n, folder=""):
@@ -218,78 +261,25 @@ def of_repo(n, repo):
     return wt if (wt / ".git").exists() else None
 
 
-def land(wt, n):
-    """Task n's branch into its checkout's branch: rebased onto it (merges kept), then fast-forwarded there, never
-    pushed. Stops with what to do when the worktree has uncommitted changes, a rebase stops on a conflict (Conflict,
-    left in progress for the run to resolve), or the checkout's own uncommitted changes are in the way."""
-    i = info(wt, n)
-    check_out(i, n)
-    if os.path.isdir(git(wt, "rev-parse", "--path-format=absolute", "--git-path", "rebase-merge")):
-        raise ValueError(f"A rebase is in progress in {wt}: resolve it (git rebase --continue) or abort it first.")
-    if git(wt, "status", "--porcelain"):
-        raise ValueError(f"{wt} has uncommitted changes: commit them to {i['branch']} first (or drop them).")
-    if not i["commits"]:
-        return dict(i, landed=False, reason=f"{i['branch']} has nothing that {i['base']} doesn't have.")
-    # The branch's tip before the rebase, so the old hashes can be told their new ones (rewritten()). Kept on disk
-    # until it lands: after a conflict the run finishes the rebase by hand and lands again, by then on new hashes only.
-    kept = Path(git(wt, "rev-parse", "--path-format=absolute", "--git-path", LAND_FROM))
-    old_tip = kept.read_text().strip() if kept.is_file() else git(wt, "rev-parse", i["branch"])
-    kept.write_text(old_tip + "\n")
-    p = git(wt, "rebase", "--rebase-merges", i["base"], check=False)
-    if p.returncode:
-        files = git(wt, "diff", "--name-only", "--diff-filter=U").splitlines()
-        if not files:   # it stopped for another reason: leave nothing half done
-            git(wt, "rebase", "--abort", check=False)
-            raise ValueError((p.stderr or p.stdout).strip())
-        raise Conflict(f"Rebasing {i['branch']} onto {i['base']} stopped on a conflict in: {', '.join(files)}. "
-                       f"Resolve them in {wt}, `git add` them and `git rebase --continue`, then land again "
-                       f"(or `git rebase --abort`). Ask the user when the right resolution isn't clear.")
-    check_out(i, n)     # again: the rebase took a while, and the checkout may have switched meanwhile
-    before = git(i["checkout"], "rev-parse", "HEAD")
-    p = git(i["checkout"], "merge", "--ff-only", i["branch"], check=False)
-    if p.returncode:
-        raise ValueError(f"{i['checkout']} didn't take {i['branch']}: " + (p.stderr or p.stdout).strip())
-    kept.unlink(missing_ok=True)
-    # The rebase gave the commits new hashes: these are the ones now in the checkout
-    log = git(i["checkout"], "log", "--format=%h %s", f"{before}..HEAD")
-    full = git(i["checkout"], "rev-parse", "HEAD")
-    # before and full: what `tasks unland` reverts (landing.py, #3921)
-    return dict(i, landed=True, commits=log.splitlines(), head=full[:9], before=before, full=full,
-                rewritten=rewritten(i["checkout"], old_tip, before, full),
-                # Git's rewrite of a changed hyprland.lua can leave Hyprland on its old config (#4166)
-                hypr_reloaded=hypr_reload.after(i["checkout"], before, full))
-
-
-def rewritten(top, old_tip, before, after):
-    """{old hash: new hash} of the commits the rebase rewrote (full hashes), for the notes that name them (rehash.py,
-    #3927): a commit keeps its author, author date and message through a rebase, so those pair them. One whose twin
-    isn't found (dropped as empty, or two alike) is left out."""
-    def commits(*revs):
-        out = git(top, "log", "--format=%H%x00%an%x00%ad%x00%B%x1e", "--date=raw", *revs)
-        rows = {}
-        for rec in filter(str.strip, out.split("\x1e")):
-            h, key = rec.strip("\n").split("\x00", 1)
-            rows.setdefault(key, []).append(h)
-        return rows
-    try:
-        old, new = commits(old_tip, "--not", after), commits(f"{before}..{after}")
-    except ValueError:   # the tip kept is gone (a gc): the notes keep what they say
-        return {}
-    return {o[0]: new[k][0] for k, o in old.items() if len(o) == 1 and len(new.get(k, [])) == 1 and o[0] != new[k][0]}
-
-
 def landed(wt, n):
-    """Its branch has nothing its checkout's branch lacks"""
+    """Its branch has nothing its checkout's branch lacks (nor work taken back to land again), and its HEAD is it"""
     try:
-        return not info(wt, n)["commits"]
+        i = info(wt, n)
     except ValueError:
         return False
+    return not i["commits"] and not i["off_branch"]
 
 
 def remove(wt, n):
-    """The worktree and its branch, once landed. A worktree with changes of its own (git refuses) stays: it says so.
-    Returns "" when removed, else why not."""
-    if not landed(wt, n):
+    """The worktree and its branch, once landed. A worktree with changes of its own (git refuses) or another HEAD
+    out stays: it says so. Returns "" when removed, else why not."""
+    try:
+        i = info(wt, n)
+    except ValueError:
+        i = {"commits": [None], "off_branch": ""}
+    if i["off_branch"]:
+        return i["off_branch"] + " Kept."
+    if i["commits"]:
         return f"{BRANCH.format(n=n)} hasn't landed: kept."
     top = target(wt, n)[0]
     top = top if os.path.isdir(top) else main_of(wt)   # its checkout gone: any of the repo's removes it
@@ -347,4 +337,10 @@ def waiting():
             if n.isdigit() and int(n) in numbers and parts[1].isdigit() and int(parts[1]) > 0:
                 out.setdefault(int(n), []).append(
                     (int(parts[1]), into, int(parts[3]) if parts[3].isdigit() else 0, numbers[int(n)]))
+        for n, wt in numbers.items():   # unland's work waits again (#4697); a file read for the others
+            if n not in out and (git_dir(wt) / TAKEN_BACK).is_file():
+                back = taken_back(wt, into, BRANCH.format(n=n))
+                at = git(wt, "log", "-1", "--format=%ct", back[-1], check=False).stdout.strip() if back else ""
+                if back:
+                    out.setdefault(n, []).append((len(back), into, int(at) if at.isdigit() else 0, wt))
     return out
