@@ -102,11 +102,12 @@ class Broker:
         """Whether a client that shows this card (hold, alarm) is connected: Quickshell's HoldCard, AlarmCard."""
         return any(card in c.shows for c in self.clients.values())
 
-    def notify(self, title, text):
-        """An alarm with no card to show it: a critical notification, pinned, so it isn't lost (alarms.py)."""
+    def notify(self, title, text, cause={}):   # noqa: B006 (only read)
+        """An alarm with no card to show it: a critical notification, pinned, so it isn't lost (alarms.py). cause: the
+        signal its text came from, for Claude's view of the notification (actions.cause_of)."""
         import actions
         self.guard("an alarm's notification", self.rules.spawn,
-                   actions.notify_argv(title, text, "lucide:siren", "critical", pinned=True), {})
+                   actions.notify_argv(title, text, "lucide:siren", "critical", pinned=True, cause=cause), {})
 
     def guard(self, what, f, *args):
         """f(*args), an unforeseen error of it told in the journal instead of ending the bus → (its value, None) or

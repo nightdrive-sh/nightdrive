@@ -89,7 +89,7 @@ class Alarms:
         self.save()
         self.deliver({"t": "alarm.raised", "kind": "event", "src": "signals", "data": dict(a)})
         if not self.has_card():
-            self.notify(title, text)
+            self.notify(title, text, a.get("signal", None if a["rule"] else {}))   # as claude_view.alarms reads it
         return a
 
     def ack(self, aid, by="card"):

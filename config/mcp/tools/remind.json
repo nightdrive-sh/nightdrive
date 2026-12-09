@@ -24,6 +24,7 @@
     },
     {
       "name": "remind_list",
+      "options_from": ["mail", "notifications"],
       "title": "Reminders waiting",
       "description": "The quick reminders (remind_add's and the launcher's Tools › Remind): first the open ones, which came and aren't done yet, then those still to come, times soonest first, then events: {reminders: [{id, when (time, wake, login, arrive, leave or open), label (22:45, wake, arrive work, open), at (ISO 8601), at_unix, clock (HH:MM), minutes_left (these four null for an event or an open one), place (or null), from (ISO 8601, or null), state (waiting; unlock: its event came under the lock; open: came, not yet done, with note, came (ISO 8601), closed, and back: when a closed one comes back, ISO 8601, \"login\" or null), message}]}. A rule's reminder whose text came from a signal the user's Access keeps from you (a blocked mail's subject) says hidden: true, its message and note left out: don't look for them another way.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
@@ -34,6 +35,7 @@
     },
     {
       "name": "remind_done",
+      "options_from": ["mail", "notifications"],
       "title": "Mark a reminder done",
       "description": "An open reminder (one that came and isn't done: state open in remind_list) done, as the banner's Done: gone from the list and the screen, and it won't come back. By its id from remind_list. Undo opens it again.",
       "inputSchema": {
@@ -53,6 +55,7 @@
     },
     {
       "name": "remind_cancel",
+      "options_from": ["mail", "notifications"],
       "title": "Cancel a reminder",
       "description": "Takes a waiting reminder away before it's due, by its id from remind_list. Undo gives it back as it was, unless its time has passed meanwhile.",
       "inputSchema": {

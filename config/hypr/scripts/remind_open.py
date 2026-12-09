@@ -82,11 +82,13 @@ def banner(rid, message, note, tries=1):
     return False
 
 
-def notify(summary, body=""):
+def notify(summary, body="", r=None):
     # Without the banner: pinned (Notifs.qml's x-nightdrive-pin), so it stays until dismissed and gets through Do Not
-    # Disturb, as an alarm would
+    # Disturb, as an alarm would. A rule's carries its signal as actions.notify_argv's do, for Claude's view (#4822)
+    cause = ["-h", "string:x-nightdrive-cause:" + json.dumps(r.get("signal"), ensure_ascii=False)] \
+        if r and str(r.get("id", "")).startswith(RULE_MADE) and r.get("signal") != {} else []
     subprocess.run(["notify-send", "-a", APP, "-i", ICON, "-h", "boolean:x-nightdrive-pin:true",
-                    "-h", "string:x-dunst-stack-tag:remind", "--", summary, body], capture_output=True)
+                    "-h", "string:x-dunst-stack-tag:remind", *cause, "--", summary, body], capture_output=True)
 
 
 def tell(rid, message, note, tries=1, fallback=None, again=False, signal=None):
@@ -114,7 +116,10 @@ def came(rid, message, note=""):
 
 def ring(r, tries=1, fallback=None):
     if not banner(r["id"], r["message"], r["note"], tries):
-        (fallback or notify)(r["message"], r["note"])
+        if fallback:
+            fallback(r["message"], r["note"])
+        else:
+            notify(r["message"], r["note"], r)
 
 
 def kept(r):

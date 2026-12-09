@@ -159,7 +159,7 @@ def named(a, rule):
     return {**a, **{k: name for k in ("title", "text") if k in a and not a[k].strip()}}
 
 
-def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=(), look=None, clear=None, cause=None):
+def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=(), look=None, clear=None, cause={}):   # noqa: B006 (only read)
     """notify-send for a rule's notification. x-nightdrive-src marks it as the bus's own, so it never comes back
     as a notification.received signal (#3769): no loop. look: a template's app, tag and desktop_entry (catalog.py),
     so a source's notification keeps its app's name and replaces its own as before. A button with click is the
@@ -183,7 +183,7 @@ def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, butto
         argv += ["-h", "string:x-nightdrive-open:" + json.dumps(opens[0], ensure_ascii=False)]
     if clear:
         argv += ["-h", "string:x-nightdrive-clear:" + json.dumps(clear, ensure_ascii=False)]
-    if cause != {}:     # {}: nothing was filled, the text is the rule's own
+    if cause != {}:     # {}: nothing was filled, the text is its sender's own (None: filled, from what can't be told)
         argv += ["-h", "string:x-nightdrive-cause:" + json.dumps(cause, ensure_ascii=False)]
     if buttons:      # waits for the click: only the runner sends these, never the broker
         argv += ["-w", *[f"--action={button_key(i, b)}={b['label']}" for i, b in enumerate(buttons)]]
@@ -212,7 +212,10 @@ def cause_of(a, rule, msg):
     if app == "wait":
         return rule["row"].get("signal")
     if app:
-        return rule["row"].get("signal", {}) if app == "remind" else {}
+        if app != "remind":
+            return {}
+        # A rule's put off by Later keeps its signal; one kept before signals were (no key) can't be told
+        return rule["row"].get("signal", None if str(rule["row"].get("id", "")).startswith("rule-") else {})
     return {} if filled(a, msg) == a else rules_wait.kept_signal(alarms.cause(msg))
 
 
@@ -348,7 +351,7 @@ def perform(a, rule, msg, cause={}):   # noqa: B006 (only read)
     elif t == "alarm":
         # The broker raises alarms itself (alarms.py): here only without one, as a critical notification
         subprocess.run(notify_argv(a.get("title") or rule.get("label") or "Alarm", a["text"], "lucide:siren",
-                                   "critical", pinned=True), capture_output=True)
+                                   "critical", pinned=True, cause=cause), capture_output=True)
     # hold: the broker held the request already (holds.py); nothing to do here
 
 

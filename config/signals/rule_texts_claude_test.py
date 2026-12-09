@@ -81,7 +81,9 @@ class Reminders(Base):
 
     def remind(self, name, **args):
         """A remind tool's command as the MCP server runs it, through the real `remind`."""
-        argv = [a.format(**args) for a in tool("remind.json", name)["command"] if isinstance(a, str)]
+        spec = tool("remind.json", name)
+        self.assertIn("mail", spec["options_from"])     # the server hands it Mail's blocked list (run.environment)
+        argv = [a.format(**args) for a in spec["command"] if isinstance(a, str)]
         self.assertEqual(argv[:2], ["nightdrive", "remind"])
         r = subprocess.run([os.path.join(SCRIPTS, "remind"), *argv[2:]], env=self.claude_env(), capture_output=True,
                            text=True, timeout=30)
@@ -197,6 +199,26 @@ class Causes(unittest.TestCase):
     def test_a_rows_text_is_its_own(self):
         row = {"id": "remind-1", "app": "remind", "row": {"id": "1", "message": "{subject}"}}
         self.assertEqual(actions.cause_of({"type": "remind", "text": "{subject}"}, row, MAIL), {})
+
+    def test_a_rules_put_off_before_signals_were_kept(self):
+        """Later on one recorded without its signal: the bus's firing of its time row can't tell, so it stays hidden."""
+        row = {"id": "remind-rule-r1", "app": "remind", "row": {"id": "rule-r1", "message": "No reply: x"}}
+        self.assertIsNone(actions.cause_of({"type": "remind", "text": "No reply: x"}, row, {}))
+
+    def test_a_senders_own_text_has_no_cause(self):
+        """A rule's failure, an alarm raised by a command: no hint, so notifications_recent keeps showing them."""
+        self.assertNotIn("x-nightdrive-cause", " ".join(actions.notify_argv("A rule failed: x", "y")))
+        self.assertIn("string:x-nightdrive-cause:null", actions.notify_argv("T", "x", cause=None))
+
+    def test_the_banners_fallback_carries_it(self):
+        """remind's own notification, when the banner can't show (restore at login, fire): a rule's has its cause."""
+        sent = []
+        with mock.patch.object(remind_open.subprocess, "run", lambda argv, **k: sent.append(argv)):
+            remind_open.notify("No reply: x", "", {"id": "rule-r1", "signal": MAIL})
+            remind_open.notify("Tea", "", {"id": "abc"})
+            remind_open.notify("Plain", "", {"id": "rule-r2", "signal": {}})
+        hinted = [any(a.startswith("string:x-nightdrive-cause:") for a in argv) for argv in sent]
+        self.assertEqual(hinted, [True, False, False])
 
 
 if __name__ == "__main__":

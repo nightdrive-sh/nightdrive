@@ -188,7 +188,7 @@ class Open(unittest.TestCase):
         self.rang, self.notified, self.banner_up = [], [], True
         ro = remind.remind_open
         self.patch(ro, "banner", lambda rid, m, n, tries=1: (self.rang.append((rid, m, n)), self.banner_up)[1])
-        self.patch(ro, "notify", lambda m, n="": self.notified.append((m, n)))
+        self.patch(ro, "notify", lambda m, n="", r=None: self.notified.append((m, n)))
 
     def patch(self, obj, name, value):
         old = getattr(obj, name)

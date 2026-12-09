@@ -21,7 +21,7 @@ class AlarmsTest(unittest.TestCase):
 
     def make(self):
         return alarms.Alarms(self.dir, self.signals.append, lambda: self.card,
-                             lambda t, x: self.notified.append((t, x)), lambda text: None)
+                             lambda t, x, cause={}: self.notified.append((t, x)), lambda text: None)
 
     def test_raise_and_ack(self):
         one = self.a.raise_("Matti", "Matti replied", rule="r1", label="Matti's reply")
