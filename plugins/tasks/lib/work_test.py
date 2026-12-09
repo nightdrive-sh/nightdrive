@@ -111,7 +111,7 @@ def say(o):
 later = []          # what came on stdin during a turn and isn't a message for it: the main loop's, in order
 def turn(prompt):
     if prompt is not None:
-        open({str(log)!r}, "a").write(json.dumps({{"argv": a + ["--", prompt], "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK"), "pm": os.environ.get("NIGHTDRIVE_PM"), "connectors": os.environ.get("ENABLE_CLAUDEAI_MCP_SERVERS", "unset"), "compact": os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "unset"), "chat": os.environ.get("NIGHTDRIVE_CHAT"), "mcp": mcp}}) + "\\n")
+        open({str(log)!r}, "a").write(json.dumps({{"argv": a + ["--", prompt], "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK"), "pm": os.environ.get("NIGHTDRIVE_PM"), "connectors": os.environ.get("ENABLE_CLAUDEAI_MCP_SERVERS", "unset"), "compact": os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "unset"), "chat": os.environ.get("NIGHTDRIVE_CHAT"), "mcp": mcp, "conf": os.environ.get("CLAUDE_CONFIG_DIR"), "pid": os.getpid()}}) + "\\n")
         if "--replay-user-messages" in a:
             say({{"type": "user", "isReplay": True, "message": {{"role": "user", "content": prompt}}}})
     t.open("a").write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "ok"}}]}}}}) + "\\n")

@@ -38,6 +38,8 @@ EFFORT = "medium"
 SCRIPTS = work.REPO / "config/hypr/scripts"
 # The sessions open in a terminal (claude-sessions' rows); a test puts one here that prints its own
 LIVE = Path(os.environ.get("NIGHTDRIVE_TASKS_LIVE") or work.REPO / "config/topbar/scripts/claude-sessions")
+# A test's typing in place of the terminal's (`TYPE ADDRESS TEXT`): never the desktop's windows from a test
+TYPE = os.environ.get("NIGHTDRIVE_TASKS_TYPE", "")
 
 
 # Who calls
@@ -104,6 +106,9 @@ def type_in(row, text):
     """Typed into the terminal's session (schedule_claude's way: a countdown, then Companion's typing)"""
     if row.get("status") == "waiting":
         raise ValueError(f"{row.get('name') or row['id']} waits for the user's answer in its terminal: try later.")
+    if TYPE:
+        subprocess.run([TYPE, row["address"], text], check=True, timeout=30, stdin=subprocess.DEVNULL)
+        return
     if str(SCRIPTS) not in sys.path:
         sys.path.insert(0, str(SCRIPTS))
     import schedule_claude

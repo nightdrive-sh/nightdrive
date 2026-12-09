@@ -109,6 +109,8 @@ def cmd_start(a):
             raise ValueError(f"{r['title']} is a question: `tasks ask --question {a.question} N` asks it.")
         kind, extra = r["mode"], r["prompt"]
     out = work.start(a.id, kind, acct=a.account or "", extra=extra)
+    if out.get("typed"):
+        return out if a.json else f"#{out['number']}: typed into its terminal"
     return out if a.json else f"#{out['number']}: a turn of " + ("its session" if out["resumed"] else "a new session") + f" in {out['dir']}"
 
 

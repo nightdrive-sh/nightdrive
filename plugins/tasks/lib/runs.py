@@ -200,8 +200,9 @@ def _launch(sid, spec):
         remote.launch(sid, spec)            # on another computer, its files mirrored here (#4203)
         return "turn"
     # Claude still runs, kept for a command it left in the background: only it can take the turn, so turn.py takes
-    # it from the queue (its mode and model from the spec just written)
-    if held(sid):
+    # it from the queue (its mode and model from the spec just written). One that wants what it can't be told (another
+    # account, effort, Ask's read-only tools: turn.started_as) is ended first, with its commands, and a new one takes it
+    if held(sid) and not let_go_for(sid, spec):
         say(sid, spec["prompt"])
         for _ in range(30):
             if running(sid) or not held(sid):
@@ -226,6 +227,37 @@ def _launch(sid, spec):
 
 
 UNIT_WAIT = 3       # s: for the last turn's unit to end, when its name is still taken
+STOP_WAIT = 10      # s: for a held Claude to end once stopped
+
+
+def let_go_for(sid, spec):
+    """Whether the held Claude was ended so the spec's turn starts a new one (#4708): it started as the spec doesn't
+    want (the account switched at a limit, another effort), so the reply's account would have been a word only. An Ask
+    turn doesn't end the user's server for a question: refused, Stop first. A hold file from before this tells nothing:
+    handed over as before"""
+    from turn import started_as     # here: turn.py is the unit's script, not imported to launch
+    was = (held(sid) or {}).get("started")
+    if was is None or was == started_as(spec):
+        return False
+    if spec.get("mode") == "ask":
+        raise ValueError(f"#{spec.get('number')}'s Claude still runs {', '.join(background(sid)) or 'a command'} in "
+                         "the background, which a question can't use read-only: Stop it first, or ask once it ends.")
+    let_go(sid)
+    return True
+
+
+def let_go(sid, wait=STOP_WAIT):
+    """The held Claude stopped with what it runs in the background, and waited for until it has gone; False when none
+    was held. ValueError when it outlives wait (a new turn beside it would be a second Claude in the conversation)"""
+    if not held(sid) or running(sid):
+        return False
+    stop(sid)
+    end = time.monotonic() + wait
+    while held(sid) or running(sid):
+        if time.monotonic() > end:
+            raise ValueError(f"Claude kept for its background commands didn't end in {wait} s: Stop it, and try again.")
+        time.sleep(0.05)
+    return True
 
 
 def _start_unit(sid, argv):

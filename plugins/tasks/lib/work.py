@@ -290,6 +290,9 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener="", a
 def _start(ref, kind, text, model, effort, given, opener, acct, extra):
     task, n, sid, where, lst = session_of(ref, given, kind)
     user_given.note(user_given.of_task(task), text)     # before its turn, which may read it at once (#4624)
+    typed = in_its_terminal(ref, n, sid, text)
+    if typed:
+        return dict(typed, kind=kind, dir=where)
     if one_run.alive(sid):
         if text is None:
             one_run.refuse(n, sid, "Create plan" if kind == "plan" else "Do task")
@@ -328,6 +331,26 @@ def _start(ref, kind, text, model, effort, given, opener, acct, extra):
     out = {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
            "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
     return out if how == "turn" else dict(out, already=True, delivered=how)
+
+
+def in_its_terminal(ref, n, sid, text):
+    """A session a terminal shows takes no turn inside Tasks (#4708): a second Claude resumed beside it would write
+    the same conversation in the same worktree. What is written is typed into the terminal (handoff.type_in: a
+    countdown, never while it waits for an answer); a start without text is refused. None when no terminal shows it.
+    Only a session begun can be in one, so a new task's start doesn't ask claude-sessions"""
+    if not sid or not transcript(sid):
+        return None
+    import handoff  # here: handoff imports this file
+    row = handoff.in_terminal(sid)
+    if not row:
+        return None
+    if not (text or "").strip():
+        raise ValueError(f"#{n}'s session is open in a terminal: go on there, or close it first.")
+    handoff.type_in(row, text)
+    import began
+    began.began(ref)        # its turn in a terminal: no turn.py to say so (#4235)
+    return {"number": n, "session": sid, "resumed": True, "model": "", "effort": "", "account": "",
+            "typed": True, "already": True, "delivered": "typed"}
 
 
 def terminal(ref, kind="do", text=None, model="", effort="", given="", background=False, acct=""):
@@ -399,8 +422,8 @@ def say(ref, text, address="", replace=""):
         import control
         control.type_text(address, text, True)
         return {"number": numbering.number(task), "typed": True, "replaced": False, "reopened": reopened}
-    out = start(ref, last_mode(sid), text)
-    return dict(out, typed=False, replaced=False, reopened=reopened, **runs.went(out))
+    out = start(ref, last_mode(sid), text)     # typed into a terminal that shows it (in_its_terminal, #4708)
+    return dict(out, typed=out.get("typed", False), replaced=False, reopened=reopened, **runs.went(out))
 
 
 def last_mode(sid):

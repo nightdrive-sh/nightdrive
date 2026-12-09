@@ -46,6 +46,8 @@ def cmd_done(a):
         signal_emit.change("task.added", cli.row(l, t, datetime.now()))
     for l, _, t in c["closed"][1:] + c["up"] + c["freed"]:
         signal_emit.change("task.done" if store.is_done(t) else "task.ready", cli.row(l, t, datetime.now()))
+    if not claude:
+        let_go(c["closed"])
     for _, _, t in c["closed"]:
         if numbering.number(t):      # its worktree goes once its branch has landed (#3905)
             work.tidy(only=numbering.number(t))
@@ -110,6 +112,20 @@ def left_by(task, every):
     """What a Done of it needs a yes to: its steps not ticked, the tasks open inside it, why it waits"""
     return ({(s["text"], s["cmd"]) for s in steps.open_steps(task)}
             | {x[2].get("UID") for x in inner_done.open_inside(task, every)} | {track.waiting(task)} - {""})
+
+
+def let_go(closed):
+    """The user's Done ends a session Claude is kept in for its background commands (#4708), as a project manager's End
+    session does: a server it started would run on in a worktree tidy removes, with no tile left to Stop it. Before
+    tidy, so the worktree is free. A turn still running is the window's question, not this"""
+    import runs
+    for _, _, t in closed:
+        sid = t.get(work.SESSION)
+        try:
+            if sid:
+                runs.let_go(sid)
+        except (OSError, ValueError):
+            pass        # done all the same: tidy keeps a worktree something works in
 
 
 def asked(a):

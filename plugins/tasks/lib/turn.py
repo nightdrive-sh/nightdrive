@@ -232,6 +232,7 @@ def main(sid):
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     sent = Sent(sent_path)
     claude = None
+    as_begun = {}       # the spec's mode as Claude was started (handed() changes spec["mode"] after)
     stopped = False
 
     def on_term(signum, frame):
@@ -262,7 +263,8 @@ def main(sid):
     def hold(tasks):
         """Between turns, Claude kept for its background commands: not running, so what is written comes as a new
         turn (runs.launch hands it over in the queue), and the page can say what still runs"""
-        store_write(hold_path, json.dumps({"pid": os.getpid(), "tasks": tasks}, ensure_ascii=False) + "\n")
+        store_write(hold_path, json.dumps({"pid": os.getpid(), "tasks": tasks, "started": started_as(spec, as_begun)},
+                                          ensure_ascii=False) + "\n")
         pid_path.unlink(missing_ok=True)
 
     # Resumed when Claude Code has the conversation already (a turn ran, here or in a terminal)
@@ -276,6 +278,7 @@ def main(sid):
             extras = wants_extras(prompt)
             if extras and not spec.get("project") and not extras_path.exists():
                 extras_path.write_text("1\n")
+            as_begun = {"mode": spec["mode"]}
             try:
                 claude = Claude(argv(spec, resume, extras or extras_path.exists()), spec["dir"], child_env(spec))
             except OSError as e:
@@ -449,6 +452,16 @@ def turn_began(spec):
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         pass    # the turn goes on: the task's Ready is a mark, not the work
+
+
+def started_as(spec, begun=None):
+    """What Claude took from its command line and environment as it started, which a running one can't be told (its
+    mode and model it can: handed): a message for a held process wanting other values needs a new one (runs._launch,
+    #4708). Its account (CLAUDE_CONFIG_DIR), effort, Ask's read-only tools or not, and the rules it may not run.
+    begun: the spec's values as Claude was started, where they have changed since"""
+    s = {**spec, **(begun or {})}
+    return {"config": (s.get("env") or {}).get("CLAUDE_CONFIG_DIR") or "", "effort": s.get("effort") or "",
+            "ask": s.get("mode") == "ask", "deny": sorted(s.get("deny") or [])}
 
 
 def handed(claude, spec, spec_path):
