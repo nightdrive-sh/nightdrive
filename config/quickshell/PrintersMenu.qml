@@ -60,20 +60,27 @@ Column {
         ids.forEach(id => c[id] = true)
         canceling = c
         cancelError = ""
-        cancelProc.command = [nd, "printers", "cancel"].concat(ids.length === 1 ? [String(ids[0])] : ["--all"]).concat(["--json"])
-        cancelProc.running = true
+        cancelProc.run([nd, "printers", "cancel"].concat(ids.length === 1 ? [String(ids[0])] : ["--all"]).concat(["--json"]), ids)
     }
-    Sh {
+    // One at a time, in order: a Process set running again while it runs does nothing, so a second × within a second
+    // was dropped and its row said "Canceling…" for good (#4762)
+    ShQueue {
         id: cancelProc
+        mergeStderr: false   // JSON on stdout
         // The service sees CUPS's event and writes the file, which drops the job; an error is the person's to read
-        onResult: text => {
+        onDone: (ids, text) => {
             let j = null
             try { j = JSON.parse(text) } catch (e) {}
-            if (j && !j.error) return
+            if (j && !j.error) { if (!busy) settle.restart(); return }
             m.cancelError = j ? j.error : "Couldn't cancel: nightdrive printers didn't answer"
-            m.canceling = ({})
+            const c = Object.assign({}, m.canceling)
+            ids.forEach(id => delete c[id])
+            m.canceling = c
         }
     }
+    // A cancel that succeeded but left its job (CUPS had finished it meanwhile, or won't drop it) shows the job again
+    // rather than "Canceling…" until the menu closes
+    Timer { id: settle; interval: 5000; onTriggered: if (!cancelProc.busy) m.canceling = ({}) }
 
     MenuHeader {
         width: parent.width

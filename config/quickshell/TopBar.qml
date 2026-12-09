@@ -82,7 +82,9 @@ Singleton {
     property var items: ({ hidden: [], order: [] })
     readonly property string itemsFile: Quickshell.env("HOME") + "/.local/state/nightdrive/bar-items.json"
     FileView {
+        id: itemsView
         path: tb.itemsFile; watchChanges: true; onFileChanged: reload(); printErrors: false
+        atomicWrites: true
         // Only a real change: the same lists again would rebuild the launcher's list and lose its selection
         onLoaded: {
             let v = {}
@@ -92,11 +94,11 @@ Singleton {
         }
         onLoadFailed: tb.items = ({ hidden: [], order: [] })
     }
-    // Shown at once here, then saved (the file watch brings the same lists back)
+    // Shown at once here, then saved (the file watch brings the same lists back). Written in-process, in order: a bash
+    // per save shared one .tmp, and with Ctrl+arrow held an older write could land last and the watch bring it back (#4762)
     function saveItems(n) {
         items = n
-        Quickshell.execDetached(["bash", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s\\n" "$1" > "$2.tmp" && mv "$2.tmp" "$2"',
-                                 "_", JSON.stringify(n), itemsFile])
+        itemsView.setText(JSON.stringify(n) + "\n")
     }
     function setHidden(name, off) {
         saveItems({ hidden: items.hidden.filter(n => n !== name).concat(off ? [name] : []), order: items.order })

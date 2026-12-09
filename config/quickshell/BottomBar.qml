@@ -33,23 +33,25 @@ Singleton {
     readonly property bool quick: part("quick")          // SessionsQuick shows with a quick task only
     readonly property bool ask: part("ask")
 
-    // Shown at once here, then saved (the file's watch brings the same back). Renamed into place: a half-written file
-    // would read as "on" for a moment
-    function save(path, text) {
-        Quickshell.execDetached(["bash", "-c", 'mkdir -p "${2%/*}" && printf "%s\\n" "$1" > "$2.tmp" && mv "$2.tmp" "$2"', "_", text, path])
-    }
-    function setOn(v) { on = v; save(onFile, v ? "on" : "off") }
+    // Shown at once here, then saved (the file's watch brings the same back). Atomic (a half-written file would read as
+    // "on" for a moment) and in-process, so quick changes land in order: a bash per save shared one .tmp (#4762)
+    function save(view, text) { view.setText(text + "\n") }
+    function setOn(v) { on = v; save(onView, v ? "on" : "off") }
     function setPart(name, v) {
         hidden = hidden.filter(n => n !== name).concat(v ? [] : [name])
-        save(partsFile, JSON.stringify({ hidden: hidden }))
+        save(partsView, JSON.stringify({ hidden: hidden }))
     }
 
     FileView {
+        id: onView
+        atomicWrites: true
         path: bb.onFile; watchChanges: true; onFileChanged: reload(); printErrors: false
         onLoaded: bb.on = text().trim() !== "off"
         onLoadFailed: bb.on = true
     }
     FileView {
+        id: partsView
+        atomicWrites: true
         path: bb.partsFile; watchChanges: true; onFileChanged: reload(); printErrors: false
         onLoaded: {
             let v = null

@@ -43,10 +43,7 @@ Column {
     signal close()
 
     function refresh() { infoProc.running = true; if (!btStateProc.running) btStateProc.running = true }
-    function run(args) {
-        setProc.command = [m.eq].concat(args)
-        setProc.running = true
-    }
+    function run(args) { setProc.run([m.eq].concat(args)) }
     Component.onCompleted: refresh()
     // Every 2 s; every 0.4 s while a picked listening mode is on its way to the headphones
     Timer { interval: m.ancPending !== "" ? 400 : 2000; repeat: true; running: true; onTriggered: m.refresh() }
@@ -91,9 +88,11 @@ Column {
         modeProc.environment = { "BTMIC": m.btMic, "MODE": mode, "CARD": m.btState.card }
         modeProc.running = true
     }
-    Sh {
+    // One at a time, in order: `eq set` can take over a second (it starts EasyEffects), and a Process set running again
+    // meanwhile does nothing, so a volume limit or listening mode right after a preset was dropped (#4762)
+    ShQueue {
         id: setProc
-        onResult: () => { m.refresh(); TopBar.refresh("headphones") }
+        onDone: if (!busy) { m.refresh(); TopBar.refresh("headphones") }
     }
 
     MenuHeader { width: parent.width; title: "Headphones" }
