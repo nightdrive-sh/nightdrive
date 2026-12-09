@@ -123,10 +123,9 @@ Item {
         }
         if (it.kind === "remindadd") {
             l.open = false
-            // Through bash for its error message on stdout (Sh reads only that)
-            addProc.command = ["bash", "-c", 'exec "$0" "$@" 2>&1', cmdPath, "add", pick.ev || pick.hm || String(pick.min), "--json", "--"]
-                .concat(l.query.trim() !== "" ? [l.query.trim()] : [])
-            addProc.running = true
+            // Its error message is in the text (stderr merged)
+            addProc.run([cmdPath, "add", pick.ev || pick.hm || String(pick.min), "--json", "--"]
+                .concat(l.query.trim() !== "" ? [l.query.trim()] : []))
             return true
         }
         if (it.kind === "reminder") { cancel(it); return true }
@@ -149,8 +148,7 @@ Item {
         if (!arm(it.armKey)) return
         pending = pending.filter(p => p.id !== it.id)   // gone at once; the list is read again after
         launcher.keepSelection()
-        cancelProc.command = [cmdPath, "cancel", it.id]
-        cancelProc.running = true
+        cancelProc.run([cmdPath, "cancel", it.id])
     }
     function arm(key) {
         if (launcher.armed !== key) { launcher.armed = key; disarmTimer.restart(); return false }
@@ -166,12 +164,13 @@ Item {
         onResult: text => { try { r.pending = (JSON.parse(text).reminders || []).filter(p => p.state !== "open") } catch (e) { r.pending = [] } }
     }
     // The timer didn't start (no systemd user session): said in a notification, as the launcher is closed by then
-    Sh {
+    ShQueue {
         id: addProc
-        onResult: text => {
+        onDone: (job, text) => {
             try { JSON.parse(text); listProc.running = true }
             catch (e) { Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Remind", "Reminder not set", text.trim() || "remind failed"]) }
         }
     }
-    Sh { id: cancelProc; onResult: listProc.running = true }
+    // One at a time, in order (a quick second cancel isn't lost, #4755), read back after the last
+    ShQueue { id: cancelProc; onDone: if (!busy) listProc.running = true }
 }

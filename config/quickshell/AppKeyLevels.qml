@@ -103,8 +103,7 @@ Item {
     }
     function run(selectKey, args) {
         done = selectKey
-        setProc.command = ["bash", "-c", "exec 2>&1; \"$0\" \"$@\"", script].concat(args)   // its errors too
-        setProc.running = true
+        setProc.run([script].concat(args))   // its errors too (stderr merged); one at a time, none lost (#4755)
     }
 
     Sh {
@@ -121,9 +120,9 @@ Item {
             d.fresh = false
         }
     }
-    Sh {
+    ShQueue {
         id: setProc   // then back to the list, which is read again (entered)
-        onResult: text => {
+        onDone: (job, text) => {
             if (text.trim() !== "") Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "App shortcuts", "Couldn't change it", text.trim()])
             d.launcher.go("appkeys")
         }

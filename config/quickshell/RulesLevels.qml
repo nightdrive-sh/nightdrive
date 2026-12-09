@@ -115,16 +115,14 @@ Item {
         if (it.kind === "rulealarm") {
             alarms = it.id === "all" ? [] : alarms.filter(a => a.id !== it.id)    // gone at once; read again after
             launcher.keepSelection()
-            ackProc.command = [scripts + "alarm", "ack", it.id]
-            ackProc.running = true
+            ackProc.run([scripts + "alarm", "ack", it.id])
             return true
         }
         if (it.kind === "rule") { remove(it); return true }
         if (it.kind === "ruledefault") {
             defaults = defaults.map(x => x.id === it.id ? Object.assign({}, x, { muted: !x.muted }) : x)
             launcher.keepSelection()
-            doProc.command = [scripts + "rules", it.muted ? "unmute" : "mute", it.id]
-            doProc.running = true
+            doProc.run([scripts + "rules", it.muted ? "unmute" : "mute", it.id])
             return true
         }
         return false
@@ -142,8 +140,7 @@ Item {
         if (!arm(it.armKey)) return
         rules = rules.filter(x => x.id !== it.id)
         launcher.keepSelection()
-        doProc.command = [scripts + "rules", "remove", it.id]
-        doProc.running = true
+        doProc.run([scripts + "rules", "remove", it.id])
     }
     function arm(key) {
         if (launcher.armed !== key) { launcher.armed = key; disarmTimer.restart(); return false }
@@ -166,6 +163,7 @@ Item {
         command: [r.scripts + "alarm", "list", "--json"]
         onResult: text => { try { r.alarms = JSON.parse(text).alarms || [] } catch (e) { r.alarms = [] } }
     }
-    Sh { id: ackProc; onResult: alarmProc.running = true }
-    Sh { id: doProc; onResult: listProc.running = true }
+    // One at a time, in order, read back after the last: a quick second change isn't lost (#4755)
+    ShQueue { id: ackProc; onDone: if (!busy) alarmProc.running = true }
+    ShQueue { id: doProc; onDone: if (!busy) listProc.running = true }
 }

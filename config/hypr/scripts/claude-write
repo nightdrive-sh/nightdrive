@@ -281,6 +281,9 @@ list_instructions() {
 change_instruction() {
   local what=$1 line=$2 tmp
   [[ -z ${line//[[:space:]]/} || $line == *$'\n'* ]] && { echo "claude-write $what: one line of text" >&2; exit 2; }
+  # The file takes a # line as a comment: added as typed, it would leave In use and show as an example (#4755)
+  [[ $what == add && $line =~ ^[[:space:]]*# ]] && { echo "claude-write add: an instruction can't start with #" >&2; exit 2; }
+  lock
   ensure_instructions
   tmp=$(mktemp "$INSTRUCTIONS.XXXXXX")
   local examples; examples=$(template | sed -n '/^# Examples:/,$p' | tail -n +2 | sed 's/^#[[:space:]]*//')
@@ -295,27 +298,38 @@ change_instruction() {
     END { if (what == "add" && !done) print line }' "$INSTRUCTIONS" >"$tmp" && mv "$tmp" "$INSTRUCTIONS"
 }
 
+# One change at a time, held until the script exits: the launcher starts them detached, and quick ones overlapped, each
+# reading the file before the other had written it (20 at once kept one, #4755)
+lock() {
+  mkdir -p "${SETTINGS%/*}"
+  exec 9>"$SETTINGS.lock"
+  flock 9
+}
+# The settings with jq's change ($@ after the file's JSON), written whole through a file of its own
+change_settings() {
+  local cur tmp
+  lock
+  cur=$(cat "$SETTINGS" 2>/dev/null); [[ -z $cur ]] && cur='{}'
+  tmp=$(mktemp "$SETTINGS.XXXXXX")
+  if jq "$@" <<<"$cur" >"$tmp"; then mv "$tmp" "$SETTINGS"; else rm -f "$tmp"; return 1; fi
+}
+
 # Your own left-out apps, by window class
 block_app() {
-  local what=$1 class=$2 cur
+  local what=$1 class=$2
   [[ -z $class ]] && { echo "claude-write $what: a window class" >&2; exit 2; }
-  mkdir -p "${SETTINGS%/*}"
-  cur=$(cat "$SETTINGS" 2>/dev/null); [[ -z $cur ]] && cur='{}'
-  jq --arg c "$class" --arg w "$what" \
-     '.blocked = ((.blocked // []) - [$c] + (if $w == "block" then [$c] else [] end))' <<<"$cur" >"$SETTINGS.tmp" \
-    && mv "$SETTINGS.tmp" "$SETTINGS"
+  change_settings --arg c "$class" --arg w "$what" \
+    '.blocked = ((.blocked // []) - [$c] + (if $w == "block" then [$c] else [] end))'
 }
 
 set_setting() {
-  local key=$1 value=$2 cur
+  local key=$1 value=$2
   case "$key=$value" in
     model=sonnet|model=opus|model=haiku) value="\"$value\"" ;;
     terminals=true|terminals=false) ;;
     *) echo "claude-write set: model sonnet|opus|haiku, or terminals true|false" >&2; exit 2 ;;
   esac
-  mkdir -p "${SETTINGS%/*}"
-  cur=$(cat "$SETTINGS" 2>/dev/null); [[ -z $cur ]] && cur='{}'
-  jq --arg k "$key" --argjson v "$value" '.[$k] = $v' <<<"$cur" >"$SETTINGS.tmp" && mv "$SETTINGS.tmp" "$SETTINGS"
+  change_settings --arg k "$key" --argjson v "$value" '.[$k] = $v'
 }
 
 case "${1:-}" in

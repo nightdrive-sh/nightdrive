@@ -123,11 +123,9 @@ Item {
         }
         if (it.kind === "scheduleadd") {
             l.open = false
-            // Through bash for its error message on stdout (Sh reads only that). A reading picked on its row is said
-            // with --run or --claude; before the script has read it, it decides itself.
-            addProc.command = ["bash", "-c", 'exec "$0" "$@" 2>&1', cmdPath, "add", "--json"]
-                .concat(it.as ? ["--" + it.as] : [], [pick.when, "--", it.name])
-            addProc.running = true
+            // Its error message is in the text (stderr merged). A reading picked on its row is said with --run or
+            // --claude; before the script has read it, it decides itself.
+            addProc.run([cmdPath, "add", "--json"].concat(it.as ? ["--" + it.as] : [], [pick.when, "--", it.name]))
             return true
         }
         if (it.kind === "scheduled") { cancel(it); return true }
@@ -137,8 +135,7 @@ Item {
     function ctrlActivate(it) {
         if (!it || it.kind !== "scheduled") return false
         launcher.open = false
-        runProc.command = [cmdPath, "run", it.id]
-        runProc.running = true
+        changeProc.run([cmdPath, "run", it.id])
         return true
     }
     // ⌘⌫ (IPC deleteSelected) or Delete on a waiting one with nothing typed: the same as Enter on it
@@ -154,8 +151,7 @@ Item {
         if (!arm(it.armKey)) return
         pending = pending.filter(p => p.id !== it.id)   // gone at once; the list is read again after
         launcher.keepSelection()
-        cancelProc.command = [cmdPath, "cancel", it.id]
-        cancelProc.running = true
+        changeProc.run([cmdPath, "cancel", it.id])
     }
     function arm(key) {
         if (launcher.armed !== key) { launcher.armed = key; disarmTimer.restart(); return false }
@@ -196,13 +192,13 @@ Item {
         onResult: text => { try { r.pending = JSON.parse(text).commands || [] } catch (e) { r.pending = [] } }
     }
     // Not added (no systemd user session, a line that doesn't parse): said in a notification, as the launcher is closed
-    Sh {
+    ShQueue {
         id: addProc
-        onResult: text => {
+        onDone: (job, text) => {
             try { JSON.parse(text); listProc.running = true }
             catch (e) { Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Schedule", "Not scheduled", text.trim() || "schedule failed"]) }
         }
     }
-    Sh { id: cancelProc; onResult: listProc.running = true }
-    Sh { id: runProc; onResult: listProc.running = true }
+    // Cancel and run now, one at a time and in order (a quick second cancel isn't lost, #4755), read back after the last
+    ShQueue { id: changeProc; onDone: if (!busy) listProc.running = true }
 }

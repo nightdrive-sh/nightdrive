@@ -56,9 +56,11 @@ Item {
             p.sel(); p.st = got
         }
     }
-    Sh {
+    // One at a time, in order: a cancel given while another runs isn't lost (#4755)
+    ShQueue {
         id: actProc
-        onResult: text => {
+        mergeStderr: false   // its answer is JSON
+        onDone: (job, text) => {
             p.sel()
             let out = {}
             try { out = JSON.parse(text) } catch (e) { out = { error: text.trim() || "nightdrive printers didn't answer" } }
@@ -68,7 +70,7 @@ Item {
             if (!p.fileOk) readProc.running = true   // no service to tell us: ask again
         }
     }
-    function run(args) { message = ""; actProc.command = [nd, "printers"].concat(args, ["--json"]); actProc.running = true }
+    function run(args) { message = ""; actProc.run([nd, "printers"].concat(args, ["--json"])) }
     // A cancelled job leaves the list once the service has heard of it from CUPS
     function settle() { canceling = canceling.filter(id => jobs.some(j => j.id === id)) }
 

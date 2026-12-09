@@ -151,18 +151,15 @@ Item {
     }
     Timer { id: disarmTimer; interval: 4000; onTriggered: if (r.launcher) r.launcher.armed = "" }
 
-    // A change, then the list read again. Through bash for its error on stdout (Sh reads only that): said in a
-    // notification, as the row it came from may be gone by then
-    function run(args) {
-        changeProc.command = ["bash", "-c", 'exec "$0" "$@" 2>&1', cmdPath].concat(args, ["--json"])
-        changeProc.running = true
-    }
-    Sh {
+    // A change, then the list read again once the last is written; one at a time, so a quick second one isn't lost
+    // (#4755). Its error (stderr is in the text) is said in a notification, as the row it came from may be gone by then
+    function run(args) { changeProc.run([cmdPath].concat(args, ["--json"])) }
+    ShQueue {
         id: changeProc
-        onResult: text => {
+        onDone: (job, text) => {
             try { JSON.parse(text) }
             catch (e) { Quickshell.execDetached(["notify-send", "-a", "Places", "Places", text.trim() || "places failed"]) }
-            r.refresh()
+            if (!busy) r.refresh()
         }
     }
     Sh {

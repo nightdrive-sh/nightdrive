@@ -53,7 +53,7 @@ Item {
         if (it.kind === "dictmedia") {
             sel()
             media = { mode: it.key, modes: media.modes }   // at once on screen, then written
-            change.command = [mediaBin, "set", it.key]; change.running = true
+            change.run([mediaBin, "set", it.key])
             return true
         }
         if (it.kind !== "dictmic") return false
@@ -76,7 +76,7 @@ Item {
         run(["move", cur.key, String(dir)])
         return true
     }
-    function run(args) { change.command = [bin].concat(args); change.running = true }
+    function run(args) { change.run([bin].concat(args)) }
 
     function rows() {
         const r = [{ kind: "header", name: "While you dictate" }]
@@ -117,8 +117,10 @@ Item {
             s.media = j
         }
     }
-    Sh {
+    // One change at a time, in order: a quick second Ctrl+Up while the first is written isn't lost (#4755). Read back
+    // once the last is written, so a read between them doesn't move a row back for a moment
+    ShQueue {
         id: change
-        onResult: text => { stateProc.running = true; mediaProc.running = true }
+        onDone: if (!busy) { stateProc.running = true; mediaProc.running = true }
     }
 }

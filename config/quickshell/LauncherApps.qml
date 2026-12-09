@@ -105,8 +105,8 @@ Item {
         const n = Object.assign({}, pinPending)
         n[appId(item)] = Object.assign({}, item, { shown: !item.shown })
         pinPending = n
-        pinProc.environment = { "ID": appId(item), "TO": item.shown ? "hidden" : "shown" }
-        pinProc.running = true
+        // queued: a second ⌃Enter while one is written waits its turn (#4755)
+        pinProc.run(["bash", "-c", pinScript], null, { "ID": appId(item), "TO": item.shown ? "hidden" : "shown" })
     }
     // A pending app is done once its new place is in the sources (and its old place is gone); the timer is a fallback
     function prunePins() {
@@ -122,13 +122,13 @@ Item {
     onAppsChanged: prunePins()
     onSyncHiddenChanged: prunePins()
     Timer { id: pinSettle; interval: 5000; onTriggered: root.pinPending = ({}) }
-    Sh {
-        id: pinProc
-        // The id moves to one list and out of the other; other keys in the file are kept (room for more settings later)
-        script: 'f="$HOME/.local/state/nightdrive/apps.json"; mkdir -p "${f%/*}"; [ -s "$f" ] || echo "{}" > "$f"
+    // The id moves to one list and out of the other; other keys in the file are kept (room for more settings later)
+    readonly property string pinScript: 'f="$HOME/.local/state/nightdrive/apps.json"; mkdir -p "${f%/*}"; [ -s "$f" ] || echo "{}" > "$f"
 jq --arg id "$ID" --arg to "$TO" \'.shown = ((.shown // []) - [$id]) | .hidden = ((.hidden // []) - [$id]) | .[$to] += [$id]\' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 "$HOME/.config/fuzzel/sync-apps" >/dev/null'
-        onResult: { hiddenProc.running = true; pinSettle.restart() }   // (prunePins runs when the lists change)
+    ShQueue {
+        id: pinProc
+        onDone: { hiddenProc.running = true; pinSettle.restart() }   // (prunePins runs when the lists change)
     }
 
     // Login apps (Settings › Apps › Startup, ⌥Enter on an app): hypr/scripts/autostart keeps the list and starts them at login
@@ -142,7 +142,11 @@ jq --arg id "$ID" --arg to "$TO" \'.shown = ((.shown // []) - [$id]) | .hidden =
         launcher.keepSelection()
         const id = appId(item)
         autostartIds = autostartIds.indexOf(id) >= 0 ? autostartIds.filter(x => x !== id) : autostartIds.concat([id])   // shown at once
-        Quickshell.execDetached([launcher.scripts + "/autostart", "toggle", id])
+        autostartQueue.run([launcher.scripts + "/autostart", "toggle", id])   // one at a time: none is lost (#4755)
+    }
+    ShQueue {
+        id: autostartQueue
+        onDone: if (!busy) autostartProc.running = true   // read back once the last is written
     }
 
     // overrides marked by sync-apps → ids of hidden apps

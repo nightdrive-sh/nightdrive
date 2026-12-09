@@ -63,14 +63,18 @@ Item {
         onRunningChanged: if (!running && again) { again = false; running = true }
     }
     function reread() { if (accessProc.running) accessProc.again = true; else accessProc.running = true }
-    Sh {
+    // Reads in order; the one after install or remove carries what was asked (its job), so a read started before that
+    // ended (re-entering the level) doesn't end the switch's busy: Enter then would queue the opposite command (#4755)
+    function readStatus(asked) { statusProc.run([nd, "mcp", "status", "--json", "--quick"], asked || null) }
+    ShQueue {
         id: statusProc
-        command: [w.nd, "mcp", "status", "--json", "--quick"]
-        onResult: text => {
+        mergeStderr: false   // its answer is JSON
+        onDone: (asked, text) => {
             if (w.launcher && w.levels.indexOf(w.launcher.level) >= 0) w.launcher.keepSelection()
             try { w.server = JSON.parse(text) } catch (e) { w.server = {} }   // shown as without Claude Code
+            if (!asked && (serverProc.running || w.serverAsked)) return   // still busy: its own read comes after
             // e.g. remove when the server was added by hand: it says so, and the switch stays as it was
-            if (w.serverAsked) w.serverError = w.serverOn === w.serverAsked.on ? "" : w.serverAsked.said
+            if (asked) w.serverError = w.serverOn === asked.on ? "" : asked.said
             w.serverAsked = null
             w.serverBusy = false
         }
@@ -81,7 +85,7 @@ Item {
         script: '"$HOME/.local/bin/nightdrive" mcp ' + (on ? "install" : "remove") + " --yes"
         onResult: text => {
             w.serverAsked = { on: serverProc.on, said: text.trim().split("\n").pop() || "It didn't change" }
-            statusProc.running = true
+            w.readStatus(w.serverAsked)
         }
     }
     // A change shows at once, and what applies is read back after it (a row set to the level's value follows it again)
@@ -110,7 +114,7 @@ Item {
     }
     function opened() {}
     function entered(level) {
-        if (level === "claudeaccess") { reread(); statusProc.running = true }
+        if (level === "claudeaccess") { reread(); readStatus() }
     }
 
     function items(level, q) {

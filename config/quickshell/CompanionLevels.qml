@@ -47,8 +47,10 @@ Item {
         if (it.kind === "systoggle" && it.key === "companion") {
             sel()
             message = ""
-            toggle.script = "'" + bin + "' " + (state === "on" ? "off" : "on")
-            toggle.running = true
+            // Shown at once and queued: a quick second press acts on the new state and isn't lost (#4755)
+            const to = state === "on" ? "off" : "on"
+            state = to
+            toggle.run([bin, to])
             return true
         }
         if (it.kind === "compurl") { launcher.rowCopy.copyText(it.copy); return true }
@@ -75,6 +77,7 @@ Item {
         id: statusProc
         command: [s.bin, "status", "--json"]
         onResult: text => {
+            if (toggle.busy) return   // a read between two changes would move the switch back for a moment
             let j
             try { j = JSON.parse(text) } catch (e) { j = {} }
             const st = j.state || "", run = !!j.running, u = j.url || "", ts = !!j.tailscale
@@ -83,12 +86,12 @@ Item {
             s.state = st; s.running = run; s.url = u; s.tailscale = ts
         }
     }
-    Sh {
+    ShQueue {
         id: toggle
-        onResult: text => {
+        onDone: (job, text, code) => {
             s.sel()
-            if (toggle.exitCode !== 0) s.message = text.trim().split("\n").pop().replace(/^companion: /, "")
-            statusProc.running = true
+            if (code !== 0) s.message = text.trim().split("\n").pop().replace(/^companion: /, "")
+            if (!busy) statusProc.running = true
         }
     }
 }

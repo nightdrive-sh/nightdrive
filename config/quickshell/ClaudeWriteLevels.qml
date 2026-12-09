@@ -125,8 +125,10 @@ Item {
             const edit = { kind: "cwedit", name: "Open in text editor", glyph: "external-link" }
             const typed = l.query.trim()
             if (typed !== "") {
-                const add = on.indexOf(typed) < 0 ? [{ kind: "cwadd", name: "Add “" + typed + "”", glyph: "plus", value: typed }] : []
-                return { all: add.concat(rows, ex).map(r => ({ item: r, text: r.kind === "cwadd" ? typed : r.name })) }
+                // The file takes a # line as a comment, so claude-write refuses one (#4755): said here instead of an Add
+                const add = typed.startsWith("#") ? [{ kind: "note", name: "An instruction can't start with #: the file reads such a line as a comment" }]
+                          : on.indexOf(typed) < 0 ? [{ kind: "cwadd", name: "Add “" + typed + "”", glyph: "plus", value: typed }] : []
+                return { all: add.concat(rows, ex).map(r => ({ item: r, text: r.kind === "cwadd" || r.kind === "note" ? typed : r.name })) }
             }
             return [{ kind: "header", name: "In use" }]
                 .concat(rows.length ? rows : [{ kind: "note", name: "None yet: type one, or turn on an example" }],
