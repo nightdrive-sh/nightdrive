@@ -1,0 +1,30 @@
+{
+  "tools": [
+    {
+      "name": "wake_list",
+      "title": "Computers to wake",
+      "description": "The user's other computers that `nightdrive wake` can start over the network (Wake-on-LAN): name (the one ssh reaches it by), mac, iface, ip, via (the always-on helper on its network that sends the packet when this computer is away; empty: only from that network), learned (date) and home (whether this computer is on its network now). Use it for a name before wake_machine. A computer not listed is learned by the user with `nightdrive wake learn NAME --via HOST` while it is on.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "wake", "list", "--json"],
+      "class": "read",
+      "area": "sound-display"
+    },
+    {
+      "name": "wake_machine",
+      "title": "Wake a computer",
+      "description": "Starts one of the user's other computers from sleep or off with Wake-on-LAN: from this computer on its network, else through its helper over ssh. The user allows it on screen first. It then waits up to 2 minutes for the computer's ssh to answer: {name, route (direct, via, none), via, sent, already (it was awake: nothing sent), awake, seconds}. When it doesn't answer in time the call fails with that answer's JSON (awake false): it may still be starting, or Wake-on-LAN is off in its firmware; say so rather than try again at once.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$", "title": "Computer", "description": "Its name from wake_list"}
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "wake", "--json", "--timeout", "120", "--", "{name}"],
+      "timeout": 180,
+      "class": "act",
+      "area": "sound-display"
+    }
+  ]
+}
