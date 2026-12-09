@@ -46,6 +46,43 @@ class DetectTest(unittest.TestCase):
         self.assertEqual(presence.detect(idle=lambda: None, locked=lambda: False), "")
 
 
+class RealLockTest(unittest.TestCase):
+    """A preview of the lock screen or a lock that has unlocked isn't the session locked (#4743)."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+
+    def qs(self, pid, env, log=None):
+        os.makedirs(f"{self.dir}/proc/{pid}")
+        with open(f"{self.dir}/proc/{pid}/environ", "wb") as f:
+            f.write(b"\0".join(v.encode() for v in env) + b"\0")
+        if log is not None:
+            os.makedirs(f"{self.dir}/run/quickshell/by-pid/{pid}")
+            with open(f"{self.dir}/run/quickshell/by-pid/{pid}/log.log", "w") as f:
+                f.write(log)
+
+    def real(self, pid):
+        return presence.real_lock(pid, proc=f"{self.dir}/proc", runtime=f"{self.dir}/run")
+
+    def test_a_lock(self):
+        self.qs(10, ["HOME=/h", "NIGHTDRIVE_LOCK_PAM=nightdrive-lock"], "nightdrive-lock: secure\n")
+        self.qs(11, ["NIGHTDRIVE_LOCK_PAM=x"])          # just started: no log yet
+        self.assertTrue(self.real(10))
+        self.assertTrue(self.real(11))
+
+    def test_a_preview_or_another_qs(self):
+        self.qs(20, ["NIGHTDRIVE_LOCK_PAM=x", "NIGHTDRIVE_LOCK_PREVIEW=1"])
+        self.qs(21, ["HOME=/h"])
+        self.assertFalse(self.real(20))
+        self.assertFalse(self.real(21))
+        self.assertFalse(self.real(22))                  # gone meanwhile
+
+    def test_unlocking(self):
+        self.qs(30, ["NIGHTDRIVE_LOCK_PAM=x"], "nightdrive-lock: secure\nnightdrive-lock: unlocked\n")
+        self.assertFalse(self.real(30))
+
+
 class SetTest(unittest.TestCase):
     def setUp(self):
         self.now = ""

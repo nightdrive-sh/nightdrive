@@ -1,7 +1,8 @@
 """Whether you are at the computer or away (protocol.md › State, "presence"): away, a tap on a session's tile opens its
 own view on the page instead of bringing its window up on a computer nobody is looking at.
 
-Away is the session locked (the lock that hypr/scripts/lock starts: greeter/lock.qml, or hyprlock in its place), or no
+Away is the session locked (the lock that hypr/scripts/lock starts: greeter/lock.qml, or hyprlock in its place; not a
+preview of it), or no
 input for IDLE_LIMIT. The idle time is logind's: hypridle sets the session's IdleHint a minute after the last input
 (hypr/hypridle.conf, as Ferry reads it), and IdleSinceHint says when. Companion's own keys and focus go through
 hyprctl dispatch, not through an input device, so they don't count as you being there.
@@ -16,9 +17,11 @@ import time
 
 IDLE_LIMIT = 300           # seconds without input before you count as away
 IDLE_AFTER = 60            # hypridle sets IdleHint this long after the last input (hypridle.conf's first listener)
-LOCKS = (["-f", "[q]s -p .*/greeter/lock\\.qml"], ["-x", "hyprlock"])
+LOCK_QML = "[q]s -p .*/greeter/lock\\.qml"
+PROC = "/proc"
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
 # Where hypr/scripts/claude-notify reads it (#3065): away, a request waits for Companion even in the active window
-STATE_FILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "nightdrive", "presence.json")
+STATE_FILE = os.path.join(RUNTIME, "nightdrive", "presence.json")
 
 
 def _run(argv):
@@ -50,10 +53,30 @@ def _idle():
     return idle_seconds(_run(["loginctl", "show-session", sid, "-p", "IdleHint", "-p", "IdleSinceHint"]), time.time())
 
 
+def real_lock(pid, proc=PROC, runtime=RUNTIME):
+    """A lock.qml that hypr/scripts/lock started and that hasn't unlocked, as hypr/scripts/locks.sh tells it (#4743):
+    a preview (`nightdrive preview login`, an agent's under testwin) runs the same argv with NIGHTDRIVE_LOCK_PREVIEW=1
+    and locks nothing, and a lock that has logged "nightdrive-lock: unlocked" quits a second later."""
+    try:
+        with open(f"{proc}/{pid}/environ", "rb") as f:
+            env = f.read().split(b"\0")
+    except OSError:
+        return False
+    if not any(v.startswith(b"NIGHTDRIVE_LOCK_PAM=") for v in env) or b"NIGHTDRIVE_LOCK_PREVIEW=1" in env:
+        return False
+    try:
+        with open(f"{runtime}/quickshell/by-pid/{pid}/log.log", errors="replace") as f:
+            return "nightdrive-lock: unlocked" not in f.read()
+    except OSError:
+        return True              # no log yet: a lock just started
+
+
 def _locked():
     """The lock is up: only this session's processes (a sandbox container's runs as the same user), as lock does."""
     mine = ["pgrep", "--ns", str(os.getpid()), "--nslist", "pid", "-u", str(os.getuid())]
-    return any(_run(mine + match).strip() for match in LOCKS)
+    if _run(mine + ["-x", "hyprlock"]).strip():     # lock's fallback when lock.qml can't start
+        return True
+    return any(real_lock(p) for p in _run(mine + ["-f", LOCK_QML]).split())
 
 
 def detect(idle=_idle, locked=_locked):
