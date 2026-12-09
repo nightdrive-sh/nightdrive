@@ -71,7 +71,7 @@ def checked(folder, must_exist=True):
 def overview(notes=None):
     """The folders with their notes' counts (each one's own and all under it) and the tags with theirs."""
     if notes is None:
-        notes = [store.brief(p) for p in store.all_paths()]
+        notes = [row for _, _, row in store.each_note()]
     folders = []
     for f in all_folders():
         own = sum(1 for n in notes if n["folder"] == f)

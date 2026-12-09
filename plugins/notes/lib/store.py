@@ -37,9 +37,28 @@ def all_paths():
     found = []
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = [d for d in dirnames if not d.startswith(".")]
-        found += [p for f in filenames if f.endswith(SUFFIX) and not f.startswith(".")
-                  and inside(p := Path(dirpath) / f)]
-    return sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
+        for f in filenames:
+            p = Path(dirpath) / f
+            if not f.endswith(SUFFIX) or f.startswith("."):
+                continue
+            # A file may go between the walk and here (refile's link-then-unlink, the Hub's sync, Files): it's simply
+            # not a note any more, not an error that fails the whole listing (#4784)
+            try:
+                if inside(p):
+                    found.append((p.stat().st_mtime, p))
+            except OSError:
+                continue
+    return [p for _, p in sorted(found, key=lambda m: m[0], reverse=True)]
+
+
+def each_note():
+    """(path, text, brief) of every note, newest first, those gone or unreadable since the walk left out (#4784)."""
+    for p in all_paths():
+        try:
+            text = read_text(p)
+            yield p, text, brief(p, text)
+        except OSError:
+            continue
 
 
 def inside(path):
@@ -80,7 +99,11 @@ def find(who):
     paths = all_paths()
     want = who.lower()
     for p in paths:
-        if title_of(p).lower() == want or note_id(p)[:-len(SUFFIX)].lower() == want:
+        try:
+            title = title_of(p)
+        except OSError:     # gone since the walk (#4784)
+            continue
+        if title.lower() == want or note_id(p)[:-len(SUFFIX)].lower() == want:
             return p
     raise NoteError(f"There's no note {who!r} in {home(ROOT)}: notes list gives the ids, notes search finds by text.")
 

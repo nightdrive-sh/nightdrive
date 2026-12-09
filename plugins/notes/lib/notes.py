@@ -16,7 +16,9 @@ terminal and Claude's tools (mcp.json), and the three changes Claude can make, e
     notes.py create [--json] [--folder F] --untitled
                                                  a new note to write its title in: "Untitled.md", its text "# "
     notes.py append [--json] NOTE                the text on stdin added to the end of the note
-    notes.py unappend NOTE BEFORE AFTER          append's undo: back to BEFORE bytes, if it is still AFTER long
+    notes.py unappend --expect MD5 NOTE BEFORE AFTER
+                                                 append's undo: back to BEFORE bytes, if it is still AFTER long and
+                                                 the text of that MD5 (append --json gives all three)
     notes.py write [--json] [--expect MD5] [--md5 MD5] NOTE
                                                  the note's whole text replaced by stdin (the window's editor); with
                                                  --expect only while the file is still the text of that MD5, else
@@ -69,9 +71,8 @@ def list_notes(limit, folder="", tag="", bodies=False):
     list itself is those in folder (and under it) with tag, at most limit of them.
     bodies: the window knows by it an open note renamed or moved elsewhere, as a rename changes only the heading."""
     notes = []
-    for p in store.all_paths():
-        text = store.read_text(p)
-        notes.append(dict(store.brief(p, text), **({"body": renaming.body_md5(text)} if bodies else {})))
+    for p, text, row in store.each_note():
+        notes.append(dict(row, **({"body": renaming.body_md5(text)} if bodies else {})))
     result = folders.overview(notes)
     folder = folders.checked(folder) if folder else ""
     picked = [n for n in notes if folders.under(folder, n["folder"]) and (not tag or tagging.has_tag(n["tags"], tag))]
@@ -81,12 +82,11 @@ def list_notes(limit, folder="", tag="", bodies=False):
 def search(query, limit):
     words = query.lower().split()
     found = []
-    for p in store.all_paths():
-        text = store.read_text(p)
-        hay = (store.title_of(p, text) + "\n" + text).lower()
+    for p, text, row in store.each_note():
+        hay = (row["title"] + "\n" + text).lower()
         if all(w in hay for w in words):
             lines = [ln.strip() for ln in text.splitlines() if any(w in ln.lower() for w in words) and ln.strip()]
-            found.append(dict(store.brief(p, text), lines=lines[:MATCH_LINES]))
+            found.append(dict(row, lines=lines[:MATCH_LINES]))
     return {"query": query, "count": len(found), "notes": found[:limit]}
 
 
@@ -130,7 +130,14 @@ def append(who, text):
         ends_in_newline = before == 0 or f.read(1) == b"\n"
     with open(p, "a", encoding="utf-8") as f:
         f.write(("" if ends_in_newline else "\n") + text.rstrip("\n") + "\n")
-    return dict(store.brief(p), size_before=before, size_after=p.stat().st_size)
+    after = p.read_bytes()
+    # md5: the whole file as append left it, which unappend checks, as the size alone doesn't tell an edit of the same
+    # length ("- milk" made "- eggs") from the text added (#4784)
+    return dict(store.brief(p), size_before=before, size_after=len(after), md5=file_digest(after))
+
+
+def file_digest(data):
+    return store.digest(data.decode("utf-8", "replace"))
 
 
 digest = store.digest
@@ -162,13 +169,17 @@ def write(nid, text, expect=None, md5=None):
     return dict(store.brief(p), md5=digest(text))
 
 
-def unappend(who, before, after):
-    """Takes off what append added, only while the note is as append left it: an edit since then is the user's."""
+def unappend(who, before, after, expect):
+    """Takes off what append added, only while the note is as append left it, byte for byte (expect: append's md5): an
+    edit since then is the user's, even one that kept the size (#4784)."""
+    if not 0 <= before <= after:
+        raise NoteError(f"{who} is left as it is: {before} to {after} bytes isn't what append adds.")
     p = store.path_of(who)
-    if p.stat().st_size != after:
-        raise NoteError(f"{who} has changed since the text was added, so it's left as it is (Apostrophe can take "
-                        "the text out).")
     with open(p, "r+b") as f:
+        data = f.read()
+        if len(data) != after or file_digest(data) != expect:
+            raise NoteError(f"{who} has changed since the text was added, so it's left as it is (Apostrophe can "
+                            "take the text out).")
         f.truncate(before)
     return store.brief(p)
 
@@ -359,12 +370,17 @@ def main(argv):
     elif command == "append":
         out(append(arg, stdin_text()), as_json, lambda n: f"Added to {n['id']}")
     elif command == "unappend":
+        # Positional, not joined as hashed() does: NOTE may have spaces, and BEFORE and AFTER come after it
+        plain = [a for a in rest if a != "--json"]
         try:
-            plain = [a for a in rest if a != "--json"]
+            i = plain.index("--expect")
+            expect = plain[i + 1]
+            del plain[i:i + 2]
             who, before, after = plain[0], int(plain[1]), int(plain[2])
         except (IndexError, ValueError):
-            raise NoteError("Usage: notes unappend NOTE BEFORE AFTER (sizes in bytes, as append --json gives them)")
-        out(unappend(who, before, after), as_json, lambda n: f"Took the added text off {n['id']}")
+            raise NoteError("Usage: notes unappend --expect MD5 NOTE BEFORE AFTER (as append --json gives them; an "
+                            "undo from before #4784 has no MD5, so it can't be checked and the note is left as it is)")
+        out(unappend(who, before, after, expect), as_json, lambda n: f"Took the added text off {n['id']}")
     elif command == "write":
         nid, hashes = hashed(rest)
         out(write(nid, stdin_text(exact=True), **hashes), as_json, lambda n: f"Wrote {n['id']}")

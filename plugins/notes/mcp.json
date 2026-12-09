@@ -90,7 +90,7 @@
       },
       "command": ["notes", "append", "--json", "{note}"],
       "stdin": "{text}",
-      "undo": ["notes", "unappend", "{id}", "{size_before}", "{size_after}"],
+      "undo": ["notes", "unappend", "--expect", "{md5}", "{id}", "{size_before}", "{size_after}"],
       "notice": "Added to the note {title}",
       "class": "change",
       "area": "notes"

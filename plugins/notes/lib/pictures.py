@@ -58,7 +58,10 @@ def own(note, text, skip=()):
     for other in store.all_paths():
         if other == note or other in skip or other.is_symlink():
             continue
-        mine -= linked(text_of(other), other.parent)
+        try:
+            mine -= linked(text_of(other), other.parent)
+        except OSError:     # gone since the walk: it links nothing now (#4784)
+            continue
         if not mine:
             break
     return mine
