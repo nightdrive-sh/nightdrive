@@ -17,6 +17,7 @@ exec 9>"${XDG_RUNTIME_DIR:-/run/user/$UID}/ee-follow.lock"
 flock -n 9 || exit 0
 SETTLE=3      # seconds after the last change before checking: Bluetooth and AirPlay outputs take a moment to get ports
 MIN_GAP=60    # seconds between restarts at the least, so an output EasyEffects can never link to doesn't loop
+RETRY=5       # seconds before connecting to PipeWire again
 DEBUG=~/.local/state/nightdrive/easyeffects-debug
 run=${XDG_RUNTIME_DIR:-/run/user/$UID}
 conf=~/.config/easyeffects/db/easyeffectsrc
@@ -79,11 +80,17 @@ later() {
 }
 
 pgrep -x easyeffects >/dev/null || start_ee
-later 10   # at login: give EasyEffects time to link
-# pactl without the lock too: it outlives a killed ee-follow until its next event
-pactl subscribe 9>&- | while read -r line; do
-  case $line in
-    # the default output changed (server), an output came or went, or a sink's state changed (playback started)
-    "Event 'change' on server"* | "Event "*" on sink #"*) later "$SETTLE" ;;
-  esac
+# pactl subscribe ends when it loses the server (pipewire-pulse restarted, upgraded or crashed): connect again after
+# RETRY seconds, catching up first on what may have changed meanwhile, rather than ending until the next login (#4745)
+# Right after such a restart is when EasyEffects most often stays unlinked, so each connection checks once.
+while :; do
+  later 10   # at login, or the server back: give EasyEffects time to link
+  # pactl without the lock too: it outlives a killed ee-follow until its next event
+  while read -r line; do
+    case $line in
+      # the default output changed (server), an output came or went, or a sink's state changed (playback started)
+      "Event 'change' on server"* | "Event "*" on sink #"*) later "$SETTLE" ;;
+    esac
+  done < <(pactl subscribe 9>&- 2>/dev/null)
+  sleep "$RETRY"
 done
