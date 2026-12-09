@@ -87,6 +87,13 @@ class Turn(unittest.TestCase):
         self.assertEqual(self.performed, [c, a])
         self.assertEqual(changes.get(b)["state"], "undone")
 
+    def test_gone_from_the_log_is_a_failure(self):
+        """One pushed out of the log may still be in place: reported, not passed over as undone meanwhile"""
+        a = self.add("Added A")
+        self.meanwhile = a
+        with mock.patch.object(changes, "get", return_value=None), self.assertRaises(ToolError):
+            undo_turn.undo_turn(CONV, self.start)
+
     def test_nothing_left(self):
         changes.mark(self.add("Added A"), "undone")
         self.assertEqual(undo_turn.undo_turn(CONV, self.start), {"undone": []})

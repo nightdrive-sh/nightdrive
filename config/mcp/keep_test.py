@@ -14,9 +14,12 @@ import tempfile
 import textwrap
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.dont_write_bytecode = True
 
 # keep.py run with the card a stand-in, no unit and no wait before asking; it is the watcher's command too
 STAND_IN = textwrap.dedent(f"""
@@ -33,9 +36,11 @@ STAND_IN = textwrap.dedent(f"""
             raise RuntimeError("the card broke")
         return how == "yes"
     confirm.ask = ask
-    keep.SETTLE, keep.START_WAIT = 0, 5
+    keep.SETTLE, keep.START_WAIT = 0, float(os.environ.get("KEEP_TEST_START_WAIT", "5"))
     keep.in_unit = lambda cmd: False
     keep.SELF = [sys.executable, __file__]
+    if "--watch" in sys.argv:
+        time.sleep(float(os.environ.get("KEEP_TEST_LATE", "0")))   # a unit slow to start
     keep.main()
 """)
 
@@ -51,12 +56,12 @@ class Keep(unittest.TestCase):
         self.script.write_text(STAND_IN)
         self.reverted, self.kept = self.dir / "reverted", self.dir / "kept"
 
-    def start(self, how):
+    def start(self, how, **env):
         mark = "import sys; open(sys.argv[1], 'a').write('x')"
         argv = [sys.executable, str(self.script), "--title", "Keep this display scale?", "--field", "Display", "eDP-1",
                 "--with", '{"scale": 2}', "--kept", json.dumps([sys.executable, "-c", mark, str(self.kept)]),
                 "--", sys.executable, "-c", mark, str(self.reverted)]
-        env = dict(os.environ, KEEP_TEST_ASK=how, XDG_RUNTIME_DIR=str(self.runtime))
+        env = dict(os.environ, KEEP_TEST_ASK=how, XDG_RUNTIME_DIR=str(self.runtime), **env)
         caller = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: caller.poll() is None and caller.kill())
         return caller
@@ -136,6 +141,45 @@ class Keep(unittest.TestCase):
                 break
             time.sleep(0.05)
         self.assertEqual(list(self.runtime.iterdir()), [])
+
+    def settled(self):
+        """Once the late watcher has come and gone: nothing left in the runtime folder."""
+        for _ in range(100):
+            if not list(self.runtime.iterdir()):
+                return
+            time.sleep(0.05)
+        self.fail("the folder stayed")
+
+    def test_watcher_too_late_asks_nothing(self):
+        """The caller gave up and went back: a watcher starting after that goes back too, and never asks (its Keep
+        would keep what the caller reported gone back)."""
+        answer = self.answer(self.start("yes", KEEP_TEST_LATE="1", KEEP_TEST_START_WAIT="0.3"))
+        self.assertEqual(answer["reason"], "the keep question ended without an answer")
+        time.sleep(1.5)
+        self.settled()
+        self.assertFalse(self.kept.exists())
+        self.assertEqual(self.reverted.read_text(), "xx", "the caller's and the late watcher's")
+
+    def test_interrupted_before_the_watcher_goes_back(self):
+        caller = self.start("yes", KEEP_TEST_LATE="1")
+        time.sleep(0.3)   # started, its watcher not yet
+        caller.send_signal(signal.SIGINT)
+        caller.communicate(timeout=30)
+        self.assertEqual(self.reverted.read_text(), "x")
+        time.sleep(1.5)
+        self.settled()
+        self.assertFalse(self.kept.exists())
+
+    def test_systemd_leaves_the_arguments_as_they_are(self):
+        import keep  # noqa: E402  (here: the module only for in_unit's command)
+        with unittest.mock.patch.object(keep.shutil, "which", return_value="/usr/bin/systemd-run"), \
+                unittest.mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(self.runtime)}), \
+                unittest.mock.patch.object(keep.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            self.assertTrue(keep.in_unit(["revert", "Cafe$HOME"]))
+        argv = run.call_args[0][0]
+        self.assertIn("--expand-environment=no", argv[:argv.index("--")])
+        self.assertEqual(argv[-2:], ["revert", "Cafe$HOME"])
 
 
 if __name__ == "__main__":

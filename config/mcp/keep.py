@@ -148,6 +148,11 @@ def watch(folder, title, fields, seconds, _extra, kept_cmd, revert):
     """The detached half: ask, and go back unless kept. Its answer is the folder's `answer`; its lock, taken
     before the lock file has its name, tells the caller it lives."""
     folder = Path(folder)
+    if not claim(folder):
+        # The caller gave up on it (too slow to start, interrupted) and went back itself, or is going back: asking
+        # now could keep what it has already reported as gone back. Going back again does no harm.
+        attempt(revert)
+        return
     lock = hold(folder / "watching.new")
     if lock:
         lock.write(str(os.getpid()))
@@ -185,7 +190,8 @@ def in_unit(cmd):
            if k not in UNIT_OWN and ENV_NAME.fullmatch(k) and v.isprintable()]
     try:
         return subprocess.run(["systemd-run", "--user", "--collect", "--quiet", "--description=Nightdrive keep "
-                               "question", *env, "--", *cmd], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               # The arguments as they are: systemd would expand a $VAR in a title or a revert's SSID
+                               "question", "--expand-environment=no", *env, "--", *cmd], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL, timeout=20).returncode == 0
     except subprocess.TimeoutExpired:
         return True    # started, probably; if not, the caller sees no lock and puts the change back itself
@@ -199,6 +205,16 @@ def detach(cmd):
                          start_new_session=True)
 
 
+def claim(folder):
+    """The question's one owner: the watcher once it starts, or the caller that gives up on a watcher not yet there.
+    mkdir is atomic, so they can't both own it; a folder gone (the caller's) is the caller's."""
+    try:
+        (folder / "claimed").mkdir()
+        return True
+    except OSError:
+        return False
+
+
 def alive(folder):
     """True while the watcher holds its lock, None before it has taken one."""
     if not (folder / "watching").exists():
@@ -210,20 +226,28 @@ def alive(folder):
     return True
 
 
+def read_answer(folder):
+    try:
+        return json.loads((folder / "answer").read_text())
+    except (OSError, ValueError):
+        return None
+
+
 def await_answer(folder):
-    """The watcher's answer, or None when it ended (or never started) without one."""
+    """The watcher's answer, or None when it ended (or never started) without one: then the caller owns the question
+    (claim), and no watcher starting late asks it."""
     started = time.monotonic()
     while True:
-        try:
-            return json.loads((folder / "answer").read_text())
-        except (OSError, ValueError):
-            pass
+        answer = read_answer(folder)
+        if answer is not None:
+            return answer
         state = alive(folder)
-        if state is False or (state is None and time.monotonic() - started > START_WAIT):
-            try:   # written just before it went
-                return json.loads((folder / "answer").read_text())
-            except (OSError, ValueError):
-                return None
+        if state is False:
+            return read_answer(folder)   # written just before it went
+        # Not started in time: ours, unless it has just claimed it; one that claimed and never locked, after twice that
+        if state is None and time.monotonic() - started > START_WAIT and (
+                claim(folder) or time.monotonic() - started > 2 * START_WAIT):
+            return None
         time.sleep(POLL)
 
 
@@ -239,10 +263,17 @@ def main():
     try:
         detach([*SELF, "--watch", str(folder), *args])
         answer = await_answer(folder)
+    except BaseException:
+        # Interrupted (Ctrl+C) before an answer: a watcher already there goes on and tidies up after us; one not yet
+        # started finds the question claimed and goes back, and so does this
+        if claim(folder):
+            attempt(revert)
+            shutil.rmtree(folder, ignore_errors=True)
+        raise
     finally:
         if mine:
             mine.close()
-        shutil.rmtree(folder, ignore_errors=True)
+    shutil.rmtree(folder, ignore_errors=True)
     if answer is None:
         # The watcher killed outright (SIGKILL, out of memory) or never started: the change mustn't stay unasked
         answer = {"kept": False, "reason": "the keep question ended without an answer"}

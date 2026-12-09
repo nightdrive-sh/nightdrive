@@ -59,7 +59,7 @@ def undo_turn(conversation, since_ms):
             try:
                 undo.perform(entry["id"], "undo")
             except ToolError:
-                if still_done(entry["id"]):
+                if not undone_meanwhile(entry["id"]):
                     raise
                 continue
             undone.append(entry["notice"])
@@ -71,10 +71,11 @@ def undo_turn(conversation, since_ms):
     return {"undone": undone}
 
 
-def still_done(entry_id):
-    """The entry is in the log and in place: an undo of it that failed is a failure, not one undone meanwhile."""
+def undone_meanwhile(entry_id):
+    """The entry is in the log and no longer in place. One gone from the log (past changes.KEEP) may still be in
+    place: its failure is reported, not passed over."""
     entry = changes.get(entry_id)
-    return entry is not None and entry.get("state") == "done"
+    return entry is not None and entry.get("state") != "done"
 
 
 def refresh(leads):
