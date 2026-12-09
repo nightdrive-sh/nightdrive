@@ -25,7 +25,7 @@ done
 """
 SYSTEMD_RUN = """#!/bin/bash
 [[ -e $FAKE/refuse ]] && exit 1
-for a; do case $a in --unit=*) unit=${a#--unit=} ;; --on-calendar=*) kind=.timer ;; esac; done
+for a; do case $a in --unit=*) unit=${a#--unit=} ;; --on-calendar=*) kind=.timer; echo "${a#*=}" > "$FAKE/calendar" ;; esac; done
 [[ $unit == *.service ]] || unit+=${kind:-.service}
 while [[ $1 != -- ]]; do shift; done
 shift
@@ -135,6 +135,25 @@ class Holds(unittest.TestCase):
         self.assertEqual(p.wait(10), 0)
         self.assertFalse(os.path.exists(path))
         self.assertIn('held:=""', self.lines("signals")[-1])
+
+    def test_minutes_with_a_leading_zero(self):
+        self.run_("on", "08")                                       # bash took it for octal
+        s = json.loads(self.run_("status"))
+        self.assertEqual((s["on"], s["minutes"]), (True, 8))
+        self.assertAlmostEqual(s["until"], time.time() + 480, delta=10)
+
+    def test_the_end_is_given_in_utc(self):
+        # A local time without its zone would move with a change of time zone
+        self.env["TZ"] = "Europe/Helsinki"
+        self.run_("restore", "true", "1900000000", "30")
+        self.assertEqual(self.lines("calendar"), ["2030-03-17 17:46:40 UTC"])
+        self.assertIn("nightdrive-keep-awake-end.timer", self.lines("started"))
+
+    def test_plugins_off_stops_its_units(self):
+        with open(os.path.join(HERE, "plugin.conf")) as f:
+            units = next(l for l in f if l.startswith("units=")).split("=", 1)[1].split()
+        self.run_("on", "30")
+        self.assertEqual(sorted(self.lines("started")), sorted(units))
 
     def test_refused(self):
         self.run_("hold", "../forge", "why", code=2)

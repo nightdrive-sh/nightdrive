@@ -13,7 +13,8 @@
 # while one is held. So "on" is `systemd-inhibit --what=idle:handle-lid-switch` in a transient user unit: it survives a
 # Quickshell restart, and logging out or a restart ends it. The lid lock keeps closing the lid from putting the computer
 # to sleep. A timed one also gets a transient timer at the wall-clock end time, so the time spent asleep (suspended
-# from the menu) counts too, which a `sleep` wouldn't.
+# from the menu) counts too, which a `sleep` wouldn't. Given in UTC: a local time without its zone would move with a
+# change of time zone. plugin.conf's units= names the two, so `nightdrive plugins off keep-awake` stops them too.
 #
 # A hold (#4570) is a program's, beside the user's own on and off, and neither touches the other: Forge has one while the
 # printer on this computer prints. It blocks only sleep and the lid, so the screen still turns off and locks. WHY goes on
@@ -52,13 +53,14 @@ stop() {
 on() {
   local min=${1:-0} until=${2:-0}
   [[ $min =~ ^[0-9]+$ ]] || { echo "keep-awake: minutes are a number: $min" >&2; exit 2; }
+  min=$(( 10#$min )); until=$(( 10#$until ))   # 08 is eight, not an octal error
   stop
   systemd-run --user --quiet --collect --unit="$UNIT" --description="Keep Awake: the idle and lid inhibitor" -- \
     systemd-inhibit --what="$WHAT" --who="Keep Awake" --why="Keep awake (Nightdrive)" --mode=block sleep infinity || exit 1
   if (( until > 0 || min > 0 )); then
     (( until > 0 )) || until=$(( $(date +%s) + min * 60 ))
     systemd-run --user --quiet --collect --unit="$END" --description="Keep Awake: back to the usual idle times" \
-      --on-calendar="$(date -d "@$until" '+%F %T')" -- "$SELF" off || { stop; exit 1; }
+      --on-calendar="$(date -u -d "@$until" '+%F %T UTC')" -- "$SELF" off || { stop; exit 1; }
   fi
   mkdir -p "${STATE%/*}"
   echo "$until $min" >"$STATE"
@@ -130,7 +132,7 @@ case $1 in
   # status's on, until and minutes: off, on until turned off, or on until that time (off once it has passed)
   restore)
     [[ ${3:-0} =~ ^[0-9]+$ && ${4:-0} =~ ^[0-9]+$ ]] || { echo "keep-awake: restore ON UNTIL MIN" >&2; exit 2; }
-    if [[ $2 != true ]] || (( ${3:-0} > 0 && ${3:-0} <= $(date +%s) )); then stop; else on "${4:-0}" "${3:-0}"; fi
+    if [[ $2 != true ]] || (( 10#${3:-0} > 0 && 10#${3:-0} <= $(date +%s) )); then stop; else on "${4:-0}" "${3:-0}"; fi
     refresh ;;
   *) sed -n '4,10s/^# \?//p' "$0" >&2; exit 2 ;;
 esac
