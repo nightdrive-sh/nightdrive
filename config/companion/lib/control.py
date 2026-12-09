@@ -140,8 +140,10 @@ def _clipboard():
         types = [t for t in listed.stdout.decode(errors="replace").splitlines() if t.strip()]
         sensitive = PASSWORD_HINT in types
         offered = [t for t in types if t != PASSWORD_HINT]
+        # plain text first; then a picture before other text: a browser's Copy Image offers text/html beside it, and
+        # wl-copy gives back only the one type
         mime = next((t for t in TEXT_TYPES if t in offered), None) or next(
-            (t for t in offered if t.startswith("text/")), None) or (offered[0] if offered else None)
+            (t for t in offered if t.startswith("image/")), None) or (offered[0] if offered else None)
         if not mime:
             return None
         got = subprocess.run(["wl-paste", "--no-newline", "--type", mime], capture_output=True, timeout=2)

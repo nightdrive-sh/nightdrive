@@ -84,6 +84,11 @@ class PasteTest(unittest.TestCase):
         self.assertEqual(back["args"], ["--type", "image/png"])
         self.assertEqual(back["input"].encode("latin-1"), png)
 
+    def test_a_browsers_picture_back_as_a_picture(self):
+        # Copy Image offers text/html beside it: that alone came back, and the picture was gone
+        self.clipboard(["text/html", "text/_moz_htmlinfo", "image/png"], b"\x89PNG")
+        self.assertEqual(self.send()["args"], ["--type", "image/png"])
+
     def test_empty_stays_empty(self):
         self.clipboard([], b"")
         back = self.send()
