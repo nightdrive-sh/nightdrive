@@ -75,8 +75,9 @@ Item {
         const ask = here ? st.ask : null
         if (ask && ask.tool === "AskUserQuestion") {
             const asked = (ask.input || {}).questions || []
-            if (asked.length === 1) permit(true, [text])
-            else permit(false, [], text)
+            // The question shown is the one answered: by now it may ask another (#4705)
+            if (asked.length === 1) permit(true, [text], "", ask.id || "")
+            else permit(false, [], text, ask.id || "")
             return
         }
         busy = true
@@ -135,13 +136,15 @@ Item {
         if (pane.info.session) toast.show((view.name || "The project") + "'s Project Manager has a session: m writes to it")
         else begin()
     }
-    function permit(allow, chosen, said) {
+    // request: the id of the ask answered (ClaudePermit), refused once it asks another (runs.answer, #4705)
+    function permit(allow, chosen, said, request) {
         const id = listId
         const answers = []                  // no flatMap in Quickshell's JavaScript
         for (const a of chosen || []) answers.push("--answer=" + a)    // = : an answer may begin with -
         if (said) answers.push("--say=" + said)
-        const sent = said ? outbox.add(id, said, info.thread || [])
-                   : answers.length ? outbox.answer(id, info.thread || [], st.ask, chosen) : 0
+        if (request) answers.push("--request=" + request)
+        const sent = said ? outbox.add(id, said, info.thread || [], { said: true, request: request })
+                   : chosen && chosen.length ? outbox.answer(id, info.thread || [], st.ask, chosen, request) : 0
         cli.run(["pm", "--json"].concat(answers, ["--", "permit", id, allow ? "allow" : "deny"]), (d, err) => {
             if (sent) outbox.set(id, sent, d ? "sent" : "failed", err)
             else if (!d) toast.show(err, { danger: true })
@@ -151,7 +154,9 @@ Item {
     }
     function retry(line) {
         const again = outbox.again(listId, line)
-        if (again.chosen) permit(true, again.chosen)
+        // An answer goes again to the ask it was written for, never to the one waiting now (#4705)
+        if (again.chosen) permit(true, again.chosen, "", again.request)
+        else if (again.said) permit(false, [], again.text, again.request)
         else send(again.text)
     }
     ClaudeOutbox { id: outbox }
@@ -286,7 +291,7 @@ Item {
         onDoNumber: n => { const t = pane.app.tasks.find(x => x.number === n); if (t) pane.app.work.start("do", t) }
         onUndoAdded: sids => pane.undoAdded(sids)
         onLeave: pane.app.keysBack()
-        onAnswered: (allow, chosen) => pane.permit(allow, chosen)
+        onAnswered: (allow, chosen, request) => pane.permit(allow, chosen, "", request)
     }
     // Its state, Stop while a turn runs here and ⋯, on the heading's line; no ✕: the head's toggle and ⇧M hide it (#4402)
     Row {

@@ -119,6 +119,20 @@ class Chat(unittest.TestCase):
         other = self.tasks("chat", "--json", "show", "story:other")
         self.assertEqual(other["session"], "")
 
+    def test_answer_names_its_ask(self):
+        """The card's Allow names the ask it showed (#4705): with no turn waiting it is refused, and the option goes
+        through to runs.answer, which refuses another ask's (permit_test)"""
+        self.say("Hi", folder=self.story())
+        err = self.tasks("chat", "--json", "--request", "abc", "permit", KEY, "allow", ok=False).stderr
+        self.assertIn("isn't asking", err)
+        import chat
+        from unittest import mock
+        with mock.patch.object(chat, "own", return_value="sid"), \
+                mock.patch.object(chat.runs, "answer", return_value={"tool": "Bash"}) as answer:
+            chat.permit(KEY, True, request="abc")
+        seen = [c.args for c in answer.call_args_list]
+        self.assertEqual(seen, [("sid", True, (), "", "abc")])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -41,7 +41,7 @@ Rectangle {
     signal pasted()
     signal leave()                    // Esc in the field
     property var ask: null            // what the turn waits to be allowed (ClaudePermit)
-    signal answered(bool allow, var chosen)   // chosen: a question's answers (ClaudePermit)
+    signal answered(bool allow, var chosen, string request)   // chosen: a question's answers; request: the ask's id (ClaudePermit)
     // A line of yours on its way (pending: sent, queued, failed; lib/pending.py, ClaudeOutbox, #3926): a failed one's
     // Retry and Discard
     signal retry(var line)
@@ -446,9 +446,10 @@ Rectangle {
         id: permit
         c: thread.c
         ask: thread.ask
+        bodyMax: thread.height * 0.4        // shown all, a long input leaves the thread room above it (#4705)
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: box.top
         anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.bottomMargin: visible ? 10 : 0
-        onAnswered: (allow, chosen) => thread.answered(allow, chosen)
+        onAnswered: (allow, chosen, request) => thread.answered(allow, chosen, request)
         onLeave: thread.leave()
         onToField: thread.focusField()
     }

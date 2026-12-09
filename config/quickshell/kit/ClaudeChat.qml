@@ -60,8 +60,9 @@ FocusScope {
         // While its question waits, what is written answers it, as in Tasks
         if (ask && ask.tool === "AskUserQuestion") {
             const asked = (ask.input || {}).questions || []
-            if (asked.length === 1) permit(true, [text])
-            else permit(false, [], text)
+            // The question shown is the one answered: by now it may ask another (#4705)
+            if (asked.length === 1) permit(true, [text], "", ask.id || "")
+            else permit(false, [], text, ask.id || "")
             return
         }
         busy = true
@@ -87,13 +88,15 @@ FocusScope {
             read()
         })
     }
-    function permit(allow, chosen, said) {
+    // request: the id of the ask answered (ClaudePermit), refused once it asks another (runs.answer, #4705)
+    function permit(allow, chosen, said, request) {
         const key = where
         const answers = []                  // no flatMap in Quickshell's JavaScript
         for (const a of chosen || []) answers.push("--answer=" + a)    // = : an answer may begin with -
         if (said) answers.push("--say=" + said)
-        const sent = said ? outbox.add(key, said, info.thread || [])
-                   : answers.length ? outbox.answer(key, info.thread || [], ask, chosen) : 0
+        if (request) answers.push("--request=" + request)
+        const sent = said ? outbox.add(key, said, info.thread || [], { said: true, request: request })
+                   : chosen && chosen.length ? outbox.answer(key, info.thread || [], ask, chosen, request) : 0
         cli.run(chat.concat(["permit", "--json"], answers, ["--", allow ? "allow" : "deny"]), (d, err) => {
             if (sent) outbox.set(key, sent, d ? "sent" : "failed", err)
             else if (!d && toast) toast.show(err, { danger: true })
@@ -103,7 +106,9 @@ FocusScope {
     }
     function retry(line) {
         const again = outbox.again(where, line)
-        if (again.chosen) permit(true, again.chosen)
+        // An answer goes again to the ask it was written for, never to the one waiting now (#4705)
+        if (again.chosen) permit(true, again.chosen, "", again.request)
+        else if (again.said) permit(false, [], again.text, again.request)
         else send(again.text)
     }
     function stop() {
@@ -139,7 +144,7 @@ FocusScope {
         outbox: outbox
         onSend: text => pane.send(text)
         onEdit: (old, text) => pane.edit(old, text)
-        onAnswered: (allow, chosen) => pane.permit(allow, chosen)
+        onAnswered: (allow, chosen, request) => pane.permit(allow, chosen, "", request)
         onRetry: line => pane.retry(line)
         onDiscard: line => outbox.discard(pane.where, line)
         onLeave: pane.leave()

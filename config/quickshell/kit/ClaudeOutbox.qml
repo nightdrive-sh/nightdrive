@@ -51,13 +51,14 @@ QtObject {
     }
     // A question's answers (ask: the AskUserQuestion waiting), shown as the conversation will (transcript.py
     // _answered): one answer as it is, several each after its question
-    function answer(key, lines, ask, chosen) {
+    // request: the ask's id, kept for Retry (again), which answers that one or none (#4705)
+    function answer(key, lines, ask, chosen, request) {
         const qs = ((ask || {}).input || {}).questions || []
         const text = chosen.length === 1 ? String(chosen[0]) : chosen.map((a, i) => {
             const q = String((qs[i] || {}).question || "")
             return (q.length > 80 ? q.slice(0, 79) + "…" : q) + " → " + a
         }).join("\n")
-        return add(key, text, lines, { chosen: chosen })
+        return add(key, text, lines, { chosen: chosen, request: request || "" })
     }
     // state: sent, queued, or failed with error (the command's words)
     function set(key, id, state, error) {
@@ -146,12 +147,13 @@ QtObject {
         return out
     }
 
-    // Retry: { text, chosen } to send again (chosen: a card's answers), the failed line taken away
+    // Retry: { text, chosen, said, request } to send again (chosen: a card's answers; said: words in their place;
+    // request: the ask they answer), the failed line taken away
     function again(key, line) {
         if (!line.local) return { text: line.text }
         const it = (items[key] || []).find(x => x.id === line.local) || { text: line.text }
         drop(key, line.local)
-        return { text: it.text, chosen: it.chosen }
+        return { text: it.text, chosen: it.chosen, said: !!it.said, request: it.request || "" }
     }
     function discard(key, line) {
         if (line.local) { drop(key, line.local); return }

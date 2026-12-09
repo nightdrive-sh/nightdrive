@@ -21,7 +21,7 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
     cli.py chat [--json] --dir DIR --name NAME [--system TEXT] [--deny RULE]... [--address A] [--replace OLD] say KEY TEXT
                                              the user's line: kept while a turn runs, else a turn (a new session the
                                              first time)
-    cli.py chat [--json] stop KEY            cli.py chat [--json] [--answer T]... [--say T] permit KEY allow|deny
+    cli.py chat [--json] stop KEY            cli.py chat [--json] [--answer T]... [--say T] [--request ID] permit KEY allow|deny
     cli.py chat [--json] new KEY             ends its session (kept among its earlier ones): the next line starts one
 """
 
@@ -174,8 +174,9 @@ def stop(key):
     return {"key": key, "stopped": True}
 
 
-def permit(key, allow, chosen=(), said=""):
-    ask = runs.answer(own(key), allow, chosen, said)
+def permit(key, allow, chosen=(), said="", request=None):
+    """request: the id of the ask the card showed; refused when it asks another by now (runs.answer, #4705)"""
+    ask = runs.answer(own(key), allow, chosen, said, request)
     return {"key": key, "tool": ask["tool"], "allowed": allow}
 
 
@@ -210,7 +211,7 @@ def cmd_chat(a):
     if a.action == "permit":
         if text not in ("allow", "deny"):
             raise ValueError("permit takes allow or deny.")
-        out = permit(a.key, text == "allow", a.chosen or [], a.said or "")
+        out = permit(a.key, text == "allow", a.chosen or [], a.said or "", a.request)
         return out if a.json else f"{out['tool']} " + ("allowed." if out["allowed"] else "denied.")
     if not text and not a.replace:
         raise ValueError("Nothing to say.")
@@ -231,6 +232,7 @@ def add_commands(command):
     c.add_argument("--replace", help="say: your queued message to change into this one (#4052)")
     c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("--say", dest="said")
+    c.add_argument("--request", help="permit: the id of the ask answered, refused when it asks another (#4705)")
     c.add_argument("action", choices=("show", "say", "stop", "permit", "new"))
     c.add_argument("key")
     c.add_argument("text", nargs="*")

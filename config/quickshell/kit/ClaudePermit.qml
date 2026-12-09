@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "Markdown.js" as Markdown
+import "PermitInput.js" as PermitInput
 
 // What Claude waits for in a turn (permit.py), over the message field. Something its auto mode would ask: the tool
 // and what it would run, with Allow and Deny. A question with choices (AskUserQuestion, #3868): each question with
@@ -10,19 +11,28 @@ import "Markdown.js" as Markdown
 // The keys reach its buttons too (#3947): → from a task's page (takeKeys) frames the first, ← → move between them,
 // ⏎ or Space presses the framed one, ↓ goes on to the message field, Esc or ← from the first back to the window.
 // On Allow and Deny only Space does (#4056): an Enter meant for something else allowed or denied a tool call.
+// What Allow allows is all there to read (#4705): the whole input (PermitInput.js), six lines of it until Show all,
+// which says how many more there are; shown all, it scrolls past bodyMax.
 Rectangle {
     id: card
     required property var c
     property var ask: null              // { tool, input } (runs.asking)
-    signal answered(bool allow, var chosen)     // chosen: a question's answers, one per question in order
+    // chosen: a question's answers, one per question in order. request: the id of the ask shown (ask.id), which the
+    // answer names: a card gone meanwhile (answered on the phone, timed out) mustn't allow the next ask (#4705)
+    signal answered(bool allow, var chosen, string request)
     signal leave()                      // Esc, or ← on the first button: the keys back to the window
     signal toField()                    // ↓: the keys on to the message field
+    property real bodyMax: 24 * fontMetrics.lineSpacing     // the input shown all: its height at most, then it scrolls
+    property bool expanded: false       // Show all pressed: the whole input, not its first lines
+    readonly property int shortLines: 6
+    readonly property int hiddenLines: Math.max(0, command.lineCount - shortLines)
 
     // Its buttons in the keys' order: each question's options, then Send, or Allow and Deny
     readonly property var keyButtons: {
         const out = []
         questions.forEach((q, qi) => (q.options || []).forEach(o => out.push({ q: qi, label: o.label || "" })))
         if (questions.length > 1 || questions.some(q => q.multiSelect)) out.push({ act: "send" })
+        if (ask && !questions.length && hiddenLines > 0) out.push({ act: "more" })
         if (ask && !questions.length) { out.push({ act: "allow" }); out.push({ act: "deny" }) }
         return out
     }
@@ -45,6 +55,7 @@ Rectangle {
         const b = keyButtons[keyAt]
         if (!b || sending) return
         if (b.act === "send") send()
+        else if (b.act === "more") expanded = !expanded
         else if (b.act === "allow") reply(true, [])
         else if (b.act === "deny") reply(false, [])
         else pick(b.q, b.label)
@@ -79,7 +90,11 @@ Rectangle {
     // Pressed, the card answers at once (Jari, #3885): Send turns into a spinner and the buttons rest until the turn
     // takes the answer and the card goes (a new ask starts it afresh)
     property bool sending: false
-    function reply(allow, chosen) { if (sending) return; sending = true; answered(allow, chosen) }
+    function reply(allow, chosen) {
+        if (sending || !ask) return
+        sending = true
+        answered(allow, chosen, ask.id || "")
+    }
     // The answer didn't go (ssh cut, an error): the buttons work again, as the same ask stays (#4773)
     function failed() { sending = false }
     // A new ask, not the same one read again: the runs are read every 2 s and each read gives a new object, which reset
@@ -87,6 +102,7 @@ Rectangle {
     readonly property string askKey: ask ? JSON.stringify(ask) : ""
     onAskKeyChanged: {
         sending = false
+        expanded = false
         if (keyAt >= 0) keyAt = 0           // the next question, with the keys still on the card: its first button
         picked = questions.map(() => [])
     }
@@ -99,13 +115,6 @@ Rectangle {
     border.width: 1
     border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.6)
     readonly property color tone: questions.length ? c.primary : c.warning
-
-    // The part of the input that says what it does: a command, a file, a page; else the input itself, short
-    function what(a) {
-        if (!a) return ""
-        const i = a.input || {}
-        return i.command || i.file_path || i.path || i.url || i.pattern || JSON.stringify(i).slice(0, 400)
-    }
 
     function pick(qi, label) {
         const q = questions[qi]
@@ -140,19 +149,47 @@ Rectangle {
                 color: card.c.title
             }
         }
-        // Selectable (AppText, #3936), so a command can be copied; six lines at most, cut there (a TextEdit can't elide)
-        AppText {
-            id: command
+        // Selectable (AppText, #3936), so a command can be copied. Its first lines until Show all; then all of it, scrolled
+        // past bodyMax (the wheel, the touchpad): a TextEdit can't elide, so a cut is said below it, never silent
+        Flickable {
+            id: view
             visible: !card.questions.length
             width: parent.width
-            height: Math.min(implicitHeight, 6 * fontMetrics.lineSpacing)
+            height: Math.min(command.implicitHeight, card.expanded ? Math.max(card.bodyMax, card.shortLines * fontMetrics.lineSpacing)
+                                                                   : card.shortLines * fontMetrics.lineSpacing)
+            contentHeight: command.implicitHeight
             clip: true
+            interactive: card.expanded && contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            onHeightChanged: if (!card.expanded) contentY = 0
+            AppText {
+                id: command
+                width: view.width - (bar.visible ? 10 : 0)
+                c: card.c
+                content: PermitInput.text(card.ask)
+                wrapMode: TextEdit.WrapAnywhere
+                font.family: card.c.mono; font.pixelSize: Theme.size.small
+                color: card.c.accent
+                FontMetrics { id: fontMetrics; font: command.font }
+            }
+            // Where the view is in a long input: it scrolls
+            Rectangle {
+                id: bar
+                visible: card.expanded && view.contentHeight > view.height
+                x: view.width - 4; width: 4; radius: 2
+                y: view.contentY + view.height * view.visibleArea.yPosition
+                height: Math.max(20, view.height * view.visibleArea.heightRatio)
+                color: Qt.rgba(card.tone.r, card.tone.g, card.tone.b, 0.6)
+            }
+        }
+        // How much is cut, and Show all; or Show less
+        AppButton {
+            visible: !card.questions.length && card.hiddenLines > 0
             c: card.c
-            content: card.what(card.ask)
-            wrapMode: TextEdit.WrapAnywhere
-            font.family: card.c.mono; font.pixelSize: Theme.size.small
-            color: card.c.accent
-            FontMetrics { id: fontMetrics; font: command.font }
+            glyph: card.expanded ? "chevron-up" : "chevron-down"
+            label: card.expanded ? "Show less" : "Show all: " + card.hiddenLines + " more line" + (card.hiddenLines === 1 ? "" : "s")
+            onClicked: card.expanded = !card.expanded
+            KeyFrame { keyed: card.keyAt >= 0 && card.keyAt === card.actionAt("more") }
         }
         Repeater {
             model: card.questions

@@ -497,7 +497,7 @@ ShellRoot {
                 account: taskRuns.account
                 onPickAccount: taskRuns.pickAccount()
                 onAsk: win.askAbout(win.openTask)
-                onPermit: (allow, chosen) => talk.permit(allow, chosen)
+                onPermit: (allow, chosen, request) => talk.permit(allow, chosen, "", request)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
                 onToggleDone: { const t = win.openTask; taskEdits.finish(t, () => { if (t && !t.done) win.openId = "" }) }
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)

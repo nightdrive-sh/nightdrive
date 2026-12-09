@@ -39,7 +39,7 @@ Item {
     signal land(string repo)   // its branch landed, waiting no longer (#4066); repo: which, when it has several (#4212)
     property bool landing: false   // its Land runs: the button turns
     signal ask()           // Ask's questions to Claude about it (a, AskMenu)
-    signal permit(bool allow, var chosen)   // Allow or Deny what the turn waits for, or a question's answers
+    signal permit(bool allow, var chosen, string request)   // Allow or Deny what the turn waits for, or a question's answers
     signal toggleDone()
     signal toggleBox(int k)
     signal tickStep(int k, bool on)    // a step of the user's own ticked or opened again (UserSteps, #4205)
@@ -449,7 +449,7 @@ Item {
         onUndoAdded: sids => page.undoAdded(sids)
         onLeave: page.leaveField()
         ask: page.st.ask || null
-        onAnswered: (allow, chosen) => page.permit(allow, chosen)
+        onAnswered: (allow, chosen, request) => page.permit(allow, chosen, request)
     }
 
     // Files dropped from Files (or another file manager) anywhere on the page are attached to the task (#3894). The

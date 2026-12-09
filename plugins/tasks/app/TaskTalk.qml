@@ -23,8 +23,9 @@ Item {
         const ask = st.ask
         if (ask && ask.tool === "AskUserQuestion") {
             const asked = (ask.input || {}).questions || []
-            if (asked.length === 1) permit(true, [text])
-            else permit(false, [], text)
+            // The question shown is the one answered: by now it may ask another (#4705)
+            if (asked.length === 1) permit(true, [text], "", ask.id || "")
+            else permit(false, [], text, ask.id || "")
             return
         }
         const id = box.add(t.id, text, app.lines)
@@ -56,14 +57,16 @@ Item {
     }
     // chosen: the answers to a question Claude asks (AskUserQuestion), one per question, which allow it; said:
     // what was written in their place, which goes with deny and Claude reads (permit.py), shown as a message
-    function permit(allow, chosen, said) {
+    // request: the id of the ask answered (ClaudePermit), refused once it asks another (runs.answer, #4705)
+    function permit(allow, chosen, said, request) {
         const t = app.openTask
         if (!t) return
         const answers = []                  // no flatMap in Quickshell's JavaScript
         for (const a of chosen || []) answers.push("--answer=" + a)    // = : an answer may begin with -
         if (said) answers.push("--say=" + said)
-        const id = said ? box.add(t.id, said, app.lines)
-                 : answers.length ? box.answer(t.id, app.lines, (app.states[t.id] || {}).ask, chosen) : 0
+        if (request) answers.push("--request=" + request)
+        const id = said ? box.add(t.id, said, app.lines, { said: true, request: request })
+                 : chosen && chosen.length ? box.answer(t.id, app.lines, (app.states[t.id] || {}).ask, chosen, request) : 0
         cli.run(["permit", "--json"].concat(answers, ["--", t.id, allow ? "allow" : "deny"]), (d, err) => {
             if (!d) {
                 box.answerLost(t.id)            // the card's buttons work again (#4773)
@@ -78,7 +81,9 @@ Item {
     }
     function retry(line) {
         const again = box.again(app.openId, line)
-        if (again.chosen) permit(true, again.chosen)
+        // An answer goes again to the ask it was written for, never to the one waiting now (#4705)
+        if (again.chosen) permit(true, again.chosen, "", again.request)
+        else if (again.said) permit(false, [], again.text, again.request)
         else send(again.text)
     }
 }
