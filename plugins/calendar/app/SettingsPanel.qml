@@ -49,14 +49,19 @@ AppPanel {
     Process {
         id: reader
         command: [root.app.command, "reminders", "--json"]
-        stdout: StdioCollector { onStreamFinished: { try { root.settings = JSON.parse(text).settings } catch (e) {} } }
+        // A write's own refresh (ipc refresh → load()) would put back the value before a choice still being written
+        stdout: StdioCollector { onStreamFinished: { if (root.pending || writer.running) return; try { root.settings = JSON.parse(text).settings } catch (e) {} } }
     }
     Process {
         id: writer
         // With a choice waiting, the written one would only flash back before it
         stdout: StdioCollector { onStreamFinished: { if (root.pending) return; try { root.settings = JSON.parse(text).settings } catch (e) {} } }
         stderr: StdioCollector { onStreamFinished: if (text.trim()) root.app.say(text.trim().split("\n").pop(), false, true) }
-        onExited: if (root.pending) { const p = root.pending; root.pending = null; root.set(p.key, p.value) }
+        // A failed write (no choice waiting) shows what is saved again, not the choice shown before it
+        onExited: code => {
+            if (root.pending) { const p = root.pending; root.pending = null; root.set(p.key, p.value) }
+            else if (code !== 0) reader.running = true
+        }
     }
 
     onOutsideTapped: close()

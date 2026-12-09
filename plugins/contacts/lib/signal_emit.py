@@ -15,6 +15,8 @@ Sending never waits: one datagram to the bus's emit socket, and with no bus noth
 the standard library: Contacts works without the rest of Nightdrive.
 """
 
+import contextlib
+import fcntl
 import json
 import os
 import socket
@@ -130,10 +132,27 @@ def before(names, root=DATA_DIR):
     STATE.write_text(json.dumps({"cards": cards, "names": known}))
 
 
+@contextlib.contextmanager
+def locked():
+    """STATE kept to one at a time: an edit's written() between after()'s read and its unlink would write the snapshot
+    back after it, and two edits at once share its temporary file"""
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    with open(STATE.with_suffix(".lock"), "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def written(cid, root=DATA_DIR):
     """A card the window saved or removed during a sync (before() has kept its snapshot): its state now goes into the
     snapshot, so after() doesn't send it once more, by sync, after edit.py's by user. Changed again by the server
     meanwhile, its size or time differs from this and it is sent as the sync's"""
+    if not STATE.exists():
+        return                  # no sync running: no lock file made for nothing
+    with locked():
+        note_written(cid, root)
+
+
+def note_written(cid, root):
     try:
         was = json.loads(STATE.read_text())
     except (OSError, ValueError):
@@ -153,6 +172,11 @@ def written(cid, root=DATA_DIR):
 
 def after(names, root=DATA_DIR):
     """Sends what the sync changed: a removed card by the name before() read, as its file is gone"""
+    with locked():
+        return send_changes(names, root)
+
+
+def send_changes(names, root):
     try:
         was = json.loads(STATE.read_text())
     except (OSError, ValueError):
