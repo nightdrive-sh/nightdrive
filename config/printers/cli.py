@@ -128,7 +128,8 @@ def main(argv=None):
         print(f"nightdrive printers: {e}", file=sys.stderr)
         return 1
     if args.json:
-        print(json.dumps(out, ensure_ascii=False, indent=1))
+        # ASCII: a file name that isn't UTF-8 (print's "file") is \\udcXX, which a UTF-8 stdout can't write (#4895)
+        print(json.dumps(out, indent=1))
     elif cmd == "list":
         show_printers(out)
     elif cmd == "jobs":

@@ -177,6 +177,23 @@ class Command(Base):
         self.assertIn("No printer 'Canon'", json.loads(out)["error"])
         self.assertIn("nightdrive printers: No printer", err)
 
+    def test_print_a_name_that_isnt_utf8(self):
+        """Files' Print (--wire, "%E4" the byte): the file prints as it is, CUPS gets UTF-8 names (IPP's must be), and
+        --json is ASCII, as a UTF-8 stdout can't write the name's lone surrogate (#4895)"""
+        raw = os.fsencode(self.files) + b"/k\xe4yr\xe4 100%.pdf"
+        with open(raw, "wb") as f:
+            f.write(b"%PDF-1.4\n")
+        wired = self.files.replace("%", "%25") + "/k%E4yr%E4 100%25.pdf"
+        code, out, _ = self.run_cli("--wire", "print", wired, "--json")
+        self.assertEqual(code, 0)
+        out.encode("ascii")
+        self.assertEqual(os.fsencode(json.loads(out)["file"]), raw)
+        lp = self.fake.calls("lp")[0]
+        title = "k�yr� 100%.pdf"
+        self.assertEqual(lp[3], title)
+        self.assertEqual(os.path.basename(lp[-1]), title)       # the link lp named the document after
+        self.assertFalse(os.path.exists(lp[-1]))                 # gone with its folder
+
     def test_print_duplex_without_value_is_long_edge(self):
         code, out, _ = self.run_cli("print", self.file("a.pdf"), "--duplex")
         self.assertEqual((code, out.strip()), (0, f"Job 42 on {HP}"))

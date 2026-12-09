@@ -121,12 +121,18 @@ def print_file(path, printer=None, copies=1, duplex=None, pages=None):
         options += ["-o", f"sides={SIDES[duplex]}"]
     if pages:
         options += ["-P", pages.replace(" ", "")]
-    title = os.path.basename(path)
-    if what == "office":
-        with tempfile.TemporaryDirectory(prefix="nightdrive-print-") as tmp:
-            job = lp(dest, to_pdf(path, tmp), title, options)
-    else:
-        job = lp(dest, path, title, options)
+    # IPP's names are UTF-8: a name that isn't (Latin-1 from an old USB stick, sent by Files with --wire) goes to CUPS
+    # as a job title with U+FFFD for the byte, and through a link so named, as lp names the document after its file
+    # (#4895). The file itself is printed as it is.
+    name = os.path.basename(path)
+    title = os.fsencode(name).decode("utf-8", "replace")
+    with tempfile.TemporaryDirectory(prefix="nightdrive-print-") as tmp:
+        src = path
+        if title != name:
+            os.mkdir(os.path.join(tmp, "doc"))
+            src = os.path.join(tmp, "doc", title)
+            os.symlink(path, src)
+        job = lp(dest, to_pdf(src, tmp) if what == "office" else src, title, options)
     return {"job": job, "printer": dest, "file": path, "converted": what == "office"}
 
 
