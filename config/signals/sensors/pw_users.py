@@ -117,11 +117,18 @@ class InUse:
     """Sends mic.in_use / camera.in_use on a change: on true when an app starts, false when it stops."""
     TOPICS = {"mic": "mic.in_use", "camera": "camera.in_use"}
 
-    def __init__(self, send):
+    def __init__(self, send, on_bus=None):
+        """on_bus(topic): the apps the bus holds as on for it (None: it didn't answer), read once at the first update,
+        so an app that stopped while this sensor was down goes as off instead of staying on (#4690)."""
         self.send = send
+        self.on_bus = on_bus
         self.last = {"mic": set(), "camera": set()}
 
     def update(self, graph):
+        if self.on_bus is not None:
+            for what, topic in self.TOPICS.items():
+                self.last[what] |= set(self.on_bus(topic) or ())
+            self.on_bus = None
         now = users(graph)
         for what, topic in self.TOPICS.items():
             for app in sorted(now[what] - self.last[what]):

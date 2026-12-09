@@ -105,7 +105,38 @@ class InUseTest(unittest.TestCase):
             ("camera.in_use", {"app": "Chromium", "on": False}, "state")])
 
 
+    def test_what_stopped_while_the_sensor_was_down_goes_off(self):
+        """#4690: the bus still holds Zoom's mic and an old camera user as on from the sensor's last run."""
+        sent, asked = [], []
+
+        def on_bus(topic):
+            asked.append(topic)
+            return {"mic.in_use": {"Zoom", "Recorder"}, "camera.in_use": None}[topic]   # None: no answer
+        u = U.InUse(lambda t, d, k="event": sent.append((t, d, k)), on_bus=on_bus)
+        u.update(graph(ZOOM))
+        u.update(graph())
+        self.assertEqual(sent, [("mic.in_use", {"app": "Recorder", "on": False}, "state"),
+                                ("mic.in_use", {"app": "Zoom", "on": False}, "state")])
+        self.assertEqual(asked, ["mic.in_use", "camera.in_use"], "asked once, at the first update")
+
+    def test_on_bus_reads_the_apps_on(self):
+        class Send:
+            def states(self, topic):
+                return [{"t": topic, "key": "Zoom", "data": {"app": "Zoom", "on": True}},
+                        {"t": topic, "key": "Firefox", "data": {"app": "Firefox", "on": False}}]
+        self.assertEqual(P.on_bus(Send(), "mic.in_use"), {"Zoom"})
+
+
 class BatchesTest(unittest.TestCase):
+    def test_a_character_cut_between_reads(self):
+        """#4690: an ä split over two 64 kB reads is one ä, not two U+FFFD."""
+        raw = json.dumps([{"id": 1, "info": {"props": {"application.name": "Ääniraita"}}}], indent=2,
+                         ensure_ascii=False).encode() + b"\n"
+        cut = raw.index("Ä".encode()) + 1
+        b = P.Batches()
+        got = b.feed_bytes(raw[:cut]) + b.feed_bytes(raw[cut:])
+        self.assertEqual(got[0][0]["info"]["props"]["application.name"], "Ääniraita")
+
     def test_arrays_cut_whole_from_pieces(self):
         text = json.dumps([ZOOM], indent=2) + "\n" + json.dumps([{"id": 154, "info": None}], indent=2) + "\n"
         b = P.Batches()

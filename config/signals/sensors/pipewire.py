@@ -11,7 +11,7 @@ restarts, pw-dump ends: it starts again RETRY_S later, and an app whose stream w
 Sending never waits (a datagram), and a bus that isn't running loses an event; a
 state goes again once it is back (sender.py).
 """
-import argparse, functools, json, os, subprocess, sys, time
+import argparse, codecs, functools, json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -34,6 +34,11 @@ class Batches:
 
     def __init__(self):
         self.buf = ""
+        # A character cut between two reads (an ä in an app's name) waits for its other half, not two U+FFFD (#4690)
+        self.text = codecs.getincrementaldecoder("utf-8")("replace")
+
+    def feed_bytes(self, chunk):
+        return self.feed(self.text.decode(chunk))
 
     def feed(self, text):
         self.buf += text
@@ -60,7 +65,7 @@ def follow(in_use):
             chunk = os.read(proc.stdout.fileno(), READ_SIZE)
             if not chunk:
                 break
-            got = batches.feed(chunk.decode("utf-8", "replace"))
+            got = batches.feed_bytes(chunk)
             for batch in got:
                 graph.apply(batch)
             if got:
@@ -71,8 +76,15 @@ def follow(in_use):
     in_use.update(pw_users.Graph())     # PipeWire went: nobody records any more
 
 
+def on_bus(send, topic):
+    """The apps the bus holds as on for mic.in_use or camera.in_use (pw_users.InUse), None when it didn't answer."""
+    got = send.states(topic)
+    return None if got is None else {m.get("key") or m["data"].get("app") for m in got if m["data"].get("on") is True}
+
+
 def run(directory):
-    in_use = pw_users.InUse(Sender(directory))
+    send = Sender(directory)
+    in_use = pw_users.InUse(send, on_bus=lambda topic: on_bus(send, topic))
     while True:
         try:
             follow(in_use)

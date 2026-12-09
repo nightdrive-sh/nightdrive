@@ -66,10 +66,12 @@ class Keeper:
         self.dirty = True
 
     def tick(self, states, mono, force=False):
+        """states(): every state now, called only when a save is due: sorting them all each turn of the loop would
+        cost for nothing (#4690)."""
         if not self.dirty or (not force and mono - self.saved_at < self.save_s):
             return
         try:
-            save(self.path, states)
+            save(self.path, states())
         except Exception as e:        # a full runtime dir, a value JSON can't take: the bus runs on, it only won't remember
             from limits import log
             log(f"signals: states not saved: {e}")

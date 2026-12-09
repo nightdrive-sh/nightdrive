@@ -55,6 +55,22 @@ class SunTest(unittest.TestCase):
         late.tick(rise + S.LATE_S + 5)          # woke long after: not told
         self.assertEqual(sent, [])
 
+    def test_a_restart_doesnt_send_it_again(self):
+        """#4690: a sensor started again within LATE_S of the sunset remembers it sent it (the file in the runtime
+        dir); a broken file only forgets."""
+        path = os.path.join(tempfile.mkdtemp(), S.SENT_FILE)
+        sent = []
+        _, set_ = S.sun_times(datetime.date(2026, 12, 21), 60.1667, 24.9667)
+        S.Sun(lambda t, d, k="event": sent.append(t), lambda: "Europe/Helsinki", self.tab, path=path).tick(set_ + 30)
+        S.Sun(lambda t, d, k="event": sent.append(t), lambda: "Europe/Helsinki", self.tab, path=path).tick(set_ + 90)
+        self.assertEqual(sent, ["sun.set"])
+        with open(path, "w") as f:
+            f.write("{broken")
+        S.Sun(lambda t, d, k="event": sent.append(t), lambda: "Europe/Helsinki", self.tab, path=path).tick(set_ + 120)
+        self.assertEqual(sent, ["sun.set", "sun.set"])
+        os.remove(path)
+        os.rmdir(os.path.dirname(path))
+
     def test_zone_change_takes_the_new_zones_time(self):
         """Helsinki → New York: `at` is New York's time after the zone changes, though the process started in
         Helsinki's (tzset, #4687). TZ stands for /etc/localtime, which a running process reads only once."""

@@ -90,11 +90,17 @@ def follow(sdir, handlers):
             h.tick()
 
 
+def game_on_bus(send):
+    """Whether the bus holds game.running as on, None when it didn't answer (hypr_games.Games.start)."""
+    got = send.states("game.running")
+    return None if got is None else any(m["data"].get("on") is True for m in got)
+
+
 def run(directory):
     send = Sender(directory)
     now = {"sdir": None}   # the Hyprland followed now, for a handler that reads its windows again (games)
     handlers = [hypr_windows.Windows(send, hypr_apps.AppNames(), hypr_apps.Private()), hypr_displays.Displays(send),
-                hypr_games.Games(send, lambda: hyprctl(now["sdir"], "clients")),
+                hypr_games.Games(send, lambda: hyprctl(now["sdir"], "clients"), on_bus=lambda: game_on_bus(send)),
                 hypr_keyboard.Keyboard(send, lambda: hyprctl(now["sdir"], "devices"))]
     said = None            # the last error told, so a stale socket doesn't fill the journal every RETRY_S
     while True:

@@ -118,6 +118,16 @@ class EngineTest(unittest.TestCase):
         self.assertIn(f"rules restore {rid}", rules("remove", rid).stdout)
         self.assertEqual(rules("restore", rid).returncode, 0)
         self.assertIn("Matti", rules("show", rid).stdout)
+        # #4690: one action as an object, as rules_store takes it, and Claude's too
+        for by in ([], ["--by", "claude"]):
+            r = rules("add", "--rule", '{"on": "user.go", "do": {"type": "notify", "title": "Go"}}', "--json", *by)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(r.stdout)["do"], [{"type": "notify", "title": "Go"}])
+        # #4690: a default rule as the bus fires it: its when, and not one its source shows itself (shown_by)
+        fired = lambda *a: [f["id"] for f in json.loads(rules("test", *a, "--json").stdout)["fired"]]  # noqa: E731
+        self.assertEqual(fired("battery.low", "percent=10"), [])
+        self.assertEqual(fired("unit.failed", "unit=x.service", "notify=false"), [])
+        self.assertEqual(fired("unit.failed", "unit=x.service", "notify=true"), ["default:unit.failed"])
 
 
 if __name__ == "__main__":

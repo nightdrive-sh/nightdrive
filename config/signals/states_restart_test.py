@@ -112,6 +112,41 @@ class StatesRestartTest(unittest.TestCase):
         ons = [m["data"]["on"] for m in self.bus.ask({"op": "recent", "n": 50, "patterns": ["power.ac"]})["signals"]]
         self.assertEqual(ons, [True, False, True, False])
 
+    def test_a_held_state_is_kept_as_the_bus_stops(self):
+        """#4690: battery.level passes once a minute; the one coalesce still holds is the one saved on the way out."""
+        for p in (50, 49):
+            self.bus.datagram({"t": "battery.level", "kind": "state", "src": "devices",
+                               "data": {"percent": p, "charging": False}})
+        self.assertTrue(until(lambda: self.topics().get(("battery.level", ""), {}).get("percent") == 50))
+        self.bus.down()
+        self.bus.start()
+        self.assertEqual(self.topics()[("battery.level", "")]["percent"], 49)
+
+    def test_a_sensor_asks_the_bus_its_states(self):
+        """#4690: sender.states() for a sensor that starts again; None with no bus."""
+        send = sender.Sender(self.bus.dir, "hyprland")
+        self.assertEqual(send.states("game.running"), [])
+        send("game.running", {"on": True, "game": "Hades", "id": "steam:1"}, "state")
+        self.assertTrue(until(lambda: send.states("game.running")))
+        self.assertEqual(send.states("game.running")[0]["data"]["game"], "Hades")
+        self.bus.down()
+        self.assertIsNone(send.states("game.running"))
+
+    def test_a_stuck_bus_doesnt_hold_a_sensor(self):
+        """#4690: a broker that doesn't read fills its queue; a send then fails at once instead of waiting, and a
+        state waits for the retry."""
+        self.bus.proc.send_signal(19)          # SIGSTOP: up but not reading
+        try:
+            send = sender.Sender(self.bus.dir, "devices", retry_s=60)
+            t = time.monotonic()
+            results = [send("user.ping", {"i": i}) for i in range(5000)]
+            self.assertLess(time.monotonic() - t, BACK_S)
+            self.assertIn(False, results)
+            self.assertFalse(send("power.ac", {"on": True}, "state"))
+            self.assertEqual(len(send.unsent), 1)
+        finally:
+            self.bus.proc.send_signal(18)      # SIGCONT
+
     def test_a_broken_file_starts_empty(self):
         self.bus.down()
         with open(self.file, "w") as f:

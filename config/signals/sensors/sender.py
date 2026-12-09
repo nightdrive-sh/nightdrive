@@ -9,19 +9,26 @@ what changed while it was down (a restart, a crash) reaches it then, with the ti
 states it had across its restart (broker.py › states.json), so between them `signals state` is whole again within a
 second or two without the sensors restarting. Only states are kept: a sensor's own value is what a rule's while
 reads, and the bus can't know it changed otherwise until it changes again.
+
+A sensor that starts again asks the bus what it holds of its own states (states()), so a value that stopped while it
+was down (a game closed, a recording ended) goes as off instead of staying on until the next change (#4690).
 """
 import json, os, socket, threading, time
 
 RETRY_S = 1.0        # s between tries while the bus is away; the broker's own restart takes about a second
+ASK_TIMEOUT = 1.0    # s for the bus to answer states(); a stuck bus mustn't hold a sensor's start
 MAX_UNSENT = 500     # states kept for the bus at most; past that the oldest go (a long-gone bus, a chatty source)
 
 
 class Sender:
     def __init__(self, directory, src, retry_s=RETRY_S):
         self.path = os.path.join(directory, "emit.sock")
+        self.stream = os.path.join(directory, "signals.sock")
         self.src = src
         self.retry_s = retry_s
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        # A broker that is stuck and doesn't read fills its queue: then a send fails (EAGAIN) instead of waiting (#4690)
+        self.sock.setblocking(False)
         # One lock over the socket and the queue: the retry thread and the sensor's loop never send out of order
         self.lock = threading.Lock()
         self.unsent = []          # payloads of states the bus didn't take, oldest first
@@ -39,6 +46,22 @@ class Sender:
                 return True
             except OSError as e:
                 return self._failed(topic, kind, payload, e.strerror or e)
+
+    def states(self, topic, timeout=ASK_TIMEOUT):
+        """The bus's current values of a state topic (one per key), or None when the bus didn't answer."""
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        try:
+            with s:
+                s.connect(self.stream)
+                f = s.makefile("rwb")
+                f.write(json.dumps({"op": "state", "patterns": [topic]}).encode() + b"\n")
+                f.flush()
+                reply = json.loads(f.readline() or b"{}")
+        except (OSError, ValueError):
+            return None
+        got = reply.get("signals") if isinstance(reply, dict) and reply.get("ok") else None
+        return [m for m in got if isinstance(m, dict) and isinstance(m.get("data"), dict)] if isinstance(got, list) else None
 
     def _failed(self, topic, kind, payload, why):
         print(f"{self.src}: {topic} not sent ({why})", flush=True)

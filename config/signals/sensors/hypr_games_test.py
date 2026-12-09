@@ -82,6 +82,23 @@ class Games(unittest.TestCase):
         self.settle()
         self.assertEqual(len(self.sent), 1)
 
+    def test_a_game_that_ended_while_hyprland_restarted_goes_off(self):
+        """#4690: Hyprland's socket starts again with the game gone: off, not on until the next game."""
+        self.g.start([win("steam_app_620", 0)], "", "1", "DP-1")
+        self.g.start([win("firefox", 0)], "", "1", "DP-1")
+        self.assertEqual(self.sent[-1][1], {"on": False, "game": "", "id": ""})
+        self.assertEqual(len(self.sent), 2)
+
+    def test_a_restarted_sensor_reads_the_bus(self):
+        """#4690: the bus holds on from the sensor's last run (off is sent), off or nothing (nothing sent), or doesn't
+        answer (off: an off the bus already has fires nothing there)."""
+        for bus, sends in ((True, True), (False, False), (None, True)):
+            sent = []
+            g = hypr_games.Games(lambda t, d, k: sent.append(d), lambda: [], library=lambda: GAMES,
+                                 enabled=lambda: True, proc=self.proc, on_bus=lambda: bus)
+            g.start([win("firefox", 0)], "", "1", "DP-1")
+            self.assertEqual(sent, [{"on": False, "game": "", "id": ""}] if sends else [], bus)
+
     def test_plugins_file(self):
         with tempfile.NamedTemporaryFile("w", delete=False) as f:
             f.write("ferry\ngames\n")

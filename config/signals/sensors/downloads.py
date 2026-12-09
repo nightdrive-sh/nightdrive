@@ -33,6 +33,8 @@ class Sender:
     def __init__(self, directory):
         self.path = os.path.join(directory, "emit.sock")
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        # A broker that is stuck and doesn't read fills its queue: then a send fails (EAGAIN) instead of waiting (#4690)
+        self.sock.setblocking(False)
 
     def __call__(self, topic, data, kind="event"):
         msg = {"t": topic, "kind": kind, "src": "downloads", "ts": round(time.time(), 3), "data": data}

@@ -149,9 +149,14 @@ class Act(argparse.Action):
             do.append({"type": "tool", "tool": value, "args": {}})
 
 
+def actions_of(rule):
+    """The rule's actions, do's and on_expire's: whatever the JSON gave, problems() says what is wrong with it."""
+    return [a for k in ("do", "on_expire") for a in (rule.get(k) if isinstance(rule.get(k), list) else [])
+            if isinstance(a, dict)]
+
+
 def tools_if_needed(rule):
-    if not any(a.get("type") == "tool" for a in rule.get("do", []) + rule.get("on_expire", [])
-               if isinstance(a, dict)):
+    if not any(a.get("type") == "tool" for a in actions_of(rule)):
         return None
     sys.path.insert(0, MCP)
     import registry
@@ -242,7 +247,8 @@ def cmd_add(a):
             rule["on_expire"] = [{"type": "notify", "title": a.on_expire, "body": a.label or a.on}]
     if a.by:
         rule["by"] = a.by
-    rule = timed(rule, now)
+    # Made whole first: a --rule may give one action as an object ("do": {…}), as rules_store accepts (#4690)
+    rule = rules_store.normalise(timed(rule, now), now)
     tools = tools_if_needed(rule)
     if rule.get("by") == "claude":
         bad = claude_problems(rule, tools, a.allow_run)
@@ -293,7 +299,7 @@ def timed(rule, now):
 def claude_problems(rule, tools, allow_run):
     """What a rule Claude makes may not have: a tool whose area Access closes to Claude (it would run there later
     without Claude asking), or a command unless the tool that always asks made it."""
-    acts = [a for a in rule.get("do", []) + rule.get("on_expire", []) if isinstance(a, dict)]
+    acts = actions_of(rule)
     out = []
     if not allow_run and any(a.get("type") == "run" for a in acts):
         out.append("a run action is rules_add_command's (it asks on the card each time)")
@@ -388,9 +394,17 @@ def cmd_test(a):
             states[(m["t"], m.get("key", ""))] = m
     except SystemExit:
         print("rules test: the bus isn't running: no states, so no while holds", file=sys.stderr)
-    fired = rules_match.Index(rules_store.read()).fired(msg, lambda t, k="": states.get((t, k)))
-    if not any(r.get("instead") for r in fired):
-        fired += [r for r in defaults()[1] if r["on"] == msg["t"] and not r["muted"]]
+    current = lambda t, k="": states.get((t, k))  # noqa: E731
+    fired = rules_match.Index(rules_store.read()).fired(msg, current)
+    instead = any(r.get("instead") for r in fired)
+
+    # As the bus does (rules_engine.on_signal): a default rule only with no "instead", its when holding, and not one
+    # its source shows itself (shown_by); an entry's sent_on (sends) whatever the user's rules do (#4690)
+    def fires(r):
+        if "sends" in r:
+            return True
+        return not instead and not r.get("shown_by") and rules_match.matches(r, msg, current)
+    fired += [r for r in defaults()[1] if r["on"] == msg["t"] and not r["muted"] and fires(r)]
     out({"signal": msg, "fired": fired}, a.json, "\n".join(describe(r) for r in fired) or "None would fire.")
 
 

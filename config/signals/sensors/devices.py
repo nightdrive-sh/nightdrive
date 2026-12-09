@@ -213,7 +213,7 @@ def run(directory):
     space.check()
     GLib.timeout_add_seconds(dev_disk.CHECK_S, lambda: space.check() or True)
     # --- sunrise and sunset: the wall clock once a minute (dev_sun.py), in the zone timedated tells ---
-    sun = dev_sun.Sun(send, lambda: tz["zone"])
+    sun = dev_sun.Sun(send, lambda: tz["zone"], path=os.path.join(directory, dev_sun.SENT_FILE))
     GLib.timeout_add_seconds(60, lambda: sun.tick(time.time()) or True)
     print(f"devices: following for {directory}", flush=True)
     GLib.MainLoop().run()

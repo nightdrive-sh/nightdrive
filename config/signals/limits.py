@@ -85,6 +85,12 @@ class Coalesce:
         """When the next held value is due (monotonic), or None."""
         return min((h[1] for h in self.held.values()), default=None)
 
+    def drain(self):
+        """Every value held, whatever its time: the bus stopping keeps them (broker.close, #4690)."""
+        out = [h[0] for h in sorted(self.held.values(), key=lambda h: h[1])]
+        self.held.clear()
+        return out
+
     def due(self, now):
         """The held values whose period has ended, oldest due first; they count as passed now."""
         out = []

@@ -157,7 +157,13 @@ class Broker:
         self.paths = (stream, emit)
 
     def close(self):
-        self.states.tick(self.history.state(), time.monotonic(), force=True)
+        # The states coalesce still held go into the history unsent, so the saved file has the latest value and
+        # not the one before it (a sender doesn't send it again: the bus had taken it). No rule fires for them now:
+        # the bus is stopping (#4690)
+        for msg in self.coalesce.drain():
+            self.history.add(msg)
+            self.states.changed()
+        self.states.tick(self.history.state, time.monotonic(), force=True)
         for p in getattr(self, "paths", ()):
             try:
                 os.unlink(p)
@@ -179,7 +185,7 @@ class Broker:
                     self.guard(msg["t"], self.deliver, msg)
             self.guard("the rules' tick", self.rules.tick)
             self.guard("the holds' tick", self.holds.tick)
-            self.states.tick(self.history.state(), time.monotonic())
+            self.states.tick(self.history.state, time.monotonic())
         self.close()
 
     def accept(self, server, mask):

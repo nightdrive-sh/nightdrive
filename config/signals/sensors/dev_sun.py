@@ -12,13 +12,18 @@ Times come from the sunrise equation (NOAA's, within a minute or two of an alman
 sleep doesn't shift it as a monotonic timer would; an event missed by more than LATE_S (the computer was asleep or
 off) isn't sent late, as "the sun set" two hours on would trigger a rule at the wrong time. A zone change calls
 time.tzset() (#4687): a running Python keeps the zone it started in, and `at` and the day would stay the old zone's.
+What was sent is kept in a file beside the bus's sockets (SENT_FILE, in the runtime dir: gone at logout and boot), so a
+sensor that restarts within LATE_S of a sunset doesn't send it twice (#4690).
 """
 import datetime
+import json
 import math
+import os
 import time
 
 ZONES = "/usr/share/zoneinfo/zone1970.tab"
 LATE_S = 600          # s past the moment an event may still be sent (the tick's minute and a slow wake)
+SENT_FILE = "sun-sent.json"
 ALTITUDE = -0.833     # degrees: the sun's centre at sunrise, refraction and its radius counted
 
 
@@ -75,10 +80,29 @@ def sun_times(day, lat, lon):
 class Sun:
     """send(topic, data, kind) sends; zone() is the time zone now (devices.py's time.zone)."""
 
-    def __init__(self, send, zone, tab=ZONES):
+    def __init__(self, send, zone, tab=ZONES, path=None):
         self.send, self.zone, self.tab = send, zone, tab
-        self.sent = set()         # (topic, unix time) already told, so a minute's ticks tell each once
+        self.path = path          # where sent is kept across a restart; None: only in memory (the tests')
+        self.sent = self.load()   # (topic, unix time) already told, so a minute's ticks tell each once
         self.place = (None, None)  # (zone, its coordinates): the table is read again only when the zone changes
+
+    def load(self):
+        try:
+            with open(self.path) as f:
+                return {(t, at) for t, at in json.load(f) if isinstance(t, str) and isinstance(at, int)}
+        except (OSError, TypeError, ValueError):     # none yet, or a broken one: at worst one sent again
+            return set()
+
+    def save(self):
+        if self.path is None:
+            return
+        try:
+            tmp = self.path + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(sorted(self.sent), f)
+            os.replace(tmp, self.path)
+        except OSError as e:
+            print(f"devices: {SENT_FILE} not saved ({e.strerror or e})", flush=True)
 
     def events(self, now):
         """[(topic, unix time)] around now: yesterday's, today's and tomorrow's, in the zone's place."""
@@ -102,6 +126,7 @@ class Sun:
         for topic, at in self.events(now):
             if at <= now < at + LATE_S and (topic, round(at)) not in self.sent:
                 self.sent.add((topic, round(at)))
+                self.save()
                 hhmm = datetime.datetime.fromtimestamp(at).strftime("%H:%M")
                 self.send(topic, {"at": hhmm, "zone": z})
         self.sent = {s for s in self.sent if s[1] > now - 2 * 86400}
