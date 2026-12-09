@@ -67,7 +67,7 @@ detach() {
 }
 
 # Conversations untouched for KEEP_DAYS go, with their results and downloads (log 4039): as a turn starts, and as
-# the list is read (ask-claude list), so they don't outlast the docs' week until Ask Claude is used again (#4735)
+# the list is read (ask-claude list) and at Quickshell's start (--current), so they don't outlast the docs' week until Ask Claude is used again (#4735)
 prune_old() { find "$ask_state" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" -exec rm -rf {} + 2>/dev/null; return 0; }
 
 # Starts a turn: prints {"id"} or {"error"}, and returns 4 only for "busy" (one runs). mode: toast | window | notify
@@ -164,6 +164,7 @@ detach_turn() { [[ $(current_id) == "$1" ]] && rm -f "$ask_state/current"; retur
 # The latest conversation, for the toast after Quickshell's restart: {id, running, last (ms)}, or {} when none
 current_turn() {
   local id run=false ev last
+  prune_old   # Quickshell asks at every start: the week holds without a turn or the history opened
   id=$(current_id) && ev="$(conv_dir "$id")/events.jsonl" && [[ -s $ev ]] || { echo '{}'; return; }
   if active; then run=true; else seal "$id" error "Stopped before it answered"; fi
   last=$(( $(stat -c %Y "$ev") * 1000 ))

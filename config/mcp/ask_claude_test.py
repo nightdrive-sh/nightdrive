@@ -398,6 +398,10 @@ class AskClaude(unittest.TestCase):
         os.utime(old, (week, week))
         self.script("list", "--json")
         self.assertFalse(old.exists())
+        old.mkdir()
+        os.utime(old, (week, week))
+        self.script("--current")                    # Quickshell's start, the history never opened
+        self.assertFalse(old.exists())
 
     def test_the_signal_never_carries_the_question(self):
         # #4735: a first turn's name is the request's first words, and the bus shows it to every rule
