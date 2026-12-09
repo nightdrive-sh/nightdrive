@@ -48,8 +48,13 @@ class OwnFiles(unittest.TestCase):
 
 class Timeout(unittest.TestCase):
     def test_server_waits_past_the_card(self):
-        a = turn.argv({"claude": "claude", "sid": "s", "name": "n", "mode": "do"}, False)
-        server = json.loads(a[a.index("--mcp-config") + 1])["mcpServers"]["tasks"]
+        with tempfile.TemporaryDirectory() as d:
+            was, turn.RUNS = turn.RUNS, Path(d)
+            try:
+                a = turn.argv({"claude": "claude", "sid": "s", "name": "n", "mode": "do"}, False)
+                server = json.loads(Path(a[a.index("--mcp-config") + 1]).read_text())["mcpServers"]["tasks"]
+            finally:
+                turn.RUNS = was
         self.assertGreater(server["timeout"], permit.WAIT * 1000)
         self.assertGreater(server["timeout"], 1_800_000)       # Claude Code's own idle limit for a stdio server
 

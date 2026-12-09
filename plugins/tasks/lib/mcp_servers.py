@@ -21,6 +21,7 @@ from pathlib import Path
 
 import account
 import connectors
+import private
 import store
 
 SETTINGS = connectors.CONFIG / "mcp.json"     # {list id: {server name: true|false}}, this computer's
@@ -28,7 +29,8 @@ CLAUDEAI = "claude.ai"      # the connectors, as a row of their own
 OWN = "tasks"               # Tasks' permission server: always given, never listed
 NIGHTDRIVE = "nightdrive"
 SCOPES = ("user", "local", "project")
-VAR = "NIGHTDRIVE_CLAUDE_MCP"     # terminal-or-claude: --strict-mcp-config --mcp-config with it
+VAR = "NIGHTDRIVE_CLAUDE_MCP"     # terminal-or-claude: --strict-mcp-config --mcp-config with it (a file's path)
+GIVEN = store.STATE / "mcp"      # those files, one a project, 0600 in a 0700 folder
 NO_NIGHTDRIVE = """
 
 Nightdrive's MCP server is off in this project, so the tasks_* and inbox_* tools aren't there: use the `tasks` \
@@ -175,6 +177,14 @@ def env(lst, conf, folder):
     """A terminal session's (terminal-or-claude): the connectors' variable, and the servers as one --mcp-config"""
     out = dict(connectors.env(lst))
     picked = servers(lst, conf, folder)
-    out[VAR] = None if picked is None else json.dumps({"mcpServers": picked}, ensure_ascii=False)
+    out[VAR] = None if picked is None else str(given_file(lst, picked))
     return out
+
+
+def given_file(lst, picked):
+    """The servers as a file for --mcp-config, not the JSON on its command line: their env and headers hold tokens,
+    which ps shows anyone for as long as the session runs (#4707). Kept, as Claude Code reads it whenever the terminal
+    gets to start it; written again each time, so it is never older than the project's choice"""
+    return private.write(private.folder(GIVEN) / f"{os.path.basename(str(lst['id']))}.json",
+                         json.dumps({"mcpServers": picked}, ensure_ascii=False))
 

@@ -48,7 +48,8 @@ def write(path, what):
         path.unlink(missing_ok=True)
         return
     tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
+    # 0600: what the user wrote is theirs alone (#4707)
+    with open(tmp, "w", encoding="utf-8", opener=lambda p, fl: os.open(p, fl, 0o600)) as f:
         f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in what))
         f.flush()
         os.fsync(f.fileno())        # a message is small and rare, and a power cut is one of the ways they were lost

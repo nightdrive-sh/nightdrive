@@ -35,6 +35,7 @@ sys.path.insert(0, str(HERE.parents[2] / "config/mcp"))
 
 import claude_files  # noqa: E402
 import plan_mode  # noqa: E402
+import private  # noqa: E402
 import server  # noqa: E402  (after the path above)
 import signal_emit  # noqa: E402
 from confirm import CANCELLED  # noqa: E402  (server's: set when Claude Code cancels the call or goes away)
@@ -168,6 +169,7 @@ def stopped(signum, frame):
 
 
 def main(sid):
+    private.umask()             # what is asked shows the command and its files: its user's alone (#4707)
     signal.signal(signal.SIGTERM, stopped)    # Claude Code ending, or restarting this server
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")

@@ -34,9 +34,9 @@ class McpServers(unittest.TestCase):
                                                                      "stranger": {"command": "x"}}}))
 
     @staticmethod
-    def mcp_of(argv):
+    def mcp_of(call):
         """The servers of the --mcp-config turn.py gives, and whether it is strict"""
-        return set(json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]), "--strict-mcp-config" in argv
+        return set(call["mcp"]["mcpServers"]), "--strict-mcp-config" in call["argv"]
 
     def test_listing_and_choice(self):
         folder = self.project()
@@ -66,19 +66,26 @@ class McpServers(unittest.TestCase):
         self.servers(folder)
         log = self.fakes()
         out = self.tasks("start", "--json", "1")
-        a = self.calls(log, 1)[0]["argv"]
-        self.assertEqual(self.mcp_of(a), ({"tasks"}, False))       # Claude Code's own, and Tasks' server
+        c = self.calls(log, 1)[0]
+        self.assertEqual(self.mcp_of(c), ({"tasks"}, False))       # Claude Code's own, and Tasks' server
         self.ended(out["session"], 1)
 
         self.tasks("mcp", "--json", "--off", "nightdrive", "docs", "--", "Nightdrive")
         self.tasks("add", "--list", "Nightdrive", "--", "Second")
         self.tasks("start", "--json", "2")
-        a = self.calls(log, 2)[1]["argv"]
-        self.assertEqual(self.mcp_of(a), ({"tasks", "eleven"}, True))
+        c = self.calls(log, 2)[1]
+        a = c["argv"]
+        self.assertEqual(self.mcp_of(c), ({"tasks", "eleven"}, True))
+        # Only the file's path on the command line (#4707), and the file gone once the turn ended
+        given = Path(a[a.index("--mcp-config") + 1])
+        self.assertFalse(any("eleven" in x for x in a[:-1]))
+        self.ended(self.tasks("show", "--json", "2")["session"], 1)
+        self.until(lambda: not given.exists())
         self.assertIn("`tasks pm message LIST TEXT`", a[-1])          # without nightdrive: the command instead
         pm = self.tasks("pm", "--json", "start", "Nightdrive", "Hi")
-        a = self.calls(log, 3)[2]["argv"]
-        self.assertEqual(self.mcp_of(a), ({"tasks", "eleven"}, True))
+        c = self.calls(log, 3)[2]
+        a = c["argv"]
+        self.assertEqual(self.mcp_of(c), ({"tasks", "eleven"}, True))
         self.assertIn("tasks_* and inbox_* tools", a[a.index("--append-system-prompt") + 1])
         self.ended(pm["session"], 1)
 
@@ -90,7 +97,11 @@ class McpServers(unittest.TestCase):
         self.tasks("add", "--list", "Nightdrive", "--", "Third")
         self.tasks("terminal", "--json", "3")
         got = self.until(lambda: (self.home / "term.json").exists() and json.loads((self.home / "term.json").read_text()))
-        self.assertEqual(set(json.loads(got)["mcpServers"]), {"eleven"})
+        # A file's path, 0600 in a 0700 folder, not the servers' config on a command line ps shows anyone (#4707)
+        given = Path(got)
+        self.assertEqual(set(json.loads(given.read_text())["mcpServers"]), {"eleven"})
+        self.assertEqual(stat.S_IMODE(given.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(given.parent.stat().st_mode), 0o700)
 
 
 if __name__ == "__main__":

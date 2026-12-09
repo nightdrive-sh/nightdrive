@@ -26,10 +26,18 @@ import time
 from pathlib import Path
 
 import plan_mode
+import private
 from message_queue import requeue, take
 from sent import Sent, recover
 
 RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
+USER_UMASK = os.umask(0o022)
+os.umask(USER_UMASK)          # read back: there is no other way to read it
+# SID.jsonl is cut to its last turn past this, as a turn begins: the size of a run's files bounded, and a small one
+# not written again each turn (#4707). KEEP_ENV in the spec's env sets another (a test's)
+KEEP_BYTES = 512 * 1024
+KEEP_ENV = "NIGHTDRIVE_TASKS_KEEP_EVENTS"
+TURN_LINE = b'{"type": "nightdrive_turn"'     # a turn's first line (append's json.dumps), as pending.TURN
 PERMIT = Path(__file__).resolve().parent / "permit.py"
 REMOTE_TOOLS = Path(__file__).resolve().parent / "remote_tools.py"
 BEGAN = Path(__file__).resolve().parent / "began.py"
@@ -131,9 +139,15 @@ def argv(spec, resume, extras=False):
     if spec.get("mcp") is not None:
         permit["mcpServers"] = {**spec["mcp"], **permit["mcpServers"]}
         a += ["--strict-mcp-config"]
-    a += ["--mcp-config", json.dumps(permit), "--permission-prompts", "host",
-          "--permission-prompt-tool", "mcp__tasks__ask"]
+    # A file of its own, 0600, not the JSON itself: a server's env and headers hold its tokens, and a command line is
+    # anyone's to read in ps for the whole turn (#4707). Gone as turn.py ends (main)
+    a += ["--mcp-config", str(private.write(mcp_file(spec["sid"]), json.dumps(permit, ensure_ascii=False))),
+          "--permission-prompts", "host", "--permission-prompt-tool", "mcp__tasks__ask"]
     return a
+
+
+def mcp_file(sid):
+    return RUNS / f"{sid}.mcp.json"
 
 
 def child_env(spec):
@@ -159,8 +173,9 @@ class Claude:
 
     def __init__(self, argv, cwd, env):
         self.err = tempfile.TemporaryFile("w+", encoding="utf-8")
+        # The user's umask, not turn.py's private one: what Claude makes in their project is as they'd make it
         self.p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=self.err, text=True, encoding="utf-8")
+                                  stderr=self.err, text=True, encoding="utf-8", umask=USER_UMASK)
         self.lines = queue.Queue()        # Claude's stdout, line by line, None at its end
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -209,6 +224,9 @@ def result_end(e):
 
 
 def main(sid):
+    global USER_UMASK
+    USER_UMASK = private.umask()        # the run's files are its user's alone (#4707)
+    private.folder(RUNS)
     spec_path, ev, pid_path, queue_path, extras_path, hold_path, sent_path, live_path = (
         RUNS / f"{sid}{s}" for s in (".json", ".jsonl", ".pid", ".queue", ".extras", ".hold", ".sent", ".live"))
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -229,7 +247,11 @@ def main(sid):
         store_write(pid_path, f"{os.getpid()}\n")       # whole at once: a reader never sees it empty (#4704)
         hold_path.unlink(missing_ok=True)
         line = {"type": "nightdrive_turn", "prompt": prompt, "mode": spec["mode"], "at": now_ms()}
-        append(ev, dict(line, by=by) if by else line)
+        with events_lock(ev):   # prune.py's cut waits, and then finds the turn running
+            if not os.environ.get(TAKEN_ENV):
+                # Not on another computer: the mirror reads its file by the place it got to
+                keep_last_turn(ev, keep_bytes(spec.get("env")))
+            append(ev, dict(line, by=by) if by else line)
         sent.clear()        # given after the last turn's last step: this turn's prompt now, not a line that waits
         if prompt:
             turn_began(spec)
@@ -279,6 +301,7 @@ def main(sid):
         pid_path.unlink(missing_ok=True)
         hold_path.unlink(missing_ok=True)
         live_path.unlink(missing_ok=True)
+        mcp_file(sid).unlink(missing_ok=True)   # Claude read it as it started, and has ended
 
 
 def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped, sent, live_path):
@@ -442,6 +465,42 @@ def handed(claude, spec, spec_path):
     if now.get("model") and now.get("model") != spec.get("model"):
         spec["model"] = now["model"]
         claude.control({"subtype": "set_model", "model": now["model"]})
+
+
+def events_lock(ev):
+    """SID.jsonl's cut and a new turn's first line one at a time (prune.py cuts an idle session's)"""
+    import contextlib
+
+    @contextlib.contextmanager
+    def held():
+        with open(ev.parent / (ev.name + ".lock"), "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+    return held()
+
+
+def keep_bytes(env):
+    try:
+        return int((env or {}).get(KEEP_ENV) or KEEP_BYTES)
+    except ValueError:
+        return KEEP_BYTES
+
+
+def keep_last_turn(ev, over=0):
+    """SID.jsonl cut to its last turn once it is over `over` bytes, before a new one begins: the file held every
+    turn's stream (2.5 GB in one user's runs), and what reads it wants only the last (runs.outcome,
+    pending.last_turn); the conversation itself is Claude Code's transcript (#4707). Written whole and renamed, so a
+    reader sees one file or the other"""
+    try:
+        if ev.stat().st_size <= over:
+            return
+        raw = ev.read_bytes()
+    except OSError:
+        return
+    at = raw.rfind(TURN_LINE)
+    if at <= 0:
+        return
+    store_write(ev, raw[at:].decode("utf-8", "replace"))
 
 
 def store_write(path, text):

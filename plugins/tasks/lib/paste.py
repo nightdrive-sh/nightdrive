@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 import attach
+import private
 import store
 
 PASTED = store.STATE / "pasted"
@@ -75,7 +76,8 @@ def keep(files, task=None, lst=""):
         d = attach.folder(task)
     else:
         d = PASTED / (attach.clean_name(lst) if lst else "new")
-        d.mkdir(parents=True, exist_ok=True)
+        private.folder(PASTED)          # what the user pasted is theirs alone (#4707)
+        private.folder(d)
         names = []
         for f in files:
             if f.stat().st_size > attach.MAX_BYTES:

@@ -41,6 +41,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import message_queue  # noqa: E402
 import pid_check  # noqa: E402
+import private  # noqa: E402
 import sent  # noqa: E402  (beside it in the bundle, as turn.py)
 TURN = HERE / "turn.py"
 RUNS = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/remote-runs"
@@ -53,6 +54,8 @@ BEAT = 10           # s: the state is sent at least this often, so the mirror kn
 CHUNK = 1 << 20     # bytes of a file in one message
 FIND_EVERY = 2      # s: how often a transcript not there yet is looked for
 PASTED_DAYS = 30    # a session's pasted files are kept on the host this long after the last came
+SESSION_DAYS = 30   # a session's run files too, after anything last touched them (drop_old_sessions)
+USER_UMASK = 0o022  # the login's, as main found it
 STARTED_WAIT = 3    # s: launch waits for turn.py's pid file
 
 
@@ -144,7 +147,8 @@ def launch(a):
     if alive(path(sid, ".pid")):
         return {"error": "A turn of this session runs on the host already: what you write waits for it."}
     spec.update(dir=d, claude=claude)
-    RUNS.mkdir(parents=True, exist_ok=True)
+    private.folder(RUNS)
+    drop_old_sessions(sid)
     # Nightdrive's tools as Tasks' computer lists them for this session (remote_calls.tools): turn.py gives Claude
     # remote_tools.py with them, which writes the calls for the mirror
     tools = [t for t in a.get("tools") or [] if isinstance(t, dict)]
@@ -172,8 +176,9 @@ def start(sid):
         if p.returncode:
             return {"error": "systemd-run on the host: " + ((p.stderr or p.stdout).strip() or "failed")}
     else:
+        # The login's umask: turn.py gives it to Claude, for what it makes in the project
         subprocess.Popen(argv, env={**os.environ, **env}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
+                         stderr=subprocess.DEVNULL, start_new_session=True, umask=USER_UMASK)
     end = time.time() + STARTED_WAIT
     while time.time() < end and not alive(path(sid, ".pid")):
         time.sleep(0.05)
@@ -196,7 +201,7 @@ def stop(sid):
 
 @contextmanager
 def locked(sid):
-    RUNS.mkdir(parents=True, exist_ok=True)
+    private.folder(RUNS)
     with open(path(sid, ".queue.lock"), "a") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         yield
@@ -403,6 +408,28 @@ def drop_old_results(sid, days=1):
             pass
 
 
+def drop_old_sessions(keep):
+    """The files of the sessions here that nothing has touched for SESSION_DAYS (#4707): a run's stream, its tools'
+    calls with the files they carried, its results. Not one running or held, nor keep, the one launching. One
+    continued later starts its files again, and the mirror its places (tail's reset)"""
+    newest = {}
+    for f in RUNS.iterdir():
+        sid = f.name.split(".")[0]
+        try:
+            newest[sid] = max(newest.get(sid, 0), f.stat().st_mtime)
+        except OSError:
+            continue
+    cutoff = time.time() - SESSION_DAYS * 86400
+    for sid, at in newest.items():
+        if sid in (keep, "") or at > cutoff or alive(path(sid, ".pid")) or alive(path(sid, ".hold")):
+            continue
+        for f in RUNS.glob(f"{glob.escape(sid)}.*"):
+            if f.is_dir():
+                shutil.rmtree(f, ignore_errors=True)
+            else:
+                f.unlink(missing_ok=True)
+
+
 def pasted(sid):
     base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
     return Path(base, "nightdrive", "pasted", os.path.basename(sid))
@@ -412,7 +439,8 @@ def put(a):
     """The files given on stdin, written whole (a .part renamed) under pasted(sid): {paths}"""
     import base64
     d = pasted(a["sid"])
-    d.mkdir(parents=True, exist_ok=True)
+    private.folder(d.parent)            # what the user pasted is theirs alone (#4707)
+    private.folder(d)
     for old in d.parent.iterdir():      # a session's copies go a month after its last
         if old != d and time.time() - old.stat().st_mtime > PASTED_DAYS * 86400:
             shutil.rmtree(old, ignore_errors=True)
@@ -500,6 +528,8 @@ def serve(a):
 
 
 def main(args):
+    global USER_UMASK
+    USER_UMASK = private.umask()        # a run's files hold its conversation: its user's alone (#4707)
     op = args[0]
     try:
         if op == "serve":

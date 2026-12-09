@@ -102,6 +102,8 @@ sid = a[a.index("--resume") + 1] if "--resume" in a else a[a.index("--session-id
 t = pathlib.Path(os.environ["HOME"], ".claude/projects/-x", sid + ".jsonl")
 t.parent.mkdir(parents=True, exist_ok=True)
 bg = float(os.environ.get("FAKE_BACKGROUND", "0"))
+# The MCP servers it was given, read from their file as it starts, as Claude Code does (#4707: a path, not the JSON)
+mcp = json.load(open(a[a.index("--mcp-config") + 1])) if "--mcp-config" in a else None
 lines = queue.Queue()
 threading.Thread(target=lambda: [lines.put(l) for l in sys.stdin] + [lines.put(None)], daemon=True).start()
 def say(o):
@@ -109,7 +111,7 @@ def say(o):
 later = []          # what came on stdin during a turn and isn't a message for it: the main loop's, in order
 def turn(prompt):
     if prompt is not None:
-        open({str(log)!r}, "a").write(json.dumps({{"argv": a + ["--", prompt], "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK"), "pm": os.environ.get("NIGHTDRIVE_PM"), "connectors": os.environ.get("ENABLE_CLAUDEAI_MCP_SERVERS", "unset"), "compact": os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "unset"), "chat": os.environ.get("NIGHTDRIVE_CHAT")}}) + "\\n")
+        open({str(log)!r}, "a").write(json.dumps({{"argv": a + ["--", prompt], "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK"), "pm": os.environ.get("NIGHTDRIVE_PM"), "connectors": os.environ.get("ENABLE_CLAUDEAI_MCP_SERVERS", "unset"), "compact": os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "unset"), "chat": os.environ.get("NIGHTDRIVE_CHAT"), "mcp": mcp}}) + "\\n")
         if "--replay-user-messages" in a:
             say({{"type": "user", "isReplay": True, "message": {{"role": "user", "content": prompt}}}})
     t.open("a").write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "ok"}}]}}}}) + "\\n")

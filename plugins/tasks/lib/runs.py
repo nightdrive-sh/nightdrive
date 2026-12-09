@@ -24,7 +24,10 @@ Per session, in Tasks' state folder (runs/):
 - SID.settings.json  how the session was started (its folder, model, effort, opener, config: its Claude account's
                folder, account.py; asked: only Ask so far), so a later turn, Continue or a terminal
                goes on alike (#3868): Claude Code finds a conversation only from the folder it was started in
-The conversation itself is read from Claude Code's transcript, as before (work.thread).
+- SID.mcp.json the MCP servers Claude was started with, while turn.py runs: a file, as their tokens don't belong on
+               a command line (#4707)
+The conversation itself is read from Claude Code's transcript, as before (work.thread). The folder is 0700 and its
+files 0600 (private.py); SID.jsonl keeps its last turns only, and an orphan's files go (prune.py, #4707).
 """
 
 import json
@@ -38,6 +41,7 @@ from pathlib import Path
 
 import message_queue
 import pid_check
+import private
 import sent
 import store
 
@@ -49,7 +53,13 @@ CLAUDE = Path(os.environ.get("NIGHTDRIVE_CLAUDE") or Path.home() / ".local/bin/c
 CUT = 6000                # transcript.LONG: the characters of a message the thread shows
 # What a turn needs of the caller's environment: a systemd unit starts with the user manager's, not the window's
 PASS = ("NIGHTDRIVE_TASKS_DIR", "NIGHTDRIVE_TASKS_CONFIG", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "NIGHTDRIVE_TASKS_NO_SIGNALS", "NIGHTDRIVE_CLAUDE",
-        "PATH", "CLAUDE_CONFIG_DIR", "NIGHTDRIVE_TASKS_PERMISSION_MODE", "NIGHTDRIVE_TASKS_QUEUE_ONLY")
+        "PATH", "CLAUDE_CONFIG_DIR", "NIGHTDRIVE_TASKS_PERMISSION_MODE", "NIGHTDRIVE_TASKS_QUEUE_ONLY",
+        "NIGHTDRIVE_TASKS_KEEP_EVENTS")
+
+
+def ensure():
+    """The runs folder, 0700: what is in it is the user's alone (#4707), a folder made before narrowed too"""
+    return private.folder(RUNS)
 
 
 def files(sid):
@@ -114,8 +124,8 @@ def settings(sid):
 def remember(sid, **given):
     """Keeps what is given (empty values leave the kept ones) and returns them all"""
     kept = {**settings(sid), **{k: v for k, v in given.items() if v}}
-    RUNS.mkdir(parents=True, exist_ok=True)
-    store.write(files(sid)["settings"], json.dumps(kept, ensure_ascii=False) + "\n")
+    ensure()
+    private.write(files(sid)["settings"], json.dumps(kept, ensure_ascii=False) + "\n")
     return kept
 
 
@@ -123,7 +133,7 @@ def forget(sid, *keys):
     """Takes the keys out of what the session was started with (remember keeps a value once given)"""
     kept = settings(sid)
     if any(k in kept for k in keys):
-        store.write(files(sid)["settings"], json.dumps({k: v for k, v in kept.items() if k not in keys},
+        private.write(files(sid)["settings"], json.dumps({k: v for k, v in kept.items() if k not in keys},
                                                        ensure_ascii=False) + "\n")
 
 
@@ -141,7 +151,7 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
     and a Retry then went to the queue of a turn that never came (#4703)"""
     if running(sid):
         raise ValueError(f"#{number} has a turn running: what you write waits for it, or Stop ends it.")
-    RUNS.mkdir(parents=True, exist_ok=True)
+    ensure()
     f = files(sid)
     spec = {"sid": sid, "number": number, "name": name, "dir": folder, "mode": mode, "prompt": prompt,
             "model": model, "effort": effort, "opener": opener, "project": project, "system": system, "mcp": mcp,
@@ -153,14 +163,20 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
             spec["env"]["CLAUDE_CONFIG_DIR"] = config
     spec["env"].update(env or {})
     was = _spec_now(f["spec"])
-    store.write(f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
+    private.write(f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
     try:
-        return _launch(sid, spec)
+        how = _launch(sid, spec)
     except BaseException as e:
         # One that may have begun on another computer keeps its spec: its mirror shows the turn once the host answers
         if not running(sid) and not getattr(e, "unclear", False):
             _spec_back(f["spec"], was)
         raise
+    import prune    # here: prune imports this file
+    try:
+        prune.maybe()   # once a day, the old runs' files (#4707)
+    except OSError:
+        pass            # the turn has begun: a prune is for another day
+    return how
 
 
 def _spec_now(path):
@@ -174,7 +190,7 @@ def _spec_back(path, was):
     if was is None:
         path.unlink(missing_ok=True)
         return
-    store.write(path, was[0])
+    private.write(path, was[0])
     os.utime(path, ns=(was[1].st_atime_ns, was[1].st_mtime_ns))
 
 
@@ -244,7 +260,7 @@ def _start_unit(sid, argv):
 def say(sid, text):
     """Written while a turn runs: "sent" when the turn takes it at once (turn.py gives it to Claude, who reads it in at
     its next step, #4308), "queued" when it waits for the next turn (a turn ending, a Stop)"""
-    RUNS.mkdir(parents=True, exist_ok=True)
+    ensure()
     message_queue.add(files(sid)["queue"], text)
     return "sent" if taking(sid) else "queued"
 
@@ -387,14 +403,12 @@ def answer(sid, allow, chosen=(), said="", request=None):
     if asked and allow and not chosen:
         raise ValueError("Claude asks a question: give the answer (--answer), or deny it.")
     path = files(sid)["answer"]
-    tmp = path.with_suffix(".tmp")
     out = {"id": ask["id"], "answer": "allow" if allow else "deny"}
     if chosen:
         out["answers"] = dict(zip(asked, chosen))
     if said:
         out["said"] = said
-    tmp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    private.write(path, json.dumps(out, ensure_ascii=False))
     return ask
 
 

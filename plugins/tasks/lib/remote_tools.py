@@ -24,6 +24,8 @@ import time
 import uuid
 from pathlib import Path
 
+import private
+
 RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
 PROTOCOL = "2025-06-18"
 POLL = 0.2              # s
@@ -142,7 +144,8 @@ def handle(sid, msg):
 
 
 def main(sid):
-    files(sid)["results"].mkdir(parents=True, exist_ok=True)
+    private.umask()             # the calls carry what Claude sends, files too: its user's alone (#4707)
+    private.folder(files(sid)["results"])
     for line in sys.stdin:
         try:
             msg = json.loads(line)

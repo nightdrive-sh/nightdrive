@@ -127,7 +127,7 @@ class Remote(remote_test.Remote):
         self.env["FAKE_SLEEP"] = "4"
         sid = self.tasks("start", "--json", "1")["session"]
         argv = self.calls(log, 1)[0]["argv"]
-        servers = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]
+        servers = self.calls(log, 1)[0]["mcp"]["mcpServers"]
         self.assertTrue(servers["nightdrive"]["args"][0].endswith("remote_tools.py"))
         there = self.home / "state/nightdrive/remote-runs"
         names = [t["name"] for t in json.loads((there / f"{sid}.tools.json").read_text())]

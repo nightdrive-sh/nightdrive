@@ -39,16 +39,16 @@ import zlib
 from pathlib import Path
 
 import message_queue
+import private
 import remote_calls
 import runs
-import store
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 MIRROR = HERE / "mirror.py"
 # What runs on the host, as the repo has it (permit.py finds config/mcp two folders up): turn.py, permit.py and the
 # part of Nightdrive's MCP server permit.py is built on (modulefinder's list; remote_test checks it imports alone)
-BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "sent", "message_queue", "pid_check", "permit", "plan_mode", "claude_files", "signal_emit", "remote_agent", "remote_tools")) + tuple(
+BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "sent", "message_queue", "pid_check", "permit", "plan_mode", "claude_files", "signal_emit", "remote_agent", "remote_tools", "private")) + tuple(
     f"config/mcp/{n}.py" for n in ("server", "confirm", "registry", "access", "allowed", "areas", "levels", "mask",
                                    "invisible", "pace", "phone", "hub_profile", "run", "filelock"))
 # ssh itself; a test gives another command (one that runs it here), and an option or two can come with it
@@ -270,20 +270,20 @@ def launch(sid, spec):
                         "tools": remote_calls.tools(host)}]
     # The marker before the call (#4706): a link that breaks once the host has begun the turn leaves a run that Stop
     # and the mirror must find, or Claude works there unseen, its cards never shown and Stop finding nothing
-    runs.RUNS.mkdir(parents=True, exist_ok=True)
+    runs.ensure()
     marker = files(sid)["remote"]
     try:
         had = marker.read_text(encoding="utf-8")
     except OSError:
         had = None
-    marker.write_text(spec["dir"] + "\n", encoding="utf-8")
+    private.write(marker, spec["dir"] + "\n")
     files(sid)["stopped"].unlink(missing_ok=True)
     try:
         got = call(host, asked)
     except Unclear as e:
         # Begun there or not: the mirror asks the host, shows the turn when it runs, and puts the prompt in the queue
         # when the launch didn't get there or found Claude held (mirror.settle_unclear)
-        store.write(files(sid)["unclear"], json.dumps({"launch": there["launch"], "text": spec["prompt"]},
+        private.write(files(sid)["unclear"], json.dumps({"launch": there["launch"], "text": spec["prompt"]},
                                                       ensure_ascii=False) + "\n")
         ensure_mirror(sid)
         if wait_started(sid):
@@ -294,7 +294,7 @@ def launch(sid, spec):
         if had is None:
             marker.unlink(missing_ok=True)
         else:
-            marker.write_text(had, encoding="utf-8")   # the run it named, perhaps on another host, is still the one
+            private.write(marker, had)   # the run it named, perhaps on another host, is still the one
             ensure_mirror(sid)      # an earlier turn may run there ("runs already"): shown, and Stop reaches it
         raise
     if got.get("held"):
@@ -339,11 +339,11 @@ def stop(sid):
 def end_here(sid, message):
     """The run over as far as Tasks is concerned: the mirror ends (SID.stopped, until the next launch), nothing here
     says it runs, and its last turn ended cancelled, with why"""
-    files(sid)["stopped"].write_text(message + "\n", encoding="utf-8")
+    private.write(files(sid)["stopped"], message + "\n")
     f = runs.files(sid)
     for k in ("pid", "hold", "ask", "live", "sent"):
         f[k].unlink(missing_ok=True)
-    with open(f["events"], "a", encoding="utf-8") as out:
+    with open(f["events"], "a", encoding="utf-8", opener=private.opener) as out:
         out.write(json.dumps({"type": "nightdrive_end", "status": "cancelled", "message": message,
                               "at": int(time.time() * 1000)}, ensure_ascii=False) + "\n")
 

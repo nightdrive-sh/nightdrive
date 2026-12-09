@@ -30,6 +30,7 @@ import time
 import traceback
 
 import message_queue
+import private
 import remote
 import remote_calls
 import remote_files
@@ -392,7 +393,8 @@ def send(p, obj):
 
 
 def main(sid):
-    runs.RUNS.mkdir(parents=True, exist_ok=True)
+    private.umask()             # the mirrored conversation is its user's alone (#4707)
+    private.folder(runs.RUNS)
     lock = open(remote.files(sid)["lock"], "a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
