@@ -63,11 +63,18 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 window.addEventListener("pageshow", check);
 window.addEventListener("online", check);
 
+// A request on a connection that hangs gives up, so a view's refresh every few seconds doesn't pile them up (#4781).
+// A POST may take longer: the computer runs a command for it (an attachment up, a task started).
+const GET_TIMEOUT_MS = 15000;
+const POST_TIMEOUT_MS = 60000;
+const timeout = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);   // iOS 16+; without it, none
+
 // quiet: no toast when it fails (what the page sends by itself, unasked: mic.js)
 export async function post(path, body, { quiet = false } = {}) {
   try {
     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" },
-                                  body: body === undefined ? "" : JSON.stringify(body) });
+                                  body: body === undefined ? "" : JSON.stringify(body),
+                                  signal: timeout(POST_TIMEOUT_MS) });
     const answer = await r.json().catch(() => ({}));
     if (!r.ok) { quiet || toast(answer.error || `It didn't work (${r.status})`, true); return false; }
     return true;
@@ -78,7 +85,7 @@ export async function post(path, body, { quiet = false } = {}) {
 }
 
 export async function get(path) {
-  const r = await fetch(path);
+  const r = await fetch(path, { signal: timeout(GET_TIMEOUT_MS) });
   return r.json();
 }
 

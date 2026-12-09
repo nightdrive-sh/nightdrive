@@ -81,11 +81,14 @@ function shut() {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.querySelector(".scrim")) close(); });
 
 async function load() {
-  if (!view) return;
-  const id = view.id;
+  // one at a time: on a slow connection the timer's next would race this one, and an older log could land last
+  if (!view || view.loading) return;
+  const mine = view, id = view.id;
   let log;
+  mine.loading = true;
   try { log = await get(`/api/sessions/${encodeURIComponent(id)}/log`); } catch { return; }
-  if (!view || view.id !== id || !Array.isArray(log)) return;     // closed meanwhile, or the session is gone
+  finally { mine.loading = false; }
+  if (view !== mine || !Array.isArray(log)) return;     // closed meanwhile (or another opened), or the session is gone
   const settled = reconcile(id, log);     // words sent that the log has now, or that didn't get there (pending.js)
   const sig = JSON.stringify(log);
   if (sig === view.logSig) { if (settled) draw(false); return; }
