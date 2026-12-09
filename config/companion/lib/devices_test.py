@@ -96,6 +96,17 @@ class Unit(unittest.TestCase):
             self.assertEqual(set(json.load(f)), {"ipad", "iphone"})
 
 
+    def test_a_device_that_only_posts(self):
+        # curl or a script never opens the stream: still seen, new, and gone after the grace time
+        self.d.opened(headers("100.0.0.1"))
+        self.d.touched(headers("100.0.0.2"))
+        self.d.touched(headers("100.0.0.2"))
+        new = [(key, data["new"]) for t, key, data in self.sent if t == "companion.connected"]
+        self.assertEqual(new, [("ipad", False), ("iphone", True)])
+        time.sleep(GRACE * 2)
+        self.assertIn(("companion.disconnected", "iphone"), self.topics())
+        self.d.touched(headers(None))                # can't be told: nothing
+
 class OnTheBus(unittest.TestCase):
     """The real catalogue's default rule: a notification for a new device only."""
 

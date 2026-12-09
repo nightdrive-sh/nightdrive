@@ -265,6 +265,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "Only this computer's own Tailscale user"})
         if self.headers.get("X-Companion") != "1":
             return self._send(403, {"error": "Missing X-Companion header"})
+        if self.state.devices:       # a device that only POSTs is seen (and warned about when new) too
+            self.state.devices.touched(self.headers)
         try:
             n = int(self.headers.get("Content-Length") or 0)
             most = (NOTE_BODY if self.path.startswith("/api/notes/") else

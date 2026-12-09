@@ -2,9 +2,8 @@
 own view on the page instead of bringing its window up on a computer nobody is looking at.
 
 Away is the session locked (the lock that hypr/scripts/lock starts: greeter/lock.qml, or hyprlock in its place; not a
-preview of it), or no
-input for IDLE_LIMIT. The idle time is logind's: hypridle sets the session's IdleHint a minute after the last input
-(hypr/hypridle.conf, as Ferry reads it), and IdleSinceHint says when. Companion's own keys and focus go through
+preview of it), or no input for IDLE_LIMIT. The idle time is logind's: hypridle sets the session's IdleHint a minute
+after the last input (hypr/hypridle.conf, as Ferry reads it), and IdleSinceHint says when. Companion's own keys and focus go through
 hyprctl dispatch, not through an input device, so they don't count as you being there.
 
 You can also say it yourself from the page (POST /api/presence): that holds until the computer sees a change of its own
