@@ -36,7 +36,22 @@ function ago(t) {
     return d === 1 ? "yesterday" : d + " days ago"
 }
 
+// A name that isn't UTF-8 (Latin-1 from an old USB stick, a Windows zip) comes in scan.py's JSON with each byte UTF-8
+// can't take as a lone surrogate U+DC80–U+DCFF (Python's surrogateescape). Qt drops such a character when it puts the
+// string in argv, and encodeURIComponent throws on it (#4821): _escaped keeps it as "%XX", the byte. As Files' Format.js.
+function _escaped(m, rest) {
+    return m.length === 1 && m.charCodeAt(0) >= 0xDC80 && m.charCodeAt(0) <= 0xDCFF
+        ? "%" + (m.charCodeAt(0) - 0xDC00).toString(16).toUpperCase() : rest(m)
+}
+// An argument as lib/unwire.py reads it back into bytes: "%" as "%25" and such a byte as "%XX"
+function wire(s) {
+    return String(s).replace(/%|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uDC80-\uDCFF]/g, m => _escaped(m, m => m === "%" ? "%25" : m))
+}
+function _component(s) {
+    return s.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uDC80-\uDCFF]|[^\uD800-\uDFFF]+/g, m => _escaped(m, encodeURIComponent))
+}
+
 // A path for a file: URL, each part encoded (a ' too, as it ends a GVariant string in ShowItems' argument)
 function fileUrl(path) {
-    return "file://" + path.split("/").map(p => encodeURIComponent(p).replace(/'/g, "%27")).join("/")
+    return "file://" + path.split("/").map(p => _component(p).replace(/'/g, "%27")).join("/")
 }

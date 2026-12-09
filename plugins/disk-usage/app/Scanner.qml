@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Fmt.js" as Fmt
 
 // The window's side of lib/scan.py: the places for the sidebar, a place's last scan from the cache, and a scan with its
 // progress. One scan at a time: a new one stops the one running. A closer look (graft) scans a folder of the tree on
@@ -8,6 +9,10 @@ import Quickshell.Io
 Item {
     id: root
     readonly property string helper: Quickshell.shellDir + "/../lib/scan.py"
+    readonly property string unwire: Quickshell.shellDir + "/../lib/unwire.py"
+    // A command with a path in it: Qt drops a byte of a name that isn't UTF-8 from argv, so each argument goes through
+    // unwire.py, which gives the command the bytes (#4821). For the window's gio, xdg-open and wl-copy too.
+    function argv(args) { return ["python3", "-I", unwire].concat(args.map(Fmt.wire)) }
 
     property var places: []                 // [{ name, path, glyph, disk: { size, free, used }, total?, scanned?, chosen? }]
     // Each scan and each read of the cache is a process of its own that knows its path, and only the latest one's answer
@@ -28,11 +33,11 @@ Item {
     signal finished(string path, string json, bool graft)
 
     function refreshPlaces() { placesProc.running = true }
-    function remember(path) { Quickshell.execDetached(["python3", helper, "remember", path]); placesTimer.restart() }
+    function remember(path) { Quickshell.execDetached(argv(["python3", helper, "remember", path])); placesTimer.restart() }
     Timer { id: placesTimer; interval: 300; onTriggered: root.refreshPlaces() }
 
     function load(path) {
-        reading = readJob.createObject(root, { path: path, command: ["python3", helper, "cached", path] })
+        reading = readJob.createObject(root, { path: path, command: argv(["python3", helper, "cached", path]) })
         reading.running = true
     }
 
@@ -42,7 +47,7 @@ Item {
         root.expect = expect || 0
         files = 0; bytes = 0; folder = path; error = ""
         job = scanJob.createObject(root, { path: path, graft: !!graft,
-            command: ["python3", helper, "scan", path].concat(expect > 0 ? [String(Math.round(expect))] : []) })
+            command: argv(["python3", helper, "scan", path].concat(expect > 0 ? [String(Math.round(expect))] : [])) })
         job.running = true
     }
     function cancel() {

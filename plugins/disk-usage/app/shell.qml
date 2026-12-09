@@ -192,12 +192,12 @@ ShellRoot {
         // Files: the entry selected in its folder (the file manager's ShowItems), or the folder opened
         function showInFiles(i) {
             const p = pathOf(i), dir = i < 0 || !rows[i] || rows[i].k === "o"
-            if (dir) { Quickshell.execDetached(["xdg-open", p]); return }
-            Quickshell.execDetached(["sh", "-c", 'gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 '
+            if (dir) { Quickshell.execDetached(scanner.argv(["xdg-open", p])); return }
+            Quickshell.execDetached(scanner.argv(["sh", "-c", 'gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 '
                 + '--method org.freedesktop.FileManager1.ShowItems "[\'$1\']" "" >/dev/null 2>&1 || xdg-open "$2"',
-                "_", Fmt.fileUrl(p), pathAt(trail.length - 1)])
+                "_", Fmt.fileUrl(p), pathAt(trail.length - 1)]))
         }
-        function copyPath(i) { Quickshell.execDetached(["wl-copy", pathOf(i)]); say("Copied: " + pathOf(i)) }
+        function copyPath(i) { Quickshell.execDetached(scanner.argv(["wl-copy", pathOf(i)])); say("Copied: " + pathOf(i)) }
 
         // Delete: an entry to the Trash, after asking. The tree loses it at once (its folders get smaller), and Clean up
         // has it in the Trash's size.
@@ -209,7 +209,7 @@ ShellRoot {
                         "It takes " + Fmt.bytes(r.s) + ". The space comes free once the Trash is emptied (Clean up), and until then it can come back from the Trash in Files.",
                         () => {
                             trashProc.node = node; trashProc.item = r
-                            trashProc.command = ["gio", "trash", "--", path]
+                            trashProc.command = scanner.argv(["gio", "trash", "--", path])
                             trashProc.running = true
                         })
         }

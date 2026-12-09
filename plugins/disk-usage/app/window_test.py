@@ -46,7 +46,7 @@ STEPS = r'''
 SCAN = '''
 import json, os, sys, time
 name = " ".join([sys.argv[1]] + [os.path.basename(a) for a in sys.argv[2:3]])
-with open(os.environ["CALLS"], "a") as f:
+with open(os.environ["CALLS"], "a", errors="surrogateescape") as f:
     f.write(name + "\\n")
 time.sleep(json.loads(os.environ["SLOW"]).get(name, 0))
 os.execv(sys.executable, [sys.executable, "-B", os.environ["SCAN"]] + sys.argv[1:])
@@ -59,6 +59,17 @@ else:
     with open(os.environ["CALLS"], "a") as f:
         f.write("clean " + " ".join(sys.argv[2:]) + "\\n")
     print(json.dumps({"freed": 1000, "failed": []}))
+'''
+# gio trash: the path as it came, in bytes, then it goes (into trashed/), or fails as gio does when it isn't there
+GIO = '''#!/usr/bin/python3 -I
+import os, sys
+path = os.fsencode(sys.argv[-1])
+with open(os.environ["CALLS"], "ab") as f:
+    f.write(b"gio " + path + b"\\n")
+try:
+    os.rename(path, os.path.join(os.fsencode(os.environ["TRASHED"]), os.path.basename(path)))
+except OSError as e:
+    sys.exit(f"gio: {e.strerror}")
 '''
 
 
@@ -76,7 +87,12 @@ class Window(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
         self.env.update(QT_QPA_PLATFORM="offscreen", NO_COLOR="1", HOME=str(self.home), SLOW="{}",
                         XDG_RUNTIME_DIR=str(self.tmp / "run"), CALLS=str(self.calls),
-                        SCAN=str(HERE.parent / "lib/scan.py"))
+                        SCAN=str(HERE.parent / "lib/scan.py"), TRASHED=str(self.tmp / "trashed"))
+        (self.tmp / "trashed").mkdir()
+        (self.tmp / "bin").mkdir()
+        (self.tmp / "bin/gio").write_text(GIO)
+        (self.tmp / "bin/gio").chmod(0o755)
+        self.env["PATH"] = f"{self.tmp / 'bin'}:{self.env.get('PATH', '/usr/bin')}"
         for folder in ("One", "Two"):
             (self.home / folder / f"in{folder}").mkdir(parents=True)
             (self.home / folder / f"in{folder}" / "file").write_bytes(os.urandom(2_000_000))
@@ -88,6 +104,7 @@ class Window(unittest.TestCase):
         (app.parent / "lib").mkdir()
         (app.parent / "lib/scan.py").write_text(SCAN)
         (app.parent / "lib/clean.py").write_text(CLEAN)
+        (app.parent / "lib/unwire.py").symlink_to(HERE.parent / "lib/unwire.py")
         for f in HERE.iterdir():
             if f.suffix in (".qml", ".js") and f.name != "shell.qml" or f.name == "kit":
                 (app / f.name).symlink_to(f.resolve())
@@ -167,6 +184,32 @@ class Window(unittest.TestCase):
             then(() => !cleanPanel.working, () => { out.result = cleanPanel.result })''')
         self.assertEqual(out, {"open": True, "held": False, "pressed": True, "result": "Freed 1.0 kB"})
         self.assertEqual(self.called("clean trash"), 1)
+
+    def test_a_name_that_is_not_utf8(self):
+        """A folder and a file named in Latin-1 (an old USB stick, a Windows zip): Qt dropped the byte from a path in
+        argv, so a closer look scanned a folder that isn't there and Delete trashed nothing (#4821)"""
+        one = os.fsencode(self.home / "One")
+        os.mkdir(one + b"/k\xe4yr\xe4")
+        with open(one + b"/k\xe4yr\xe4/file", "wb") as f:
+            f.write(os.urandom(3_000_000))
+        with open(one + b"/k\xe4.txt", "wb") as f:
+            f.write(os.urandom(2_500_000))
+        out = self.play('''
+            then(() => win.scan && !scanner.busy, () => win.openPlace(place("One")))
+            then(() => win.scan && !scanner.busy, () => {
+                const at = win.rows.findIndex(r => r.k === "d" && r.n.startsWith("k"))
+                const r = win.rows[at]
+                r.c = [{ n: "", k: "o", s: r.s, i: 5 }]
+                win.enter(at); out.looking = scanner.graft })
+            then(() => !scanner.busy, () => { out.found = names(); out.error = scanner.error; win.up() })
+            then(() => true, () => {
+                const at = win.rows.findIndex(r => r.n.endsWith(".txt"))
+                out.url = Fmt.fileUrl(win.pathOf(at)).split("/").pop()      // Show in Files' (encodeURIComponent threw)
+                win.trashItem(at); confirm.answered(true) })
+            then(() => !trashProc.running, () => { out.left = win.rows.filter(r => r.n.startsWith("k")).map(r => r.k); out.failed = toast.danger })''')
+        self.assertEqual(out, {"looking": True, "found": ["file"], "error": "", "left": ["d"], "failed": False,
+                               "url": "k%E4.txt"})
+        self.assertEqual(os.listdir(os.fsencode(self.tmp / "trashed")), [b"k\xe4.txt"])
 
 
 if __name__ == "__main__":
