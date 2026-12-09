@@ -98,18 +98,31 @@ def lists():
 
 
 def find_list(name, make=False):
-    """A list by its name or id (any case); make: a new one with that name when there is none"""
+    """A list by its id or name; make: a new one with that name when there is none.
+    A rename keeps the folder, the list's id (lists.py), so a list's old name is still some list's id: the exact id
+    comes first (the window gives it), then a name in any case, so a list called so now wins over an old name (#4693),
+    and an id in any case last, which keeps the default list (id "tasks") reached by DEFAULT however it's renamed,
+    and an old name reaching the list it was, rather than making a second one beside it"""
     want = (name or DEFAULT).strip()
-    for l in lists():
-        if want.lower() in (l["name"].lower(), l["id"].lower()):
-            return l
+    every = lists()
+    for match in (lambda l: l["id"] == want, lambda l: l["name"].lower() == want.lower(),
+                  lambda l: l["id"].lower() == want.lower()):
+        for l in every:
+            if match(l):
+                return l
     if not make:
-        raise NotFound(f"No list called {want!r}. The lists: " + (", ".join(l["name"] for l in lists()) or "none yet"))
-    d = DATA / slug(want)
+        raise NotFound(f"No list called {want!r}. The lists: " + (", ".join(l["name"] for l in every) or "none yet"))
+    return make_list(want)
+
+
+def make_list(name):
+    """A new list's folder, named from its name, beside any other: an old list's folder keeps its id after a rename,
+    so a free folder name is found, never an existing list taken for the new one (#4693)"""
+    d = DATA / slug(name)
     while d.exists():
         d = d.with_name(d.name + "-1")
-    write(d / "displayname", want + "\n")
-    return {"id": d.name, "name": want, "path": d, "made": True}
+    write(d / "displayname", name + "\n")
+    return {"id": d.name, "name": name, "path": d, "made": True}
 
 
 def load(lst=None):

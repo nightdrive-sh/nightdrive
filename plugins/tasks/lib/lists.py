@@ -2,7 +2,7 @@
 """The lists' own changes, for `tasks list-new / list-rename / list-remove` (cli.py adds them to its commands), the
 window and Claude's tools (mcp.json). A list is a folder of the vdir with its name in `displayname` (store.py):
 
-- a new one is a new folder, named from its name (store.find_list);
+- a new one is a new folder, named from its name (store.make_list), beside a renamed list's old one;
 - a rename changes only `displayname`: the folder, which is the list's id and a sync's collection, stays;
 - a removal takes the folder away, its tasks to the trash (store.trash, 30 days) and the rest of its files with it.
 
@@ -53,7 +53,7 @@ def cmd_new(a):
         raise ValueError(f"There is a list called {taken(name)['name']!r} already.")
     import pin      # here: pin.py's plan reads every list, this one too once made
     keep = bool(pin.pinned())
-    lst = store.find_list(name, make=True)
+    lst = store.make_list(name)     # always a folder of its own: find_list would take a renamed list's old id (#4693)
     # With projects pinned, one not pinned folds under the sidebar's More (#3908): a new one is pinned last, so it shows
     # where it was made for, not out of sight (#4135). With none pinned nothing folds, and a first pin would fold them
     files = pin.plan(lst, on=True) if keep else {}

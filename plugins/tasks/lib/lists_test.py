@@ -87,6 +87,32 @@ class Lists(unittest.TestCase):
     def test_unknown_list(self):
         self.assertIn("No list called", self.refused("list-remove", "Nope"))
 
+    def test_old_name_of_a_renamed_list(self):
+        """A rename keeps the folder, so the old name is still an id (#4693): a new list by that name is a list of
+        its own, its undo leaves the renamed one, and a list called so now wins over the old id"""
+        self.ok("list-new", "Deck")
+        self.ok("list-rename", "Deck", "Alpha")
+        r = self.ok("list-new", "Deck")
+        self.assertEqual((r["id"], r["name"]), ("deck-1", "Deck"))
+        self.assertEqual(self.names(), ["Alpha", "Deck"])
+        self.ok("restore", r["undo"])
+        self.assertEqual(self.names(), ["Alpha"])
+        self.assertTrue((self.data / "deck/displayname").is_file())
+        # With no list called Deck, the old name still reaches the list it was rather than making another
+        self.assertEqual(self.ok("add", "--list", "Deck", "--", "One")["list"], "Alpha")
+        self.ok("list-new", "Other")
+        self.ok("list-rename", "Other", "Deck")
+        self.assertEqual(self.ok("add", "--list", "Deck", "--", "Two")["list"], "Deck")
+        self.assertEqual(self.ok("add", "--list", "DECK", "--", "Three")["list"], "Deck")  # a name in any case
+        self.assertEqual(self.ok("add", "--list", "deck", "--", "Four")["list"], "Alpha")  # but the exact id first
+
+    def test_default_list_renamed(self):
+        """The default list (id tasks) still takes a task with no list named, under its new name"""
+        self.ok("add", "--", "First")
+        self.ok("list-rename", "Tasks", "Inbox")
+        self.assertEqual(self.ok("add", "--", "Second")["list"], "Inbox")
+        self.assertEqual(self.names(), ["Inbox"])
+
 
 if __name__ == "__main__":
     unittest.main()
