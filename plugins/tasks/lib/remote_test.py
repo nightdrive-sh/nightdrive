@@ -68,7 +68,9 @@ class Bundle(unittest.TestCase):
             calls = "".join(json.dumps(c) + "\n" for c in (
                 {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
                 {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}))
-            p = subprocess.run([sys.executable, f"{d}/plugins/tasks/lib/permit.py", "x"], input=calls, text=True,
+            # -S: no site-packages, as on a host that has none of this computer's (python3-filelock hid a
+            # config/mcp/filelock.py missing from the bundle, and every remote session's tool call failed)
+            p = subprocess.run([sys.executable, "-S", f"{d}/plugins/tasks/lib/permit.py", "x"], input=calls, text=True,
                                capture_output=True, timeout=30, cwd=d,
                                env={"HOME": d, "PATH": os.environ.get("PATH", ""), "NIGHTDRIVE_RUNS": d})
             answers = [json.loads(l) for l in p.stdout.splitlines()]
