@@ -47,7 +47,7 @@ AppPanel {
     }
     function next() {
         if (!pending.length) { finish(); return }
-        runner.command = [store.command, "export", pending[0], formats[cursor].format, "--json"]
+        runner.command = [store.command, "export", "--json", "--", pending[0], formats[cursor].format]
         pending = pending.slice(1)
         runner.running = true
     }

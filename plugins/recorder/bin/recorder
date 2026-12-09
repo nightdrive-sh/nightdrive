@@ -49,9 +49,15 @@ uninstall_app() {
 
 # Trash's undo: back from the trash (files restore takes no --json; the window's asks for it all the same)
 restore() {
-  local names=() json=false a
-  for a in "$@"; do if [[ $a == --json ]]; then json=true; else names+=("$a"); fi; done
-  "$APP_DIR/../../bin/nightdrive" files restore "${names[@]}" >/dev/null || return 1
+  local names=() json=false rest=false a
+  for a in "$@"; do
+    if $rest; then names+=("$a")
+    elif [[ $a == -- ]]; then rest=true   # after it only names, one like --json too
+    elif [[ $a == --json ]]; then json=true
+    else names+=("$a"); fi
+  done
+  # "--": a recording named -x is -x.wav in the trash, not an option of restore's
+  "$APP_DIR/../../bin/nightdrive" files restore -- "${names[@]}" >/dev/null || return 1
   changed
   if $json; then printf '%s\n' "${names[@]}" | jq -R . | jq -sc '{restored: .}'; else echo "Restored ${#names[@]}."; fi
 }
@@ -59,11 +65,14 @@ restore() {
 # transcribe NAME [--wait] [--json], transcribe --cancel NAME: lib/transcribe.py's start (in the background, the
 # default), run (here, with its progress) and cancel
 transcribe() {
-  local args=() wait=false cancel=false a
+  local args=() wait=false cancel=false rest=false a
   for a in "$@"; do
+    # After "--" (Claude's tools put one there) every word is a name, a recording named --wait too
+    if $rest; then args+=("$a"); continue; fi
     case $a in
       --wait) wait=true ;;
       --cancel) cancel=true ;;
+      --) rest=true; args+=("$a") ;;
       *) args+=("$a") ;;
     esac
   done

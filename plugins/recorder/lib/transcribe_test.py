@@ -141,6 +141,33 @@ class Transcribe(unittest.TestCase):
         self.assertFalse(list((Path(self.env["XDG_RUNTIME_DIR"]) / "recorder").glob("transcribe-*")))
         self.assertIn("isn't being transcribed", self.py("transcribe.py", "cancel", "Talk", ok=False))
 
+    def test_cancel_stops_a_wait_run_too(self):
+        # A terminal's `recorder transcribe --wait` is run in the shell's process group, not a session of its own:
+        # cancel's killpg missed it and it wrote its transcript all the same (#4786). "; true": bash would exec a
+        # lone command, making it the group's leader
+        (self.rec / "Talk.txt").write_text("the old one\n")
+        shell = subprocess.Popen(["setsid", "bash", "-c", f'"{sys.executable}" "{HERE / "transcribe.py"}" run Talk; true'],
+                                 env=dict(self.env, FAKE_VOXTYPE_SLEEP="1"), stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, text=True)
+        self.wait_until(lambda: any(j["state"] == "running" for j in self.status()))
+        self.assertEqual(self.py("transcribe.py", "cancel", "Talk")["state"], "cancelled")
+        out, _ = shell.communicate(timeout=30)
+        self.assertNotIn("Wrote", out)
+        self.assertEqual((self.rec / "Talk.txt").read_text(), "the old one\n")
+        self.assertEqual(self.status(), [])
+
+    def test_a_run_whose_job_is_gone_doesnt_write(self):
+        # Cancelled with its signal missed (or come after the last piece): run sees its job gone and writes nothing
+        (self.rec / "Talk.txt").write_text("the old one\n")
+        run = subprocess.Popen([sys.executable, str(HERE / "transcribe.py"), "run", "Talk"], text=True,
+                               env=dict(self.env, FAKE_VOXTYPE_SLEEP="0.5"), stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL)
+        self.wait_until(lambda: any(j["state"] == "running" for j in self.status()))
+        (Path(self.env["XDG_RUNTIME_DIR"]) / "recorder/transcribe/Talk.json").unlink()   # cancel, minus its signal
+        out, _ = run.communicate(timeout=30)
+        self.assertEqual(out.strip(), "Cancelled.")
+        self.assertEqual((self.rec / "Talk.txt").read_text(), "the old one\n")
+
     def test_a_failure_says_why_and_keeps_the_transcript_before_it(self):
         (self.rec / "Talk.txt").write_text("the old one\n")
         self.py("transcribe.py", "start", "Talk", env=dict(self.env, FAKE_VOXTYPE_FAIL="1"))

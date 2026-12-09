@@ -56,10 +56,8 @@ def export(who, fmt):
 
 
 def main(argv):
-    as_json = "--json" in argv
-    args = [a for a in argv if a != "--json"]
-    if args[:1] == ["--"]:
-        args = args[1:]
+    as_json, args, names = recordings.split_args(argv)   # after "--", a name like --json is a name
+    args += names
     if args == ["formats"]:
         out = [{"format": k, "label": v["label"], "about": v["about"]} for k, v in FORMATS.items()]
         print(json.dumps(out) if as_json else "\n".join(f"{o['format']:5} {o['about']}" for o in out))

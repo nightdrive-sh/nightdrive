@@ -44,6 +44,26 @@ def clean_name(name):
     return name
 
 
+def new_name(name):
+    """A name given to a recording (record --name, save --name, rename): clean_name's, and not one that reads as an
+    option (--json, --limit, --wait), which the commands and the window's calls would take for one."""
+    name = clean_name(name)
+    if name.startswith("--"):
+        raise RecordingError("A recording's name can't begin with --.")
+    return name
+
+
+def split_args(argv):
+    """(--json given, the words before a "--" but --json, the words after it): after "--" every word is a name, even
+    one that looks like an option (a recording named --json from before new_name, or from another computer)."""
+    if "--" in argv:
+        i = argv.index("--")
+        head, tail = argv[:i], argv[i + 1:]
+    else:
+        head, tail = argv, []
+    return "--json" in head, [a for a in head if a != "--json"], tail
+
+
 def taken(folder, name):
     return any((folder / (name + ext)).exists() for ext in (".wav", ".txt") + EXPORTS)
 
@@ -126,7 +146,7 @@ def find(who):
 
 def rename(who, new):
     path = find(who)
-    new = clean_name(new)
+    new = new_name(new)
     if new == path.stem:
         return dict(brief(path), was=path.stem)   # was: Claude's undo names it
     if taken(path.parent, new):
@@ -171,8 +191,7 @@ def line(rec):
 
 
 def main(argv):
-    as_json = "--json" in argv
-    args = [a for a in argv if a != "--json"]
+    as_json, args, names = split_args(argv)
     limit = 0
     if "--limit" in args:
         i = args.index("--limit")
@@ -182,8 +201,7 @@ def main(argv):
             print("--limit takes a number.", file=sys.stderr)
             return 2
         del args[i:i + 2]
-    if args[1:2] == ["--"]:
-        del args[1]
+    args += names
     cmd, rest = (args[0], args[1:]) if args else ("", [])
     try:
         if cmd == "list" and not rest:

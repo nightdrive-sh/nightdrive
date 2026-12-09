@@ -8,7 +8,13 @@
 Why not ffmpeg's concat: a piece whose pw-record was killed (a crash, a power cut) has a header that still says 0 bytes
 or a size from before; read() takes its length from the file's size then, so join() keeps all of it, which is what
 "(recovered)" is for. Joining is a copy, so a long recording costs no more than its size on disk.
+
+Past 4 GiB (about 12.4 hours) a RIFF header's 32-bit sizes can't hold the length: such a file's sizes say 0xFFFFFFFF,
+as libsndfile (pw-record) writes them too, and ffmpeg and read() take its sound to the end of the file.
 """
+
+import errno
+import os
 
 import struct
 from collections import namedtuple
@@ -16,15 +22,21 @@ from pathlib import Path
 
 Info = namedtuple("Info", "rate channels bits offset length")
 COPY_BLOCK = 1 << 20   # bytes copied at a time: a long recording is never read into memory whole
+RIFF_MAX = 0xFFFFFFFF  # the largest size a RIFF header holds; a file past it says this ("to the end of the file")
 
 
 class WavError(Exception):
     pass
 
 
+class NoSound(WavError):
+    """join() had nothing to write: no piece has sound. Any other WavError is a recording that couldn't be saved."""
+
+
 def read(path):
     """The fmt chunk and the data chunk's place. A data chunk whose size runs past the end of the file (or is 0, as
-    a header written at the start and never finished) is taken to the end of the file."""
+    a header written at the start and never finished) is taken to the end of the file, and so is one past 4 GiB,
+    whose 32-bit size is RIFF_MAX or wrapped round."""
     path = Path(path)
     size = path.stat().st_size
     with path.open("rb") as f:
@@ -45,7 +57,8 @@ def read(path):
                 if fmt is None:
                     raise WavError(f"{path.name} has no format before its sound.")
                 offset = pos + 8
-                length = chunk_size if 0 < chunk_size <= size - offset else size - offset
+                rest = size - offset
+                length = chunk_size if 0 < chunk_size <= rest and rest < RIFF_MAX else rest
                 frame = fmt[1] * fmt[2] // 8
                 return Info(*fmt, offset, length - length % frame if frame else length)
             pos += 8 + chunk_size + (chunk_size & 1)
@@ -65,10 +78,46 @@ def duration(path):
 
 
 def header(rate, channels, bits, length):
-    """A plain 44-byte PCM header for length bytes of sound."""
+    """A plain 44-byte PCM header for length bytes of sound; past 4 GiB its sizes are RIFF_MAX."""
     frame = channels * bits // 8
-    return struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + length, b"WAVE", b"fmt ", 16, 1, channels, rate,
-                       rate * frame, frame, bits, b"data", length)
+    return struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", min(36 + length, RIFF_MAX), b"WAVE", b"fmt ", 16, 1, channels,
+                       rate, rate * frame, frame, bits, b"data", min(length, RIFF_MAX))
+
+
+def data_ranges(fd, start, end):
+    """The parts of [start, end) of a file that hold data, skipping its holes (SEEK_DATA): a hole reads as zeros, so
+    leaving it a hole in the copy is the same sound, and a test's sparse 4 GiB piece costs no disk or memory."""
+    pos = start
+    while pos < end:
+        try:
+            pos = min(os.lseek(fd, pos, os.SEEK_DATA), end)
+        except OSError as e:
+            if e.errno == errno.ENXIO:   # only a hole is left
+                return
+            yield pos, end               # a file system without SEEK_DATA: all of it
+            return
+        if pos >= end:
+            return
+        try:
+            hole = min(os.lseek(fd, pos, os.SEEK_HOLE), end)
+        except OSError:
+            hole = end
+        yield pos, hole
+        pos = hole
+
+
+def copy(r, w, start, length, at):
+    """length bytes of r from start, written into w at at (holes left as holes)."""
+    for lo, hi in data_ranges(r.fileno(), start, start + length):
+        r.seek(lo)
+        w.seek(at + lo - start)
+        left = hi - lo
+        while left:
+            block = r.read(min(COPY_BLOCK, left))
+            if not block:
+                return     # the piece got shorter meanwhile: the rest stays zeros (silence)
+            w.write(block)
+            left -= len(block)
 
 
 def join(pieces, out):
@@ -83,24 +132,24 @@ def join(pieces, out):
         if info.length:
             infos.append((Path(p), info))
     if not infos:
-        raise WavError("The recording has no sound in it.")
+        raise NoSound("The recording has no sound in it.")
     rate, channels, bits = infos[0][1][:3]
     if any(i[:3] != (rate, channels, bits) for _, i in infos):
         raise WavError("The pieces of the recording aren't of one format.")
     total = sum(i.length for _, i in infos)
     out = Path(out)
     tmp = out.with_name(out.name + ".part")
-    with tmp.open("wb") as w:
-        w.write(header(rate, channels, bits, total))
-        for p, info in infos:
-            with p.open("rb") as r:
-                r.seek(info.offset)
-                left = info.length
-                while left:
-                    block = r.read(min(COPY_BLOCK, left))
-                    if not block:
-                        break
-                    w.write(block)
-                    left -= len(block)
-    tmp.replace(out)
+    try:
+        with tmp.open("wb") as w:
+            w.write(header(rate, channels, bits, total))
+            at = 44
+            for p, info in infos:
+                with p.open("rb") as r:
+                    copy(r, w, info.offset, info.length, at)
+                at += info.length
+            w.truncate(at)   # its full length, a hole at the end too
+        tmp.replace(out)
+    except BaseException:
+        tmp.unlink(missing_ok=True)   # never a half-written .part left beside the recordings
+        raise
     return Info(rate, channels, bits, 44, total)

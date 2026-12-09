@@ -23,10 +23,10 @@ QtObject {
         const was = rec.name
         prompt.ask("New name", was, name => {
             if (!name || name === was) return
-            store.act(["rename", was, name], r => {
+            store.act(["rename", "--", was, name], r => {
                 store.picked = r.name
                 toast.show("Renamed to " + r.name, { action: "Undo", run: () =>
-                    store.act(["rename", r.name, was], () => store.picked = was) })
+                    store.act(["rename", "--", r.name, was], () => store.picked = was) })
             })
         })
     }
@@ -51,10 +51,10 @@ QtObject {
             const below = before.slice(i).find(x => gone.indexOf(x.name) < 0)
             store.picked = below ? below.name : rest.length ? rest[rest.length - 1].name : ""
             toast.show("Moved " + (gone.length > 1 ? gone.length + " recordings" : gone[0]) + " to the trash",
-                       { action: "Undo", run: () => store.act(["restore"].concat(files), () => store.picked = gone[0]) })
+                       { action: "Undo", run: () => store.act(["restore", "--"].concat(files), () => store.picked = gone[0]) })
         }
         for (const n of names)
-            store.act(["trash", n], r => { gone.push(n); for (const f of r.names || []) files.push(f); settle() }, settle)
+            store.act(["trash", "--", n], r => { gone.push(n); for (const f of r.names || []) files.push(f); settle() }, settle)
     }
 
     function show() { if (rec) store.run(["show", rec.name]) }

@@ -28,6 +28,7 @@ import json
 import os
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import time
@@ -121,7 +122,7 @@ def recover():
         name = recordings.clean_name(f"{meta.get('name') or 'Recording'} (recovered)")
         try:
             saved = write_recording(name)
-        except wav.WavError:
+        except wav.NoSound:
             saved = None
     shutil.rmtree(SESSION, ignore_errors=True)
     return saved
@@ -224,7 +225,7 @@ def record(mic=None, name=None):
     now = datetime.now().astimezone()
     shutil.rmtree(SESSION, ignore_errors=True)
     SESSION.mkdir(parents=True)
-    meta = {"name": recordings.clean_name(name or now.strftime(NAME_FORMAT)), "mic": mic,
+    meta = {"name": recordings.new_name(name or now.strftime(NAME_FORMAT)), "mic": mic,
             "started": now.isoformat(timespec="seconds")}
     write_json(SESSION / "meta.json", meta)
     try:
@@ -256,6 +257,12 @@ def write_recording(name):
     try:
         wav.join(pieces(), tmp)
         path = recordings.put_new(tmp, folder, name)
+    except wav.NoSound:
+        raise
+    except (wav.WavError, OSError, struct.error) as e:
+        # Its pieces stay in the session (save and recover remove it only after this), so it can be saved again
+        why = f"{e.filename or name}: {e.strerror}" if isinstance(e, OSError) else str(e).rstrip(".")
+        raise CaptureError(f"Couldn't save {name} ({why}); its pieces are kept in {SESSION}.") from None
     finally:
         tmp.unlink(missing_ok=True)
     return recordings.brief(path)
@@ -265,13 +272,14 @@ def save(name=None):
     state = current()
     if not state:
         raise CaptureError("Nothing is being recorded.")
+    name = recordings.new_name(name) if name else None   # refused before anything stops
     if state["state"] == "recording":
         stop_piece(state)
     meta = read_json(SESSION / "meta.json") or {}
     give_back(meta)
     try:
         saved = write_recording(recordings.clean_name(name or meta.get("name") or "Recording"))
-    except wav.WavError:
+    except wav.NoSound:
         saved = None   # nothing was heard: there is no recording to keep, and the session goes all the same
     shutil.rmtree(SESSION, ignore_errors=True)
     STATE.unlink(missing_ok=True)
@@ -327,7 +335,12 @@ def main(argv):
         mic, name = option(args, "--mic"), option(args, "--name")
         cmd = args[0] if len(args) == 1 else ""
         with locked():
-            recovered = recover()
+            try:
+                recovered = recover()
+            except CaptureError:
+                if cmd != "status":
+                    raise
+                recovered = None   # status still answers (the bar, the window): the next command says why
             if recovered:
                 out["recovered"] = recovered
             before = status()

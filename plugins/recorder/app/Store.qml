@@ -76,8 +76,8 @@ Item {
     property var toldFailed: ({})
     property bool jobsRead: false              // one that failed before the window opened shows in its view only
     function job(name) { return jobs.find(j => j.name === name) || null }
-    function transcribe(name) { act(["transcribe", name], () => transcriber.again()) }
-    function cancelTranscript(name) { act(["transcribe", "--cancel", name], () => transcriber.again()) }
+    function transcribe(name) { act(["transcribe", "--", name], () => transcriber.again()) }
+    function cancelTranscript(name) { act(["transcribe", "--cancel", "--", name], () => transcriber.again()) }
 
     // --- Reading ---
     function refresh() { status.again(); lister.again(); readSettings() }   // `recorder config` from elsewhere too
@@ -145,7 +145,10 @@ Item {
     function act(args, then, otherwise) { queue = queue.concat([{ args: args, then: then, otherwise: otherwise }]); next() }
     function next() {
         if (runner.running || !queue.length) return
-        runner.command = [store.command].concat(queue[0].args).concat(["--json"])
+        // --json before a "--": after it every word is a recording's name, one named --json too (#4786)
+        const args = queue[0].args, at = args.indexOf("--")
+        runner.command = [store.command].concat(at < 0 ? args.concat(["--json"])
+                                                       : args.slice(0, at).concat(["--json"], args.slice(at)))
         reply = queue[0].then
         replyFailed = queue[0].otherwise || null
         queue = queue.slice(1)

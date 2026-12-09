@@ -7,6 +7,7 @@ window couldn't show. pw-record is fake_pw_record.py, which writes silence; noth
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -45,7 +46,10 @@ class Env(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_py(self, script, *args, env=None, ok=True):
-        done = subprocess.run([sys.executable, str(HERE / script), *args, "--json"], capture_output=True, text=True,
+        # --json before a "--", as the window puts it: after it every word is a name
+        at = args.index("--") if "--" in args else len(args)
+        args = [*args[:at], "--json", *args[at:]]
+        done = subprocess.run([sys.executable, str(HERE / script), *args], capture_output=True, text=True,
                               env=env or self.env, timeout=20)
         if ok:
             self.assertEqual(done.returncode, 0, done.stderr)
@@ -94,6 +98,47 @@ class Wav(unittest.TestCase):
         with self.assertRaises(wav.WavError):
             wav.join([self.piece("a.wav", 0), self.dir / "junk.wav"], self.dir / "out.wav")
         self.assertFalse((self.dir / "out.wav").exists())
+
+    def sparse(self, name, length, header_says):
+        """A piece of length bytes of sound that takes no disk: a header and a hole (zeros, silence)."""
+        p = self.dir / name
+        with p.open("wb") as f:
+            f.write(wav.header(48000, 1, 16, header_says))
+            f.truncate(44 + length)
+        return p
+
+    def test_past_4_gib_joins_into_a_playable_file(self):
+        # An overnight recording (#4786): two pieces of 2.2 GB, 4.4 GB together (about 12.7 h), past a RIFF size
+        big = 2_200_000_000
+        pieces = [self.sparse("a.wav", big, big), self.sparse("b.wav", big, big)]
+        out = self.dir / "out.wav"
+        info = wav.join(pieces + [self.piece("c.wav", 10)], out)
+        self.assertEqual(info.length, 2 * big + 20)
+        self.assertEqual(out.stat().st_size, 44 + 2 * big + 20)
+        with out.open("rb") as f:
+            head = f.read(44)
+        self.assertEqual((head[4:8], head[40:44]), (b"\xff" * 4, b"\xff" * 4))   # as libsndfile writes one
+        self.assertEqual(wav.read(out).length, 2 * big + 20)   # read takes it to the end
+        with out.open("rb") as f:
+            f.seek(44 + 2 * big)
+            self.assertEqual(f.read(), b"\1\0" * 10)         # the last piece after the others, in its place
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["a.wav", "b.wav", "c.wav", "out.wav"])
+        if shutil.which("ffprobe"):   # what plays it, exports and transcribes it reads its whole length
+            probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                    str(out)], capture_output=True, text=True)
+            self.assertAlmostEqual(float(probe.stdout), (2 * big + 20) / 96000, delta=0.01)
+
+    def test_a_piece_past_4_gib_is_read_whole(self):
+        # pw-record (libsndfile) writes 0xFFFFFFFF past 4 GiB; another writer may wrap the size round
+        length = 4_400_000_000
+        for says in (wav.RIFF_MAX, length % 2 ** 32):
+            self.assertEqual(wav.read(self.sparse(f"{says}.wav", length, says)).length, length)
+
+    def test_a_join_that_fails_leaves_nothing(self):
+        out = self.dir / "out.wav"
+        with mock.patch("wav.copy", side_effect=OSError(28, "No space left on device")), self.assertRaises(OSError):
+            wav.join([self.piece("a.wav", 10)], out)
+        self.assertEqual([p.name for p in self.dir.iterdir()], ["a.wav"])   # no out.wav.part
 
     def test_a_name_taken_while_saving_isnt_replaced(self):
         # The Hub's sync puts another computer's recording under the name after unique() looked (#4678)
@@ -188,6 +233,48 @@ class Capture(Env):
         self.assertNotIn("recovered", self.cap("status"))   # once
 
 
+@unittest.skipIf(os.geteuid() == 0, "root writes into a read-only folder")
+class CantSave(Env):
+    """A recording that can't be written (a full disk; here a folder it can't write in) is kept, not lost (#4786)."""
+
+    def session(self):
+        return sorted(p.name for p in (Path(self.env["XDG_STATE_HOME"]) / "recorder/session").glob("piece-*"))
+
+    def test_save_keeps_the_pieces_and_can_be_tried_again(self):
+        self.rec.mkdir()
+        self.cap("record", "--name", "Night")
+        time.sleep(RUN)
+        self.rec.chmod(0o500)
+        try:
+            done = self.cap("save", ok=False)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn("Couldn't save Night", done.stderr)
+            self.assertNotIn("Traceback", done.stderr)
+            self.assertEqual(self.session(), ["piece-001.wav"])
+            self.assertEqual(self.cap("status")["state"], "paused")
+        finally:
+            self.rec.chmod(0o700)
+        self.assertEqual(self.cap("save")["saved"]["name"], "Night")
+        self.assertEqual([p.name for p in self.rec.iterdir()], ["Night.wav"])   # no .part beside it
+
+    def test_a_cut_off_one_that_cant_be_saved_leaves_status_working(self):
+        self.rec.mkdir()
+        self.cap("record", "--name", "Idea")
+        time.sleep(RUN)
+        os.kill(self.runtime_state()["pid"], signal.SIGKILL)
+        (Path(self.env["XDG_RUNTIME_DIR"]) / "recorder/state.json").unlink()
+        self.rec.chmod(0o500)
+        try:
+            self.assertEqual(self.cap("status")["state"], "idle")   # the bar and the window still get an answer
+            done = self.cap("record", ok=False)
+            self.assertIn("Couldn't save Idea (recovered)", done.stderr)
+            self.assertNotIn("Traceback", done.stderr)
+        finally:
+            self.rec.chmod(0o700)
+        self.assertEqual(self.cap("status")["recovered"]["name"], "Idea (recovered)")
+        self.assertEqual(self.session(), [])
+
+
 class Recordings(Env):
     def make(self, name, seconds=0.1, transcript=False):
         self.rec.mkdir(exist_ok=True)
@@ -233,6 +320,22 @@ class Recordings(Env):
         self.make("B")
         done = self.recs("rename", "A", "B", ok=False)
         self.assertEqual((done.returncode, done.stderr.strip()), (1, "There is a recording B already."))
+
+    def test_a_new_name_isnt_an_option(self):
+        # A recording named --json or --wait would be read as an option by every command after (#4786)
+        self.make("a")
+        for bad in ("--json", "--limit", "--wait"):
+            done = self.recs("rename", "--", "a", bad, ok=False)
+            self.assertEqual((done.returncode, done.stderr.strip()), (1, "A recording's name can't begin with --."))
+        done = self.cap("record", "--name", "--wait", ok=False)
+        self.assertIn("can't begin with --", done.stderr)
+        self.assertEqual(self.cap("status")["state"], "idle")
+        self.assertEqual(self.recs("rename", "--", "a", "-x")["name"], "-x")   # one dash is a name
+
+    def test_after_a_double_dash_every_word_is_a_name(self):
+        self.make("--json")   # from before new_name, or another computer's
+        self.assertEqual(self.recs("info", "--", "--json")["name"], "--json")
+        self.assertEqual(self.recs("rename", "--", "--json", "Fine")["name"], "Fine")
 
     def test_names_are_file_names(self):
         self.make("x")

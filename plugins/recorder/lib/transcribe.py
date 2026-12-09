@@ -120,8 +120,14 @@ def cancel(who):
         raise TranscribeError(f"{name} isn't being transcribed.")
     job_file(name).unlink(missing_ok=True)   # first: a queued one sees it gone and doesn't begin
     if job["state"] != "failed" and alive(job.get("pid")):
+        pid = job["pid"]
         try:
-            os.killpg(job["pid"], signal.SIGTERM)
+            # start's run leads a session of its own: its ffmpeg and voxtype go with it. A terminal's --wait run is in
+            # the shell's group, which killpg on its pid misses (ESRCH), so it gets the signal alone.
+            if os.getpgid(pid) == pid:
+                os.killpg(pid, signal.SIGTERM)
+            else:
+                os.kill(pid, signal.SIGTERM)
         except OSError:
             pass
     return dict(public(job), state="cancelled")
@@ -157,7 +163,8 @@ def run(name, progress=None):
             points = voxtype.cut_points(wav.duration(path), voxtype.silences(path))
             pieces = voxtype.split(path, points, tmp)
             job["total"] = len(pieces)
-            write_job(job)
+            if job_file(name).exists():   # never brought back once cancel took it away
+                write_job(job)
             paragraphs = []
             for i, (at, piece) in enumerate(pieces):
                 text = voxtype.post_process(voxtype.recognize(piece, job["model"], language))
@@ -168,6 +175,8 @@ def run(name, progress=None):
                     write_job(job)
                 if progress:
                     progress(i + 1, len(pieces))
+            if not job_file(name).exists():
+                return None   # cancelled meanwhile (its signal missed, or came too late): the transcript before stays
             if not path.exists():
                 raise TranscribeError(f"{name} was renamed or trashed meanwhile: transcribe it again.")
             out = path.with_suffix(".txt")
@@ -191,10 +200,8 @@ def run(name, progress=None):
 # --- the command line ------------------------------------------------------------------------------------------------
 
 def main(argv):
-    as_json = "--json" in argv
-    args = [a for a in argv if a != "--json"]
-    if args[1:2] == ["--"]:      # a name after it may begin with - (Claude's tools put one there)
-        del args[1]
+    as_json, args, names = recordings.split_args(argv)   # a name after "--" may begin with - (Claude's tools)
+    args += names
     cmd, rest = (args[0], args[1:]) if args else ("", [])
     try:
         if cmd == "status" and not rest:

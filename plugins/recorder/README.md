@@ -79,7 +79,7 @@ In Settings › Claude › Access, the Recorder row lets Claude list your record
 | `recorder headsets` | The Bluetooth headsets to record from: `--mic` takes their card (`bluez_card.…`) |
 | `recorder config [KEY VALUE]` | The settings: `folder`, `mic` (a node name, empty for the default), `model`, `language`, `transcribe_on_save` |
 
-Each takes `--json`. A saved name is never overwritten: the new one is `NAME (2)`. If a recording is cut off (a crash, a power cut), the next `recorder` command saves what it had as `NAME (recovered)`. `RECORDINGS_DIR` points the commands at another folder.
+Each takes `--json`; after `--` every word is a name (`recorder trash -- -x`). A saved name is never overwritten: the new one is `NAME (2)`, and a new name can't begin with `--`. If a recording is cut off (a crash, a power cut), the next `recorder` command saves what it had as `NAME (recovered)`. `RECORDINGS_DIR` points the commands at another folder.
 
 Needs: nothing to set up (PipeWire's `pw-record` and `pactl`, and ffmpeg, which Nightdrive has); for transcripts, Voxtype as for Dictation
 Keys: Hyper R
