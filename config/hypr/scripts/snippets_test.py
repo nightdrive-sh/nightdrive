@@ -59,8 +59,12 @@ class Snippets(unittest.TestCase):
         self.assertEqual(self.file.read_text(), data)
 
     def test_odd_rows_are_passed_over(self):
-        self.file.write_text(json.dumps(["x", {"trigger": 3, "text": "a"}, {"trigger": "ok", "text": "fine"}]))
+        data = json.dumps(["x", {"trigger": 3, "text": "a"}, {"trigger": "ok", "text": "fine"}])
+        self.file.write_text(data)
         self.assertEqual(json.loads(self.run_script("list").stdout), [{"trigger": "ok", "text": "fine"}])
+        # ... but set doesn't write back only the good ones
+        self.assertNotEqual(self.run_script("set", "x", "y").returncode, 0)
+        self.assertEqual(self.file.read_text(), data)
 
 
 if __name__ == "__main__":

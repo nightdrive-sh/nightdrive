@@ -22,24 +22,18 @@ wmclass() {
   echo "chrome-${hostpath%%/*}_$(echo "/${hostpath#*/}" | tr / _)-Default"
 }
 
-# The address as an Exec argument (Desktop Entry spec): % doubled, as %X is a field code (?q=a%20b came as a0b), and
-# quoted when it has a reserved character (? & # ~ …), $ escaped inside (\\$ in the file: the string escape comes
-# first). What a quote can't hold plainly (space, " ` \) is percent-encoded before (url_safe). A plain address
-# stays as before, so readers of older files see no change. webapp_url undoes it (as webapp-remove, Notifs.qml and
-# SharePicker.qml read it).
-exec_url() {
-  local u=$1
-  if [[ $u =~ ^[A-Za-z0-9._:/@!+,=-]+$ ]]; then printf '%s' "$u"; return; fi
-  u=${u//%/%%}; u=${u//\$/\\\\\$}
-  printf '"%s"' "$u"
+# The address as an Exec argument (Desktop Entry spec): % doubled, as %X is a field code (?q=a%20b came as a0b). Left
+# unquoted: Quickshell's launcher doesn't undo %% inside quotes, GLib does; unquoted, both do. What would need a quote
+# (space, " ' ` \) is percent-encoded first (url_safe), as Chromium sends it anyway. webapp_url undoes it (as
+# webapp-remove, Notifs.qml and SharePicker.qml read it).
+exec_url() { printf '%s' "${1//%/%%}"; }
+# Space, " ' ` and \ percent-encoded: so the Exec argument needs no quote, and StartupWMClass is the same now and after
+# --fix-classes
+url_safe() {
+  local u=$1; u=${u//\\/%5C}; u=${u//\"/%22}; u=${u//\'/%27}; u=${u//\`/%60}; printf '%s' "${u// /%20}"
 }
-# Space, " ` and \ percent-encoded, as Chromium sends them anyway: so the Exec quote holds the rest plainly, and
-# StartupWMClass is the same now and after --fix-classes
-url_safe() { local u=$1; u=${u//\\/%5C}; u=${u//\"/%22}; u=${u//\`/%60}; printf '%s' "${u// /%20}"; }
-# The address in a web app's Exec line: quoted or plain
-webapp_url() {
-  sed -nE '/^Exec=/{s/.*--app="([^"]*)".*/\1/p;t;s/.*--app=([^ ]+).*/\1/p}' "$1" | head -1 | sed 's/\\\\\$/$/g; s/%%/%/g'
-}
+# The address in a web app's Exec line
+webapp_url() { sed -nE 's/^Exec=.*--app=([^ ]+).*/\1/p' "$1" | head -1 | sed 's/%%/%/g'; }
 
 if [[ ${1:-} == --fix-classes ]]; then
   for f in "$apps"/webapp-*.desktop; do

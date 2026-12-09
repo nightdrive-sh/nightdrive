@@ -336,6 +336,13 @@ class Places(Stubbed):
         self.assertEqual(self.armed, ["wait"])
         self.assertEqual({r["id"]: r.get("state") for r in self.rows()}, {"wait": None, "old": "missed"})
 
+    def test_an_arrival_left_due_runs_at_login(self):
+        # It came, its start failed before a logout (#4749)
+        self.put({"id": "x", "on": "arrive", "place": "work", "added": time.time() - 7 * 24 * HOUR, "command": "x",
+                  "state": "due"})
+        self.call("restore")
+        self.assertEqual((self.ran, self.asked, self.rows()), (["x"], [], []))
+
     def test_login_and_the_bus_side_by_side_run_it_once(self):
         """A login brings `schedule restore` (autostart.lua) and the bus's login signal: either order runs a login row
         once, and a start that came twice still runs it once."""

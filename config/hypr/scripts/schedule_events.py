@@ -47,6 +47,13 @@ def restore(s):
             return r["on"] == "login" and events.ready(r, now) or r.get("state") == "unlock"
         return r["at"] <= now and r.get("state") != "missed" and now - r["at"] < LATE_HOURS * 3600
 
+    # An event's row (an arrival, a leaving, a wake) left due came, but its start failed before the logout: it runs
+    # now, as one that came under the lock does. Left due, nothing would ever pick it again (#4749). Login's own rows
+    # run at every login whatever their state.
+    with s.state() as rows:
+        for r in rows:
+            if r.get("on") not in (None, "login") and r.get("state") == "due":
+                r["state"] = "unlock"
     due(s, runs)
     ask = []
     with s.state() as rows:

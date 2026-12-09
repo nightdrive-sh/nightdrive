@@ -35,7 +35,7 @@ PanelWindow {
     // A Chromium webapp's window on Wayland is named after its address, not --class:
     // --app=https://app.slack.com/client/T0 → chrome-app.slack.com__client_T0-default (lowercase); without the port
     function webappClass(d) {
-        // Quoted, with % doubled, when it has ? & % … (webapp-add's exec_url, #4749); the class has no query
+        // % doubled (webapp-add's exec_url, #4749); the class has no query
         const m = (d.execString || "").match(/--app="?https?:\/\/([^\/\s:"]+)(?::\d+)?(\/[^\s"?#]*)?/)
         return m ? ("chrome-" + m[1] + "_" + (m[2] || "/").replace(/%%/g, "%").replace(/\//g, "_")
                     + "-default").toLowerCase() : ""

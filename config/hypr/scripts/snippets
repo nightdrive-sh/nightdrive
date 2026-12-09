@@ -51,14 +51,18 @@ def read_file():
         raise Broken(str(e))
     if not isinstance(data, list):
         raise Broken("it isn't a list")
-    return [s for s in data if isinstance(s, dict) and isinstance(s.get("trigger"), str) and s["trigger"]
-            and isinstance(s.get("text"), str)]
+    return data
+
+
+def usable(s):
+    return isinstance(s, dict) and isinstance(s.get("trigger"), str) and s["trigger"] and isinstance(s.get("text"), str)
 
 
 def load():
-    """The snippets to show and expand: none from a broken file (the daemon goes on; set and remove refuse)."""
+    """The snippets to show and expand: none from a broken file, and a row of the wrong shape passed over (the daemon
+    goes on; set and remove refuse both)."""
     try:
-        return read_file()
+        return [s for s in read_file() if usable(s)]
     except Broken:
         return []
 
@@ -73,6 +77,8 @@ def editing():
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             snips = read_file()
+            if not all(map(usable, snips)):   # writing back only the good ones would lose the rest
+                raise Broken("a row isn't {\"trigger\": text, \"text\": text}")
         except Broken as e:
             sys.exit(f"snippets: {FILE} can't be read ({e}): fix it or move it aside; nothing was changed.")
         yield snips

@@ -13,9 +13,7 @@ scripts="$(dirname "$(realpath "$0")")"
 if [[ ${1:-} == --list ]]; then
   for f in "$apps"/webapp-*.desktop; do
     [[ -f $f ]] || continue
-    # Quoted and escaped, or plain (webapp-add's exec_url / webapp_url)
-    url=$(sed -nE '/^Exec=/{s/.*--app="([^"]*)".*/\1/p;t;s/.*--app=([^ ]+).*/\1/p}' "$f" | head -1 |
-          sed 's/\\\\\$/$/g; s/%%/%/g')
+    url=$(sed -nE 's/^Exec=.*--app=([^ ]+).*/\1/p' "$f" | head -1 | sed 's/%%/%/g')   # webapp-add's webapp_url
     [[ -n $url ]] || continue
     slug=${f##*/webapp-}; slug=${slug%.desktop}
     printf '%s\t%s\t%s\t%s\n' "$slug" "$(sed -n 's/^Name=//p' "$f" | head -1)" "$(sed -n 's/^Icon=//p' "$f" | head -1)" "$url"
