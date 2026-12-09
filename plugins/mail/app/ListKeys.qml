@@ -55,6 +55,8 @@ QtObject {
         const alt = e.modifiers & Qt.AltModifier
         const shift = e.modifiers & Qt.ShiftModifier
         const plain = !(ctrl || alt || shift || e.modifiers & Qt.MetaModifier)
+        // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
+        if ((ctrl || e.modifiers & Qt.MetaModifier) && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }
         // Before the folders' keys, as gg ⇧G Home End go to the first and last folder there
         const to = edge(e, k, plain)
         if (to >= 0) { goTo(to); e.accepted = true; return }

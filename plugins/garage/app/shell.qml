@@ -64,7 +64,17 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.showNew = true }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: if (win.vm) win.showSettings = !win.showSettings }
-        Shortcut { sequences: ["Ctrl+Backspace", "Meta+Backspace"]; onActivated: page.deleteKey() }
+        // ⌘⌫ comes as Meta+Backspace (keyd or bindings.lua, #4806). A Shortcut fires before the focused field's keys and
+        // a TextInput doesn't claim Meta+Backspace, so in a field it deletes to the line's start here, as TextKeys would
+        // (Ctrl+Backspace stays the field's own word delete). Held, it acts once
+        Shortcut {
+            sequences: ["Ctrl+Backspace", "Meta+Backspace"]; autoRepeat: false
+            onActivated: {
+                const f = page.Window.activeFocusItem
+                if (f && typeof f.cursorPosition === "number" && f.readOnly === false) TextKeys.removeLine(f, -1)
+                else page.deleteKey()
+            }
+        }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
         RowLayout {

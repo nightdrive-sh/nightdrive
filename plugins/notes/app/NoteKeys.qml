@@ -26,6 +26,8 @@ QtObject {
         // ⌘: Hyprland turns only some ⌘ keys into Ctrl (⌘A ⌘X ⌘V ⌘Z …, bindings.lua); the rest come as Meta
         const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
         const enter = k === Qt.Key_Return || k === Qt.Key_Enter
+        // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
+        if (ctrl && k === Qt.Key_Backspace && e.isAutoRepeat) return true
         if (gPending) {
             gPending = false; gTimer.stop()
             if (t === "g") { first(); return true }

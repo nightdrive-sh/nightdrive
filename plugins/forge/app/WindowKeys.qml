@@ -21,6 +21,8 @@ QtObject {
     function handle(e) {
         const k = e.key, t = e.text
         const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
+        // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
+        if (ctrl && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }
         const gg = gPending && t === "g"
         gPending = false
         const d = k === Qt.Key_Down || (k === Qt.Key_J && !ctrl) ? 1 : k === Qt.Key_Up || (k === Qt.Key_K && !ctrl) ? -1 : 0

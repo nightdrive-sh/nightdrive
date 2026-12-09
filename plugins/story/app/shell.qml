@@ -252,6 +252,8 @@ ShellRoot {
                     win.look.moved(e)
                     sheet.pressed(e)
                     if (e.accepted) return
+                    // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
+                    if (ctrl && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }
                     if (alt && k === Qt.Key_Up) win.move("up")
                     else if (alt && k === Qt.Key_Down) win.move("down")
                     else if ((alt && k === Qt.Key_Right) || k === Qt.Key_Tab) win.move("in")

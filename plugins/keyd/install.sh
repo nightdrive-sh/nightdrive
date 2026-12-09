@@ -27,7 +27,13 @@ sudo usermod -aG keyd "$USER"   # keyd-application-mapper talks to keyd's socket
 # still held) and stayed down (config/system/sync)
 sudo systemctl enable keyd
 sudo systemctl restart keyd
-mkdir -p ~/.config/keyd && ln -sfn "$here/app.conf" ~/.config/keyd/app.conf
+# The mapper's app.conf of the user's own (a file, or a link to another) is kept beside it too, as link.sh does (#4806)
+mkdir -p ~/.config/keyd
+if [[ -e ~/.config/keyd/app.conf || -L ~/.config/keyd/app.conf ]] && [[ $(readlink -f ~/.config/keyd/app.conf) != "$(readlink -f "$here/app.conf")" ]]; then
+  mv ~/.config/keyd/app.conf ~/.config/keyd/app.conf.bak-"$(date +%s)"
+  echo "Your own keyd app.conf is kept: ~/.config/keyd/app.conf.bak-*"
+fi
+ln -sfn "$here/app.conf" ~/.config/keyd/app.conf
 mkdir -p ~/.local/share/nautilus-python/extensions
 ln -sfn "$here/nautilus-python/mac-keys.py" ~/.local/share/nautilus-python/extensions/mac-keys.py
 # Started for this session too (hyprland.lua starts it from the next login, when the keyd group is in effect). Found by

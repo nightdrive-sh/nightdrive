@@ -18,6 +18,8 @@ QtObject {
         const shift = (e.modifiers & Qt.ShiftModifier) !== 0
         const alt = (e.modifiers & Qt.AltModifier) !== 0
         const enter = k === Qt.Key_Return || k === Qt.Key_Enter
+        // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
+        if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true
 
         if (gPending && !ctrl) {
             gPending = false; gTimer.stop()

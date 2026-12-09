@@ -7,7 +7,7 @@ own ⌘⌫. Now plugins/keyd/ours tells ours by its first line, and these check
 - sync --check lists a stale config of ours but not a foreign one (NIGHTDRIVE_KEYD_CONF points both at a temp file;
   --check runs no sudo and writes nothing),
 - link.sh, plugin.conf's installed= and the installer ask ours, and the installer keeps a foreign one as .bak-<time>
-  before it installs."""
+  before it installs, and the user's own ~/.config/keyd/app.conf before it links ours."""
 import os
 import re
 import subprocess
@@ -91,6 +91,9 @@ class OursTest(unittest.TestCase):
         # keyd reads only *.conf in /etc/keyd: the copy mustn't be one
         self.assertFalse(re.search(r"bak=[^\n]*\.conf\n", inst))
         self.assertLess(keep, inst.index('sudo install -Dm644 "$here/default.conf" /etc/keyd/default.conf'))
+        # The mapper's app.conf of the user's own goes aside before the link takes its place
+        aside = inst.index("  mv ~/.config/keyd/app.conf ~/.config/keyd/app.conf.bak-")
+        self.assertLess(aside, inst.index('ln -sfn "$here/app.conf" ~/.config/keyd/app.conf'))
 
 
 if __name__ == "__main__":

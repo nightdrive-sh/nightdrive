@@ -27,6 +27,8 @@ QtObject {
         // A held ⏎ does one thing: its repeats after a field, a menu or the list's row closed under it would go on to
         // the page's strong button and start the session (#4599)
         if (enter && e.isAutoRepeat) return true
+        // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
+        if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true
 
         // ⌥← ⌥→: back and forward through the places the window has been, as the mouse's buttons and a browser (#3976)
         if (alt && !ctrl && (k === Qt.Key_Left || k === Qt.Key_Right)) { a.stepHistory(k === Qt.Key_Left ? -1 : 1); return true }
