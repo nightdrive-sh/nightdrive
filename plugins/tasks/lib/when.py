@@ -44,7 +44,10 @@ def parse(text, now=None, r=None):
     m = re.fullmatch(r"\+(\d+)\s*([mh])", t)
     if m:
         n = int(m.group(1))
-        return (now + timedelta(minutes=n if m.group(2) == "m" else 60 * n)).replace(second=0, microsecond=0)
+        try:
+            return (now + timedelta(minutes=n if m.group(2) == "m" else 60 * n)).replace(second=0, microsecond=0)
+        except OverflowError:
+            raise ValueError(f"Too far ahead: {text.strip()}") from None
     words = t.split()
     # The last word is the time when it reads as one. So "5.11" alone is 05:11, and a day in one text needs its last
     # dot (5.11.); the window's day field has no such doubt (at())
@@ -104,7 +107,10 @@ def day_of(text, now, r=None):
         return now.date() + timedelta(days=ahead)
     m = re.fullmatch(r"\+(\d+)\s*d", t)
     if m:
-        return now.date() + timedelta(days=int(m.group(1)))
+        try:
+            return now.date() + timedelta(days=int(m.group(1)))
+        except OverflowError:
+            raise ValueError(f"Too far ahead: {text.strip()}") from None
     m = re.fullmatch(r"(\d{4})[-./ ](\d{1,2})[-./ ](\d{1,2})", t)
     ymd = m.groups() if m else None
     m = re.fullmatch(r"(\d{1,2})[-./ ](\d{1,2})(?:[-./ ](\d{2}|\d{4}))?\.?", t)

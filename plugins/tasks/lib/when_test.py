@@ -37,6 +37,12 @@ class Parse(unittest.TestCase):
         self.assertEqual(when.parse("2026-11-05", NOW), date(2026, 11, 5))
         self.assertEqual(when.parse("+3d", NOW), date(2026, 11, 5))
 
+    def test_too_far_ahead_is_a_readable_error(self):
+        # Past datetime's year 9999: a ValueError as any text it can't read, not an OverflowError (#4709)
+        for text in ("+999999999999d", "+99999999d", "+999999999999h", "+999999999999m", "+9999999d 10:00"):
+            with self.assertRaises(ValueError, msg=text):
+                when.parse(text, NOW)
+
     def test_weekdays_are_the_next_one(self):
         self.assertEqual(when.parse("fri", NOW), date(2026, 11, 6))
         self.assertEqual(when.parse("friday", NOW), date(2026, 11, 6))

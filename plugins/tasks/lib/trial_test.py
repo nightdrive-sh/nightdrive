@@ -96,6 +96,17 @@ class Trial(unittest.TestCase):
         self.assertIn("more than one", self.tasks("try", "1", ok=False).stderr)
         self.assertIn("has no Nightdrive sandbox", self.tasks("try", "1", "sandbox", ok=False).stderr)
 
+    def test_a_path_with_umlauts_is_its_app(self):
+        # git quotes such a path without -z, and the app was a Terminal instead (#4709)
+        self.started()
+        (self.wt / "plugins/sää/app").mkdir(parents=True)
+        self.write(self.wt / "plugins/sää/app/shell.qml", "// Sää\n")
+        self.commit(self.wt, "Sää (#1)")
+        self.write(self.wt / "plugins/sää/app/Row.qml", "// a row\n")     # not committed yet
+        self.assertEqual(trial.changed(self.wt, 1), ["plugins/sää/app/Row.qml", "plugins/sää/app/shell.qml"])
+        ids = [t["id"] for t in self.tasks("try", "--list", "--json", "1")["targets"]]
+        self.assertEqual(ids, ["app:sää"])
+
     def test_the_app_opens_from_the_worktree(self):
         self.started()
         self.write(self.wt / "plugins/mail/app/shell.qml", "// Mail, better\n")

@@ -192,6 +192,19 @@ class Merge(unittest.TestCase):
         t = task(merge(base, mine, base).text)
         self.assertEqual(t.get("X-NIGHTDRIVE-NUMBER"), "8")
 
+    def test_tasks_bookkeeping_leaves_no_line_in_the_notes(self):
+        # Two computers' runs of a task: each wrote its own session and Ready, and the notes stay the user's (#4709)
+        base = vtodo("SUMMARY:Fix it", "X-NIGHTDRIVE-SESSION:aaa", modified="20261123T080000Z")
+        mine = vtodo("SUMMARY:Fix it", "X-NIGHTDRIVE-SESSION:bbb", "X-NIGHTDRIVE-READY:20261123T100000Z",
+                     modified=EARLY)
+        theirs = vtodo("SUMMARY:Fix it", "X-NIGHTDRIVE-SESSION:ccc", "X-NIGHTDRIVE-READY:20261123T110000Z",
+                       modified=LATE)
+        m = merge(base, mine, theirs, "laptop")
+        t = task(m.text)
+        self.assertEqual(m.lost, [])
+        self.assertEqual(t.get("DESCRIPTION"), "")
+        self.assertEqual(t.get("X-NIGHTDRIVE-SESSION"), "ccc")
+
 
 if __name__ == "__main__":
     unittest.main()

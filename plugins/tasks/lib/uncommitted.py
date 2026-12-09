@@ -70,7 +70,9 @@ def _home(p):
 
 def _git(args, cwd):
     try:
-        r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, timeout=GIT_SECONDS)
+        # No optional locks: a status refreshing the index takes index.lock in the live checkout, and another
+        # session's commit at that moment would fail (#4709)
+        r = subprocess.run(["git", "--no-optional-locks", *args], cwd=cwd, capture_output=True, timeout=GIT_SECONDS)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None

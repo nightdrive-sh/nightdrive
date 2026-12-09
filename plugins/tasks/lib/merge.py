@@ -34,8 +34,11 @@ META = {"DTSTAMP", "LAST-MODIFIED", "SEQUENCE"}
 COMPONENTS = "BEGIN"       # the key nested components are merged under
 LABELS = {"SUMMARY": "Title", "DESCRIPTION": "Notes", "STATUS": "Done", "DUE": "Due", "PRIORITY": "Priority",
           "DTSTART": "Starts", "CATEGORIES": "Tags", COMPONENTS: "Reminders"}
-# Fields whose losing value isn't worth a line in the notes: the newer side's wins without a trace
-QUIET = {"X-APPLE-SORT-ORDER"}
+# Fields whose losing value isn't worth a line in the notes: the newer side's wins without a trace. Tasks' own
+# bookkeeping is among them (#4709): a session id or a timestamp in the user's notes means nothing to them
+QUIET = {"X-APPLE-SORT-ORDER", "X-NIGHTDRIVE-READY", "X-NIGHTDRIVE-SESSION", "X-NIGHTDRIVE-ASKED",
+         "X-NIGHTDRIVE-OUTSIDE-SESSION", "X-NIGHTDRIVE-OUTSIDE-NAME", "X-NIGHTDRIVE-PLACED",
+         "X-NIGHTDRIVE-WAITING-AT", "X-NIGHTDRIVE-WAITING-BY", "X-NIGHTDRIVE-PLAN-ACCEPTED"}
 # Fields the Hub's side keeps when both changed them, quietly (see the module's docstring)
 FIRST = {"X-NIGHTDRIVE-NUMBER"}
 OTHER = "another computer"  # the Hub doesn't say which device wrote its version

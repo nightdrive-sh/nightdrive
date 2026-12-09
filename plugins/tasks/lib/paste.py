@@ -30,12 +30,19 @@ TYPES = (("image/png", ".png"), ("image/jpeg", ".jpg"), ("image/webp", ".webp"),
          ("image/bmp", ".bmp"), ("image/svg+xml", ".svg"))
 
 
-def clipboard_types():
+def wl_paste(*args, text=False, timeout=5):
+    """wl-paste's output, None when it fails or hangs: a clipboard owner that never answers mustn't leave a Python
+    error where the paste was (#4709)"""
     try:
-        p = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=5)
+        p = subprocess.run(["wl-paste", *args], capture_output=True, text=text, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
-        return []
-    return p.stdout.split() if p.returncode == 0 else []
+        return None
+    return p.stdout if p.returncode == 0 else None
+
+
+def clipboard_types():
+    out = wl_paste("--list-types", text=True)
+    return out.split() if out else []
 
 
 def from_clipboard(tmp):
@@ -44,18 +51,16 @@ def from_clipboard(tmp):
     types = clipboard_types()
     for mime, suffix in TYPES:
         if mime in types:
-            p = subprocess.run(["wl-paste", "--no-newline", "--type", mime], capture_output=True, timeout=10)
-            if p.returncode != 0 or not p.stdout:
+            data = wl_paste("--no-newline", "--type", mime, timeout=10)
+            if not data:
                 return []
-            if len(p.stdout) > attach.MAX_BYTES:
+            if len(data) > attach.MAX_BYTES:
                 raise ValueError(f"The picture is over {attach.MAX_BYTES // 1024 // 1024} MB: not pasted.")
             f = Path(tmp) / ("pasted-" + datetime.now().strftime("%Y-%m-%d-%H%M%S") + suffix)
-            f.write_bytes(p.stdout)
+            f.write_bytes(data)
             return [f]
     if "text/uri-list" in types:
-        p = subprocess.run(["wl-paste", "--no-newline", "--type", "text/uri-list"], capture_output=True, text=True,
-                           timeout=5)
-        return files_among(uri_paths(p.stdout))
+        return files_among(uri_paths(wl_paste("--no-newline", "--type", "text/uri-list", text=True) or ""))
     return []
 
 

@@ -33,11 +33,21 @@ SHELL = ("config/quickshell/", "config/topbar/", "config/hypr/")
 def changed(wt, n):
     """The paths task n's branch changes from where it began, and those changed in the worktree not yet committed"""
     i = worktree.info(wt, n)
-    out = set(worktree.git(wt, "diff", "--name-only", f"{i['base']}...HEAD").splitlines())
-    # Not git()'s stripped output: the first line's status may start with a space (" M path")
-    status = worktree.git(wt, "status", "--porcelain", "--untracked-files=all", check=False).stdout
-    for line in status.splitlines():
-        out.add(line[3:].split(" -> ")[-1].strip('"'))
+    # -z: without it git quotes a path with ä in it ("plugins/s\303\244\303\244"), which then matched no app and
+    # Try gave a terminal instead (#4709)
+    out = set(worktree.git(wt, "diff", "--name-only", "-z", f"{i['base']}...HEAD").split("\0"))
+    # Not git()'s stripped output: the first entry's status may start with a space (" M path"). No optional locks: the
+    # status mustn't take the index's lock from a commit in the worktree
+    status = worktree.git(wt, "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all",
+                          check=False).stdout
+    parts, k = status.split("\0"), 0
+    while k < len(parts):
+        entry = parts[k]
+        k += 1
+        if len(entry) > 3:
+            out.add(entry[3:])
+            if entry[0] in "RC":    # a rename's source follows it, not a file of the branch's now
+                k += 1
     return sorted(p for p in out if p)
 
 

@@ -63,11 +63,21 @@ def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = temporary(path.parent)
     try:
-        tmp.write_text(text, encoding="utf-8")
+        with open(tmp, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
         os.replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
+
+
+def raw(path):
+    """A file's text as it is, None when there is none: an undo puts back the bytes it kept, and read_text's newline
+    translation would turn an iCalendar file's CRLF into LF"""
+    if not path.is_file():
+        return None
+    with open(path, encoding="utf-8", newline="") as f:
+        return f.read()
 
 
 def read_json(path):
@@ -198,7 +208,7 @@ def snapshot(paths, made=None):
     UNDO.mkdir(parents=True, exist_ok=True)
     sid = f"{time.time_ns():x}"
     files = [{"path": str(p.relative_to(DATA)),
-              "before": p.read_text(encoding="utf-8") if p.is_file() else None} for p in paths]
+              "before": raw(p)} for p in paths]
     if made:
         files.append({"path": str((made["path"] / "displayname").relative_to(DATA)), "before": None})
     write(UNDO / f"{sid}.json", json.dumps({"files": files}, ensure_ascii=False))
@@ -216,7 +226,7 @@ def settle(sid, names=False):
     for f in data["files"]:
         if names or Path(f["path"]).name != "displayname":
             p = inside(f["path"])
-            f["after"] = p.read_text(encoding="utf-8") if p.is_file() else None
+            f["after"] = raw(p)
     write(snap, json.dumps(data, ensure_ascii=False))
 
 
@@ -247,7 +257,7 @@ def restore(sid):
     # Every path checked before any is read or touched: one bad path leaves the whole snapshot undone
     paths = [(f, inside(f["path"]), inside(f["path"], TRASH)) for f in files]
     for f, p, _ in paths:
-        if "after" in f and (p.read_text(encoding="utf-8") if p.is_file() else None) != f["after"]:
+        if "after" in f and raw(p) != f["after"]:
             raise NotFound("The task has changed since, so the undo would lose that: nothing was changed. "
                            "Change it back by hand if need be.")
     import attach    # here: attach.py imports this file

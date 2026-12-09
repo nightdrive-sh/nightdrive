@@ -94,6 +94,17 @@ class Attach(unittest.TestCase):
         self.tasks("restore", "--json", out["undo"])
         self.assertEqual(self.names(uid), ["shot.png"])
 
+class CleanName(unittest.TestCase):
+    def test_a_long_extension_never_leaves_a_hidden_name(self):
+        # "a.bbb…" over the limit: cut from the extension, not down to it, which starts with a dot (#4709)
+        sys.path.insert(0, str(HERE))
+        import attach
+        for name in ("a." + "b" * 300, "ab." + "b" * 300, "x" * 300 + ".txt"):
+            got = attach.clean_name(name)
+            self.assertFalse(got.startswith("."), got)
+            self.assertLessEqual(len(got.encode()), 200)
+        self.assertTrue(attach.clean_name("x" * 300 + ".txt").endswith(".txt"))
+
 
 if __name__ == "__main__":
     unittest.main()

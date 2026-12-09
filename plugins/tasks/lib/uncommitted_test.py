@@ -146,6 +146,18 @@ class Uncommitted(unittest.TestCase):
         self.assertIsNone(self.row()["uncommitted"])
         self.assertTrue(self.ok("done", self.n)["done"])
 
+    def test_status_leaves_the_index_alone(self):
+        # tasks list reads the live checkout's status: refreshing its index there took index.lock, and another
+        # session's commit at that moment failed (#4709)
+        import uncommitted
+        st = (self.repo / "app.py").stat()
+        os.utime(self.repo / "app.py", ns=(st.st_atime_ns, st.st_mtime_ns + 10**10))   # same text, a stale index
+        index = self.repo / ".git/index"
+        before = index.stat().st_mtime_ns, index.read_bytes()
+        uncommitted._status.clear()
+        self.assertEqual(uncommitted._changed(str(self.repo)), set())
+        self.assertEqual((index.stat().st_mtime_ns, index.read_bytes()), before)
+
     def test_a_new_file_counts(self):
         (self.repo / "new.py").write_text("new\n")
         self.run_in(self.repo, [self.repo / "new.py"])

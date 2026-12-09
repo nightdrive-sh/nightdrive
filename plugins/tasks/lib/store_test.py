@@ -127,6 +127,18 @@ class Restore(unittest.TestCase):
         self.assertEqual([(t["title"], t["list"]) for t in listed], [("Milk", "Tasks")])
         self.assertFalse((self.data / "shopping").exists(), "the list the move made goes with it")
 
+    def test_undo_keeps_crlf(self):
+        # iCalendar's lines end in CRLF: the undo of an edit puts back the bytes kept, not LF lines (#4709)
+        made = self.add("Milk")
+        f = next(self.data.glob("*/*.ics"))
+        before = f.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        f.write_bytes(before)
+        p = self.tasks("edit", "--json", "--title", "Oat milk", "--", made["id"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        p = self.tasks("restore", "--json", json.loads(p.stdout)["undo"])
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(f.read_bytes(), before)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -60,7 +60,8 @@ def clean_name(name):
     name = "".join(ch for ch in name if ch >= " " and ch not in "/\\").strip().lstrip(".") or "file"
     while len(name.encode("utf-8")) > 200:
         stem, ext = Path(name).stem, Path(name).suffix
-        name = stem[:-1] + ext if stem else name[:-1]
+        # The stem keeps its first character: a name cut down to its extension would start with a dot, hidden
+        name = stem[:-1] + ext if len(stem) > 1 else name[:-1]
     return name
 
 
