@@ -16,7 +16,8 @@ nightdrive hub setup             # or Settings › Hub › Set up a Hub…
 
 It asks where the Hub goes: this computer, another Linux machine (a home server, a VM) over ssh, or one that runs a Hub
 already. Each way checks first and names every fix in a line before anything changes, and ends with this computer
-joined. Running it again changes nothing once it is done. The choices as commands:
+joined. Running it again changes nothing once it is done: it keeps the Hub's data folder and owner, and stops
+rather than move a Hub served on another port (say that one with `--port`). The choices as commands:
 
 ```sh
 nightdrive hub setup here        # this computer; --port N (default 8470), --owner LOGIN on a tagged machine
