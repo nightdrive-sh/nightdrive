@@ -112,7 +112,7 @@ Rectangle {
     function keepDrafts(all) { keeper.keep(all, where) }
     ClaudeDrafts { id: keeper; field: field; pastes: pastes }
     property var outbox: null         // its ClaudeOutbox, which tells what failed: ClaudeFailed gives it back (#4773)
-    ClaudeFailed { thread: thread; target: thread.outbox; field: field; keeper: keeper; card: permit }
+    ClaudeFailed { thread: thread; target: thread.outbox; field: field; pastes: pastes; keeper: keeper; card: permit }
     function queuedAt(text, before) {
         for (let i = (before < 0 ? lines.length : before) - 1; i >= 0; i--) {
             const l = lines[i]

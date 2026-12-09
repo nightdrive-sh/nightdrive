@@ -8,7 +8,9 @@ ClaudeChat wire them:
 - Allow on the question card turns it into a spinner; a failed answer (outbox.answerLost) lets it work again, and only
   on the thread it was for.
 - A failed edit of a queued message gives its new words back: to the field, being changed again, or to the draft of
-  the thread it was for when another is open."""
+  the thread it was for when another is open; while another queued line is being changed they wait for it to end,
+  and a picture in the field doesn't make them a change.
+- A say failing after its line was read back, with no other of the same words waiting, isn't shown as Not sent."""
 
 import json
 import os
@@ -99,6 +101,36 @@ ShellRoot {
                 t.draft = ""; t.stopEditing()
                 box.editLost("a", "old words", "")
                 out.afterRemoval = t.draft
+                // Its say failed after the thread had read its line back, and no other like it waits: it went
+                const late = box.add("a", "hello", [])
+                box.seen("a", [{ role: "user", kind: "text", text: "hello" }])
+                box.set("a", late, "failed", "ssh: connection closed")
+                out.lateFailure = w.shown("a", [{ role: "user", kind: "text", text: "hello" }]).filter(l => l[0] === "hello")
+                // A picture waiting in the field: the words come after it as a new message, not as the change
+                const pastes = w.find(t, k => k.files !== undefined && typeof k.discard === "function")
+                pastes.files = [{ name: "a.png", path: "/x/a.png", image: true }]
+                box.editLost("a", "old words", "pictured words")
+                out.withPicture = { text: t.draft, editing: t.editing }
+                pastes.files = []
+                t.draft = ""
+                // Another queued line being changed when it fails: the words wait for that change to end
+                t.lines = [{ role: "user", kind: "text", text: "x", pending: "queued" },
+                           { role: "user", kind: "text", text: "y", pending: "queued" }]
+                t.editQueued(); t.editQueued()
+                out.editingX = t.editing
+                box.editLost("a", "y", "new y")
+                out.whileEditing = { text: t.draft, editing: t.editing }
+                t.submit()
+                later.out = out
+                later.start()
+            }
+        }
+        Timer {
+            id: later
+            interval: 50
+            property var out: ({})
+            onTriggered: {
+                out.afterEditEnds = { text: t.draft, editing: t.editing }
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
             }
@@ -154,6 +186,17 @@ class ClaudeFailed(unittest.TestCase):
 
     def test_a_failed_edit_for_another_thread_waits_in_its_draft(self):
         self.assertEqual(self.r["otherDraft"], "b's new words")
+
+    def test_a_failure_after_its_line_came_is_not_shown(self):
+        self.assertEqual(self.r["lateFailure"], [])
+
+    def test_a_picture_in_the_field_does_not_join_the_change(self):
+        self.assertEqual(self.r["withPicture"], {"text": "pictured words", "editing": ""})
+
+    def test_words_wait_while_another_line_is_changed(self):
+        self.assertEqual(self.r["editingX"], "x")
+        self.assertEqual(self.r["whileEditing"], {"text": "x", "editing": "x"})
+        self.assertEqual(self.r["afterEditEnds"], {"text": "new y", "editing": ""})
 
     def test_a_failed_removal_gives_nothing_back(self):
         self.assertEqual(self.r["afterRemoval"], "")

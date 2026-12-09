@@ -61,15 +61,28 @@ QtObject {
     }
     // state: sent, queued, or failed with error (the command's words)
     function set(key, id, state, error) {
+        // Failed, though the thread read last has its line and no other with the same words waits: the say broke after
+        // the session had it (a cut ssh), so it went (#4773 review)
+        if (state === "failed") {
+            const it = (items[key] || []).find(x => x.id === id)
+            const k = it ? JSON.stringify(it.matches) : ""
+            if (it && (id in arrivedIds(key, lastLines[key] || []))
+                    && !(items[key] || []).some(x => x.id !== id && x.state !== "failed" && JSON.stringify(x.matches) === k)) {
+                drop(key, id)
+                return
+            }
+        }
         put(key, (items[key] || []).map(it => it.id === id ? Object.assign({}, it, { state: state, error: error || "" }) : it))
     }
     function drop(key, id) { put(key, (items[key] || []).filter(it => it.id !== id)) }
     // A thread read: what it has now leaves the outbox for good (a queued line later joined with others into one
     // turn's prompt doesn't match any more), and so does what waited too long
+    property var lastLines: ({})      // key → the thread read last (not bound to: set() looks at it)
     function seen(key, lines) {
+        lastLines[key] = lines
         const now = Date.now(), before = items[key] || [], came = arrivedIds(key, lines)
         // One still sending stays whatever the thread has: its say hasn't answered, and may yet fail (#4773)
-        const kept = before.filter(it => it.state === "sending"
+        const kept = before.filter(it => (it.state === "sending" && now - it.at < keepMs)
                                          || (!(it.id in came) && (it.state === "failed" || now - it.at < keepMs)))
         if (kept.length !== before.length) {
             // The lines of those gone are counted still: the ones after them wait for a line past theirs
