@@ -29,7 +29,7 @@ class _Held:
         self.fd, self.depth = None, 0
 
 
-def _flock(path, until):
+def _flock(path, until, busy):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     while True:
@@ -40,24 +40,47 @@ def _flock(path, until):
         except BlockingIOError:
             if time.monotonic() >= until:
                 os.close(fd)
-                raise Busy("Another program has been changing the tasks for too long: nothing was changed. Try again.") \
-                    from None
+                raise Busy(busy) from None
             time.sleep(POLL_S)
         except BaseException:
             os.close(fd)
             raise
 
 
+def held_elsewhere(path):
+    """Whether another process holds path's lock now (a land, a build running), without waiting: False when it can be
+    had, when this process holds it, or there is no such file"""
+    with _guard:
+        mine = _locks.get(str(path))
+        if mine and mine.depth:
+            return False
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return False
+    except BlockingIOError:
+        return True
+    finally:
+        os.close(fd)        # and with it the flock, had it been had
+
+
+BUSY = "Another program has been changing the tasks for too long: nothing was changed. Try again."
+
+
 @contextlib.contextmanager
-def hold(path):
+def hold(path, wait=WAIT_S, busy=BUSY):
+    """wait: seconds before Busy(busy); a landing's repo lock waits longer than a file's change (land_lock.py)"""
     with _guard:
         held = _locks.setdefault(str(path), _Held())
-    until = time.monotonic() + WAIT_S
-    if not held.mine.acquire(timeout=WAIT_S):
-        raise Busy("The tasks have been changing for too long: nothing was changed. Try again.")
+    until = time.monotonic() + wait
+    if not held.mine.acquire(timeout=wait):
+        raise Busy(busy)
     try:
         if not held.depth:
-            held.fd = _flock(path, until)
+            held.fd = _flock(path, until, busy)
         held.depth += 1
         try:
             yield

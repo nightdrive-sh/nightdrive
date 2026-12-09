@@ -14,20 +14,25 @@ Review #4655 found a landing that said it had landed and lost work, fixed here (
   the branch landed without the commits made there: it refuses (worktree.off_branch).
 - `git merge` overwrites an ignored file in the checkout's way (a private *local* file) by default:
   --no-overwrite-ignore stops it there with the file's name.
+
+Review #4655 again (#4699): the landing is written down before its merge (intend, landing.intend) and confirmed by
+the caller after it, and Hyprland is reloaded only once all that is done (work_cli): a Land killed in between had
+landed with nothing recorded. The caller holds the repo's land lock (land_lock.py); a branch moved meanwhile by
+something else (a commit in the checkout) gets one more rebase rather than git's "Diverging branches".
 """
 
 import os
 from pathlib import Path
 
-import hypr_reload
 from worktree import LAND_FROM, Conflict, check_out, forget_taken_back, git, info
 
 
-def land(wt, n):
+def land(wt, n, intend=None, again=True):
     """Task n's branch into its checkout's branch: rebased onto it (merges kept) or merged as a whole, then
     fast-forwarded there. Stops with what to do when the worktree has uncommitted changes or another HEAD out, a
     rebase stops on a conflict the merge has too (Conflict, left in progress for the run to resolve), or the checkout's
-    own changes (or ignored files) are in the way."""
+    own changes (or ignored files) are in the way. intend({checkout, base, before, full}) is called just before the
+    merge; again: the checkout's branch moved during the rebase, so it is rebased once more."""
     i = info(wt, n)
     check_out(i, n)
     if os.path.isdir(git(wt, "rev-parse", "--path-format=absolute", "--git-path", "rebase-merge")):
@@ -43,6 +48,7 @@ def land(wt, n):
     kept = Path(git(wt, "rev-parse", "--path-format=absolute", "--git-path", LAND_FROM))
     old_tip = kept.read_text().strip() if kept.is_file() else git(wt, "rev-parse", i["branch"])
     kept.write_text(old_tip + "\n")
+    base_at = git(wt, "rev-parse", i["base"])
     onto = relands(wt, i, n)
     tip = git(wt, "rev-parse", i["branch"])     # old_tip, or a rebase resolved by hand since: what a merge keeps
     expect = merged_tree(wt, onto, tip)
@@ -68,6 +74,11 @@ def land(wt, n):
         merged = True
     check_out(i, n)     # again: the rebase took a while, and the checkout may have switched meanwhile
     before = git(i["checkout"], "rev-parse", "HEAD")
+    if before != base_at and again:     # moved meanwhile: the fast-forward would stop on it
+        return land(wt, n, intend, again=False)
+    if intend:
+        intend({"checkout": i["checkout"], "base": i["base"], "before": before,
+                "full": git(wt, "rev-parse", i["branch"])})
     p = git(i["checkout"], "merge", "--ff-only", "--no-overwrite-ignore", i["branch"], check=False)
     if p.returncode:
         raise ValueError(f"{i['checkout']} didn't take {i['branch']}: " + (p.stderr or p.stdout).strip())
@@ -78,9 +89,7 @@ def land(wt, n):
     full = git(i["checkout"], "rev-parse", "HEAD")
     # before and full: what `tasks unland` reverts (landing.py, #3921)
     return dict(i, landed=True, commits=log.splitlines(), head=full[:9], before=before, full=full, merged=merged,
-                relanded=i["taken_back"], rewritten=rewritten(i["checkout"], old_tip, before, full),
-                # Git's rewrite of a changed hyprland.lua can leave Hyprland on its old config (#4166)
-                hypr_reloaded=hypr_reload.after(i["checkout"], before, full))
+                relanded=i["taken_back"], rewritten=rewritten(i["checkout"], old_tip, before, full))
 
 
 def merged_tree(wt, onto, branch):

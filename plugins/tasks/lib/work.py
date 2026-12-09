@@ -466,15 +466,29 @@ def waiting_of(lst, task, repo=""):
 
 def land(ref, repo=""):
     """tasks_land: the task's branch into its project's checkout (lander.land), and the worktree removed when
-    the task is done already. repo: which of its worktrees, when it has them in more than one repo (#4212)"""
+    the task is done already. repo: which of its worktrees, when it has them in more than one repo (#4212). Under the
+    repo's land lock (#4699), the landing written down before its merge and confirmed after it. Hyprland isn't
+    reloaded here: out["hypr"] is for the caller, once all else is done (hypr_reload.after)."""
+    import land_lock    # here: only a landing needs it
     lst, _, task = store.find(ref)
     n = numbering.number(task)
     wt = waiting_of(lst, task, repo)
     if not wt:
         raise ValueError(f"#{n} has no worktree: its work is in its project's checkout.")
-    out = dict(lander.land(wt, n), repo=worktree.repo_of(wt))
+    uid = task.get("UID")
+    with land_lock.held(wt):
+        try:
+            out = dict(lander.land(wt, n, lambda row: landing.intend(n, row, uid)), repo=worktree.repo_of(wt))
+        except BaseException:
+            try:
+                landing.settled()   # an intended landing that didn't merge goes; one that did is kept
+            except Exception:       # noqa: BLE001 - the land's own error is the one to tell
+                pass
+            raise
+        if out["landed"]:
+            landing.confirm(n, out, uid)
+            out["hypr"] = (out["checkout"], out["before"], out["full"])
     if out["landed"]:
-        landing.record(n, out, task.get("UID"))
         # The release's line and the notes named the commits before the rebase: now they name the landed ones
         out["rehashed"] = rehash.notes(out.pop("rewritten", {}))
     out["number"] = n

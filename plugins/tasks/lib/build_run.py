@@ -10,6 +10,7 @@ again. Failed: the last good build stays, so its tasks are still new, and the fa
 Either way a notification says so (NIGHTDRIVE_BUILD_NO_NOTIFY=1: none, the tests').
 """
 
+import fcntl
 import os
 import re
 import subprocess
@@ -73,10 +74,24 @@ def notify(summary, body):
         pass
 
 
+def hold(top):
+    """build.alive's sign that this build runs: its lock, held until the process ends (its fd closed by the kernel,
+    whatever the end). Not passed on to the build's own command, which may leave a daemon behind"""
+    path = build.lock_path(top)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"A build for {top} is running already.")
+    return fd
+
+
 def run(top):
     cfg = build.configs().get(top)
     if not cfg:
         sys.exit(f"No build for {top}.")
+    lock = hold(top)    # noqa: F841 - kept open while it runs
     with store.locked():
         state = build.states().get(top, {})
         running = state.get("running") or {"at": build.now(), "commit": "", "tasks": []}

@@ -13,10 +13,13 @@ start was in its tree), and one press builds them all. A personal thing, not eve
     builds.json (~/.local/state/nightdrive/tasks): {checkout: {last, failed, running, since}}
         last: the last good build {at, commit, number, tasks}; failed: the last failure after it {at, code, tail};
         running: {at, pid, commit, tasks} while one runs; since: where counting begins before any build (--mark-built)
+    builds/.<repo>-<hash>.lock (the state folder): its runner holds it while it runs (#4699): a pid alone was
+        another process's after a restart, and the button said "already running" for a build long dead
 
 The press starts `build.py run CHECKOUT` in a unit of its own (build_run.py), so the build goes on when Tasks closes.
 """
 
+import hashlib
 import json
 import os
 import subprocess
@@ -24,6 +27,7 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import file_lock
 import landing
 import numbering
 import store
@@ -72,7 +76,7 @@ def set_config(path, name, command, log=""):
     if not command:
         raise ValueError("A build needs its command (--cmd 'tools/mac.sh ./build.sh'), run in the checkout.")
     with store.locked():
-        every = configs()
+        every = store.read_json(CONFIG)     # one that can't be read isn't written over (#4699)
         every[top] = {"name": name, "command": command, "log": os.path.expanduser(log) if log else ""}
         store.write(CONFIG, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
     return top
@@ -80,7 +84,7 @@ def set_config(path, name, command, log=""):
 
 @store.locked()
 def remove_config(top):
-    every = configs()
+    every = store.read_json(CONFIG)
     every.pop(top, None)
     store.write(CONFIG, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
 
@@ -102,7 +106,7 @@ def states():
 
 @store.locked()
 def save_state(top, state):
-    every = states()
+    every = store.read_json(STATE)      # one that can't be read isn't written over (#4699)
     every[top] = state
     store.write(STATE, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
 
@@ -111,24 +115,23 @@ def now():
     return datetime.now().isoformat(timespec="seconds")
 
 
-def alive(running):
-    """Whether the build recorded as running still is: its process lives, or it was started a moment ago and its
-    runner hasn't written its pid yet"""
+def lock_path(top):
+    """The lock build_run.py holds while top's build runs, named for its path: two repos may share a name"""
+    key = hashlib.sha1(os.path.realpath(top).encode()).hexdigest()[:8]
+    return LOGS / f".{repo_name(top)}-{key}.lock"
+
+
+def alive(running, top):
+    """Whether the build recorded as running still is: its runner holds its lock (lock_path), or it was started a
+    moment ago and its runner hasn't taken it yet (its pid 0 until then)"""
     if not running:
         return False
-    pid = running.get("pid") or 0
-    if not pid:
+    if not running.get("pid"):
         try:
             return datetime.now() - datetime.fromisoformat(running["at"]) < timedelta(seconds=START_GRACE)
         except (KeyError, ValueError):
             return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return file_lock.held_elsewhere(lock_path(top))
 
 
 # What is new since the last build
@@ -145,7 +148,7 @@ def landings(top, after=""):
     got = {}
     for n, rows in landing.every().items():
         for r in rows:
-            if r.get("unlanded") or os.path.realpath(r.get("checkout", "")) != real:
+            if r.get("unlanded") or r.get("intent") or os.path.realpath(r.get("checkout", "")) != real:
                 continue
             at = r.get("at", "")
             if at > after and at > got.get(int(n), ""):
@@ -174,9 +177,10 @@ def status(top, cfg=None, loaded=None):
     """A build's state as the button and `tasks build --json` give it"""
     cfg = cfg if cfg is not None else configs()[top]
     loaded = store.load() if loaded is None else loaded
+    landing.settled()       # a Land that died after its merge counts too (#4699)
     by_number = {numbering.number(t): (lst, t) for lst, _, t in loaded}
     state = states().get(top, {})
-    running = state.get("running") if alive(state.get("running")) else None
+    running = state.get("running") if alive(state.get("running"), top) else None
     last, failed = state.get("last"), state.get("failed")
     new = [{"number": n, "title": by_number[n][1].get("SUMMARY") if n in by_number else "", "landed": at}
            for n, at in landings(top, since(state))]
@@ -213,9 +217,10 @@ def start(top):
     if not cfg:
         raise ValueError(f"No build for {top}.")
     commit = worktree.git(top, "rev-parse", "HEAD", check=False).stdout.strip()
+    landing.settled()       # git outside the lock (#4699)
     with store.locked():        # two presses at once: the second finds the first's
         state = states().get(top, {})
-        if alive(state.get("running")):
+        if alive(state.get("running"), top):
             raise ValueError(f"{cfg['name']} is already running for {repo_name(top)}.")
         tasks = [n for n, _ in landings(top, since(state))]
         state["running"] = {"at": now(), "pid": 0, "commit": commit, "tasks": tasks}

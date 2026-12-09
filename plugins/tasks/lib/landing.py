@@ -192,20 +192,102 @@ def every():
         return {}
 
 
+def write(kept):
+    store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+
+
+def row(out, uid, intent=False):
+    return {"checkout": out["checkout"], "base": out["base"], "before": out["before"], "head": out["full"],
+            "commits": out.get("commits", []), "at": datetime.now().isoformat(timespec="seconds"), "unlanded": "",
+            "uid": uid, **({"intent": True} if intent else {})}
+
+
 @store.locked()
 def record(n, out, uid=""):
     """A landing worktree.land made: what unland reverts. uid: the task's, as its number may move (follow())"""
+    kept = store.read_json(LANDED)      # one that can't be read isn't written over (#4699)
+    kept.setdefault(str(n), []).append(row(out, uid))
+    write(kept)
+
+
+# A landing is written down before its merge and confirmed after it (#4699): a Land killed in between (Tasks' window
+# reloading as the landing changed its QML) had merged but left nothing to unland, nor a count for the build. A land
+# that never confirms is told by git (settled()).
+
+@store.locked()
+def intend(n, out, uid=""):
+    """The landing about to be merged (out: checkout, base, before, full): one already intended with that head goes"""
+    kept = store.read_json(LANDED)
+    rows = [r for r in kept.get(str(n), []) if not (r.get("intent") and r["head"] == out["full"])]
+    kept[str(n)] = rows + [row(out, uid, intent=True)]
+    write(kept)
+
+
+@store.locked()
+def confirm(n, out, uid=""):
+    """The landing intended merged: its commits, and its time now. Found by its head, under whatever number its task
+    has by now (follow()); recorded anew when it is gone from the file (removed by hand meanwhile)"""
+    kept = store.read_json(LANDED)
+    for rows in kept.values():
+        for r in rows:
+            if r["head"] == out["full"] and r.get("uid", "") == uid:
+                if r.get("intent"):
+                    r.pop("intent")
+                    r.update(commits=out["commits"], at=datetime.now().isoformat(timespec="seconds"))
+                    write(kept)
+                return      # settled() confirmed it already
+    kept.setdefault(str(n), []).append(row(out, uid))
+    write(kept)
+
+
+def told(r):
+    """An intended landing as git tells it: its commits when its head is in its checkout's branch, None when it isn't
+    and no Land holds the repo (it never merged), "" while one does"""
+    import land_lock    # here: only a landing left unconfirmed needs it
+    top = r["checkout"]
+    p = worktree.git(top, "merge-base", "--is-ancestor", r["head"], f"refs/heads/{r['base']}", check=False)
+    if p.returncode == 0:
+        return worktree.git(top, "log", "--format=%h %s", f"{r['before']}..{r['head']}", check=False).stdout.split("\n")
+    if os.path.isdir(top) and not land_lock.busy(top):
+        return None     # not in it, or its head unknown (never merged, and tidied by git)
+    return ""       # merging now, or git can't tell (the checkout gone): asked again next time
+
+
+def settled():
+    """every(), the landings whose Land died between its merge and its confirm told by git (told()) and written down:
+    landed ones confirmed, ones that never merged gone. git runs outside the lock, the change inside it."""
     kept = every()
-    kept.setdefault(str(n), []).append({
-        "checkout": out["checkout"], "base": out["base"], "before": out["before"], "head": out["full"],
-        "commits": out["commits"], "at": datetime.now().isoformat(timespec="seconds"), "unlanded": "", "uid": uid})
-    store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+    known = {r["head"]: told(r) for rows in kept.values() for r in rows if r.get("intent")}
+    known = {h: c for h, c in known.items() if c != ""}
+    if not known:
+        return kept
+    with store.locked():
+        try:
+            kept = store.read_json(LANDED)
+        except ValueError:
+            return {}
+        for n in list(kept):
+            rows = []
+            for r in kept[n]:
+                if r.get("intent") and r["head"] in known:
+                    if known[r["head"]] is None:
+                        continue
+                    r.pop("intent")
+                    r["commits"] = [c for c in known[r["head"]] if c.strip()]
+                rows.append(r)
+            if rows:
+                kept[n] = rows
+            else:
+                del kept[n]
+        write(kept)
+    return kept
 
 
 def pending(n, head="", uid=""):
     """Task n's landings not taken back, newest first; head (a prefix of its hash): only that one; uid: not another
     task's that had the number"""
-    rows = [r for r in every().get(str(n), []) if not r.get("unlanded") and (not uid or r.get("uid", "") in ("", uid))]
+    rows = [r for r in settled().get(str(n), []) if not r.get("unlanded") and not r.get("intent")
+            and (not uid or r.get("uid", "") in ("", uid))]
     if head:
         rows = [r for r in rows if r["head"].startswith(head)]
     return rows[::-1]
@@ -224,7 +306,20 @@ def card(ref, head=""):
 
 def unland(ref, head=""):
     """Task n's landings reverted in its checkout's branch: one commit per landing, the checkout fast-forwarded to
-    them. Refuses when the checkout has another branch out, a landing isn't in it anymore, or a revert conflicts."""
+    them. Refuses when the checkout has another branch out, a landing isn't in it anymore, or a revert conflicts.
+    Under the repo's land lock (land_lock.py), so a Land doesn't move the branch meanwhile; Hyprland reloaded last."""
+    import land_lock
+    _, _, task = store.find(ref)
+    rows = pending(numbering.number(task), head, task.get("UID"))
+    if not rows:
+        return taken_back(ref, head)    # its refusal
+    with land_lock.held(rows[0]["checkout"]):
+        out = taken_back(ref, head)     # read again inside: another Unland may have come first
+    out["hypr_reloaded"] = hypr_reload.after(out["checkout"], out.pop("start"), out.pop("end"))     # as a landing's
+    return out
+
+
+def taken_back(ref, head):
     _, _, task = store.find(ref)
     n = numbering.number(task)
     rows = pending(n, head, task.get("UID"))
@@ -260,24 +355,27 @@ def unland(ref, head=""):
     if wt:
         worktree.keep_taken_back(wt, made)
     with store.locked():
-        kept = every()
+        kept = store.read_json(LANDED)
         for r in kept.get(str(n), []):
             for done, sha in zip(rows, made):
                 if r["head"] == done["head"]:
                     r["unlanded"] = sha
-        store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+        write(kept)
     log = worktree.git(top, "log", "--format=%h %s", f"{start}..HEAD")
     return {"number": n, "checkout": top, "base": base, "commits": log.splitlines(), "lands_again": bool(wt),
             "reverted": [c for r in rows for c in r["commits"]],
-            "hypr_reloaded": hypr_reload.after(top, start, cur),   # as after a landing (#4166)
+            "start": start, "end": cur,      # for Hyprland's reload after it (#4166)
             "head": worktree.git(top, "rev-parse", "--short", "HEAD")}
 
 
 def follow(uid, old, new, theirs=False):
     """A task renumbered old -> new (numbering.after_pull, under store.locked): its landings here go with it, for its
     unland and land --state, and not to the task that has old now (#4698). One recorded without a uid is its when its
-    worktree followed it (theirs)."""
-    kept = every()
+    worktree followed it (theirs). A file that can't be read is left as it is (#4699)."""
+    try:
+        kept = store.read_json(LANDED)
+    except ValueError:
+        return
     rows = kept.get(str(old), [])
     going = [r for r in rows if r.get("uid") == uid or (theirs and not r.get("uid"))]
     if not going:
@@ -286,4 +384,4 @@ def follow(uid, old, new, theirs=False):
     if not kept[str(old)]:
         del kept[str(old)]
     kept.setdefault(str(new), []).extend(dict(r, uid=uid) for r in going)
-    store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+    write(kept)

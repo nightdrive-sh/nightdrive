@@ -2,7 +2,7 @@
 """A repo's Build button (#4393): `.github/ci/check.py --test plugins/tasks/lib/build_test.py`. Without builds.json
 there is none; with one, the tasks landed in its repo since the last good build are new (not another repo's, not one
 taken back); a good build notes them, ticks their build steps and starts the count again, a failing one keeps the
-count and the log's tail; one running refuses a second."""
+count and the log's tail; one running refuses a second, and a dead one's pid doesn't (#4699)."""
 
 import json
 import os
@@ -132,15 +132,35 @@ class Cli(unittest.TestCase):
         self.assertIsNone(s["last"])
         self.assertNotIn("TestFlight", self.note(1))
 
-    def test_one_running_refuses_another(self):
-        self.set_build("true")
+    def running(self, pid):
+        """builds.json saying a build of companion runs as pid"""
         top = self.ok("build", "companion")["checkout"]
         (self.state / "builds.json").write_text(json.dumps(
-            {top: {"running": {"at": "2026-12-03T22:00:00", "pid": os.getpid(), "commit": "", "tasks": []}}}))
-        self.assertTrue(self.ok("build", "companion")["running"])
+            {top: {"running": {"at": "2026-12-03T22:00:00", "pid": pid, "commit": "", "tasks": []}}}))
+
+    def test_one_running_refuses_another(self):
+        self.set_build("sleep 30")
+        self.ok("build", "--start", "companion")
+        for _ in range(100):       # its runner writes its pid once it holds its lock
+            s = self.ok("build", "companion")
+            if s["running"] and s["running"]["pid"]:
+                break
+            time.sleep(0.1)
+        self.assertTrue(s["running"]["pid"])
         p = self.run_cli("build", "--start", "companion")
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("already running", p.stderr)
+        os.kill(s["running"]["pid"], 15)
+        self.assertIsNone(self.finished()["running"])
+
+    def test_a_dead_builds_pid_doesnt_stop_another(self):
+        # Review #4655 (#4699): a pid alone was another process's after a restart: "already running" for good
+        self.set_build("true")
+        for pid in (1, os.getpid()):
+            self.running(pid)
+            self.assertIsNone(self.ok("build", "companion")["running"])
+        self.ok("build", "--start", "companion")
+        self.assertEqual(self.finished()["last"]["tasks"], [1, 2])
 
     def test_mark_built_counts_from_now(self):
         self.set_build("true")

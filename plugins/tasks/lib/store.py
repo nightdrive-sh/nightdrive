@@ -70,6 +70,24 @@ def write(path, text):
         raise
 
 
+def read_json(path):
+    """A state file's object, read for a change to it: {} when there is none. One that is there but can't be read
+    stops the change (#4699): read as {} and written back, it lost every landing remembered but the newest"""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        raise ValueError(f"{path} can't be read ({e}): nothing was changed.") from None
+    try:
+        got = json.loads(text)
+    except ValueError:
+        got = None
+    if not isinstance(got, dict):
+        raise ValueError(f"{path} is broken: nothing was changed. Mend it, or move it away to start it again.")
+    return got
+
+
 def temporary(folder):
     """A hidden name of this write's own: one for the file was shared by two writes at once, and the second failed"""
     return folder / f".{secrets.token_hex(8)}.tmp"
