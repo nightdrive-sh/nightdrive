@@ -72,8 +72,8 @@ full model) hears each dictation and decides its language, and Finnish goes to W
 
 Its installer (`plugins/accurate-dictation/install.sh`) does this, and each step can be run by hand on another machine:
 
-1. `sudo dnf install cmake gcc-c++ git vulkan-headers vulkan-loader-devel glslc vulkan-tools`, then check that
-   `vulkaninfo --summary` lists a `PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU` or `_DISCRETE_GPU` (llvmpipe, Mesa's software
+1. `sudo dnf install cmake gcc-c++ git vulkan-headers vulkan-loader-devel spirv-headers-devel glslc vulkan-tools`, then
+   check that `vulkaninfo --summary` lists a `PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU` or `_DISCRETE_GPU` (llvmpipe, Mesa's software
    Vulkan, is the CPU: Whisper takes ~24 s a dictation there).
 2. `plugins/accurate-dictation/build-whisper.sh` builds whisper.cpp's `whisper-server` with `-DGGML_VULKAN=ON` from a
    pinned tag into `~/.local/share/nightdrive/whisper.cpp` (Fedora's `whisper-cpp` package has neither Vulkan nor the

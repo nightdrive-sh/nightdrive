@@ -5,6 +5,9 @@
 set -euo pipefail
 VOXTYPE="$HOME/.local/bin/voxtype-onnx"
 MODELS="$HOME/.local/share/voxtype/models"
+# Whisper's model, Hugging Face's ggerganov/whisper.cpp at resolve/main: the sha256 its LFS entry gives (#4810). A
+# changed or damaged file would otherwise run at every Finnish dictation. The tests give their own.
+WHISPER_SHA256=${NIGHTDRIVE_TEST_WHISPER_SHA256:-1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69}
 # Seconds before each new try: Voxtype itself gives up after 30 s without data, and has no retry for a model's files
 PAUSES=(5 15 30)
 
@@ -52,5 +55,10 @@ fetch() {
 P=parakeet-tdt-0.6b-v3
 fetch $P $P/{encoder-model.onnx,encoder-model.onnx.data,decoder_joint-model.onnx,vocab.txt,config.json}
 fetch large-v3-turbo ggml-large-v3-turbo.bin
+if [[ $(sha256sum <"$MODELS/ggml-large-v3-turbo.bin") != "$WHISPER_SHA256  -" ]]; then
+  rm -f "$MODELS/ggml-large-v3-turbo.bin"
+  echo "Whisper's model isn't the file expected (its checksum differs): removed. Install Accurate Dictation again." >&2
+  exit 1
+fi
 # The fallback (whisper-cli, when the server is down) is the int8 model the daemon has always used
 fetch $P-int8 $P-int8/{encoder-model.int8.onnx,decoder_joint-model.int8.onnx,vocab.txt,config.json}

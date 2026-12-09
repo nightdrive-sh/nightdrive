@@ -114,10 +114,12 @@ remote_text() {
 }
 # Accurate Dictation (#3817), when the running daemon uses it: its server keeps its models in memory only around
 # dictation. hold: the key is down, start it (the models load while you speak) and keep it up while recording;
-# release: the key is up. In the background, never holding the key's own work up.
+# release: the key is up. In the background, never holding the key's own work up. The mark is what lets its unit
+# start: the session starts it at login too, and there it loads nothing (#4810).
 accurate() {
   grep -q '^mode = "cli"' "$run/voxtype-config.toml" 2>/dev/null || return 0
-  ( [[ $1 == hold ]] && systemctl --user start --no-block nightdrive-accurate-dictation.service
+  ( [[ $1 == hold ]] && mkdir -p "$run/nightdrive" && : >"$run/nightdrive/dictation-wanted" \
+      && systemctl --user start --no-block nightdrive-accurate-dictation.service
     curl -s --max-time 2 --unix-socket "$run/nightdrive/dictation.sock" -X POST "http://localhost/$1"
   ) </dev/null >/dev/null 2>&1 &
 }

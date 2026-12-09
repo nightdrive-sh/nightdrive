@@ -30,8 +30,9 @@ echo "==> Models"
 "$here/models.sh"
 
 echo "==> Python venv for the server"
-# pip comes last into a venv: one cut off before it has python only, and is made again
-[[ -x $VENV/bin/pip ]] || python3 -m venv --clear "$VENV"
+# Made again unless its pip runs: one cut off has python only, and after a Fedora upgrade's new Python the old venv
+# still has bin/pip, but its module is under the old Python's lib/ (#4810)
+"$VENV/bin/python" -I -c 'import pip' >/dev/null 2>&1 || python3 -m venv --clear "$VENV"
 "$VENV/bin/pip" install -q --disable-pip-version-check "${PIP_PACKAGES[@]}"
 
 echo "==> Services"

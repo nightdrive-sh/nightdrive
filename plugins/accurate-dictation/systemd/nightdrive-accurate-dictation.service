@@ -2,15 +2,22 @@
 # Finnish (lib/server.py). Voxtype reaches it through the plugin's whisper-cli, which falls back to Voxtype's own int8
 # Parakeet while this isn't running. Off until its installer enables it. Runs only around dictation: `dictate start`
 # starts it, and it exits by itself (status 0, so no restart) 30 s after the last dictation, to free the models' memory.
+# Enabled is what "installed" means (plugin.conf, dictate, status), so the session starts it at login too: there the
+# condition skips it, as `dictate start` leaves its mark first and the server's clean exit removes it (#4810). A server
+# that fails keeps the mark to be started again, but stops after three tries a minute, and status says so.
 [Unit]
 Description=Nightdrive Accurate Dictation
 PartOf=nightdrive-session.target
 After=nightdrive-session.target
 Wants=nightdrive-whisper-server.service
 OnFailure=nightdrive-unit-failed@%n.service
+StartLimitIntervalSec=60
+StartLimitBurst=3
 
 [Service]
+ExecCondition=/usr/bin/test -e %t/nightdrive/dictation-wanted
 ExecStart=%h/.local/bin/accurate-dictation serve
+ExecStopPost=-/bin/sh -c 'test "$$SERVICE_RESULT" != success || rm -f %t/nightdrive/dictation-wanted'
 Restart=on-failure
 RestartSec=2
 

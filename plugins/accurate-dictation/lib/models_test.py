@@ -2,6 +2,7 @@
 """models.sh: a download that breaks off is tried again, and a model with any file missing is noticed and completed.
 Runs it in a throwaway home with a made-up voxtype-onnx that behaves as Voxtype 1.1.0 was seen to (#4573)."""
 
+import hashlib
 import os
 import subprocess
 import tempfile
@@ -68,12 +69,13 @@ class Models(unittest.TestCase):
             for name in names:
                 f = self.path(model, name)
                 f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_text("old")
+                f.write_text("new" if name.startswith("ggml") else "old")
 
     def run_it(self, *cuts):
         (self.home / "cuts").write_text("\n".join(cuts))
         (self.home / "log").write_text("")
-        env = {"HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}", "TMPDIR": str(self.home)}
+        env = {"HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}", "TMPDIR": str(self.home),
+               "NIGHTDRIVE_TEST_WHISPER_SHA256": hashlib.sha256(b"new").hexdigest()}
         r = subprocess.run([str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(list(self.home.glob("tmp.*")), [], "the throwaway config is left behind")
         self.assertEqual(list(self.models.rglob("*.aside")), [])
@@ -127,6 +129,14 @@ class Models(unittest.TestCase):
         r, _ = self.run_it("always")
         self.assertEqual(r.returncode, 1)
         self.assertEqual(self.path(P + "-int8", "vocab.txt").read_text(), "old")
+
+    def test_a_whisper_model_with_another_checksum_is_removed(self):
+        self.fill()
+        self.path("large-v3-turbo", "ggml-large-v3-turbo.bin").write_text("tampered")
+        r, _ = self.run_it()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("checksum differs", r.stderr)
+        self.assertFalse(self.path("large-v3-turbo", "ggml-large-v3-turbo.bin").exists())
 
 
 if __name__ == "__main__":

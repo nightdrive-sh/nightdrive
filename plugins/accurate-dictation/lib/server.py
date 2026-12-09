@@ -13,9 +13,9 @@ English one Parakeet's (~0.5 s): its answer doesn't wait for Whisper. The words 
 times.
 
 The models (~4.5 GB of memory) are loaded only around dictation: `dictate start` starts this server when the key goes
-down, so they load (~1 s) while you speak, and it exits IDLE_SECS after the last dictation, whisper-server with it
-(BindsTo=). The socket appears once both models are ready: whisper-cli waits for it, so a short dictation isn't typed
-by the fallback just because it ended before they were loaded."""
+down, so they load (~1 s) while you speak, and it exits 30 s after the last dictation (idle.py), whisper-server with
+it (BindsTo=). The socket appears once both models are ready: whisper-cli waits for it, so a short dictation isn't
+typed by the fallback just because it ended before they were loaded."""
 
 import concurrent.futures
 import http.server
@@ -30,6 +30,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import route  # noqa: E402
+from idle import Idle  # noqa: E402
 import whisper  # noqa: E402
 from parakeet import Parakeet  # noqa: E402
 
@@ -37,10 +38,6 @@ from parakeet import Parakeet  # noqa: E402
 # Parakeet's text (or the int8 fallback) is typed instead.
 WHISPER_TIMEOUT = 20
 MAX_BODY = 8 * 1024 * 1024   # a minute of 16 kHz mono is ~2 MB
-# Unloaded this long after the last dictation: dictations close together (a sentence, a pause, the next) don't each
-# load the models again, and the memory is free soon after
-IDLE_SECS = 30
-HOLD_SECS = 65     # a recording's longest: Voxtype's max_duration_secs (60) and a margin
 WHISPER_WAIT = 5   # at start, how long the socket waits for whisper-server's model before opening without it
 
 
@@ -49,45 +46,6 @@ def socket_path():
     if not run:
         sys.exit("No XDG_RUNTIME_DIR")
     return os.environ.get("NIGHTDRIVE_DICTATION_SOCK") or f"{run}/nightdrive/dictation.sock"
-
-
-class Idle:
-    """When the last request ended, how many are going on, and whether a dictation is recording (hold): the server
-    shuts down after IDLE_SECS of none of them. It starts held: what starts it is a dictation that has just begun."""
-
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.busy = 0
-        self.last = time.monotonic()
-        self.held_until = self.last + HOLD_SECS
-
-    def hold(self):
-        with self.lock:
-            self.held_until = time.monotonic() + HOLD_SECS
-
-    def release(self):
-        with self.lock:
-            self.held_until = min(self.held_until, time.monotonic())
-
-    def __enter__(self):
-        with self.lock:
-            self.busy += 1
-
-    def __exit__(self, *_):
-        with self.lock:
-            self.busy -= 1
-            self.last = self.held_until = time.monotonic()   # its recording has ended: no hold left
-
-    def idle_for(self):
-        with self.lock:
-            now = time.monotonic()
-            return 0 if self.busy or now < self.held_until else now - max(self.last, self.held_until)
-
-    def watch(self, server):
-        while self.idle_for() < IDLE_SECS:
-            time.sleep(1)
-        print(f"idle for {IDLE_SECS}s: unloading", file=sys.stderr, flush=True)
-        server.shutdown()
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -115,7 +73,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:
                 self.idle.release()
             return self._send(200, {"ok": True})
-        with self.idle:
+        with self.idle.request():
             self._post()
 
     def _post(self):
