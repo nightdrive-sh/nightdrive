@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.kit
 
 // Alarms (config/signals/alarms.py, Dashboard #3754): what a notification isn't enough for, "when Matti replies, alarm
 // me". A big card at the top of the main screen, one row per alarm, newest at the bottom, each with Acknowledge, and a
@@ -32,10 +33,8 @@ Toast {
     function sound() {
         Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/sounds", "alarm"])
     }
-    function clock(at) {
-        const d = new Date(at * 1000)
-        return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2)
-    }
+    // The region's time (Settings › Region): 7:30 AM in the US
+    function clock(at) { return Regional.format(new Date(at * 1000), "time") }
 
     SignalSocket {
         id: bus

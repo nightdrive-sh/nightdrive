@@ -10,9 +10,9 @@ Flow {
     id: footer
     property string text: ""
     property real maxWidth: 600
-    property bool quiet: false
+    property bool quiet: false   // every action as quiet as the rest: the main one is elsewhere (Ask Claude's field)
     property int capSize: 22     // the caps' height (Kit.Key's size): Ask Claude's a little smaller (#3977)
-    property real capTint: 0     // the caps' ground as a tint of the text colour; 0: Kit.Key's own (Ask Claude's lighter)   // every action as quiet as the rest: the main one is elsewhere (Ask Claude's field)
+    property real capTint: 0     // the caps' ground as a tint of the text colour; 0: Kit.Key's own (Ask Claude's lighter)
 
     readonly property var parts: text === "" ? [] : text.split(/\s+·\s+/).map(part => {
         const m = part.match(/^((?:Ctrl|Shift|Alt|Cmd|Enter|Esc|Tab|Space|Backspace|Up|Down|Left|Right|PgUp|PgDn|[A-Z](?=:))(?:\+(?:Ctrl|Shift|Alt|Cmd|Enter|Esc|Tab|Space|Backspace|Up|Down|Left|Right|PgUp|PgDn|[A-Z]))*)(?::\s*|\s+)(.*)$/)

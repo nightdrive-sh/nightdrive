@@ -50,9 +50,14 @@ PanelWindow {
         return e ? e.icon : ""
     }
     function answer(sel) {           // "" = cancelled
-        Quickshell.execDetached(["sh", "-c", 'printf "%s\\n" "$1" > "$2"', "_", sel, reply])
+        // Only into the script's fifo: once it gave up (expiry) the fifo is gone, and a redirect would make a file
+        Quickshell.execDetached(["sh", "-c", '[ -p "$2" ] && printf "%s\\n" "$1" > "$2"', "_", sel, reply])
         open = false
+        expiry.stop()
     }
+    // share-picker waits 300 s for the answer (read -t 300), then removes its fifo and answers for itself: the dialog
+    // goes with it, as nobody would read its pick
+    Timer { id: expiry; interval: 300 * 1000; onTriggered: if (win.open) win.answer("") }
     function pick(i) {
         if (windowsShown) { if (windows[i]) answer("window:" + windows[i].id); return }
         const t = tiles[i]
@@ -72,6 +77,7 @@ PanelWindow {
             listFile.path = ""; listFile.path = listPath
             win.windows = win.parseWindows(listFile.text())
             win.windowsShown = false; win.index = 0; win.open = true
+            expiry.restart()
             keys.forceActiveFocus()
         }
         function close(): void { if (win.open) win.answer("") }

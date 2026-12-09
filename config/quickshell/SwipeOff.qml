@@ -1,4 +1,5 @@
 import QtQuick
+import "kit/Scroll.js" as Scroll
 
 // A two-finger swipe left or right that takes its parent away (Dashboard #3118: a reminder's banner). The same feel as
 // a notification card's swipe (NotificationCard.qml), but either way: the item follows the fingers, goes once it's
@@ -11,7 +12,7 @@ WheelHandler {
     signal gone()
 
     // --- Tunables (as NotificationCard's) ---
-    property real touchScale: 0.8          // the same as kit/Scroll.js TUNING.touchScale
+    readonly property real touchScale: Scroll.TUNING.touchScale   // a finger's distance as the lists scroll it
     property real distance: 60             // px either way
     property real fadeOver: 240            // px: fully faded this far
     property real flickSpeed: 900          // px/s on release

@@ -14,12 +14,38 @@ for d in "${dirlist[@]}"; do
     id=$(printf %s "${f#"$d/applications/"}" | tr / -)
     case "$seen" in *" $id "*) continue ;; esac
     seen="$seen$id "
+    # The desktop-entry spec's rules: a value's own escapes first (\s, \\ …), then Exec's quoting, where a program
+    # with a space is "quoted" and \" \` \$ \\ inside stand for the character (Exec="/opt/My Apps/tool" %U)
     prog=$(awk -F= '
+      function unescape(s,   o, i, c, n) {
+        o = ""
+        for (i = 1; i <= length(s); i++) {
+          c = substr(s, i, 1)
+          if (c == "\\" && i < length(s)) {
+            n = substr(s, ++i, 1)
+            c = n == "s" ? " " : n == "t" ? "\t" : n == "n" ? "\n" : n == "r" ? "\r" : n == "\\" ? "\\" : "\\" n
+          }
+          o = o c
+        }
+        return o
+      }
+      function first(s,   o, i, c, w) {
+        sub(/^[ \t]+/, "", s)
+        if (substr(s, 1, 1) != "\"") { split(s, w, /[ \t]+/); return w[1] }
+        o = ""
+        for (i = 2; i <= length(s); i++) {
+          c = substr(s, i, 1)
+          if (c == "\\") c = substr(s, ++i, 1)
+          else if (c == "\"") break
+          o = o c
+        }
+        return o
+      }
       /^\[/ { if (seen) exit; seen = 1; next }
-      $1 == "TryExec" && !t { t = substr($0, 9) }
-      $1 == "Exec" && !e { e = substr($0, 6) }
-      END { if (t != "") print t; else { split(e, w, " "); print w[1] } }
-    ' "$f" | tr -d '"')
+      $1 == "TryExec" && !t { t = unescape(substr($0, 9)) }
+      $1 == "Exec" && !e { e = unescape(substr($0, 6)) }
+      END { print (t != "" ? t : first(e)) }
+    ' "$f")
     # env VAR=… prog and the like: not worth parsing, so such an entry stays
     case "$prog" in ""|env) continue ;; esac
     command -v "$prog" >/dev/null 2>&1 || echo "$id"

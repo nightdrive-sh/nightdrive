@@ -51,6 +51,9 @@ PanelWindow {
         win.open = false
         cv.px = null
         cv.unloadImage(win.shot)
+        // The shot is a whole screen in the runtime dir (RAM): gone once picked or cancelled, not left until next time
+        if (win.shot !== "")
+            Quickshell.execDetached(["rm", "-f", "--", win.shot.replace(/^file:\/\//, "")])
         win.shot = ""   // drops the decoded images; the next open() always sets a new source
         if (color !== "")
             Quickshell.execDetached(["bash", "-c", 'printf %s "$1" | wl-copy; notify-send -e "Color Picker" "$1 copied to clipboard"', "_", color])

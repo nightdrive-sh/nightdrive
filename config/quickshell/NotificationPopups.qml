@@ -85,13 +85,24 @@ PanelWindow {
                     id: wait
                     running: !stack.unit.pinned && !stack.open && !stack.hovered && !leave.running
                     interval: Notifs.timeout
-                    onTriggered: { enter.stop(); leave.start() }
+                    onTriggered: { stack.leaving = stack.rows.map(r => stack.seenKey(r)); enter.stop(); leave.start() }
                 }
+                // The cards that were there when the slide-out began: one arriving during it isn't hidden unseen, and
+                // the stack slides back in with it. By uid and time: a replacement keeps its uid but gets a new time
+                property var leaving: []
+                function seenKey(r) { return r.uid + "@" + r.time }
                 ParallelAnimation {
                     id: leave
                     NumberAnimation { target: stack; property: "opacity"; to: 0; duration: 180; easing.type: Easing.InCubic }
                     NumberAnimation { target: stack; property: "shiftX"; to: 40; duration: 180; easing.type: Easing.InCubic }
-                    onFinished: { for (const r of stack.rows.slice()) Notifs.hide(r.uid) }
+                    onFinished: {
+                        const gone = stack.leaving
+                        stack.leaving = []
+                        const fresh = stack.rows.filter(r => gone.indexOf(stack.seenKey(r)) < 0)
+                        for (const r of stack.rows.slice())
+                            if (fresh.indexOf(r) < 0) Notifs.hide(r.uid)
+                        if (fresh.length) enter.start()
+                    }
                 }
             }
         }

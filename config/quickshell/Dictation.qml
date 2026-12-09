@@ -15,7 +15,9 @@ import Quickshell.Io
 // Also plays the sound cues, like macOS dictation: rising once the mic is really listening, falling when it stops.
 Item {
     id: dictation
-    readonly property string dir: (Quickshell.env("XDG_RUNTIME_DIR") || "/run/user/1000") + "/voxtype"
+    // No runtime dir: no paths, so nothing is read and it stays idle (no guessed /run/user/UID: another user's)
+    readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR") || ""
+    readonly property string dir: runtime ? runtime + "/voxtype" : ""
     readonly property string sounds: Quickshell.env("HOME") + "/.local/share/nightdrive/sounds/dictation/"
     property string daemonState: "idle"
     property bool suppressed: false
@@ -50,7 +52,7 @@ Item {
     }
 
     FileView {
-        path: dictation.dir + "/state"
+        path: dictation.dir ? dictation.dir + "/state" : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
@@ -59,7 +61,7 @@ Item {
     }
     // Created and removed rather than rewritten: there means hide the toast
     FileView {
-        path: dictation.dir + "/osd_suppressed"
+        path: dictation.dir ? dictation.dir + "/osd_suppressed" : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
@@ -68,7 +70,7 @@ Item {
     }
 
     FileView {
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/run/user/1000") + "/dictate-remote"
+        path: dictation.runtime ? dictation.runtime + "/dictate-remote" : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
@@ -77,7 +79,7 @@ Item {
     }
 
     FileView {
-        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/run/user/1000") + "/dictate-mic"
+        path: dictation.runtime ? dictation.runtime + "/dictate-mic" : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()

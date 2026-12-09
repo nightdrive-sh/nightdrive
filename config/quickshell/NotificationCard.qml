@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import "Emoji.js" as Emoji
+import "kit/Scroll.js" as Scroll
 
 // One notification as a card: the app's icon and name with the time (× while the mouse is over it), the title, the text,
 // the notification's own picture on the right (a preview, e.g. a screenshot: small under the text), and the app's
@@ -96,7 +97,7 @@ Rectangle {
         id: swipe
 
         // --- Tunables ---
-        property real touchScale: 0.8          // the same as kit/Scroll.js TUNING.touchScale
+        readonly property real touchScale: Scroll.TUNING.touchScale   // a finger's distance as the lists scroll it
         property real swipeDistance: 0.17      // of the card's width
         property real flickSpeed: 900          // px/s to the right on release
         property real direction: -1            // natural_scroll = false: fingers to the right give a negative delta
@@ -363,6 +364,7 @@ Rectangle {
                     id: btn
                     required property var modelData
                     property bool copied: false        // "Copied" (or "Saved") for a moment after a copy button
+                    property bool failed: false        // "Failed": the save copied nothing
                     // Text only, no glyphs: the apps' actions come as bare labels, so every button looks the same.
                     // The label's width also while it says "Copied"
                     width: label.advanceWidth + 20; height: 26
@@ -372,7 +374,7 @@ Rectangle {
                     Text {
                         id: btnText
                         anchors.centerIn: parent
-                        text: btn.copied ? btn.modelData.done || "Copied" : btn.modelData.text
+                        text: btn.failed ? "Failed" : btn.copied ? btn.modelData.done || "Copied" : btn.modelData.text
                         color: btnArea.containsMouse ? Theme.accent : Theme.text
                         // The apps' buttons' size and weight (AppButton): 11 read small next to the 13 px text (#3977)
                         font { family: Theme.font; pixelSize: Theme.size.small; weight: Theme.weight.medium }
@@ -395,17 +397,41 @@ Rectangle {
                                 if (!resident) Notifs.forget(uid)
                                 return
                             }
-                            // Save: named by when it was taken (the file's time), -n so a second click doesn't add another
-                            Quickshell.execDetached(btn.modelData.save
-                                ? ["sh", "-c", 'd=$(xdg-user-dir DOWNLOAD); mkdir -p "$d" && cp -n "$1" "$d/Screenshot_$(date -r "$1" +%Y-%m-%d_%H-%M-%S).png"', "sh", card.filePath]
-                                : btn.modelData.copy === "image"
-                                ? ["sh", "-c", 'wl-copy --type image/png < "$1"', "sh", card.filePath]
+                            if (btn.modelData.save) { saver.running = true; return }
+                            // Copy image: wl-copy finds the type from the bytes (Ferry's photos are JPEG, not PNG)
+                            Quickshell.execDetached(btn.modelData.copy === "image"
+                                ? ["sh", "-c", 'wl-copy < "$1"', "sh", card.filePath]
                                 : ["wl-copy", "--", card.filePath])
                             btn.copied = true
                             copiedTimer.restart()
                         }
                     }
-                    Timer { id: copiedTimer; interval: 1500; onTriggered: btn.copied = false }
+                    // Save: named by when it was taken (the file's time), with the file's own extension. A file of
+                    // that name already the same is this one saved before (a second click adds none); another one
+                    // (two screenshots in one second) gets -2, -3 … "Saved" only once the copy is there.
+                    Sh {
+                        id: saver
+                        environment: ({ SAVE_FILE: card.filePath })   // not in the script: a path is no shell code
+                        // No exit in it: Sh reads the status from a line after the script, which an exit would skip
+                        script: `f=$SAVE_FILE
+                            if d=$(xdg-user-dir DOWNLOAD) && mkdir -p "$d" \\
+                                && base="$d/Screenshot_$(date -r "$f" +%Y-%m-%d_%H-%M-%S)"; then
+                                name=\${f##*/}; ext=png
+                                case $name in *.*) ext=$(printf %s "\${name##*.}" | tr A-Z a-z) ;; esac
+                                out=$base.$ext; i=2; same=
+                                while [ -e "$out" ]; do
+                                    if cmp -s "$f" "$out"; then same=1; break; fi
+                                    out=$base-$i.$ext; i=$((i + 1))
+                                done
+                                [ -n "$same" ] || { cp -n -- "$f" "$out" && [ -s "$out" ]; }
+                            else false; fi`
+                        onResult: {
+                            btn.failed = exitCode !== 0
+                            btn.copied = !btn.failed
+                            copiedTimer.restart()
+                        }
+                    }
+                    Timer { id: copiedTimer; interval: 1500; onTriggered: { btn.copied = false; btn.failed = false } }
                 }
             }
         }
