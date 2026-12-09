@@ -19,7 +19,13 @@ class JournalTest(unittest.TestCase):
         cr = types.SimpleNamespace(field=journal.crash_report.field, harmless=journal.crash_report.harmless,
                                    container=lambda e: self.where)
         self.j = journal.Journal(lambda t, d: self.sent.append((t, d)), uid=UID, cr=cr, clock=lambda: self.now[0],
-                                 recover=lambda unit, ts: self.streaks.pop(unit, 0))
+                                 recover=self.recover)
+
+    def recover(self, unit, ts, clean=False):
+        # Stands for unit_failed.recover: a "Started" ends only a oneshot's streak, a clean stop anyone's
+        if not clean and unit.startswith("simple-"):
+            return 0
+        return self.streaks.pop(unit, 0)
 
     def test_crash_sent_once_a_minute_per_program(self):
         self.j.handle(core())
@@ -49,6 +55,15 @@ class JournalTest(unittest.TestCase):
         self.j.handle({**done, "USER_UNIT": "nightdrive-mail-sync.service"})
         self.j.handle({**done, "_UID": "0", "UNIT": "x.service"})          # the system manager's
         self.assertEqual(self.sent, [("unit.recovered", {"unit": "nightdrive-mail-sync.service", "streak": 3})])
+
+    def test_long_running_unit_recovers_on_a_clean_stop_only(self):
+        # A simple unit with Restart=on-failure says "Started" before each failure: that isn't a success (#4745)
+        self.streaks["simple-hub.service"] = 2
+        base = {"_UID": UID, "__REALTIME_TIMESTAMP": "1795813024532896", "USER_UNIT": "simple-hub.service"}
+        self.j.handle({**base, "MESSAGE_ID": journal.FINISHED})
+        self.assertEqual(self.sent, [])
+        self.j.handle({**base, "MESSAGE_ID": journal.STOPPED_OK})
+        self.assertEqual(self.sent, [("unit.recovered", {"unit": "simple-hub.service", "streak": 2})])
 
 
 if __name__ == "__main__":

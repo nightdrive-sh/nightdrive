@@ -22,10 +22,12 @@ CMD = os.path.join(HERE, "unit-failed")
 UNIT = "nightdrive-test-fail.service"
 
 STUBS = {
-    # MESSAGE_ID=…: the unit's last success (UF_OK, Unix seconds; none when empty); otherwise its log, newest first
+    # MESSAGE_ID=…: the unit's last success (UF_OK, Unix seconds; none when empty), the message UF_OK_ID ("Finished"
+    # unless given); otherwise its log, newest first
     "journalctl": """#!/bin/bash
 if [[ $* == *MESSAGE_ID=* ]]; then
-  [[ -n ${UF_OK:-} ]] && printf '{"__REALTIME_TIMESTAMP": "%s000000", "MESSAGE": "Finished"}\\n' "$UF_OK"
+  [[ -n ${UF_OK:-} ]] && printf '{"__REALTIME_TIMESTAMP": "%s000000", "MESSAGE_ID": "%s"}\\n' "$UF_OK" \\
+    "${UF_OK_ID:-39f53479d3a045ac8e11786248231fbf}"
 else
   echo '{"MESSAGE_ID": "be02cf6855d2428ba40df7e9d022f03d", "SYSLOG_IDENTIFIER": "systemd", "MESSAGE": "Failed to start"}'
   echo '{"SYSLOG_IDENTIFIER": "systemd", "MESSAGE": "test.service: Main process exited, code=exited"}'
@@ -36,6 +38,7 @@ fi""",
 case "$*" in
   *"-p After"*) echo "${UF_AFTER:-basic.target}" ;;
   *"-p Description"*) echo "Test service" ;;
+  *"-p Type"*) echo "${UF_TYPE:-oneshot}" ;;
 esac""",
     "nmcli": "#!/bin/bash\necho \"${UF_NET:-full}\"",
 }
@@ -227,11 +230,12 @@ class Command(unittest.TestCase):
     def test_recover_ends_the_streak_once(self):
         path = os.path.join(self.tmp.name, "state.json")
         uf.save({UNIT: {"count": 4, "since": 100, "last": 200, "notified": 150}}, path)
-        self.assertEqual(uf.recover(UNIT, 150, path), 0)            # a success before its last failure
-        self.assertEqual(uf.recover(UNIT, 300, path), 4)
-        self.assertEqual(uf.recover(UNIT, 400, path), 0)            # told once
+        oneshot = lambda unit: True                          # noqa: E731
+        self.assertEqual(uf.recover(UNIT, 150, path, is_oneshot=oneshot), 0)   # a success before its last failure
+        self.assertEqual(uf.recover(UNIT, 300, path, is_oneshot=oneshot), 4)
+        self.assertEqual(uf.recover(UNIT, 400, path, is_oneshot=oneshot), 0)   # told once
         self.assertEqual(uf.load(path)[UNIT], {"last": 200, "notified": 150})
-        self.assertEqual(uf.recover("other.service", 400, path), 0)
+        self.assertEqual(uf.recover("other.service", 400, path, is_oneshot=oneshot), 0)
 
     def test_success_resets_the_count(self):
         self.run_cmd(UNIT)
@@ -240,6 +244,42 @@ class Command(unittest.TestCase):
         time.sleep(1.1)
         self.assertIn(": 1 in a row", self.run_cmd(UNIT, UF_OK=ok))
         self.assertEqual(self.notices(wait=False), [])
+
+    def test_long_running_unit_notifies(self):
+        # Type=simple with Restart=on-failure: "Started" (the same message id as a oneshot's "Finished") just before
+        # each failure isn't a run done well, so three failures in a row notify (#4745)
+        for i in range(uf.FAILS):
+            started = str(int(time.time()))
+            if i:
+                time.sleep(1.1)                              # the start is after the previous failure
+            out = self.run_cmd(UNIT, UF_TYPE="simple", UF_OK=started)
+            self.assertIn(f": {i + 1} in a row", out)
+        self.assertEqual(len(self.notices()), 1)
+
+    def test_long_running_unit_up_a_while_or_stopped_cleanly_starts_again(self):
+        def entry(ts, mid):
+            return json.dumps({"__REALTIME_TIMESTAMP": str(int(ts * 1e6)), "MESSAGE_ID": mid})
+        orig = uf._run
+        try:
+            now = 100000
+            uf._run = lambda cmd: entry(now - 5, uf.FINISHED)                 # restarted 5 s before it failed
+            self.assertIsNone(uf.last_success(UNIT, now, is_oneshot=False))
+            uf._run = lambda cmd: entry(now - uf.STAY_UP, uf.FINISHED)        # up STAY_UP: it had worked
+            self.assertEqual(uf.last_success(UNIT, now, is_oneshot=False), now - uf.STAY_UP)
+            uf._run = lambda cmd: "\n".join([entry(now - 5, uf.FINISHED), entry(now - 60, uf.STOPPED_OK),
+                                              entry(now - 3600, uf.FINISHED)])  # stopped cleanly, then started
+            self.assertEqual(uf.last_success(UNIT, now, is_oneshot=False), now - 60)
+            uf._run = lambda cmd: entry(now - 5, uf.FINISHED)                 # a oneshot's "Finished" is one
+            self.assertEqual(uf.last_success(UNIT, now, is_oneshot=True), now - 5)
+        finally:
+            uf._run = orig
+
+    def test_recover_a_long_running_unit_on_a_clean_stop_only(self):
+        path = os.path.join(self.tmp.name, "state.json")
+        uf.save({UNIT: {"count": 2, "since": 100, "last": 200}}, path)
+        simple = lambda unit: False                          # noqa: E731
+        self.assertEqual(uf.recover(UNIT, 300, path, is_oneshot=simple), 0)              # its "Started"
+        self.assertEqual(uf.recover(UNIT, 300, path, clean=True, is_oneshot=simple), 2)
 
     def test_sync_offline_never_notifies(self):
         for _ in range(10):

@@ -3,8 +3,10 @@ journal: Calendar's reminders failed every minute for four days before anyone sa
 `OnFailure=nightdrive-unit-failed@%n.service`, which runs `unit-failed UNIT` after every failure; this decides whether
 it is worth a notification.
 
-- A failure counts toward a streak; a successful run after the streak's last failure (the journal's "Finished" for the
-  unit) ends it, so only failures in a row count.
+- A failure counts toward a streak; a successful run after the streak's last failure ends it, so only failures in a row
+  count. For a Type=oneshot unit (a timer's) that is the journal's "Finished"; a long-running one (Type=simple, with
+  Restart=on-failure) logs the same message, "Started", at every start, restarts included, so for it a success is a
+  clean stop ("Stopped") or a run that stayed up for STAY_UP before it failed (#4745).
 - FAILS in a row before the notification, then at most one per unit per QUIET: a unit failing every minute gets one a
   day, not one a minute.
 - A unit that waits for the network (After=network-online.target: the syncs) doesn't count a failure while this computer
@@ -29,6 +31,11 @@ FINISHED = "39f53479d3a045ac8e11786248231fbf"
 JOURNAL = ["journalctl", "--user", "--no-pager", "-o", "json"]
 # The user manager's "Starting UNIT" and "Started UNIT": a run's start (SD_MESSAGE_UNIT_STARTING, FINISHED)
 RUN_START = {"7d4958e842da4a758f6c1cdc7b36dcc5", FINISHED}
+# "Stopped UNIT" (SD_MESSAGE_UNIT_STOPPED): a stop job done, a clean stop whatever the unit's type. Restart=on-failure's
+# own restart logs no such line (failure, "Scheduled restart job", "Started"), and the user manager here doesn't log
+# "Deactivated successfully" at all
+STOPPED_OK = "9d1aaa27d60140bd96365438aad20286"
+STAY_UP = 10 * 60            # a long-running unit up this long before it failed had worked: a new streak
 RUN_BACK = 30                # Logs opens at most this long before the failed run's last line
 BURST_GAP = 0.5              # a pause between two of its lines this long ends the error's burst
 
@@ -110,14 +117,40 @@ def _entries(text):
     return out
 
 
-def last_success(unit):
-    """When the unit last finished well, from the journal (Unix seconds), or None."""
-    for e in _entries(_run(JOURNAL + ["-u", unit, "MESSAGE_ID=" + FINISHED, "-n", "1", "-r"])):
-        try:
-            return int(e["__REALTIME_TIMESTAMP"]) / 1e6
-        except (KeyError, ValueError):
-            pass
-    return None
+def oneshot(unit):
+    """Whether the unit's "Finished" means a run done well. Unknown (systemctl can't say): taken as one, as before."""
+    return show(unit, "Type") in ("oneshot", "")
+
+
+def _ts(e):
+    try:
+        return int(e["__REALTIME_TIMESTAMP"]) / 1e6
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+def last_success(unit, now=None, is_oneshot=None):
+    """When the unit last ran well, from the journal (Unix seconds), or None. A oneshot's newest "Finished"; for a
+    long-running unit its newest clean stop, or the start of the run that just failed if it stayed up STAY_UP."""
+    if (oneshot(unit) if is_oneshot is None else is_oneshot):
+        for e in _entries(_run(JOURNAL + ["-u", unit, "MESSAGE_ID=" + FINISHED, "-n", "1", "-r"])):
+            if _ts(e) is not None:
+                return _ts(e)
+        return None
+    now = time.time() if now is None else now
+    best, newest_start = None, True
+    for e in _entries(_run(JOURNAL + ["-u", unit, "MESSAGE_ID=" + FINISHED, "MESSAGE_ID=" + STOPPED_OK,
+                                      "-n", "10", "-r"])):
+        ts = _ts(e)
+        if ts is None:
+            continue
+        if e.get("MESSAGE_ID") == STOPPED_OK:
+            return max(best or 0, ts)
+        if newest_start:            # the failed run's own start: older starts are earlier runs'
+            newest_start = False
+            if now - ts >= STAY_UP:
+                best = ts
+    return best
 
 
 def last_run(unit, now=None):
@@ -194,14 +227,17 @@ def message(unit, entry, now, description, error):
     return f"{name} keeps failing", body
 
 
-def recover(unit, ts, path=None):
+def recover(unit, ts, path=None, clean=False, is_oneshot=oneshot):
     """UNIT ran well at ts (the journal's job-done message, seen by the signal bus's journal sensor, #3773): its streak
     ends here rather than at its next failure, so `unit-failed list` and unit.recovered tell it at once. Returns the
-    streak's length, or 0 when it had none (or failed again after ts)."""
+    streak's length, or 0 when it had none (or failed again after ts). clean: a clean stop ("Stopped"), a
+    success for any unit; otherwise the "Finished"/"Started" message, a success only for a oneshot."""
     with locked(path):
         state = load(path)
         e = state.get(unit)
         if not e or not e.get("count") or e.get("last", 0) > ts:
+            return 0
+        if not clean and not is_oneshot(unit):      # asked only for a unit with a streak: rare
             return 0
         n = e.pop("count")
         e.pop("since", None)

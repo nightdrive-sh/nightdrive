@@ -32,7 +32,7 @@ def handle(unit):
     counted = uf.online() if network else True
     with uf.locked():
         state = uf.prune(uf.load(), now)
-        entry = uf.record(state.get(unit), now, uf.last_success(unit), counted)
+        entry = uf.record(state.get(unit), now, uf.last_success(unit, now), counted)
         notify = counted and uf.due(entry, now, network)
         if notify:
             entry["notified"] = now
