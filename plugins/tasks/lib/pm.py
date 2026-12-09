@@ -258,6 +258,11 @@ def _start(lst, text, opener, acct):
     kept = runs.remember(sid, dir=where, opener=opener, config=conf, brief=brief)
     resumed = bool(work.transcript(sid))
     said = text or (GO_ON if resumed else OPENING)
+    # What waited for a turn that never took it (a Stop) goes with it, first, as a task's run does (work.start): it
+    # came after the new message, and the README says it goes with it (#4709). A held process takes it itself
+    left = [] if not resumed or runs.held(sid) else runs.take_left(sid)
+    if left:
+        said = "\n\n".join(left + ([said] if text else []))
     # What the user did since its last turn (pm_news, #4370), first; a new session's brief has it already
     news = pm_news.take(lst) if resumed else ""
     said = f"{news}\n\n{said}" if news else said
@@ -271,6 +276,7 @@ def _start(lst, text, opener, acct):
                           mcp=mcp_servers.servers(lst, conf, work.folder(lst)))
     except BaseException:
         pm_news.give_back(lst, news)        # its turn didn't come: the next one tells it
+        runs.put_back(sid, left)
         raise
     out = {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
            "account": account.name_of(conf)}

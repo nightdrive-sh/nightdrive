@@ -12,14 +12,14 @@ and reported a task as "can be marked done" after the user had done it, or didn'
   out of what the window and Companion show (HEAD, the same words).
 - Claude's own done, land and undone aren't kept: a run reports them itself, and the PM knows its own.
 
-Kept in Tasks' state folder, pm-news/LIST.jsonl, one JSON string a line, appended under a lock.
+Kept in Tasks' state folder, pm-news/LIST.jsonl, one JSON string a line. Every change is message_queue.py's: under
+the file's lock, a whole new file renamed over it (#4709). A take renamed it to one .taking name every taker shared,
+and a give_back read it, dropped it and wrote it again apart, so a line added in between was lost.
 """
 
-import fcntl
-import json
-import os
 import re
 
+import message_queue
 import store
 
 NEWS = store.STATE / "pm-news"
@@ -43,33 +43,16 @@ def add(lst, *said):
     if not said or not _has_pm(lst):
         return
     NEWS.mkdir(parents=True, exist_ok=True)
-    with open(_path(lst), "a", encoding="utf-8") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        f.write("".join(json.dumps(s, ensure_ascii=False) + "\n" for s in said))
+    message_queue.change(_path(lst), lambda was: was + said, make=True)
 
 
 def take(lst):
     """What was kept, as the line that goes first in the PM's next prompt, and none kept any more; "" when none.
-    Renamed away first, so what is added meanwhile waits for the turn after"""
-    path = _path(lst)
-    taking = path.with_suffix(".taking")
-    try:
-        os.replace(path, taking)
-    except OSError:
-        return ""
-    try:
-        with open(taking, encoding="utf-8") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)       # an add() that opened it before the rename writes before this reads
-            said = []
-            for line in f.read().splitlines():
-                try:
-                    s = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(s, str) and s.strip() and s not in said:
-                    said.append(s.strip())
-    finally:
-        taking.unlink(missing_ok=True)
+    What is added after waits for the turn after"""
+    said = []
+    for s in message_queue.change(_path(lst), lambda was: []):
+        if s.strip() not in said:
+            said.append(s.strip())
     return LEAD + "; ".join(said) + ".]" if said else ""
 
 
@@ -85,13 +68,9 @@ def give_back(lst, news):
     if not m:
         return
     said = [s.strip() for s in news.strip()[len(LEAD):-2].split("; ") if s.strip()]
-    rest = []
-    try:
-        rest = [json.loads(l) for l in _path(lst).read_text(encoding="utf-8").splitlines() if l.strip()]
-    except (OSError, ValueError):
-        pass
-    drop(lst)
-    add(lst, *(said + [s for s in rest if isinstance(s, str)]))
+    if said and _has_pm(lst):
+        NEWS.mkdir(parents=True, exist_ok=True)
+        message_queue.change(_path(lst), lambda was: said + was, make=True)      # one change: nothing added slips by
 
 
 def give_back_of(sid, news):
@@ -103,7 +82,7 @@ def give_back_of(sid, news):
 
 
 def drop(lst):
-    _path(lst).unlink(missing_ok=True)
+    message_queue.change(_path(lst), lambda was: [])
 
 
 def split(text):

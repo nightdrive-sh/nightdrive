@@ -204,7 +204,7 @@ class Killed(Base):
         self.assertEqual((self.got(log, "MIDTURN"), self.waits(sid), self.file(sid, ".sent").exists()), (1, [], False))
 
     def test_a_project_managers_too(self):
-        # Its start takes nothing from the queue itself: turn.py gives back what the killed one had sent
+        # What the killed one had sent comes back with the next turn, read or not given twice
         self.project()
         log = self.fakes()
         sid = self.tasks("pm", "--json", "start", "Nightdrive", "hello")["session"]
@@ -215,6 +215,25 @@ class Killed(Base):
         self.ended(sid, 2)
         self.assertEqual([self.got(log, w) for w in ("NEXT", "UNREAD", "READ")], [1, 1, 1])    # UNREAD holds READ
         self.assertEqual((self.waits(sid), self.file(sid, ".sent").exists()), ([], False))
+
+    def test_what_waited_after_a_stop_goes_first(self):
+        # A project manager's and an app's conversation as a task's run: what waited goes with the new message,
+        # before it, as the README says (#4709); it came after
+        self.project()
+        log = self.fakes()
+        sid = self.tasks("pm", "--json", "start", "Nightdrive", "hello")["session"]
+        self.ended(sid, 1)
+        message_queue.add(self.file(sid, ".queue"), "WAITED")
+        self.tasks("pm", "say", "Nightdrive", "NEXT")
+        self.assertEqual(self.calls(log, 2)[1]["argv"][-1], "WAITED\n\nNEXT")
+        self.ended(sid, 2)
+        self.assertEqual(self.waits(sid), [])
+        argv = ("chat", "--json", "--dir", str(self.home), "--name", "Story", "say", "story:1")
+        sid = self.tasks(*argv, "hi")["session"]
+        self.ended(sid, 1)
+        message_queue.add(self.file(sid, ".queue"), "WAITED")
+        self.tasks(*argv, "NEXT")
+        self.assertEqual(self.calls(log, 4)[3]["argv"][-1], "WAITED\n\nNEXT")
 
 
 class CantStart(Base):

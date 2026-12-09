@@ -129,9 +129,16 @@ def _start(key, text, folder, name, system, deny=()):
     conf = config(sid)
     kept = runs.remember(sid, dir=where, name=name, config=conf or "")
     resumed = bool(work.transcript(sid))
-    how = runs.launch(sid, 0, kept.get("name") or name, where, "do", text, kept.get("model", ""),
-                      kept.get("effort", ""), system=system, config=conf, deny=list(deny),
-                      env={pm.COMPACT_VAR: pm.COMPACT_WINDOW, CHAT_VAR: key})
+    # What waited for a turn that never took it (a Stop) goes first, with text, as a task's run does (work.start, #4709)
+    left = [] if not resumed or runs.held(sid) else runs.take_left(sid)
+    said = "\n\n".join(left + [text]) if left else text
+    try:
+        how = runs.launch(sid, 0, kept.get("name") or name, where, "do", said, kept.get("model", ""),
+                          kept.get("effort", ""), system=system, config=conf, deny=list(deny),
+                          env={pm.COMPACT_VAR: pm.COMPACT_WINDOW, CHAT_VAR: key})
+    except BaseException:
+        runs.put_back(sid, left)        # its turn didn't come: they wait on
+        raise
     out = {"key": key, "session": sid, "resumed": resumed, "dir": where}
     return out if how == "turn" else dict(out, already=True, delivered=how)
 
