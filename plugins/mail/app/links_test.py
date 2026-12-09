@@ -78,6 +78,10 @@ CASES = {
     "outlook_spoof": "Log in at www.bank.example<https://evil.example/login> today",
     "markdown_spoof": "[https://bank.example](https://evil.example/x)",
     "domain_spoof": "Pay at bank.example<https://evil.example/pay>",
+    "userinfo": "[www.bank.example](https://bank.example:pw@evil.example/login)",
+    "quoted_spoof": "Go to \u201dwww.bank.example\u201d<https://evil.example/q> or [\u00abbank.example\u00bb](https://evil.example/r)",
+    "zero_width": "[www.bank.example\u200b](https://evil.example/z)",
+    "lookalike": "[b\u0430nk.example](https://evil.example/c)",
     "same_site": "[www.example.com/page](https://example.com/page?utm=1), Report.xlsx<https://files.example/r>",
     # format=flowed paragraphs come as one line: a long one with an address far in it is linked, and quickly (#4712)
     "long_line": "word " * 200 + "https://far.example/end " + "word " * 20,
@@ -180,6 +184,14 @@ class Links(unittest.TestCase):
         self.assertEqual(links(self.out["outlook_spoof"]), [("https://evil.example/login", "https://evil.example/login")])
         self.assertEqual(text(self.out["markdown_spoof"]), "https://bank.example (https://evil.example/x)")
         self.assertEqual(text(self.out["domain_spoof"]), "Pay at bank.example (https://evil.example/pay)")
+
+    def test_spoof_through_userinfo_quotes_and_lookalikes(self):
+        # The review's: the host after user:password@, typographic quotes, a zero-width space, a Cyrillic а
+        for name, to in (("userinfo", "https://bank.example:pw@evil.example/login"), ("zero_width", "https://evil.example/z"),
+                         ("lookalike", "https://evil.example/c")):
+            with self.subTest(name=name):
+                self.assertEqual(links(self.out[name]), [(to, to)])
+        self.assertEqual([t for _, t in links(self.out["quoted_spoof"])], ["https://evil.example/q", "https://evil.example/r"])
 
     def test_same_site_and_file_names_stay_words(self):
         self.assertEqual(links(self.out["same_site"]), [("https://example.com/page?utm=1", "www.example.com/page"),

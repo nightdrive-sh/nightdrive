@@ -46,14 +46,19 @@ function trim(url) {
 }
 
 // A link's words that are an address themselves (www.bank.fi, bank.fi, https://bank.fi/x), as its host in lower case
-// without www.; "" for words that aren't one. A file's name (Report.xlsx) is no address.
+// without www.; "" for words that aren't one. Any letters count (a lookalike's Cyrillic а too); a file's name
+// (Report.xlsx) is no address.
 const FILES = /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|csv|png|jpe?g|gif|zip|ics|html?|md|mp[34]|mov)$/i
 function shownHost(words) {
-    const m = /^(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})([\/:?#]\S*)?$/i.exec(words.trim())
+    const m = /^(https?:\/\/)?((?:[^\s.\/:?#@<>"'()\[\]]+\.)+[^\s\d.\/:?#@<>"'()\[\]_-]{2,})([\/:?#]\S*)?$/i.exec(words)
     if (!m || !m[1] && !m[3] && FILES.test(m[2]) && !/^www\./i.test(m[2])) return ""
     return m[2].toLowerCase().replace(/^www\./, "")
 }
-function host(url) { const m = /^https?:\/\/([^\/?#:@]+@)?([^\/?#:]*)/i.exec(url); return m ? m[2].toLowerCase().replace(/^www\./, "") : "" }
+// Where a link goes: its host, after any user:password@ (https://bank.fi:pw@evil.example goes to evil.example)
+function host(url) {
+    const m = /^https?:\/\/(?:[^\/?#]*@)?([^\/?#:@]*)/i.exec(url)
+    return m ? m[1].toLowerCase().replace(/^www\./, "") : ""
+}
 
 // A link: its words, as the sender wrote them. Words with an address of another site than where the link goes in
 // them (www.bank.fi<https://evil…>, [https://bank.fi](https://evil…), "Log in at bank.fi<https://evil…>") are shown
@@ -65,11 +70,12 @@ function anchor(href, text, accent) {
 }
 function misleads(text, href) {
     const to = host(href)
-    for (const word of text.split(/\s+/)) {
+    // Zero-width characters split nothing a reader sees: "www.bank.fi\u200b" is still the address
+    for (const word of text.replace(/[\u200b-\u200d\u2060\ufeff]/g, "").split(/\s+/)) {
         // Without the punctuation around it ("(bank.fi).")
         let a = 0, b = word.length
-        while (a < b && "([<\"'".indexOf(word[a]) >= 0) a++
-        while (b > a && ")]>\"'.,;:!?".indexOf(word[b - 1]) >= 0) b--
+        while (a < b && "([<\"'“”„«»‘’‚‹›".indexOf(word[a]) >= 0) a++
+        while (b > a && ")]>\"'“”«»‘’‹›.,;:!?".indexOf(word[b - 1]) >= 0) b--
         const shown = shownHost(word.slice(a, b))
         if (shown && shown !== to) return true
     }

@@ -49,13 +49,15 @@ def addresses(value):
     return recipients.listed(value)
 
 
-def is_draft(msgid):
-    """Every file of the message is in an account's Drafts folder: discard and send touch nothing else."""
+def is_draft(msgid, written=False):
+    """Every file of the message is in an account's Drafts folder: discard and send touch nothing else.
+    written: the draft Claude has just written itself, which it is shown whoever it goes to (it knows what it wrote)."""
     try:
         query = ids.one(msgid, threads=False)
         # For Claude, a draft to someone Access › Mail keeps from it (a reply to them) isn't there: not shown,
         # rewritten, sent or thrown away (blocked.py)
-        blocked.visible(msgid, query, blocked.query(blocked.entries()), "message")
+        if not written:
+            blocked.visible(msgid, query, blocked.query(blocked.entries()), "message")
     except LookupError:
         raise LookupError(f"No draft {msgid} (it may have been sent or thrown away)") from None
     root = notmuch("config", "get", "database.path").strip()
@@ -73,9 +75,9 @@ def show(msgid):
     return read(msgid)[0]
 
 
-def read(msgid):
-    """The draft as show gives it, and the message it was read from (send sends that one)."""
-    is_draft(msgid)
+def read(msgid, written=False):
+    """The draft as show gives it, and the message it was read from (send sends that one). written: is_draft's."""
+    is_draft(msgid, written)
     msg = compose.parsed(msgid)
     aid = compose.account_id(msgid)
     acc = compose.account(aid)
@@ -121,7 +123,9 @@ def draft(f):
     saved = compose.draft(fields)
     if saved.get("error"):
         raise RuntimeError(saved["error"])
-    return show(saved["id"])
+    # Not checked against Access › Mail: a new draft to a blocked address is saved, and said so, rather than answered
+    # as missing (Claude would write it again); once written, it is out of Claude's sight like the rest of their mail
+    return read(saved["id"], written=True)[0]
 
 
 def again(f, text, files, accs):
@@ -146,7 +150,7 @@ def again(f, text, files, accs):
         raise RuntimeError(saved["error"])
     redraft.trash(old_id, compose.account(old["account"])["drafts"])
     redraft.remember(saved["id"], old_id)
-    return dict(show(saved["id"]), replaced=old_id)
+    return dict(read(saved["id"], written=True)[0], replaced=old_id)
 
 
 def discard(msgid):

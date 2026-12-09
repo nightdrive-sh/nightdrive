@@ -127,5 +127,14 @@ class Blocked(unittest.TestCase):
         self.assertEqual(json.loads(p.stdout)["subject"], "Your order", p.stderr)
 
 
+    def test_new_draft_to_a_blocked_address_is_said_saved(self):
+        # Claude knows what it wrote: answered as missing, it wrote it again and again (#4712's review)
+        p = self.run_lib("drafts.py", "draft", stdin=json.dumps({"to": "x@shop.fi", "subject": "Hello there", "body": "Hi"}))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        got = json.loads(p.stdout)
+        self.assertEqual(got["subject"], "Hello there")
+        # Once written, it is out of sight like the rest of their mail
+        self.assertHidden(self.run_lib("drafts.py", "show", got["id"]))
+
 if __name__ == "__main__":
     unittest.main()
