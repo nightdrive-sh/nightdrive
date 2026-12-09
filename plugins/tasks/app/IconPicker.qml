@@ -176,25 +176,13 @@ Column {
         }
     }
 
-    // The name of the icon the keys are on, or the one under the pointer, and how many there are
-    Item {
-        width: parent.width; height: hintName.implicitHeight
-        Text {
-            id: hintName
-            anchors.left: parent.left
-            width: parent.width - count.implicitWidth - 12
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-            text: root.pointed || (root.inGrid && root.shown.length ? root.shown[grid.currentIndex] : "")
-            font.family: root.c.font; font.pixelSize: Theme.size.small
-            color: root.c.text
-        }
-        Text {
-            id: count
-            anchors.right: parent.right
-            text: root.shown.length === 1 ? "1 icon" : root.shown.length + " icons"
-            font.family: root.c.font; font.pixelSize: Theme.size.small
-            color: root.c.faint
-        }
+    // The name of the icon the keys are on, or the one under the pointer (an empty line keeps its height)
+    Text {
+        width: parent.width
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: root.pointed || (root.inGrid && root.shown.length ? root.shown[grid.currentIndex] : "")
+        font.family: root.c.font; font.pixelSize: Theme.size.small
+        color: root.c.text
     }
 }
