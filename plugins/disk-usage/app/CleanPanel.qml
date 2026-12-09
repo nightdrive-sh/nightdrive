@@ -150,6 +150,7 @@ AppPanel {
         visible: root.result !== "" || root.working
         width: parent.width; wrapMode: Text.Wrap
         text: root.working ? "Cleaning…" : root.result
+        textFormat: Text.PlainText          // it may name a file that couldn't go
         color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 

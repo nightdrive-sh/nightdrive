@@ -62,7 +62,8 @@ def du_self(path):
 
 
 def du(path):
-    """The space a file or folder takes (no tree), 0 if it isn't there; never through a link"""
+    """The space a file or folder takes (no tree), 0 if it isn't there; never through a link. A file with more than
+    one hard link counts once, as du does: uv's cache links the same files many times over, and Freed said too much"""
     try:
         st = os.lstat(path)
     except OSError:
@@ -70,6 +71,7 @@ def du(path):
     total = st.st_blocks * 512
     if not stat.S_ISDIR(st.st_mode):
         return total
+    seen = set()
     stack = [path]
     while stack:
         try:
@@ -82,6 +84,10 @@ def du(path):
                     s = e.stat(follow_symlinks=False)
                 except OSError:
                     continue
+                if s.st_nlink > 1 and not stat.S_ISDIR(s.st_mode):
+                    if (s.st_dev, s.st_ino) in seen:
+                        continue
+                    seen.add((s.st_dev, s.st_ino))
                 total += s.st_blocks * 512
                 if stat.S_ISDIR(s.st_mode) and s.st_dev == st.st_dev:
                     stack.append(e.path)

@@ -147,6 +147,8 @@ ShellRoot {
                 const d = win.parse(json)
                 if (!d) return
                 if (graft && win.graftNode) {
+                    // Looked at only once it has come: a closer look stopped on the way is made again next time
+                    win.graftNode.looked = true
                     win.graftNode.c = d.tree.c
                     win.graftNode = null
                     win.changed()
@@ -168,7 +170,6 @@ ShellRoot {
             current = 0; hot = -1
             const fold = (r.c || []).find(k => k.k === "o")
             if (fold && fold.i > 1 && fold.s >= r.s * closerShare && r.s >= closerMin && !r.looked && !scanner.busy) {
-                r.looked = true
                 graftNode = r
                 scanner.scan(pathAt(trail.length - 1), true, r.s)
             }
@@ -208,7 +209,8 @@ ShellRoot {
             confirm.ask("Move " + r.n + " to the Trash?",
                         "It takes " + Fmt.bytes(r.s) + ". The space comes free once the Trash is emptied (Clean up), and until then it can come back from the Trash in Files.",
                         () => {
-                            trashProc.node = node; trashProc.item = r
+                            // The folders it is in, as now: the user may be elsewhere by the time it has gone
+                            trashProc.node = node; trashProc.item = r; trashProc.within = win.trail.slice()
                             trashProc.command = scanner.argv(["gio", "trash", "--", path])
                             trashProc.running = true
                         })
@@ -217,13 +219,14 @@ ShellRoot {
             id: trashProc
             property var node: null
             property var item: null
+            property var within: []
             stderr: StdioCollector { id: trashErr }
             onExited: code => {
                 if (code !== 0) { win.say(trashErr.text.trim() || "It couldn't be moved to the Trash", true); return }
                 const r = item, at = node.c.indexOf(r)
                 if (at >= 0) node.c.splice(at, 1)
                 // The folders it was in are that much smaller, up to the place
-                for (const n of win.trail.slice(0, win.trail.indexOf(node) + 1)) { n.s -= r.s; n.i -= r.k === "d" ? r.i : 1 }
+                for (const n of within) { n.s -= r.s; n.i -= r.k === "d" ? r.i : 1 }
                 win.changed()
                 win.current = Math.max(0, Math.min(win.current, win.rows.length - 1))
                 win.say("Moved to the Trash: " + r.n)

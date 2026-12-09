@@ -92,6 +92,14 @@ class Walk(unittest.TestCase):
         self.assertEqual(walk.du(self.root), self.scan()["s"])
         self.assertEqual(walk.du(f"{self.root}/missing"), 0)
 
+    def test_du_hard_link_counts_once(self):
+        # Clean up's Freed: a file and its link in the cache are its space once (#4805)
+        write(f"{self.root}/c/one", 1_000_000)
+        os.makedirs(f"{self.root}/c/sub")
+        os.link(f"{self.root}/c/one", f"{self.root}/c/sub/two")
+        files = [f"{self.root}/c", f"{self.root}/c/sub", f"{self.root}/c/one"]
+        self.assertEqual(walk.du(f"{self.root}/c"), sum(map(blocks, files)))
+
 
 class Prune(unittest.TestCase):
     def test_small_and_past_max_rows_fold(self):
