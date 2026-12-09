@@ -38,6 +38,9 @@ import glob, json, os, sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "../.."))
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
+# An external plugin added but not yet installed (bin/nightdrive's $fresh): none of its code may run, and a signal's
+# sent_on is a command the bus would run (#4689)
+FRESH = os.path.expanduser("~/.local/state/nightdrive/plugins-new")
 KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify", "hide_unless",
         "sent_on"}
 NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "glyph", "when", "shown_by",
@@ -72,12 +75,15 @@ def area_options(area):
         sys.path.pop(0)
 
 
-def files(repo=REPO, external=EXTERNAL):
-    """[(path, owner)]: the core's files, then each plugin's signals.json."""
+def files(repo=REPO, external=EXTERNAL, fresh=FRESH):
+    """[(path, owner)]: the core's files, then each plugin's signals.json, an external one's once it is installed."""
     out = [(p, "core") for p in sorted(glob.glob(os.path.join(repo, "config/signals/*.json")))]
     for base in (os.path.join(repo, "plugins"), external):
         for p in sorted(glob.glob(os.path.join(base, "*", "signals.json"))):
-            out.append((p, os.path.basename(os.path.dirname(p))))
+            owner = os.path.basename(os.path.dirname(p))
+            if base == external and os.path.exists(os.path.join(fresh, owner)):
+                continue
+            out.append((p, owner))
     return out
 
 

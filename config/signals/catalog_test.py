@@ -55,6 +55,20 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue(any("also in core" in p for p in problems))
         self.assertTrue(any("Half.Bad" in p for p in problems))
 
+    def test_an_external_plugin_joins_once_installed(self):
+        """One only added (plugins add marks it new) runs nothing yet, and a signal's sent_on is a command (#4689)."""
+        with tempfile.TemporaryDirectory() as d:
+            repo, ext, fresh = (os.path.join(d, x) for x in ("repo", "ext", "fresh"))
+            os.makedirs(os.path.join(repo, "config/signals"))
+            for pid in ("kept", "new"):
+                os.makedirs(os.path.join(ext, pid))
+                open(os.path.join(ext, pid, "signals.json"), "w").close()
+            os.makedirs(fresh)
+            open(os.path.join(fresh, "new"), "w").close()
+            self.assertEqual([o for _, o in catalog.files(repo, ext, fresh)], ["kept"])
+            os.remove(os.path.join(fresh, "new"))      # plugins install
+            self.assertEqual([o for _, o in catalog.files(repo, ext, fresh)], ["kept", "new"])
+
     def test_known(self):
         known = catalog.known_matcher([{"name": "mail.new"}, {"name": "user.*"}])
         self.assertTrue(known("mail.new") and known("user.anything.else"))

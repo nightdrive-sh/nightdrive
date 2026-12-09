@@ -73,10 +73,12 @@ def closure(entry, repo=REPO):
     return seen
 
 
-def newest(entry, repo=REPO):
-    """The latest change time among the files an entry may load: 0 when there are none."""
+def newest(entry, repo=REPO, unit=None):
+    """The latest change time among the files an entry may load, and its unit file (a new ExecStart or Environment
+    reaches a running process only by a restart): 0 when there are none."""
     times = []
-    for f in closure(entry, repo):
+    extra = [os.path.join(repo, "config/systemd/user", unit)] if unit else []
+    for f in list(closure(entry, repo)) + extra:
         try:
             times.append(os.stat(f).st_mtime)
         except OSError:
@@ -103,9 +105,9 @@ def started(units):
 
 def stale(starts, repo=REPO):
     """The units in starts whose code is newer than their start, in UNITS' order."""
-    # Whole seconds, as systemd gives the start: a file written in the second the unit started came before it (link.sh
-    # writes, then restarts)
-    return [u for u, entry in UNITS.items() if u in starts and int(newest(entry, repo)) > starts[u]]
+    # Whole seconds, as systemd gives the start: a file written in the second the unit started counts as newer, as it
+    # may have come after it (one restart more rather than a stale process)
+    return [u for u, entry in UNITS.items() if u in starts and int(newest(entry, repo, u)) >= starts[u]]
 
 
 if __name__ == "__main__":

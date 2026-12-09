@@ -36,6 +36,7 @@ plugin_install() {
     [[ -z $pk ]] || sudo dnf mark user -y -- $pk >/dev/null || true
   fi
   plugins_installed >/dev/null
+  bus_reload      # an external one's signals.json joins the catalogue only now, with $fresh gone (catalog.files)
   qs ipc call bar refresh >/dev/null 2>&1 || true
   (( rc == 0 )) && bus_signal plugin.installed plugins "name=$id" "title=$name" \
     "source=$([[ $dir == "$external/"* ]] && echo external || echo nightdrive)"
@@ -104,7 +105,6 @@ plugin_add() {
   fi
   : > "$fresh/$id"      # before it is in place: never read as a plugin whose test may run
   mv "$tmp/$id" "$external/$id" && rmdir "$tmp"
-  bus_reload      # its signals.json joins the catalogue now: the catalogue is read from every plugin there, unrun too
   qs ipc call bar refresh >/dev/null 2>&1 || true
   name=$(sed -n 's/^name=//p' "$external/$id/plugin.conf" | head -1); name=${name//[[:cntrl:]]/}
   echo "Added ${name:-$id} ($id) in $external/$id. Nothing of it has run yet: read it there first."

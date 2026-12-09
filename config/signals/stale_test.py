@@ -63,9 +63,15 @@ class Closure(unittest.TestCase):
         # not running (not in starts): try-restart wouldn't start it anyway
         self.assertEqual(stale.stale({"nightdrive-signals.service": 2000}, self.repo), ["nightdrive-signals.service"])
 
-    def test_a_file_written_in_the_second_it_started_came_before(self):
+    def test_a_file_written_in_the_second_it_started_counts_as_newer(self):
         write(self.repo, "config/signals/wire.py", mtime=2000.7)
+        self.assertEqual(stale.stale({"nightdrive-signals.service": 2000}, self.repo), ["nightdrive-signals.service"])
+        write(self.repo, "config/signals/wire.py", mtime=1999.9)
         self.assertEqual(stale.stale({"nightdrive-signals.service": 2000}, self.repo), [])
+
+    def test_a_changed_unit_file_counts(self):
+        write(self.repo, "config/systemd/user/nightdrive-signals.service", mtime=3000)
+        self.assertEqual(stale.stale({"nightdrive-signals.service": 2000}, self.repo), ["nightdrive-signals.service"])
 
     def test_started_reads_running_ones_only(self):
         out = ("ExecMainStartTimestamp=@1796828154\nId=nightdrive-signals.service\nActiveState=active\n\n"
