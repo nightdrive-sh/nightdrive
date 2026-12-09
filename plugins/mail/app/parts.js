@@ -8,12 +8,14 @@
 // left out only when it is a picture: a PDF there still gets its button.
 // Tested by parts_test.py (Node).
 
-// collect(body, toText) → { plain, html, files: [{ part, name, size }], invite }
+// collect(body, toText) → { plain, html, files: [{ part, name, size }], invite, joined }
+// joined: the text is more than one part (or a forwarded message's): format=flowed, which lib/flowed.py reads from one
+// part's header, isn't undone on it, so a part that isn't flowed keeps its lines
 // toText: an HTML text read as plain (Html.text), for a text in the middle that came only as HTML
 function collect(body, toText) {
-    const out = { files: [], invite: false, texts: 0, toText: toText || (h => h) }
+    const out = { files: [], invite: false, texts: 0, joined: false, toText: toText || (h => h) }
     const t = sequence(body || [], out, "")
-    return { plain: t.plain, html: t.html, files: out.files, invite: out.invite }
+    return { plain: t.plain, html: t.html, files: out.files, invite: out.invite, joined: out.joined }
 }
 
 const NONE = { plain: "", html: "" }
@@ -56,6 +58,7 @@ function alternative(list, out, type) {
 function sequence(list, out, type) {
     const texts = list.map(p => node(p, out, type)).filter(t => t.plain || t.html)
     if (texts.length <= 1) return texts[0] || NONE
+    out.joined = true
     return join(texts, out)
 }
 
@@ -84,6 +87,7 @@ function forwarded(part, out) {
         if (h[k]) lines.push(k + ": " + String(h[k]).replace(/\s+/g, " ").trim())
     const head = lines.join("\n")
     out.texts++
+    out.joined = true
     return {
         plain: head + "\n\n" + (t.plain || out.toText(t.html)),
         html: t.html ? asHtml(head) + t.html : ""

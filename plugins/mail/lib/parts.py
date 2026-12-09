@@ -7,8 +7,8 @@
                                      the same for each, all or none, and prints {"paths": [...]}
     parts.py save|save-all --to DIR MSGID …
                                      the same into DIR instead (the chip menu's Save to…, #4307)
-    parts.py prune                   removes what open, a drag or a forward left in ~/.cache/nightmail/parts/ over a day
-                                     ago (Mail runs it as it starts; open removes what is over a week old itself)
+    parts.py prune [PATH …]          removes what open, a drag or a forward left in ~/.cache/nightmail/parts/ over a day
+                                     ago, but for the files PATH (the writing window's) and the outbox's still attach
     parts.py show PATH [PATH …]      the folder they are in, with them picked, in the file manager (Show in folder)
     parts.py html MSGID              writes the message's HTML for the browser, with nothing that loads from the network,
                                      to $XDG_RUNTIME_DIR/nightmail/ and prints {"path": ...} to open. With remote images
@@ -39,10 +39,11 @@ import newfile
 PARTS = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "nightmail", "parts")
 # How long a message's copied attachments stay in PARTS: they are there to be opened, dragged out or attached to a
 # forward, and each of those writes them again, but they are the mail's files in plain sight. Mail clears what is
-# older than a day as it starts (no window of the last run is open then); an open clears what is over a week old, for
-# a Mail that runs for weeks, sparing what a forward written meanwhile still attaches from there
-PRUNE_START = 24 * 3600
-PRUNE_OPEN = 7 * 24 * 3600
+# older than a day a few minutes after it starts and daily after (shell.qml), except what a message still attaches:
+# the writing window's (it may be open over days, and over a reload), and a send that failed, kept in the outbox
+PRUNE_AGE = 24 * 3600
+# The outbox's jobs (outgoing.py BOX): a failed send waits there with its attachments' paths, and comes back after a restart
+OUTBOX = os.path.expanduser("~/.local/state/nightdrive/mail-outbox")
 # The HTML pages: in memory (tmpfs), the user's alone, gone at logout. Never in /tmp, where another user could make
 # the folder first and read the mail.
 PAGES = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "nightmail")
@@ -75,7 +76,6 @@ def downloads():
 def write(msgid, part, name):
     """A part copied where it can be opened from (the cache, by the message), to open it."""
     name = newfile.clean_name(name)
-    prune(PRUNE_OPEN)
     folder = os.path.join(PARTS, hashlib.sha1(msgid.encode()).hexdigest()[:12])
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, name)
@@ -84,15 +84,49 @@ def write(msgid, part, name):
     return path
 
 
-def prune(age, now=None):
-    """Removes the messages' folders in PARTS last written over age seconds ago; returns how many."""
+def strings(v):
+    """Every string in a JSON value."""
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for x in v.values():
+            yield from strings(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from strings(x)
+
+
+def attached(extra=()):
+    """The folders in PARTS a message still attaches from: extra's paths and those of the outbox's jobs."""
+    paths = list(extra)
+    try:
+        jobs = [e.path for e in os.scandir(OUTBOX) if e.name.endswith(".json")]
+    except OSError:
+        jobs = []
+    for job in jobs:
+        try:
+            with open(job, encoding="utf-8") as fh:
+                paths += strings(json.load(fh))
+        except (OSError, ValueError):
+            continue
+    root = os.path.realpath(PARTS) + os.sep
+    return {os.path.realpath(p)[len(root):].split(os.sep)[0] for p in paths
+            if os.path.realpath(p).startswith(root)}
+
+
+def prune(age, keep=(), now=None):
+    """Removes the messages' folders in PARTS last written over age seconds ago, but those a message still attaches
+    from (attached(keep)); returns how many."""
     now = time.time() if now is None else now
+    held = attached(keep)
     gone = 0
     try:
         entries = list(os.scandir(PARTS))
     except OSError:
         return 0
     for e in entries:
+        if e.name in held:
+            continue
         try:
             folder = e.is_dir(follow_symlinks=False)
             # A folder's newest file decides: a part written again today keeps its message's folder
@@ -207,7 +241,7 @@ def main(argv=None):
         folder = os.path.expanduser(argv[3])
         del argv[2:4]
     if argv[1] == "prune":
-        print(json.dumps({"removed": prune(PRUNE_START)}))
+        print(json.dumps({"removed": prune(PRUNE_AGE, argv[2:])}))
         return
     cmd, msgid = argv[1], argv[2]
     if cmd == "html":

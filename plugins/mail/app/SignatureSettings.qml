@@ -39,8 +39,11 @@ Column {
         win.mailer.nightmail(["signature", id, "--set", "-", "--json"], out => {
             let r
             try { r = JSON.parse(out) } catch (e) { r = { error: out.trim() || "No answer from nightmail signature" } }
+            // An account switched away from meanwhile (Ctrl Tab): its failure is said in the toast, not under the
+            // next account's field
+            if (root.forId !== id) { if (r.error) win.say("Signature of " + id + " not saved: " + r.error, { danger: true }); return }
             root.error = r.error || ""
-            if (r.error) { if (root.forId === id) root.forSaved = was; return }
+            if (r.error) { root.forSaved = was; return }
             root.justSaved = true
             savedTimer.restart()
             win.reloadAccounts()

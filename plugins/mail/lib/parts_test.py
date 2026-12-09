@@ -77,9 +77,10 @@ class Prune(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.cache = Path(self.tmp.name) / "parts"
-        p = mock.patch.object(parts, "PARTS", str(self.cache))
-        p.start()
-        self.addCleanup(p.stop)
+        for p in (mock.patch.object(parts, "PARTS", str(self.cache)),
+                  mock.patch.object(parts, "OUTBOX", str(Path(self.tmp.name) / "no-outbox"))):
+            p.start()
+            self.addCleanup(p.stop)
 
     def folder(self, name, age, newer=None):
         d = self.cache / name
@@ -103,14 +104,19 @@ class Prune(unittest.TestCase):
         self.assertFalse(old.exists())
         self.assertTrue(new.exists() and touched.exists())
 
-    def test_open_clears_week_old(self):
-        week = self.folder("week", 8 * 86400)
-        day = self.folder("day", 2 * 86400)
-        with mock.patch.object(parts, "raw", lambda msgid, part=None: b"data"):
-            r = run("open", "id@x", "2", "a.pdf")
-        self.assertTrue(Path(r["path"]).exists())
-        self.assertFalse(week.exists())
-        self.assertTrue(day.exists())
+    def test_what_a_message_still_attaches_stays(self):
+        # A forward being written (its path given), and a send that failed, waiting in the outbox (#4715 review)
+        writing = self.folder("writing", 3 * 86400)
+        failed = self.folder("failed", 3 * 86400)
+        old = self.folder("old", 3 * 86400)
+        box = Path(self.tmp.name) / "outbox"
+        box.mkdir()
+        (box / "j1.json").write_text(json.dumps({"f": {"attachments": [str(failed / "a.pdf")]}}))
+        (box / "broken.json").write_text("{")
+        with mock.patch.object(parts, "OUTBOX", str(box)):
+            self.assertEqual(run("prune", str(writing / "a.pdf")), {"removed": 1})
+        self.assertTrue(writing.exists() and failed.exists())
+        self.assertFalse(old.exists())
 
     def test_no_cache_yet(self):
         self.assertEqual(run("prune"), {"removed": 0})

@@ -177,8 +177,9 @@ QtObject {
         python(parter, ["save-all"].concat(dir ? ["--to", dir] : [], [msgid], pairs), done)
     }
 
-    // What earlier runs left in the attachments' cache (parts.py prune), as Mail starts
-    function pruneParts() { python(parter, ["prune"]) }
+    // What is over a day old in the attachments' cache (parts.py prune), but keep: the paths a message being written
+    // attaches (the outbox's jobs it finds itself)
+    function pruneParts(keep) { python(parter, ["prune"].concat(keep || [])) }
 
     // Show in folder: the folder the saved files are in, with them picked, in the file manager (parts.py show)
     function showSaved(paths) { proc.createObject(nm, { command: ["python3", parter, "show"].concat(paths), done: t => {} }) }
@@ -236,7 +237,7 @@ QtObject {
     function message(m, parent) {
         const parts = collect(m.body || [])
         const file = Array.isArray(m.filename) ? m.filename[0] : m.filename
-        const flowable = parts.plain !== "" && !!file && Flowed.maybe(parts.plain)
+        const flowable = parts.plain !== "" && !parts.joined && !!file && Flowed.maybe(parts.plain)
         return {
             id: m.id,
             from: m.headers.From || "",

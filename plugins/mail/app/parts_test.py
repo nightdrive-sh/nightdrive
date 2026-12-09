@@ -132,6 +132,13 @@ class Collect(unittest.TestCase):
         self.assertEqual(self.out["named_text_after"]["plain"], "Body\n")
         self.assertEqual(self.names("named_text_after"), ["notes.txt"])
 
+    def test_joined(self):
+        # format=flowed is read from one part's header: not undone on a text joined of several (#4715 review)
+        self.assertTrue(self.out["forwarded"]["joined"])
+        self.assertTrue(self.out["text_after_picture"]["joined"])
+        self.assertFalse(self.out["alternative"]["joined"])
+        self.assertFalse(self.out["named_text_after"]["joined"])
+
     def test_invite(self):
         self.assertTrue(self.out["invite"]["invite"])
         self.assertFalse(self.out["forwarded"]["invite"])

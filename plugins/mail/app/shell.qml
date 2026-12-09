@@ -358,7 +358,6 @@ ShellRoot {
                 if (old.length) nm.tag(old.map(x => "-" + x), old.map(x => "tag:" + x).join(" or "))
             })
             loadAccounts()
-            nm.pruneParts()
             outbox.load()
             fetchWatch.check()
             book.load()
@@ -486,6 +485,12 @@ ShellRoot {
     }
 
     ComposeWindow { id: composeWin; win: win; writer: writer }
+    // The attachments' cache cleared of what is old (parts.py prune): a few minutes after the start, once a writing
+    // window kept over a reload is back with its files, then daily for a Mail that runs for weeks
+    Timer {
+        interval: 5 * 60 * 1000; running: true; repeat: true
+        onTriggered: { interval = 24 * 3600 * 1000; nm.pruneParts(composeWin.composer.attachments || []) }
+    }
     // Where the window is, and what is being written, over a reload on save (#4178)
     MailKeep { id: mailKeep; win: win; composeWin: composeWin; writer: writer }
 

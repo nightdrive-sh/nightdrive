@@ -3,7 +3,7 @@
 
 notmuch's JSON gives a part's Content-Type without its parameters, so the header is read from the message's file.
 Usage: flowed.py ID FILE [ID FILE ...]. Prints one JSON object: {ID: delsp} for each message whose first plain text
-part not sent as an attachment (the first of those app/parts.js joins) says format=flowed; delsp is true when it also
+part not sent as an attachment (Mail asks only when it is the only text, app/parts.js) says format=flowed; delsp is true when it also
 says DelSp=yes. A file that can't be read is left out, so its text keeps its lines."""
 
 import email
