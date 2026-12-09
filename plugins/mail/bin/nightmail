@@ -7,6 +7,7 @@ QS_DIR=$APP_DIR/app                                     # Mail's own Quickshell 
 SYNC_UNIT=nightdrive-mail-sync.service                  # fetches and indexes mail (systemd/, `nightmail enable`)
 PUSH_UNIT=nightdrive-mail-push.service                  # runs the sync as soon as mail comes (IMAP IDLE)
 FETCH_LOCK=${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/mail-fetch.lock
+NEW_LIST_MAX=120000                                     # bytes of paths `new` hands Mail in one argument (< 128 KiB)
 
 # `qs list` and `qs ipc` only find a Quickshell with the same QT_QPA_PLATFORM as theirs (Hyprland sets it, hyprland.lua).
 # A notification's buttons (lib/notify.py, run by systemd-run) and the sync's service get the user manager's environment,
@@ -210,9 +211,17 @@ new_message() {
     if [[ $f == *$'\n'* ]]; then echo "nightmail: $f has a line break in its name: rename it first." >&2; return 2; fi
     files+=("$(realpath -- "$f")")
   done
+  # The paths go to Mail as one argument, which can't pass MAX_ARG_STRLEN (128 KiB): qs wouldn't start and the files
+  # would be lost with only bash's word (#4868). Counted in bytes, hence C.
+  local list="" bytes
+  ((${#files[@]})) && list=$(printf '%s\n' "${files[@]}")
+  bytes=$(LC_ALL=C; echo "${#list}")
+  if ((bytes > NEW_LIST_MAX)); then
+    echo "nightmail: too many files for one message (${#files[@]}): compress them first." >&2; return 2
+  fi
   running || { compose_only; ready; }
   if ((${#files[@]} == 0)); then writing compose
-  else writing composeFiles "$(printf '%s\n' "${files[@]}")"; fi
+  else writing composeFiles "$list"; fi
 }
 # An IPC call that opens the writing window and answers its title; a message already open there comes forward
 writing() {

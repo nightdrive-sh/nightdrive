@@ -2,10 +2,13 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.kit
+import "Format.js" as Format
 
 // Open with (O): the apps that open the picked file's type, in a small menu at its row (the kit's AppMenu), with a
 // search that finds every other app too. ⏎ opens the file, or the marked files, in the app once; ⌘⏎ also makes it the
 // type's default, as Settings › Default apps would for its kind. lib/apps.py reads the apps from GIO and opens them.
+// The files go to it on stdin, as Ops' do: thousands of paths in argv pass ARG_MAX, and a process that doesn't start says
+// nothing. apps.py refuses too many with a word (#4868), said here as its other failures are.
 Item {
     id: root
     required property var app
@@ -38,8 +41,29 @@ Item {
         menu.open(row, items)
     }
     function run(item, always) {
-        Quickshell.execDetached(["python3", "-I", helper, "open", item.id].concat(always ? ["--default"] : []).concat(files))
-        if (always) app.say(item.text + " opens every " + kind + " now")
+        if (opener.running) return
+        opener.args = ["open", item.id].concat(always ? ["--default"] : []).concat(files)
+        opener.said = always ? item.text + " opens every " + kind + " now" : ""
+        opener.began = false
+        opener.stdinEnabled = true
+        opener.running = true
+    }
+
+    Process {
+        id: opener
+        property var args: []
+        property string said: ""
+        property bool began: false
+        command: ["python3", "-I", root.helper, "--args-from", "-"]
+        stdinEnabled: true
+        stderr: StdioCollector { id: openErr }
+        // NUL between the arguments, a byte that isn't UTF-8 as "%XX" (Format.wire); closing stdin sends them
+        onStarted: { began = true; write(args.map(Format.wire).join("\0")); args = []; stdinEnabled = false }
+        onExited: code => {
+            if (code !== 0) root.app.say(openErr.text.trim().split("\n").pop() || "Couldn't open the files", true)
+            else if (said) root.app.say(said)
+        }
+        onRunningChanged: if (!running && !began) root.app.say("Couldn't start Files' helper to open them", true)
     }
 
     Process {

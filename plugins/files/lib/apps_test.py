@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Files' Open with (apps.py): the type's default comes first and says so, then the apps of the type and, for a text
 file, the editors by their category, then every other app; Files itself and hidden apps stay out; open hands the files
-to gtk-launch, and --default writes the type's default to mimeapps.list first. Runs apps.py in a throwaway XDG home
+to gtk-launch, and --default writes the type's default to mimeapps.list first. The files come on stdin (--args-from -,
+as OpenWith.qml sends them), and too many are refused with a word instead of a launch that never starts (#4868). Runs apps.py in a throwaway XDG home
 whose only apps are the test's own (the system's MIME database is linked in, so a .txt file is text/plain)."""
 import json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
@@ -39,12 +40,14 @@ class OpenWith(unittest.TestCase):
             "writer.desktop": entry("Writer", "text/plain;"),
             "code.desktop": entry("Code", "", "Development;IDE;"),           # an editor by its category alone
             "paint.desktop": entry("Paint", "image/png;"),
+            "single.desktop": entry("Single", "text/plain;").replace("%F", "%f"),   # started once a file
             "hidden.desktop": entry("Hidden", "text/plain;", extra="NoDisplay=true\n"),
             "nightdrive-files.desktop": entry("Files", "text/plain;inode/directory;"),
         }.items():
             (apps / fid).write_text(text)
         # What update-desktop-database writes: GIO finds a type's apps through it
         (apps / "mimeinfo.cache").write_text("[MIME Cache]\ntext/plain=pad.desktop;writer.desktop;hidden.desktop;"
+                                             "single.desktop;"
                                              "nightdrive-files.desktop;\nimage/png=paint.desktop;\n"
                                              "inode/directory=nightdrive-files.desktop;\n")
         (t / "config/mimeapps.list").write_text("[Default Applications]\ntext/plain=writer.desktop\n")
@@ -116,6 +119,44 @@ class OpenWith(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)
         self.assertFalse((self.t / "launched").exists())
+
+    def run_stdin(self, *args):
+        """apps.py with its arguments on stdin, as OpenWith.qml runs it (NUL between them, "%" as "%25")"""
+        data = b"\0".join(a.replace("%", "%25").encode() for a in args)
+        return subprocess.run([sys.executable, "-I", str(APPS), "--args-from", "-"], input=data, env=self.env,
+                              capture_output=True)
+
+    def test_open_from_stdin(self):
+        odd = self.t / "100% done.txt"
+        odd.write_text("x\n")
+        r = self.run_stdin("open", "pad.desktop", str(self.file), str(odd))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.t / "launched").read_text().split("\n")[:3], ["pad.desktop", str(self.file), str(odd)])
+
+    def test_thousands_of_paths_are_refused_with_a_word(self):
+        # Past half of ARG_MAX the paths wouldn't fit gtk-launch's argv: said, nothing started
+        n = os.sysconf("SC_ARG_MAX") // 2 // 1000 + 10
+        paths = [f"{self.t}/{i:04d}" + "x" * 990 for i in range(n)]
+        r = self.run_stdin("open", "pad.desktop", *paths)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"Too many files to open in Pad at once ({n})", r.stderr.decode())
+        self.assertFalse((self.t / "launched").exists())
+
+    def test_an_app_started_once_a_file_takes_a_few(self):
+        paths = [f"{self.t}/{i}.txt" for i in range(21)]
+        r = self.run_stdin("open", "single.desktop", *paths)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Single opens a window for each file: pick at most 20", r.stderr.decode())
+        self.assertFalse((self.t / "launched").exists())
+        r = self.run_stdin("open", "single.desktop", *paths[:20])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(len((self.t / "launched").read_text().split()), 21)
+
+    def test_a_failed_launch_is_told(self):
+        (self.t / "bin/gtk-launch").write_text("#!/bin/sh\necho 'gtk-launch: no such application' >&2\nexit 1\n")
+        r = self.run_stdin("open", "pad.desktop", str(self.file))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.stderr.decode().strip(), "gtk-launch: no such application")
 
 
 if __name__ == "__main__":
