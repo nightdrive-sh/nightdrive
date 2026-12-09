@@ -15,11 +15,11 @@ Column {
     signal tick(int k, bool on)
     signal run(int k)                    // its command in a terminal: success ticks it (tasks quick run, #4492)
     readonly property real lineHeight: 1.35      // the note's (NoteView)
-    // The middle of the first line's capitals, to set the box on (Jari, #4455): Qt shares the line height's extra
-    // above and below each line, the first too (measured), so the font's own middle is half of it down
+    // The middle of the first line's capitals, to set the box on (Jari, #4455): the first line's baseline is the
+    // font's ascent down, with no share of the line height's extra above it (measured on a drawn box, #4829: the
+    // old formula added half the extra, which the glyph box's own ink estimate happened to take back)
     FontMetrics { id: metrics; font.family: root.c.font; font.pixelSize: root.c.textSize }
-    readonly property real capMiddle: metrics.height * (lineHeight - 1) / 2 + metrics.ascent
-                                      - metrics.tightBoundingRect("H").height / 2
+    readonly property real capMiddle: metrics.ascent - metrics.tightBoundingRect("H").height / 2
     // A text's line box ends below its baseline by the font's descent and half the line height's extra: a step that
     // ends in its text has that much air under its words, one that ends in its command block none (#4463). The block
     // gets it below it, so the next step is as far whichever it follows, and the block as far from both.
@@ -48,16 +48,24 @@ Column {
             Row {
                 width: parent.width
                 spacing: 10
-                Text {
+                // The box is drawn, not a glyph: "square" and "square-check-big" had their ink in different places,
+                // so a tick moved the box up 1-2 px (#4829), and the big check's tick was too small to see at a
+                // glance. One rectangle, centred on the first line's capitals, filled with a tick when done.
+                Rectangle {
                     id: box
-                    anchors.top: parent.top; anchors.topMargin: Math.round(root.capMiddle - box.inkMiddle)
-                    text: Icons.g(step.modelData.done ? "square-check-big" : "square")
-                    // Where the glyph's ink is centred, from its top: the icon font's box isn't the square's
-                    readonly property rect ink: boxMetrics.tightBoundingRect(text)
-                    readonly property real inkMiddle: boxMetrics.ascent + ink.y + ink.height / 2
-                    FontMetrics { id: boxMetrics; font: box.font }
-                    font.family: Icons.familyLight; font.pixelSize: 17
-                    color: step.modelData.done ? root.c.primary : boxHover.hovered ? root.c.title : root.c.dim
+                    readonly property bool on: !!step.modelData.done
+                    anchors.top: parent.top; anchors.topMargin: Math.round(root.capMiddle - height / 2)
+                    width: 16; height: 16; radius: 4
+                    color: on ? root.c.primary : "transparent"
+                    border.width: on ? 0 : 1.5
+                    border.color: boxHover.hovered ? root.c.title : root.c.dim
+                    Text {
+                        anchors.centerIn: parent
+                        visible: box.on
+                        text: Icons.g("check")
+                        font.family: Icons.familyMedium; font.pixelSize: 17
+                        color: root.c.bg
+                    }
                     HoverHandler { id: boxHover; enabled: !root.done; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: !root.done; onTapped: root.tick(step.index, !step.modelData.done) }
                 }
