@@ -2,11 +2,13 @@
 """Files' search in the text of files below a folder (grep.py, #3298). It finds files at every depth whose text has
 the words, case left aside and as plain text; each row has the folder it is in and its first matching line with where
 the words are in it and how many lines match; hidden files only with --hidden and .git never; an .ignore file and
-binary files are left out; a long line is cut around the words; without rg it says so."""
+binary files are left out; a long line is cut around the words; a name not in UTF-8 is a row like any other;
+without rg it says so."""
 
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -102,6 +104,25 @@ class Grep(unittest.TestCase):
         batches = [json.loads(x)["rows"] for x in lines[:-1]]
         self.assertEqual([len(b) for b in batches], [grep.BATCH, 5])
         self.assertEqual(json.loads(lines[-1])["count"], grep.BATCH + 5)
+
+
+@unittest.skipUnless(RG, "ripgrep isn't installed (dnf install ripgrep)")
+class NotUtf8(unittest.TestCase):
+    def test_a_name_not_in_utf8_is_found_and_the_rest_too(self):
+        """rg gives such a path in base64: it was made a name that isn't there (skipped), and print stopped at the
+        name all the same (#4721)"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.fsencode(os.path.realpath(tmp))
+            for name in (b"k\xe4yr\xe4.txt", b"z.txt"):
+                with open(os.path.join(root, name), "w") as f:
+                    f.write("a budget line\n")
+            r = subprocess.run([sys.executable, "-I", str(HERE / "grep.py"), os.fsdecode(root), "budget"],
+                               capture_output=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr.decode())
+            out = [json.loads(x) for x in r.stdout.decode("ascii").splitlines()]
+            rows = [row for o in out if "rows" in o for row in o["rows"]]
+            self.assertEqual(sorted(os.fsencode(row["name"]) for row in rows), [b"k\xe4yr\xe4.txt", b"z.txt"])
+            self.assertTrue(all(os.path.exists(row["path"]) and row["text"] == "a budget line" for row in rows))
 
 
 class Excerpt(unittest.TestCase):

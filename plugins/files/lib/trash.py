@@ -8,7 +8,7 @@ delete take those, and Undo keeps them. Nothing here follows a link: a link is t
 """
 import datetime, os, shutil
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote_to_bytes
 
 from fsops import Refused, free_name, numbered
 
@@ -53,23 +53,26 @@ NAME_ROOM = 255 - len(".trashinfo") - len(" (999)")
 def _fit(name, is_dir):
     """name cut to fit NAME_ROOM, its suffix kept: the info file's Path= keeps the whole one, so restore and the
     listing still have it."""
-    if len(name.encode()) <= NAME_ROOM:
+    if len(os.fsencode(name)) <= NAME_ROOM:
         return name
     p = Path(name)
-    stem, suffix = (name, "") if is_dir or len(p.suffix.encode()) > 16 else (p.stem, p.suffix)
-    stem = stem.encode()[:NAME_ROOM - len(suffix.encode())].decode(errors="ignore")
+    stem, suffix = (name, "") if is_dir or len(os.fsencode(p.suffix)) > 16 else (p.stem, p.suffix)
+    stem = os.fsdecode(os.fsencode(stem)[:NAME_ROOM - len(os.fsencode(suffix))])
     return stem + suffix
 
 
 def _write_info(info_dir, name, origin):
     """Claims name in the trash with its info file (O_EXCL, so two at once never take the same); False if taken."""
     when = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    # The path's bytes, escaped (the spec's way): a name that isn't UTF-8 (surrogateescape) stays as it is (#4721).
+    # Made before the file, so a failure leaves no empty info behind.
+    text = f"[Trash Info]\nPath={quote(os.fsencode(origin), safe='/')}\nDeletionDate={when}\n"
     try:
         fd = os.open(info_dir / f"{name}.trashinfo", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
         return False
     with os.fdopen(fd, "w") as f:
-        f.write(f"[Trash Info]\nPath={quote(origin, safe='/')}\nDeletionDate={when}\n")
+        f.write(text)
     return True
 
 
@@ -142,7 +145,8 @@ def read_info(info_file):
     origin, when = None, ""
     for line in Path(info_file).read_text(errors="replace").splitlines():
         if line.startswith("Path="):
-            origin = unquote(line[5:])
+            # Bytes, as _write_info escapes them: one that isn't UTF-8 named as Python names the file (#4721)
+            origin = os.fsdecode(unquote_to_bytes(line[5:]))
         elif line.startswith("DeletionDate="):
             when = line[13:]
     if origin is None:

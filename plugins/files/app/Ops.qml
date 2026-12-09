@@ -38,8 +38,8 @@ QtObject {
             stderr: StdioCollector { id: err }
             stdinEnabled: true
             // NUL between the arguments and none after the last, so an empty last one (place-move's --before) stays;
-            // closing stdin waits for what is written to go
-            onStarted: { began = true; write(args.join("\0")); args = []; stdinEnabled = false }
+            // a name that isn't UTF-8 keeps its bytes (Format.wire); closing stdin waits for what is written to go
+            onStarted: { began = true; write(args.map(Format.wire).join("\0")); args = []; stdinEnabled = false }
             onExited: code => {
                 then(code === 0 ? last : null, err.text.trim().split("\n").pop() || "That didn't work: files log says why.")
                 destroy()

@@ -24,14 +24,14 @@ import socket
 import struct
 import subprocess
 import sys
-from urllib.parse import quote
+from urllib.parse import quote, unquote_to_bytes
 
 TEXT_TYPES = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"]
 MANAGERS = ["ext_data_control_manager_v1", "zwlr_data_control_manager_v1"]   # the same requests and events, in order
 
 
 def uri(path):
-    return "file://" + quote(path)
+    return "file://" + quote(os.fsencode(path))     # bytes: a name that isn't UTF-8 has its own %XX (#4721)
 
 
 def text_of(paths):
@@ -55,7 +55,8 @@ def payloads(paths, cut=False):
     }
     for t in TEXT_TYPES:
         out[t] = text_of(paths)
-    return {k: v.encode() for k, v in out.items()}
+    # surrogateescape: the text of a name that isn't UTF-8 is its own bytes, the path a shell needs
+    return {k: v.encode("utf-8", "surrogateescape") for k, v in out.items()}
 
 
 # ---- The Wayland wire: a message is the object's id, then (size << 16 | opcode), then its arguments; a string is
@@ -218,8 +219,8 @@ def tell(w, taken):
 
 
 def paths_from(stream):
-    """NUL-separated paths, as Clip.qml writes them; empty ones (a trailing NUL) dropped"""
-    return [os.fsdecode(b) for b in stream.read().split(b"\0") if b]
+    """NUL-separated paths, as Clip.qml writes them ("%XX" a byte: Format.wire); empty ones (a trailing NUL) dropped"""
+    return [os.fsdecode(unquote_to_bytes(b)) for b in stream.read().split(b"\0") if b]
 
 
 def fallback(uris):

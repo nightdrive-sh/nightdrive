@@ -14,7 +14,7 @@ FOLDER, at every depth, that have WORDS in them, found with ripgrep and printed 
 
 ripgrep leaves out what fd does (search.py): hidden files unless --hidden (.git never), what .gitignore, .ignore and
 .rgignore exclude, other disks; and binary files, so a PDF or a picture isn't searched. WORDS is plain text, case left
-aside. At most search.LIMIT files are found.
+aside. At most search.LIMIT files are found. The JSON is ASCII, as search.py's.
 """
 import base64, json, os, shutil, subprocess, sys
 
@@ -40,6 +40,12 @@ def text_of(d):
     if "text" in d:
         return d["text"]
     return base64.b64decode(d.get("bytes", "")).decode("utf-8", "replace")
+
+
+def path_of(d):
+    """rg's path, as Python names it: one that isn't UTF-8 comes in base64, and "replace" would make it a name
+    that isn't there (#4721)"""
+    return d["text"] if "text" in d else os.fsdecode(base64.b64decode(d.get("bytes", "")))
 
 
 def excerpt(line, start, end):
@@ -75,7 +81,7 @@ def search(folder, words, hidden=False, emit=print, rg=None):
                 continue
             kind, d = ev.get("type"), ev.get("data", {})
             if kind == "match":
-                path = text_of(d["path"])
+                path = path_of(d["path"])
                 if path in first:
                     continue
                 r = row(path, root)
@@ -87,7 +93,7 @@ def search(folder, words, hidden=False, emit=print, rg=None):
                 r["line"] = d.get("line_number") or 0
                 first[path] = r
             elif kind == "end":
-                r = first.pop(text_of(d["path"]), None)
+                r = first.pop(path_of(d["path"]), None)
                 if r is None:
                     continue
                 hits = d.get("stats", {}).get("matched_lines", 1) or 1
@@ -95,7 +101,7 @@ def search(folder, words, hidden=False, emit=print, rg=None):
                 batch.append(r)
                 count += 1
                 if len(batch) >= BATCH:
-                    emit(json.dumps({"rows": batch}, ensure_ascii=False))
+                    emit(json.dumps({"rows": batch}))
                     batch = []
                 if count >= LIMIT:
                     break
@@ -105,7 +111,7 @@ def search(folder, words, hidden=False, emit=print, rg=None):
         proc.stdout.close()
         proc.wait()
     if batch:
-        emit(json.dumps({"rows": batch}, ensure_ascii=False))
+        emit(json.dumps({"rows": batch}))
     emit(json.dumps({"done": True, "count": count, "capped": count >= LIMIT}))
     return count
 

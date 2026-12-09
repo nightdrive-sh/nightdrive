@@ -27,7 +27,7 @@ def told(paths, result):
     if d is None:
         return False
     try:
-        subprocess.run([transfer_signal.command(), "emit", "files.trashed", "--json", json.dumps(d, ensure_ascii=False),
+        subprocess.run([transfer_signal.command(), "emit", "files.trashed", "--json", json.dumps(d),   # ASCII: a name not in UTF-8 (#4721)
                         "--src", transfer_signal.SRC, "-q"],
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
     except (OSError, subprocess.SubprocessError):

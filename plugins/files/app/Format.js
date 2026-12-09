@@ -75,8 +75,24 @@ function order(rows, by, reversed) {
     })
 }
 
+// A name that isn't UTF-8 (Latin-1 from an old USB stick, a Windows zip) comes from the helpers' JSON with each byte
+// UTF-8 can't take as a lone surrogate U+DC80–U+DCFF (Python's surrogateescape), and Qt drops such a character when
+// it writes the string out, and encodeURIComponent throws on it (#4721). _escaped keeps it as "%XX", the byte.
+function _escaped(m, rest) {
+    return m.length === 1 && m.charCodeAt(0) >= 0xDC80 && m.charCodeAt(0) <= 0xDCFF
+        ? "%" + (m.charCodeAt(0) - 0xDC00).toString(16).toUpperCase() : rest(m)
+}
+// A helper's argument as lib/cli.py and clipboard.py read it from stdin: "%" as "%25" and such a byte as "%XX"
+function wire(s) {
+    return String(s).replace(/%|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uDC80-\uDCFF]/g, m => _escaped(m, m => m === "%" ? "%25" : m))
+}
+function _component(s) {
+    try { return encodeURIComponent(s) } catch (e) {}
+    return s.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uDC80-\uDCFF]|[^\uD800-\uDFFF]+/g, m => _escaped(m, encodeURIComponent))
+}
+
 // A path as a file URL, each part escaped ("#" and "?" are a file name's too), and back
-function url(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/") }
+function url(path) { return "file://" + path.split("/").map(_component).join("/") }
 function path(u) {
     const s = String(u)
     if (!s.startsWith("file://")) return ""

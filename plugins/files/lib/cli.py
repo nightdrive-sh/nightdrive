@@ -33,10 +33,15 @@ the window closes (detached), and one that fails partway has "error" beside what
 
 `cli.py --args-from -` reads the command's arguments from stdin instead, separated by NUL (no NUL after the last, so
 an empty last argument stays): the window runs every change so (Ops.qml), as 20 000 paths in argv pass ARG_MAX and the
-process never starts (#4722).
+process never starts (#4722). A "%" in them comes as "%25", and a byte of a name that isn't UTF-8 (a Latin-1 one
+from an old USB stick or a Windows zip) as "%XX" (Format.wire): Qt drops it when it writes the string out (#4721).
+
+The JSON is ASCII (\\uXXXX): such a byte is Python's lone surrogate (surrogateescape), which UTF-8 can't carry and
+the window's JSON.parse keeps, so the name goes there and back whole.
 """
 import argparse, json, os, signal, sys, time
 from pathlib import Path
+from urllib.parse import unquote_to_bytes
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script's folder out
 import fsops, info, members, pack, peek, pinned, places, trash, trash_signal, transfer_signal, unpack   # noqa: E402
@@ -51,7 +56,7 @@ def emit(obj):
     if _gone:
         return
     try:
-        print(json.dumps(obj, ensure_ascii=False), flush=True)
+        print(json.dumps(obj), flush=True)      # ASCII: see the top
     except BrokenPipeError:
         _gone = True
         null = os.open(os.devnull, os.O_WRONLY)  # so that nothing more written there, an error line too, fails
@@ -233,9 +238,10 @@ def parser():
 
 
 def args_from(stream):
-    """The arguments as Ops.qml writes them: UTF-8, separated by NUL. A name that isn't UTF-8 comes as argv would."""
+    """The arguments as Ops.qml writes them: UTF-8, separated by NUL, "%XX" a byte (Format.wire). A name that isn't
+    UTF-8 comes as argv would have it."""
     data = stream.read()
-    return [os.fsdecode(b) for b in data.split(b"\0")] if data else []
+    return [os.fsdecode(unquote_to_bytes(b)) for b in data.split(b"\0")] if data else []
 
 
 def main(argv=None):

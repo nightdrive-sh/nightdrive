@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Format.js" as Format
 
 // One c / x: lib/clipboard.py with the paths on its stdin, NUL between them (in argv 20 000 passed ARG_MAX and it
 // never started, #4722). It exits once it has the clipboard, then serves pastes in the background; done(ok, why) is
@@ -32,7 +33,7 @@ Process {
     command: ["python3", Quickshell.shellDir + "/../lib/clipboard.py", isCut ? "cut" : "copy", "--paths-from", "-"]
     stdinEnabled: true
     stderr: StdioCollector { id: err }
-    onStarted: { began = true; write(paths.join("\0")); stdinEnabled = false }
+    onStarted: { began = true; write(paths.map(Format.wire).join("\0")); stdinEnabled = false }   // bytes kept (#4721)
     onExited: code => finish(code === 0, err.text.trim().split("\n").pop() || "the clipboard couldn't be taken")
     // Never started: running goes false with no started before it, and no exited after
     onRunningChanged: if (!running && !began) finish(false, "Files couldn't start its clipboard helper")

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Files' trash: `python3 plugins/files/lib/trash_test.py`. A trashed file is where the freedesktop.org spec puts it
 (Trash/files and an info file with its path and date), two of one name don't collide, restore puts each back (beside
-a newcomer in its place, as " (2)"), the listing says where each came from, and emptying removes it for good."""
+a newcomer in its place, as " (2)"), the listing says where each came from, and emptying removes it for good. A name that isn't UTF-8 is written in the info as its bytes, listed and
+restored (#4721)."""
 
 import os
 import sys
@@ -159,6 +160,31 @@ class Trash(unittest.TestCase):
         self.assertEqual(trash.count(), 3)
         self.assertEqual(trash.restore(d["trashed"])["left"], [])
         self.assertEqual((self.docs / long).name, long)
+
+    def test_a_name_not_in_utf8(self):
+        """A Latin-1 name: quote() failed after the info was made, leaving it empty, and one such info (another app's)
+        made the whole listing fail, so the trash looked empty and d, u and Empty did nothing (#4721)"""
+        raw = b"k\xe4yr\xe4.txt"
+        odd = os.fsdecode(raw)
+        (self.docs / odd).write_text("x")
+        d = trash.trash([self.docs / odd])
+        info = Path(d["trashed"][0])
+        self.assertIn(f"Path={self.docs}/k%E4yr%E4.txt\n".encode(), info.read_bytes())    # the spec's: bytes escaped
+        self.assertEqual(os.listdir(self.home / "data/Trash/info"), [os.fsdecode(raw + b".trashinfo")])
+        (self.docs / "plain.txt").write_text("p")
+        trash.trash([self.docs / "plain.txt"])
+        rows = {r["name"]: r for r in trash.listing()}
+        self.assertEqual(set(rows), {odd, "plain.txt"})
+        self.assertEqual(rows[odd]["origin"], str(self.docs / odd))
+        self.assertEqual(trash.restore(d["trashed"]), {"restored": [str(self.docs / odd)], "left": []})
+        self.assertIn(raw, os.listdir(os.fsencode(self.docs)))
+        # A long one is cut by its bytes, not its characters
+        long = os.fsdecode(b"\xe4" * 246 + b".txt")
+        (self.docs / long).write_text("l")
+        d = trash.trash([self.docs / long])
+        self.assertNotIn("error", d)
+        self.assertLessEqual(len(os.fsencode(Path(d["trashed"][0]).name)), 255)
+        self.assertEqual(trash.empty()["deleted"], 2)                # plain.txt and the long one
 
     def test_error_after_one_went_keeps_its_undo(self):
         # An OSError that isn't a Refused (here a name the trash can't take) after one went: that one's id comes back

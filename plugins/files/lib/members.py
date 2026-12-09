@@ -139,7 +139,7 @@ def _cache_write(key, out):
     d = cache_dir()
     d.mkdir(parents=True, exist_ok=True)
     tmp = d / f".{key}.{os.getpid()}"
-    tmp.write_text(json.dumps(out, ensure_ascii=False))
+    tmp.write_text(json.dumps(out))     # ASCII: a tar member not in UTF-8 is a lone surrogate (#4721)
     os.replace(tmp, d / f"{key}.json")
     old = sorted(d.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[CACHE_KEEP:]
     for p in old:

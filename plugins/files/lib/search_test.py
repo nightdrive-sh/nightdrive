@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Files' search below a folder: `python3 plugins/files/lib/search_test.py`. It finds names at every depth, case left
 aside and the words as plain text; each row says the folder it is in; hidden files only with --hidden, and .git never;
-an .ignore file is obeyed; the rows come in batches with a last line that counts them; without fd it says so."""
+an .ignore file is obeyed; the rows come in batches with a last line that counts them; a name not in UTF-8 is a
+row like any other; without fd it says so."""
 
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -83,6 +85,24 @@ class Search(unittest.TestCase):
         batches = [json.loads(x)["rows"] for x in lines[:-1]]
         self.assertEqual([len(b) for b in batches], [search.BATCH, 5])
         self.assertEqual(json.loads(lines[-1])["count"], search.BATCH + 5)
+
+
+@unittest.skipUnless(FD, "fd isn't installed (dnf install fd-find)")
+class NotUtf8(unittest.TestCase):
+    def test_a_name_not_in_utf8_is_found_and_the_rest_too(self):
+        """A Latin-1 name (an old USB stick): print stopped at it with UnicodeEncodeError, and the search with it (#4721)"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.fsencode(os.path.realpath(tmp))
+            for name in (b"k\xe4yr\xe4 report.txt", b"z report.txt"):
+                open(os.path.join(root, name), "w").close()
+            r = subprocess.run([sys.executable, "-I", str(HERE / "search.py"), os.fsdecode(root), "report"],
+                               capture_output=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr.decode())
+            out = [json.loads(x) for x in r.stdout.decode("ascii").splitlines()]
+            rows = [row for o in out if "rows" in o for row in o["rows"]]
+            self.assertEqual(sorted(os.fsencode(row["name"]) for row in rows), [b"k\xe4yr\xe4 report.txt", b"z report.txt"])
+            self.assertTrue(all(os.path.exists(row["path"]) for row in rows))     # the path, byte for byte
+            self.assertEqual(out[-1]["count"], 2)
 
 
 class Missing(unittest.TestCase):

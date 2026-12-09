@@ -32,7 +32,7 @@ def told(op, into, started, result, failed=False, now=time.monotonic):
         return False
     try:
         subprocess.run([command(), "emit", "files.transfer.done",
-                        "--json", json.dumps(data(op, into, result, failed), ensure_ascii=False), "--src", SRC, "-q"],
+                        "--json", json.dumps(data(op, into, result, failed)), "--src", SRC, "-q"],   # ASCII (#4721)
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
     except (OSError, subprocess.SubprocessError):
         pass

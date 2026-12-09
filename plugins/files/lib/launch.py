@@ -117,12 +117,12 @@ def run(path, terminal=False, make_executable=False):
 def main(args):
     try:
         if len(args) == 2 and args[0] == "open":
-            print(json.dumps(open_file(args[1]), ensure_ascii=False))
+            print(json.dumps(open_file(args[1])))
         elif len(args) >= 2 and args[0] == "run":
             flags = set(args[2:])
             if flags - {"--terminal", "--chmod"}:
                 sys.exit(__doc__)
-            print(json.dumps(run(args[1], "--terminal" in flags, "--chmod" in flags), ensure_ascii=False))
+            print(json.dumps(run(args[1], "--terminal" in flags, "--chmod" in flags)))
         else:
             sys.exit(__doc__)
     except (OSError, RuntimeError) as e:

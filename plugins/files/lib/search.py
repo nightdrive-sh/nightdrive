@@ -13,6 +13,8 @@ fd is always up to date (no index to build) and fast. Its own rules decide what 
 --hidden, as the list's . does, but .git never), what .gitignore, .ignore and .fdignore exclude, and other disks under
 FOLDER (--one-file-system: a search from / doesn't walk a USB stick or a network share). WORDS is plain text, case
 left aside, in the name only. At most LIMIT are found: more than that is a sign to type more.
+The JSON is ASCII, so a name that isn't UTF-8 comes as its lone surrogates (cli.py says why) rather than stopping the
+search at it (#4721).
 """
 import json, os, shutil, subprocess, sys
 
@@ -62,13 +64,13 @@ def search(folder, words, hidden=False, emit=print, fd=None):
                 batch.append(r)
                 count += 1
                 if len(batch) >= BATCH:
-                    emit(json.dumps({"rows": batch}, ensure_ascii=False))
+                    emit(json.dumps({"rows": batch}))
                     batch = []
     finally:
         proc.stdout.close()
         proc.wait()
     if batch:
-        emit(json.dumps({"rows": batch}, ensure_ascii=False))
+        emit(json.dumps({"rows": batch}))
     emit(json.dumps({"done": True, "count": count, "capped": count >= LIMIT}))
     return count
 
