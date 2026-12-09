@@ -58,8 +58,12 @@ def restore(s):
                     ask.append(r["id"])
                 elif r.get("state") is None and not timers.armed(s.UNIT + r["id"]):
                     s.arm(r)
-            if "on" in r or r.get("state") == "due":
+            if "on" in r:
                 continue
+            if r.get("state") == "due" and now - r["at"] < LATE_HOURS * 3600:
+                continue   # started above (or its start is under way): due() re-runs one whose start failed
+            # An old one left due, its start failed before a logout, is asked as missed: runs() passes it over as too
+            # late, so it would otherwise be neither run, asked nor armed again (#4749)
             if r["at"] <= now:
                 r["state"] = "missed"
                 ask.append(r["id"])

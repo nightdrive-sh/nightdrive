@@ -181,6 +181,22 @@ class Events(Stubbed):
         left = {r["id"]: r.get("state", "waiting") for r in self.rows()}
         self.assertEqual(left, {"old": "missed", "soon": "waiting", "up": "waiting", "wake": "waiting"})
 
+    def test_an_old_one_left_due_is_asked(self):
+        # Its start failed (systemd-run) before a logout, and the login is over LATE_HOURS later (#4749)
+        now = time.time()
+        self.put({"id": "stuck", "at": now - 13 * HOUR, "command": "stuck", "state": "due"})
+        self.call("restore")
+        self.assertEqual((self.ran, self.asked), ([], ["stuck"]))
+        self.assertEqual(self.rows()[0]["state"], "missed")
+        self.answer = "run"
+        self.call("ask", id="stuck")
+        self.assertEqual(self.ran, ["stuck"])
+
+    def test_a_recent_one_left_due_runs_again(self):
+        self.put({"id": "stuck", "at": time.time() - 2 * HOUR, "command": "stuck", "state": "due"})
+        self.call("restore")
+        self.assertEqual((self.ran, self.asked), (["stuck"], []))
+
     def test_missed_asks_run_or_skip(self):
         old = time.time() - 20 * HOUR
         self.put({"id": "a", "at": old, "command": "a", "state": "missed"},
