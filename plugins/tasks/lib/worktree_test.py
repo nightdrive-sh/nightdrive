@@ -169,6 +169,7 @@ class Worktree(unittest.TestCase):
     def test_a_project_that_is_a_worktree_lands_in_its_own_branch(self):
         # #4696: AGENTS.md's ~/dotfiles-calendar on branch calendar. The common .git folder's parent is ~/dotfiles:
         # the task and all of calendar's unfinished work landed in its dev
+        start = self.git(self.repo, "log", "--format=%s")   # a subclass's setUp adds its own (hypr_reload_test)
         side = self.home / "dotfiles-x"
         self.git(self.repo, "worktree", "add", "-q", "-b", "x", str(side), "dev")
         self.write(side / "x.txt", "half\n")
@@ -184,13 +185,14 @@ class Worktree(unittest.TestCase):
         shown = self.tasks("show", "--json", "1")["worktree"]
         self.assertEqual((shown["checkout"], shown["base"]), (str(side.resolve()), "x"))
         self.assertTrue(self.tasks("land", "--json", "1")["landed"])
-        self.assertEqual(self.git(side, "log", "--format=%s"), "Fix (#1)\nX half done\nFirst")
+        self.assertEqual(self.git(side, "log", "--format=%s"), f"Fix (#1)\nX half done\n{start}")
         self.assertEqual((side / "b.txt").read_text(), "fix\n")
         self.assertEqual(self.git(self.repo, "rev-parse", "dev"), dev)
 
     def test_a_checkout_switched_to_another_branch_refuses(self):
         # #4696: made from dev, the checkout on main by Land (`nightdrive channel stable`): main was fast-forwarded
         # with dev's unreleased commits along. A worktree made before the target was kept tells it from the reflog
+        start = self.git(self.repo, "log", "--format=%s")
         self.git(self.repo, "branch", "main")
         self.write(self.repo / "u.txt", "new\n")
         self.commit(self.repo, "Unreleased on dev")
@@ -205,7 +207,7 @@ class Worktree(unittest.TestCase):
                 kept.unlink()
             err = self.tasks("land", "1", ok=False).stderr
             self.assertIn("dotfiles has main out, #1 was made from dev", err)
-            self.assertEqual(self.git(self.repo, "log", "--format=%s", "main"), "First")
+            self.assertEqual(self.git(self.repo, "log", "--format=%s", "main"), start)
             self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s", "dev"), "Unreleased on dev")
             self.assertEqual(self.git(self.wt, "rev-parse", "HEAD"), tip)
             if not legacy:  # Needs you still offers it for dev, as made, and its Land says the above
@@ -216,7 +218,7 @@ class Worktree(unittest.TestCase):
         self.assertTrue(kept.is_file())     # the reflog's answer kept
         self.assertTrue(self.tasks("land", "--json", "1")["landed"])
         self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s", "dev"), "Fix (#1)")
-        self.assertEqual(self.git(self.repo, "log", "--format=%s", "main"), "First")
+        self.assertEqual(self.git(self.repo, "log", "--format=%s", "main"), start)
 
     def test_relative_worktree_paths(self):
         # worktree.useRelativePaths (git 2.48) writes the .git file's gitdir relative to the worktree, not to us
