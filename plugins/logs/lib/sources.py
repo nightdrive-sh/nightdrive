@@ -21,6 +21,7 @@ import json
 import os
 import re
 
+import filelog
 import remote
 
 DISCOVER = ("~/Projects/*/storage/logs/*.log",)   # where log files are found without being added
@@ -88,7 +89,7 @@ def add(path):
         return kept, True
     kept = tidy(path)
     full = os.path.expanduser(kept)
-    if not (glob.glob(full) if glob.has_magic(full) else os.path.isfile(full)):
+    if not (glob.glob(full) if filelog.is_glob(full) else os.path.isfile(full)):
         raise ValueError(f"{path}: no such file")
     files = load()
     if kept in files:
@@ -132,7 +133,8 @@ def collapse(paths):
     out = []
     for p in sorted(set(paths)):
         m = DAILY.match(os.path.basename(p))
-        pat = os.path.join(os.path.dirname(p), m.group(1) + "-*" + m.group(2)) if m else p
+        # The folder escaped: [x] in it is a name, not a set (#4804)
+        pat = os.path.join(glob.escape(os.path.dirname(p)), m.group(1) + "-*" + m.group(2)) if m else p
         if pat not in out:
             out.append(pat)
     return out
@@ -145,7 +147,7 @@ def file_sources(added=None, discover=DISCOVER):
     rows, by_path = [], {}
     for pattern, mine in [(p, False) for p in discover] + [(p, True) for p in added]:
         full = os.path.expanduser(pattern)
-        found = [f for f in glob.glob(full) if os.path.isfile(f)] if glob.has_magic(full) else [full]
+        found = [f for f in glob.glob(full) if os.path.isfile(f)] if filelog.is_glob(full) else [full]
         for path in collapse(found):
             row = by_path.get(path)
             if row is None:

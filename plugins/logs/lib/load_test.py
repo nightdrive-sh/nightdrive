@@ -20,6 +20,7 @@ import cli          # noqa: E402
 import entry        # noqa: E402
 import filelog      # noqa: E402
 import journal      # noqa: E402
+import sources      # noqa: E402
 
 LOGS = os.path.join(HERE, "..", "bin", "logs")
 FAKE_SSH = """#!/bin/bash
@@ -83,6 +84,26 @@ class TailTest(unittest.TestCase):
         rows = filelog.tail(path, "file:x", 5)
         self.assertEqual([e["message"] for e in rows], ["ERROR dump", "z" * 9000])
 
+    def test_a_timeless_end_takes_its_time_from_the_line_before_it(self):
+        # From the review: a last piece with no time of its own gave its rows without one, and --since lost the newest
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 300))
+        lines = [f"{stamp} INFO dump follows"] + [f"row {i} value={'v' * 20} status=ok" for i in range(3000)]
+        path = self.write("timeless.log", "\n".join(lines) + "\n")
+        filelog.FIRST_CHUNK, filelog.MAX_PIECE = 4096, 8192
+        since = time.time() - 3600
+        rows = filelog.tail(path, "file:x", 200, lambda e: entry.matches(e, since=since), since=since)
+        self.assertEqual(rows[-1]["message"], "row 2999 value=" + "v" * 20 + " status=ok")
+        self.assertEqual(len(rows), 200)
+
+    def test_a_long_traceback_at_the_end_is_one_row(self):
+        lines = ["2026-01-01 10:00:01 ERROR boom", "Traceback (most recent call last):"] + \
+            [f'  File "/x/y{i}.py", line {i}, in f' for i in range(3000)] + ["ValueError: bad"]
+        path = self.write("tb.log", "\n".join(lines) + "\n")
+        filelog.FIRST_CHUNK, filelog.MAX_PIECE = 4096, 8192
+        rows = filelog.tail(path, "file:x", 200)
+        self.assertEqual([e["message"] for e in rows], ["ERROR boom"])
+        self.assertTrue(rows[0]["trace"].endswith("ValueError: bad"))
+
     def test_a_filter_that_matches_nothing_keeps_no_rows(self):
         path = self.write("big.log", "".join(f"2026-12-09 10:00:{i % 60:02d} INFO request {i} handled\n"
                                              for i in range(60000)))   # ~2.4 MB
@@ -101,6 +122,19 @@ class TailTest(unittest.TestCase):
         path = self.write("[x]/a.log", "INFO hi\n")
         self.assertEqual(filelog.resolve(path), path)
         self.assertIsNone(filelog.resolve(os.path.join(self.tmp, "[x]/b.log")))
+        # added and listed as a file, not a glob that matches nothing (from the review)
+        old = os.environ.get("XDG_CONFIG_HOME")
+        os.environ["XDG_CONFIG_HOME"] = os.path.join(self.tmp, "config")
+        try:
+            self.assertEqual(sources.add(path), (sources.tidy(path), True))
+            self.assertEqual([r["path"] for r in sources.file_sources(discover=[])], [sources.tidy(path)])
+        finally:
+            if old is None:
+                del os.environ["XDG_CONFIG_HOME"]
+            else:
+                os.environ["XDG_CONFIG_HOME"] = old
+        self.assertFalse(filelog.is_glob(path))
+        self.assertTrue(filelog.is_glob(os.path.join(self.tmp, "[x]/*.log")))
 
 
 class ErrorsTest(unittest.TestCase):

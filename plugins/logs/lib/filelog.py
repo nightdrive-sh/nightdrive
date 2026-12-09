@@ -19,9 +19,16 @@ HEAD_BYTES = 4096           # what is read to tell Laravel's format
 FIRST_CHUNK = 512 * 1024    # the first read from a file's end; each piece before it twice as long, up to MAX_PIECE
 MAX_PIECE = 8 * 1024 * 1024
 MAX_BACK = 64 * 1024 * 1024  # how far back from the end a file is read at most
+MAX_CARRY = 8 * 1024 * 1024  # characters carried to the piece before while no row in them has a time of its own
 STAMP = re.compile(r"^\[?(\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d)?)\]?\s*")
 SWITCH_EVERY = 30.0         # s between looks for a glob's newer file while following
 SYSLOG_STAMP = re.compile(r"^([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d)\s+")
+
+
+def is_glob(path):
+    """Whether an expanded path is read as a glob: it has * ? [ and isn't a file as written (~/Projects/[x]/a.log is
+    one, as glob would read [x] as a set, #4804)"""
+    return glob.has_magic(path) and not os.path.isfile(path)
 
 
 def resolve(pattern):
@@ -159,7 +166,8 @@ def tail(path, source, n=200, keep=lambda e: True, kind=None, since=None):
                 end = start + len(lines[0])     # the cut line, read whole with the piece before
                 lines = lines[1:]
             text = [b.decode("utf-8", "replace") for b in lines] + carry
-            shown, carry, oldest = parse_piece(text, kind, source, keep, whole=start == 0)
+            room = sum(map(len, carry)) < MAX_CARRY
+            shown, carry, oldest = parse_piece(text, kind, source, keep, whole=start == 0, carry_all=room)
             pieces.append(shown)
             count += len(shown)
             reached = since is not None and oldest is not None and oldest < since
@@ -170,10 +178,12 @@ def tail(path, source, n=200, keep=lambda e: True, kind=None, since=None):
     return rows[-n:] if n else []
 
 
-def parse_piece(lines, kind, source, keep, whole):
+def parse_piece(lines, kind, source, keep, whole, carry_all=True):
     """A piece's lines → (the rows that keep lets through, the lines carried to the piece before, the time of its first
     whole row). Unless whole (the file's start), the first row may be cut, and the rows after it with no time of their
-    own took theirs from it: they are carried too, up to the first row with a time (or given when none has one)."""
+    own took theirs from it (and may fold into it, a traceback's last line): they are carried too, up to the first row
+    with a time. When none has one, the whole piece is carried while carry_all, else its rows are given as they are
+    (a file with no times at all: what is carried is parsed again, so it is kept under MAX_CARRY)."""
     p = parser(kind, source)
     shown, pending, start, first = [], [], 0, None    # pending: (where a row began, it or None) before one with a time
     for i in range(len(lines) + 1):
@@ -193,8 +203,8 @@ def parse_piece(lines, kind, source, keep, whole):
     if whole:
         return [e for _, e in pending if e] + shown, [], first and first[1]
     if first is None:
-        if not pending:
-            return [], lines, None      # one row all through: carried whole
+        if not pending or carry_all:
+            return [], lines, None      # nothing settled here: carried whole
         return [e for _, e in pending if e], lines[:pending[0][0]], None
     return shown, lines[:first[0]], first[1]
 
@@ -216,7 +226,7 @@ def follow(pattern, source, emit, path=None, stop=None, every=None, stderr=subpr
     # Only a file that wasn't there when following began is moved on to: two files of one glob both still written
     # (access.log, error.log), or yesterday's touched again, would otherwise take turns and be read again from the
     # start, their old errors sent again
-    magic = glob.has_magic(os.path.expanduser(pattern))
+    magic = is_glob(os.path.expanduser(pattern))
     seen = set(glob.glob(os.path.expanduser(pattern))) if magic else set()
 
     def newer():
