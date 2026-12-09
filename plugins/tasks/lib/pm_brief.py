@@ -36,7 +36,7 @@ def tasks_part(lst, now):
     """Running and started sessions, what waits for the user, what is due or late, then the other open ones in the
     user's order (top-level, with the number of tasks inside each)"""
     rows = sorted(((t, numbering.number(t)) for _, _, t in store.load(lst) if not store.is_done(t)),
-                  key=lambda r: order.key(r[0]))
+                  key=lambda r: (order.rank(r[0]), order.key(r[0])))
     inside = {}
     for t, _ in rows:
         if work.parent(t):

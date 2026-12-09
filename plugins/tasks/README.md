@@ -244,7 +244,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Ctrl L | Land its branch (**Vie deviin**), once it waits to land: on its page or its row in the list |
 | `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
 | `⇧N` in the list, ⌘⇧N | New project (also the + by Projects) |
-| ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due the order is yours; a move never changes a due |
+| ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due high priority comes first, then normal, then low, each in your order; a task you move stays where you put it until its priority changes; a move never changes a due |
 | Drag on a task's page | The tasks inside it have an order of their own, whatever their dues: drag one up or down (⌘Z takes it back). One made or moved inside goes last |
 | Drag to a project | A task dropped on another project in the sidebar moves there, with the tasks inside it (⌘Z takes it back). A marked task takes the other marked ones along, in their order, here and in the list |
 | Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |

@@ -14,6 +14,12 @@ them is the list renumbered, STEP apart.
 A task with a due goes by it (#3941): the order only says which comes first among those due at the same time, the
 same day without a time or the same day and time (group()), and a move never changes the due. In Today those may be
 of several lists: their values are numbers of one scale (seconds from 2001 by default), so they sort together.
+
+Among those, priority comes first (#4871, the user 9.12.): high, then normal, then low (rank()), each in the user's
+order. A task the user moved by hand stays where it was put, whatever its priority: a move writes PLACED, the tier it
+was dropped in, when that isn't its priority's, and it sorts in that tier from then on. A change of its priority takes
+PLACED away (cli.py edit), and it goes among its priority's again. The values themselves stay one scale per tier, so a
+move still writes the moved task alone, renumbering only its tier when there is no room.
 """
 
 from datetime import datetime, timezone
@@ -21,6 +27,8 @@ from datetime import datetime, timezone
 import ics
 
 FIELD = "X-APPLE-SORT-ORDER"
+PLACED = "X-NIGHTDRIVE-PLACED"     # the tier a move put it in, when not its priority's (#4871): high, normal or low
+TIERS = ("high", "normal", "low")
 EPOCH = datetime(2001, 1, 1)
 STEP = 1024     # the gap a renumbered list, and a move to either end, leaves: many moves between two before the next
 
@@ -40,10 +48,33 @@ def key(task):
     return int((utc - EPOCH).total_seconds())
 
 
+def priority_tier(task):
+    """high, normal or low, as iCalendar's PRIORITY reads (1-4 high, 6-9 low, 0 or 5 or none normal)"""
+    p = task.get("PRIORITY", "0").strip()
+    n = int(p) if p.isdigit() else 0
+    return "high" if 1 <= n <= 4 else "low" if n >= 6 else "normal"
+
+
+def tier(task):
+    """The tier it sorts in: where the user put it by hand, else its priority's"""
+    placed = task.get(PLACED).strip().lower()
+    return placed if placed in TIERS else priority_tier(task)
+
+
+def rank(task):
+    """0 high, 1 normal, 2 low: the rows' `rank`, which comes before the order among those due together"""
+    return TIERS.index(tier(task))
+
+
+def unplace(task):
+    """Back among its priority's (a change of priority, #4871)"""
+    task.remove(PLACED)
+
+
 def sort_key(task):
     """Ties (two made in the same second, or values copied from another app) by CREATED, then the UID, so every
     computer shows the same order"""
-    return key(task), ics.as_text(task.time("CREATED")) or "", task.get("UID")
+    return rank(task), key(task), ics.as_text(task.time("CREATED")) or "", task.get("UID")
 
 
 def due(task):
@@ -110,6 +141,31 @@ def target(rows, moving, up=False, down=False, top=False, bottom=False, before=N
     return at
 
 
+def dropped_tier(task, others, at):
+    """The tier a task put at index `at` among `others` (in order) goes in: its own when it fits between its new
+    neighbours' (the end of the high ones and the top of the normal ones are one gap; the top of the list fits a high
+    one), else the one before it, or after it at the top"""
+    before = others[at - 1] if at > 0 else None
+    after = others[at] if at < len(others) else None
+    own = TIERS.index(priority_tier(task))
+    if (before is None or rank(before) <= own) and (after is None or own <= rank(after)):
+        return TIERS[own]
+    return tier(before if before is not None else after)
+
+
+def placed(task, others, at):
+    """{task: new value} as place(), among the tasks of the tier it was dropped in alone, and that tier written on
+    it (PLACED) when it isn't its priority's"""
+    t = dropped_tier(task, others, at)
+    same = [o for o in others if tier(o) == t]
+    before = sum(1 for o in others[:at] if tier(o) == t)
+    if t == priority_tier(task):
+        unplace(task)
+    else:
+        task.set(PLACED, t)
+    return place(same, before)
+
+
 def write(task, value):
     task.put(ics.Line(FIELD, {}, str(value)))
 
@@ -151,7 +207,8 @@ def moved(a, inside, store):
     if at is None:
         return lst, task, None
     others = [t for t in rows if t.get("UID") != uid]
-    values = place(others, at)
+    # Inside a task the order is a plan's steps' alone (inside.py); in a list priority goes first (#4871)
+    values = place(others, at) if among else placed(task, others, at)
     files = {t.get("UID"): p for _, p, t in loaded}
     writes = [(path if t is None else files[t.get("UID")], task if t is None else t, v) for t, v in values.items()]
     sid = store.snapshot([p for p, _, _ in writes])

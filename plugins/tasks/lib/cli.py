@@ -124,6 +124,7 @@ def row(lst, task, now, marks=None):
             "overdue": overdue(due, now) and not done,
             "priority": priority(task), "kind": kind.of(task), "done": done, "completed": ics.as_text(task.time("COMPLETED")),
             "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
+            "rank": order.rank(task),      # high 0, normal 1, low 2, or where a move put it (#4871): before the order
             "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
             "last": last, "last_before": before, "waiting": track.waiting(task),
             "waiting_at": track.waiting_at(task) if not done else "",
@@ -139,9 +140,9 @@ def row(lst, task, now, marks=None):
 
 
 def by_due(r):
-    """The soonest due first, those without one last; the same due in the user's order (order.py, #3941), as the
-    window's Status.byDue"""
-    return (r["due"] is None, r["due"] or "", r["order"], r["created"] or "", r["id"])
+    """The soonest due first, those without one last; the same due by priority (#4871), then in the user's order
+    (order.py, #3941), as the window's Status.byDue: a tie (made in the same second) by number, as there"""
+    return (r["due"] is None, r["due"] or "", r["rank"], r["order"], r["number"] or 0, r["created"] or "", r["id"])
 
 
 def view(rows, name, now):
@@ -384,6 +385,9 @@ def edited(a):
     if a.waiting or a.note is not None or outside.its_work(a.note_append, numbering.number(task)):
         outside.note(task, numbering.number(task), own=task.get(work.SESSION))
     if a.priority is not None:
+        # Another priority frees a task moved by hand: it goes among its new priority's (#4871)
+        if (priority(task) or "normal") != a.priority:
+            order.unplace(task)
         task.set("PRIORITY", PRIORITY[a.priority])
     if a.kind is not None:
         kind.set_kind(task, a.kind)

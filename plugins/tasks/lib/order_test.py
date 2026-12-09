@@ -178,12 +178,56 @@ class Dated(Cli):
                          ["late", "a", "c", "three", "one", "two"])
 
 
+class Priority(Cli):
+    """#4871: in a due group high first, then normal, then low, each in the user's order; a task moved by hand stays
+    where it was put until its priority changes"""
+
+    def setUp(self):
+        super().setUp()
+        self.low = self.run_cli("add", "--list", "Home", "--priority", "low", "--", "low")["id"]
+        self.high = self.run_cli("add", "--list", "Home", "--priority", "high", "--", "high")["id"]
+
+    def test_high_first_and_low_last(self):
+        self.assertEqual(self.titles(), ["high", "one", "two", "three", "low"])
+
+    def test_a_dragged_one_stays_until_its_priority_changes(self):
+        self.run_cli("move", "--to", "top", self.low)                  # dragged over the high one
+        self.assertEqual(self.titles(), ["low", "high", "one", "two", "three"])
+        self.run_cli("add", "--list", "Home", "--priority", "high", "--", "high2")     # a new high comes after it
+        self.assertEqual(self.titles()[0], "low")
+        self.run_cli("edit", "--priority", "normal", self.low)          # freed: among the normal ones
+        self.assertNotIn("low", self.titles()[:2])
+        self.assertEqual(self.titles()[:2], ["high", "high2"])
+        p = next(self.home.glob(f"tasks/*/{self.low}.ics"))
+        self.assertNotIn(order.PLACED, p.read_text())
+
+    def test_between_the_tiers_and_back(self):
+        one, two, three = self.ids
+        self.run_cli("move", "--after", three, self.high)               # a high one put among the normal ones
+        self.assertEqual(self.titles(), ["one", "two", "three", "high", "low"])
+        self.run_cli("move", "--before", one, self.low)                 # a low one at the normal ones' top
+        self.assertEqual(self.titles(), ["low", "one", "two", "three", "high"])
+        self.run_cli("move", "--to", "top", self.high)                  # among its own again: nothing kept
+        self.assertEqual(self.titles(), ["high", "low", "one", "two", "three"])
+        p = next(self.home.glob(f"tasks/*/{self.high}.ics"))
+        self.assertNotIn(order.PLACED, p.read_text())
+
+    def test_the_same_priority_kept_by_hand(self):
+        self.run_cli("move", "--to", "top", self.low)
+        self.run_cli("edit", "--priority", "low", self.low)             # no change: it stays where it was put
+        self.assertEqual(self.titles()[0], "low")
+
+    def test_rank(self):
+        rows = {t["title"]: t["rank"] for t in self.run_cli("list", "--list", "Home")["tasks"]}
+        self.assertEqual((rows["high"], rows["one"], rows["low"]), (0, 1, 2))
+
+
 NODE = shutil.which("node")
 
 
 @unittest.skipUnless(NODE, "needs node to run app/Status.js")
 class Window(unittest.TestCase):
-    """Status.shown: Today and a project by due, the same due in the user's order, not by priority or number"""
+    """Status.shown: Today and a project by due, the same due by rank (priority, #4871), then in the user's order"""
 
     def shown(self, view, rows):
         src = (HERE.parent / "app/Status.js").read_text(encoding="utf-8").replace(".pragma library", "")
@@ -193,16 +237,23 @@ class Window(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         return json.loads(p.stdout)
 
-    def row(self, title, due, order, number, priority=""):
+    def row(self, title, due, order, number, priority="", rank=1):
         return {"id": title, "title": title, "due": due, "order": order, "number": number, "priority": priority,
-                "done": False, "list_id": "home", "overdue": False}
+                "rank": rank, "done": False, "list_id": "home", "overdue": False}
 
     def test_same_day_by_order(self):
-        rows = [self.row("x", "2026-11-30", 30, 1, "high"), self.row("y", "2026-11-30", 10, 2),
+        rows = [self.row("x", "2026-11-30", 30, 1), self.row("y", "2026-11-30", 10, 2),
                 self.row("t", "2026-11-30T09:00", 0, 3), self.row("z", "2026-11-30", 20, 4),
                 self.row("n", None, 5, 5)]
         self.assertEqual(self.shown({"kind": "today"}, rows), ["y", "z", "x", "t"])
         self.assertEqual(self.shown({"kind": "list", "id": "home"}, rows), ["y", "z", "x", "t", "n"])
+
+    def test_same_day_by_rank_first(self):
+        """#4871: rank (lib/order.py) before the order, in its due group only"""
+        rows = [self.row("lo", "2026-11-30", 0, 1, "low", 2), self.row("n", "2026-11-30", 10, 2),
+                self.row("hi", "2026-11-30", 30, 3, "high", 0), self.row("t", "2026-11-30T09:00", 0, 4, "low", 2),
+                self.row("x", None, 5, 5, "high", 0)]
+        self.assertEqual(self.shown({"kind": "list", "id": "home"}, rows), ["hi", "n", "lo", "t", "x"])
 
 
 class TwoComputers(unittest.TestCase):
