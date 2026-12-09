@@ -2,26 +2,32 @@
 ending, once each, to a fake `signals` command (NIGHTDRIVE_SIGNALS)."""
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 
 CMD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin/airplay-receiver")
 
 
 class Active(unittest.TestCase):
+    def fake(self, tmp):
+        """The fake signals command and qs in tmp: (the environment, the log of what was sent)."""
+        log, sig = os.path.join(tmp, "sent"), os.path.join(tmp, "signals")
+        with open(sig, "w") as f:
+            f.write(f'#!/bin/sh\nprintf "%s\\n" "$*" >> {log}\n')
+        os.chmod(sig, 0o755)
+        # A qs of its own: a device asking for the PIN opens the code dialog, never on the desktop from a test
+        with open(os.path.join(tmp, "qs"), "w") as f:
+            f.write("#!/bin/sh\nexit 0\n")
+        os.chmod(os.path.join(tmp, "qs"), 0o755)
+        return {**os.environ, "NIGHTDRIVE_SIGNALS": sig, "XDG_RUNTIME_DIR": tmp, "PATH": f"{tmp}:/usr/bin:/bin"}, log
+
     def follow(self, lines):
         tmp = tempfile.mkdtemp()
         try:
-            log, sig = os.path.join(tmp, "sent"), os.path.join(tmp, "signals")
-            with open(sig, "w") as f:
-                f.write(f'#!/bin/sh\nprintf "%s\\n" "$*" >> {log}\n')
-            os.chmod(sig, 0o755)
-            # A qs of its own: a device asking for the PIN opens the code dialog, never on the desktop from a test
-            with open(os.path.join(tmp, "qs"), "w") as f:
-                f.write("#!/bin/sh\nexit 0\n")
-            os.chmod(os.path.join(tmp, "qs"), 0o755)
-            env = {**os.environ, "NIGHTDRIVE_SIGNALS": sig, "XDG_RUNTIME_DIR": tmp, "PATH": f"{tmp}:/usr/bin:/bin"}
+            env, log = self.fake(tmp)
             out = subprocess.run([CMD, "follow"], input="\n".join(lines) + "\n", capture_output=True, text=True,
                                  env=env, timeout=10).stdout
             self.assertEqual(out.splitlines(), lines, "UxPlay's lines pass on to the journal as they are")
@@ -54,6 +60,25 @@ class Active(unittest.TestCase):
     def test_no_stream_no_signal(self):
         self.assertEqual(self.follow(["Accepted IPv4 client on socket 31, port 50001", "Connection closed on socket 31",
                                       "Open connections: 0"]), [])
+
+    def test_stopped_mid_stream_says_off(self):
+        # systemctl restart (watch_sleep, after every sleep) while a phone mirrors: TERM, not the end of UxPlay's output
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        env, log = self.fake(tmp)
+        p = subprocess.Popen([CMD, "follow"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, env=env, text=True)
+        self.addCleanup(p.kill)
+        p.stdin.write("connection request from Phone (iPhone15,2) with deviceID = X\nbegin video stream wxh = 1x1\n")
+        p.stdin.flush()
+        for _ in range(100):
+            if os.path.exists(log):
+                break
+            time.sleep(0.05)
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(p.wait(timeout=10), 0)
+        with open(log) as f:
+            sent = f.read().splitlines()
+        self.assertEqual([s.split()[-2] for s in sent], ["on:=true", "on:=false"])
 
 
 if __name__ == "__main__":
