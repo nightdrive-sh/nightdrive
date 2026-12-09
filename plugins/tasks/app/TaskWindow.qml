@@ -253,7 +253,7 @@ FloatingWindow {
             onShowOutside: taskRuns.showOutside(tw.openTask)
             trial: taskRuns.trial
             onTryIt: taskRuns.tryIt()
-            onLand: taskRuns.land(tw.openTask)
+            onLand: repo => taskRuns.land(tw.openTask, repo)
             landing: taskRuns.landingId === tw.openId && tw.openId !== ""
             picksAccount: taskRuns.picksAccount
             account: taskRuns.account

@@ -30,7 +30,8 @@ QtObject {
     // Done, or open again (Done's rows). A task with open tasks inside asks first, as Done marks them done too
     // (--with-inner, #4084); after() runs once it goes ahead (the page closes), not on the question's Cancel. Steps of
     // the user's own not ticked (#4205) ask before that, and yes ticks them in the same change (--steps-done). First of
-    // all, what still waits (#4303): its run's files uncommitted, or the task's waiting; yes gives --anyway
+    // all, what still waits (#4303): its run's files uncommitted, its commits not landed (#4700) or the task's
+    // waiting; yes gives --anyway
     function toggleDone(t, after) {
         if (!t) return
         const inside = t.done ? [] : Status.openInside(t, app.tasks)

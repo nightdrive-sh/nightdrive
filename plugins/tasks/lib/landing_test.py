@@ -191,7 +191,7 @@ class Landing(worktree_test.Worktree):
         self.started()
         self.write(self.wt / "a.txt", "two\n")
         self.commit(self.wt, "Second (#1)")
-        self.tasks("done", "1")
+        self.tasks("done", "--anyway", "1")      # it asks first (#4700): worktree_test's own
         self.assertNotIn("to_land", self.waiting())
 
     def other_repo(self):
@@ -218,6 +218,10 @@ class Landing(worktree_test.Worktree):
         row = self.waiting()
         self.assertEqual([(x["repo"], x["land_word"], x["to_land"]) for x in row["lands"]],
                          [("companion", "Vie main-haaraan · companion", 1), ("dotfiles", "Julkaise · dotfiles", 1)])
+        # Done asks about both, each with its repo (#4700): the window from held, a terminal and Companion from waits
+        self.assertEqual([x["held"] for x in row["lands"]], ["1 commit not in main of companion", "1 commit not in dev of dotfiles"])
+        self.assertEqual(sorted(self.tasks("show", "--json", "1")["waits"]),
+                         ["1 commit not in dev of dotfiles", "1 commit not in main of companion"])
         self.assertEqual(self.tasks("land", "--state", "--json", "--repo", "companion", "1")["base"], "main")
         out = self.tasks("land", "--json", "--ready", "--repo", "dotfiles", "1")
         self.assertEqual((out["landed"], out["repo"], out["base"]), (True, "dotfiles", "dev"))

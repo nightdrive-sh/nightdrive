@@ -306,11 +306,13 @@ function uncommittedWords(u) {
     return (u.count === 1 ? "1 file" : u.count + " files") + " uncommitted in " + u.folder
 }
 
-// What the user's Done would leave behind (#4303): its run's files uncommitted, or why it waits; [] for nothing.
-// The window and Companion ask first, then give `done --anyway`
+// What the user's Done would leave behind (#4303): its run's files uncommitted, its commits not landed, or why it
+// waits; [] for nothing. The window and Companion ask first, then give `done --anyway`
 function waitsStill(task) {
     if (!task || task.done) return []
-    return (task.uncommitted ? [uncommittedWords(task.uncommitted)] : []).concat(task.waiting ? [task.waiting] : [])
+    // Its branch's commits not landed (#4700): "2 commits not in dev", one per repo (lib/landing.py held_words)
+    const unlanded = (task.lands || []).map(l => l.held).filter(w => w)
+    return (task.uncommitted ? [uncommittedWords(task.uncommitted)] : []).concat(unlanded, task.waiting ? [task.waiting] : [])
 }
 
 // The steps the user does themselves not ticked yet (lib/steps.py, #4205): the row's mark, Done's question

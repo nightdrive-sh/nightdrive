@@ -148,10 +148,16 @@ def waiting_fields(lst, got, many):
         repo = worktree.repo_of(wt)
         text = word(lst, base) if not many or mine(home, wt) else default_word(base)
         lands.append({"repo": repo, "to_land": commits, "land_word": f"{text} · {repo}" if many else text,
-                      "land_at": at * 1000, "to_try": tryable(wt, base)})
+                      "land_at": at * 1000, "to_try": tryable(wt, base), "held": held_words(commits, base, repo, many)})
     first = lands[0]
     return {"to_land": first["to_land"], "land_word": first["land_word"], "land_at": min(x["land_at"] for x in lands),
             "to_try": any(x["to_try"] for x in lands), "lands": lands}
+
+
+def held_words(commits, base, repo, many):
+    """"2 commits not in dev" ("… of companion" when it has several repos): the user's Done asks about it, as a done task
+    leaves Needs you's Land (#4700). The window's question reads it from lands, the terminal's from done_held.py"""
+    return f"{commits} commit{'' if commits == 1 else 's'} not in {base}" + (f" of {repo}" if many else "")
 
 
 def mine(home, wt):

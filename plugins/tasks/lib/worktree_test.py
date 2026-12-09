@@ -86,6 +86,7 @@ class Worktree(unittest.TestCase):
         self.assertFalse(self.tasks("land", "--json", "1")["landed"])
         # Done: its worktree and branch go. Resumed: the same place again, on dev's commits
         self.until(lambda: not self.tasks("runs", "--json")[out_sid(self)]["running"])
+        self.assertEqual(self.tasks("show", "--json", "1")["waits"], [], "landed: Done has nothing to ask")
         self.tasks("done", "1")
         self.assertFalse(self.wt.exists())
         self.assertEqual(self.git(self.repo, "branch", "--list", "task/1"), "")
@@ -154,7 +155,12 @@ class Worktree(unittest.TestCase):
         self.write(self.wt / "a.txt", "mine\n")
         self.commit(self.wt, "Mine (#1)")
         self.until(lambda: not any(r["running"] for r in self.tasks("runs", "--json").values()))
-        self.tasks("done", "1")
+        # Done asks first (#4700): a done task leaves Needs you's Land, so the commit would wait unseen. No terminal
+        # to ask in here: it refuses, and --anyway is the user's yes
+        p = self.tasks("done", "1", ok=False)
+        self.assertIn("#1 still waits: 1 commit not in dev.", p.stderr)
+        self.assertFalse(self.tasks("show", "--json", "1")["done"])
+        self.tasks("done", "--anyway", "1")
         self.assertTrue(self.wt.exists())
         rows = self.tasks("worktrees", "--json", "--tidy")["worktrees"]
         self.assertEqual([(r["number"], r["done"], len(r["commits"])) for r in rows], [(1, True, 1)])
