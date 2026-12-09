@@ -14,8 +14,9 @@ save valid, then check:
   made-up key in a test goes in a `_test.py` or `.gitleaks.toml`; another harmless line ends in `gitleaks:allow (why)`,
   before it is pushed; one already pushed has its fingerprint in `.gitleaksignore` (landing changes a commit's id).
 - No test reaches the user's signal bus, where a signal sets off their rules (#3816). Run a test only through
-  `check.py --test FILE`, never as `python3 FILE`: by hand it has the desktop's `XDG_RUNTIME_DIR`, and so the bus. A
-  sender finds the bus only through `$XDG_RUNTIME_DIR` (or `signals emit`), never a `/run/user/UID` fallback, and
+  `check.py --test FILE`, never as `python3 FILE`: by hand it has the desktop's `XDG_RUNTIME_DIR`, and so the bus.
+  Checking that it fails on the old code too (in a worktree of HEAD): unsetting `DBUS_SESSION_BUS_ADDRESS` isn't enough,
+  as `DISPLAY` autolaunches D-Bus, and a test's `secret-tool` asked the user for a keyring password (#4751). A sender finds the bus only through `$XDG_RUNTIME_DIR` (or `signals emit`), never a `/run/user/UID` fallback, and
   sends nothing without it; a new one goes in `.github/ci/bus_isolation_test.py`, which fails until it is listed there.
 
 A Tasks run works in a worktree of its own instead (`plugins/tasks/README.md`), which isn't live until it lands: try it
