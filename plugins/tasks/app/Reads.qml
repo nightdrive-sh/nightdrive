@@ -110,10 +110,11 @@ Item {
     }
     function readThread() {
         const t = app.openTask
-        if (!t || !t.session) return
+        if (!t || !t.session) { app.readingId = ""; return }
         // Only something new replaces it: a new model would put a conversation scrolled back at its end again
         threadCli.run(["thread", "--json", t.id], d => {
             if (d) { talk.outbox.seen(t.id, d.thread); threads.keep(t.id, d.thread) }
+            if (app.readingId === t.id) app.readingId = ""      // read, or failed: the pane says what it has
             if (d && app.openTask && app.openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(app.lines)) app.lines = d.thread
         })
     }

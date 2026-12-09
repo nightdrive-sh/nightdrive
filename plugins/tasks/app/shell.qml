@@ -198,7 +198,10 @@ ShellRoot {
         function openWindow(t) { taskWindows.open(t) }
         // While one is open, the reads below go on with this window hidden: that one shows what they read
         readonly property bool reading: visible || taskWindows.count > 0
-        onOpenIdChanged: { Qt.callLater(history.note); lines = threads.get(openId) || []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
+        // A page whose thread isn't in the cache shows a turning mark until its first read comes (#4911), not "The
+        // session has said nothing yet." over a thread not read yet. Reads.readThread clears it
+        property string readingId: ""
+        onOpenIdChanged: { Qt.callLater(history.note); lines = threads.get(openId) || []; readingId = threads.get(openId) ? "" : openId; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
 
         // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
         // Needs you until the next turn. A reply that comes while the page is open and in front is read too
@@ -474,6 +477,7 @@ ShellRoot {
                 states: win.states
                 tasks: win.tasks
                 lines: talk.outbox.merged(win.openId, win.lines)
+                loading: win.readingId !== "" && win.readingId === win.openId
                 outbox: talk.outbox
                 backTo: win.view.name || ""
                 look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})

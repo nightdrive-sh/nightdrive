@@ -18,6 +18,7 @@ Rectangle {
     property var lines: []            // lib/pending.py's lines: {role, kind (text, tool), text, pending, from, status}
     property string kind: ""          // the session's state, as the app names it
     property bool hasSession: false
+    property bool loading: false      // its lines being read the first time: a turning mark, not the empty pane's words
     // Its turn runs (#4005): Working, turning, as the thread's last line, under what Claude has said so far
     property bool working: false
     property string title: "Claude"
@@ -403,9 +404,10 @@ Rectangle {
         height: thread.working && thread.lines.length ? threadWorking.height + 14 : 0
         ClaudeWorking { id: threadWorking; c: thread.c; visible: parent.height > 0; anchors.bottom: parent.bottom }
     }
+    ClaudeLoading { anchors.centerIn: list; c: thread.c; loading: thread.loading && thread.lines.length === 0 }
     AppEmpty {
         anchors.centerIn: list
-        visible: thread.lines.length === 0
+        visible: thread.lines.length === 0 && !thread.loading
         room: list.width - 40
         c: thread.c
         title: thread.emptyTitle

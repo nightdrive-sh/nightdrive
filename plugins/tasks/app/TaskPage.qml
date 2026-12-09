@@ -16,6 +16,7 @@ Item {
     property var states: ({})
     property var tasks: []             // the window's, for the thread's done cards (#4091)
     property var lines: []
+    property bool loading: false        // the thread's first read not come yet (#4911)
     property var outbox: null          // TaskTalk's: its thread learns what failed (#4773)
     property string backTo: ""
     property bool backShown: true      // a task's own window (TaskWindow) has none until a task inside is opened there
@@ -418,6 +419,7 @@ Item {
         id: thread
         c: page.c
         lines: page.lines
+        loading: page.loading
         tasks: page.tasks
         own: page.task.number || 0
         kind: page.st.kind

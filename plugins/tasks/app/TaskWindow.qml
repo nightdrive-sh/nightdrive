@@ -114,15 +114,17 @@ FloatingWindow {
 
     // Trashed (TaskEdits empties openId), or gone from the files (another computer, a terminal): the window closes
     onOpenTaskChanged: if (!openTask && (!openId || main.opened)) Qt.callLater(() => { if (!tw.openTask) tw.visible = false })
-    onOpenIdChanged: { lines = main.threadCache.get(openId) || []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
+    property string readingId: ""      // its first read not come yet: a turning mark (#4911), as the main window's
+    onOpenIdChanged: { lines = main.threadCache.get(openId) || []; readingId = main.threadCache.get(openId) ? "" : openId; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
 
     Cli { id: cli }
     Cli { id: threadCli }
     function readThread() {
         const t = openTask
-        if (!t || !t.session) return
+        if (!t || !t.session) { readingId = ""; return }
         threadCli.run(["thread", "--json", t.id], d => {
             if (d) { talk.outbox.seen(t.id, d.thread); main.threadCache.keep(t.id, d.thread) }
+            if (readingId === t.id) readingId = ""
             if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
         })
     }
@@ -239,6 +241,7 @@ FloatingWindow {
             states: tw.states
             tasks: tw.tasks
             lines: talk.outbox.merged(tw.openId, tw.lines)
+            loading: tw.readingId !== "" && tw.readingId === tw.openId
             outbox: talk.outbox
             backShown: tw.trail.length > 0
             backTo: { const p = tw.tasks.find(t => t.id === tw.trail[tw.trail.length - 1]); return p ? "#" + p.number : "" }
