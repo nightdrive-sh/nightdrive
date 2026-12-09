@@ -134,7 +134,7 @@ def content(p):
         out["task"] = p["task"]
     if isinstance(p.get("open"), str) and p["open"]:
         out["open"] = p["open"]
-    if p["app"] == "remind" and isinstance(p.get("remind"), str) and remindapi.ID.match(p["remind"]):
+    if p["app"] == "remind" and isinstance(p.get("remind"), str) and remindapi.ID.fullmatch(p["remind"]):
         out["remind"] = p["remind"]     # the reminder's id, for the notification's Done and Later (#4498)
     return json.dumps(out, ensure_ascii=False).encode()
 

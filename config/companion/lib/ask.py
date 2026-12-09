@@ -32,8 +32,8 @@ PROMPT_SHOWN = 80           # characters of the last request the tile shows
 INPUT_MAX = 200             # characters of a tool's argument the page gets (AskClaudeTools.js shows 60)
 NAME_MAX = 40               # the conversation's name (claude -n): the request's first line, as the toast names it
 START_WAIT = 20             # seconds ask-claude --start may take
-ID = re.compile(r"^[0-9a-f-]{36}$")
-FILE = re.compile(r"^[^/\\\x00]{1,255}$")
+ID = re.compile(r"[0-9a-f-]{36}")
+FILE = re.compile(r"[^/\\\x00]{1,255}")
 
 
 class AskError(ValueError):
@@ -117,7 +117,7 @@ class Ask:
         self.fixing = None  # the thread that asks it
 
     def conv_dir(self, cid):
-        if not isinstance(cid, str) or not ID.match(cid):
+        if not isinstance(cid, str) or not ID.fullmatch(cid):
             raise AskError(404, "No such conversation")
         return os.path.join(self.dir, cid)
 
@@ -128,7 +128,7 @@ class Ask:
                 cid = f.read().strip()
         except OSError:
             return None
-        return cid if ID.match(cid) else None
+        return cid if ID.fullmatch(cid) else None
 
     def _events(self, cid):
         return os.path.join(self.conv_dir(cid), "events.jsonl")
@@ -218,7 +218,7 @@ class Ask:
 
     def file(self, cid, name):
         """(path, mime) of a card's file: only one a card names, its type as results.py sniffed it"""
-        if not FILE.match(name or "") or name in (".", ".."):
+        if not FILE.fullmatch(name or "") or name in (".", ".."):
             raise AskError(404, "No such file")
         for c in self.results(cid)["cards"]:
             if c.get("file") == name:

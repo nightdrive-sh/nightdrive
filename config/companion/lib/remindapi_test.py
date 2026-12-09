@@ -79,6 +79,7 @@ class RequestTest(unittest.TestCase):
         api = remindapi.Remind(run, lambda rid: None)
         for parts, body, code in ((["r1", "later"], {"choice": "5"}, 400), (["r1", "later"], None, 400),
                                   (["r 1", "done"], None, 400), (["..", "done"], None, 400),
+                                  (["r1\n", "done"], None, 400),
                                   (["r1", "cancel"], None, 404), (["r1"], None, 404), (["r1", "done", "x"], None, 404)):
             self.assertEqual(api.post(parts, body)[0], code, (parts, body))
         self.assertEqual(run.calls, [])

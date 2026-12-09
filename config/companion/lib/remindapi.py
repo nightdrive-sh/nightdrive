@@ -17,7 +17,7 @@ import subprocess
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 REMIND = os.path.realpath(os.path.join(HERE, "../../hypr/scripts/remind"))
-ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")         # remind_open.ID
+ID = re.compile(r"[A-Za-z0-9_-]{1,64}")         # remind_open.ID
 CHOICES = ("15", "60", "tomorrow")                # remind_open.LATER and tomorrow, RemindOpen.laterChoices
 TIMEOUT = 15                                      # seconds: remind takes the timers' lock and may start a timer
 
@@ -47,7 +47,7 @@ class Remind:
         if len(parts) != 2 or parts[1] not in ("done", "later"):
             return 404, {"error": "No such request"}
         rid, what = parts
-        if not ID.match(rid):
+        if not ID.fullmatch(rid):
             return 400, {"error": "No such reminder"}
         args = [what, rid]
         if what == "later":

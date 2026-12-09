@@ -95,7 +95,7 @@ class StoreTest(unittest.TestCase):
             box.press(mid, 0)                  # a run only once its card was seen
         with self.assertRaisesRegex(inbox.InboxError, "Claude session"):
             box.press(mid, "session")          # an app's message has no session
-        for bad in ("make", "-1", "--yes", None):
+        for bad in ("make", "-1", "--yes", None, "²", "1\n", "12345"):
             with self.assertRaisesRegex(inbox.InboxError, "No such button"):
                 box.press(mid, bad)
         # Left on another computer (the Hub brought it): its run works there alone
@@ -155,7 +155,7 @@ class StoreTest(unittest.TestCase):
 
     def test_ids_are_checked_before_the_command(self):
         box = inbox.Inbox()
-        for bad in ("--all", "../x", "a3f1", "", None):
+        for bad in ("--all", "../x", "a3f1", "", None, "20261120-101500-ffff\n"):
             with self.assertRaises(inbox.InboxError):
                 box.read(bad)
         with self.assertRaises(inbox.InboxError):

@@ -53,8 +53,8 @@ class Offer(Base):
         self.assertEqual(self.cards.offer(card()), {"skip": True})
 
     def test_odd_cards(self):
-        for odd in (None, "x", card(id="../x"), card(id=CID.upper()), dict(card(), fields="no"),
-                    card(fields=[{"text": "x" * (cards.CARD_MAX + 1)}])):
+        for odd in (None, "x", card(id="../x"), card(id=CID.upper()), card(id=CID + "\n"),
+                    dict(card(), fields="no"), card(fields=[{"text": "x" * (cards.CARD_MAX + 1)}])):
             self.assertEqual(self.cards.offer(odd), {"skip": True})
 
     def test_taken(self):

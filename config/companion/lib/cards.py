@@ -26,7 +26,7 @@ SOCKET = os.path.join(access.RUNTIME, "nightdrive", "companion-card.sock")
 AWAY_TIMEOUT = 300       # seconds a card waits on the phone (confirm.py's TIMEOUT is the screen's 60)
 GRACE = 3                # seconds past its time a card is kept, so confirm.py reads "timeout" rather than "gone"
 CARD_MAX = 1024 * 1024   # bytes of a card's JSON: longer ones are the screen's (Claude's texts are at most 100 000)
-ID = re.compile(r"^[0-9a-f]{16}$")
+ID = re.compile(r"[0-9a-f]{16}")
 ANSWERS = ("allow", "deny", "rest")
 
 
@@ -50,7 +50,7 @@ class Cards:
 
     def offer(self, card):
         """{id, desk} when the phone takes it, else {skip: true}"""
-        if not isinstance(card, dict) or not ID.match(str(card.get("id", ""))) or not isinstance(card.get("fields"), list):
+        if not isinstance(card, dict) or not ID.fullmatch(str(card.get("id", ""))) or not isinstance(card.get("fields"), list):
             return {"skip": True}
         if len(json.dumps(card)) > CARD_MAX:
             return {"skip": True}
@@ -151,7 +151,7 @@ def answer(cards, req):
     if op == "offer":
         return cards.offer(req.get("card"))
     cid = req.get("id") if isinstance(req, dict) else None
-    if not isinstance(cid, str) or not ID.match(cid):
+    if not isinstance(cid, str) or not ID.fullmatch(cid):
         return {"error": "No such card"}
     if op == "answer":
         return {"answer": cards.answer(cid)}

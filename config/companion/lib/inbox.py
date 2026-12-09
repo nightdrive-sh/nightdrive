@@ -23,7 +23,7 @@ from urllib.parse import quote
 CLI = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))), "inbox", "cli.py")
 TIMEOUT = 15        # seconds a command may take: a list reads a few dozen small JSON files
 LIMIT = 100         # messages a list gives: the newest; the window has the rest
-ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{4}$")    # store.py's: nothing else reaches the command
+ID = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{4}")    # store.py's: nothing else reaches the command
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "web")
 
 
@@ -32,7 +32,7 @@ class InboxError(ValueError):
 
 
 def message_id(mid):
-    if not isinstance(mid, str) or not ID.match(mid):
+    if not isinstance(mid, str) or not ID.fullmatch(mid):
         raise InboxError("No such message")
     return mid
 
@@ -155,7 +155,7 @@ class Inbox:
         """A button pressed, as the window's (press.py): N, or the sender's session or task. What it did, for the page.
         seen: the button as the page showed it (show's), so the command refuses one put in its place since (#4815)"""
         which = str(which)
-        if not (which.isdigit() or which in PRESSABLE):
+        if not (re.fullmatch(r"[0-9]{1,4}", which) or which in PRESSABLE):
             raise InboxError("No such button")
         return run("press", message_id(mid), which, *(["--yes"] if yes else []),
                    *(["--target", str(target)] if target else []), *seen_args(seen))
