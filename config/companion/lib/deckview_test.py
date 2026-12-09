@@ -131,6 +131,14 @@ class View(unittest.TestCase):
             self.assertEqual(deckview.get(self.view, ["cover"], {})[0], 404)
             self.assertEqual(urlopen.call_count, 1)
 
+    def test_only_the_last_covers_named_are_kept(self):
+        with mock.patch.object(deckview, "URLS_KEPT", 2):
+            for album in "abca":
+                with mock.patch.object(self.view, "_cover_url", return_value=f"https://i.scdn.co/image/{album}"):
+                    self.view.changed()
+                    self.view.state()
+        self.assertEqual(list(self.view.urls.values()), ["https://i.scdn.co/image/c", "https://i.scdn.co/image/a"])
+
     def test_cover_not_an_image(self):
         self.view.state()
         fetched = mock.MagicMock()

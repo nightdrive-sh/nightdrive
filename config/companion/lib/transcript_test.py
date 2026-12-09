@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import transcript  # noqa: E402
@@ -28,6 +29,20 @@ def queued(prompt, origin="human", mode="prompt"):
     return {"type": "attachment", "isSidechain": False,
             "attachment": {"type": "queued_command", "prompt": prompt, "commandMode": mode,
                            "origin": {"kind": origin}, "humanTurn": True}}
+
+
+class CacheTest(unittest.TestCase):
+    def test_only_the_last_transcripts_are_kept(self):
+        paths = []
+        for i in range(3):
+            fd, path = tempfile.mkstemp(suffix=".jsonl")
+            self.addCleanup(os.remove, path)
+            os.close(fd)
+            paths.append(path)
+        with mock.patch.object(transcript, "KEPT", 2), mock.patch.object(transcript, "_cache", transcript.OrderedDict()):
+            for path in paths[:2] + paths[:1] + paths[2:]:
+                transcript.last(path, "/nowhere", time.time())
+            self.assertEqual(list(transcript._cache), [paths[0], paths[2]])
 
 
 class RecentTest(unittest.TestCase):

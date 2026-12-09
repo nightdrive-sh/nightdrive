@@ -13,6 +13,8 @@ import os
 import re
 import shutil
 import subprocess
+import threading
+from collections import OrderedDict
 
 import permission
 
@@ -27,6 +29,7 @@ QUICK = {"command", "description", "timeout"}   # a Bash request with no more th
 ASK = "AskUserQuestion"
 LONG = 6000                        # characters of one text in its view, as transcript.LONG
 UNDO_MAX = 100                     # undos in one added card's Undo (a run adds a few dozen at most)
+THREADS_KEPT = 16                  # runs' threads kept for the view, the most recently asked (one can be long)
 MAX_INPUT = 200_000                # characters of an input shown for Review: past it, Deny alone (runs_bar.MAX_ASK)
 
 
@@ -346,7 +349,10 @@ def show(run):
                      start_new_session=True)
 
 
-_threads = {}     # session id → (the transcript's mtime and size, the thread): the view asks every 2 s
+# session id → (the transcript's mtime and size, the thread): the view asks every 2 s. The last THREADS_KEPT only:
+# every run since the server started would stay in memory otherwise.
+_threads = OrderedDict()
+_threads_lock = threading.Lock()   # the server's threads share it
 
 
 def thread(run):
@@ -357,10 +363,16 @@ def thread(run):
         key = (st.st_mtime_ns, st.st_size)
     except (OSError, TypeError):
         key = None
-    kept = _threads.get(run.sid)
-    if key and kept and kept[0] == key:
-        return kept[1]
+    with _threads_lock:
+        kept = _threads.get(run.sid)
+        if key and kept and kept[0] == key:
+            _threads.move_to_end(run.sid)
+            return kept[1]
     got = _call(run.argv("thread") if run.task else run.argv("show"), timeout=30)
     lines = _cut(got.get("thread") if isinstance(got, dict) else None)
-    _threads[run.sid] = (key, lines)
+    with _threads_lock:
+        _threads[run.sid] = (key, lines)
+        _threads.move_to_end(run.sid)
+        while len(_threads) > THREADS_KEPT:
+            _threads.popitem(last=False)
     return lines

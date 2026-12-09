@@ -10,6 +10,8 @@ import glob
 import json
 import os
 import re
+import threading
+from collections import OrderedDict
 
 CLAUDE = os.environ.get("CLAUDE_CONFIG_DIR", os.path.expanduser("~/.claude"))
 TAIL = 256 * 1024     # bytes read from the end: a last message is rarely longer
@@ -42,8 +44,11 @@ NEWS = re.compile(r"(?:^|\n\n)\[Since your last turn: [^\n]*\](?=\n\n|\s*$)")
 # A command's own `cd somewhere &&` (or ;) before what it runs: the session's folder is on its tile already
 CD = re.compile(r"^\s*cd\s+(\"[^\"]*\"|'[^']*'|\S+)\s*(&&|;)\s*")
 
-_cache = {}           # path → (mtime, size, result), for last()
-_recent_cache = {}    # the same for recent()
+# path → (mtime, size, result), for last(); the last KEPT transcripts asked for, not all since the server started
+KEPT = 64
+_cache = OrderedDict()
+_recent_cache = OrderedDict()    # the same for recent()
+_cache_lock = threading.Lock()   # the server's threads share them
 
 
 def _short(text, limit=SHOWN):
@@ -314,14 +319,20 @@ def _cached(cache, where, read, empty):
     if not found:
         return empty
     mtime, size, path = found
-    hit = cache.get(path)
-    if hit and hit[:2] == (mtime, size):
-        return hit[2]
+    with _cache_lock:
+        hit = cache.get(path)
+        if hit and hit[:2] == (mtime, size):
+            cache.move_to_end(path)
+            return hit[2]
     try:
         result = read(path)
     except OSError:
         result = empty
-    cache[path] = (mtime, size, result)
+    with _cache_lock:
+        cache[path] = (mtime, size, result)
+        cache.move_to_end(path)
+        while len(cache) > KEPT:
+            cache.popitem(last=False)
     return result
 
 

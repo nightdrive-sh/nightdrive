@@ -120,6 +120,15 @@ class CommandTest(unittest.TestCase):
             self.assertEqual((first, again), ([["/bin/tasks", "thread", "--json", "3929"]], []))
 
 
+    def test_only_the_last_threads_are_kept(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as t, mock.patch.object(taskruns, "THREADS_KEPT", 2), \
+                mock.patch.object(taskruns, "_threads", taskruns.OrderedDict()):
+            runs = [taskruns.Run(row(transcript=t.name, id=f"keep-{i}-" + SID[:8])) for i in range(3)]
+            out = json.dumps({"thread": []})
+            for run in runs[:2] + runs[:1] + runs[2:]:    # the first asked again: the second is the oldest
+                self.calls(taskruns.thread, run, out=out)
+            self.assertEqual(list(taskruns._threads), [runs[0].sid, runs[2].sid])
+
 class LookTest(unittest.TestCase):
     def test_a_run_is_a_tile(self):
         s = sessions.Sessions()

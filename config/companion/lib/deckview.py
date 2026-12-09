@@ -43,6 +43,7 @@ RETRY = 30              # seconds between tries to reach a bus that isn't there
 TIMEOUT = 10            # seconds for a `deck` command
 AFTER_CONTROL = 1.0     # seconds after a control the state is asked again
 COVERS = 16             # covers kept in memory
+URLS_KEPT = 256         # cover ids the page may still ask for (an album a page showed a while ago)
 COVER_MAX = 2 * 1024 * 1024
 COVER_TIMEOUT = 8
 
@@ -81,7 +82,7 @@ class Computer:
         self.listen = listen
         self.listener = None
         self.wake = wake        # the state loop's: a change heard reaches the page at once
-        self.urls = {}          # cover id → its address, for /api/deck/cover
+        self.urls = OrderedDict()       # cover id → its address for /api/deck/cover, the last URLS_KEPT
         self.images = OrderedDict()     # address → (bytes, type)
 
     def installed(self):
@@ -130,6 +131,9 @@ class Computer:
         with self.lock:
             if url:
                 self.urls[cover_id(url)] = url
+                self.urls.move_to_end(cover_id(url))
+                while len(self.urls) > URLS_KEPT:
+                    self.urls.popitem(last=False)
             self.cached = (changes, time.monotonic(), answer)
         return answer
 
