@@ -16,11 +16,16 @@ def slot_path(name):
 
 
 def read_slot(name):
-    """A test window's slot: {output, x, y, w, h, scale, pid} (x, y from its screen's corner), or None."""
+    """A test window's slot: {output, x, y, w, h, scale, pid} (x, y from its screen's corner), and owner (testwin's
+    own pid) and kept (--keep) when written with them, or None."""
     try:
         with open(slot_path(name)) as f:
-            out, x, y, w, h, s, pid = f.read().split()[:7]
-        return {"output": out, "x": int(x), "y": int(y), "w": int(w), "h": int(h), "scale": float(s), "pid": int(pid)}
+            fields = f.read().split()
+        out, x, y, w, h, s, pid = fields[:7]
+        d = {"output": out, "x": int(x), "y": int(y), "w": int(w), "h": int(h), "scale": float(s), "pid": int(pid)}
+        if len(fields) >= 9:      # an older testwin's slot has neither
+            d["owner"], d["kept"] = int(fields[7]), fields[8] == "1"
+        return d
     except (OSError, ValueError):
         return None
 
@@ -28,7 +33,9 @@ def read_slot(name):
 def write_slot(name, d):
     tmp = slot_path(name) + ".tmp"
     with open(tmp, "w") as f:
-        f.write(f'{d["output"]} {d["x"]} {d["y"]} {d["w"]} {d["h"]} {d["scale"]:g} {d["pid"]}\n')
+        # test-display.lua reads only the first five fields: the rest are testwin's own
+        extra = f' {d["owner"]} {1 if d.get("kept") else 0}' if "owner" in d else ""
+        f.write(f'{d["output"]} {d["x"]} {d["y"]} {d["w"]} {d["h"]} {d["scale"]:g} {d["pid"]}{extra}\n')
     os.replace(tmp, slot_path(name))
 
 

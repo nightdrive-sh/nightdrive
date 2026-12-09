@@ -1,8 +1,8 @@
-"""Places (Dashboard #3275): a name the user gives to one or more Wi-Fi networks (work = "Feature"), for reminders and
+"""Places (Dashboard #3275): a name the user gives to one or more Wi-Fi networks (work = "OfficeWiFi"), for reminders and
 scheduled commands that wait for arriving at or leaving one. This file holds the places and the Wi-Fi now; the
 `places` command beside it is its CLI, and the detection of arriving and leaving builds on it (#3277).
 
-- The file is ~/.config/nightdrive/places.json, {"places": [{"name": "work", "wifi": ["Feature"]}]}: the user's own,
+- The file is ~/.config/nightdrive/places.json, {"places": [{"name": "work", "wifi": ["OfficeWiFi"]}]}: the user's own,
   never in the repo, mode 600. It is read as it is and written back keeping what this code doesn't know (a later
   "wired" key, another top-level key), so a newer Nightdrive's fields survive an older one's write.
 - A place is known by its SSID, not by NetworkManager's connection uuid: an SSID stays the same over a reinstall and

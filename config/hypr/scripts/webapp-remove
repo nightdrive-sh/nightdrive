@@ -41,7 +41,7 @@ rm -rf "$profile"
 # Login apps and Hyper keys that pointed to it
 autostart=$HOME/.local/state/nightdrive/autostart
 [[ -f $autostart ]] && sed -i "/^webapp-$slug\.desktop\$/d" "$autostart"
-keys=$HOME/.local/state/nightdrive/app-keys
+keys=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/app-keys   # as app-keys writes it
 if [[ -f $keys ]]; then
   for k in $(awk -F'\t' -v id="webapp-$slug.desktop" '$2 == id { print $1 }' "$keys"); do
     "$scripts/app-keys" set "$k" default

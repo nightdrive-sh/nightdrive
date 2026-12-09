@@ -36,7 +36,7 @@ class Tools(unittest.TestCase):
         self.file = os.path.join(self.home, ".config", "nightdrive", "places.json")
         os.makedirs(os.path.dirname(self.file))
         with open(self.file, "w") as f:
-            json.dump({"places": [{"name": "work", "wifi": ["Feature"]}]}, f)
+            json.dump({"places": [{"name": "work", "wifi": ["OfficeWiFi"]}]}, f)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -75,28 +75,28 @@ class Tools(unittest.TestCase):
 
     def test_list(self):
         out = self.places(run.expand(tools()["places_list"].spec["command"], {}))
-        self.assertEqual(out, {"places": [{"name": "work", "wifi": ["Feature"], "here": False}], "wifi": ["Guest"]})
+        self.assertEqual(out, {"places": [{"name": "work", "wifi": ["OfficeWiFi"], "here": False}], "wifi": ["Guest"]})
 
     def test_add_new_place_with_the_wifi_now_and_undo(self):
         out, notice = self.change("places_add", {"name": "Cafe"})
         self.assertEqual((out["name"], out["wifi"], out["created"]), ("Cafe", ["Guest"], True))
         self.assertEqual(notice, "Place Cafe: Guest")
         self.places(self.undo_argv)
-        self.assertEqual(self.saved()["places"], [{"name": "work", "wifi": ["Feature"]}])
+        self.assertEqual(self.saved()["places"], [{"name": "work", "wifi": ["OfficeWiFi"]}])
 
     def test_add_to_a_place_in_other_case_and_undo(self):
-        out, notice = self.change("places_add", {"name": "WORK", "wifi": ["Feature 5G", "-dash"]})
-        self.assertEqual(out["wifi"], ["Feature", "Feature 5G", "-dash"])
-        self.assertEqual(notice, "Place work: Feature, Feature 5G, -dash")
+        out, notice = self.change("places_add", {"name": "WORK", "wifi": ["OfficeWiFi 5G", "-dash"]})
+        self.assertEqual(out["wifi"], ["OfficeWiFi", "OfficeWiFi 5G", "-dash"])
+        self.assertEqual(notice, "Place work: OfficeWiFi, OfficeWiFi 5G, -dash")
         self.places(self.undo_argv)
-        self.assertEqual(self.saved()["places"], [{"name": "work", "wifi": ["Feature"]}])
+        self.assertEqual(self.saved()["places"], [{"name": "work", "wifi": ["OfficeWiFi"]}])
 
     def test_remove_and_undo(self):
         out, notice = self.change("places_remove", {"name": "Work"})
         self.assertEqual(notice, "Removed the place work")
         self.assertEqual(self.saved()["places"], [])
         self.places(self.undo_argv)
-        self.assertEqual(self.saved()["places"], [{"name": "work", "wifi": ["Feature"]}])
+        self.assertEqual(self.saved()["places"], [{"name": "work", "wifi": ["OfficeWiFi"]}])
 
     def test_a_name_like_an_option_stays_a_name(self):
         argv = run.expand(tools()["places_remove"].spec["command"], {"name": "-rf"})

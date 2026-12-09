@@ -176,7 +176,7 @@ Flickable {
                     width: parent.width
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
-                    text: card.info ? card.info.name : (card.pkg.name || "")
+                    text: (card.info && card.info.name) || card.pkg.name || ""   // pkg-info has no name for one it doesn't know
                     color: Theme.accent
                     font { family: Theme.font; pixelSize: launcher.fontSize + 7; weight: Theme.weight.normal }
                 }

@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from place_rules import ARRIVE_GAP, LEAVE_HOLD, here, step  # noqa: E402
 
-WORK = {"name": "work", "wifi": ["Feature"]}
+WORK = {"name": "work", "wifi": ["OfficeWiFi"]}
 HOME = {"name": "home", "wifi": ["Koti", "Koti 5G"]}
 ROWS = [WORK, HOME]
 H = 3600
@@ -20,26 +20,26 @@ MON_8AM = FRI_5PM + 2 * 24 * H + 15 * H
 def at_work(t=0):
     """A state that has been at work since before t (the place known, here)."""
     state = {}
-    step(state, ROWS, ["Feature"], t - 10)
+    step(state, ROWS, ["OfficeWiFi"], t - 10)
     return state
 
 
 class Arriving(unittest.TestCase):
     def test_friday_to_monday_at_work_is_arriving(self):
         s = at_work(FRI_5PM)
-        self.assertEqual(step(s, ROWS, ["Feature"], FRI_5PM, "sleep"), ([], None))
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], FRI_5PM, "sleep"), ([], None))
         # The network may already be up when the wake is told, or come up a moment later: an arrival either way
-        self.assertEqual(step(s, ROWS, ["Feature"], MON_8AM, "wake")[0], [("arrive", "work")])
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], MON_8AM, "wake")[0], [("arrive", "work")])
         s = at_work(FRI_5PM)
-        step(s, ROWS, ["Feature"], FRI_5PM, "sleep")
+        step(s, ROWS, ["OfficeWiFi"], FRI_5PM, "sleep")
         self.assertEqual(step(s, ROWS, [], MON_8AM, "wake"), ([], MON_8AM + LEAVE_HOLD))
-        self.assertEqual(step(s, ROWS, ["Feature"], MON_8AM + 20)[0], [("arrive", "work")])
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], MON_8AM + 20)[0], [("arrive", "work")])
 
     def test_lunch_nap_at_work_is_not(self):
         s = at_work(12 * H)
-        step(s, ROWS, ["Feature"], 12 * H, "sleep")
+        step(s, ROWS, ["OfficeWiFi"], 12 * H, "sleep")
         self.assertEqual(step(s, ROWS, [], 12 * H + 1800, "wake"), ([], 12 * H + 1800 + LEAVE_HOLD))
-        self.assertEqual(step(s, ROWS, ["Feature"], 12 * H + 1810), ([], None))
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], 12 * H + 1810), ([], None))
         self.assertEqual(here(s), ["work"])
 
     def test_once_per_arrival(self):
@@ -47,24 +47,24 @@ class Arriving(unittest.TestCase):
         step(s, ROWS, ["Koti"], 0)
         step(s, ROWS, [], 10)
         step(s, ROWS, [], 10 + LEAVE_HOLD)          # left home
-        events, _ = step(s, ROWS, ["Feature"], 3 * H)
+        events, _ = step(s, ROWS, ["OfficeWiFi"], 3 * H)
         self.assertEqual(events, [("arrive", "work")])
-        self.assertEqual(step(s, ROWS, ["Feature"], 3 * H + 60), ([], None))   # unlock, another check: nothing
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], 3 * H + 60), ([], None))   # unlock, another check: nothing
 
     def test_back_soon_after_leaving_is_not_arriving(self):
         s = at_work(0)
         step(s, ROWS, [], 100)
         self.assertEqual(step(s, ROWS, [], 100 + LEAVE_HOLD)[0], [("leave", "work")])
-        self.assertEqual(step(s, ROWS, ["Feature"], 100 + 1800), ([], None))   # out for lunch, 30 min
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], 100 + 1800), ([], None))   # out for lunch, 30 min
         step(s, ROWS, [], 4 * H)
         step(s, ROWS, [], 4 * H + LEAVE_HOLD)
-        self.assertEqual(step(s, ROWS, ["Feature"], 4 * H + ARRIVE_GAP + 1)[0], [("arrive", "work")])
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], 4 * H + ARRIVE_GAP + 1)[0], [("arrive", "work")])
 
     def test_new_place_is_taken_as_it_is(self):
         s = {}
-        self.assertEqual(step(s, [WORK], ["Feature"], 0), ([], None))   # `places add work` at work: no arrival
+        self.assertEqual(step(s, [WORK], ["OfficeWiFi"], 0), ([], None))   # `places add work` at work: no arrival
         self.assertEqual(here(s), ["work"])
-        self.assertEqual(step(s, ROWS, ["Feature", "Koti"], 10), ([], None))   # home added there later: the same
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi", "Koti"], 10), ([], None))   # home added there later: the same
         self.assertEqual(sorted(here(s)), ["home", "work"])
 
     def test_first_arrival_at_a_place_never_seen(self):
@@ -77,8 +77,8 @@ class Leaving(unittest.TestCase):
     def test_blip_under_hold_is_not_leaving(self):
         s = at_work(0)
         self.assertEqual(step(s, ROWS, [], 100), ([], 100 + LEAVE_HOLD))
-        self.assertEqual(step(s, ROWS, ["Feature"], 100 + LEAVE_HOLD - 10), ([], None))
-        self.assertEqual(step(s, ROWS, ["Feature"], 100 + LEAVE_HOLD), ([], None))   # the timer, late: nothing
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], 100 + LEAVE_HOLD - 10), ([], None))
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], 100 + LEAVE_HOLD), ([], None))   # the timer, late: nothing
 
     def test_leaving_after_hold_by_the_timer(self):
         s = at_work(0)
@@ -90,7 +90,7 @@ class Leaving(unittest.TestCase):
 
     def test_waking_at_home_leaves_work(self):
         s = at_work(FRI_5PM)
-        step(s, ROWS, ["Feature"], FRI_5PM, "sleep")
+        step(s, ROWS, ["OfficeWiFi"], FRI_5PM, "sleep")
         events, due = step(s, ROWS, ["Koti"], MON_8AM - 2 * H, "wake")
         self.assertEqual(events, [("arrive", "home")])
         self.assertEqual(due, MON_8AM - 2 * H + LEAVE_HOLD)   # work: the network has its time to come up first
@@ -104,7 +104,7 @@ class Leaving(unittest.TestCase):
         step(s, ROWS, [], FRI_5PM + 5, "sleep")
         self.assertEqual(step(s, ROWS, [], MON_8AM), ([], MON_8AM + LEAVE_HOLD))
         self.assertEqual(step(s, ROWS, [], MON_8AM + 1, "wake"), ([], MON_8AM + 1 + LEAVE_HOLD))
-        self.assertEqual(step(s, ROWS, ["Feature"], MON_8AM + 30)[0], [("arrive", "work")])
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], MON_8AM + 30)[0], [("arrive", "work")])
 
     def test_login_after_a_shutdown_elsewhere(self):
         s = at_work(FRI_5PM)                       # shut down at work: no sleep check
@@ -118,12 +118,12 @@ class Places(unittest.TestCase):
         s = {}
         step(s, ROWS, ["Koti"], 0)
         self.assertEqual(step(s, ROWS, [], 7 * H), ([], 7 * H + LEAVE_HOLD))
-        self.assertEqual(step(s, ROWS, ["Feature"], 7 * H + 60), ([("arrive", "work")], 7 * H + LEAVE_HOLD))
-        self.assertEqual(step(s, ROWS, ["Feature"], 7 * H + LEAVE_HOLD), ([("leave", "home")], None))
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], 7 * H + 60), ([("arrive", "work")], 7 * H + LEAVE_HOLD))
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], 7 * H + LEAVE_HOLD), ([("leave", "home")], None))
         self.assertEqual(here(s), ["work"])
 
     def test_one_ssid_in_two_places(self):
-        rows = [{"name": "work", "wifi": ["eduroam", "Feature"]}, {"name": "campus", "wifi": ["eduroam"]}]
+        rows = [{"name": "work", "wifi": ["eduroam", "OfficeWiFi"]}, {"name": "campus", "wifi": ["eduroam"]}]
         s = {}
         step(s, rows, [], 0)
         self.assertEqual(step(s, rows, ["eduroam"], 60)[0], [("arrive", "work"), ("arrive", "campus")])
@@ -141,7 +141,7 @@ class Places(unittest.TestCase):
 
     def test_broken_state_is_a_fresh_one(self):
         s = {"places": "nonsense", "asleep": False}
-        self.assertEqual(step(s, ROWS, ["Feature"], 0), ([], None))
+        self.assertEqual(step(s, ROWS, ["OfficeWiFi"], 0), ([], None))
         self.assertEqual(here(s), ["work"])
 
 

@@ -178,7 +178,9 @@ if (( !yes )); then
   [[ $a =~ ^[Yy] ]] || undo
 fi
 
-g add -- CHANGELOG.md plugins
+# -u for plugins: only the bumped plugin.conf files, not a file left untracked there (the clean check above skips those)
+g add -- CHANGELOG.md
+g add -u -- plugins
 [[ -d $repo/docs/releases ]] && g add -- docs/releases
 g commit -q -m "Release $new"
 g tag -a "v$new" -m "Nightdrive $new"

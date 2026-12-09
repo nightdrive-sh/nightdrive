@@ -24,12 +24,16 @@ nmcli -t general >/dev/null 2>&1 || { echo "NetworkManager isn't running on this
 case ${1:-} in
   "")
     conns=$(nmcli -t -f NAME,TYPE,DEVICE connection show --active 2>/dev/null |
-      awk -F: '$2 != "loopback" && $2 != "bridge" { gsub(/\\:/, ":"); print }' |
-      while IFS=: read -r name type dev; do
+      # nmcli -t writes a ":" in a name as "\:" (and "\" as "\\"): split only at the bare ones, by \x1f
+      awk '{ gsub(/\\\\/, "\036"); gsub(/\\:/, "\037"); split($0, f, ":")
+             if (f[2] == "loopback" || f[2] == "bridge") next
+             for (i = 1; i <= 3; i++) { gsub(/\037/, ":", f[i]); gsub(/\036/, "\\", f[i]) }
+             print f[1] "\037" f[2] "\037" f[3] }' |
+      while IFS=$'\x1f' read -r name type dev; do
         jq -nc --arg n "$name" --arg t "${type#802-11-}" --arg d "$dev" '{name: $n, type: (if $t == "wireless" then "wifi" elif $t == "802-3-ethernet" then "ethernet" else $t end), device: $d}'
       done | jq -sc .)
     wnet=$(nmcli -t -f IN-USE,SIGNAL,SSID device wifi list --rescan no 2>/dev/null |
-      awk -F: '$1 == "*" { s = $2; sub(/^[^:]*:[^:]*:/, ""); print s "\t" $0; exit }')
+      awk -F: '$1 == "*" { s = $2; sub(/^[^:]*:[^:]*:/, ""); gsub(/\\:/, ":"); gsub(/\\\\/, "\\"); print s "\t" $0; exit }')
     link=$("$here/wifi-info" 2>/dev/null || echo '{}')
     jq -nc --arg net "$(state all)" --arg w "$(state wifi)" --arg cy "$(nmcli networking connectivity 2>/dev/null || echo unknown)" --argjson c "$conns" --arg wn "$wnet" --argjson l "${link:-\{\}}" \
       '{networking: $net, wifi: $w, connectivity: $cy, connections: $c,

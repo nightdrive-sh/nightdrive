@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Places: names for Wi-Fi networks (work = "Feature"), for reminders and commands that wait for arriving at or
+"""Places: names for Wi-Fi networks (work = "OfficeWiFi"), for reminders and commands that wait for arriving at or
 leaving one (Dashboard #3275). `nightdrive places …` runs it; Claude's tools (config/mcp/tools/places.json) use it.
 
   places [list] [--json]           every place and its networks, and whether this computer is there now.

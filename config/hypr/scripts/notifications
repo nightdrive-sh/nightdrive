@@ -37,7 +37,10 @@ def die(msg, code=1):
 def ipc(*args):
     """One call to Notifs.qml's IPC; its answer as text. Without Quickshell there is no notification server at all."""
     try:
-        p = subprocess.run(["qs", "ipc", "call", "notifications", *args], capture_output=True, text=True, timeout=10)
+        # "--" after the function: an argument starting with "-" (a tag) would else be an option, and qs prints its
+        # help and exits 0
+        p = subprocess.run(["qs", "ipc", "call", "notifications", args[0], "--", *args[1:]], capture_output=True,
+                           text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         die("Quickshell doesn't answer: the notification server isn't running")
     if p.returncode != 0:

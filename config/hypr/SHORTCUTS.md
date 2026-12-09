@@ -28,7 +28,7 @@
   ⌘ S                Save (not in the terminal)
   ⌘ R / ⌘ ⇧ R        Reload / reload without the cache (not in the terminal)
   ⌘ F / ⌘ T / ⌘ J    Find / new tab / downloads: the app's own keys (not in the terminal)
-  ⌘ ⌫                Move file to trash, after asking (in Files) {!keyd}
+  ⌘ ⌫                Move file to trash at once, ⌘Z brings it back (in Files) {!keyd}
   ⌘ P                Print (in Files: the marked or picked files, to a printer on this network)
   ⌘ ⇧ V              Clipboard history (Enter pastes into the active window, ⇧ Enter copies only; over a Launcher text field it pastes there)
   ⌘ ⇧ E              Emoji picker (Enter pastes, ⇧ Enter copies only)

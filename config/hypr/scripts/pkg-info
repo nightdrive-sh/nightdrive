@@ -125,8 +125,9 @@ def dnf(name):
         ("Homepage", f.get("URL") or a["homepage"]),
     ]
     return {
-        # An app by its own name ("Calculator", not gnome-calculator), as in the search results
-        "name": (own(comp, "name")[0].text or "").strip() if comp is not None and own(comp, "name") else f.get("Name", name),
+        # An app by its own name ("Calculator", not gnome-calculator), as in the search results. No name when dnf knows
+        # none (not the one asked for): "software info" then says there is nothing by it
+        "name": (own(comp, "name")[0].text or "").strip() if comp is not None and own(comp, "name") else f.get("Name", ""),
         "summary": (own(comp, "summary")[0].text or "").strip() if comp is not None and own(comp, "summary") else f.get("Summary", ""),
         "installed": installed,
         "icon": a["icon"], "screenshot": a["screenshot"],
@@ -156,7 +157,9 @@ def flatpak(app):
         if comp is not None:
             break
     a = appstream(comp, icon_dirs)
-    name = (own(comp, "name")[0].text if comp is not None and own(comp, "name") else "") or title.split(" - ")[0] or app
+    # The id as its name only when Flatpak knows the app: else none, for "software info"'s "Nothing called"
+    name = ((own(comp, "name")[0].text if comp is not None and own(comp, "name") else "") or title.split(" - ")[0]
+            or (app if out.strip() else ""))
     summary = (own(comp, "summary")[0].text if comp is not None and own(comp, "summary") else "") or title.partition(" - ")[2]
     size = f.get("Installed Size") or f.get("Installed", "")
     rows = [

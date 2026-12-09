@@ -88,6 +88,13 @@ class Files(unittest.TestCase):
         self.assertEqual(ts.read_slot("TESTWIN-1"), d)
         self.assertEqual(ts.slots(), {"TESTWIN-1": d})
 
+    def test_owner_and_kept_round_trip(self):
+        """testwin's own pid and --keep, so stale() can close a window whose testwin was killed (#4750)."""
+        d = {"output": "O", "x": 0, "y": 0, "w": 1, "h": 1, "scale": 1.0, "pid": 7, "owner": 6, "kept": True}
+        with ts.Lock():
+            ts.write_slot("TESTWIN-1", d)
+        self.assertEqual(ts.read_slot("TESTWIN-1"), d)
+
     def test_logs_and_others_arent_slots(self):
         with ts.Lock():
             ts.write_slot("TESTWIN-1", {"output": "O", "x": 0, "y": 0, "w": 1, "h": 1, "scale": 1, "pid": 1})

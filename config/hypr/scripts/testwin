@@ -195,9 +195,11 @@ def place(name, w, h, scale):
             taken = [d for d in slots().values() if d["output"] == screen]
             spot = free_spot(taken, w, h, sw, sh)
             if spot:
-                # Our pid until the program runs (start() writes its own over it), so stale() leaves it meanwhile
+                # Our pid until the program runs (start() writes its own over it), so stale() leaves it meanwhile;
+                # "owner" stays ours, so a window whose testwin was killed without closing it isn't left to fill the
+                # screen (stale() closes it unless --keep marked it "kept")
                 write_slot(name, {"output": screen, "x": spot[0], "y": spot[1], "w": w, "h": h, "scale": scale,
-                                  "pid": os.getpid()})
+                                  "pid": os.getpid(), "owner": os.getpid()})
                 return screen
         if time.monotonic() > end:
             die(f"no room on the test screen for {w}x{h} in {SLOT_TIMEOUT} s: {len(taken)} windows on it "
@@ -409,7 +411,8 @@ def stale():
     """Test windows whose program has ended (a session that died before closing its window): closed. And an older
     testwin's screens of one window each (HEADLESS-AGENT-<pid>), once theirs has: removed."""
     for name, d in slots().items():
-        if not alive(d["pid"]):
+        orphan = not d.get("kept") and d.get("owner") and not alive(d["owner"])
+        if not alive(d["pid"]) or orphan:
             close(name)
     names = set(outputs())
     if os.path.isdir(DIR):
@@ -452,7 +455,15 @@ def start(name, cmd, w, h, scale, timeout):
     return proc
 
 
+def _exit_on_signal(sig, _frame):
+    # SIGTERM/SIGHUP skip finally blocks by default: as SystemExit, run()'s close() still ends the program and frees
+    # its slot, instead of leaving it on the test screen while later testwins wait for room
+    raise SystemExit(128 + sig)
+
+
 def run(args):
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(sig, _exit_on_signal)
     if not args.cmd:
         die("no command: nightdrive testwin [options] -- CMD [ARG…]", 2)
     w, h = parse_size(args.size)
@@ -467,6 +478,8 @@ def run(args):
         time.sleep(args.wait)
         layer_closed(name)
         shot, colour = shoot(name, args.shot) if args.shot else (None, None)
+        if args.keep:
+            write_slot(name, {**read_slot(name), "kept": True})   # outlives us: stale() leaves it
         kept = args.keep
     finally:
         if not kept:

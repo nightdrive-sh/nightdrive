@@ -152,6 +152,16 @@ esac""")
         self.assertEqual(p.returncode, 1)
         self.assertIn("permissions", p.stderr)
 
+    def test_info_on_a_package_nobody_has_says_so(self):
+        """dnf and Flatpak know nothing by the name: "Nothing called", not a page with the id for its name (#4750)"""
+        self.stand_in("rpm", "exit 1")
+        self.stand_in("flatpak", "exit 1")
+        for source in ("dnf", "flatpak"):
+            p = subprocess.run([str(HERE.parent / "hypr/scripts/software"), "info", source, "zzqqnotapackage", "--json"],
+                               capture_output=True, text=True, env=self.env)
+            self.assertEqual(p.returncode, 1, source)
+            self.assertIn("Nothing called zzqqnotapackage", p.stderr)
+
     def test_a_removal_is_protected_but_not_kept_to_repositories(self):
         self.table.write_text(TABLE.replace("Installing:", "Removing:").replace("Installing dependencies:",
                                                                                   "Removing unused dependencies:"))

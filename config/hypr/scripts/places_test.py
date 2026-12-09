@@ -24,7 +24,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.env = {"HOME": self.tmp.name, "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                    places.WIFI_ENV: "Feature"}
+                    places.WIFI_ENV: "OfficeWiFi"}
         self.old = {k: os.environ.get(k) for k in self.env}
         os.environ.update(self.env)
         self.file = places.path()
@@ -46,7 +46,7 @@ class Base(unittest.TestCase):
         with open(self.file) as f:
             return json.load(f)
 
-    def run_cmd(self, *args, wifi="Feature", ok=True):
+    def run_cmd(self, *args, wifi="OfficeWiFi", ok=True):
         env = dict(self.env, **{places.WIFI_ENV: wifi})
         p = subprocess.run([sys.executable, CMD, *args], capture_output=True, text=True, env=env)
         if ok:
@@ -56,8 +56,8 @@ class Base(unittest.TestCase):
 
 class Library(Base):
     def test_reads_the_file_saved_on_19_11_as_it_is(self):
-        self.write({"places": [{"name": "work", "wifi": ["Feature"]}]})
-        self.assertEqual(places.load(), [{"name": "work", "wifi": ["Feature"]}])
+        self.write({"places": [{"name": "work", "wifi": ["OfficeWiFi"]}]})
+        self.assertEqual(places.load(), [{"name": "work", "wifi": ["OfficeWiFi"]}])
 
     def test_missing_or_broken_file_is_no_places(self):
         self.assertEqual(places.load(), [])
@@ -67,11 +67,11 @@ class Library(Base):
         self.assertEqual(places.load(), [])
 
     def test_slips_in_a_hand_edit_are_dropped_not_fatal(self):
-        self.write({"places": [{"name": "work", "wifi": "Feature"}, {"wifi": ["x"]}, "home", {"name": " "}]})
+        self.write({"places": [{"name": "work", "wifi": "OfficeWiFi"}, {"wifi": ["x"]}, "home", {"name": " "}]})
         self.assertEqual(places.load(), [{"name": "work", "wifi": []}])
 
     def test_write_keeps_unknown_keys_and_is_private(self):
-        self.write({"version": 2, "places": [{"name": "work", "wifi": ["Feature"], "wired": ["dock"]}]})
+        self.write({"version": 2, "places": [{"name": "work", "wifi": ["OfficeWiFi"], "wired": ["dock"]}]})
         with places.editing() as rows:
             places.add(rows, "home", ["Koti"])
         data = self.read()
@@ -80,18 +80,18 @@ class Library(Base):
         self.assertEqual(stat.S_IMODE(os.stat(self.file).st_mode), 0o600)
 
     def test_unchanged_is_not_written(self):
-        self.write({"places": [{"name": "work", "wifi": ["Feature"]}]})
+        self.write({"places": [{"name": "work", "wifi": ["OfficeWiFi"]}]})
         before = os.stat(self.file).st_mtime_ns
         with places.editing() as rows:
-            places.add(rows, "WORK", ["Feature"])
+            places.add(rows, "WORK", ["OfficeWiFi"])
         self.assertEqual(os.stat(self.file).st_mtime_ns, before)
 
     def test_names_match_in_any_case_and_are_not_taken_twice(self):
-        rows = [{"name": "Work", "wifi": ["Feature"]}]
+        rows = [{"name": "Work", "wifi": ["OfficeWiFi"]}]
         place, added, created, _ = places.add(rows, "work", ["Guest"])
         self.assertFalse(created)
         self.assertEqual(len(rows), 1)
-        self.assertEqual(place, {"name": "Work", "wifi": ["Feature", "Guest"]})
+        self.assertEqual(place, {"name": "Work", "wifi": ["OfficeWiFi", "Guest"]})
         self.assertEqual(added, ["Guest"])
 
     def test_one_ssid_in_two_places_is_allowed_and_told(self):
@@ -119,18 +119,18 @@ class Library(Base):
             places.remove([{"name": "work", "wifi": []}], "home")
 
     def test_forget_keeps_the_place(self):
-        rows = [{"name": "work", "wifi": ["Feature"]}]
-        self.assertEqual(places.forget(rows, "Work", "Feature"), {"name": "work", "wifi": []})
+        rows = [{"name": "work", "wifi": ["OfficeWiFi"]}]
+        self.assertEqual(places.forget(rows, "Work", "OfficeWiFi"), {"name": "work", "wifi": []})
         with self.assertRaisesRegex(places.PlaceError, "has no network"):
-            places.forget(rows, "work", "Feature")
+            places.forget(rows, "work", "OfficeWiFi")
 
     def test_snapshot_and_put_restore_exactly(self):
-        rows = [{"name": "work", "wifi": ["Feature"], "wired": ["dock"]}]
+        rows = [{"name": "work", "wifi": ["OfficeWiFi"], "wired": ["dock"]}]
         snap = places.snapshot(rows, "WORK")
         self.assertEqual(snap["name"], "work")
         places.remove(rows, "work")
         places.put(rows, snap["name"], json.loads(snap["previous"]))
-        self.assertEqual(rows, [{"name": "work", "wifi": ["Feature"], "wired": ["dock"]}])
+        self.assertEqual(rows, [{"name": "work", "wifi": ["OfficeWiFi"], "wired": ["dock"]}])
         snap = places.snapshot(rows, "home")
         self.assertEqual(snap, {"name": "home", "previous": "null"})
         places.add(rows, "home", ["Koti"])
@@ -147,19 +147,19 @@ class Command(Base):
         return json.loads(self.run_cmd(*args, "--json", **kw).stdout)
 
     def test_list_and_here(self):
-        self.write({"places": [{"name": "work", "wifi": ["Feature"]}, {"name": "home", "wifi": ["Koti"]}]})
-        self.assertEqual(self.json("list"), {"places": [{"name": "work", "wifi": ["Feature"], "here": True},
+        self.write({"places": [{"name": "work", "wifi": ["OfficeWiFi"]}, {"name": "home", "wifi": ["Koti"]}]})
+        self.assertEqual(self.json("list"), {"places": [{"name": "work", "wifi": ["OfficeWiFi"], "here": True},
                                                         {"name": "home", "wifi": ["Koti"], "here": False}],
-                                             "wifi": ["Feature"]})
+                                             "wifi": ["OfficeWiFi"]})
         self.assertEqual(self.json("here", wifi="Koti"), {"wifi": ["Koti"], "places": ["home"]})
         self.assertEqual(self.json("here", wifi=""), {"wifi": [], "places": []})
         self.assertEqual(self.run_cmd("here", wifi="").stdout.strip(), "Not on Wi-Fi")
-        self.assertIn("work: Feature  (here)", self.run_cmd().stdout)
+        self.assertIn("work: OfficeWiFi  (here)", self.run_cmd().stdout)
 
     def test_add_takes_the_wifi_now(self):
         out = self.json("add", "work")
-        self.assertEqual((out["name"], out["wifi"], out["created"], out["added"]), ("work", ["Feature"], True, ["Feature"]))
-        self.assertEqual(self.read(), {"places": [{"name": "work", "wifi": ["Feature"]}]})
+        self.assertEqual((out["name"], out["wifi"], out["created"], out["added"]), ("work", ["OfficeWiFi"], True, ["OfficeWiFi"]))
+        self.assertEqual(self.read(), {"places": [{"name": "work", "wifi": ["OfficeWiFi"]}]})
         p = self.run_cmd("add", "home", wifi="", ok=False)
         self.assertEqual(p.returncode, 1)
         self.assertIn("isn't on Wi-Fi", p.stderr)
@@ -169,19 +169,19 @@ class Command(Base):
         self.assertEqual(out["wifi"], ["Mökki", "Mökki 5G"])
 
     def test_remove_and_forget(self):
-        self.write({"places": [{"name": "work", "wifi": ["Feature", "Guest"]}]})
-        self.assertEqual(self.json("forget", "work", "Guest")["place"]["wifi"], ["Feature"])
-        self.assertEqual(self.json("remove", "WORK"), {"name": "work", "removed": {"name": "work", "wifi": ["Feature"]}})
+        self.write({"places": [{"name": "work", "wifi": ["OfficeWiFi", "Guest"]}]})
+        self.assertEqual(self.json("forget", "work", "Guest")["place"]["wifi"], ["OfficeWiFi"])
+        self.assertEqual(self.json("remove", "WORK"), {"name": "work", "removed": {"name": "work", "wifi": ["OfficeWiFi"]}})
         p = self.run_cmd("remove", "work", ok=False)
         self.assertEqual(p.returncode, 1)
         self.assertIn("No place called", p.stderr)
 
     def test_show_then_put_is_the_undo(self):
-        self.write({"places": [{"name": "work", "wifi": ["Feature"]}]})
+        self.write({"places": [{"name": "work", "wifi": ["OfficeWiFi"]}]})
         snap = json.loads(self.run_cmd("show", "work").stdout)
         self.run_cmd("remove", "work")
         self.run_cmd("put", "--", snap["name"], snap["previous"])
-        self.assertEqual(self.read()["places"], [{"name": "work", "wifi": ["Feature"]}])
+        self.assertEqual(self.read()["places"], [{"name": "work", "wifi": ["OfficeWiFi"]}])
         snap = json.loads(self.run_cmd("show", "home").stdout)
         self.run_cmd("add", "home", "Koti")
         self.run_cmd("put", "--", snap["name"], snap["previous"])

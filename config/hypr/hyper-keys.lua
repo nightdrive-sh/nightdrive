@@ -13,7 +13,10 @@ local defaults = {}         -- KEY -> the default's bindings, to take away when 
 local own = {}              -- KEY -> OWN's text
 local loading_own = false
 
-local f = io.open(HOME .. "/.local/state/nightdrive/app-keys")
+-- Where scripts/app-keys writes them: XDG_STATE_HOME when set (and not empty)
+local state = os.getenv("XDG_STATE_HOME")
+if not state or state == "" then state = HOME .. "/.local/state" end
+local f = io.open(state .. "/nightdrive/app-keys")
 if f then
     for line in f:lines() do
         local key, app = line:match("^(%w)\t([%w%._-]+)$")

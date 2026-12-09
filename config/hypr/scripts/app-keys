@@ -11,7 +11,7 @@
   app-keys filter                   SHORTCUTS text on stdin with your keys in it and the defaults they replace left out
                                     (hypr/scripts/shortcuts: the key list in ⌘⇧K and launcher › Keybindings)
 
-The choices are in ~/.local/state/nightdrive/app-keys, a KEY<TAB>APP.desktop (or -) line each. bindings.lua reads it
+The choices are in $XDG_STATE_HOME (~/.local/state)/nightdrive/app-keys, a KEY<TAB>APP.desktop (or -) line each. bindings.lua reads it
 and leaves out every other Hyper + KEY binding, so a plugin's key is only a default: yours wins. The defaults are read
 from the key list (SHORTCUTS.md, the plugins' and SHORTCUTS.local.md), where every Hyper key has its line. A key bound in
 your own config (local.lua, local.d) replaces Nightdrive's and the plugins': hyper-keys.lua writes those keys in
@@ -22,7 +22,8 @@ from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 
 HOME = os.path.expanduser("~")
-STATE = os.environ.get("XDG_STATE_HOME", HOME + "/.local/state") + "/nightdrive/app-keys"
+# The same path as hyper-keys.lua and webapp-remove read: XDG_STATE_HOME when set (and not empty)
+STATE = (os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state") + "/nightdrive/app-keys"
 OWN = HOME + "/.cache/nightdrive/own-keys"   # hyper-keys.lua: KEY<TAB>description, or - for a default you unbound
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 KEYS = string.ascii_uppercase + string.digits
