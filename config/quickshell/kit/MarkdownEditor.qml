@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import "ListEdit.js" as ListEdit
+import "Markdown.js" as Markdown
 
 // Writing a Markdown file in an app's window (Notes' note, Story's scene), formatted as it reads and written in as it
 // is shown, as in a word processor (#4092): headings, bold, lists, task boxes and links, their marks out of sight. The
@@ -333,7 +334,8 @@ Item {
                 onTapped: ev => {
                     const l = area.linkAt(ev.position.x, ev.position.y)
                     if (l.startsWith("tag:")) root.tagClicked(l.slice(4))
-                    else if (l) Qt.openUrlExternally(l)
+                    // only the schemes the reading view links (#4775): a file: or smb: address hides behind its text
+                    else if (l && Markdown.safeUrl(l)) Qt.openUrlExternally(l)
                 }
             }
             TapHandler {

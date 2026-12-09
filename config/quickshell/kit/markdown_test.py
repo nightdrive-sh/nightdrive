@@ -77,6 +77,8 @@ CASES = {
     "table": ("Before\n| Task | What | Try |\n| :--- | :---: | ---: |\n| #1 | **bold** | `./play --skip` |\n"
               "| [site](https://a.b) | `a \\| b` and a\\|b | |\nshort | row\n\nAfter"),
     "not_table": "a | b\n\n| x |\n| --- | --- |\n\n---",
+    # #4775: emphasis marks inside an address stay in its href; a label keeps its own; a file: link is its text alone
+    "link_marks": "See https://example.com/_foo_ and [**bold** label](https://a.b/x_y_z) or [f](file:///etc/passwd)",
     # #4040: code in the look's monospace, not fontconfig's
     "code": "Run `fc-match monospace` here.\n\n```\nlet a = 1\n```",
     # #4153: a command written inline in Claude's question becomes a block (a copy button); short code, a fence's
@@ -198,6 +200,13 @@ class Lists(unittest.TestCase):
         html = self.out["refs"]["html"]
         self.assertEqual(re.findall(r'href="([^"]+)"', html), ["ref:d3"])
         self.assertIn("a file", html)
+
+    def test_emphasis_stays_out_of_link_addresses(self):
+        html = self.out["link_marks"]["html"]
+        self.assertEqual(re.findall(r'href="([^"]+)"', html), ["https://example.com/_foo_", "https://a.b/x_y_z"])
+        self.assertIn(">https://example.com/_foo_</a>", html)
+        self.assertIn('<span style="font-weight:600">bold</span> label</a>', html)
+        self.assertNotIn("file:", html)
 
     def cells(self, name):
         rows = re.findall(r"<tr>(.*?)</tr>", self.out[name]["html"])

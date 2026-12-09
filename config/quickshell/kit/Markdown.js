@@ -16,6 +16,10 @@ function mono(c) { return c.mono ? `font-family:'${c.mono}'; ` : "" }
 // **bold**'s weight: the look's strong (AppLook, the theme's DemiBold), 600 for a look without one (#4190)
 function strong(c) { return c.strong || 600 }
 
+// The schemes a link may open: the web, mail, and an app's own ref: (ClaudeReply.refs). Not file:, smb: and the like,
+// whose address a link's text would hide; MarkdownEditor's ⌘-click asks the same (#4775).
+function safeUrl(url) { return /^(https?:\/\/|mailto:|ref:)/i.test(url) }
+
 function escape(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
@@ -26,17 +30,21 @@ function inline(text, c) {
     // Code first, so nothing inside it is read as Markdown
     let s = text.replace(/`([^`]+)`/g, (m, code) => { codes.push(code); return "\u0000" + (codes.length - 1) + "\u0000" })
     s = escape(s)
+    // A made link's address (and a bare address's whole link) waits as a placeholder too, so the emphasis below
+    // doesn't put <i> into an href: https://example.com/_foo_ (#4775). A label keeps its emphasis.
+    const links = []
+    const hold = html => { links.push(html); return "\u0001" + (links.length - 1) + "\u0001" }
     s = s.replace(/!?\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (m, label, url) => {
-        if (!/^(https?:\/\/|mailto:|ref:)/i.test(url)) return label     // a link to a file or elsewhere: its text alone (ref: ClaudeReply.refs)
-        return `<a href="${url}" style="color:${c.primary}; text-decoration:none">${label || url}</a>`
+        if (!safeUrl(url)) return label     // a link to a file or elsewhere: its text alone (ref: ClaudeReply.refs)
+        return `<a href="${hold(url)}" style="color:${c.primary}; text-decoration:none">${label || hold(url)}</a>`
     })
     s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,
-                  (m, before, url) => `${before}<a href="${url}" style="color:${c.primary}; text-decoration:none">${url}</a>`)
+                  (m, before, url) => before + hold(`<a href="${url}" style="color:${c.primary}; text-decoration:none">${url}</a>`))
     s = s.replace(/\*\*(\S(?:.*?\S)?)\*\*|__(\S(?:.*?\S)?)__/g, (m, a, b) => `<span style="font-weight:${strong(c)}">${a || b}</span>`)
     s = s.replace(/(^|[^\w*])\*(\S(?:.*?\S)?)\*(?!\w)|(^|[^\w_])_(\S(?:.*?\S)?)_(?!\w)/g,
                   (m, p1, a, p2, b) => `${p1 || p2 || ""}<i>${a || b}</i>`)
     s = s.replace(/~~(\S(?:.*?\S)?)~~/g, "<s>$1</s>")
-    s = tags(s, c)
+    s = tags(s, c).replace(/\u0001(\d+)\u0001/g, (m, i) => links[+i])
     return s.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code style="${mono(c)}color:${c.accent}">${escape(codes[+i])}</code>`)
 }
 
