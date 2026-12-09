@@ -143,6 +143,7 @@ Item {
     property var queue: []
     property var reply: null                   // the running command's then
     property var replyFailed: null             // … and its otherwise
+    readonly property bool busy: runner.running   // store_test.py steps on it: the next command once one is through
     function run(args) { act(args, null) }
     function act(args, then, otherwise) { queue = queue.concat([{ args: args, then: then, otherwise: otherwise }]); next() }
     function next() {
