@@ -24,7 +24,8 @@ RUN = os.path.join((os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid(
 SCRIPTS = os.path.join(HOME, ".config/hypr/scripts")
 CLAUDE = os.path.join(HOME, ".local/bin/claude")
 ACCESS = os.path.join(HOME, ".config/nightdrive/claude-access.json")  # config/mcp/access.py writes it
-CLAUDE_JSON = os.path.join(HOME, ".claude.json")                     # Claude Code's user-scope servers (register.py)
+# Claude Code's user-scope servers, where register.py reads them: in CLAUDE_CONFIG_DIR when it is set (#4918)
+CLAUDE_JSON = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or HOME, ".claude.json")
 SITE = "https://nightdrive.sh/plugins/"                              # the website's page for each of the repo's plugins
 TEST_TIMEOUT = 5                                                     # seconds for a configured test
 # What to set up first, the rest after them in plugins' order: the network, then mail and its contacts before music

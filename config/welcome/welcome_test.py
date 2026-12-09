@@ -2,6 +2,7 @@
 """Welcome's list and steps (#4729): `.github/ci/check.py --test config/welcome/welcome_test.py`.
 - Claude's access counts as done only once the server is registered, not when the level alone is written, and the
   commands AccessView runs for a level and for Off leave it done and not done.
+- With CLAUDE_CONFIG_DIR set (another account), install, the row and remove all go by that dir's .claude.json (#4918).
 - An Ask: value is one shell word in a Done when test, whatever the user typed."""
 
 import json
@@ -15,10 +16,11 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 ND = REPO / "bin" / "nightdrive"
 
-# Claude Code as far as the list and register.py use it: signed in, and `mcp add|remove -s user` in ~/.claude.json
+# Claude Code as far as the list and register.py use it: signed in, and `mcp add|remove -s user` in ~/.claude.json,
+# or in $CLAUDE_CONFIG_DIR/.claude.json when that is set, as Claude Code itself does
 FAKE_CLAUDE = r'''#!/usr/bin/env python3
 import json, os, sys
-f = os.path.expanduser("~/.claude.json")
+f = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~"), ".claude.json")
 a = sys.argv[1:]
 if a[:2] == ["auth", "status"]:
     print('{"loggedIn": true}'); sys.exit(0)
@@ -107,6 +109,22 @@ class Access(Home):
         out = self.run_("bash", "-c", OFF, "_", ND, check=False)
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("claude mcp remove nightdrive", out.stderr.strip().split("\n")[-1])
+
+    def test_other_account(self):
+        """With CLAUDE_CONFIG_DIR set, `claude mcp add` writes the account's own .claude.json: the row counts it done,
+        a server the user added there by hand makes install refuse, and remove finds what install added."""
+        conf = self.home / ".claude-work"
+        conf.mkdir()
+        self.env["CLAUDE_CONFIG_DIR"] = str(conf)
+        self.run_("bash", "-c", LEVEL, "_", ND, "normal")
+        self.assertIn("nightdrive", json.loads((conf / ".claude.json").read_text())["mcpServers"])
+        self.assertFalse((self.home / ".claude.json").exists())
+        self.assertTrue(self.access_done())
+        self.run_(ND, "mcp", "remove", "--yes")
+        self.assertNotIn("nightdrive", json.loads((conf / ".claude.json").read_text())["mcpServers"])
+        self.assertFalse(self.access_done())
+        (conf / ".claude.json").write_text(json.dumps({"mcpServers": {"nightdrive": {"command": "/x/other"}}}))
+        self.assertNotEqual(self.run_(ND, "mcp", "install", "--yes", check=False).returncode, 0)
 
 
 class AskValues(Home):

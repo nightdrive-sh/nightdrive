@@ -34,7 +34,9 @@ NAME = "nightdrive"                                   # the name in Claude Code:
 RULE = f"mcp__{NAME}__*"
 HOME = Path.home()
 SETTINGS = HOME / ".claude" / "settings.json"         # the user's own Claude Code settings
-CLAUDE_JSON = HOME / ".claude.json"                   # where `claude mcp add -s user` keeps servers; only read here
+# Where `claude mcp add -s user` keeps servers; only read here. With CLAUDE_CONFIG_DIR set (another account's session,
+# as `claude-accounts` lists them) Claude Code keeps the file in that dir instead, and `claude mcp` here writes there (#4918)
+CLAUDE_JSON = (Path(os.environ["CLAUDE_CONFIG_DIR"]) if os.environ.get("CLAUDE_CONFIG_DIR") else HOME) / ".claude.json"
 STATE = HOME / ".local/state/nightdrive/mcp-install.json"
 LINKED = HOME / ".local/bin/nightdrive"               # link.sh's link to the live checkout
 REPO = Path(__file__).resolve().parents[2]
