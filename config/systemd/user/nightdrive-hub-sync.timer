@@ -6,8 +6,10 @@ Description=Sync apps' files with Nightdrive Hub every 5 minutes, as a fallback 
 
 [Timer]
 OnStartupSec=1min
-OnUnitActiveSec=5min
-# Woken from sleep: a sync then, not up to 5 minutes later, so the other device's changes are there when you look
+# On the wall clock, not OnUnitActiveSec: a monotonic timer stands still while the computer sleeps, and Persistent=
+# works only with OnCalendar (#4685). So a 5-minute mark passed asleep starts a sync on waking, not up to 5 minutes later,
+# and the other device's changes are there when you look.
+OnCalendar=*:0/5
 Persistent=true
 AccuracySec=30s
 
