@@ -41,6 +41,8 @@ def counts(lst):
 
 def out(lst, sid, a, said, **more):
     store.settle(sid, names=True)
+    import quick    # here: quick imports store, as this does; a removed list's tasks' steps leave the list (#4695)
+    quick.changed(sid=sid)
     total, open_ = counts(lst) if lst["path"].is_dir() else (more.pop("tasks", 0), more.pop("open", 0))
     r = dict({"id": lst["id"], "name": lst["name"], "tasks": total, "open": open_, "undo": sid}, **more)
     return r if a.json else said

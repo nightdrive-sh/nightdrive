@@ -90,17 +90,22 @@ def step_id(task, i, s):
     return f"step:{task.get('UID')}:{s.get('id') or i + 1}"
 
 
-def step_rows(task, number):
-    """A task's open steps as rows; until is its due while that is ahead (held, as in Needs you)"""
+def step_row(task, i, s, number):
+    """Step i (s) as a row; until is its due while that is ahead (held, as in Needs you)"""
     due = task.time("DUE")
     now = datetime.now()
     ahead = due is not None and (due > now.date() if ics.is_date(due) else due > now)
-    return [{"id": step_id(task, i, s), "kind": "step", "title": s["text"], "body": "",
-             "icon": s.get("icon", ""), "app": TASKS_APP,
-             "open": ["tasks", "task", str(number)] if number else ["tasks", "open"], "cmd": s["cmd"], "clear": {},
-             "task": {"id": task.get("UID"), "number": number or 0, "title": task.get("SUMMARY")},
-             "until": ics.as_text(due) if ahead else "", "created": ics.as_text(task.time("CREATED")), "done": False}
-            for i, s in enumerate(steps.of(task)) if not s["done"]]
+    return {"id": step_id(task, i, s), "kind": "step", "title": s["text"], "body": "",
+            "icon": s.get("icon", ""), "app": TASKS_APP,
+            "open": ["tasks", "task", str(number)] if number else ["tasks", "open"], "cmd": s["cmd"], "clear": {},
+            "task": {"id": task.get("UID"), "number": number or 0, "title": task.get("SUMMARY")},
+            "until": ics.as_text(due) if ahead else "", "created": ics.as_text(task.time("CREATED")),
+            "done": bool(s["done"])}
+
+
+def step_rows(task, number):
+    """A task's open steps as rows"""
+    return [step_row(task, i, s, number) for i, s in enumerate(steps.of(task)) if not s["done"]]
 
 
 def every(held=True):
@@ -273,9 +278,14 @@ def q_done(a):
         raise ValueError("Which one: tasks quick done ID (tasks quick list gives the ids).")
     with store.locked():
         kind, lst, path, task, i = find(a.words[0])
+        r = step_row(task, i, steps.of(task)[i], _number(task)) if kind == "step" else later_row(task)
+        if r["done"]:
+            # A second click, or Run's command succeeding on a step ticked meanwhile: what was asked is so, and Run's
+            # wrapper takes exit 0 as cleared (#4695). Nothing changes, so no undo and no signal
+            out = dict(r, already=True)
+            return out if a.json else f"Done already: {r['title']}"
         sid = store.snapshot([path])
         if kind == "step":
-            r = next(x for x in step_rows(task, _number(task)) if x["id"] == step_id(task, i, steps.of(task)[i]))
             steps.tick(task, str(i + 1))
         else:
             task.set("STATUS", "COMPLETED")
@@ -306,8 +316,8 @@ def q_open(a):
     if not a.words:
         raise ValueError("Which one: tasks quick open ID.")
     kind, _, _, task, i = find(a.words[0])
-    r = later_row(task) if kind == "later" else \
-        next(x for x in step_rows(task, _number(task)) if x["id"] == step_id(task, i, steps.of(task)[i]))
+    # A ticked step opens its task too: the row may still be on a screen that hasn't reread the cache (#4695)
+    r = later_row(task) if kind == "later" else step_row(task, i, steps.of(task)[i], _number(task))
     argv = opener(r)
     if not argv:
         raise ValueError("Nothing to open it with.")
@@ -356,13 +366,24 @@ def _number(task):
     return numbering.number(task)
 
 
-def changed(task):
-    """cli.changed's word: a change to a task with steps, its done or trash, may change the list"""
-    if task.get(steps.STEPS):
+def changed(task=None, sid=None):
+    """cli.changed's and lists.out's word: a change to a task with steps, its done or trash, may change the list.
+    Its snapshot (sid, settled) has every file the change touched, before and after: steps on any of them, before or
+    after, rewrite it. The task alone missed the last step removed, the inner tasks of a done --with-inner, and the
+    tasks of a list removed with them (#4695)"""
+    if (task is not None and task.get(steps.STEPS)) or (sid and _had_steps(sid)):
         try:
             write_cache()
         except OSError:
             pass
+
+
+def _had_steps(sid):
+    try:
+        files = json.loads((store.UNDO / f"{sid}.json").read_text(encoding="utf-8"))["files"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return True         # can't tell: a rewrite too many costs a read, one too few leaves a stale row
+    return any(steps.STEPS in (f.get(k) or "") for f in files if isinstance(f, dict) for k in ("before", "after"))
 
 
 def follow(paths):

@@ -144,6 +144,52 @@ class Quick(unittest.TestCase):
         self.ok("quick", "done", two)
         self.assertEqual([(s["text"], bool(s["done"])) for s in self.ok("show", n)["steps"]], [("Two", True)])
 
+    def test_the_last_step_removed_leaves_the_cache(self):
+        # The task has no steps after the change, but had one before (#4695)
+        n = str(self.ok("add", "Ship it")["number"])
+        self.ok("edit", "--step", "Only one", n)
+        self.assertEqual(len(self.cache()), 1)
+        self.ok("step", "--remove", "1", n)
+        self.assertEqual(self.cache(), [])
+
+    def test_an_inner_tasks_steps_go_with_its_done(self):
+        # done --with-inner: the change's answer is the task above, the steps were the inner one's (#4695)
+        top = str(self.ok("add", "Effort")["number"])
+        inner = str(self.ok("add", "--parent", top, "Inside")["number"])
+        self.ok("edit", "--step", "Restart it", inner)
+        self.assertEqual(len(self.cache()), 1)
+        self.ok("done", "--anyway", "--steps-done", "--with-inner", top)
+        self.assertEqual(self.cache(), [])
+
+    def test_a_removed_lists_steps_go(self):
+        n = str(self.ok("add", "--list", "Work", "Ship it")["number"])
+        self.ok("edit", "--step", "Restart it", n)
+        self.assertEqual(len(self.cache()), 1)
+        r = self.ok("list-remove", "--with-tasks", "Work")
+        self.assertEqual(self.cache(), [])
+        self.ok("restore", r["undo"])       # and its undo brings it back
+        self.assertEqual(len(self.cache()), 1)
+
+    def test_done_twice_is_done_already(self):
+        # A double click, or Run's command succeeding after the step was ticked: no crash, exit 0 (#4695)
+        n = str(self.ok("add", "Ship it")["number"])
+        self.ok("edit", "--step", "One", n)
+        sid = self.rows()[0]["id"]
+        self.ok("quick", "done", sid)
+        again = self.ok("quick", "done", sid)
+        self.assertEqual((again["done"], again.get("already"), again.get("undo")), (True, True, None))
+        r = self.later()
+        self.ok("quick", "done", r["id"])
+        self.assertTrue(self.ok("quick", "done", r["id"])["already"])
+        self.assertEqual(self.rows(), [])
+        # Open still finds a ticked step, the row a screen may still show: it opens its task (a stand-in tasks)
+        local = self.home / ".local/bin"
+        local.mkdir(parents=True)
+        (local / "tasks").write_text('#!/bin/sh\necho "$@" > "$HOME/stand-in"\n')
+        (local / "tasks").chmod(0o755)
+        self.env["PATH"] = "/usr/bin:/bin"
+        self.assertEqual(self.ok("quick", "open", sid)["opened"], ["tasks", "task", n])
+
     def test_a_task_due_later_holds_its_steps(self):
         n = str(self.ok("add", "--due", "tomorrow 18:00", "At home")["number"])
         self.ok("edit", "--step", "Plug in the speaker", n)

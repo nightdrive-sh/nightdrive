@@ -225,7 +225,7 @@ def changed(lst, task, sid, a, verb, topic=None, **extra):
         signal_emit.change(topic, r)
     if topic == "task.added":     # Claude's: a card in its run's thread, or one notification for many (#4481)
         added.told(r)
-    quick.changed(task)           # its steps are quick tasks (#4488)
+    quick.changed(task, sid)      # its steps are quick tasks (#4488), the snapshot's other tasks' too (#4695)
     return r if a.json else f"{verb}: {text_row(r)}" + (f"  {carry.words(r['carried'])}" if r.get("carried") else "")
 
 
