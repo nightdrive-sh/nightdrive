@@ -52,9 +52,11 @@ ShellRoot {
         // list (every 5 s while Steam downloads) or the other view's resets the grid to its first card
         property var kept: [{ id: "", index: 0 }, { id: "", index: 0 }]
 
+        // A path as a URL, each part encoded: a cover's path with #, ? or % in it would load nothing (#4805)
+        function fileUrl(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
         function play() {
             const g = picked
-            if (!g || closeTimer.running) return
+            if (!g || closeTimer.running || store.launching) return
             store.launch(g)
         }
         function move(dir) {
@@ -109,7 +111,7 @@ ShellRoot {
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: parent.height * 0.7
             readonly property string path: win.picked ? win.picked.hero || win.picked.cover || "" : ""
-            source: path ? "file://" + path : ""
+            source: path ? win.fileUrl(path) : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             opacity: status === Image.Ready ? 0.22 : 0
@@ -179,10 +181,11 @@ ShellRoot {
                     onDoubleClicked: { grid.currentIndex = index; win.keep(); win.play() }
                 }
             }
-            Keys.onReturnPressed: win.play()
-            Keys.onEnterPressed: win.play()
+            // A held Enter's repeats aren't more starts (#4805)
+            Keys.onReturnPressed: e => { if (!e.isAutoRepeat) win.play() }
+            Keys.onEnterPressed: e => { if (!e.isAutoRepeat) win.play() }
             Keys.onEscapePressed: Qt.quit()   // a floating window over the desktop, gone as a launcher is
-            Keys.onSpacePressed: win.play()
+            Keys.onSpacePressed: e => { if (!e.isAutoRepeat) win.play() }
             // The arrows through move(), which keeps the view's picked game; Tab and ⇧Tab switch the view
             Keys.onLeftPressed: win.move("left")
             Keys.onRightPressed: win.move("right")

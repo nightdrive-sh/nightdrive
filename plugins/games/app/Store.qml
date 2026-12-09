@@ -19,8 +19,11 @@ Item {
     signal started(string name, bool running, bool installing)
 
     function refresh() { if (!listProc.running) listProc.running = true }
+    // One start at a time: a second Enter (or A) while the first is still starting would otherwise queue another
+    // run of the same command, and Quickshell starts it once the first has exited, so the game starts twice (#4805)
+    readonly property bool launching: launchProc.running
     function launch(game) {
-        if (!game) return
+        if (!game || launchProc.running) return
         launchProc.command = [cmd, "launch", game.id, "--json"]
         launchProc.name = game.name
         launchProc.running = true

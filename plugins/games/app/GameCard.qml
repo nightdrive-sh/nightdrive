@@ -21,10 +21,12 @@ Item {
     width: coverWidth
     height: coverWidth * 1.5 + 54
 
+    // A path as a URL, each part encoded: a path with #, ? or % in it would load nothing (#4805)
+    function fileUrl(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
     // An icon by its .desktop Icon=: a path as it is, a name through the icon theme
     function iconSource(icon) {
         if (!icon) return ""
-        if (icon.startsWith("/")) return "file://" + icon
+        if (icon.startsWith("/")) return fileUrl(icon)
         return Quickshell.iconPath(icon, true)
     }
 
@@ -41,7 +43,7 @@ Item {
         Image {
             id: art
             anchors.fill: parent
-            source: card.game.cover ? "file://" + card.game.cover : ""
+            source: card.game.cover ? card.fileUrl(card.game.cover) : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize: Qt.size(card.coverWidth * 2, card.coverWidth * 3)
@@ -92,6 +94,7 @@ Item {
     Text {
         anchors { top: cover.bottom; topMargin: 12; left: parent.left; right: parent.right }
         text: card.game.name
+        textFormat: Text.PlainText
         color: card.current ? card.c.title : card.c.text
         font { family: card.c.font; pixelSize: Theme.px(card.coverWidth / 12); weight: card.current ? Theme.weight.demibold : Theme.weight.normal }
         elide: Text.ElideRight
