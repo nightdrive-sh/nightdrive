@@ -52,7 +52,7 @@ not). While the session is locked (the login screen after a start too) no window
 check exit 4 saying so. A picture all of one colour (a window not drawn yet) gets a warning, and `"blank"` in `--json`.
 
 `nightdrive verify` runs `sandbox check` and the shots for a change together with the repo's other checks (size guard,
-syntax, the changed files' tests) and prints only the findings and the pictures' paths, e.g. `nightdrive verify --shot
+syntax, the changed files' tests, a load of each changed app: offscreen, or here when it has a layer-shell window) and prints only the findings and the pictures' paths, e.g. `nightdrive verify --shot
 'settings=launcher openLevel settings' --win 'tasks=qs -p plugins/tasks/app'`; its `--help` says the rest.
 
 ## One per checkout

@@ -24,8 +24,8 @@ with Try on the task's page (an app's second window, a terminal, the sandbox), a
 live desktop (`link.sh`, `nightdrive restart`).
 
 To check a change, run `bin/nightdrive verify` from its checkout first: the size guard, syntax and shellcheck, secrets in
-the branch's commits, the tests of the changed files, the plugin and sandbox checks where they apply, and the shots asked
-for (`--shot NAME[=IPC…]`, `--win NAME=CMD`), printing only the findings and the pictures' paths (`--help`). The commands
+the branch's commits, the tests of the changed files, the plugin and sandbox checks where they apply, a load of each app
+whose QML changed (offscreen, its QML errors with file and line), and the shots asked for (`--shot NAME[=IPC…]`, `--win NAME=CMD`), printing only the findings and the pictures' paths (`--help`). The commands
 below are for what it doesn't do.
 Its `review:` line says whether a new agent reviews the diff before the branch lands: past ~100 lines of code, or a risky
 path. Judge a risk its paths don't tell yourself (a delete, a send, a permission in an ordinary file): then it is needed

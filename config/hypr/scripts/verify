@@ -11,8 +11,11 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
      each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
   5. plugin check, when a plugin changed (in a throwaway home, as CI)
   6. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
-  7. the shots asked for: --shot in the sandbox, --win of an app's window through testwin
-  8. whether a new agent reviews the diff before it lands (#4823): one line, "review: needed (why)" or "not needed",
+  7. app load: each app (plugins/*/app) whose QML the change touches, the kit's through its links too, started
+     offscreen in a throwaway home (in the sandbox when it has a layer-shell window, unless --no-sandbox); a QML load
+     error is a finding with its file and line (verify_apps.py, #4904)
+  8. the shots asked for: --shot in the sandbox, --win of an app's window through testwin
+  9. whether a new agent reviews the diff before it lands (#4823): one line, "review: needed (why)" or "not needed",
      never a problem. Needed past a number of lines of code or on a risky path (verify_review.py); REVIEW.md says how
 
   nightdrive verify [--base REV] [--sandbox | --no-sandbox] [--name ID] [--shot NAME[=IPC…]]… [--win NAME=CMD]…
@@ -310,6 +313,7 @@ def main():
     import tests   # noqa: E402
     sys.path.insert(0, HERE)
     import verify_review   # noqa: E402  (whether a new agent reviews the change, #4823)
+    import verify_apps     # noqa: E402  (the apps' windows, which the sandbox doesn't load, #4904)
 
     base = args.base or default_base(root)
     files, commits = changed(root, base)
@@ -329,6 +333,8 @@ def main():
     use_sandbox = not args.no_sandbox and (args.sandbox or desktop or args.shot)
     if use_sandbox:
         problems += sandbox_check(root, args.name)
+    p, loaded, unloaded = verify_apps.check(root, base, files, tests.isolated_env, not args.no_sandbox, args.name)
+    problems += p
     paths = []
     if args.shot and not args.no_sandbox:
         p, got = shots(root, args.name, args.shot)
@@ -340,12 +346,15 @@ def main():
     rv = verify_review.review(root, base)
     findings = [line for line in problems if not line.startswith("  ")]
     summary = (f"{len(files)} files, {len(commits)} commits since {base[:8]}, {ran} test files, "
-               f"sandbox {'checked' if use_sandbox else 'not needed'}")
+               f"sandbox {'checked' if use_sandbox else 'not needed'}, {len(loaded)} apps loaded")
+    for why in dict.fromkeys(w for _, w in unloaded):   # said, not a problem, as gitleaks below
+        summary += f", {sum(w == why for _, w in unloaded)} apps not loaded: {why}"
     if commits and not scan:   # said, not a problem: CI scans them all the same
         summary += ", secrets not checked: gitleaks is not installed (sudo dnf install gitleaks)"
     if args.json:
         print(json.dumps({"ok": not findings, "problems": problems, "shots": paths, "files": files,
                           "commits": commits, "base": base, "tests": todo, "sandbox": bool(use_sandbox), "secrets": scan,
+                          "apps": loaded, "apps_unloaded": dict(unloaded),
                           "review": rv}, indent=1))
     else:
         for line in problems:
