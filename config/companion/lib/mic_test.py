@@ -77,6 +77,19 @@ class MicTest(unittest.TestCase):
         self.m.close(IPAD, token)
         self.assertIsNone(self.m.available())
 
+    def test_pages_gone_are_forgotten(self):
+        # every load is a new id: one with no stream and no ready that holds isn't kept
+        for i in range(5):
+            dev = f"page-{i:08d}"
+            self.m.close(dev, self.m.open(dev))
+        self.assertEqual(self.m.devices, {})
+        token = self.ready(IPAD)
+        self.m.close(IPAD, token)                # a drop: its ready still holds, it comes back
+        self.assertIn(IPAD, self.m.devices)
+        self.clock.now += mic.READY_FOR + 1
+        self.m.ready("other-page-1", "iPhone", False)
+        self.assertEqual(self.m.devices, {})
+
     def test_the_most_recent_ready(self):
         self.ready(IPAD, "iPad")
         self.clock.now += 5
@@ -151,6 +164,7 @@ class MicTest(unittest.TestCase):
         self.assertEqual(mic.device_name(None), "the app")
         self.assertIsNone(mic.device_id("short"))
         self.assertIsNone(mic.device_id("../../etc/passwd-xx"))
+        self.assertIsNone(mic.device_id(IPAD + "\n"))
         self.assertEqual(mic.device_id(IPAD), IPAD)
 
     def test_lid(self):

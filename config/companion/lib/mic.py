@@ -26,7 +26,7 @@ READY_FOR = 25      # seconds a ready holds without another: the page says it ev
 START_WAIT = 2.5    # seconds a start waits for the app to listen; then the computer's own microphone
 TEXT_WAIT = 8       # seconds a stop waits for the app's last words
 MAX_TEXT = 20000    # characters of words taken back
-DEVICE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+DEVICE = re.compile(r"[A-Za-z0-9-]{8,64}")
 
 
 class MicError(Exception):
@@ -43,7 +43,7 @@ def lid_closed(path=LID):
 
 def device_id(value):
     """A page's id for itself (random, per load), or None when it isn't one."""
-    return value if isinstance(value, str) and DEVICE.match(value) else None
+    return value if isinstance(value, str) and DEVICE.fullmatch(value) else None
 
 
 def device_name(value):
@@ -86,11 +86,13 @@ class Mic:
             if d["stream"] == token:
                 d["stream"] = None
                 self.commands.pop(device, None)
+            self._prune()
 
     def ready(self, device, name, on):
         with self.cond:
             d = self._device(device)
             d["name"], d["seen"] = device_name(name), self.clock() if on else None
+            self._prune()
 
     def _newest(self, device, token):
         return bool(device) and device in self.devices and self.devices[device]["stream"] == token
@@ -175,6 +177,15 @@ class Mic:
                 self._end()
 
     # Inside, with cond held
+
+    def _prune(self):
+        """Forgets the devices with no stream and no ready that holds: a page's id is new on every load, so they would
+        pile up for as long as the server runs."""
+        now = self.clock()
+        for dev in [dev for dev, d in self.devices.items()
+                    if not d["stream"] and (d["seen"] is None or now - d["seen"] >= READY_FOR)]:
+            del self.devices[dev]
+            self.commands.pop(dev, None)
 
     def _send(self, device, op, mic_id):
         self.commands.setdefault(device, []).append({"op": op, "id": mic_id})
