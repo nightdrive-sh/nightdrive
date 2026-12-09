@@ -107,6 +107,27 @@ class StoreTest(unittest.TestCase):
         with self.assertRaisesRegex(inbox.InboxError, "elsewhere-pc"):
             box.press(mid, 0, yes=True)
 
+    def test_press_refuses_a_button_changed_since_seen(self):
+        # The page sends the button as show gave it: another in its place since (an update taken back and made again
+        # while the card was open) is refused, and its command doesn't run (#4815)
+        box = inbox.Inbox()
+        mark = os.path.join(self.tmp.name, "ran")
+        mid = self.post("Run", "--action", "run", "Go", "true", "--dir", self.tmp.name)
+        seen = box.show(mid)["actions"][0]
+        path = os.path.join(os.environ["XDG_DATA_HOME"], "nightdrive/inbox", mid, "message.json")
+        with open(path) as f:
+            data = json.load(f)
+        data["actions"][0]["argv"] = ["touch", mark]
+        with open(path, "w") as f:
+            json.dump(data, f)
+        with self.assertRaisesRegex(inbox.InboxError, "changed since you saw it"):
+            box.press(mid, 0, yes=True, seen=seen)
+        self.assertFalse(os.path.exists(mark))
+        with self.assertRaisesRegex(inbox.InboxError, "as show gave it"):
+            box.press(mid, 0, yes=True, seen="[]")
+        # the button as it is now runs
+        self.assertEqual(box.press(mid, 0, yes=True, seen=box.show(mid)["actions"][0])["kind"], "run")
+
     def test_read_and_archive_change_the_stamp(self):
         box = inbox.Inbox()
         mid = self.post("Read me")
@@ -171,6 +192,10 @@ class DemoTest(unittest.TestCase):
         with self.assertRaises(inbox.InboxError):
             box.press(here, 1)
         self.assertEqual(box.press(here, 1, yes=True)["ran"][0], "python3")
+        seen = {**box.show(here)["actions"][1], "line": "shown"}
+        self.assertEqual(box.press(here, 1, yes=True, seen=seen)["kind"], "run")
+        with self.assertRaisesRegex(inbox.InboxError, "changed since"):
+            box.press(here, 1, yes=True, seen={**seen, "argv": ["rm"]})
         with self.assertRaisesRegex(inbox.InboxError, "laptop"):
             box.press(away, 0, yes=True)
         self.assertEqual(box.list(box.list()["version"])["same"], True)

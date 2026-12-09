@@ -151,13 +151,23 @@ class Inbox:
     def archive(self, mid, undo=False):
         run("archive", message_id(mid), *(["--undo"] if undo else []))
 
-    def press(self, mid, which, yes=False, target=""):
-        """A button pressed, as the window's (press.py): N, or the sender's session or task. What it did, for the page"""
+    def press(self, mid, which, yes=False, target="", seen=None):
+        """A button pressed, as the window's (press.py): N, or the sender's session or task. What it did, for the page.
+        seen: the button as the page showed it (show's), so the command refuses one put in its place since (#4815)"""
         which = str(which)
         if not (which.isdigit() or which in PRESSABLE):
             raise InboxError("No such button")
         return run("press", message_id(mid), which, *(["--yes"] if yes else []),
-                   *(["--target", str(target)] if target else []))
+                   *(["--target", str(target)] if target else []), *seen_args(seen))
+
+
+def seen_args(seen):
+    """--seen for the command: the button as a JSON object, or nothing when the page sent none"""
+    if seen is None:
+        return []
+    if not isinstance(seen, dict):
+        raise InboxError("seen is the button as show gave it")
+    return ["--seen", json.dumps(seen)]
 
 
 # The sender's own session, which the window offers without a button. Its task and the one made from it open in the
@@ -243,7 +253,7 @@ class Demo(Inbox):
     def archive(self, mid, undo=False):
         self._find(mid)["archived_at"] = None if undo else "2026-11-20T12:00:00+02:00"
 
-    def press(self, mid, which, yes=False, target=""):
+    def press(self, mid, which, yes=False, target="", seen=None):
         m = self._find(mid)
         which = str(which)
         if which == "session":
@@ -251,6 +261,9 @@ class Demo(Inbox):
         if not which.isdigit() or int(which) >= len(m["actions"]):
             raise InboxError(f"no button {which}")
         a = m["actions"][int(which)]
+        seen_args(seen)
+        if seen is not None and {k: v for k, v in seen.items() if k not in ("line", "state")} != a:
+            raise InboxError(f"the {seen.get('label') or 'pressed'} button has changed since you saw it: nothing was done")
         if a["kind"] == "run" and not yes:
             raise InboxError("a run button runs only with --yes, once its command and folder have been seen")
         if m["host"] != HERE and a["kind"] in ("open", "run", "session", "try", "land"):

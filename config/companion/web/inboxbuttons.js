@@ -16,7 +16,8 @@ const machineOff = () => document.body.classList.contains("machine-off");
 
 // The buttons, [{kind, label, which, …}]: its actions by their place (press's N), then its sender's session
 function buttons(msg) {
-  const out = (Array.isArray(msg.actions) ? msg.actions : []).map((a, i) => ({ ...a, which: String(i) }));
+  // seen: the button as show gave it, sent with the press so the computer refuses one that is another by now (#4815)
+  const out = (Array.isArray(msg.actions) ? msg.actions : []).map((a, i) => ({ ...a, which: String(i), seen: a }));
   const s = msg.from || {};
   if (s.kind === "claude" && s.session && !out.some(a => a.kind === "session" && a.session === s.session)) {
     out.push({ kind: "session", label: "Session", which: "session" });
@@ -79,7 +80,7 @@ export function buttonClick(e, msg, close) {
 async function go(msg, a, extra = {}) {
   let done;
   try {
-    done = await press(msg.id, { which: a.which, ...extra });
+    done = await press(msg.id, { which: a.which, ...(a.seen ? { seen: a.seen } : {}), ...extra });
   } catch (e) {
     return toast(e.status === 503 ? `${computer()} isn't on` : e.message, true);
   }
@@ -105,7 +106,7 @@ async function confirmRun(msg, a) {
 async function land(msg, a) {
   let st;
   try {
-    st = await press(msg.id, { which: a.which });
+    st = await press(msg.id, { which: a.which, ...(a.seen ? { seen: a.seen } : {}) });
   } catch (e) {
     return toast(e.status === 503 ? `${computer()} isn't on` : e.message, true);
   }

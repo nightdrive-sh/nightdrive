@@ -99,7 +99,7 @@ export async function mark(id, what) {
   changed();
 }
 
-// A button on the computer: {which: N | "session", yes, target} → what it did (press.py's answer)
+// A button on the computer: {which: N | "session", yes, target, seen} → what it did (press.py's answer)
 export const press = (id, body) => call(`/api/inbox/${encodeURIComponent(id)}/press`, body);
 
 // The computer this page is the companion of (the state's, kept while it is off: off.js)

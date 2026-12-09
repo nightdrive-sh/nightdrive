@@ -336,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
         """A message's button, as the window's (inbox.py › press): what it did, or 400 with why not (left elsewhere)"""
         try:
             return self._send(200, self.state.inbox.press(mid, body.get("which"), bool(body.get("yes")),
-                                                          body.get("target") or ""))
+                                                          body.get("target") or "", body.get("seen")))
         except ValueError as e:     # InboxError too
             return self._send(400, {"error": str(e)})
         except (OSError, subprocess.SubprocessError) as e:

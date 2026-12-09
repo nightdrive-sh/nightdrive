@@ -283,7 +283,7 @@ changes with its sync), with `?since=`.
 | `POST /api/inbox/ID/unread` | | `{ ok }`: `read` null |
 | `POST /api/inbox/ID/archive` | | `{ ok }`: `archived_at` set (its first time kept) |
 | `POST /api/inbox/ID/unarchive` | | `{ ok }`: `archived_at` null, back in the Inbox (the toast's Undo) |
-| `POST /api/inbox/ID/press` | `{ which, yes, target }` | the computer's alone: what the button did, `inbox press --json`'s answer; 400 `{ error }` with why not |
+| `POST /api/inbox/ID/press` | `{ which, yes, target, seen }` | the computer's alone: what the button did, `inbox press --json`'s answer; 400 `{ error }` with why not |
 
 - `messages`: the newest 100 not archived (`archived_at` null), the most recently updated first (`updated`, else
   `at`; then the id), each with message.json's fields but `body` (`id`, `title`, `at`, `updated`, `read`,
@@ -309,8 +309,10 @@ changes with its sync), with `?since=`.
 - `press`: `which` is a button's place among `actions` (`"0"` the first) or `"session"`, the sender's own session;
   `yes` for a run or land button, once its card has shown it (a run's command and folder, a land's commits: a land
   without `yes` answers `{ ask: true, commits, base, checkout }` for the card); `target` for a try button with several
-  things to try (its answer without one: `{ choose: [{ id, label, ready }] }`). Open, run, session, try and land act on
-  the computer the message was left on (press.py's LOCAL): elsewhere they answer 400 with where they work, and the page
+  things to try (its answer without one: `{ choose: [{ id, label, ready }] }`); `seen`, the button (an object) as
+  `show` gave it, passed on as `inbox press --seen`: 400 when another has taken its place since (an update taken back
+  and made again while its card was open), and nothing is done. The page sends it with every button among `actions`.
+  Open, run, session, try and land act on the computer the message was left on (press.py's LOCAL): elsewhere they answer 400 with where they work, and the page
   dims them, as it does while the computer is off. An address opens in the device's browser and a task in the page's
   Tasks view (`nightdrive:open-task`), so they are never pressed. The app passes `press` on to the computer, 503 while
   it is off. Push isn't here yet.
