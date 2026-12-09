@@ -77,7 +77,7 @@ Item {
         if (slicer.job) { again = true; return }
         const id = printId, m = material, n = copies, which = model
         const other = item && which !== item.model
-        slicer.run(["slice", id, "--material", m].concat(other ? ["--model", which] : ["--copies", String(n)], ["--json"]), (d, e) => {
+        slicer.run(["slice", id, "--material", m].concat(other ? ["--model=" + which] : ["--copies", String(n)], ["--json"]), (d, e) => {
             store.refresh()
             const more = again
             again = false
@@ -92,8 +92,9 @@ Item {
     }
     Timer { id: rest; interval: 450; onTriggered: draft.slice() }
 
-    // What `print` is given, so what is printed is what is on show, sliced yet or not
-    readonly property var args: ["--material", material, "--copies", String(copies), "--model", model]
+    // What `print` is given, so what is printed is what is on show, sliced yet or not. --model=: a model's file name may
+    // start with "-", which argparse would take for an option (#4790)
+    readonly property var args: ["--material", material, "--copies", String(copies), "--model=" + model]
 
     AppCli { id: looker; command: draft.store.command; failure: draft.store.failure }
     AppCli { id: slicer; command: draft.store.command; failure: draft.store.failure }

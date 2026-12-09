@@ -38,9 +38,9 @@ Item {
 
     function rename(t) {
         if (t && t.own) prompt.ask("New name", t.name, name => {
-            if (name && name !== t.name) store.act(["design", "rename", t.id, name], d => {
+            if (name && name !== t.name) store.act(["design", "rename", "--", t.id, name], d => {
                 form.read()
-                toast.show("Renamed to " + d.name, { action: "Undo", run: () => store.act(["design", "rename", t.id, d.was], () => form.read()) })
+                toast.show("Renamed to " + d.name, { action: "Undo", run: () => store.act(["design", "rename", "--", t.id, d.was], () => form.read()) })
             })
         })
     }

@@ -224,6 +224,22 @@ class Cli(unittest.TestCase):
         self.assertNotEqual(other["picture"], first["picture"])
 
 
+class DashNames(unittest.TestCase):
+    """A name that starts with "-" as the window sends it: --model=NAME, and "--json --" before a rename's words (#4790)."""
+
+    def test_they_are_read_as_values(self):
+        import cli
+        import design_cli
+        ap = cli.parser()
+        for argv in (["slice", "set", "--model=-hook.stl", "--json"],
+                     ["print", "set", "--material", "pla", "--copies", "1", "--model=-hook.stl", "--yes", "--json"]):
+            self.assertEqual(ap.parse_args(argv).model, "-hook.stl")
+        r = ap.parse_args(["rename", "--json", "--", "hook", "-x"])
+        self.assertEqual((r.print, r.name, r.json), ("hook", "-x", True))
+        r = design_cli.parser().parse_args(["rename", "--json", "--", "mine", "-x"])
+        self.assertEqual((r.id, r.name, r.json), ("mine", "-x", True))
+
+
 @unittest.skipUnless(shutil.which("prusa-slicer"), "needs prusa-slicer")
 class WithPrusaSlicer(Cli):
     real = True

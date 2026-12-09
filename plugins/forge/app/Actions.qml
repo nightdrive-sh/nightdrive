@@ -45,20 +45,26 @@ Item {
     // --- Changing ---
     function rename(p) {
         if (p) prompt.ask("New name", p.name, name => {
-            if (name && name !== p.name) store.act(["rename", p.id, name], d =>
-                toast.show("Renamed to " + d.name, { action: "Undo", run: () => store.act(["rename", p.id, d.was]) }))
+            if (name && name !== p.name) store.act(["rename", "--", p.id, name], d =>
+                toast.show("Renamed to " + d.name, { action: "Undo", run: () => store.act(["rename", "--", p.id, d.was]) }))
         })
     }
+    // An id already on its way is not sent again: a second `trash` of it would fail, and its error replace the Undo (#4790)
+    property var trashing: ({})
     function trash(p) {
-        if (p) store.act(["trash", p.id], d => {
+        if (!p || trashing[p.id]) return
+        trashing[p.id] = true
+        store.act(["trash", p.id], d => {
+            delete trashing[p.id]
             app.gone(p.id)
             toast.show("Moved " + d.name + " to the trash", { action: "Undo", run: () =>
                 store.act(["restore", d.trashed], () => store.picked = p.id) })
-        })
+        }, () => delete trashing[p.id])
     }
 
     // The marked ones (LibraryMarks), with one Undo for them all
     function trashAll(ps) {
+        ps = ps.filter(p => !trashing[p.id])
         let left = ps.length
         const gone = []
         const settle = () => {
@@ -67,7 +73,10 @@ Item {
                 for (const d of gone) store.act(["restore", d.trashed])
             } })
         }
-        for (const p of ps) store.act(["trash", p.id], d => { gone.push(d); settle() }, settle)
+        for (const p of ps) {
+            trashing[p.id] = true
+            store.act(["trash", p.id], d => { delete trashing[p.id]; gone.push(d); settle() }, () => { delete trashing[p.id]; settle() })
+        }
     }
 
     // --- Printing: p's settings as they are, or the open page's choices (draft). ReadyPanel asks while there is a pending ---

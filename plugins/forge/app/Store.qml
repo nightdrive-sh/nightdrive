@@ -98,8 +98,11 @@ Item {
     // goes to its stdin (the API key) ---
     signal failed(string text)
     readonly property bool busy: changer.job !== null
+    // --json goes before a "--", after which every word is a positional value: a name that starts with "-" (#4790)
     function act(args, then, otherwise, input) {
-        changer.run(args.concat(["--json"]), (d, error) => {
+        const end = args.indexOf("--")
+        const words = end < 0 ? args.concat(["--json"]) : args.slice(0, end).concat(["--json"], args.slice(end))
+        changer.run(words, (d, error) => {
             if (error) { failed(clean(error)); if (otherwise) otherwise() }
             else if (then) then(d)
             refresh()

@@ -52,14 +52,15 @@ QtObject {
         else if (app.inSidebar) sidebar(d, on, back)
         else if (app.view === "printing") onPrinting(e, back)
         else if (app.view === "templates") onTemplates(e, d, gg, enter, on, back)
-        else if (marked && (t === "d" || k === Qt.Key_Delete)) actions.trashAll(marks.prints)
+        // A held d trashes once: its repeats would trash the next prints as the list moves on, and lose the Undo (#4790)
+        else if (marked && (t === "d" || k === Qt.Key_Delete)) { if (!e.isAutoRepeat) actions.trashAll(marks.prints) }
         else if (marked && t === "p") { if (!e.isAutoRepeat) library.printMarked() }
         else if (marked && k === Qt.Key_Escape) marks.clear()
         else if (inList && t === "s") marks.toggle()
         else if (inList && (t === "J" || k === Qt.Key_Down && shift)) marks.markMove(1)
         else if (inList && (t === "K" || k === Qt.Key_Up && shift)) marks.markMove(-1)
-        else if (t === "r" || k === Qt.Key_F2) actions.rename(p)
-        else if (t === "d" || k === Qt.Key_Delete) actions.trash(p)
+        else if (t === "r" || k === Qt.Key_F2) { if (!e.isAutoRepeat) actions.rename(p) }
+        else if (t === "d" || k === Qt.Key_Delete) { if (!e.isAutoRepeat) actions.trash(p) }
         else if (app.pageOpen) onPage(e, d, enter, back)
         else if (d) store.pickAt(app.look.stepFrom(library.list, store.index, d))
         else if (gg || k === Qt.Key_Home) store.pickAt(0)
@@ -96,8 +97,8 @@ QtObject {
         else if (e.text === "g") { gPending = true; gTimer.restart() }
         else if (e.text === "G" || e.key === Qt.Key_End) templates.pickAt(templates.list.count - 1)
         else if (on) { if (!e.isAutoRepeat) templates.openPicked() }
-        else if (e.text === "r" || e.key === Qt.Key_F2) designs.rename(templates.picked)
-        else if (e.text === "d" || e.key === Qt.Key_Delete) designs.trash(templates.picked)
+        else if (e.text === "r" || e.key === Qt.Key_F2) { if (!e.isAutoRepeat) designs.rename(templates.picked) }
+        else if (e.text === "d" || e.key === Qt.Key_Delete) { if (!e.isAutoRepeat) designs.trash(templates.picked) }
         else if (e.key === Qt.Key_Escape) app.show("library")
         else if (back) app.toSidebar()
         else e.accepted = false

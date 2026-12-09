@@ -13,7 +13,8 @@ APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 STAND_IN = r"""#!/usr/bin/env python3
 import json, os, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
-a = sys.argv[1:]
+# --model=NAME as argparse reads it: the window sends it so, as a name may start with "-" (#4790)
+a = [w for x in sys.argv[1:] for w in (x.split("=", 1) if x.startswith("--") and "=" in x else [x])]
 path = os.path.join(here, a[1] + ".json")
 d = json.load(open(path))
 opts = dict(zip(a[2::2], a[3::2]))
@@ -104,7 +105,7 @@ class Draft(unittest.TestCase):
         d, sliced = self.run_steps(("d.open('hook')", 500), step, step, step, ("d.stepMaterial(-1)", 700))
         self.assertEqual((d["copies"], d["places"], d["material"], d["fresh"]), (4, 4, "petg", True))
         self.assertEqual(sliced, ["hook --material petg --copies 4"])
-        self.assertEqual(d["args"], ["--material", "petg", "--copies", "4", "--model", "a.stl"])
+        self.assertEqual(d["args"], ["--material", "petg", "--copies", "4", "--model=a.stl"])
 
     def test_a_key_before_the_first_answer_stays(self):
         d, _ = self.run_steps(("d.open('hook')", 1), ("d.setCopies(3)", 1200))

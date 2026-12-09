@@ -17,6 +17,7 @@ Column {
     readonly property string nightforge: decodeURIComponent(Qt.resolvedUrl("bin/nightforge").toString().replace(/^file:\/\//, ""))
     property var st: null                       // status --json
     property string error: ""
+    property bool readFailed: false             // error is the status read's, which the next good read clears (#4790)
     property string doing: ""                   // pause, resume or stop, until the printer shows it
     readonly property bool busy: st !== null && st.busy
     readonly property bool paused: busy && st.state === "paused"
@@ -39,7 +40,8 @@ Column {
         id: reader
         command: [m.nightforge, "status", "--json"]
         onResult: text => {
-            try { m.st = JSON.parse(text) } catch (e) { m.error = "nightforge didn't answer"; return }
+            try { m.st = JSON.parse(text) } catch (e) { if (!m.error) { m.error = "nightforge didn't answer"; m.readFailed = true }; return }
+            if (m.readFailed) { m.error = ""; m.readFailed = false }    // an act's error stays until the next act
             if (!m.busy) m.stopArmed = false
         }
     }
@@ -47,6 +49,7 @@ Column {
         if (doing) return
         doing = what
         error = ""
+        readFailed = false
         changer.command = [nightforge, what, "--json"]
         changer.running = true
     }
@@ -56,6 +59,7 @@ Column {
         onExited: code => {
             m.doing = ""
             if (code !== 0) {
+                m.readFailed = false
                 const t = said.text.trim().replace(/^nightforge: /, "")
                 m.error = t ? t.charAt(0).toUpperCase() + t.slice(1) : "The printer didn't take it"
             }
