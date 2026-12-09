@@ -44,7 +44,7 @@ class Stubbed(unittest.TestCase):
         patches = [mock.patch.dict(os.environ, {"HOME": home}),
                    mock.patch.object(actions, "screen_locked", lambda: self.locked),
                    mock.patch.object(actions, "wait_for_unlock", lambda: self.wait()),
-                   mock.patch.object(actions, "remind", lambda a, rule: self.told.append((a["text"], a["note"]))),
+                   mock.patch.object(actions, "remind", lambda a, rule, cause=None: self.told.append((a["text"], a["note"]))),
                    mock.patch.object(remind.timers, "disarm", lambda unit: self.disarmed.append(unit))]
         for name, stub in [("STATE", os.path.join(self.dir.name, "reminders.json")),
                            ("CANCELLED", os.path.join(self.dir.name, "reminders-cancelled.json")),
@@ -53,7 +53,7 @@ class Stubbed(unittest.TestCase):
                            ("armed", lambda rid: rid in self.active),
                            ("screen_locked", lambda: self.locked),
                            ("wait_for_unlock", lambda: self.wait()),
-                           ("tell", lambda rid, message, note, tries=1, again=False: self.told.append((message, note)))]:
+                           ("tell", lambda rid, message, note, tries=1, again=False, signal=None: self.told.append((message, note)))]:
             patches.append(mock.patch.object(remind, name, stub))
         for p in patches:
             p.start()

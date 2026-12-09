@@ -122,7 +122,7 @@ class Tools(unittest.TestCase):
         self.assertEqual(answer["done"]["id"], "abc123")
         self.assertEqual(self.remind(self.spec["remind_list"]["command"], {})["reminders"], [])
         argv = run.undo_argv(tools()["remind_done"], {"id": "abc123"}, {"structuredContent": answer}, before)
-        self.assertEqual(argv, ["nightdrive", "remind", "reopen", "abc123", "--json"])
+        self.assertEqual(argv, ["nightdrive", "remind", "reopen", "abc123", "--for-claude", "--json"])
         back = self.remind(argv, {})
         self.assertEqual((back["id"], back["state"], back["message"], back["came_unix"]),
                          ("abc123", "open", "Bins out", 1_700_000_000))

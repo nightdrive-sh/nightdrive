@@ -17,8 +17,9 @@
   notifications remove [--app NAME] TAG        takes away what that app sent with that stack tag: its popup and its row
 
 For Claude's tools (NIGHTDRIVE_MCP=1) the list leaves out what Access hides (Dashboard #1789): the apps on Access ›
-Notifications' list, and Mail's notifications of the mail Access › Mail blocks, which would tell Claude its sender
-and subject (`nightmail blocked-notifications` knows them; when it can't say, Mail's go). left_out counts them.
+Notifications' list, Mail's notifications of the mail Access › Mail blocks, which would tell Claude its sender
+and subject (`nightmail blocked-notifications` knows them; when it can't say, Mail's go), and a rule's whose text was
+filled from a signal Claude may not see whole (its cause, signals/claude_view.py, #4822). left_out counts them.
 """
 import argparse, datetime, hashlib, json, os, subprocess, sys
 
@@ -44,6 +45,7 @@ def ipc(*args):
     return p.stdout.strip()
 
 
+CAUSE = "_cause"     # a row's internal key, never printed
 MAIL_APP = "mail"    # Nightdrive Mail's notifications (plugins/mail/lib/notify.py's APP), in lower case
 # This checkout's Mail, as the server runs this checkout's tools (a worktree's); else the one in PATH
 NIGHTMAIL = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../plugins/mail/bin/nightmail")
@@ -55,7 +57,10 @@ def latest():
         # time is ms since the epoch; an older Notifs.qml's rows have none
         t = r.get("time")
         when = datetime.datetime.fromtimestamp(t / 1000).astimezone().isoformat(timespec="seconds") if t else ""
-        out.append({"app": r.get("app", ""), "summary": r.get("summary", ""), "body": r.get("body", ""), "time": when})
+        row = {"app": r.get("app", ""), "summary": r.get("summary", ""), "body": r.get("body", ""), "time": when}
+        if "cause" in r:   # a rule's (actions.cause_of), JSON; for for_claude only
+            row[CAUSE] = r["cause"]
+        out.append(row)
     return out
 
 
@@ -74,13 +79,15 @@ def for_claude(rows):
         return []
     hidden = {str(a).lower() for a in own.get("apps") or []}
     rows = [r for r in rows if r["app"].lower() not in hidden]
+    rows = seen_causes(rows, own, others)
     mail = others.get("mail") or {}
     mails = [r for r in rows if r["app"].lower() == MAIL_APP]
     if not mail.get("blocked") or not mails:
         return rows
     try:
         cmd = [NIGHTMAIL if os.path.exists(NIGHTMAIL) else "nightmail", "blocked-notifications"]
-        p = subprocess.run(cmd, input=json.dumps(mails, ensure_ascii=False), capture_output=True, text=True, timeout=20,
+        said = [{k: v for k, v in r.items() if k != CAUSE} for r in mails]
+        p = subprocess.run(cmd, input=json.dumps(said, ensure_ascii=False), capture_output=True, text=True, timeout=20,
                            env={**os.environ, "NIGHTDRIVE_MCP": "1", "NIGHTDRIVE_MCP_OPTIONS": json.dumps(mail)})
         verdicts = json.loads(p.stdout) if p.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired, ValueError):
@@ -91,13 +98,36 @@ def for_claude(rows):
     return [r for r in rows if id(r) not in gone]
 
 
+def seen_causes(rows, own, others):
+    """Without a rule's notification whose text came from a signal Claude may not see whole (signals/claude_view.py):
+    a blocked mail's subject in "No reply: {subject}". One whose cause can't be read can't be told, and goes."""
+    made = [r for r in rows if CAUSE in r]
+    if not made:
+        return rows
+    causes = []
+    for r in made:
+        try:
+            causes.append(json.loads(r[CAUSE]))
+        except (TypeError, ValueError):
+            causes.append(None)
+    # The signal's own notification.received is judged by this tool's list of hidden apps (hidden_notifications.py)
+    os.environ["NIGHTDRIVE_MCP_OPTIONS_FROM"] = json.dumps({**others, "notifications": own})
+    try:
+        import claude_view
+        whole = claude_view.View().whole(causes)
+    except Exception:   # noqa: BLE001  what can't be told hides
+        whole = [False] * len(made)
+    gone = {id(r) for r, w in zip(made, whole) if not w}
+    return [r for r in rows if id(r) not in gone]
+
+
 def cmd_list(a):
     rows = latest()
     total = len(rows)
     if os.environ.get("NIGHTDRIVE_MCP") == "1":
         rows = for_claude(rows)
     left_out = total - len(rows)
-    rows = rows[:a.limit]
+    rows = [{k: v for k, v in r.items() if k != CAUSE} for r in rows[:a.limit]]
     if a.json:
         print(json.dumps({"dnd": ipc("getDnd") == "true", "notifications": rows,
                           **({"left_out": left_out} if left_out else {})}, ensure_ascii=False))

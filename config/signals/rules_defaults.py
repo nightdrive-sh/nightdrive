@@ -123,7 +123,9 @@ def fallback(topic, data, src="unknown", key=None):
     if not rules_match.matches(r, msg, lambda topic, key="": None):   # its when, as the bus would check it
         return True
     if actions.broker_may_send(r):
-        subprocess.run(actions.notify_of(actions.named(actions.filled(r["do"][0], msg), r)), capture_output=True)
+        a = r["do"][0]
+        subprocess.run(actions.notify_of(actions.named(actions.filled(a, msg), r), actions.cause_of(a, r, msg)),
+                       capture_output=True)
         return True
     job = json.dumps({"rule": r, "signal": msg, "why": "fired"}, ensure_ascii=False)
     runner = [sys.executable, "-I", actions.__file__]

@@ -55,7 +55,7 @@ class Timers(unittest.TestCase):
         remind.arm = lambda r: (self.armed.append(r["id"]), (True, ""))[1]
         remind.disarm = self.disarmed.append
         remind.armed = lambda rid: rid in self.active
-        remind.tell = lambda rid, message, note, tries=1, again=False: self.told.append((message, note))
+        remind.tell = lambda rid, message, note, tries=1, again=False, signal=None: self.told.append((message, note))
         remind.remind_open.OPEN = os.path.join(self.dir.name, "reminders-open.json")   # never the user's own
         remind.remind_open.DONE = os.path.join(self.dir.name, "reminders-done.json")
 

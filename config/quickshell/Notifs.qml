@@ -389,6 +389,8 @@ Singleton {
                 open: s.hinted(hints["x-nightdrive-open"], []),
                 clear: s.hinted(hints["x-nightdrive-clear"], {}),
                 glyph: String(hints["x-nightdrive-glyph"] || ""),    // its quick task's icon when the card shows the app's (#4518)
+                // A rule's: the signal its text was filled from, so Claude sees it only when it may see that (#4822)
+                cause: hints["x-nightdrive-cause"] === undefined ? undefined : String(hints["x-nightdrive-cause"]),
                 ownLater: (n.actions || []).some(a => a.text === "Later")
             }
             s.relabel(row, n)
@@ -506,7 +508,7 @@ Singleton {
             return row.summary || row.app
         }
         // The rows as JSON (app, summary, body, time, tag, expires): tests, and `nightdrive notifications list`
-        function rows(): string { return JSON.stringify(s.history.map(h => ({ app: h.app, summary: h.summary, body: h.body, time: h.time, tag: h.tag, expires: h.expires, group: h.group, pinned: h.pinned }))) }
+        function rows(): string { return JSON.stringify(s.history.map(h => ({ app: h.app, summary: h.summary, body: h.body, time: h.time, tag: h.tag, expires: h.expires, group: h.group, pinned: h.pinned, cause: h.cause }))) }
         // Takes away what an app sent with this stack tag, popup and row; how many (`nightdrive notifications remove`:
         // the undo of Claude's notifications_send)
         function removeTag(app: string, stack: string): int {

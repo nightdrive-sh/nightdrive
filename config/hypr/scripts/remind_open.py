@@ -4,9 +4,12 @@ Every banner goes through tell(): remind's fire, restore and expire, and a rule'
 hold's text). It records the reminder open first, then rings the banner (quickshell/RemindToast.qml) or, without
 Quickshell, a pinned notification. The same id told again replaces its row, so a weekly rule doesn't pile up.
 
-  reminders-open.json  {reminders: [{id, message, note, came, closed, returns}]} under timers' lock
+  reminders-open.json  {reminders: [{id, message, note, came, closed, returns, signal}]} under timers' lock
                        closed: when its banner was closed without Done (null until then); returns: what is left of
-                       its comebacks; back: the one on its way (a unix time, "login", or null)
+                       its comebacks; back: the one on its way (a unix time, "login", or null); signal: a rule's
+                       (id rule-…), what its text was filled from (actions.cause_of: {} none, null unknown), so
+                       Claude sees the text only when it may see that signal (signals/claude_view.py, #4822). A Later
+                       or a comeback keeps it in its time row
   Its comebacks (#4270): closed and not done, it comes back once in an hour (a time row in the rules with its id and
   again: true, so the bus brings it, after the unlock as any), closed again at the next login (restore rings it), and
   after that only the list has it. A comeback rings the same open row: its came, note and what is left stay.
@@ -27,6 +30,7 @@ LATER = {"15": 15 * 60, "60": 60 * 60}
 TOMORROW_AT = (9, 0)        # Later › tomorrow: 9:00 by the local clock
 APP, ICON = "Remind", "lucide:alarm-clock"
 ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+RULE_MADE = "rule-"         # a rule's reminder's id (actions.remind)
 
 
 def state_path(name):
@@ -43,7 +47,7 @@ def done_rows():
                               valid=lambda r: isinstance(r.get("message"), str))
 
 
-def record(rid, message, note, now=None, again=False):
+def record(rid, message, note, now=None, again=False, signal=None):
     """rid open from now, in place of the same id's row (a rule's earlier firing, an earlier Later). again: its comeback
     (#4270), the same row rung again with what is left of its returns → None when it no longer waits for that hour
     (done, or the same rule's next firing in its place, whose returns start afresh): nothing to ring."""
@@ -56,6 +60,8 @@ def record(rid, message, note, now=None, again=False):
             return old
         r = {"id": rid, "message": message, "note": note or "", "came": round(time.time() if now is None else now),
              "closed": None, "returns": list(RETURNS), "back": None}
+        if rid.startswith(RULE_MADE):
+            r["signal"] = signal
         open_[:] = [x for x in open_ if x["id"] != rid] + [r]
     return r
 
@@ -83,10 +89,11 @@ def notify(summary, body=""):
                     "-h", "string:x-dunst-stack-tag:remind", "--", summary, body], capture_output=True)
 
 
-def tell(rid, message, note, tries=1, fallback=None, again=False):
+def tell(rid, message, note, tries=1, fallback=None, again=False, signal=None):
     """Recorded open, then rung: the one path of every reminder's banner. fallback(message, note) in place of notify
-    (the rule runner's, which the tests' buses silence). again: a comeback, rung with the open row's own note."""
-    r = record(rid, message, note, again=again)
+    (the rule runner's, which the tests' buses silence). again: a comeback, rung with the open row's own note. signal:
+    a rule's, what its text came from (record)."""
+    r = record(rid, message, note, again=again, signal=signal)
     if r is not None:
         came(r["id"], r["message"], r["note"])
         ring(r, tries, fallback)
@@ -108,6 +115,11 @@ def came(rid, message, note=""):
 def ring(r, tries=1, fallback=None):
     if not banner(r["id"], r["message"], r["note"], tries):
         (fallback or notify)(r["message"], r["note"])
+
+
+def kept(r):
+    """What a time row made of an open one (Later, a comeback) keeps of it besides its id and message: a rule's signal."""
+    return {"signal": r["signal"]} if "signal" in r else {}
 
 
 def take(rid):
@@ -192,7 +204,7 @@ def cmd_done(s, a):
     with done_rows() as kept:
         kept[:] = [k for k in kept if k["id"] != r["id"]] + [{**r, "done": round(time.time())}]
         del kept[:-KEEP_DONE]
-    out(a, {"done": public(r)}, f"Done: {r['message']}")
+    out(a, {"done": s.shown(a, [(public(r), r)])[0]}, f"Done: {r['message']}")
 
 
 def cmd_reopen(s, a):
@@ -208,7 +220,7 @@ def cmd_reopen(s, a):
         r["returns"] = [x for x in r.get("returns", []) if x != "login"]
     with rows() as open_:
         open_[:] = [x for x in open_ if x["id"] != r["id"]] + [r]
-    out(a, public(r), f"Open again: {r['message']}")
+    out(a, s.shown(a, [(public(r), r)])[0], f"Open again: {r['message']}")
 
 
 def cmd_closed(s, a):
@@ -241,7 +253,7 @@ def cmd_closed(s, a):
 def arm_return(s, r, at):
     """Its comeback as a time row in the rules, the same id and message, again: true: the bus brings it after the
     unlock as any reminder (a Later's row in its place is replaced, as Later replaces one)."""
-    row = {"id": r["id"], "at": at, "message": r["message"], "again": True}
+    row = {"id": r["id"], "at": at, "message": r["message"], "again": True, **kept(r)}
     with s.state() as waiting:
         old = next((x for x in waiting if x["id"] == row["id"]), None)
         if old is not None:
@@ -273,7 +285,7 @@ def cmd_later(s, a):
         r = next((x for x in open_ if x["id"] == a.id), None)
     if r is None:
         die(f"No open reminder {a.id}: done already, or never came (remind open)")
-    row = {"id": r["id"], "at": at, "message": r["message"]}
+    row = {"id": r["id"], "at": at, "message": r["message"], **kept(r)}
     with s.state() as waiting:
         old = next((x for x in waiting if x["id"] == row["id"]), None)
         if old is not None:   # a Later already waiting for it: this one takes its place

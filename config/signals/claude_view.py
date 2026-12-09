@@ -1,13 +1,16 @@
-"""What Claude may see of the bus: signals, rules and alarms (--for-claude: signals_recent, rules_list,
-alarm_list and alarm_ack; #3755, #4688). The user's own commands never come through here.
+"""What Claude may see of the bus: signals, rules, alarms and what rules made (--for-claude: signals_recent, rules_list,
+alarm_list and alarm_ack, remind_list and its other tools; #3755, #4688, #4822; notifications_recent's rules' rows in
+hypr/scripts/notifications). The user's own commands never come through here.
 
 - A signal is seen as Access lets its area be read, Allow only (Ask can't ask here): catalog.visible, and without the
   mail and the notifications Access keeps from Claude (blocked_mail.py, hidden_notifications.py).
-- What was filled from a signal's fields (an alarm's "Matti: {subject}", an unless rule's wait) is seen only when that
-  signal is, whole. An alarm keeps the signal it came from for this (alarms.py), and so does a wait (rules_wait.py).
+- What was filled from a signal's fields (an alarm's "Matti: {subject}", an unless rule's wait, a rule's reminder or
+  notification) is seen only when that signal is, whole. An alarm keeps the signal it came from for this (alarms.py),
+  and so do a wait (rules_wait.py), a rule's open reminder (remind_open.py) and its notification (actions.cause_of).
 - A row another tool keeps as a rule (a reminder, a scheduled command, a mail watch) is seen as that tool's area is.
-- What can't be told hides, as in blocked_mail.py: an alarm of a rule without its signal, a signal too big to be kept
-  whole, a reminder a rule made (its id says so, not from what), a quick task's title (a notification's, so a mail's).
+- What can't be told hides, as in blocked_mail.py: an alarm or a reminder of a rule without its signal (made before it
+  was kept), a signal too big to be kept whole, a reminder a rule made on the bus (remind.came, and its row in
+  rules_list: its id says so, not from what), a quick task's title (a notification's, so a mail's).
 
 What lost something says "hidden": true, so Claude doesn't take it for a rule without conditions.
 """
@@ -19,6 +22,7 @@ import hidden_notifications
 
 ROW_AREAS = {"remind": "notifications", "schedule": "apps-files", "mail": "mail"}   # their tools' areas, by rule.app
 RULE_MADE = "rule-"          # a reminder's id when a rule's remind action made it (actions.remind)
+HIDDEN_REMINDER = "A rule's reminder"         # its message when Claude may not see what it was filled from
 QUICK, QUICK_LABEL = "quick-", "Quick task"     # plugins/tasks/lib/quick_clear.py; tasks_quick_list has the titles
 FILLED = ("if", "on_expire")                    # a wait's, filled from its signal (rules_wait.wait_of)
 
@@ -86,6 +90,22 @@ class View:
         for a, whole in zip(rows, self.whole(causes)):
             a = {k: v for k, v in a.items() if k != "signal"}
             out.append(a if whole else {**a, "title": a.get("label") or "Alarm", "text": "", "hidden": True})
+        return out
+
+    # --- reminders ------------------------------------------------------------------------------------------------
+
+    def reminders(self, pairs):
+        """remind's rows, (as shown, as kept): a rule's (id rule-…) without its message and note when Claude may not
+        see the signal they came from whole. Its kept signal: {} for none filled, none at all can't be told."""
+        made = [i for i, (_, r) in enumerate(pairs) if str(r.get("id", "")).startswith(RULE_MADE)]
+        whole = dict(zip(made, self.whole([pairs[i][1].get("signal") for i in made])))
+        out = []
+        for i, (shown, _) in enumerate(pairs):
+            if whole.get(i, True):
+                out.append(shown)
+            else:
+                out.append({**shown, "message": HIDDEN_REMINDER, **({"note": ""} if "note" in shown else {}),
+                            "hidden": True})
         return out
 
     # --- rules ----------------------------------------------------------------------------------------------------

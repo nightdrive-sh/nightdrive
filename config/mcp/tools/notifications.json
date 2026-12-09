@@ -3,7 +3,7 @@
     {
       "name": "notifications_recent",
       "title": "Recent notifications",
-      "description": "The latest notifications the user has had on this desktop, newest first: app, summary, body and time (ISO 8601), and whether Do Not Disturb is on (dnd). left_out counts the notifications the user's Access keeps from Claude (some apps', Mail's of mail it blocks): don't look for them another way. Use it when the user asks what they missed, or what a notification said.",
+      "description": "The latest notifications the user has had on this desktop, newest first: app, summary, body and time (ISO 8601), and whether Do Not Disturb is on (dnd). left_out counts the notifications the user's Access keeps from Claude (some apps', Mail's of mail it blocks, a rule's whose text came from what it keeps): don't look for them another way. Use it when the user asks what they missed, or what a notification said.",
       "inputSchema": {
         "type": "object",
         "properties": {

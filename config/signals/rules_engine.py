@@ -226,8 +226,8 @@ class Engine:
         try:
             if why == "fired" and rule["do"] and actions.broker_may_send(rule):
                 for a in rule["do"]:
-                    a = actions.named(actions.filled(a, msg), rule)
-                    self.spawn(actions.notify_of(a), {})
+                    cause = actions.cause_of(a, rule, msg)
+                    self.spawn(actions.notify_of(actions.named(actions.filled(a, msg), rule), cause), {})
                 return
             env = {"NIGHTDRIVE_RULE_JOB": job(rule, msg, why)}
             if self.direct:

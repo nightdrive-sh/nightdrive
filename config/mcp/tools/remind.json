@@ -25,9 +25,9 @@
     {
       "name": "remind_list",
       "title": "Reminders waiting",
-      "description": "The quick reminders (remind_add's and the launcher's Tools › Remind): first the open ones, which came and aren't done yet, then those still to come, times soonest first, then events: {reminders: [{id, when (time, wake, login, arrive, leave or open), label (22:45, wake, arrive work, open), at (ISO 8601), at_unix, clock (HH:MM), minutes_left (these four null for an event or an open one), place (or null), from (ISO 8601, or null), state (waiting; unlock: its event came under the lock; open: came, not yet done, with note, came (ISO 8601), closed, and back: when a closed one comes back, ISO 8601, \"login\" or null), message}]}.",
+      "description": "The quick reminders (remind_add's and the launcher's Tools › Remind): first the open ones, which came and aren't done yet, then those still to come, times soonest first, then events: {reminders: [{id, when (time, wake, login, arrive, leave or open), label (22:45, wake, arrive work, open), at (ISO 8601), at_unix, clock (HH:MM), minutes_left (these four null for an event or an open one), place (or null), from (ISO 8601, or null), state (waiting; unlock: its event came under the lock; open: came, not yet done, with note, came (ISO 8601), closed, and back: when a closed one comes back, ISO 8601, \"login\" or null), message}]}. A rule's reminder whose text came from a signal the user's Access keeps from you (a blocked mail's subject) says hidden: true, its message and note left out: don't look for them another way.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
-      "command": ["nightdrive", "remind", "list", "--json"],
+      "command": ["nightdrive", "remind", "list", "--for-claude", "--json"],
       "mask": ["reminders.message"],
       "class": "read",
       "area": "notifications"
@@ -44,9 +44,9 @@
         "required": ["id"],
         "additionalProperties": false
       },
-      "command": ["nightdrive", "remind", "done", "{id}", "--json"],
-      "before": ["nightdrive", "remind", "show", "{id}", "--json"],
-      "undo": ["nightdrive", "remind", "reopen", "{id}", "--json"],
+      "command": ["nightdrive", "remind", "done", "{id}", "--for-claude", "--json"],
+      "before": ["nightdrive", "remind", "show", "{id}", "--for-claude", "--json"],
+      "undo": ["nightdrive", "remind", "reopen", "{id}", "--for-claude", "--json"],
       "notice": "Reminder done: {message}",
       "class": "change",
       "area": "notifications"
@@ -63,9 +63,9 @@
         "required": ["id"],
         "additionalProperties": false
       },
-      "command": ["nightdrive", "remind", "cancel", "{id}", "--json"],
-      "before": ["nightdrive", "remind", "show", "{id}", "--json"],
-      "undo": ["nightdrive", "remind", "uncancel", "{id}", "--json"],
+      "command": ["nightdrive", "remind", "cancel", "{id}", "--for-claude", "--json"],
+      "before": ["nightdrive", "remind", "show", "{id}", "--for-claude", "--json"],
+      "undo": ["nightdrive", "remind", "uncancel", "{id}", "--for-claude", "--json"],
       "notice": "Cancelled the reminder ({label}): {message}",
       "class": "change",
       "area": "notifications"

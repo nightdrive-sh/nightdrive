@@ -46,7 +46,7 @@ def note(r, now):
 def tell_all(s, rows, tries=1):
     now = time.time()
     for r in rows:   # after the rows are saved: a banner that hangs doesn't keep the lock
-        s.tell(r["id"], r["message"], note(r, now), tries=tries, again=bool(r.get("again")))
+        s.tell(r["id"], r["message"], note(r, now), tries=tries, again=bool(r.get("again")), signal=r.get("signal"))
 
 
 def restore(s):

@@ -159,7 +159,7 @@ def named(a, rule):
     return {**a, **{k: name for k in ("title", "text") if k in a and not a[k].strip()}}
 
 
-def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=(), look=None, clear=None):
+def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=(), look=None, clear=None, cause=None):
     """notify-send for a rule's notification. x-nightdrive-src marks it as the bus's own, so it never comes back
     as a notification.received signal (#3769): no loop. look: a template's app, tag and desktop_entry (catalog.py),
     so a source's notification keeps its app's name and replaces its own as before. A button with click is the
@@ -183,6 +183,8 @@ def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, butto
         argv += ["-h", "string:x-nightdrive-open:" + json.dumps(opens[0], ensure_ascii=False)]
     if clear:
         argv += ["-h", "string:x-nightdrive-clear:" + json.dumps(clear, ensure_ascii=False)]
+    if cause != {}:     # {}: nothing was filled, the text is the rule's own
+        argv += ["-h", "string:x-nightdrive-cause:" + json.dumps(cause, ensure_ascii=False)]
     if buttons:      # waits for the click: only the runner sends these, never the broker
         argv += ["-w", *[f"--action={button_key(i, b)}={b['label']}" for i, b in enumerate(buttons)]]
     return argv + ["--", title, body]
@@ -192,11 +194,26 @@ def button_key(i, b):
     return "default" if b.get("click") else str(i)
 
 
-def notify_of(a):
-    """notify_argv for a filled notify action."""
+def notify_of(a, cause={}):   # noqa: B006 (only read)
+    """notify_argv for a filled notify action, cause what it was filled from (cause_of)."""
     return notify_argv(a["title"], a.get("body", ""), a.get("icon"), a.get("urgency", "normal"),
                        buttons=a.get("actions", ()), look={k: a[k] for k in NOTIFY_LOOK if a.get(k)},
-                       clear=a.get("clear"))
+                       clear=a.get("clear"), cause=cause)
+
+
+def cause_of(a, rule, msg):
+    """The signal an action's texts are filled from, kept with what they make (a notification, a reminder) so Claude
+    sees those only when it may see that signal whole (claude_view.py, #4822), as an alarm keeps its own (alarms.cause).
+    {} when nothing was filled: the text is the rule's own, or a row's (a reminder's, a schedule's). A wait's were
+    filled as it started, from the signal it keeps (rules_wait.py); one kept without it is None: can't be told. A
+    rule's reminder put off by Later is a remind row that keeps its signal (remind_open.py)."""
+    import alarms, rules_store, rules_wait   # noqa: F401  rules_store first: it imports rules_wait
+    app = rule.get("app")
+    if app == "wait":
+        return rule["row"].get("signal")
+    if app:
+        return rule["row"].get("signal", {}) if app == "remind" else {}
+    return {} if filled(a, msg) == a else rules_wait.kept_signal(alarms.cause(msg))
 
 
 def broker_may_send(rule):
@@ -230,16 +247,18 @@ def wait_for_unlock(limit=None):
     return True
 
 
-def remind(a, rule):
+def remind(a, rule, cause=None):
     """Through remind's one path (remind_open.tell): kept open until Done, then its banner. A Remind row's id is its
-    own, so its Later waits with it again; a rule's is rule-ID, so its next firing replaces its open row."""
+    own, so its Later waits with it again; a rule's is rule-ID, so its next firing replaces its open row, and it keeps
+    the signal its text came from (cause_of) for Claude's view."""
     sys.path.insert(0, SCRIPTS)
     import remind_open
     row = rule["row"] if rule.get("app") == "remind" else {}
     rid = row["id"] if row else "rule-" + rule["id"]
     remind_open.tell(rid, a["text"], a.get("note", rule.get("label", "")), again=bool(row.get("again")),
-                     fallback=lambda text, note: subprocess.run(notify_argv(text, note, "lucide:alarm-clock",
-                                                                            pinned=True), capture_output=True))
+                     fallback=lambda text, note: subprocess.run(notify_argv(text, note, "lucide:alarm-clock", pinned=True,
+                                                                            cause=cause), capture_output=True),
+                     signal=cause)
 
 
 def claude(a):
@@ -310,16 +329,16 @@ def tool(a, rule):
     log(f"{t.name}: " + json.dumps(answer, ensure_ascii=False)[:300])
 
 
-def perform(a, rule, msg):
+def perform(a, rule, msg, cause={}):   # noqa: B006 (only read)
     t = a["type"]
     if t == "notify":
-        p = subprocess.run(notify_of(a), capture_output=True, text=True)
+        p = subprocess.run(notify_of(a, cause), capture_output=True, text=True)
         key = p.stdout.strip()
         pressed = [b for i, b in enumerate(a.get("actions", ())) if button_key(i, b) == key]
         if pressed:
             run_argv({"argv": pressed[0]["run"]}, msg)
     elif t == "remind":
-        remind(a, rule)
+        remind(a, rule, cause)
     elif t == "claude":
         claude(a)
     elif t == "run":
@@ -364,12 +383,13 @@ def run_job(rule, msg, why="fired"):
     label = rule.get("label") or rule["on"]
     failed = []
     for a in todo:
+        cause = cause_of(a, rule, msg)
         a = named(a if row else filled(a, msg), rule)   # a row's text is the user's own: {braces} in a reminder stay as typed
         if a["type"] in WAITS_FOR_UNLOCK and not row and not wait_for_unlock(UNLOCK_MAX):
             failed.append(f"{a['type']}: the screen stayed locked")
             continue
         try:
-            perform(a, rule, msg)
+            perform(a, rule, msg, cause)
             log(f"rule {rule['id']} ({label}): {a['type']} done")
         except Exception as e:      # one action's failure doesn't stop the rest
             failed.append(f"{a['type']}: {e}")

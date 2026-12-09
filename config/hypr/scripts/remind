@@ -10,7 +10,7 @@ launcher's Tools › Remind (quickshell/RemindLevels.qml) and Claude's tools (co
                                        `nightdrive places`; one not seen in a week comes anyway, "Didn't arrive at
                                        work"). --from: not before then (05:00, 8h, 2026-11-23 05:00), with an event.
                                        --json: the reminder, as list gives each
-  remind list [--json]                 the open ones (came, not yet done), then the waiting ones, times soonest first,
+  remind list [--json] [--for-claude]  the open ones (came, not yet done), then the waiting ones, times soonest first,
                                        then events. --json: {reminders: [{id, when, label, at, at_unix, minutes_left,
                                        clock, place, from, state, message}]}, when time|wake|login|arrive|leave|open, at
                                        and from ISO 8601, clock HH:MM; at, clock and minutes_left null for an event or an
@@ -29,6 +29,8 @@ launcher's Tools › Remind (quickshell/RemindLevels.qml) and Claude's tools (co
   remind tell ID MESSAGE [NOTE]        records it open, then rings its banner (or a pinned notification): the one path
                                        of every reminder, a rule's too
   remind show ID --json                one of them, as list gives it (a waiting one, else an open one)
+  --for-claude (list, show, done, reopen, cancel, uncancel; with --json): as Claude's tools give them, without the text
+                                       a rule filled from a signal Claude may not see (signals/claude_view.py, #4822)
   remind cancel ID|all [--json]        takes one (or every one) away before it's due
   remind uncancel ID [--json]          a cancelled one back as it was (the undo of Claude's remind_cancel), unless its
                                        time or its week of waiting has passed
@@ -133,10 +135,19 @@ def order(r):
     return (1, events.EVENTS.index(r["on"]), r.get("place", "").casefold()) if "on" in r else (0, r["at"], "")
 
 
-def tell(rid, message, note, tries=1, again=False):
+def tell(rid, message, note, tries=1, again=False, signal=None):
     """Recorded open, then its banner (remind_open.tell): here by name, the tests patch remind.tell. again: a closed
-    one's comeback (#4270), its time row marked so."""
-    remind_open.tell(rid, message, note, tries, again=again)
+    one's comeback (#4270), its time row marked so. signal: a rule's one put off by Later, what its text came from."""
+    remind_open.tell(rid, message, note, tries, again=again, signal=signal)
+
+
+def shown(a, pairs):
+    """(as shown, as kept) → as shown; with --for-claude as Claude may see them: a rule's text filled from a signal
+    Access keeps from Claude goes (signals/claude_view.py, #4822)."""
+    if not getattr(a, "for_claude", False):
+        return [p for p, _ in pairs]
+    import claude_view
+    return claude_view.View().reminders(pairs)
 
 
 def public(r, now=None):
@@ -188,14 +199,14 @@ def cmd_add(a):
 def cmd_list(a):
     now = time.time()
     open_ = remind_open.listed()   # first: they came already and wait for the user
-    out, text = [remind_open.public(r) for r in open_], [remind_open.said(r) for r in open_]
+    out, text = [(remind_open.public(r), r) for r in open_], [remind_open.said(r) for r in open_]
     with state() as rows:
         rows.sort(key=order)
         waiting = [r for r in rows if not r.get("again")]   # a comeback is its open row's (back)
-        out += [public(r, now) for r in waiting]
+        out += [(public(r, now), r) for r in waiting]
         text += [f"{said(r, now)}  {r['message']}  ({r['id']})" for r in waiting]
     if a.json:
-        print(json.dumps({"reminders": out}, ensure_ascii=False))
+        print(json.dumps({"reminders": shown(a, out)}, ensure_ascii=False))
     else:
         print("\n".join(text) or "No reminders waiting")
 
@@ -205,12 +216,13 @@ def cmd_show(a):
     with state() as rows:
         r = next((r for r in rows if r["id"] == a.id and not r.get("again")), None)
     if r:
-        print(json.dumps(public(r), ensure_ascii=False) if a.json else f"{said(r, time.time())}  {r['message']}")
+        print(json.dumps(shown(a, [(public(r), r)])[0], ensure_ascii=False) if a.json
+              else f"{said(r, time.time())}  {r['message']}")
         return
     r = next((r for r in remind_open.listed() if r["id"] == a.id), None)
     if not r:
         die(f"No reminder {a.id}: done, or cancelled (remind list)")
-    print(json.dumps(remind_open.public(r), ensure_ascii=False) if a.json else remind_open.said(r))
+    print(json.dumps(shown(a, [(remind_open.public(r), r)])[0], ensure_ascii=False) if a.json else remind_open.said(r))
 
 
 def cmd_cancel(a):
@@ -226,7 +238,7 @@ def cmd_cancel(a):
             kept[:] = [k for k in kept if k["id"] not in {r["id"] for r in gone}] + gone
             del kept[:-KEEP_CANCELLED]
     if a.json:
-        print(json.dumps({"cancelled": [public(r) for r in gone]}, ensure_ascii=False))
+        print(json.dumps({"cancelled": shown(a, [(public(r), r) for r in gone])}, ensure_ascii=False))
     else:
         print("\n".join(f"Cancelled: {r['message']}" for r in gone) or "No reminders waiting")
 
@@ -253,7 +265,7 @@ def cmd_uncancel(a):
             rows.append(r)
         kept[:] = [k for k in kept if k["id"] != a.id]
     if a.json:
-        print(json.dumps(public(r), ensure_ascii=False))
+        print(json.dumps(shown(a, [(public(r), r)])[0], ensure_ascii=False))
     else:
         print(f"Back: {said(r, time.time())}  {r['message']}  ({r['id']})")
 
@@ -261,7 +273,7 @@ def cmd_uncancel(a):
 def cmd_fire(a):
     r = take_row(a.id)
     if r:   # one cancelled meanwhile has no row: nothing to say
-        tell(r["id"], r["message"], "", again=bool(r.get("again")))   # the message alone: it's due now, its time needs no saying
+        tell(r["id"], r["message"], "", again=bool(r.get("again")), signal=r.get("signal"))   # the message alone: it's due now, its time needs no saying
 
 
 class Host:
@@ -302,13 +314,16 @@ def main():
     add.add_argument("--json", action="store_true")
     ls = sub.add_parser("list")
     ls.add_argument("--json", action="store_true")
+    ls.add_argument("--for-claude", action="store_true")
     show = sub.add_parser("show")
     show.add_argument("id")
     show.add_argument("--json", action="store_true")
+    show.add_argument("--for-claude", action="store_true")
     for name in ("cancel", "uncancel"):
         cancel = sub.add_parser(name)
         cancel.add_argument("id")
         cancel.add_argument("--json", action="store_true")
+        cancel.add_argument("--for-claude", action="store_true")
     fire = sub.add_parser("fire")
     fire.add_argument("id")
     for name in ("restore", "woke", "unlocked"):
@@ -320,6 +335,8 @@ def main():
         if name == "later":
             one.add_argument("choice", choices=sorted(remind_open.LATER) + ["tomorrow"])
         one.add_argument("--json", action="store_true")
+        if name in ("done", "reopen"):
+            one.add_argument("--for-claude", action="store_true")
     sub.add_parser("open").add_argument("--json", action="store_true")
     tell_ = sub.add_parser("tell")
     tell_.add_argument("id")
@@ -339,6 +356,8 @@ def main():
     if argv[0] == "add":
         argv = join_place(argv)
     a = p.parse_args(argv)
+    if getattr(a, "for_claude", False):
+        a.json = True    # Claude's tools read the JSON; the text lines aren't filtered
     {"add": cmd_add, "list": cmd_list, "show": cmd_show, "cancel": cmd_cancel, "uncancel": cmd_uncancel,
      "fire": cmd_fire, "restore": cmd_restore, "woke": cmd_nothing, "unlocked": cmd_nothing,
      "expire": cmd_expire, "tell": cmd_tell, "done": cmd_done, "reopen": cmd_reopen, "closed": cmd_closed,
