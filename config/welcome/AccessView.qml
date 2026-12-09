@@ -68,9 +68,13 @@ Item {
         if (worker.running) return
         error = ""
         // Off takes away the server and the rule install added, as its words say: only the mark would leave Claude
-        // its tools (#4729). With nothing installed, remove says so and changes nothing
+        // its tools (#4729). With nothing installed, remove says so and changes nothing. A server it leaves (added by
+        // hand, not by install) still gives Claude the tools, so Off says so instead of passing as done
         worker.off = ch.level === ""
-        worker.command = worker.off ? [nd, "mcp", "remove", "--yes"]
+        worker.command = worker.off ? ["bash", "-c", '"$1" mcp remove --yes || exit; "$1" mcp status --quick --json | '
+            + 'python3 -Ic "import json, sys; sys.exit(json.load(sys.stdin).get(\'server\') and \'Claude Code still has '
+            + 'a server called nightdrive that Nightdrive did not add: claude mcp remove nightdrive -s user removes it.\')"',
+            "_", nd]
             : ["bash", "-c", '"$1" mcp access level "$2" && "$1" mcp install --yes', "_", nd, ch.level]
         worker.running = true
     }

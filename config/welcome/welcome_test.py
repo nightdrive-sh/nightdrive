@@ -38,6 +38,13 @@ json.dump(d, open(f, "w"))
 '''
 
 
+# AccessView's commands, as it runs them: a level, and Off (remove, then whether a server called nightdrive stays)
+LEVEL = '"$1" mcp access level "$2" && "$1" mcp install --yes'
+OFF = ('"$1" mcp remove --yes || exit; "$1" mcp status --quick --json | python3 -Ic "import json, sys; '
+       "sys.exit(json.load(sys.stdin).get('server') and 'Claude Code still has a server called nightdrive that "
+       "Nightdrive did not add: claude mcp remove nightdrive -s user removes it.')\"")
+
+
 class Home(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -90,8 +97,16 @@ class Access(Home):
 
     def test_off_with_nothing_installed(self):
         """Off before any level: remove has nothing to take away and doesn't fail."""
-        self.run_(ND, "mcp", "remove", "--yes")
+        self.run_("bash", "-c", OFF, "_", ND)
         self.assertFalse(self.access_done())
+
+    def test_off_over_a_server_added_by_hand(self):
+        """A server install didn't add stays after remove: Off fails with how to remove it, not as done."""
+        self.run_(self.home / ".local/bin/claude", "mcp", "add", "-s", "user", "nightdrive", "--", ND, "mcp")
+        self.run_("bash", "-c", LEVEL, "_", ND, "normal")
+        out = self.run_("bash", "-c", OFF, "_", ND, check=False)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("claude mcp remove nightdrive", out.stderr.strip().split("\n")[-1])
 
 
 class AskValues(Home):
