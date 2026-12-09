@@ -26,7 +26,7 @@ undoes them before its own commits, so the work taken back lands again with them
 
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import folders
@@ -44,6 +44,12 @@ ASK, AUTO = "ask", "auto"
 
 
 # The project's setting
+
+def stamp():
+    """Now in UTC with its offset (#4709): build.py compares it with a build's start, and a local time without one
+    came out wrong in the hour that repeats when the clocks go back"""
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
 
 def modes():
     try:
@@ -204,7 +210,7 @@ def write(kept):
 
 def row(out, uid, intent=False):
     return {"checkout": out["checkout"], "base": out["base"], "before": out["before"], "head": out["full"],
-            "commits": out.get("commits", []), "at": datetime.now().isoformat(timespec="seconds"), "unlanded": "",
+            "commits": out.get("commits", []), "at": stamp(), "unlanded": "",
             "uid": uid, **({"intent": True} if intent else {})}
 
 
@@ -239,7 +245,7 @@ def confirm(n, out, uid=""):
             if r["head"] == out["full"] and r.get("uid", "") == uid:
                 if r.get("intent"):
                     r.pop("intent")
-                    r.update(commits=out["commits"], at=datetime.now().isoformat(timespec="seconds"))
+                    r.update(commits=out["commits"], at=stamp())
                     write(kept)
                 return      # settled() confirmed it already
     kept.setdefault(str(n), []).append(row(out, uid))

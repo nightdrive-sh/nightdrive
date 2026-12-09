@@ -19,7 +19,7 @@ Item {
         const out = []
         for (const b of forList(id)) {
             const news = b.new || []
-            const detail = b.running ? "building since " + b.running.at.slice(11, 16)
+            const detail = b.running ? "building since " + Qt.formatTime(new Date(b.running.at), "hh:mm")   // UTC with its offset (#4709)
                 : b.failed ? "failed (exit " + b.failed.code + ")"
                 : news.length ? news.length + " new" + (news.length <= 3 ? ": " + news.map(t => "#" + t.number).join(", ") : "")
                 : "nothing new"

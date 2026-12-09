@@ -203,6 +203,18 @@ class Cli(unittest.TestCase):
         self.ok("build", "--start", "companion")
         self.assertEqual(self.finished()["last"]["tasks"], [1, 2])
 
+    def test_the_hour_that_repeats_when_the_clocks_go_back(self):
+        # Helsinki's 03:00–04:00 on 25.10.2026 comes twice: a landing in the first (00:40 UTC) is before a build in
+        # the second (01:10 UTC), though its local time, compared as text, read later (#4709)
+        self.env["TZ"] = "Europe/Helsinki"
+        top = self.set_build("true")["checkout"]
+        (self.state / "builds.json").write_text(json.dumps({top: {"since": "2026-10-25T01:10:00+00:00"}}))
+        (self.state / "landed.json").unlink()
+        self.landed({1: (self.repo, "2026-10-25T00:40:00+00:00", ""), 2: (self.repo, "2026-10-25T01:20:00+00:00", ""),
+                     4: (self.repo, "2026-10-25T05:00:00", "")})    # one written before, local: 03:00 UTC
+        self.assertEqual([t["number"] for t in self.ok("build", "companion")["new"]], [2, 4])
+        self.assertIn("new since the last build: #2, #4", self.run_cli("build", "companion").stdout)
+
     def test_mark_built_counts_from_now(self):
         self.set_build("true")
         self.assertEqual(self.ok("build", "--mark-built", "companion")["new"], [])

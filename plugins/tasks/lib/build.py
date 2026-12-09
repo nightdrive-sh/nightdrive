@@ -24,7 +24,7 @@ import json
 import os
 import subprocess
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import file_lock
@@ -112,7 +112,25 @@ def save_state(top, state):
 
 
 def now():
-    return datetime.now().isoformat(timespec="seconds")
+    """UTC with its offset (#4709): a local time without one compared as text put a landing in the hour that repeats
+    when the clocks go back before the build that came after it"""
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def instant(text):
+    """A stamp as a moment to compare: one written before #4709 has no offset and is local time. None for "" or one
+    that can't be read"""
+    try:
+        t = datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return t if t.tzinfo else t.astimezone()
+
+
+def shown(text):
+    """A stamp in local time for the text: YYYY-MM-DD HH:MM"""
+    t = instant(text)
+    return t.astimezone().strftime("%Y-%m-%d %H:%M") if t else text
 
 
 def lock_path(top):
@@ -128,8 +146,8 @@ def alive(running, top):
         return False
     if not running.get("pid"):
         try:
-            return datetime.now() - datetime.fromisoformat(running["at"]) < timedelta(seconds=START_GRACE)
-        except (KeyError, ValueError):
+            return datetime.now(timezone.utc) - instant(running["at"]) < timedelta(seconds=START_GRACE)
+        except (KeyError, TypeError):
             return False
     return file_lock.held_elsewhere(lock_path(top))
 
@@ -143,17 +161,17 @@ def since(state):
 
 def landings(top, after=""):
     """[(number, at)] of the tasks landed in checkout top after `after` (ISO, "" for all) and not taken back, each
-    task once at its last landing, the oldest first"""
+    task once at its last landing, the oldest first. Compared as moments, not text (instant())"""
     real = os.path.realpath(top)
-    got = {}
+    after, got, when = instant(after), {}, {}
     for n, rows in landing.every().items():
         for r in rows:
             if r.get("unlanded") or r.get("intent") or os.path.realpath(r.get("checkout", "")) != real:
                 continue
-            at = r.get("at", "")
-            if at > after and at > got.get(int(n), ""):
-                got[int(n)] = at
-    return sorted(got.items(), key=lambda x: x[1])
+            at = instant(r.get("at", ""))
+            if at and (after is None or at > after) and (int(n) not in when or at > when[int(n)]):
+                got[int(n)], when[int(n)] = r["at"], at
+    return sorted(got.items(), key=lambda x: when[x[0]])
 
 
 def lists_of(top, by_number):
@@ -254,15 +272,15 @@ def spawn(top):
 def text(s):
     head = f"{s['name']} · {s['repo']}"
     if s["running"]:
-        head += f": running since {s['running']['at'][11:16]}"
+        head += f": running since {shown(s['running']['at'])[11:]}"
     new = ", ".join(f"#{t['number']}" for t in s["new"])
     lines = [head, f"  new since the last build: {new or 'nothing'}"]
     if s["last"]:
         n = s["last"].get("number")
-        lines.append(f"  last build: {s['last']['at'].replace('T', ' ')[:16]}" + (f", number {n}" if n else "")
+        lines.append(f"  last build: {shown(s['last']['at'])}" + (f", number {n}" if n else "")
                      + f", {s['last']['commit'][:9]}")
     if s["failed"]:
-        lines.append(f"  failed {s['failed']['at'].replace('T', ' ')[:16]} (exit {s['failed']['code']}): {s['log']}")
+        lines.append(f"  failed {shown(s['failed']['at'])} (exit {s['failed']['code']}): {s['log']}")
     return "\n".join(lines)
 
 

@@ -372,8 +372,9 @@ def cmd_worktrees(a):
     out = {"worktrees": rows, "removed": tidied["removed"]}
     if a.json:
         return out
+    # Why --tidy kept one, in the text too (#4709): only --json said it
     lines = [f"#{r['number']} {r['worktree']}  " + (r.get("error") or f"{len(r['commits'])} commits not in {r['base']}")
-             + ("  (done)" if r["done"] else "") for r in rows]
+             + ("  (done)" if r["done"] else "") + (f"\n  kept: {r['kept']}" if r["kept"] else "") for r in rows]
     lines += [f"Removed #{n}'s." for n in tidied["removed"]]
     return "\n".join(lines) or "No worktrees."
 

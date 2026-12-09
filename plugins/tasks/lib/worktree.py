@@ -151,11 +151,19 @@ def ensure(folder, n, uid=""):
             git(top, "worktree", "add", "-b", branch, str(wt), made, timeout=LONG_S)
         keep_target(wt, top, made)
         own.keep_owner(git_dir(wt), uid)
+        submodules(wt)
     except BaseException:
         undo_making(top, wt)    # not left for the next run to take as its own, its files all deleted (#4698)
         raise
     own.making(wt).unlink(missing_ok=True)
     return str(inner)
+
+
+def submodules(wt):
+    """A new worktree's submodules checked out: git leaves their folders empty, and a run found its code missing
+    (#4709). Best effort: one that can't be fetched (offline) leaves its folder empty as before, the worktree made"""
+    if (Path(wt) / ".gitmodules").is_file():
+        git(wt, "submodule", "update", "--init", "--recursive", check=False, timeout=LONG_S)
 
 
 def accepted(wt):
@@ -426,7 +434,10 @@ def remove(wt, n):
     top = target(wt, n)[0]
     top = top if os.path.isdir(top) else main_of(wt)   # its checkout gone: any of the repo's removes it
     sandbox_down(wt)
-    p = git(top, "worktree", "remove", str(wt), check=False, timeout=LONG_S)
+    # git never removes a worktree with submodules without --force (#4709): its status was asked clean above, the
+    # submodules' own changes and new files with it, so nothing of the user's goes
+    force = ("--force",) if (Path(wt) / ".gitmodules").is_file() else ()
+    p = git(top, "worktree", "remove", *force, str(wt), check=False, timeout=LONG_S)
     if p.returncode:
         if os.path.lexists(wt) and not known(top, wt):
             # git let it go and stopped on what it couldn't delete (a read-only folder): the rest goes too, or the

@@ -247,6 +247,42 @@ class Worktree(unittest.TestCase):
         self.assertNotIn("worktree", call["argv"][-1])
         self.assertIsNone(self.tasks("show", "--json", "1")["worktree"])
 
+    def test_a_repo_with_no_commit_runs_in_the_checkout(self):
+        # Nothing to branch a worktree from: Do failed (#4709)
+        shutil.rmtree(self.repo / ".git")
+        self.git(self.repo, "init", "-q", "-b", "dev")
+        self.assertFalse(self.tasks("folder", "--json", "Nightdrive")["worktree"])
+        out, call = self.started()
+        self.assertEqual(call["cwd"], str(self.repo))
+        self.assertIsNone(self.tasks("show", "--json", "1")["worktree"])
+
+    def test_a_folder_the_repo_doesnt_track_runs_in_itself(self):
+        # Not in the worktree, so the run had no folder to start in (#4709)
+        new = self.repo / "scratch"
+        new.mkdir()
+        self.write(new / "notes.txt", "not committed\n")
+        self.tasks("folder", "Nightdrive", str(new))
+        out, call = self.started()
+        self.assertEqual(call["cwd"], str(new))
+        self.assertIsNone(self.tasks("show", "--json", "1")["worktree"])
+
+    def test_submodules_are_checked_out_and_removed(self):
+        # A new worktree's submodule was an empty folder, and git refused to remove the worktree ever after (#4709)
+        self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="protocol.file.allow", GIT_CONFIG_VALUE_0="always")
+        lib = self.home / "lib"
+        lib.mkdir()
+        self.git(lib, "init", "-q")
+        self.write(lib / "code.txt", "library\n")
+        self.commit(lib, "Library")
+        self.git(self.repo, "submodule", "add", "-q", str(lib), "lib")
+        self.commit(self.repo, "With a submodule")
+        self.started()
+        self.assertEqual((self.wt / "lib/code.txt").read_text(), "library\n")
+        self.until(lambda: not self.tasks("runs", "--json")[out_sid(self)]["running"])
+        self.tasks("done", "1")
+        self.assertFalse(self.wt.exists())
+        self.assertEqual(self.git(self.repo, "branch", "--list", "task/1"), "")
+
 
 def out_sid(test):
     return test.tasks("show", "--json", "1")["session"]

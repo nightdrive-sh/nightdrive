@@ -55,11 +55,16 @@ def set_folder(lst, path):
 
 
 def worktree_on(lst, where=""):
-    """Whether the project's runs get worktrees: unless switched off, when its folder is in a git repo here"""
+    """Whether the project's runs get worktrees: unless switched off, when its folder is in a git repo here whose
+    last commit has the folder. A repo with no commit yet has nothing to branch from, and a folder the repo doesn't
+    track (ignored, or nothing in it committed) wouldn't be in the worktree: Do failed in both (#4709), so such a run
+    works in the folder itself"""
     if worktree_settings().get(lst["id"]) is False:
         return False
     where = where or folder(lst)
-    return bool(where) and not remote.parse(where) and bool(worktree.toplevel(where))
+    if not where or remote.parse(where) or not worktree.toplevel(where):
+        return False
+    return worktree.git(where, "rev-parse", "--verify", "-q", "HEAD:./", check=False).returncode == 0
 
 
 def worktree_settings():
