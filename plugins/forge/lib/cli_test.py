@@ -252,6 +252,17 @@ class Cli(unittest.TestCase):
         odd = self.file("a\nb.stl")
         shutil.copyfile(self.hook, odd)
         self.assertIn("line break", self.forge("open", odd, fails=True))
+        # In a folder so named, given as a name relative to it
+        os.mkdir(self.file("x\ny"))
+        shutil.copyfile(self.hook, self.file("x\ny/m.stl"))
+        r = subprocess.run([COMMAND, "open", "m.stl"], env=self.env, cwd=self.file("x\ny"), capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=100)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("line break", r.stderr)
+        # A URL ending in a line break is that name, not the file without it
+        shutil.copyfile(self.hook, self.file("m.stl"))
+        self.assertIn("no such file: %s\n" % self.file("m.stl"),
+                      self.forge("open", "file://" + self.file("m.stl") + "%0A", fails=True))
 
 
 class DashNames(unittest.TestCase):

@@ -75,23 +75,25 @@ class Library(unittest.TestCase):
         """An add or a slicing killed midway (the window closed) leaves its hidden folder: `list` removes it (#4792)."""
         p = self.add("Hook")
         root, now = os.environ["FORGE_LIBRARY"], 10_000_000
-        made = {}
-        for name, age in ((".new-old", 7200), (".new-young", 60), ("hook/.slice-old", 7200), ("hook/.slice-young", 60),
-                          (".other", 7200), ("hook/source", 7200)):
-            path = made[name] = os.path.join(root, name)
-            os.makedirs(os.path.join(path, "inner"), exist_ok=True)
-            for each in (os.path.join(path, "inner"), path):
-                os.utime(each, (now - age, now - age))
-        # One whose folder is old, but a file in it was written a minute ago: an add copying a big zip
-        os.makedirs(os.path.join(root, ".new-busy", "source"))
-        os.utime(os.path.join(root, ".new-busy"), (now - 7200, now - 7200))
-        os.utime(os.path.join(root, ".new-busy", "source"), (now - 60, now - 60))
-        library.sweep(now)
-        left = {n for n in made if os.path.exists(made[n])}
-        self.assertEqual(left, {".new-young", "hook/.slice-young", ".other", "hook/source"})
-        self.assertTrue(os.path.exists(os.path.join(root, ".new-busy")))
-        self.assertEqual(library.find("hook").id, p.id)
 
+        def made(name, age, inner="source/a.stl"):
+            path = os.path.join(root, name)
+            os.makedirs(os.path.dirname(os.path.join(path, inner)), exist_ok=True)
+            open(os.path.join(path, inner), "w").close()
+            for top, dirs, files in os.walk(path):
+                for n in dirs + files + [""]:
+                    os.utime(os.path.join(top, n), (now - age, now - age))
+            return path
+        gone = [made(".new-abc_1234", 7200), made("hook/.slice-abcd1234", 7200, "a.gcode")]
+        kept = [made(".new-young123", 60), made("hook/.slice-young123", 60, "a.gcode"),
+                # Not tempfile's, or not an add's: the library may be a folder of the user's where another keeps its own
+                made(".new-thing", 7200), made(".new-abcd1234", 7200, "other/a"), made("hook/.slice-mine", 7200, "a"),
+                # Old but for a file deep in it written a minute ago: an add copying a big zip
+                made(".new-busy1234", 7200, "source/deep/a.stl")]
+        os.utime(os.path.join(kept[-1], "source/deep/a.stl"), (now - 60, now - 60))
+        library.sweep(now)
+        self.assertEqual([os.path.exists(x) for x in gone + kept], [False] * len(gone) + [True] * len(kept))
+        self.assertEqual(library.find("hook").id, p.id)
 
 if __name__ == "__main__":
     unittest.main()

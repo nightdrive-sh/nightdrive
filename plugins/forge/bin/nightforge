@@ -68,11 +68,13 @@ open_print() {
 open_files() {
   local f paths=()
   for f in "$@"; do
-    [[ $f == file://* ]] && f=$(python3 -Ic 'import sys, urllib.parse as u; print(u.unquote(u.urlparse(sys.argv[1]).path))' "$f")
+    # $(…) drops trailing newlines, so each ends in a "." taken off after: a URL ending in %0A stays one
+    [[ $f == file://* ]] && { f=$(python3 -Ic 'import sys, urllib.parse as u; print(u.unquote(u.urlparse(sys.argv[1]).path) + ".")' "$f"); f=${f%.}; }
     [[ -f $f ]] || { echo "nightforge: no such file: $f" >&2; return 1; }
-    # The window gets the paths a line each: a newline in a name would make it two (#4792)
+    f=$(realpath -s -- "$f" && echo .); f=${f%$'\n.'}
+    # The window gets the paths a line each: a newline in one, or in the folder a relative one is in, makes it two (#4792)
     [[ $f != *$'\n'* ]] || { echo "nightforge: a file name with a line break in it can't be added: rename it first" >&2; return 1; }
-    paths+=("$(realpath -s -- "$f")")
+    paths+=("$f")
   done
   open_ipc add "$(printf '%s\n' "${paths[@]}")"
 }

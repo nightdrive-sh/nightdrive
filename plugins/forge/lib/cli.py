@@ -5,6 +5,7 @@ import argparse
 import contextlib
 import getpass
 import json
+import lzma
 import os
 import subprocess
 import sys
@@ -517,7 +518,7 @@ def parser():
 def errors():
     """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
     kinds = [Stop, library.LibraryError, printer.PrinterError, later.LaterError, clock.TimeError, OSError,
-             zlib.error]          # a damaged zip or 3MF read anywhere (#4792)
+             zlib.error, lzma.LZMAError]          # a damaged zip or 3MF read anywhere (#4792)
     for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"]),
                           ("together", ["TogetherError"]), ("templates", ["TemplateError"])):
         if module in sys.modules:

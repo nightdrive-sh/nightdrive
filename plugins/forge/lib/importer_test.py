@@ -66,6 +66,11 @@ class Importer(unittest.TestCase):
         damage(self.file("a.zip"), "a.stl")
         with self.assertRaisesRegex(ModelError, "can't be opened"):
             importer.bring(self.file("a.zip"), self.into)
+        with zipfile.ZipFile(self.file("a.zip"), "w", zipfile.ZIP_LZMA) as z:
+            z.writestr("a.stl", "solid a\n" * 500)
+        damage(self.file("a.zip"), "a.stl")
+        with self.assertRaisesRegex(ModelError, "can't be opened"):
+            importer.bring(self.file("a.zip"), self.into)
 
     def test_an_stl_has_no_designers_settings(self):
         shapes.write_stl(self.file("A.STL"), shapes.box(1, 2, 3))

@@ -171,30 +171,32 @@ LEFT_OVER = 3600            # seconds: a hidden folder of a command this old was
 
 def sweep(now=None):
     """Removes what a command killed midway left (#4792): a print being added (.new-*, up to 2 GB of copied files) in the
-    library, a slicing (.slice-*) in a print's folder. Only old ones: a younger one may be another command's, working."""
+    library, a slicing (.slice-*) in a print's folder. Only old ones: a younger one may be another command's, working. Only
+    by the names tempfile gives, as the library may be a folder of the user's where another program keeps its own."""
     now = time.time() if now is None else now
     with contextlib.suppress(FileNotFoundError):
         for name in os.listdir(root()):
             path = os.path.join(root(), name)
-            if name.startswith(".new-"):
+            if re.fullmatch(r"\.new-[a-z0-9_]{8}", name) and os.path.isdir(os.path.join(path, "source")):
                 old(path, now)
             elif not name.startswith(".") and os.path.isdir(path) and not os.path.islink(path):
                 with contextlib.suppress(OSError):
                     for inner in os.listdir(path):
-                        if inner.startswith(".slice-"):
+                        if re.fullmatch(r"\.slice-[a-z0-9_]{8}", inner):
                             old(os.path.join(path, inner), now)
 
 
 def old(path, now):
-    """Removes the folder at path when nothing in it, or in the folders in it (an add's source/), changed for an hour."""
+    """Removes the folder at path when nothing anywhere in it changed for an hour: a big file still being copied is."""
     with contextlib.suppress(OSError):
         st = os.lstat(path)
         if not stat.S_ISDIR(st.st_mode):
             return
         latest = st.st_mtime
-        with os.scandir(path) as it:
-            for e in it:
-                latest = max(latest, e.stat(follow_symlinks=False).st_mtime)
+        for top, dirs, files in os.walk(path):
+            for n in dirs + files:
+                with contextlib.suppress(OSError):
+                    latest = max(latest, os.lstat(os.path.join(top, n)).st_mtime)
         if now - latest > LEFT_OVER:
             shutil.rmtree(path, ignore_errors=True)
 

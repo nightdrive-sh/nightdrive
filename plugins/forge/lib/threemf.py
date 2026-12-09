@@ -7,6 +7,7 @@ slicer starts, and the G-code fields go to the printer as they are. So the slice
 plain one written here.
 """
 import json
+import lzma
 import re
 import xml.parsers.expat
 import zipfile
@@ -231,7 +232,7 @@ def read(path):
         with r.zip:
             return r.read(), r.settings(), r.notes
     except (zipfile.BadZipFile, xml.parsers.expat.ExpatError, SyntaxError, KeyError, ValueError, TypeError, IndexError,
-            RuntimeError, NotImplementedError, EOFError, zlib.error):
+            RuntimeError, NotImplementedError, EOFError, zlib.error, lzma.LZMAError):
         raise ModelError("the 3MF file is broken") from None
 
 
