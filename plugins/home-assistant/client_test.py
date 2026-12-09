@@ -157,12 +157,23 @@ class Token(Base):
     def test_a_401_reads_the_command_again_once(self):
         ha = Server(tokens=("new",))
         (self.dir / "token").write_text("old")   # cached before the item got a new token
+        os.utime(self.dir / "token", (0, 0))
         self.config(ha.url, HA_TOKEN_CMD='"echo new"')
         self.assertEqual(client.Client().call("GET", "/api/states/light.a"), {"state": "on"})
         self.assertEqual((self.dir / "token").read_text(), "new")
 
+    def test_a_revoked_token_isnt_read_at_every_poll(self):
+        ha = Server(tokens=())
+        runs = self.dir / "runs"
+        self.config(ha.url, HA_TOKEN_CMD=f'"echo x >> {runs}; echo revoked"')
+        for _ in range(3):   # the bar's polls
+            self.dies(lambda: client.Client().call("GET", "/api/states/light.a"))
+        self.assertEqual(runs.read_text().count("x"), 1)
+
     def test_a_refused_token_still_dies_after_one_more_read(self):
         ha = Server(tokens=())
+        (self.dir / "token").write_text("old")
+        os.utime(self.dir / "token", (0, 0))
         self.config(ha.url, HA_TOKEN_CMD='"echo new"')
         code, err = self.dies(lambda: client.Client().call("GET", "/api/states/light.a"))
         self.assertIn("refused the token", err)

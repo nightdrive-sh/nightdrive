@@ -164,7 +164,7 @@ def opens(c, eid, now=None, seen=None):
     if kind not in ("script", "automation"):
         return []
     cfg = config(c, eid, now)
-    actions = cfg.get("sequence") if kind == "script" else cfg.get("actions", cfg.get("action")) if cfg else None
+    actions = (cfg.get("sequence") if kind == "script" else cfg.get("actions", cfg.get("action"))) if cfg else None
     # A blueprint's automation or script is {alias, use_blueprint: {path, input}}: its actions are in the blueprint,
     # which the API doesn't give, so what it does can't be read; nor can a config with no actions at all
     if cfg is None or "use_blueprint" in cfg or not isinstance(actions, (list, dict)):

@@ -160,6 +160,14 @@ class Run(unittest.TestCase):
                 _, card = self.set(eid, check=True, options=UNLOCK)
                 self.assertIn(eid, json.loads(card)["Sets"])
 
+    def test_a_script_whose_config_cant_be_read(self):
+        # Made in YAML, or a token whose user isn't an admin: refused, and with unlock on the card says so
+        states = {**STATES, "script.yaml": {"state": "off", "attributes": {"friendly_name": "From YAML"}}}
+        with mock.patch.dict(STATES, states):
+            self.assertIn("can't be read", self.refused("script.yaml"))
+            _, card = self.set("script.yaml", check=True, options=UNLOCK)
+            self.assertIn("script.yaml", json.loads(card)["Sets"])
+
     def test_what_cant_be_read_is_refused(self):
         for eid in ("automation.yaml", "automation.gone"):
             with self.subTest(eid=eid):

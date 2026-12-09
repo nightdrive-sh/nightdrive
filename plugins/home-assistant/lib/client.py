@@ -111,6 +111,14 @@ def token(cfg):
     return t
 
 
+def token_age():
+    """Seconds since HA_TOKEN_CMD's answer was cached (no cache: as old as can be)"""
+    try:
+        return time.time() - os.path.getmtime(TOKEN_CACHE)
+    except OSError:
+        return float("inf")
+
+
 def forget_token():
     """The cached answer of HA_TOKEN_CMD: a 401 may mean the item in 1Password has a new token"""
     for f in (TOKEN_CACHE, TOKEN_FAILED):
@@ -230,7 +238,9 @@ class Client:
                 raise
             e.close()
             # A token from HA_TOKEN_CMD is kept until logout: a new one in the same 1Password item is read once
-            if self.cfg.get("HA_TOKEN_CMD") and not self.cfg.get("HA_TOKEN") and not fresh:
+            # A token read less than TOKEN_RETRY ago isn't read again: a revoked one still in the item would run
+            # the command (and maybe 1Password's prompt) at every poll of the bar
+            if self.cfg.get("HA_TOKEN_CMD") and not self.cfg.get("HA_TOKEN") and not fresh and token_age() >= TOKEN_RETRY:
                 forget_token()
                 self.tok = token(self.cfg)
                 return self.call(method, path, body, fresh=True)
