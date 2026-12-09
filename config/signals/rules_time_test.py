@@ -153,6 +153,29 @@ class KeyedTest(unittest.TestCase):
         self.state("presence", "", {"state": "idle"}, 100)
         self.assertEqual(self.d.tick(600), [])
 
+    def test_a_key_of_its_own_topic_breaks_another_keys_count(self):
+        """while names session X: X stopping breaks Y's count too, though the signal is X's (the review's #1)."""
+        self.d.load([{"id": "w", "on": "session.status", "for": 600, "do": [],
+                      "while": [{"topic": "session.status", "key": "X", "field": "status", "op": "eq",
+                                 "value": "waiting"}]}])
+        self.state("session.status", "X", {"status": "waiting"}, 0)
+        self.state("session.status", "Y", {"status": "working"}, 10)
+        self.state("session.status", "X", {"status": "working"}, 60)
+        self.assertEqual(self.d.tick(700), [])
+
+    def test_restored_from_a_later_while(self):
+        """A while state that began after the on state's: the count runs from it, not marked fired (the review's #2)."""
+        self.d.load([{"id": "w", "on": "session.status", "for": 600, "do": [],
+                      "if": [{"field": "status", "op": "eq", "value": "waiting"}],
+                      "while": [{"topic": "dnd", "field": "on", "op": "eq", "value": True}]}])
+        kept = [{"t": "session.status", "kind": "state", "key": "A", "ts": 0, "data": {"status": "waiting"}},
+                {"t": "dnd", "kind": "state", "key": "", "ts": 3300, "data": {"on": True}}]
+        for m in kept:
+            self.states[(m["t"], m["key"])] = m
+        self.d.restored(kept, self.current, 3360)
+        self.assertEqual(self.d.tick(3899), [])
+        self.assertEqual([m["key"] for _, m in self.d.tick(3900)], ["A"])
+
     def test_restored(self):
         """After the bus's restart: from the kept state's own time; one past its for already counts as fired."""
         rule = {"id": "w", "on": "session.status", "for": 600, "do": [],

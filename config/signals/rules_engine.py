@@ -9,8 +9,8 @@ started without waiting for them.
   whose own command sends the signal it waits for, can't fill the machine with processes. Over it, a firing is
   dropped and told in the journal.
 - A state that comes again unchanged (a sensor's start sends how things stand) fires nothing: "when the charger is
-  plugged in" means a change (#4687). Nor does a state's first value in the bus's first FIRST_S, as the session's
-  sensors tell how things stand at login: nothing changed. A for count (rules_time.py) starts from it all the same, and
+  plugged in" means a change (#4687). Nor does a state's first value in the bus's first FIRST_S after a login (no
+  states kept: restored()), as the session's sensors tell how things stand at login: nothing changed. A for count (rules_time.py) starts from it all the same, and
   the default notifications (none is on a state) don't look at this. A first value later (a new session, an app that
   starts recording) is a change.
 - A once rule fires once: it is spent here at once, and the runner takes it out of the file before its actions
@@ -77,7 +77,10 @@ class Engine:
         self.reload()
 
     def restored(self, states):
-        """The states the bus kept across its restart (states_file.py): the for counts start again from them."""
+        """The states the bus kept across its restart (states_file.py): the for counts start again from them. With
+        any kept, this is a restart, not a login: a first value from now on is a new key's, a change."""
+        if states:
+            self.started = float("-inf")
         self.durations.restored(states, self.current, time.time())
 
     # --- the file ---------------------------------------------------------------------------------------------------

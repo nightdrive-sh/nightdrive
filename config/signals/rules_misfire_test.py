@@ -118,6 +118,25 @@ class BusTest(unittest.TestCase):
         s.settimeout(10)                                      # the count's 3 s from the state's own time
         self.assertEqual(read(w)["data"]["rule"], "w")      # no new signal: the kept state's own count
 
+    def test_a_resend_keeps_the_values_time(self):
+        """The same value again keeps the first one's ts, which a count resumes from after a restart (review's #3);
+        after a restart, a new key's first value is a change, not a login's (review's #4)."""
+        self.bus.write_rules([{"id": "new", "on": "session.status", "do": [{"type": "notify", "title": "x"}],
+                               "if": [{"field": "status", "op": "eq", "value": "waiting"}]}])
+        _, w = self.bus.watcher(["session.status"])
+        began = round(time.time() - 30, 3)                    # a ts the bus takes as given: a moment ago
+        for i in range(2):
+            self.bus.datagram({"t": "session.status", "kind": "state", "ts": began + i,
+                               "data": {"id": "A", "status": "waiting"}})
+            read(w)
+        kept, = self.bus.ask({"op": "state", "patterns": ["session.status"]})["signals"]
+        self.assertEqual(kept["ts"], began)
+        self.bus.down()
+        self.bus.start()
+        _, w = self.bus.watcher(["rule.fired"])
+        self.bus.datagram({"t": "session.status", "kind": "state", "data": {"id": "B", "status": "waiting"}})
+        self.assertEqual(read(w)["data"]["rule"], "new")
+
     def test_once_leaves_the_file_before_its_actions(self):
         self.bus.write_rules([{"id": "one", "on": "user.go", "once": True, "do": [self.writer("one", sleep=2)]}])
         self.bus.datagram({"t": "user.go"})

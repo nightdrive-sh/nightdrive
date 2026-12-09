@@ -122,8 +122,8 @@ class Durations:
                     self.armed.setdefault(k, (now + r["for"], msg))
                 else:
                     self.armed.pop(k, None)
-                continue
-            for k in [k for k in self.armed if k[0] == rid]:     # a while state changed: each count checked again
+            # A while state changed (another topic's, or another key's of its own topic): each count checked again
+            for k in [k for k in self.armed if k[0] == rid]:
                 if not rules_match.while_holds(r, r["on"], k[1], current):
                     self.armed.pop(k)
 
@@ -134,7 +134,10 @@ class Durations:
                 k = (r["id"], msg.get("key", ""))
                 if msg["t"] != r["on"] or k in self.armed or not rules_match.matches(r, msg, current):
                     continue
-                at = msg.get("ts", now) + r["for"]
+                # From when the last of its states began to hold: a while state's later start is the count's
+                since = [msg.get("ts", now)] + [(current(c["topic"], rules_match.state_key(c, r["on"], k[1])) or {})
+                                                .get("ts", now) for c in r.get("while", ())]
+                at = max(since) + r["for"]
                 self.armed[k] = (at if at > now else float("inf"), msg)
 
     def tick(self, now):

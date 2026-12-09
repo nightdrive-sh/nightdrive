@@ -18,7 +18,12 @@ class History:
         """Every signal goes in the ring; a state one is also the current value of its topic and key."""
         self.ring.append(msg)
         if msg.get("kind") == "state":
-            self.retained[(msg["t"], msg.get("key", ""))] = msg
+            k = (msg["t"], msg.get("key", ""))
+            prev = self.retained.get(k)
+            # The same value again (a sensor's start) keeps the one it repeats: its ts is when the value began, which a
+            # for count resumes from after the bus's restart (#4687)
+            if prev is None or prev.get("data") != msg.get("data"):
+                self.retained[k] = msg
 
     def current(self, topic, key=""):
         """One state's latest signal, or None: what a rule's while condition reads (rules_match.py)."""

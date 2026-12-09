@@ -386,9 +386,12 @@ def run_job(rule, msg, why="fired"):
         if rule is None:
             return 0
     elif rule.get("once") or why == "expired":
-        if not rules_store.remove(rule["id"], why=why):
-            log(f"rule {rule['id']}: removed already (another runner, or the user)")
-            return 0
+        try:
+            if not rules_store.remove(rule["id"], why=why):
+                log(f"rule {rule['id']}: removed already (another runner, or the user)")
+                return 0
+        except Exception as e:      # a full disk, an unwritable file: its actions still run, as before #4687
+            log(f"rule {rule['id']}: couldn't take it out of the file: {e!r}")
     label = rule.get("label") or rule["on"]
     failed = []
     for a in todo:
