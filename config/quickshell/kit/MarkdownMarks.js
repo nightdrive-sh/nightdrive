@@ -45,7 +45,8 @@ function zoneAt(m, i) {
 function zoneBefore(m, p) { const z = p > 0 ? zoneAt(m, p - 1) : null; return z && z.to === p ? z : null }
 function isPrefix(z) { return z && z.kinds[0] === "prefix" }
 
-function lineStart(text, p) { return text.lastIndexOf("\n", p - 1) + 1 }
+// lastIndexOf with -1 looks at index 0 all the same: a text starting with "\n" gave the next line (#4775)
+function lineStart(text, p) { return p > 0 ? text.lastIndexOf("\n", p - 1) + 1 : 0 }
 function lineEnd(text, p) { const e = text.indexOf("\n", p); return e < 0 ? text.length : e }
 // Where the line's text starts to the eye: past its mark and any marks right after it
 function visualStart(m, text, p) {
@@ -155,7 +156,7 @@ function backspace(m, text, p) {
         // line joins the one above
         if (isPrefix(z0) && z0.from === ls) {
             const n = z0.runs[0].to - ls
-            return { changes: [[ls, -n]], cursor: p - n }
+            return { changes: [[ls, -n]], cursor: Math.max(ls, p - n) }     // the cursor before the mark: at the line's start
         }
         if (ls === 0) return null
         return { changes: [[ls - 1, -1]], cursor: ls - 1 }

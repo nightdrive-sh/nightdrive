@@ -40,6 +40,8 @@ CASES = {
     "backspace_keeps_the_cursor_in_bold": ("**ab** |c", ["Backspace", "type:x"], "**abx|**c"),
     "backspace_takes_a_heading_first": ("# |Title", ["Backspace"], "|Title"),
     "backspace_takes_a_list_mark_first": ("a\n- |b", ["Backspace"], "a\n|b"),
+    # #4775: at an empty first line, not the next line's mark
+    "backspace_at_an_empty_first_line": ("|\n# Title", ["Backspace"], "|\n# Title"),
     "backspace_joins_lines": ("one\n|two", ["Backspace"], "one|two"),
     "delete_joins_the_next_item": ("- a|\n- b", ["Delete"], "- a|b"),
     "delete_over_a_mark": ("a|**b**c", ["Delete"], "a|c"),
