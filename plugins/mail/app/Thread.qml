@@ -472,8 +472,9 @@ Flickable {
                     color: c.body
                     selectionColor: c.textSel; selectedTextColor: c.textSelText
                     onLinkActivated: link => root.openLink(link)
-                    HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                    HoverHandler { id: textHover; cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(parent, point.position) }
+                    LinkTip { c: root.c; view: parent; pointer: textHover }
                 }
                 // The HTML version: on the dark page with the sender's colours taken out, or on light paper as sent
                 // (senders pick their colours for a white page).
@@ -512,8 +513,9 @@ Flickable {
                         selectionColor: parent.paper ? root.paperSelection : c.textSel
                         selectedTextColor: parent.paper ? root.paperText : c.textSelText
                         onLinkActivated: link => root.openLink(link)
-                        HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                        HoverHandler { id: htmlHover; cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(html, point.position) }
+                        LinkTip { c: root.c; view: html; pointer: htmlHover }
                     }
                 }
                 // A draft is written on in the writing window; one with a twin says so (#3625)
