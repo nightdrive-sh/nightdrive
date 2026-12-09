@@ -13,12 +13,6 @@ changed() {  # changed LABEL WHAT UNDO (a label's newest line counts)
   { grep -v "^$1"$'\t' "$CHANGES" 2>/dev/null || true; printf '%s\t%s\t%s\n' "$1" "$2" "$3"; } > "$CHANGES.tmp"
   mv "$CHANGES.tmp" "$CHANGES"
 }
-# A run after one that finished (setup.json has its welcome, written at the end) starts the list again: otherwise a run
-# months later listed the first one's changes as its own. One cut off halfway keeps it, for the run that completes it.
-fresh_changes() {
-  grep -qs '"welcome"' "$state/setup.json" && rm -f "$CHANGES"
-  return 0
-}
 # The ones still there (one under /etc may be in a folder only root reads: listed as it is)
 kept_list() {
   local f

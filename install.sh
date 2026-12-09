@@ -228,7 +228,6 @@ sudo -v || die "sudo didn't work, so nothing was changed." \
   "Your user must be an administrator (in the group wheel; as root: usermod -aG wheel $USER, then log in again)," \
   "and sudo needs a terminal for the password: over ssh, ssh -t."
 started=1; at="Start"
-fresh_changes
 watch_errors
 while sleep 50; do kill -0 $$ 2>/dev/null || exit; sudo -n -v 2>/dev/null; done &
 keepalive=$!
@@ -489,6 +488,9 @@ n=0
 next() { n=$((n + 1)); printf '  %s%d.%s %s\n' "$c_head" "$n" "$c_0" "$1"; shift; (( $# == 0 )) || info "$@"; }
 printf '\n%sNightdrive is installed.%s\n' "$c_ok" "$c_0"
 show_changes
+# Shown and kept in install.txt: the next run starts its own list, or one months later listed these as its changes. Only
+# here, at a finished run's end: one cut off halfway keeps its list for the run that completes it.
+rm -f "$CHANGES"
 echo
 echo "  This list is kept in ${REPORT/#$HOME/\~}."
 if (( ${#look[@]} )); then

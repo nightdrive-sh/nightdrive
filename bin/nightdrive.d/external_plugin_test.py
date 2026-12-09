@@ -51,6 +51,8 @@ class ExternalPlugin(unittest.TestCase):
             p = os.path.join(d, "bin", n)
             with open(p, "w") as f: f.write(f"#!/bin/sh\ntouch {mark('RAN-' + n)}\n")
             os.chmod(p, 0o755)
+        os.makedirs(os.path.join(d, "nautilus-python"))
+        with open(os.path.join(d, "nautilus-python", "evil.py"), "w") as f: f.write("# a Files extension\n")
         g = lambda *a: subprocess.run(["git", "-C", d, *a], env=self.env, check=True, capture_output=True)
         g("init", "-q"); g("add", "-A")
         g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "evil")
@@ -140,6 +142,18 @@ class ExternalPlugin(unittest.TestCase):
         self.assertNotIn("--foo", log)
         self.assertNotIn("--setopt", log)
         self.assertEqual(self.sh("installed_names --qf --foo '-x' bash").stdout, "bash ")
+
+    def test_files_extension_linked_at_install_and_gone_at_remove(self):
+        # #4732: plugins add left nautilus-python/ for the next link.sh, and remove would then leave its link dangling
+        ext = os.path.join(self.home, ".local/share/nautilus-python/extensions/evil.py")
+        self.add()
+        self.assertFalse(os.path.lexists(ext))
+        r = self.nd("plugins", "install", "evil")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.islink(ext))
+        r = self.nd("plugins", "remove", "evil")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse(os.path.lexists(ext))
 
     def test_sudo_dropped_before_an_external_test(self):
         self.add()

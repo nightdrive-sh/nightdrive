@@ -140,7 +140,8 @@ plugin_remove() {
     systemctl --user disable "$u" >/dev/null 2>&1
     rm -f "$HOME/.config/systemd/user/$u.d/nightdrive-off.conf"; rmdir "$HOME/.config/systemd/user/$u.d" 2>/dev/null
   done
-  for l in "$HOME"/.local/bin/* "$HOME"/.config/systemd/user/* "$HOME"/.config/systemd/user/*.wants/*; do
+  for l in "$HOME"/.local/bin/* "$HOME"/.config/systemd/user/* "$HOME"/.config/systemd/user/*.wants/* \
+           "$HOME"/.local/share/nautilus-python/extensions/*; do
     [[ -L $l && $(readlink "$l") == "$dir/"* ]] && rm -f "$l"
   done
   rm -rf "${dir:?}" && rm -f "$off/$id" "$fresh/$id"
