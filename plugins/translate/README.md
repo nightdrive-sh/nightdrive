@@ -14,7 +14,7 @@ Type a word or a sentence in the Launcher and get it in your other language: Fin
 | --- | --- | --- |
 | Opus-MT | offline, 160 MB | The default. Good with sentences, weak with single words. The University of Helsinki's models |
 | NLLB-200 | offline, 630 MB | One model for 200 languages. Meta's licence allows non-commercial use only |
-| Google Translate | online | Best with single words: it has a dictionary. Needs translate-shell; what you type goes to Google |
+| Google Translate | online | Best with single words: it has a dictionary. Needs translate-shell; what you type goes to Google. A line starting with an address (file://, https://) isn't sent |
 | Claude | online | Translates on Enter, in a few seconds, with Claude Code and your Claude plan |
 
 The offline engines download their model once, checked against a known checksum, into `~/.local/share/nightdrive/translate`. After that nothing you type leaves the computer.

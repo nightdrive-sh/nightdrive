@@ -1,6 +1,7 @@
 """engines.py and cli.py: reading translate-shell's raw reply, the direction, and the user's own engine."""
 import json
 import os
+import stat
 import sys
 import tempfile
 import unittest
@@ -40,6 +41,62 @@ class Direction(unittest.TestCase):
         self.assertEqual(cli.direction("kolinaa", "sv", "de", pair), ("sv", "de", False))
         # A pair the guess doesn't know starts from its first language
         self.assertEqual(cli.direction("god morgon", None, None, ["sv", "en"]), ("sv", "en", True))
+
+
+class TranslateShell(unittest.TestCase):
+    """A fake `trans` on PATH logs its arguments and stdin: an address must never reach it, and text only on stdin."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        folder = Path(self.tmp.name)
+        self.log = folder / "log"
+        fake = folder / "trans"
+        fake.write_text(f"#!/bin/sh\n{{ printf '%s\\n' \"$@\"; echo ---; cat; }} >> '{self.log}'\necho rattle\n")
+        fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+        self.path = os.environ["PATH"]
+        os.environ["PATH"] = f"{folder}{os.pathsep}{self.path}"
+        self.spec = {"type": "trans", "name": "Google Translate"}
+
+    def tearDown(self):
+        os.environ["PATH"] = self.path
+        self.tmp.cleanup()
+
+    def test_addresses_never_reach_trans(self):
+        for text in ("file:///etc/passwd", "  FILE:///home/me/.ssh/id_ed25519", "https://example.com/",
+                     "Http://example.com", "hello\n\thttps://example.com/ there"):
+            with self.subTest(text=text):
+                with self.assertRaises(config.Problem):
+                    engines.translate("google", self.spec, text, "en", "fi")
+        self.assertFalse(self.log.exists())
+
+    def test_text_goes_on_stdin_without_a_browser(self):
+        text = "a longer sentence than a few words, with https://example.com inside"
+        self.assertEqual(engines.translate("google", self.spec, text, "en", "fi")["translation"], "rattle")
+        args, stdin = self.log.read_text().split("---\n")
+        self.assertIn("-no-browser", args.split())
+        self.assertNotIn("example.com", args)
+        self.assertEqual(stdin, text)
+
+
+class BrokenVenv(unittest.TestCase):
+    def test_a_venv_left_by_an_older_python_names_the_command_that_rebuilds_it(self):
+        spec = {"type": "nllb", "name": "NLLB"}
+        with tempfile.TemporaryDirectory() as tmp:
+            old = config.VENV, config.MODELS
+            config.VENV, config.MODELS = Path(tmp) / "venv", Path(tmp) / "models"
+            try:
+                (config.MODELS / "nllb").mkdir(parents=True)
+                (config.MODELS / "nllb" / "model.bin").touch()
+                for python in (None, "echo \"ModuleNotFoundError: No module named 'ctranslate2'\" >&2; exit 1"):
+                    if python:
+                        fake = config.VENV / "bin" / "python"
+                        fake.parent.mkdir(parents=True)
+                        fake.write_text("#!/bin/sh\n" + python + "\n")
+                        fake.chmod(0o755)
+                    with self.assertRaisesRegex(config.Problem, "translate engine install nllb"):
+                        engines.translate("nllb", spec, "moi", "fi", "en")
+            finally:
+                config.VENV, config.MODELS = old
 
 
 class OwnEngine(unittest.TestCase):

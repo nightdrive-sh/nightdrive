@@ -54,8 +54,19 @@ def local(name, spec, text, src, tgt):
     if not (folder / "model.bin").exists():
         raise Problem(f"{spec['name']} isn't installed: translate engine install {name}")
     python = config.VENV / "bin" / "python"
+    # A Fedora upgrade brings a new Python: the venv's packages are left under the old one's lib/ (#4810). The model
+    # is still there, so installing the engine again only rebuilds the venv
+    broken = Problem(f"The translation library needs setting up again (a new Python?): translate engine install {name}")
+    if not python.exists():
+        raise broken
     job = {"kind": spec["type"], "dir": str(folder), "text": text, "from": src, "to": tgt, "alternatives": short(text)}
-    return json.loads(_run([str(python), str(WORKER)], stdin=json.dumps(job)))
+    try:
+        out = _run([str(python), str(WORKER)], stdin=json.dumps(job))
+    except Problem as problem:
+        if "No module named" in str(problem):
+            raise broken from None
+        raise
+    return json.loads(out)
 
 
 # --- translate-shell ------------------------------------------------------------------------------------------------
@@ -85,19 +96,28 @@ def parse_dump(raw):
     return translation, alternatives[:6]
 
 
+# translate-shell reads a text starting with file:// as a file to translate (its contents go to the service) and one
+# with http(s):// as a page to open in $BROWSER. On stdin it reads line by line, and in 0.9.7.1 the web branch runs
+# for a line there too, so any line starting so is refused, whatever its case or leading space (#4810)
+ADDRESS = re.compile(r"^\s*(file|https?)://", re.IGNORECASE | re.MULTILINE)
+
+
 def trans(name, spec, text, src, tgt):
     if not shutil.which("trans"):
         raise Problem(f"{spec['name']} needs translate-shell: translate engine install {name}")
-    base = ["trans", "-no-ansi", "-no-warn"] + (["-e", spec["engine"]] if spec.get("engine") else [])
+    if ADDRESS.search(text):
+        raise Problem(f"{spec['name']} doesn't translate a line starting with an address (file://, http://, https://)")
+    # The text goes on stdin, never as an argument (where file:// is read), and no browser opens whatever comes
+    base = ["trans", "-no-ansi", "-no-warn", "-no-browser"] + (["-e", spec["engine"]] if spec.get("engine") else [])
     # A word's other translations come only in the raw reply, and only Google's has them
     if short(text) and not spec.get("engine"):
         try:
-            parsed = parse_dump(_run(base + ["-dump", f"{src}:{tgt}", "--", text]))
+            parsed = parse_dump(_run(base + ["-dump", f"{src}:{tgt}"], stdin=text))
         except Problem:
             parsed = None
         if parsed:
             return {"translation": parsed[0], "alternatives": parsed[1]}
-    out = _run(base + ["-b", f"{src}:{tgt}", "--", text]).strip()
+    out = _run(base + ["-b", f"{src}:{tgt}"], stdin=text).strip()
     if not out:
         raise Problem(f"{spec['name']} gave no translation (is the network up?)")
     return {"translation": out, "alternatives": []}

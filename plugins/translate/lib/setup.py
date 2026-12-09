@@ -16,7 +16,9 @@ from pathlib import Path
 import config
 from config import Problem
 
-PACKAGES = ["ctranslate2", "sentencepiece"]     # the offline engines' Python packages, in the venv
+# The offline engines' Python packages, in the venv: bounded to the major versions tested, not pinned exactly, as a
+# Fedora upgrade's new Python needs a release with wheels for it
+PACKAGES = ["ctranslate2>=4.6,<5", "sentencepiece>=0.2.1,<0.3"]
 CHUNK = 1 << 20
 
 
@@ -46,8 +48,11 @@ def venv():
         return python
     say("Setting up the translation library (CTranslate2)…")
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    # A venv that fails the probe is made anew: one left by an older Python keeps its packages where the new one
+    # doesn't look, and a pip there may be only a script without its module (#4810)
+    shutil.rmtree(config.VENV, ignore_errors=True)
     if shutil.which("uv"):
-        steps = [["uv", "venv", "--quiet", "--allow-existing", str(config.VENV)],
+        steps = [["uv", "venv", "--quiet", str(config.VENV)],
                  ["uv", "pip", "install", "--quiet", "--python", str(python)] + PACKAGES]
     else:
         steps = [[sys.executable, "-m", "venv", str(config.VENV)],
