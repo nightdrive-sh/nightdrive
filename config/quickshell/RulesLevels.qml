@@ -164,6 +164,6 @@ Item {
         onResult: text => { try { r.alarms = JSON.parse(text).alarms || [] } catch (e) { r.alarms = [] } }
     }
     // One at a time, in order, read back after the last: a quick second change isn't lost (#4755)
-    ShQueue { id: ackProc; onDone: if (!busy) alarmProc.running = true }
-    ShQueue { id: doProc; onDone: if (!busy) listProc.running = true }
+    ShQueue { id: ackProc; onDone: if (!busy) alarmProc.reread() }
+    ShQueue { id: doProc; onDone: if (!busy) listProc.reread() }
 }

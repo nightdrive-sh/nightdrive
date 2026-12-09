@@ -99,6 +99,7 @@ Item {
         id: stateProc
         command: [s.bin, "mics", "--json"]
         onResult: text => {
+            if (change.busy) return   // between two changes: the read after the last one says it
             let j
             try { j = JSON.parse(text) } catch (e) { return }
             if (JSON.stringify(j.order) === JSON.stringify(s.order) && JSON.stringify(j.first) === JSON.stringify(s.first)) return
@@ -110,6 +111,7 @@ Item {
         id: mediaProc
         command: [s.mediaBin, "--json"]
         onResult: text => {
+            if (change.busy) return
             let j
             try { j = JSON.parse(text) } catch (e) { return }
             if (JSON.stringify(j) === JSON.stringify(s.media)) return
@@ -121,6 +123,6 @@ Item {
     // once the last is written, so a read between them doesn't move a row back for a moment
     ShQueue {
         id: change
-        onDone: if (!busy) { stateProc.running = true; mediaProc.running = true }
+        onDone: if (!busy) { stateProc.reread(); mediaProc.reread() }
     }
 }

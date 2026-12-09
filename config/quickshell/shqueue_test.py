@@ -73,5 +73,45 @@ class Queue(unittest.TestCase):
         self.assertEqual(seen["d"]["text"], "dd")
 
 
+# Sh.reread() while a read runs: that read began before a change and its answer is dropped; one more read follows
+REREAD = """
+import QtQuick
+import Quickshell
+ShellRoot {
+    property var got: []
+    Sh {
+        id: read
+        script: 'sleep 0.3; cat "%(file)s"'
+        onResult: text => got.push(text.trim())
+    }
+    Timer {
+        running: true; interval: 1
+        onTriggered: { read.running = true; later.start() }
+    }
+    Timer {
+        id: later; interval: 100
+        onTriggered: { Quickshell.execDetached(["sh", "-c", "echo new > '%(file)s'"]); read.reread(); end.start() }
+    }
+    Timer { id: end; interval: 1500; onTriggered: { console.warn("RESULT " + JSON.stringify({ got: got })); Qt.quit() } }
+}
+"""
+
+
+@unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
+class Reread(unittest.TestCase):
+    def test_stale_answer_dropped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "value"
+            f.write_text("old\n")
+            shutil.copy(HERE / "Sh.qml", Path(tmp) / "Sh.qml")
+            (Path(tmp) / "shell.qml").write_text(REREAD % {"file": f})
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
+            run = subprocess.run(["qs", "-p", str(Path(tmp) / "shell.qml")], env=env,
+                                 capture_output=True, text=True, timeout=30)
+        found = re.search(r"RESULT (\{.*\})", run.stdout + run.stderr)
+        self.assertTrue(found, run.stdout + run.stderr)
+        self.assertEqual(json.loads(found.group(1))["got"], ["new"])
+
+
 if __name__ == "__main__":
     unittest.main()

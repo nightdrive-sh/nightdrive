@@ -27,7 +27,7 @@ Item {
     function ssid() { return wifi.length ? wifi[0] : "" }
     function find(name) { return places.find(p => p.name.toLowerCase() === name.toLowerCase()) || null }
     function nets(p) { return p.wifi.length ? p.wifi.join(", ") : "no networks" }
-    function refresh() { listProc.running = true }
+    function refresh() { listProc.reread() }
 
     // For RemindLevels and ScheduleLevels: what an event is called on a row, and the rows of every place
     function eventLabel(when, place) {

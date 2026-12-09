@@ -35,6 +35,7 @@ Item {
         id: settingsProc
         script: 'cat "$HOME/.local/state/nightdrive/claude-write.json" 2>/dev/null'
         onResult: text => {
+            if (writeProc.busy) return   // between two changes: the read after the last one says it
             let v = {}
             try { v = JSON.parse(text) || {} } catch (e) {}
             w.model = v.model || "sonnet"
@@ -46,6 +47,7 @@ Item {
         id: instrProc
         command: [w.script, "instructions"]
         onResult: text => {
+            if (writeProc.busy) return
             let v = {}
             try { v = JSON.parse(text) || {} } catch (e) {}
             w.on = v.on || []; w.examples = v.examples || []; w.loaded = true
@@ -53,14 +55,20 @@ Item {
     }
 
     function modelName(id) { const f = models.find(m => m[0] === id); return f ? f[1] : id }
-    // Changes show at once; the script writes them, and the list is read again after it
+    // Changes show at once; the script writes them one at a time and in order (a quick add then remove ends removed,
+    // #4755), and the lists are read again after the last. Its error (a line starting with #) is said in a notification
     function change(what, line) {
         if (what === "add") { on = on.concat([line]); examples = examples.filter(e => e !== line) }
         else on = on.filter(l => l !== line)
-        Quickshell.execDetached(["bash", "-c", '"$1" "$2" "$3"', "_", script, what, line])
-        reread.restart()
+        writeProc.run([script, what, line])
     }
-    Timer { id: reread; interval: 300; onTriggered: instrProc.running = true }
+    ShQueue {
+        id: writeProc
+        onDone: (job, text, code) => {
+            if (code !== 0) Quickshell.execDetached(["notify-send", "-a", "Claude writes", "Couldn't change it", text.trim() || "claude-write failed"])
+            if (!busy) { instrProc.reread(); settingsProc.reread() }
+        }
+    }
 
     // An app by its window class: the .desktop entry's name and icon (as SharePicker finds them), else the class itself
     function appOf(cls) {
@@ -80,7 +88,7 @@ Item {
     }
     function block(what, cls) {
         blocked = what === "block" ? blocked.filter(b => b !== cls).concat([cls]) : blocked.filter(b => b !== cls)
-        Quickshell.execDetached([script, what, cls])
+        writeProc.run([script, what, cls])
     }
 
     function footer(level, query) {
@@ -161,12 +169,12 @@ Item {
         if (it.kind === "cwterm") {
             l.keepSelection()
             terminals = !terminals
-            Quickshell.execDetached([script, "set", "terminals", terminals ? "true" : "false"])
+            writeProc.run([script, "set", "terminals", terminals ? "true" : "false"])
             return true
         }
         if (it.kind === "cwmodel") {
             model = it.value
-            Quickshell.execDetached([script, "set", "model", it.value])
+            writeProc.run([script, "set", "model", it.value])
             l.go("claudewrite")
             return true
         }

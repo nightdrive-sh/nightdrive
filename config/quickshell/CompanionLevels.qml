@@ -91,7 +91,7 @@ Item {
         onDone: (job, text, code) => {
             s.sel()
             if (code !== 0) s.message = text.trim().split("\n").pop().replace(/^companion: /, "")
-            if (!busy) statusProc.running = true
+            if (!busy) statusProc.reread()
         }
     }
 }

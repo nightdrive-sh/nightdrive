@@ -25,6 +25,7 @@ def launcher_line():
 
 
 class SnippetSet(unittest.TestCase):
+    # (a text's own last line breaks are kept too: stdin's reading strips only the one the launcher's printf adds)
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
@@ -46,7 +47,8 @@ class SnippetSet(unittest.TestCase):
         self.assertEqual(self.saved(), [{"trigger": "-x", "text": "-"}])
 
     def test_texts_as_typed(self):
-        for trig, text in [("a", "plain"), ("b", "two\nlines"), ("c", "$HOME and \"quotes\""), ("d", "--help")]:
+        for trig, text in [("a", "plain"), ("b", "two\nlines"), ("c", "$HOME and \"quotes\""), ("d", "--help"),
+                           ("e", "ends with a break\n"), ("f", "\n"), ("g", "two at the end\n\n")]:
             with self.subTest(trig):
                 self.save(trig, text)
                 self.assertIn({"trigger": trig, "text": text}, self.saved())

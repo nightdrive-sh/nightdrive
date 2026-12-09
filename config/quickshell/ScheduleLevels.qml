@@ -200,5 +200,5 @@ Item {
         }
     }
     // Cancel and run now, one at a time and in order (a quick second cancel isn't lost, #4755), read back after the last
-    ShQueue { id: changeProc; onDone: if (!busy) listProc.running = true }
+    ShQueue { id: changeProc; onDone: if (!busy) listProc.reread() }
 }

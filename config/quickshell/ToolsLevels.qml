@@ -120,7 +120,7 @@ Item {
                                .sort((a, b) => a.trigger.localeCompare(b.trigger))
             // The text on stdin, always: given as an argument, a text that is just "-" meant "read stdin" and was saved
             // empty (#4755)
-            snipWrite.run(["bash", "-c", 'printf "%s" "$2" | "$0" set "$1" -', scripts + "/snippets", snipTrigger, it.value])
+            snipWrite.run(["bash", "-c", 'printf "%s\\n" "$2" | "$0" set "$1" -', scripts + "/snippets", snipTrigger, it.value])
             const tr = snipTrigger
             l.go("snippets")
             Qt.callLater(() => l.selectWhere(r => r.kind === "snippet" && r.trigger === tr))

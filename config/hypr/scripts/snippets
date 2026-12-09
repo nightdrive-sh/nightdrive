@@ -325,7 +325,8 @@ def main():
         print(json.dumps(load(), ensure_ascii=False))
     elif cmd == "set" and len(a) == 3 and a[1].strip():
         trig = a[1].strip()
-        text = sys.stdin.read().rstrip("\n") if a[2] == "-" else a[2]
+        # From stdin only the one line break that ends it goes: a text's own last line breaks are kept (#4755)
+        text = sys.stdin.read().removesuffix("\n") if a[2] == "-" else a[2]
         save([s for s in load() if s["trigger"] != trig] + [{"trigger": trig, "text": text}])
     elif cmd == "remove" and len(a) == 2:
         save([s for s in load() if s["trigger"] != a[1]])

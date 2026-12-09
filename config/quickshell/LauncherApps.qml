@@ -128,7 +128,7 @@ jq --arg id "$ID" --arg to "$TO" \'.shown = ((.shown // []) - [$id]) | .hidden =
 "$HOME/.config/fuzzel/sync-apps" >/dev/null'
     ShQueue {
         id: pinProc
-        onDone: { hiddenProc.running = true; pinSettle.restart() }   // (prunePins runs when the lists change)
+        onDone: { hiddenProc.reread(); pinSettle.restart() }   // (prunePins runs when the lists change)
     }
 
     // Login apps (Settings › Apps › Startup, ⌥Enter on an app): hypr/scripts/autostart keeps the list and starts them at login
@@ -136,7 +136,7 @@ jq --arg id "$ID" --arg to "$TO" \'.shown = ((.shown // []) - [$id]) | .hidden =
     Sh {
         id: autostartProc
         command: [root.launcher.scripts + "/autostart", "list"]
-        onResult: text => { root.autostartIds = text.split("\n").filter(l => l !== "") }
+        onResult: text => { if (!autostartQueue.busy) root.autostartIds = text.split("\n").filter(l => l !== "") }
     }
     function toggleAutostart(item) {
         launcher.keepSelection()
@@ -146,7 +146,7 @@ jq --arg id "$ID" --arg to "$TO" \'.shown = ((.shown // []) - [$id]) | .hidden =
     }
     ShQueue {
         id: autostartQueue
-        onDone: if (!busy) autostartProc.running = true   // read back once the last is written
+        onDone: if (!busy) autostartProc.reread()   // read back once the last is written
     }
 
     // overrides marked by sync-apps → ids of hidden apps

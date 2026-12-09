@@ -88,7 +88,7 @@ Item {
         onDone: (job, text, code) => {
             if (code !== 0 || text.trim() !== "")
                 Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Default apps", "Couldn't change it", text.trim() || "default-apps failed"])
-            if (!busy) listProc.running = true
+            if (!busy) listProc.reread()
         }
     }
 }

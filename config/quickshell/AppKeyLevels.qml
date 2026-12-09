@@ -102,6 +102,8 @@ Item {
         return false
     }
     function run(selectKey, args) {
+        // One change at a time: a second built from this page before the first is read back acts on a key that moved
+        if (setProc.busy) { launcher.shakeNow(); return }
         done = selectKey
         setProc.run([script].concat(args))   // its errors too (stderr merged); one at a time, none lost (#4755)
     }
