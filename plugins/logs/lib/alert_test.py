@@ -104,21 +104,22 @@ class PickTest(unittest.TestCase):
         self.assertIn("didn't start", r.stderr)
 
 
-class BackoffTest(unittest.TestCase):
-    def test_a_source_that_keeps_ending_says_so_once_and_waits_longer(self):
-        # A stopped container wrote a line every 30 s into the journal (#4805)
+class RetryTest(unittest.TestCase):
+    def test_a_source_that_keeps_ending_says_so_once(self):
+        # A stopped container wrote a line every 30 s into the journal (#4805); it is still tried every RETRY, as
+        # what it writes before a run starts is never seen
         import contextlib
         import io
-        b, err = alert.Backoff("docker:web"), io.StringIO()
+        r, err = alert.Retry("docker:web"), io.StringIO()
         now = time.monotonic()
         with contextlib.redirect_stderr(err):
-            waits = [b.ended("docker ended (1)", now) for _ in range(6)]
-            b.ended("docker ended (125)", now)
-        self.assertEqual(waits, [30, 60, 120, 240, 300, 300])
-        self.assertEqual(err.getvalue().splitlines(), ["docker:web: docker ended (1)", "docker:web: docker ended (125)"])
-        # One that ran for long starts over
-        with contextlib.redirect_stderr(err):
-            self.assertEqual(b.ended("docker ended (1)", now - alert.RETRY_MAX - 1), alert.RETRY)
+            waits = [r.ended("docker ended (1)", now) for _ in range(4)]
+            r.ended("docker ended (125)", now)
+            r.ended("docker ended (125)", now - alert.LASTED - 1)     # one that ran for long says it again
+        self.assertEqual(waits, [alert.RETRY] * 4)
+        self.assertEqual(err.getvalue().splitlines(), ["docker:web: docker ended (1), again in 30 s",
+                                                       "docker:web: docker ended (125), again in 30 s",
+                                                       "docker:web: docker ended (125), again in 30 s"])
 
 
 class LimiterTest(unittest.TestCase):

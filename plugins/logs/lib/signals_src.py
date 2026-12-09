@@ -90,5 +90,7 @@ def recent_argv(source, n=200):
     return [SIGNALS, "recent", "-n", str(n), *patterns(source), "--json"]
 
 
-def watch_argv(source):
-    return [SIGNALS, "watch", *patterns(source), "--json"]
+def watch_argv(source, recent=0):
+    """recent: the last N first, on the watch's own connection (signals watch --recent): one sent after an earlier
+    recent call is in them, and the Parser drops what that call gave (#4805)"""
+    return [SIGNALS, "watch", *patterns(source), "--json", *(["--recent", str(recent)] if recent else [])]

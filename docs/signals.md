@@ -45,7 +45,7 @@ With Logs installed, a failing service's notification (`unit.failed`) opens its 
 
 | Command | |
 | --- | --- |
-| `signals watch [PATTERN…] [--json]` | Every signal from now on: its time, topic, data and sender. `?` before a topic marks one that isn't in the catalogue (a typo, or a script's own). Waits for the bus if it isn't running. `--json`: each signal as a JSON line, for `jq` |
+| `signals watch [PATTERN…] [--json]` | Every signal from now on: its time, topic, data and sender. `?` before a topic marks one that isn't in the catalogue (a typo, or a script's own). Waits for the bus if it isn't running. `--json`: each signal as a JSON line, for `jq`. `--recent N`: the last N first, with nothing lost between them and the stream |
 | `signals emit TOPIC [KEY=VALUE…]` | Sends one. `KEY=VALUE` is text, `KEY:=JSON` a number, `true` or a list; `--json '{…}'` gives the data whole. `--state` makes it a state (below), `--key K` says which one it is about (below), `--src NAME` says who sent it (`cli`), `-q` stays quiet when the bus isn't running. Never waits: with no bus it fails at once (exit 1) |
 | `signals recent [-n N] [PATTERN…] [--json]` | The last N (50) the bus remembers |
 | `signals state [PATTERN…] [--json]` | Each state's latest value |

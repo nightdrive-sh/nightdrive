@@ -193,10 +193,20 @@ def patterns_of(pats):
     return pats or ["*"]
 
 
-def watch(pats, as_json):
+def watch(pats, as_json, recent=0):
+    """recent: the last N first, asked on the same connection after the watch, so the bus has it before it answers:
+    a signal sent between another `recent` and this watch is in one or the other (Logs, #4805). One that comes
+    before the answer is held until it has come, and shown once"""
     import json
     known, paint = known_topics(), colour(sys.stdout.isatty() and not as_json)
     waiting = False
+
+    def out(line):
+        if as_json:
+            sys.stdout.write(line.decode(errors="replace"))
+        else:
+            print(show(json.loads(line), known, paint))
+        sys.stdout.flush()
     while True:
         s = connect()
         if s is None:
@@ -210,13 +220,30 @@ def watch(pats, as_json):
         waiting = False
         with s, s.makefile("rwb") as f:
             f.write(json.dumps({"op": "watch", "patterns": pats}).encode() + b"\n")
+            if recent:
+                f.write(json.dumps({"op": "recent", "n": recent, "patterns": pats}).encode() + b"\n")
             f.flush()
+            held = [] if recent else None       # the live ones before recent's answer
             for line in f:
-                if as_json:
-                    sys.stdout.write(line.decode(errors="replace"))
-                else:
-                    print(show(json.loads(line), known, paint))
-                sys.stdout.flush()
+                if held is not None:
+                    try:
+                        msg = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(msg, dict) and "ok" in msg and "topic" not in msg:
+                        got = msg.get("signals") or []
+                        ids = {m.get("id") for m in got if isinstance(m, dict) and m.get("id")}
+                        for m in got:
+                            out(json.dumps(m, ensure_ascii=False).encode() + b"\n")
+                        for m, raw in held:
+                            if not (isinstance(m, dict) and m.get("id") in ids):
+                                out(raw)
+                        held = None
+                    else:
+                        held.append((msg, line))
+                    continue
+                out(line)
+            recent = 0      # after the bus came back: from now on only
         print("signals: the bus went away", file=sys.stderr)
 
 
@@ -269,6 +296,8 @@ def main():
         p.add_argument("--json", action="store_true")
         if name == "recent":
             p.add_argument("-n", type=int, default=50)
+        if name == "watch":
+            p.add_argument("--recent", type=int, default=0, metavar="N", help="the last N first, with nothing between")
         if name in ("recent", "state"):
             p.add_argument("--for-claude", action="store_true")
         if name == "recent":
@@ -298,7 +327,7 @@ def main():
     pats = patterns_of(a.patterns)
     try:
         if a.cmd == "watch":
-            watch(pats, a.json)
+            watch(pats, a.json, max(0, a.recent))
         elif a.cmd == "list":
             listing(pats, a.json)
         else:

@@ -205,12 +205,12 @@ ShellRoot {
         function trashItem(i) {
             const r = rows[i]
             if (!r || r.k === "o" || scanning) return
-            const node = here, path = pathOf(i)
+            // The folders it is in, as now: the user may be elsewhere, or the place scanned again, once it has gone
+            const node = here, path = pathOf(i), within = trail.slice()
             confirm.ask("Move " + r.n + " to the Trash?",
                         "It takes " + Fmt.bytes(r.s) + ". The space comes free once the Trash is emptied (Clean up), and until then it can come back from the Trash in Files.",
                         () => {
-                            // The folders it is in, as now: the user may be elsewhere by the time it has gone
-                            trashProc.node = node; trashProc.item = r; trashProc.within = win.trail.slice()
+                            trashProc.node = node; trashProc.item = r; trashProc.within = within
                             trashProc.command = scanner.argv(["gio", "trash", "--", path])
                             trashProc.running = true
                         })

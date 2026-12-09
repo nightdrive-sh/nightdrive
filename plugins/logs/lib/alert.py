@@ -11,7 +11,7 @@
 Each source is followed by the command Logs follows it with (journalctl -f, tail -F and a glob's newer file once
 there is one, ENGINE logs -f, the same over
 ssh), from now on only, and started again RETRY seconds after it ends (a container stopped, a file not there yet, ssh
-down), longer while it keeps ending. A source sends at most one signal a GAP: the first error at once, and what comes in the minute after as one
+down); one that keeps ending says so in the journal once. A source sends at most one signal a GAP: the first error at once, and what comes in the minute after as one
 signal once it is over, its count saying how many (the latest one's message). The message is masked
 (config/mcp/mask.py) and cut, as what reaches the bus is read by rules and by Claude. Signals can't be picked: a rule's
 error would send a signal that fires a rule.
@@ -43,7 +43,7 @@ UNIT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file
 TOPIC = "log.error"
 GAP = 60.0           # s: a source's signals at most this often
 RETRY = 30.0         # s before a source's command that ended is started again
-RETRY_MAX = 300.0    # … and at most, while it keeps ending (Backoff)
+LASTED = 300.0       # s a run of a source must last for its next end to be said again (Retry)
 MESSAGE_MAX = 300    # characters of a message in the signal
 ANSI = entry.ANSI
 
@@ -211,28 +211,27 @@ class Limiter:
             self.send(d)
 
 
-class Backoff:
+class Retry:
     """A source that keeps ending (a container stopped, a server down, a file not there yet): started again after
-    RETRY, then twice as long each time up to RETRY_MAX, and its line in the journal only when it says something new,
-    not every RETRY seconds for as long as it is down (#4805). A run that lasted starts it over."""
+    RETRY, as each run follows from now on and what is written before it is never seen, but its line goes into the
+    journal only when it says something new, not every RETRY seconds for as long as it is down (#4805). A run that
+    lasted says it again."""
 
     def __init__(self, source):
-        self.source, self.delay, self.said = source, RETRY, None
+        self.source, self.said = source, None
 
     def ended(self, text, began):
-        if time.monotonic() - began > RETRY_MAX:
-            self.delay, self.said = RETRY, None
+        if time.monotonic() - began > LASTED:
+            self.said = None
         if text != self.said:
-            print(f"{self.source}: {text}", file=sys.stderr, flush=True)
+            print(f"{self.source}: {text}, again in {RETRY:.0f} s", file=sys.stderr, flush=True)
             self.said = text
-        delay = self.delay
-        self.delay = min(self.delay * 2, RETRY_MAX)
-        return delay
+        return RETRY
 
 
 def watch(source, limiter, stop):
-    """Follows one source until stop is set, again (Backoff) when its command ends"""
-    backoff = Backoff(source)
+    """Follows one source until stop is set, again after RETRY when its command ends (Retry)"""
+    retry = Retry(source)
     while not stop.is_set():
         began = time.monotonic()
         if source.startswith("file:"):
@@ -247,7 +246,7 @@ def watch(source, limiter, stop):
                     text = f"tail ended ({code})"
                 elif not stop.is_set():
                     text = "no such file yet"
-            stop.wait(backoff.ended(text, began) if text else RETRY)
+            stop.wait(retry.ended(text, began) if text else RETRY)
             continue
         argv, parser, merge = command(source)
         try:
@@ -261,7 +260,7 @@ def watch(source, limiter, stop):
             finally:
                 proc.terminate()
             text = f"{argv[0]} ended ({proc.wait()})"
-        stop.wait(backoff.ended(text, began))
+        stop.wait(retry.ended(text, began))
 
 
 def run_service():

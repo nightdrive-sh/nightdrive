@@ -62,20 +62,15 @@ def run_lines(argv, parser, merge=False):
     return out + parser.flush()
 
 
-def start(argv, merge=False):
-    """A command to follow, started: (proc, its stderr kept aside)"""
-    err = tempfile.TemporaryFile()
-    try:
-        return subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else err), err
-    except OSError as e:
-        fail(f"{argv[0]}: {e}")
-
-
-def follow(argv, parser, emit, merge=False, started=None):
+def follow(argv, parser, emit, merge=False):
     """Follows a command's output (journalctl -f, tail -F, signals watch, ENGINE logs -f) until it ends or we are
     stopped. Its stderr is kept aside (merge: read as its output, a container's), and when it ends by itself with an
-    error, its last line is ours. started: start()'s, when it was started before the rows shown were read."""
-    proc, err = started or start(argv, merge)
+    error, its last line is ours."""
+    err = tempfile.TemporaryFile()
+    try:
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else err)
+    except OSError as e:
+        fail(f"{argv[0]}: {e}")
     try:
         entry.follow(proc.stdout, parser, emit)
     except (KeyboardInterrupt, BrokenPipeError):
@@ -124,18 +119,15 @@ def show(a):
     elif kind == "ssh":
         rows, follow_with = remote_rows(a, since, level, keep)
     else:
-        # Watched before the recent ones are read, its output waiting in the pipe meanwhile: a signal sent between
-        # the two comes in one or both, and the parser drops by id what was shown already (#4805)
-        watcher = start(signals_src.watch_argv(a.source)) if a.follow else None
         r = subprocess.run(signals_src.recent_argv(a.source, max(a.n, 1000) if (a.grep or a.level or since) else a.n),
                            capture_output=True, text=True, timeout=30)
         rows = signals_src.from_recent(r.stdout, a.source)
         if r.returncode and not rows:
-            if watcher:
-                watcher[0].terminate()
             fail((r.stderr.strip() or "the signal bus didn't answer").splitlines()[-1])
         seen = [e["data"].get("id") for e in rows if e["data"].get("id")]
-        follow_with = (signals_src.watch_argv(a.source), signals_src.Parser(a.source, seen), False, watcher)
+        # The watch asks for as many again on its own connection: what came after this read is in them (#4805)
+        n = max(a.n, 1000) if (a.grep or a.level or since) else a.n
+        follow_with = (signals_src.watch_argv(a.source, max(n, 1)), signals_src.Parser(a.source, seen))
 
     rows = [e for e in rows if keep(e)][-a.n:] if a.n else []
     if a.json and not a.follow:

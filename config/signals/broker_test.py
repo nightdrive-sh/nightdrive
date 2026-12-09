@@ -278,6 +278,23 @@ class CliTest(unittest.TestCase):
         self.bus.cli("emit", "nobody.knows")
         self.assertIn("?nobody.knows", self.bus.cli("recent", "-n", "1").stdout)
 
+    def test_watch_recent_first_then_live(self):
+        # Logs follows signals with it: the last N asked on the watch's own connection, nothing lost between (#4805)
+        import subprocess
+        from testbus import CLI
+        self.bus.start()
+        for t in ("user.a", "user.b", "lock.x"):
+            self.assertEqual(self.bus.cli("emit", t).returncode, 0)
+        p = subprocess.Popen([CLI, "watch", "user.*", "--json", "--recent", "1"], env=self.bus.env,
+                             stdout=subprocess.PIPE, text=True)
+        try:
+            self.assertEqual(json.loads(p.stdout.readline())["t"], "user.b")
+            self.bus.cli("emit", "user.c")
+            self.assertEqual(json.loads(p.stdout.readline())["t"], "user.c")
+        finally:
+            p.terminate()
+            p.communicate(timeout=5)
+
     def test_an_argument_that_is_not_utf8(self):
         self.bus.start()
         _, w = self.bus.watcher(["user.*", "lock.request"])
