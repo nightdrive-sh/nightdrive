@@ -142,9 +142,10 @@ def close(a, agreed):
                          "Look at it and mark it done again.")
     closed = [(lst, path, task)] + inner_done.open_inside(task, every)
     above = inner_done.up(task, every)
-    up = inner_done.review(task, every, {x[2].get("UID") for x in closed})
+    nexts = repeat.follow(closed, every)    # a repeating task's next time (#4181), in the snapshot so Undo takes it away
+    # The next times are open work inside the task above, which waits for them rather than going to Review (#4694)
+    up = inner_done.review(task, every + nexts, {x[2].get("UID") for x in closed})
     up = [up] if up else []
-    nexts = repeat.follow(closed)    # a repeating task's next time (#4181), in the snapshot so Undo takes it away
     waited = {numbering.number(x[2]): waits_for.of(x[2]) for x in every}       # release clears it: for the PM's line
     freed = waits_for.release([numbering.number(x[2]) for x in closed], every)    # Ready again (#4369)
     sid = store.snapshot([p for _, p, _ in closed + up + nexts + freed])

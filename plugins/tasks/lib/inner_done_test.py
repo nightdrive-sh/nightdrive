@@ -154,5 +154,42 @@ class Inner(unittest.TestCase):
         self.assertFalse(self.show(top)["ready"])
 
 
+    def test_a_repeating_ones_next_time_keeps_it_out_of_review(self):
+        # #4694: the next time opens inside it at the same moment, so it still has work left
+        top, _ = self.effort(0)
+        kid = self.ok("add", "--parent", str(top["number"]), "--due", "2026-12-07", "--repeat", "weekly:mon", "Report")
+        r = self.ok("done", str(kid["number"]))
+        self.assertEqual(r["review"], 0)
+        self.assertFalse(self.show(top)["ready"])
+        self.assertEqual(self.ok("show", str(r["next"]))["parent"], top["id"])
+
+    def accepted(self):
+        """An accepted plan with one done and one open task inside"""
+        top, kids = self.effort()
+        self.ok("done", str(top["number"]), **CLAUDE)
+        self.ok("accept", str(top["number"]))
+        self.ok("done", str(kids[0]["number"]))
+        return top, kids
+
+    def test_an_accepted_plans_last_open_one_trashed_is_review(self):
+        # #4694: everything left inside done, so it waits for the user's Done in Needs you
+        top, kids = self.accepted()
+        r = self.ok("trash", str(kids[1]["number"]))
+        self.assertTrue(self.show(top)["ready"])
+        self.ok("restore", r["undo"])
+        self.assertFalse(self.show(top)["ready"], "one undo puts it all back")
+        self.assertFalse(self.show(kids[1])["done"])
+
+    def test_an_accepted_plans_last_open_one_moved_to_another_is_review(self):
+        top, kids = self.accepted()
+        other, _ = self.effort(0)
+        r = self.ok("edit", "--parent", str(other["number"]), str(kids[1]["number"]))
+        self.assertTrue(self.show(top)["ready"])
+        self.assertEqual(self.show(kids[1])["parent"], other["id"])
+        self.ok("restore", r["undo"])
+        self.assertFalse(self.show(top)["ready"])
+        self.assertEqual(self.show(kids[1])["parent"], top["id"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -134,9 +134,10 @@ def set_rule(task, rule):
         task.set_time("DUE", first_due(rule))
 
 
-def copy(task, n=None):
+def copy(task, n=None, up=None):
     """The next time of a done task with a rule: a new task, not saved, or None when the task has no rule. The done
-    one loses its rule, so its Undone (a mistaken Done) doesn't make a second next time later. n: its number, the next free one without"""
+    one loses its rule, so its Undone (a mistaken Done) doesn't make a second next time later. n: its number, the next
+    free one without. up: the UID of the task it goes in ("" for none), the done one's without"""
     rule = of(task)
     if not rule:
         return None
@@ -144,7 +145,7 @@ def copy(task, n=None):
     for name in COPIED:
         new.set(name, task.get(name))
     kind.set_kind(new, kind.of(task))
-    up = work.parent(task)
+    up = work.parent(task) if up is None else up
     if up:
         work.set_parent(new, up)
         inside.put_last(new, up)
@@ -155,17 +156,29 @@ def copy(task, n=None):
     return new
 
 
-def follow(closed):
-    """[(list, path, task)] of the next times of the tasks being marked done ([(list, path, task)]): the done ones lose
-    their rule here, before they are saved"""
+def follow(closed, every):
+    """[(list, path, task)] of the next times of the tasks being marked done ([(list, path, task)]; every: all tasks,
+    as store.load() gives them): the done ones lose their rule here, before they are saved"""
     import store    # here: only Done needs the files
-    out = []
+    shut = {t.get("UID") for _, _, t in closed}
+    out, top = [], numbering.highest()
     for lst, _, task in closed:
-        # Two at once (one inside the other): the first isn't on disk yet for highest() to count
-        new = copy(task, numbering.number(out[-1][2]) + 1 if out else None)
+        new = copy(task, top + len(out) + 1, home(task, every, shut))
         if new is not None:
             out.append((lst, store.path_for(lst, new), new))
     return out
+
+
+def home(task, every, shut):
+    """The UID the next time goes in: the nearest task the done one is inside that stays open, "" for none. Its own
+    parent closing with it (--with-inner) would leave the next time open inside a done task, where no view shows it
+    (#4694)"""
+    import inner_done
+    import store
+    for _, _, t in inner_done.ancestors(task, every):
+        if t.get("UID") not in shut and not store.is_done(t):
+            return t.get("UID")
+    return ""
 
 
 def said(nexts):

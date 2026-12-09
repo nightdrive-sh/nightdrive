@@ -136,6 +136,38 @@ class Command(unittest.TestCase):
         self.assertEqual(r["repeat"], "")
         self.assertEqual(self.tasks("done", "--json", "1")["next"], 0)
 
+    def weekly_inside(self, top, n):
+        return [self.tasks("add", "--json", "--parent", str(top), "--due", "2026-12-07", "--repeat", "weekly:mon",
+                           "--", f"Report {i}")["number"] for i in range(n)]
+
+    def test_next_times_of_tasks_done_together(self):
+        # #4694: done --with-inner on a task with two weekly ones inside gave both next times #4, and left them open
+        # inside the task just done
+        top = self.tasks("add", "--json", "--", "Effort")["number"]
+        self.weekly_inside(top, 2)
+        self.tasks("done", "--json", "--with-inner", str(top))
+        nexts = [r for r in self.rows() if not r["done"]]
+        self.assertEqual(sorted(r["number"] for r in nexts), [4, 5])
+        self.assertEqual([r["parent"] for r in nexts], ["", ""], "the top level, not inside the done one")
+
+    def test_next_time_goes_to_the_nearest_open_one_above(self):
+        outer = self.tasks("add", "--json", "--", "Outer")
+        top = self.tasks("add", "--json", "--parent", "1", "--", "Effort")["number"]
+        self.weekly_inside(top, 1)
+        self.tasks("done", "--json", "--with-inner", str(top))
+        nexts = [r for r in self.rows() if not r["done"] and r["number"] != 1]
+        self.assertEqual([(r["number"], r["parent"]) for r in nexts], [(4, outer["id"])])
+        self.assertFalse(self.tasks("show", "--json", "1")["ready"], "Outer waits for the next time")
+
+    def test_its_next_time_keeps_the_task_above_open(self):
+        # #4694: the only one inside repeats; its Done opens the next time in the same task, which isn't in Review
+        top = self.tasks("add", "--json", "--", "Effort")
+        kid = self.weekly_inside(top["number"], 1)[0]
+        done = self.tasks("done", "--json", str(kid))
+        self.assertEqual((done["next"], done["review"]), (3, 0))
+        self.assertFalse(self.tasks("show", "--json", str(top["number"]))["ready"])
+        self.assertEqual(self.tasks("show", "--json", "3")["parent"], top["id"])
+
     def test_window_json(self):
         p = subprocess.run([sys.executable, str(HERE / "cli.py"), "edit", "--json", "--stdin"], capture_output=True,
                            text=True, env=self.env, timeout=30,
