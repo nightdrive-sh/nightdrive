@@ -239,7 +239,17 @@ def mail_refused(sid, args):
 
 
 def apply(sid, call, host=""):
-    """The MCP result of the call made here as the session (never raises: a failure is an error result)"""
+    """The MCP result of the call made here as the session (never raises: a failure is an error result). A call is
+    what the host wrote, any JSON: one that isn't as expected, a full /tmp, gets its error too (#4706)"""
+    if not isinstance(call, dict) or not isinstance(call.get("arguments") or {}, dict):
+        return error("A call is {name, arguments}, its arguments an object.")
+    try:
+        return _apply(sid, call, host)
+    except Exception as e:  # noqa: BLE001 - the session waits for an answer, whatever went wrong
+        return error(f"Nightdrive's tools on Tasks' computer failed: {type(e).__name__}: {e}")
+
+
+def _apply(sid, call, host):
     name = call.get("name")
     if name not in TOOLS:
         return error(f"{name} isn't one of the tools a session on another computer has.")
@@ -256,7 +266,10 @@ def apply(sid, call, host=""):
         except ValueError as e:
             return error(str(e))
         env = {remote_address.ENV: host}        # this tool's alone: what another starts must not be taken for the host's
-    for a in (call.get("arguments") or {}).get("actions") or []:
+    actions = (call.get("arguments") or {}).get("actions") or []
+    if not isinstance(actions, list):
+        return error("actions is a list of buttons.")
+    for a in actions:
         if isinstance(a, dict) and a.get("kind") in HOST_ACTIONS:
             return error(f"The {a['kind']} button names {host or 'the host'}'s paths, which Tasks' computer can't "
                          "reach: leave it out (a url, task or session button works).")

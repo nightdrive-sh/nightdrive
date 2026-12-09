@@ -161,6 +161,8 @@ over from the host (20 MB a call); a button that opens a path or runs a command 
 command runs on the host: its Run and copy give `ssh -t HOST '…'`. Starting or writing to a session (`tasks_run`,
 `tasks_message`, `tasks_pm_message`) asks once per project for each computer: your Allow for a session here doesn't
 count there, and the card says which computer asks. A call made while the link is down waits and is made once it is back.
+Stop with the host out of reach ends the run here only (the thread says so): a turn still going there ends on its own,
+and the next Do task or message finds it. A start whose connection broke shows the turn once the host answers.
 
 Ask a session there to open its site in your browser and it opens here (`open_address`), after one Allow per site on a
 card that says which computer asks:

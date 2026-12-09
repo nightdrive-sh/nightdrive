@@ -32,6 +32,7 @@ import shlex
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import zlib
 from pathlib import Path
@@ -57,6 +58,9 @@ BOOT = "import sys,zlib,base64;exec(zlib.decompress(base64.b64decode(sys.stdin.r
 # HOST:PATH: a host has no slash, colon or space, and a local path begins with / ~ or . anyway
 HOST_PATH = re.compile(r"^([^\s/:~.][^\s/:]*):(\S.*)$")
 CALL_TIMEOUT = 60       # s: a launch, stop or check
+# s: for the host's first line (ssh's ConnectTimeout, then Python starting there); a link that dies just then would
+# otherwise leave connect waiting for good (#4706)
+FIRST_TIMEOUT = 45
 STARTED_WAIT = 8        # s: how long launch waits for the mirror to say the turn runs, so the window shows it
 REVIVE_EVERY = 30       # s: at most this often a mirror is started again for a run whose mirror ended
 # What the host's turn gets of the environment Tasks gives a turn here: the rest are this computer's paths
@@ -108,7 +112,7 @@ def files(sid):
     return {k: runs.RUNS / f"{sid}{s}" for k, s in (("remote", ".remote"), ("mirror", ".mirror.json"),
                                                   ("lock", ".mirror.lock"), ("transcript", ".transcript.jsonl"),
                                                   ("revive", ".revive"), ("calls", ".calls.json"),
-                                                  ("carried", ".carried.json"))}
+                                                  ("carried", ".carried.json"), ("stopped", ".stopped"))}
 
 
 def transcript(sid):
@@ -152,16 +156,25 @@ def ssh_argv(host):
     return [*SSH, *SSH_OPTS, host, "python3 -u -c " + shlex.quote(BOOT)]
 
 
+class Unclear(ValueError):
+    """The host may have done what was asked: the connection ended, or the time ran out, before its answer"""
+    unclear = True      # runs.launch keeps the spec of a launch that ended so
+
+
 def connect(host, args):
     """An ssh connection to host running remote_agent.main(args), the bundle given when it asks: the process, with
     its stdin and stdout as text lines (stderr: ssh's and Python's complaints)"""
     h, line = bundle()
     stage = base64.b64encode(zlib.compress(STAGE.format(hash=h, args=args).encode("utf-8"))) + b"\n"
     p = subprocess.Popen(ssh_argv(host), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    timer = threading.Timer(FIRST_TIMEOUT, p.kill)
+    timer.daemon = True
+    timer.start()
     try:
         p.stdin.write(stage)
         p.stdin.flush()
         first = p.stdout.readline().strip()
+        timer.cancel()
         if first == b"bundle":
             p.stdin.write(line)
             p.stdin.flush()
@@ -171,6 +184,8 @@ def connect(host, args):
     except BrokenPipeError:
         p.kill()
         raise ValueError(unreachable(host, p))
+    finally:
+        timer.cancel()
     return p
 
 
@@ -193,7 +208,7 @@ def call(host, args):
         out, err = p.communicate(timeout=CALL_TIMEOUT)
     except subprocess.TimeoutExpired:
         p.kill()
-        raise ValueError(f"{host} didn't answer in {CALL_TIMEOUT} s.")
+        raise Unclear(f"{host} didn't answer in {CALL_TIMEOUT} s.")
     for raw in reversed(out.decode("utf-8", "replace").splitlines()):
         try:
             got = json.loads(raw)
@@ -204,7 +219,7 @@ def call(host, args):
                 raise ValueError(got["error"])
             return got
     said = err.decode("utf-8", "replace").strip().splitlines()
-    raise ValueError(f"{host}: {said[-1] if said else 'no answer'}")
+    raise Unclear(f"{host}: {said[-1] if said else 'no answer'}")
 
 
 # What Tasks asks of a host
@@ -247,22 +262,78 @@ def launch(sid, spec):
     # The files the prompt and the queue name go first, and the message names them there (#4309)
     if isinstance(there.get("prompt"), str):
         there["prompt"] = remote_files.sent_all(host, sid, [there["prompt"]])[0]
-    got = call(host, ["launch", {"spec": there, "queue": remote_files.sent_all(host, sid, queued_texts(sid)),
-                                 "tools": remote_calls.tools(host)}])
+    asked = ["launch", {"spec": there, "queue": remote_files.sent_all(host, sid, queued_texts(sid)),
+                        "tools": remote_calls.tools(host)}]
+    # The marker before the call (#4706): a link that breaks once the host has begun the turn leaves a run that Stop
+    # and the mirror must find, or Claude works there unseen, its cards never shown and Stop finding nothing
     runs.RUNS.mkdir(parents=True, exist_ok=True)
-    files(sid)["remote"].write_text(spec["dir"] + "\n", encoding="utf-8")
+    marker = files(sid)["remote"]
+    had = marker.exists()
+    marker.write_text(spec["dir"] + "\n", encoding="utf-8")
+    files(sid)["stopped"].unlink(missing_ok=True)
+    try:
+        got = call(host, asked)
+    except Unclear as e:
+        # Begun there or not: the mirror asks the host, and shows the turn when it runs
+        ensure_mirror(sid)
+        if wait_started(sid):
+            return {"started": True}
+        raise Unclear(f"{e} Whether the turn began there isn't known yet: Tasks shows it once {host} answers.")
+    except ValueError:
+        if had:
+            ensure_mirror(sid)      # an earlier turn may run there ("runs already"): shown, and Stop reaches it
+        else:
+            marker.unlink(missing_ok=True)
+        raise
     if got.get("held"):
         runs.say(sid, spec["prompt"])
     ensure_mirror(sid)
-    end = time.time() + STARTED_WAIT
-    while time.time() < end and not (runs.running(sid) or runs.held(sid)):
-        time.sleep(0.1)
+    wait_started(sid)
     return got
 
 
+def wait_started(sid):
+    end = time.time() + STARTED_WAIT
+    while time.time() < end and not (runs.running(sid) or runs.held(sid)):
+        time.sleep(0.1)
+    return runs.running(sid) or bool(runs.held(sid))
+
+
+def where(sid):
+    """HOST:PATH of the session's run, also when its launch didn't get as far as the marker: from its spec"""
+    found = folder_of(sid)
+    if found:
+        return found
+    try:
+        given = json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8")).get("dir") or ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return given if parse(given) else ""
+
+
 def stop(sid):
-    host, _ = parse(folder_of(sid))
-    call(host, ["stop", sid])
+    """Stop asks the host always (#4706). One that can't be reached has the run ended here, so a task doesn't show
+    running for good: its mirror ends, and a turn still going there goes on unseen until it ends"""
+    host, _ = parse(where(sid))
+    try:
+        call(host, ["stop", sid])
+    except ValueError as e:
+        end_here(sid, f"Stopped here only: {e} If the turn still runs on {host}, it goes on there until it ends.")
+        return
+    # Its card is no one's now: not to be allowed before the mirror hears the turn ended (#4706)
+    runs.files(sid)["ask"].unlink(missing_ok=True)
+
+
+def end_here(sid, message):
+    """The run over as far as Tasks is concerned: the mirror ends (SID.stopped, until the next launch), nothing here
+    says it runs, and its last turn ended cancelled, with why"""
+    files(sid)["stopped"].write_text(message + "\n", encoding="utf-8")
+    f = runs.files(sid)
+    for k in ("pid", "hold", "ask", "live", "sent"):
+        f[k].unlink(missing_ok=True)
+    with open(f["events"], "a", encoding="utf-8") as out:
+        out.write(json.dumps({"type": "nightdrive_end", "status": "cancelled", "message": message,
+                              "at": int(time.time() * 1000)}, ensure_ascii=False) + "\n")
 
 
 # The mirror

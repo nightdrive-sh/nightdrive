@@ -51,6 +51,7 @@ import one_run
 import pending
 import pm_brief
 import pm_news
+import remote
 import runs
 import store
 import user_given
@@ -200,7 +201,8 @@ def place(lst, sid):
     """Where it works: the folder it began in (a conversation is found only there), else the project's. Never a
     task's worktree (work.place's): it changes no code, and reads the project as it is."""
     kept = runs.settings(sid).get("dir", "") if sid else ""
-    if kept and os.path.isdir(kept):
+    # One on another computer (HOST:PATH) is never a folder here: kept as it is, or its conversation moves (#4706)
+    if kept and (os.path.isdir(kept) or remote.parse(kept)):
         return kept
     where = work.folder(lst)
     if not where:

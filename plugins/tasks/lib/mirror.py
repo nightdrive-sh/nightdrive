@@ -27,6 +27,7 @@ import queue
 import sys
 import threading
 import time
+import traceback
 
 import message_queue
 import remote
@@ -38,7 +39,13 @@ import store
 POLL = 0.3          # s
 # s: the run over and nothing waiting this long, the mirror ends (a test waits less)
 IDLE = float(os.environ.get("NIGHTDRIVE_MIRROR_IDLE") or 8)
-SILENT = 40         # s: no word from the host this long (it sends its state every 10), the link is dead
+# s: nothing from the host this long (it sends its state every 10), the link is dead. Bytes count, not only whole
+# lines: a call's files (20 MB) come as one line, which a slow link takes longer than this over (#4706)
+SILENT = float(os.environ.get("NIGHTDRIVE_MIRROR_SILENT") or 40)
+# s: a host not heard from this long, and nothing here that shows its run, the mirror gives up (a launch or a revive
+# starts another); one that shows a turn keeps trying, and Stop ends it here (remote.end_here)
+GIVE_UP = float(os.environ.get("NIGHTDRIVE_MIRROR_GIVE_UP") or 3600)
+READ = 1 << 16      # bytes read at once
 BACKOFF = (1, 2, 5, 10, 20, 30, 60)     # s: before each new connection after a failed one
 KEPT_RESULTS = 20   # the answers of the last calls, kept in SID.calls.json
 RESEND = 900        # s: an answer this new is sent again on a new connection (remote_tools.WAIT: its call waits)
@@ -62,6 +69,7 @@ class Mirror:
         self.sent = None            # the queue last sent, with the taken count it was sent at
         self.answer_sent = None
         self.heard = False          # whether the last connection got a word from the host
+        self.last_heard = time.time()
         self.saving = threading.Lock()
         # The tools' calls: the answers kept ([id, at, result]), the calls not yet made, the answers to send
         self.results = (self.read_json(self.r["calls"]) or {}).get("results") or []
@@ -92,12 +100,15 @@ class Mirror:
         answer sent again (it was lost with a link). The place is kept once the batch is made"""
         if msg.get("at") == 0 and self.calls_in:
             self.calls_in = self.at["calls"] = 0     # the host's file was made again: the ids say what was made
-        if msg.get("at") != self.calls_in:
+        if msg.get("at") != self.calls_in or not isinstance(msg.get("to"), int):
             return
         self.calls_in = msg["to"]
         done = {r[0]: r[2] for r in self.results}
         todo = []
-        for c in msg.get("calls") or []:
+        calls = msg.get("calls")
+        for c in calls if isinstance(calls, list) else []:
+            if not isinstance(c, dict) or not isinstance(c.get("id"), (str, int)):
+                continue        # nothing to answer it by: remote_tools there gives up on it in time
             if c["id"] in done:
                 self.outbox.put((c["id"], done[c["id"]]))
             elif c["id"] not in self.busy:
@@ -106,18 +117,32 @@ class Mirror:
         self.calls.put((todo, msg["to"]))
 
     def make_calls(self):
-        host = self.host
+        """The calls' thread: every call answered, a failure with an error result, and on to the next (#4706): a
+        call that raised once ended the thread, and no later call of the run (tasks_done, inbox_post) was made"""
         while True:
             todo, to = self.calls.get()
             for c in todo:
-                result = remote_calls.apply(self.sid, c, host)
-                self.results = (self.results + [[c["id"], int(time.time()), result]])[-KEPT_RESULTS:]
-                store.write(self.r["calls"], json.dumps({"results": self.results}, ensure_ascii=False) + "\n")
-                self.busy.discard(c["id"])
-                self.outbox.put((c["id"], result))
+                self.outbox.put((c["id"], self.make(c)))
             if to > self.at["calls"]:
                 self.at["calls"] = to
-                self.save()
+                try:
+                    self.save()
+                except OSError as e:
+                    log(f"saving the place: {e}")
+
+    def make(self, c):
+        try:
+            result = remote_calls.apply(self.sid, c, self.host)
+        except Exception as e:  # noqa: BLE001 - whatever it was, the call gets an answer
+            log("call: " + "".join(traceback.format_exception_only(type(e), e)).strip())
+            result = remote_calls.error(f"Nightdrive's tools on Tasks' computer failed: {e}")
+        self.results = (self.results + [[c["id"], int(time.time()), result]])[-KEPT_RESULTS:]
+        try:
+            store.write(self.r["calls"], json.dumps({"results": self.results}, ensure_ascii=False) + "\n")
+        except (OSError, TypeError, ValueError) as e:
+            log(f"keeping the answer: {e}")     # a full disk: it goes now, only not again after a new link
+        self.busy.discard(c["id"])
+        return result
 
     def calls_pending(self):
         st = self.there or {}
@@ -248,17 +273,38 @@ class Mirror:
                 and not self.queue_texts() and not self.f["answer"].exists() and not self.calls_pending()
                 and time.time() - self.launched > IDLE)
 
+    def stopped(self):
+        """Stop ended the run here, its host out of reach (remote.end_here)"""
+        return self.r["stopped"].exists()
+
     def session(self):
-        """One connection, until the run is over (True) or the link fails (False)"""
+        """One connection, until the run is over or stopped here (True) or the link fails (False)"""
         p = remote.connect(self.host, ["serve", {"sid": self.sid, **self.at}])
         inbox = queue.Queue()
+        got = [time.time()]         # when bytes last came
 
         def read():
-            for line in p.stdout:
+            # In pieces, not by lines: what comes of a long line shows the link alive (#4706)
+            fd, buf = p.stdout.fileno(), bytearray()
+            while True:
                 try:
-                    inbox.put(json.loads(line))
-                except ValueError:
-                    pass
+                    chunk = os.read(fd, READ)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                got[0] = time.time()
+                start = len(buf)
+                buf += chunk
+                at = buf.find(b"\n", start)
+                while at >= 0:
+                    line = bytes(buf[:at])
+                    del buf[:at + 1]
+                    try:
+                        inbox.put(json.loads(line))
+                    except ValueError:
+                        pass
+                    at = buf.find(b"\n")
             inbox.put(None)
         threading.Thread(target=read, daemon=True).start()
         self.sent = self.answer_sent = None
@@ -280,11 +326,17 @@ class Mirror:
                     msg = {}
                 if msg is None:
                     return False
+                if self.stopped():
+                    return True
                 if msg:
                     heard, self.heard = time.time(), True
-                    self.take(msg)
+                    self.last_heard = heard
+                    try:
+                        self.take(msg)
+                    except (KeyError, TypeError, ValueError, AttributeError) as e:
+                        log(f"a message it couldn't take: {e!r}")      # one bad line doesn't end the mirror
                     continue            # what else has come first, then the news
-                if time.time() - heard > SILENT:
+                if time.time() - max(heard, got[0]) > SILENT:
                     return False
                 self.send_news(p)
                 if self.over():
@@ -305,6 +357,11 @@ class Mirror:
                 p.wait(timeout=5)
             except Exception:  # noqa: BLE001 - it goes either way
                 p.kill()
+
+    def given_up(self):
+        """The host out of reach for GIVE_UP and nothing here showing its run (#4706)"""
+        return (time.time() - max(self.last_heard, self.launched) > GIVE_UP and not self.f["pid"].exists()
+                and not self.f["hold"].exists())
 
     def finish(self):
         """Ends as the run did: nothing left here that says it runs"""
@@ -327,12 +384,15 @@ def main(sid):
     m = Mirror(sid)
     m.adopt()
     fails = 0
-    while True:
+    while not m.stopped():
         m.ack()
+        if m.given_up():
+            log(f"{m.host} out of reach for {int(GIVE_UP)} s: given up")
+            break
         try:
             if m.session():
                 m.ack()
-                if m.over():        # no launch came as the connection closed
+                if m.stopped() or m.over():     # no launch came as the connection closed
                     break
                 continue
             if m.heard:
@@ -342,7 +402,7 @@ def main(sid):
         wait = BACKOFF[min(fails, len(BACKOFF) - 1)]
         fails += 1
         end = time.time() + wait
-        while time.time() < end:
+        while time.time() < end and not m.stopped():
             m.ack()
             if time.time() - m.launched < 1:
                 break               # a new launch: connect now

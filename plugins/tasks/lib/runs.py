@@ -156,8 +156,9 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
     store.write(f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
     try:
         return _launch(sid, spec)
-    except BaseException:
-        if not running(sid):
+    except BaseException as e:
+        # One that may have begun on another computer keeps its spec: its mirror shows the turn once the host answers
+        if not running(sid) and not getattr(e, "unclear", False):
             _spec_back(f["spec"], was)
         raise
 
@@ -315,7 +316,7 @@ def put_back(sid, texts):
 
 def stop(sid):
     import remote
-    if remote.folder_of(sid):
+    if remote.where(sid):           # also one whose launch broke off before its marker (#4706)
         return remote.stop(sid)
     if systemd_here():
         subprocess.run(["systemctl", "--user", "stop", unit(sid)], stdin=subprocess.DEVNULL,

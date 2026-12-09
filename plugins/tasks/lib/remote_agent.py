@@ -177,6 +177,7 @@ def start(sid):
     end = time.time() + STARTED_WAIT
     while time.time() < end and not alive(path(sid, ".pid")):
         time.sleep(0.05)
+    path(sid, ".failed").unlink(missing_ok=True)
     return {"started": True}
 
 
@@ -253,7 +254,7 @@ def sync_queue(sid, texts, seen):
         before = queued(sid)
         put_queue(sid, texts)
     new = [t for t in texts if t not in before]
-    if new and was_stopped(sid):
+    if new and (was_stopped(sid) or path(sid, ".failed").exists()):
         back = taken(sid, ".returned")
         new = [t for t in new if t not in back]
     if new and not alive(path(sid, ".pid")) and not alive(path(sid, ".hold")):
@@ -270,11 +271,29 @@ def kick(sid):
     spec = read_json(path(sid, ".json"))
     if not spec:
         return
+    before = len(taken(sid))
     prompt = take_queue(path(sid, ".queue"))
     if prompt:
         spec["prompt"] = prompt
         write_json(path(sid, ".json"), spec)
-        start(sid)
+        try:
+            got = start(sid)
+        except (OSError, subprocess.SubprocessError) as e:
+            got = {"error": f"Starting the turn on the host: {e}"}
+        if got.get("error"):
+            unstarted(sid, taken(sid)[before:], got["error"])
+
+
+def unstarted(sid, texts, why):
+    """A turn kick couldn't start (#4703, #4706): what it took goes back to Tasks' queue, first (SID.returned, which
+    the mirror puts back), the run ends in error with why, and SID.failed keeps sync_queue from starting it again
+    for the same messages until a launch (the user's Retry or a new message) does"""
+    from turn import give_back
+    path(sid, ".failed").write_text(why + "\n", encoding="utf-8")
+    give_back(path(sid, ".queue"), [t for t in texts if t])
+    with open(path(sid, ".jsonl"), "a", encoding="utf-8") as out:
+        out.write(json.dumps({"type": "nightdrive_end", "status": "error", "message": why,
+                              "at": int(time.time() * 1000)}, ensure_ascii=False) + "\n")
 
 
 # serve: the mirror's connection
