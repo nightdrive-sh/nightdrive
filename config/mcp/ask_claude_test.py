@@ -356,11 +356,9 @@ class AskClaude(unittest.TestCase):
         self.assertEqual(self.events(r["id"])[-1]["status"], "done")
 
     def test_server_from_claude_config_dir_reaches_the_unit(self):
-        # #4920: in another account's session (CLAUDE_CONFIG_DIR) the server is only in that account's .claude.json;
-        # the unit, which has the user manager's environment, finds it too. The model stays the default account's, as
-        # run.sh clears CLAUDE_CONFIG_DIR for the turn
-        acct = self.tmp / "acct"
-        acct.mkdir()
+        # #4920: the server only in CLAUDE_CONFIG_DIR's .claude.json reaches the unit (the user manager's environment);
+        # the model stays the default account's, as run.sh clears CLAUDE_CONFIG_DIR for the turn
+        (acct := self.tmp / "acct").mkdir()
         (acct / ".claude.json").write_text(json.dumps(
             {"mcpServers": {"nightdrive": {"command": "/acct/bin/nightdrive", "args": ["mcp"]}}}))
         (self.home / ".claude.json").unlink()
