@@ -184,6 +184,8 @@ class Trash(unittest.TestCase):
         d = trash.trash([self.docs / long])
         self.assertNotIn("error", d)
         self.assertLessEqual(len(os.fsencode(Path(d["trashed"][0]).name)), 255)
+        # A long UTF-8 one stays UTF-8: a character cut in half is left out, not kept as a stray byte
+        self.assertEqual(trash._fit("ä" * 200 + ".txt", False), "ä" * 117 + ".txt")
         self.assertEqual(trash.empty()["deleted"], 2)                # plain.txt and the long one
 
     def test_error_after_one_went_keeps_its_undo(self):

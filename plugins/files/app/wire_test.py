@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import unquote_to_bytes
 
 HERE = Path(__file__).resolve().parent
 LIB = HERE.parent / "lib"
@@ -36,11 +37,13 @@ ShellRoot {
         running: true
         command: ["python3", "-I", "-c", %s]
         stdinEnabled: true
-        stdout: StdioCollector { onStreamFinished: { console.warn("RESULT " + JSON.stringify({ back: JSON.parse(text), url: p.url })); Qt.quit() } }
+        stdout: StdioCollector { onStreamFinished: { console.warn("RESULT " + JSON.stringify({ back: JSON.parse(text), url: p.url, path: p.back })); Qt.quit() } }
         property string url: ""
+        property string back: ""
         onStarted: {
             const names = JSON.parse(%s)
             url = Format.url(names[0])
+            back = Format.wire(Format.path(url)) + "|" + Format.wire(Format.path("file:///a%%20%%C3%%A4%%E4%%F0%%9F%%98%%80%%C3"))   // wire: the log drops a lone surrogate too
             write(names.map(Format.wire).join("\\0")); stdinEnabled = false
         }
     }
@@ -68,6 +71,12 @@ class Wire(unittest.TestCase):
 
     def test_a_url_has_the_byte_escaped(self):
         self.assertEqual(self.out["url"], "file:///tmp/k%E4yr%E4.txt")
+
+    def test_a_url_back_keeps_the_byte(self):
+        """Format.path: a paste or drop of such a name (clipboard.py's URI, url()) left it out (decodeURIComponent threw)"""
+        mine, mixed = (os.fsdecode(unquote_to_bytes(x)) for x in self.out["path"].split("|"))
+        self.assertEqual(mine, os.fsdecode(NAMES[0]))
+        self.assertEqual(mixed, os.fsdecode("/a ä".encode() + b"\xe4" + "😀".encode() + b"\xc3"))
 
 
 if __name__ == "__main__":

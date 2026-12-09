@@ -98,7 +98,24 @@ function path(u) {
     if (!s.startsWith("file://")) return ""
     let p = s.slice(7)
     if (!p.startsWith("/")) p = p.slice(p.indexOf("/"))     // file://host/path
-    try { return decodeURIComponent(p) } catch (e) { return "" }
+    try { return decodeURIComponent(p) } catch (e) { return _unescaped(p) }
+}
+// "%XX" back as url() and clipboard.py write them: UTF-8 where the bytes are, and a byte that isn't as the lone
+// surrogate the helpers read as that byte (#4721); a pasted or dropped Latin-1 name was left out
+function _unescaped(p) {
+    return p.replace(/(%[0-9A-Fa-f]{2})+/g, run => {
+        const b = run.slice(1).split("%").map(h => parseInt(h, 16))
+        let out = "", i = 0
+        while (i < b.length) {
+            const n = b[i] < 0x80 ? 1 : b[i] >= 0xF0 ? 4 : b[i] >= 0xE0 ? 3 : b[i] >= 0xC2 ? 2 : 0
+            if (n) {
+                try { out += decodeURIComponent(run.substr(i * 3, n * 3)); i += n; continue } catch (e) {}
+            }
+            out += String.fromCharCode(0xDC00 + b[i])
+            i++
+        }
+        return out
+    })
 }
 function parent(p) {
     if (p === "/") return "/"

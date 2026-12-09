@@ -57,8 +57,13 @@ def _fit(name, is_dir):
         return name
     p = Path(name)
     stem, suffix = (name, "") if is_dir or len(os.fsencode(p.suffix)) > 16 else (p.stem, p.suffix)
-    stem = os.fsdecode(os.fsencode(stem)[:NAME_ROOM - len(os.fsencode(suffix))])
-    return stem + suffix
+    cut = os.fsencode(stem)[:NAME_ROOM - len(os.fsencode(suffix))]
+    try:
+        name.encode()
+    except UnicodeEncodeError:
+        return os.fsdecode(cut) + suffix          # not UTF-8 anyway: cut by bytes (#4721)
+    # UTF-8: a character cut in half is left out, as a stray byte would be refused on a FAT stick's trash
+    return cut.decode(errors="ignore") + suffix
 
 
 def _write_info(info_dir, name, origin):
