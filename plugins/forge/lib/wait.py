@@ -8,6 +8,7 @@ import time
 import awake
 import later
 import library
+import octoprint
 import printer
 import tell
 
@@ -55,14 +56,20 @@ class Wait:
                 if now > record["start"] + later.GRACE + SLACK:
                     self.driver.delete(job.path)
                     return self.missed(record, "late")
-        except printer.PrinterError:
-            self.driver = None                                  # the key may be another one by now
-            # With the printer's computer to begin it this one may only be out of its reach, away from home
-            if record["by"] == "here":
-                if now > record["start"] + later.GRACE:
-                    return self.missed(record, "silent")
-                self.hold.ask(awake.waits(record["name"], record["start"]))
-            mine = record["by"] == "here"
+        except printer.PrinterError as e:
+            # Out of reach the driver is kept, as the watch keeps it: making one runs the keyring check and secret-tool,
+            # every few seconds for as long as the laptop is away (#4791). Another error may be a key changed since.
+            if not isinstance(e, octoprint.Unreachable):
+                self.driver = None
+            left = record["start"] - now
+            # With the printer's computer to begin it this one may only be out of its reach, away from home, for hours
+            # or days: nothing here is near then, and the record waits for begun() once the server answers again
+            if record["by"] != "here":
+                return OTHERS if left < NEAR else min(left, OTHERS)
+            if now > record["start"] + later.GRACE:
+                return self.missed(record, "silent")
+            self.hold.ask(awake.waits(record["name"], record["start"]))
+            mine = True
         left = record["start"] - now
         return NEAR if left < NEAR else min(left, MINE if mine else OTHERS)
 

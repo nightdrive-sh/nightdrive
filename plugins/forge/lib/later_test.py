@@ -208,9 +208,14 @@ class Later(unittest.TestCase):
         self.schedule()
         self.pc.step()
         self.laptop.step()
-        with mock.patch.object(octoprint.OctoPrint, "look", side_effect=PrinterError("no answer")):
-            self.to_start(10 * HOURS)
-            self.assertIsNotNone(self.laptop.step())
+        made = []
+        self.laptop.make_driver = lambda: made.append(1) or self.op
+        with mock.patch.object(octoprint.OctoPrint, "look", side_effect=octoprint.Unreachable("no answer")):
+            for after in (1, 10 * HOURS, 10 * HOURS + 60):
+                self.to_start(after)
+                # Not every 5 s for as long as it is away (#4791), nor a new driver each time
+                self.assertGreaterEqual(self.laptop.step(), wait.OTHERS)
+        self.assertEqual(made, [])                                  # the one from before is kept
         self.assertEqual((self.missed, later.load()["id"]), ([], "t-rex"))
 
     def test_cancelled(self):
