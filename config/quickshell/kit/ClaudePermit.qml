@@ -24,6 +24,7 @@ Rectangle {
     signal toField()                    // ↓: the keys on to the message field
     property real bodyMax: 24 * fontMetrics.lineSpacing     // the input shown all: its height at most, then it scrolls
     property bool expanded: false       // Show all pressed: the whole input, not its first lines
+    onExpandedChanged: if (!expanded) view.contentY = 0    // its first lines again, whatever the heights
     readonly property int shortLines: 6
     readonly property int hiddenLines: Math.max(0, command.lineCount - shortLines)
 
@@ -32,8 +33,10 @@ Rectangle {
         const out = []
         questions.forEach((q, qi) => (q.options || []).forEach(o => out.push({ q: qi, label: o.label || "" })))
         if (questions.length > 1 || questions.some(q => q.multiSelect)) out.push({ act: "send" })
-        if (ask && !questions.length && hiddenLines > 0) out.push({ act: "more" })
         if (ask && !questions.length) { out.push({ act: "allow" }); out.push({ act: "deny" }) }
+        // Last, though drawn above them: it comes and goes as the card's width wraps the input, and before them it
+        // would move Allow under a framed Deny, for Space to press (#4705)
+        if (ask && !questions.length && hiddenLines > 0) out.push({ act: "more" })
         return out
     }
     property int keyAt: -1              // the framed button's place in keyButtons; -1: the keys are elsewhere
@@ -103,6 +106,7 @@ Rectangle {
     onAskKeyChanged: {
         sending = false
         expanded = false
+        view.contentY = 0                   // a new input from its start, the short view too
         if (keyAt >= 0) keyAt = 0           // the next question, with the keys still on the card: its first button
         picked = questions.map(() => [])
     }

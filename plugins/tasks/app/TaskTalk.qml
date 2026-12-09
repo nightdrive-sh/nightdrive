@@ -83,7 +83,8 @@ Item {
         const again = box.again(app.openId, line)
         // An answer goes again to the ask it was written for, never to the one waiting now (#4705)
         if (again.chosen) permit(true, again.chosen, "", again.request)
-        else if (again.said) permit(false, [], again.text, again.request)
+        // Words written for a question: to it, refused if another waits by now; with none waiting, a message
+        else if (again.said && (app.states[app.openId] || {}).ask) permit(false, [], again.text, again.request)
         else send(again.text)
     }
 }
