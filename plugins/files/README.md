@@ -15,7 +15,7 @@ found by a search for "files" or "nautilus" after Files.
 | → ⏎ or `l` `o` | Open: into a folder, a file in its app (a double click too; ⌘O); on an archive ⏎ and `o` extract it (⌘O opens it), → and `l` look into it |
 | → or `l` on an archive | Into it as a read-only folder (zip, tar, tar.gz, tar.xz…): its folders, the preview and Space work, ← goes back out. `c` there and `p` in a folder take out only what was marked, else the picked one; what would change it (trash, rename, paste, compress) says it can't |
 | ⏎ on a program | Asks first, every time: Run, Run in Terminal (⌘⏎) or Cancel. A program (an ELF, an AppImage, a script with `#!` and its execute bit) runs in its own folder and stays when Files closes. One that came without its execute bit, as a download does, offers Make Executable and Run. A file no app opens says so, with Open with… and, where one is known, the app to install (LibreOffice Calc for an .xlsx): an archive's app (Nautilus for a zip) never takes a document that is a zip inside |
-| `O` | Open with: the apps for the file's type, its default first, in a menu at the file; type to find any other app. ⏎ opens the file (or the marked ones) in it, ⌘⏎ also makes it the default for every file of the type |
+| `O` | Open with: the apps for the file's type, its default first, in a menu at the file; type to find any other app. ⏎ opens the file (or the marked ones) in it, ⌘⏎ also makes it the default for every file of the type. An app that opens a window for each file takes at most 20 |
 | ← ⌫ or `h` | Up a folder. At the top of a place, the folder a sidebar row is for (and /, the trash), `h` and ← go to the sidebar instead; ⌫ and ⌥↑ always go up |
 | `gg` `G`, Home End | First, last |
 | ⌥← ⌥→ (⌃⌘← ⌃⌘→) | Back, forward |
@@ -39,7 +39,7 @@ found by a search for "files" or "nautilus" after Files.
 | `r` or F2 | Rename (the name without its ending is picked) |
 | `n` or `a` | A new file; a name ending in `/` makes a folder (⌘⇧N: a folder) |
 | `z` | Compress the marked files, else the picked one, into an archive here: its name and format (zip, tar.gz, tar.xz, tar; ↑ ↓ change it) |
-| `m` | Mail the marked files, else the picked one: a new message in Mail with them attached (or the message being written takes them). Folders can't go: compress them first |
+| `m` | Mail the marked files, else the picked one: a new message in Mail with them attached (or the message being written takes them), at most 100. Folders can't go: compress them first |
 | ⌘P | Print the marked files, else the picked one (also Print in the preview): the printer, from those on this network with its default picked, the copies (↑ ↓ count them), the pages of one file and two-sided where the printer can. PDFs, pictures and texts print as they are, Office documents through LibreOffice when it is installed; folders and what isn't a document are left out. (docs/printing.md) |
 | `e` or ⏎ | Extract the picked archive (zip, tar, tar.gz, tar.bz2, tar.xz) beside it |
 | ⌘Z | Undo the last change (also Undo in the message at the top) |
