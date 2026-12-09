@@ -61,7 +61,8 @@ def payload(msg):
         if d.get("status") != "done":
             return None
         # its tap opens Ask Claude's view (web/ask.js), the conversation it answered in (#4397)
-        return {"title": "Ask Claude", "body": _name(d, "The answer is ready"), "app": "claude", "open": "ask"}
+        # the body never names it: the signal carries no name, which may be the question's first words (#4735)
+        return {"title": "Ask Claude", "body": "The answer is ready", "app": "claude", "open": "ask"}
     if t == "remind.came":
         # its id: the notification's Done and Later answer it (remindapi.py, #4498)
         return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind", "remind": str(d.get("id") or "")}

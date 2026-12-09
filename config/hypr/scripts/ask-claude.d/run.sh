@@ -6,11 +6,12 @@
 # shellcheck disable=SC2034,SC2154
 
 # askclaude.answered on the signal bus (docs/signals.md, #3774) as a turn ends: how, never the question or the answer.
-# Through `signals emit`, which never waits; with no bus nothing happens.
-answered_signal() {   # id mode name status chars
+# Through `signals emit`, which never waits; with no bus nothing happens. Not its name either: a first turn's is the
+# request's first words, and every rule and signals_recent sees the bus (#4735).
+answered_signal() {   # id mode status chars
   local via=toast; [[ $2 == notify ]] && via=notification
-  "${NIGHTDRIVE_SIGNALS:-$scripts/signals}" emit askclaude.answered id="$1" via="$via" name="$3" status="$4" \
-    chars:="$5" --src ask-claude -q </dev/null >/dev/null 2>&1 || true
+  "${NIGHTDRIVE_SIGNALS:-$scripts/signals}" emit askclaude.answered id="$1" via="$via" status="$3" \
+    chars:="$4" --src ask-claude -q </dev/null >/dev/null 2>&1 || true
 }
 
 run_turn() {   # id mode name resumed prompt
@@ -73,7 +74,7 @@ run_turn() {   # id mode name resumed prompt
   else status="done"
   fi
   end_line "$status" "$message" >>"$ev"
-  answered_signal "$id" "$mode" "$name" "$status" "${#answer}"
+  answered_signal "$id" "$mode" "$status" "${#answer}"
   touch "$dir"   # kept KEEP_DAYS from its last turn
   end_notice "$id" "$mode" "$status" "$message" "$answer" "$prompt"
   # A window's conversation gets its title once it has an answer (title.sh: nothing when it has one)

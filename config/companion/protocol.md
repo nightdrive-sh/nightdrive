@@ -569,7 +569,7 @@ signal bus):
 | `task.ready` (Claude's tasks_done) | "#N is ready" / the title | tasks, N |
 | `session.waiting` (a window's session asks) | its name / "Asks you a question", or "Asks to use TOOL" | claude, its window |
 | `session.done` (✅) | its name / its last line | claude, its window |
-| `askclaude.answered` (done) | "Ask Claude" / its name | claude, `ask` |
+| `askclaude.answered` (done) | "Ask Claude" / "The answer is ready" | claude, `ask` |
 | a confirmation card taken (§ Cards; not a signal: lib/cards.py) | "Claude asks" / "TOOL: Allow or Deny" | claude, `card` |
 | `remind.came` | "Reminder" / its text | remind, its id as `remind` |
 

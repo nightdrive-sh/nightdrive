@@ -66,9 +66,28 @@ detach() {
   else setsid -f "$@" >/dev/null 2>&1 </dev/null; fi
 }
 
-# Starts a turn: prints {"id"} or {"error"}. mode: toast | window | notify (run.sh). resume: an existing conversation's
-# id. A window's turn waits only on its own conversation, and isn't the toast's `current`
+# Conversations untouched for KEEP_DAYS go, with their results and downloads (log 4039): as a turn starts, and as
+# the list is read (ask-claude list), so they don't outlast the docs' week until Ask Claude is used again (#4735)
+prune_old() { find "$ask_state" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" -exec rm -rf {} + 2>/dev/null; return 0; }
+
+# Starts a turn: prints {"id"} or {"error"}, and returns 4 only for "busy" (one runs). mode: toast | window | notify
+# (run.sh). resume: an existing conversation's id. A window's turn waits only on its own conversation, and isn't the
+# toast's `current`. Under a lock: two starts a moment apart both passed the busy check before either turn ran, and the
+# later took `current` from the earlier (#4735)
 start_turn() {   # id mode name resume prompt
+  local lock rc
+  # shellcheck disable=SC2174   # 700 matters here, ask's own; its parent is the usual state folder
+  mkdir -p -m 700 "$ask_state" && exec {lock}>"$ask_state/.start.lock" || { jq -cn '{ error: "Ask Claude has no folder" }'; return 1; }
+  if ! flock -w 20 "$lock"; then
+    exec {lock}>&-; jq -cn '{ error: "busy" }'; return 4
+  fi
+  start_locked "$@"
+  rc=$?
+  exec {lock}>&-
+  return "$rc"
+}
+
+start_locked() {   # id mode name resume prompt
   local id=$1 mode=$2 name=$3 resume=$4 prompt=$5 dir unit="$UNIT-$1"
   if [[ $mode == window ]]; then
     running_id "$id" && { jq -cn '{ error: "busy" }'; return 4; }
@@ -78,8 +97,7 @@ start_turn() {   # id mode name resume prompt
   dir=$(conv_dir "$id")
   # shellcheck disable=SC2174   # 700 matters on these two, ask's own; their parents are the usual state folders
   mkdir -p -m 700 "$ask_state" "$dir" && touch "$dir" || { jq -cn '{ error: "Ask Claude has no folder" }'; return 1; }
-  # Conversations untouched for KEEP_DAYS go, with their results and downloads (log 4039)
-  find "$ask_state" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" -exec rm -rf {} + 2>/dev/null
+  prune_old
   # --attach's files (ask-claude's global `attach`, #4439), copied into the conversation before anything says it began
   local attached='[]' err
   if (( ${#attach[@]} )); then
@@ -103,11 +121,24 @@ start_turn() {   # id mode name resume prompt
     # SIGTERM goes to run.sh alone, which stops Claude and writes the end before the rest is killed
     if ! systemd-run --user --unit "$unit" --collect --quiet -E PATH -p RuntimeMaxSec=$(( LIMIT + 60 )) \
            -p KillMode=mixed --description "Ask Claude" -- "${cmd[@]}" >/dev/null 2>"$dir/start.err"; then
-      seal "$id" error "$(tail -n1 "$dir/start.err")"
-      jq -cn '{ error: "busy" }'; return 4
+      # Its own reason, not "busy": that said "Claude is still working" with nothing running (#4735). Busy only when
+      # the unit is there after all
+      local err; err=$(grep -v '^[[:space:]]*$' "$dir/start.err" | tail -n1); rm -f "$dir/start.err"
+      [[ -n $err ]] || err="Ask Claude's turn didn't start"
+      if systemctl --user is-active -q "$unit"; then jq -cn '{ error: "busy" }'; return 4; fi
+      seal "$id" error "$err"
+      jq -cn --arg e "$err" '{ error: $e }'; echo "$err" >&2; return 1
     fi
+    rm -f "$dir/start.err"
   else
-    setsid -f "${cmd[@]}" >/dev/null 2>&1 </dev/null
+    setsid -f "${cmd[@]}" >/dev/null 2>&1 </dev/null {lock}>&-   # the turn mustn't hold the lock on
+    # Its pid file is what says it runs: the lock waits for it, or for the end of a turn that ended first
+    local i
+    for (( i = 0; i < 50; i++ )); do
+      [[ -e $dir/pid ]] && break
+      [[ $(tail -n1 "$dir/events.jsonl" 2>/dev/null | jq -r '.type? // empty' 2>/dev/null) == nightdrive_end ]] && break
+      sleep 0.1
+    done
   fi
   jq -cn --arg id "$id" '{ id: $id }'
 }

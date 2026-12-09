@@ -16,7 +16,7 @@ themselves is the one exception, and it reaches Claude only through this tool:
     attachments.py block                   the question's part naming them: [{name, size, type}] JSON on stdin
     attachments.py read [--offset N] [--] [NAME]   the tool: the list without NAME, else the attachment
 """
-import base64, codecs, json, os, re, subprocess, sys
+import base64, codecs, contextlib, json, os, re, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -114,6 +114,7 @@ def cmd_copy(conv, files):
             die(f"{p.name}: bigger than {FILE_MAX // 1024 // 1024} MB, so it isn't attached.", 2)
         sources.append(p)
     folder = conv / FOLDER
+    made = not folder.exists()
     folder.mkdir(mode=0o700, exist_ok=True)
     if folder.is_symlink() or not folder.is_dir():
         die("The conversation's attachments folder isn't its own.")
@@ -132,7 +133,13 @@ def cmd_copy(conv, files):
                         raise OSError(f"bigger than {FILE_MAX // 1024 // 1024} MB")
                     dst.write(chunk)
         except OSError as e:
-            (folder / kept).unlink(missing_ok=True)
+            # All or none: the files this call copied before go too, or read would list them and a retry would copy
+            # them again as "a 2.txt" (#4735)
+            for name in [kept] + [o["name"] for o in out]:
+                (folder / name).unlink(missing_ok=True)
+            if made:   # and the folder it made, which alone gives the next turn ask_attachment (setup.sh)
+                with contextlib.suppress(OSError):
+                    folder.rmdir()
             die(f"{p.name}: couldn't be attached ({e.strerror or e}).")
         out.append({"name": kept, "size": size, "type": kind(folder / kept)[0]})
     print(json.dumps(out, ensure_ascii=False))

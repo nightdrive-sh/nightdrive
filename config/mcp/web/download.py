@@ -17,7 +17,7 @@ NIGHTDRIVE_ASK_FILES: without it (a terminal session) nothing is downloaded.
     download.py folder                         the folder as JSON ({folder}): the tool's `before`, for its undo
     download.py remove --folder FOLDER ID      deletes a file it downloaded (the undo)
 """
-import http.client, json, os, re, sys, tempfile, time
+import contextlib, http.client, json, os, re, sys, tempfile, time
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -68,6 +68,18 @@ def used(folder):
     return sum(e.stat(follow_symlinks=False).st_size for e in os.scandir(folder) if e.is_file(follow_symlinks=False))
 
 
+def drop_stale_parts(folder):
+    """A download killed on its way (the tool's own timeout, Esc) never reaches its finally, and its .part-* would
+    count against RUN_MAX for as long as the conversation is kept. One older than a download can last is such a one:
+    a younger one may be another call's, still running."""
+    stale = time.time() - TIME_MAX - 60
+    for e in os.scandir(folder):
+        if e.name.startswith(".part-") and e.is_file(follow_symlinks=False):
+            with contextlib.suppress(OSError):
+                if e.stat(follow_symlinks=False).st_mtime < stale:
+                    os.unlink(e.path)
+
+
 def clean_stem(name):
     """A name safe to show and keep: letters, digits, spaces, - and _, no dots in front, its extension dropped when
     it is one of the kept types' (the type's own is put on instead)."""
@@ -105,14 +117,24 @@ def fetch(url, part, limit):
     if declared and declared.isdigit() and int(declared) > limit:
         die(too_big(limit))
     size = 0
+    late = f"The download took over {TIME_MAX} s: nothing was kept."
     try:
-        while chunk := response.read(CHUNK):
+        # read1 waits on one recv at most, and each gets only the time left: read(CHUNK) went on through a server's
+        # trickle long past the limit, until run.py's SIGKILL left its .part-* behind (#4735)
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                die(late)
+            if response.sock is not None:
+                response.sock.settimeout(left)
+            if not (chunk := response.read1(CHUNK)):
+                break
             size += len(chunk)
             if size > limit:
                 die(too_big(limit))
-            if time.monotonic() > deadline:
-                die(f"The download took over {TIME_MAX} s: nothing was kept.")
             part.write(chunk)
+    except TimeoutError:
+        die(late)
     except (OSError, http.client.HTTPException) as e:
         die(f"The download broke off: {e!r}")
     finally:
@@ -128,6 +150,7 @@ def too_big(limit):
 
 def cmd_get(url, name=None):
     folder = folder_from_env()
+    drop_stale_parts(folder)
     limit = min(FILE_MAX, RUN_MAX - used(folder))
     if limit <= 0:
         die(f"This conversation has downloaded {RUN_MAX // 1024 // 1024} MB already: nothing more is.")

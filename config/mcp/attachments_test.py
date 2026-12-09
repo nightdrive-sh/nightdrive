@@ -101,6 +101,19 @@ class Attachments(unittest.TestCase):
             self.assertEqual(self.copy(("b.txt", "four"))[0], 2)   # 8 bytes in the conversation
         self.assertFalse((self.conv / "attachments/big.txt").exists())
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads a file of mode 000")
+    def test_a_failed_copy_keeps_none_of_its_files(self):
+        # #4735: a.txt stayed behind b.txt's error, read listed it, and a retry copied it again as "a 2.txt"
+        unreadable = self.file("b.txt", "two")
+        os.chmod(unreadable, 0)
+        code, _, err = self.call(attachments.cmd_copy, str(self.conv), [self.file("a.txt", "one"), unreadable])
+        self.assertEqual(code, 1)
+        self.assertIn("b.txt", err)
+        self.assertFalse((self.conv / "attachments").exists())   # the folder it made goes too
+        self.copy(("earlier.txt", "x"))
+        self.call(attachments.cmd_copy, str(self.conv), [self.file("a.txt", "one"), unreadable])
+        self.assertEqual(os.listdir(self.conv / "attachments"), ["earlier.txt"])   # an earlier turn's stays
+
     # --- the question's block ---
 
     def test_block_names_them_as_data(self):

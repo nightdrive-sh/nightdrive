@@ -352,6 +352,67 @@ class AskClaude(unittest.TestCase):
         self.assertEqual(args[args.index("--") + 1:args.index("--") + 4], [str(SCRIPT), "--run", r["id"]])
         self.assertEqual(self.events(r["id"])[-1]["status"], "done")
 
+    def test_a_start_that_fails_says_why_and_isnt_busy(self):
+        # #4735: any systemd-run failure was "busy", and the background's "Claude is still working" with nothing on
+        (self.run_dir / "systemd").mkdir()
+        sock = socket.socket(socket.AF_UNIX)
+        sock.bind(str(self.run_dir / "systemd/private"))
+        (self.bin / "systemd-run").write_text('#!/bin/bash\n[[ $2 == --unit ]] || exit 0\n'
+                                              'echo "Failed to start transient service unit: Access denied" >&2\nexit 1\n')
+        try:
+            r, rc = self.start("--", "hello")
+            self.script("--", "hello", check=False)
+        finally:
+            sock.close()
+        self.assertEqual((r, rc), ({"error": "Failed to start transient service unit: Access denied"}, 1))
+        self.assertEqual(self.events(self.current())[-1]["status"], "error")
+        note = self.calls()[1][-1]
+        self.assertEqual(self.texts(note), ["Claude didn't start", "Failed to start transient service unit: Access denied"])
+
+    def current(self):
+        return (self.state / "current").read_text().strip()
+
+    def test_two_starts_at_once_run_one(self):
+        # #4735: both passed the busy check before either ran, and the later took `current`
+        self.extra = {"SETSID_BG": "1", "SLEEP": "3"}
+        procs = [subprocess.Popen([str(SCRIPT), "--start", "--", f"ask {n}"], env=self.env(), stdout=subprocess.PIPE,
+                                  text=True) for n in range(2)]
+        results = sorted((p.wait(timeout=30), json.loads(p.stdout.read())) for p in procs)
+        for p in procs:
+            p.stdout.close()
+        self.assertEqual([rc for rc, _ in results], [0, 4])
+        self.assertEqual(results[1][1], {"error": "busy"})
+        self.assertEqual(self.current(), results[0][1]["id"])
+        pid = self.state / results[0][1]["id"] / "pid"
+        for _ in range(100):   # the turn ends before its home goes
+            if not pid.exists():
+                break
+            time.sleep(0.1)
+
+    def test_a_weeks_old_conversation_goes_when_the_list_is_read(self):
+        # #4735: only a turn's start removed them, so without one they outlasted the docs' week
+        old = self.state / "0f0e0f0e-0000-4000-8000-000000000000"
+        old.mkdir(parents=True)
+        (old / "events.jsonl").write_text('{"type":"nightdrive_turn","prompt":"old","at":1}\n')
+        week = time.time() - 8 * 86400
+        os.utime(old, (week, week))
+        self.script("list", "--json")
+        self.assertFalse(old.exists())
+
+    def test_the_signal_never_carries_the_question(self):
+        # #4735: a first turn's name is the request's first words, and the bus shows it to every rule
+        signals = self.bin / "signals"
+        signals.write_text(STUB)
+        signals.chmod(0o755)
+        self.extra = {"NIGHTDRIVE_SIGNALS": str(signals)}
+        self.start("--name", "Read the mail from Alice about her", "--", "Read the mail from Alice about her leave")
+        sent = [json.loads(line) for line in self.log.read_text().splitlines() if json.loads(line)[0] == "signals"]
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][1:3], ["emit", "askclaude.answered"])
+        self.assertIn("status=done", sent[0])
+        self.assertNotIn("Alice", json.dumps(sent))
+        self.assertFalse([a for a in sent[0] if a.startswith("name=")])
+
     # --- a conversation in a window of its own (#4502) ---
 
     def test_window_turn_goes_on_beside_the_toast(self):

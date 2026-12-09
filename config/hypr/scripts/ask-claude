@@ -113,9 +113,14 @@ if ! ready; then
 fi
 [[ $mode == notify && -n $resume ]] && { echo "--resume is the toast's (--start)" >&2; exit 2; }
 if [[ $mode != notify ]]; then start_turn "${resume:-$(new_id)}" "$mode" "$name" "$resume" "$prompt"; exit; fi
-start_turn "$(new_id)" notify "$name" "" "$prompt" >/dev/null
+out=$(start_turn "$(new_id)" notify "$name" "" "$prompt")
 rc=$?
-# One turn at a time: a request from a shell or a key while one runs says so where it was asked
-(( rc == 4 )) && notify-send -a Claude -i "$icon" -e -- "Claude is still working" \
-  "One request at a time: wait for it, or cancel it from its notification"
+# One turn at a time: a request from a shell or a key while one runs says so where it was asked; any other start
+# that failed says its own reason (#4735)
+if (( rc == 4 )); then
+  notify-send -a Claude -i "$icon" -e -- "Claude is still working" \
+    "One request at a time: wait for it, or cancel it from its notification"
+elif (( rc )); then
+  notify-send -a Claude -i "$icon" -e -- "Claude didn't start" "$(jq -r '.error // empty' <<<"$out" 2>/dev/null)"
+fi
 exit "$rc"

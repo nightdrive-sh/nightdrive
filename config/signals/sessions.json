@@ -134,7 +134,6 @@
       "data": {
         "id": "the conversation's id (ask-claude list)",
         "via": "toast (Ask Claude's window) or notification (asked in the background)",
-        "name": "the conversation's name, when it has one",
         "status": "done, error, timeout or cancelled",
         "chars": "the answer's length (0 unless done)"
       },

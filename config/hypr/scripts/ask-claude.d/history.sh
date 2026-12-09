@@ -7,6 +7,7 @@
 
 list_turns() {   # json: 1 for JSON, else one tab-separated line each
   local json=$1 running ev dir out=()
+  prune_old   # a week gone by without a turn: unit.sh
   running=$(running_ids)
   for ev in "$ask_state"/*/events.jsonl; do
     [[ -s $ev ]] || continue

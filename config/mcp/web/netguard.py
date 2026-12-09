@@ -125,5 +125,6 @@ def open_url(url, deadline):
         if response.status != 200:
             conn.close()
             raise BlockedError(f"{host} answered {response.status} {response.reason}: there was nothing to download.")
+        response.sock = conn.sock   # its socket, for a timeout of each read's own (download.fetch)
         return response, url
     raise BlockedError(f"More than {REDIRECTS} redirects: the download was given up.")

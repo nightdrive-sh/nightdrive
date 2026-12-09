@@ -12,6 +12,7 @@ import struct
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -68,6 +69,17 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(block)
             except OSError:
                 pass   # the client gave up, as it should
+        elif path == "/trickle":   # a byte a second: each read comes in time, the whole never does
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(PNG)))
+            self.end_headers()
+            try:
+                for b in PNG:
+                    self.wfile.write(bytes([b]))
+                    self.wfile.flush()
+                    time.sleep(1)
+            except OSError:
+                pass
         elif path == "/to-lan":
             self.send(302, headers=[("Location", "http://192.168.1.1/pic.png")])
         elif path == "/to-localhost":
@@ -207,6 +219,25 @@ class Download(unittest.TestCase):
             self.assertEqual(code, 1, path)
             self.assertIn("25 MB", err)
         self.assertEqual(self.files(), [])
+
+    def test_time_limit_holds_on_a_trickle(self):
+        # #4735: read(CHUNK) went on, a recv at a time, until the whole body or run.py's SIGKILL
+        with mock.patch.object(download, "TIME_MAX", 2):
+            start = time.monotonic()
+            code, _, err = self.get("/trickle")
+        self.assertEqual(code, 1)
+        self.assertIn("over 2 s", err)
+        self.assertLess(time.monotonic() - start, 4)
+        self.assertEqual(self.files(), [])
+
+    def test_a_killed_downloads_part_goes_with_the_next(self):
+        self.folder.mkdir(parents=True)
+        old, young = self.folder / ".part-old", self.folder / ".part-young"   # killed, and another call's running
+        for p in (old, young):
+            p.write_bytes(b"\x00" * 1000)
+        os.utime(old, (time.time() - download.TIME_MAX - 120,) * 2)
+        self.assertEqual(self.get("/pics/a.png")[0], 0)
+        self.assertEqual(self.files(), [".part-young", "a.png"])
 
     def test_conversation_limit(self):
         self.folder.mkdir(parents=True)
