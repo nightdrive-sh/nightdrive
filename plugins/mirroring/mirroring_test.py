@@ -56,6 +56,13 @@ class Active(unittest.TestCase):
             self.assertEqual(f.read().splitlines(), [
                 "emit mirroring.active --state --src mirroring -q on:=true receiver=Living Room"])
 
+    def test_a_code_never_typed_ends_the_wait(self):
+        env = dict(self.env, PIN_LOOKS="100000")
+        subprocess.run([CMD, "connect", "10.0.0.5"], env=env, timeout=60)
+        with open(os.path.join(self.tmp, "looks")) as f:
+            self.assertLess(int(f.read()), 1000)
+        self.assertFalse(os.path.exists(self.log))   # no stream, nothing told
+
 
 if __name__ == "__main__":
     unittest.main()

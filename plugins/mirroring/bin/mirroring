@@ -25,16 +25,17 @@ case ${1:-} in
     ip=${2:?ip}
     name=$("$ctl" devices | jq -r --arg ip "$ip" '.devices[]? | select(.ip == $ip) | .name' | head -1)
     "$ctl" connect "$ip" >/dev/null || { note -u critical "Couldn't connect to ${name:-$ip}"; exit 1; }
-    asked=0 waited=0
-    # Follows it until it streams or stops: the share window gives 30 s (doubletake's portal timeout), a code as long as
-    # it takes. So only the time outside the code's wait counts towards the 2 minutes (240 looks): a code typed later
-    # still mirrors with its notification and mirroring.active.
-    while (( waited < 240 )); do
+    asked=0 waited=0 coded=0
+    # Follows it until it streams or stops: the share window gives 30 s (doubletake's portal timeout), a code up to
+    # 15 minutes. So only the time outside the code's wait counts towards the 2 minutes (240 looks): a code typed later
+    # still mirrors with its notification and mirroring.active. doubletake itself waits for a code for ever, and its
+    # status is every stream's: a prompt left alone must not keep this (and the next connect's) looking.
+    while (( waited < 240 && coded < 900 )); do
       st=$("$ctl" status 2>/dev/null)
       case $(jq -r '.state' <<<"$st") in
         pin_required)
           (( asked )) || { asked=1; qs ipc call launcher openLevel mirrorpin >/dev/null; }
-          sleep 1; continue ;;
+          sleep 1; (( ++coded )); continue ;;
         streaming)
           note "Mirroring to ${name:-$ip}"; active true "${name:-$ip}"; refresh; exit 0 ;;
         idle)

@@ -98,7 +98,26 @@ class CupsEvents:
         bus.signal_subscribe(None, NOTIFIER, None, None, None, Gio.DBusSignalFlags.NONE,
                              lambda _c, _s, _p, _i, member, params: cups_event(member, params.unpack()))
         self._end(*self._saved())  # a previous service's, if it died without ending it
+        self._end_legacy()
         GLib.timeout_add_seconds(CHECK, self._check)
+
+    def _end_legacy(self):
+        """The id an older service kept in the runtime folder (until #4812), ended once: else CUPS sent every event
+        twice for up to a day after the update."""
+        run = os.environ.get("XDG_RUNTIME_DIR")
+        if not run:
+            return
+        path = os.path.join(run, "nightdrive", "printers-subscription")
+        try:
+            with open(path) as f:
+                sid = int(f.read().strip())
+        except (OSError, ValueError):
+            return
+        cups.ipp(cups.CUPS_URI, "unsubscribe.test", user=getpass.getuser(), id=sid)
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
 
     def _saved(self):
         """The id and end of the subscription saved last, (None, 0) when there is none."""

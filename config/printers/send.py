@@ -27,7 +27,12 @@ DIRECT_TYPES = ("application/pdf", "application/postscript", "image/png", "image
 # Any other picture (GIF, BMP, WebP, HEIC, AVIF…) CUPS has no filter for to paper (cupsfilter --list-filters): ImageMagick,
 # which Nightdrive installs, turns it into a PNG first. HEIC and AVIF only where its build reads them.
 CONVERT_IMAGE_TIMEOUT = 60  # seconds for one picture
-IMAGE_EXT = {".gif", ".bmp", ".webp", ".heic", ".heif", ".avif"}  # by name too: Python may not know the newer ones
+# Their ImageMagick coder, by the name's ending or the MIME type: given to it, so a file whose content is another format
+# (an SVG named .gif, which may fetch what it refers to) fails instead of being read as that. By name too: Python may
+# not know the newer ones.
+IMAGE_EXT = {".gif": "gif", ".bmp": "bmp", ".webp": "webp", ".heic": "heic", ".heif": "heic", ".avif": "avif"}
+IMAGE_TYPES = {"image/gif": "gif", "image/bmp": "bmp", "image/x-ms-bmp": "bmp", "image/webp": "webp",
+               "image/heic": "heic", "image/heif": "heic", "image/avif": "avif"}
 # Through LibreOffice: documents, spreadsheets and presentations, theirs and Microsoft's
 OFFICE_EXT = {".odt", ".ods", ".odp", ".odg", ".fodt", ".fods", ".doc", ".docx", ".rtf", ".xls", ".xlsx",
               ".ppt", ".pptx", ".pages", ".numbers", ".key", ".wpd", ".pub", ".vsd", ".vsdx"}
@@ -58,7 +63,12 @@ def kind(path):
         return "office"
     if t.startswith(DIRECT_TYPES):
         return "direct"
-    return "image" if t.startswith("image/") else None
+    return "image" if t in IMAGE_TYPES else None
+
+
+def coder(path):
+    """ImageMagick's coder for a picture kind() calls "image"."""
+    return IMAGE_EXT.get(os.path.splitext(path)[1].lower()) or IMAGE_TYPES.get(mime_type(path) or "")
 
 
 def libreoffice():
@@ -95,9 +105,12 @@ def to_png(path, outdir):
     if not shutil.which("magick"):
         raise CupsError(f"Printing {os.path.basename(path)} needs ImageMagick to turn it into a PNG, and it isn't "
                         "installed (sudo dnf install ImageMagick). PNG, JPEG, TIFF and SVG print without it.")
-    png = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + ".png")
+    # Names of their own, both: ImageMagick reads % in a file name as a format escape ("10%d" is "100"); lp gets the
+    # title apart
+    png, src = os.path.join(outdir, "print.png"), os.path.join(outdir, "picture")
+    os.symlink(os.path.abspath(path), src)
     try:
-        r = subprocess.run(["magick", path + "[0]", "-auto-orient", png], capture_output=True, text=True,
+        r = subprocess.run(["magick", f"{coder(path)}:{src}[0]", "-auto-orient", png], capture_output=True, text=True,
                            timeout=CONVERT_IMAGE_TIMEOUT, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         raise CupsError(f"ImageMagick didn't turn {os.path.basename(path)} into a PNG in {CONVERT_IMAGE_TIMEOUT} s")

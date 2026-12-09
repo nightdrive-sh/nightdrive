@@ -90,10 +90,17 @@ class Print(Base):
             got = send.print_file(self.file(name, "x"))
             self.assertTrue(got["converted"], name)
             magick = self.fake.calls("magick")[-1]
-            self.assertEqual(magick[0], os.path.join(self.files, name) + "[0]")  # the first frame
+            # Its coder named (not taken from the content), the first frame
+            coder = {".heic": "heic", ".bmp": "bmp"}.get(os.path.splitext(name)[1], os.path.splitext(name)[1][1:])
+            self.assertRegex(magick[0], f"^{coder}:.*/picture\\[0\\]$")
             lp = self.fake.calls("lp")[-1]
             self.assertEqual(lp[3], name)
-            self.assertTrue(lp[-1].endswith(os.path.splitext(name)[0] + ".png"))
+            self.assertTrue(lp[-1].endswith("/print.png"))   # not the name: % in it is ImageMagick's escape
+
+    def test_a_percent_in_the_name(self):
+        self.fake.answer("magick", touch="last")
+        self.assertTrue(send.print_file(self.file("Offer 10%d.gif", "x"))["converted"])
+        self.assertEqual(self.fake.calls("lp")[-1][3], "Offer 10%d.gif")
 
     def test_pictures_cups_takes_go_as_they_are(self):
         for name in ("a.png", "b.jpg", "c.tiff", "d.svg", "e.pnm"):

@@ -66,7 +66,8 @@ class Subscription(unittest.TestCase):
         self.patch(events.time, "time", self.clock)
         self.patch(events.cups, "ipp", self.cups.ipp)
         self.patch(events.cups, "run", self.cups.run)
-        self.patch(events.os, "environ", dict(os.environ, XDG_STATE_HOME=self.state))
+        self.run_dir = os.path.join(self.state, "run")
+        self.patch(events.os, "environ", dict(os.environ, XDG_STATE_HOME=self.state, XDG_RUNTIME_DIR=self.run_dir))
         self.patch(events, "print", lambda *a, **k: None, create=True)
 
     def patch(self, target, name, value, **kwargs):
@@ -141,6 +142,17 @@ class Subscription(unittest.TestCase):
         self.clock.now += 25 * HOUR
         self.start()
         self.assertEqual(self.cups.ended(), [])
+
+    def test_an_older_services_id_in_the_runtime_folder_is_ended_once(self):
+        os.makedirs(os.path.join(self.run_dir, "nightdrive"))
+        legacy = os.path.join(self.run_dir, "nightdrive", "printers-subscription")
+        with open(legacy, "w") as f:
+            f.write("3")
+        self.start()
+        self.assertEqual(self.cups.ended(), [3])
+        self.assertFalse(os.path.exists(legacy))
+        self.start()
+        self.assertEqual(self.cups.ended(), [3])
 
     def test_close_ends_it(self):
         ev = self.start()
