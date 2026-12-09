@@ -27,12 +27,12 @@ def overlaps(a, b):
         _overlap(a["y"], a["y"] + a["h"], b["y"], b["y"] + b["h"]) > 0
 
 
-def touches(a, b):
-    """They share a stretch of an edge that the pointer can cross (a corner alone isn't one)."""
+def touches(a, b, at_least=1):
+    """They share a stretch of an edge that the pointer can cross (a corner alone isn't one), at least that long."""
     if a["x"] + a["w"] == b["x"] or b["x"] + b["w"] == a["x"]:
-        return _overlap(a["y"], a["y"] + a["h"], b["y"], b["y"] + b["h"]) > 0
+        return _overlap(a["y"], a["y"] + a["h"], b["y"], b["y"] + b["h"]) >= at_least
     if a["y"] + a["h"] == b["y"] or b["y"] + b["h"] == a["y"]:
-        return _overlap(a["x"], a["x"] + a["w"], b["x"], b["x"] + b["w"]) > 0
+        return _overlap(a["x"], a["x"] + a["w"], b["x"], b["x"] + b["w"]) >= at_least
     return False
 
 
@@ -85,8 +85,9 @@ def snap(s, x, y, others):
     return (best[1], best[2]) if best else None
 
 
-def connected(screens):
-    """The screens' groups that reach each other edge to edge, as lists of ids, the largest first."""
+def connected(screens, at_least=1):
+    """The screens' groups that reach each other edge to edge (sharing at least that much), as lists of ids, the largest
+    first."""
     left = {s["id"]: s for s in screens}
     groups = []
     while left:
@@ -95,7 +96,7 @@ def connected(screens):
         while todo:
             s = todo.pop()
             group.append(s["id"])
-            for oid in [i for i, o in left.items() if touches(s, o)]:
+            for oid in [i for i, o in left.items() if touches(s, o, at_least)]:
                 todo.append(left.pop(oid))
         groups.append(group)
     groups.sort(key=len, reverse=True)
@@ -259,7 +260,7 @@ def compact(screens, first=None):
     out = [dict(s) for s in screens]
     displays = [s for s in out if not s.get("soft")]
     for _ in range(len(displays)):
-        groups = connected(displays)
+        groups = connected(displays, MIN_TOUCH)    # a few pixels' strip left by the missing one isn't a crossing
         if len(groups) <= 1:
             break
         home = next((g for g in groups if first in g), groups[0])

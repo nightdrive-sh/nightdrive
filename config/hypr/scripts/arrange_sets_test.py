@@ -93,6 +93,32 @@ class Sets(unittest.TestCase):
         self.assertIn(f"main desc:{LG_HDMI}", self.state.read_text())
         self.assertTrue(self.arrange(screens=[EDP, HDMI, DP])["HDMI-A-1"]["main"])
 
+    def test_main_chosen_while_away_is_the_sets(self):
+        self.arrange("main", "eDP-1", screens=[EDP, DP])
+        self.assertTrue(self.arrange(screens=[EDP, DP])["eDP-1"]["main"])           # the set's own main
+        self.assertTrue(self.arrange(screens=[EDP, HDMI, DP])["HDMI-A-1"]["main"])  # the whole one's, back with it
+        whole = self.state.read_text().split("\nset ")[0]
+        self.assertIn(f"main desc:{LG_HDMI}", whole)                            # what MainScreen.qml reads
+
+    def test_main_chosen_where_it_is_changes_the_whole(self):
+        self.arrange("main", "eDP-1", screens=[EDP, HDMI])
+        self.assertTrue(self.arrange(screens=[EDP, HDMI, DP])["eDP-1"]["main"])
+
+    def test_closed_lids_panel_moved_in_the_whole(self):
+        # Docked with the lid closed, Settings › Display puts the laptop left of the main display
+        closed = dict(EDP, disabled=True)
+        self.arrange("side", "eDP-1", "left", "HDMI-A-1", screens=[closed, HDMI, DP])
+        back = self.arrange(screens=[EDP, HDMI, DP])
+        self.assertEqual(back["eDP-1"]["x"] + back["eDP-1"]["w"], back["HDMI-A-1"]["x"])
+        self.assertEqual((back["DP-1"]["x"], back["DP-1"]["y"]), (0, 0))
+
+    def test_virtual_moved_while_one_missing_leaves_the_whole(self):
+        self.state.write_text(WHOLE + "5120 0 HEADLESS-IPAD\n")
+        ipad = mon("HEADLESS-IPAD", "", 5120, 0, 2360, 1640, 2)
+        self.arrange("side", "HEADLESS-IPAD", "left", screens=[EDP, HDMI, ipad])
+        whole = self.state.read_text().split("\nset ")[0]
+        self.assertNotIn("HEADLESS-IPAD", whole)       # vnc-display's side (now left) places it with DP back
+
     def test_whole_saved_when_all_there(self):
         self.arrange("side", "eDP-1", "below", "HDMI-A-1", screens=[EDP, HDMI])
         self.arrange("side", "eDP-1", "below", "DP-1", screens=[EDP, HDMI, DP])

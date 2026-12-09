@@ -162,6 +162,11 @@ class Compact(unittest.TestCase):
         self.assertEqual(out["E"][1], out["D"][1])
         self.assertEqual(len(connected(compact([s for s in desk if s["id"] != "B"], "A"))), 1)
 
+    def test_a_strip_is_no_crossing(self):
+        # Its corner reached 10 px under the main display: brought against it properly
+        out = compact([scr("B", 1920, 0, 1920, 1080), scr("L", 3830, 1080, 1800, 1000)], "B")
+        self.assertEqual(len(connected(out, 100)), 1)
+
     def test_without_main_the_largest_stays(self):
         out = at(compact([s for s in HOME_DESK if s["id"] != "DP"], None))
         self.assertEqual(len(set(out.values())), 2)

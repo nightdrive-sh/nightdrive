@@ -79,7 +79,8 @@ def set_key(keys):
 
 
 def read_state():
-    """(places, away, main, sets): the whole arrangement's places, and each set's own ({ set_key: places })."""
+    """(places, away, main, sets): the whole arrangement's places, and each set's own ({ set_key: { places, main } }:
+    a set's main only when the whole one's was missing as it was chosen)."""
     places, away, main, sets = {}, set(), None, {}
     into = places
     try:
@@ -89,11 +90,14 @@ def read_state():
                 if m := re.match(r"^(-?\d+) (-?\d+) (.+)$", line):
                     into[m[3]] = (int(m[1]), int(m[2]))
                 elif line.startswith("set "):
-                    into = sets.setdefault(set_key(line[4:].split("|")), {})
+                    own = sets.setdefault(set_key(line[4:].split("|")), {"places": {}, "main": None})
+                    into = own["places"]
                 elif line.startswith("away "):
                     away.add(line[5:])
-                elif line.startswith("main "):
+                elif line.startswith("main ") and into is places:
                     main = line[5:]
+                elif line.startswith("main "):
+                    own["main"] = line[5:]
     except OSError:
         pass
     return places, away, main, sets
@@ -151,7 +155,8 @@ def screens():
     present = {s["key"] for s in out if s["kind"] != "virtual" and s["on"]}
     own = sets.get(set_key(present))
     whole = places
-    places = dict(places, **own) if own else places
+    places = dict(places, **own["places"]) if own else places
+    main = own["main"] if own and own["main"] else main
     for s in out:
         s["away"] = s["kind"] == "virtual" and (s["key"] in away or (s["key"] not in places and
                                                                        virtual.get(s["id"], (0, 0, 0, ""))[3] == "away"))
@@ -183,36 +188,53 @@ def screens():
     return out
 
 
-def save(all_screens, reload=True, new_main=False):
+def save(all_screens, reload=True, new_main=False, target=None):
     """The arrangement as it is now: the whole one when every display of the saved whole is here (or more), else as the
-    set of displays here, the whole one and the other sets kept for when the missing ones come back (#4883). The main
-    display stays the saved one while it is away, unless new_main (arrange main) chose another."""
+    set of displays here, the whole one and the other sets kept for when the missing ones come back (#4883). There, a
+    main display chosen while the whole one's is missing is the set's own (new_main: arrange main chose one where it is
+    here, which changes the whole one's), the closed lid's panel moved is moved in the whole one, and a virtual screen
+    moved (target) leaves the whole one's place for vnc-display's side, which now says where it went."""
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     whole, _, saved_main, sets = read_state()
     present = {s["key"] for s in all_screens if s["kind"] != "virtual" and s["on"]}
     partial = any(is_desk_key(k) and k not in present for k in whole)
     gone = {s["key"] for s in all_screens if s["away"]}
+    chosen = next((s["key"] for s in all_screens if s["main"]), None)
     lines = ["# The screens' places (arrange, the Displays window); read by config/hypr/arrangement.lua"]
+    set_main = None
     if partial:
-        lines += [f"{x} {y} {k}" for k, (x, y) in whole.items() if k not in gone]
+        # The set's places are its own: a screen of the whole one off now (the lid closed) goes to the whole one shifted
+        # by as much as a display here is between the two
+        anchor = next((s for s in all_screens if s["key"] in present and s["key"] in whole), None)
+        if anchor:
+            dx, dy = whole[anchor["key"]][0] - anchor["x"], whole[anchor["key"]][1] - anchor["y"]
+            for s in all_screens:
+                if s["kind"] != "virtual" and not s["on"]:
+                    whole[s["key"]] = (s["x"] + dx, s["y"] + dy)
+        lines += [f"{x} {y} {k}" for k, (x, y) in whole.items() if k not in gone and k != target]
         lines += [f"away {k}" for k in sorted(gone)]
+        main = saved_main
+        if saved_main in present and new_main or not saved_main:
+            main = chosen
+        elif saved_main not in present:
+            set_main = chosen
     else:
         for s in all_screens:
             lines.append(f"away {s['key']}" if s["away"] else f"{s['x']} {s['y']} {s['key']}")
-    main = next((s["key"] for s in all_screens if s["main"]), None)
-    if partial and saved_main and saved_main not in present and not new_main:
-        main = saved_main
+        main = chosen
     if main:
-        lines.append(f"main {main}")
+        lines.append(f"main {main}")    # before any set: MainScreen.qml reads the whole one's
     own = set_key(present)
-    for key, places in sets.items():
+    for key, kept in sets.items():
         if key != own:
             lines.append(f"set {key}")
-            lines += [f"{x} {y} {k}" for k, (x, y) in places.items()]
+            lines += [f"{x} {y} {k}" for k, (x, y) in kept["places"].items()]
+            lines += [f"main {kept['main']}"] if kept["main"] else []
     if partial:
         lines.append(f"set {own}")
         lines += [f"{s['x']} {s['y']} {s['key']}" for s in all_screens
                   if not s["away"] and (s["on"] or s["kind"] == "virtual")]
+        lines += [f"main {set_main}"] if set_main else []
     tmp = STATE + ".tmp"
     with open(tmp, "w") as f:
         f.write("\n".join(lines) + "\n")
@@ -372,7 +394,9 @@ def main(argv):
         if args == ["fit"] and [(t["x"], t["y"]) for t in all_screens] == before:
             show(all_screens, as_json)       # nothing moved: no reload, so display's own reload is the last
             return
-        save(all_screens, reload, new_main=args[0] == "main")
+        target = find(all_screens, args[1])["key"] if len(args) > 1 and args[0] in ("move", "step", "side") else None
+        save(all_screens, reload, new_main=args[0] == "main",
+             target=target if target and VIRT.match(target) else None)
         if reload and args[0] == "main":
             settle_workspaces()
         sync_virtual(all_screens)

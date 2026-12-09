@@ -19,7 +19,11 @@ Singleton {
     FileView {
         path: ms.arrangementFile; watchChanges: true; onFileChanged: reload(); printErrors: false
         onLoaded: {
-            const m = text().split("\n").map(l => l.match(/^main (.+)$/)).filter(m => m)
+            // The whole arrangement's, before any set: a set's main is only for while the whole one's is missing, and
+            // then the fallback below (workspace 1's screen) finds it (#4883)
+            const lines = text().split("\n")
+            const sets = lines.findIndex(l => l.startsWith("set "))
+            const m = (sets < 0 ? lines : lines.slice(0, sets)).map(l => l.match(/^main (.+)$/)).filter(m => m)
             ms.mainKey = m.length ? m[m.length - 1][1].trim() : ""   // the last one wins, as in arrangement.lua
         }
         onLoadFailed: ms.mainKey = ""

@@ -42,7 +42,9 @@ if f then
             sets[setKey(keys)] = into
         end
         away[line:match("^away (.+)$") or ""] = true
-        main = line:match("^main (.+)$") or main
+        -- A set's main: chosen while the whole one's main display was missing, for that set alone
+        local m = line:match("^main (.+)$")
+        if m and into == whole then main = m elseif m then into["\0main"] = m end
     end
     f:close()
 end
@@ -70,6 +72,13 @@ local function keyOf(m)
     return m.name
 end
 
+-- On the desk now: a laptop's panel by the lid (off), not by disabled, which on opening the lid still says it was off
+-- at the first load, which then took the set without it (and two screens at one place)
+local function isOn(m, off)
+    if isBuiltin(m.name) then return not off[m.name] end
+    return not m.disabled and not off[m.name]
+end
+
 -- The places for the screens there now, at each load before position() is asked (display.lua): list is Hyprland's
 -- monitors, size(m) a monitor's w, h in layout pixels, off[name] true for one turned off (the lid closed). A set saved
 -- for the displays on is taken as it is; else, when some of the whole arrangement's displays are missing, its places
@@ -77,7 +86,7 @@ end
 function M.resolve(list, size, off)
     local desk, keys, present = {}, {}, {}
     for _, m in ipairs(list) do
-        if not isVirtual(m.name) and not m.disabled and not off[m.name] then
+        if not isVirtual(m.name) and isOn(m, off) then
             desk[#desk + 1] = m
             keys[#keys + 1] = keyOf(m)
             present[keyOf(m)] = true
@@ -87,6 +96,8 @@ function M.resolve(list, size, off)
     if own then
         places = setmetatable({}, { __index = whole })
         for k, v in pairs(own) do places[k] = v end
+        main = own["\0main"] or main
+        places["\0main"] = nil
         return
     end
     local missing = false
@@ -97,7 +108,7 @@ function M.resolve(list, size, off)
     -- The displays on and the virtual screens there (they give way), each at its saved place; one without stays out
     local args, byName, first = {}, {}, nil
     for _, m in ipairs(list) do
-        local at = (not m.disabled and not off[m.name] or isVirtual(m.name)) and M.position(m)
+        local at = (isOn(m, off) or isVirtual(m.name)) and M.position(m)
         if at and not (isVirtual(m.name) and away[m.name]) then
             local x, y = at:match("^(%-?%d+)x(%-?%d+)$")
             local w, h = size(m)
