@@ -87,6 +87,7 @@ sizes() {
   local max; max=$(max_mem)
   (($1 >= 1 && $1 <= max)) || die "Memory: 1 to $max GB"
   (($3 >= 1 && $3 <= MAX_CPUS)) || die "CPUs: 1 to $MAX_CPUS"
+  (($2 >= 1)) || die "Disk: at least 1 GB"
 }
 
 # read_conf NAME: its vm.conf into MEM, CPUS, ISO, SSH_PORT and SSH_USER (the caller's locals; USER's not $USER, the

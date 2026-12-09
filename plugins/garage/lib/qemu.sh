@@ -234,12 +234,14 @@ type_text() {
   elif [[ " ${TYPE_KEYMAPS[*]} " != *" $keymap "* ]]; then
     die "Keymap: us, fi or fi-mac"
   fi
+  # exec: the window stops a long typing with a signal to this process (#4805), which must then be typekeys itself,
+  # not a shell that dies and leaves it typing
+  cd "$(dir "$name")" || die "$name has no folder"
   if ((clip)); then
     local text; text=$(wl-paste -n -t text 2>/dev/null) && [[ -n $text ]] || die "Nothing to type: the clipboard has no text"
-    printf '%s' "$text" | (cd "$(dir "$name")" && python3 -I "$TYPEKEYS" qmp.sock "$name" "$keymap")
-  else
-    (cd "$(dir "$name")" && python3 -I "$TYPEKEYS" qmp.sock "$name" "$keymap")
+    exec python3 -I "$TYPEKEYS" qmp.sock "$name" "$keymap" < <(printf '%s' "$text")
   fi
+  exec python3 -I "$TYPEKEYS" qmp.sock "$name" "$keymap"
 }
 
 # type_keymap KEYMAP: the one of TYPE_KEYMAPS typed by for a console keymap (localectl's name): itself, else its

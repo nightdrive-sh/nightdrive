@@ -22,7 +22,7 @@ QtObject {
             Shared.like("open", "⏎  o", "Bring its display forward, or hide it while it shows"),
             ["Space", "Pause, or resume"],
             Shared.like("paste", "p", "Send the clipboard: paste it there with its own keys"),
-            ["⇧P", "Type the clipboard into it, as on a US keyboard"]] },
+            ["⇧P", "Type the clipboard into it as keys, by its keyboard layout (again: stop)"]] },
         { title: "Snapshots", keys: [
             ["t", "Take one, while it is stopped"],
             ["Tab", "To the list, and back"],

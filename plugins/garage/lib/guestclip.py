@@ -124,7 +124,7 @@ def route(vm, enabled):
         return "exec"
     if {"guest-file-open", "guest-file-write", "guest-file-close"} <= enabled:
         return "file"
-    raise Refused(f"{vm}'s guest agent allows neither guest-exec nor writing a file: `v` types the text instead")
+    raise Refused(f"{vm}'s guest agent allows neither guest-exec nor writing a file: ⇧P types the text instead")
 
 
 def exec_failure(vm, status):

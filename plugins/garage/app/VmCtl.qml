@@ -51,7 +51,7 @@ QtObject {
             slow[v.name] = true
             if (!slowSaid[v.name])
                 error = v.name + " hasn't shut down" + (v.acpi ? " (no qemu-guest-agent in it, so it was its power button)" : "")
-                      + ": Force off (⇧X) pulls the plug"
+                      + ": Force off (⇧S) pulls the plug"
         }
         slowSaid = slow
     }
@@ -71,8 +71,11 @@ QtObject {
 
     // run(["start", "fedora"], out => …, () => …): queued behind a call still running, since the buttons rarely overlap.
     // input goes to its stdin (a new VM's password, kept out of ps), which then closes
+    // A failure's error stays until the user's next action: a batch queued at once (Settings' Save, a call per field)
+    // doesn't clear the first one's with the next (#4805)
     property var queue: []
     function run(args, done, failed, input) {
+        if (!caller.running && queue.length === 0) error = ""
         queue = queue.concat([{ args: args, done: done, failed: failed, input: input }])
         next()
     }
@@ -85,8 +88,28 @@ QtObject {
         caller.command = [ctl].concat(job.args)
         caller.input = job.input === undefined ? null : job.input
         caller.stdinEnabled = caller.input !== null
-        error = ""
         caller.running = true
+    }
+
+    // ⇧P's typing (garage-ctl type --clipboard), in a process of its own: at 30 ms a key a long text takes minutes, and
+    // Shut down or Force off mustn't wait behind it in the queue. Called again while it types, it stops (#4805)
+    property string typing: ""      // the VM being typed into
+    function type(name) {
+        if (typer.running) { typer.stopped = true; typer.signal(15); return }
+        error = ""
+        typing = name
+        typer.stopped = false
+        typer.command = [ctl, "type", name, "--clipboard"]
+        typer.running = true
+    }
+    property Process typer: Process {
+        property bool stopped: false
+        stderr: StdioCollector { id: typeErr }
+        onExited: code => {
+            if (stopped) root.error = "Stopped typing into " + root.typing
+            else if (code !== 0) root.error = typeErr.text.trim() || ("garage-ctl type failed (" + code + ")")
+            root.typing = ""
+        }
     }
 
     property Process lister: Process {

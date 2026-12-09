@@ -221,6 +221,17 @@ ShellRoot {
         }
 
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
+
+        // While ⇧P types (minutes for a long text): what it does, and Stop, as ⇧P again (#4805)
+        AppToast { id: typingToast; c: win.look }
+        Connections {
+            target: ctl
+            function onTypingChanged() {
+                if (ctl.typing) typingToast.show("Typing into " + ctl.typing + "…  ⇧P stops it",
+                                                 { sticky: true, action: "Stop", run: () => ctl.type(ctl.typing) })
+                else typingToast.hide()
+            }
+        }
     }
 
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)

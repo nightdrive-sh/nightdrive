@@ -37,7 +37,7 @@ clip_text() {
   [[ $(vm_state "$name") == paused* ]] && die "$name is paused: resume it first"
   local how rc=0
   how=$(guestclip "$name" "${from[@]}") || rc=$?
-  ((rc == 3)) && die "$name's guest agent doesn't answer (is qemu-guest-agent in it?): v types the text into it instead"
+  ((rc == 3)) && die "$name's guest agent doesn't answer (is qemu-guest-agent in it?): ⇧P types the text into it instead"
   ((rc == 0)) || exit "$rc"
   case $how in
     exec) echo "On $name's clipboard" ;;

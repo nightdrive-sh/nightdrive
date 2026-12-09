@@ -33,7 +33,7 @@ Item {
     readonly property bool stopped: !!vm && vmState === "stopped"
     readonly property bool paused: vmState === "paused"
 
-    // What the buttons and the keys do (shell.qml's s, d, p, x, ⇧X)
+    // What the buttons and the keys do (shell.qml's s, ⇧S, p, ⇧P, Space)
     function act(args) { root.ctl.run(args) }
     function start() { if (root.stopped) root.ctl.power("start", root.vm.name) }
     // s: start a stopped one, else shut it down (again, while it is slow to go)
@@ -49,10 +49,11 @@ Item {
     function shutDown() { if (root.running && (!root.stopping || root.slow)) root.ctl.power("stop", root.vm.name) }
     function forceOff() { if (root.running) root.ctl.power("kill", root.vm.name) }
     // ⇧P: the clipboard's text typed into it as keys, for an installer's console, which has no clipboard of its own
-    // (#1872: garage-ctl type): by the layout a VM from an image got at its first boot, else a US one (#3658)
+    // (#1872: garage-ctl type): by the layout a VM from an image got at its first boot, else a US one (#3658). ⇧P
+    // again while it types stops it (VmCtl.type)
     function typeClipboard() {
         if (!root.running || root.paused) root.ctl.error = "Start " + root.vm.name + " to type into it"
-        else root.act(["type", root.vm.name, "--clipboard"])
+        else root.ctl.type(root.vm.name)
     }
     // p: the clipboard's text onto its clipboard, through its guest agent, to paste there with its own keys (#3117:
     // garage-ctl clip). Its window getting the keyboard does the same by itself (overlay/ClipSync.qml), unless turned off
