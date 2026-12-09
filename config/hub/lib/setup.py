@@ -113,6 +113,12 @@ def label():
     return "Nightdrive Hub %s(%s)" % (HUB_TAG + " " if HUB_TAG else "", HUB_REF[:12])
 
 
+def update_hint():
+    """A Hub that runs already is left as it is, its code too (#4685): how to give it the code this Nightdrive pins."""
+    return ("Its code isn't updated by setup. To run %s there: docs/hub.md › Updating the Hub (commit %s)."
+            % (label(), HUB_REF))
+
+
 def fetch():
     """(checkout, what it is) for the code whose install-server.sh runs: HUB_FROM's, or GitHub's commit HUB_REF,
     fetched into src_dir() (only the missing objects when it was fetched before) and checked out there, with nothing
@@ -187,8 +193,10 @@ def here(port=None, owner=None):
         if cfg and cfg["url"].rstrip("/") == url:
             print("Already set up: the Hub runs here at %s, and this computer is joined to it." % url)
             print("Nothing to do. (nightdrive hub status shows its last sync.)")
+            print(update_hint())
             return 0
         print("The Hub runs here already, at %s." % url)
+        print(update_hint())
         return join(url)
     if me["tagged"] and not owner:
         print("This computer is tagged in Tailscale, so it has no user to let in: say whose Hub it is with "

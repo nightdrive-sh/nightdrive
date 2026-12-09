@@ -38,6 +38,17 @@ machine's password). On a tagged machine the Hub's owner is your Tailscale login
 **By hand** (a machine without ssh, or to see each step): on the machine that will be the Hub, clone the Hub's code and
 run its `install-server.sh` (`--help` for its options), then `nightdrive hub join` here.
 
+### Updating the Hub
+
+Setup leaves a Hub that runs as it is, its code too, even when a newer Nightdrive pins newer code; it prints the
+commit it pins. To update, run `install-server.sh` again on the Hub's machine from that commit. It keeps the Hub's data
+folder, nightly copy, owner and port, and restarts the Hub; the devices go on as before.
+
+```sh
+git clone https://github.com/nightdrive-sh/nightdrive-hub ~/nightdrive-hub-code    # once; later git fetch there
+cd ~/nightdrive-hub-code && git checkout --detach COMMIT && ./install-server.sh
+```
+
 ## Joining a Hub
 
 On each other computer (or Settings › Hub › Join a Hub…):

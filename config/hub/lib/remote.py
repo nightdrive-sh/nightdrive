@@ -270,6 +270,7 @@ def setup_there(target, port=None, owner=None):
         url = os.environ.get("NIGHTDRIVE_HUB_SETUP_URL") or "https://%s:%d" % (me["name"], port)
         if setup.answers(url):
             print("The Hub runs on %s already, at %s." % (ssh.target, url))
+            print(setup.update_hint())
             return setup.join(url)
         if me["tagged"] and not owner:
             owner = local_login()
