@@ -91,6 +91,21 @@ return function(machine)
         position = "auto",
         scale    = MONITOR_SCALE,
     })
+    -- A screen's size in layout pixels (after the scale it is about to get)
+    local function size(m)
+        local s = scales[m.name] or m.scale
+        local w, h = math.floor(m.width / s + 0.5), math.floor(m.height / s + 0.5)
+        if m.transform % 2 == 1 then return h, w end   -- turned 90° or 270°
+        return w, h
+    end
+    -- The lid: as scripts/lid last saw it, and logind's before it has started. Closed with an external display, the
+    -- laptop's screen is turned off below.
+    local lidClosed
+    local lid = io.open((os.getenv("XDG_RUNTIME_DIR") or "") .. "/nightdrive-lid")
+    if lid then lidClosed = lid:read("*l") == "closed"; lid:close() else lidClosed = login1("LidClosed") end
+    local lidOff = lidClosed and login1("Docked")
+    -- The arrangement's places for the screens there now: with one of them gone, the rest brought together (#4883)
+    Arrangement.resolve(hl.get_monitors(), size, lidOff and { [BUILTIN_DISPLAY] = true } or {})
     -- The arrangement from the Displays window (arrangement.lua, scripts/arrange) first: each desk screen it places is
     -- where it says. Without it, the side: the external screen at 0,0 and the laptop's centred along its edge, in layout
     -- pixels (after the scale), so the pointer crosses where the screens really meet. Without one, or alone, Hyprland
@@ -106,12 +121,6 @@ return function(machine)
             if m.name == BUILTIN_DISPLAY then builtin = m elseif not ext and not isVirtual(m) then ext = m end
         end
         if builtinSide and builtin and ext and next(positions) == nil then
-            local function size(m)
-                local s = scales[m.name] or m.scale
-                local w, h = math.floor(m.width / s + 0.5), math.floor(m.height / s + 0.5)
-                if m.transform % 2 == 1 then return h, w end   -- turned 90° or 270°
-                return w, h
-            end
             local ew, eh = size(ext)
             local bw, bh = size(builtin)
             local at = ({ left  = { -bw, (eh - bh) // 2 }, right = { ew, (eh - bh) // 2 },
@@ -152,11 +161,7 @@ return function(machine)
     end
     -- In a VM, its screen follows its window (vm-display.lua, scripts/vm-display)
     require("vm-display")(scales, modes)
-    -- The lid: as scripts/lid last saw it, and logind's before it has started
-    local lidClosed
-    local lid = io.open((os.getenv("XDG_RUNTIME_DIR") or "") .. "/nightdrive-lid")
-    if lid then lidClosed = lid:read("*l") == "closed"; lid:close() else lidClosed = login1("LidClosed") end
-    if lidClosed and login1("Docked") then hl.monitor({ output = BUILTIN_DISPLAY, disabled = true }) end
+    if lidOff then hl.monitor({ output = BUILTIN_DISPLAY, disabled = true }) end
 
     -- Workspaces with an external display (like GNOME's "workspaces on the primary display only"): the laptop's own screen
     -- has one workspace, LAPTOP_WORKSPACE (⌘0, a laptop icon in the bar), and 1–9 are on the external display. Alone, the

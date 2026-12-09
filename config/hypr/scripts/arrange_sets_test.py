@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""The arrangement with a display missing (#4883), through `arrange` itself with a fake hyprctl: the displays left are
+shown compacted so they touch, a change made then is saved as that set of displays' own, and the whole arrangement
+(and the main display) is as it was once the missing one is back."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ARRANGE = Path(__file__).resolve().parent / "arrange"
+
+LG_DP = "LG Electronics LG HDR 4K 0x0006729C"
+LG_HDMI = "LG Electronics LG HDR 4K 0x0006756A"
+WHOLE = f"""# The screens' places
+524 1440 eDP-1
+2560 0 desc:{LG_HDMI}
+0 0 desc:{LG_DP}
+main desc:{LG_HDMI}
+"""
+
+
+def mon(name, desc, x, y, w=3840, h=2160, scale=1.5):
+    return {"name": name, "description": desc, "make": "LG Electronics" if desc else "", "model": "LG HDR 4K",
+            "width": w, "height": h, "scale": scale, "x": x, "y": y, "transform": 0, "disabled": False}
+
+
+EDP = mon("eDP-1", "Apple Computer Inc", 524, 1440, 3024, 1964)
+HDMI = mon("HDMI-A-1", LG_HDMI, 2560, 0)
+DP = mon("DP-1", LG_DP, 0, 0)
+
+
+class Sets(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.state = self.home / ".local/state/nightdrive/arrangement"
+        self.state.parent.mkdir(parents=True)
+        self.state.write_text(WHOLE)
+        self.bin = self.home / "bin"
+        self.bin.mkdir()
+        self.monitors = self.home / "monitors.json"
+        hyprctl = self.bin / "hyprctl"
+        hyprctl.write_text(f'#!/bin/sh\n[ "$2" = monitors ] && cat "{self.monitors}" || echo "[]"\n')
+        hyprctl.chmod(0o755)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def arrange(self, *args, screens):
+        self.monitors.write_text(json.dumps(screens))
+        env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin"}
+        out = subprocess.run([sys.executable, "-I", str(ARRANGE), "--json", "--no-reload", *args], env=env,
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return {s["id"]: s for s in json.loads(out.stdout)["screens"]}
+
+    @staticmethod
+    def touch(a, b):
+        return a["x"] + a["w"] == b["x"] and min(a["y"] + a["h"], b["y"] + b["h"]) > max(a["y"], b["y"])
+
+    def test_middle_gone_shown_together(self):
+        got = self.arrange(screens=[EDP, HDMI])
+        self.assertEqual((got["HDMI-A-1"]["x"], got["HDMI-A-1"]["y"]), (2560, 0))
+        self.assertTrue(self.touch(got["eDP-1"], got["HDMI-A-1"]), got)
+        self.assertTrue(got["HDMI-A-1"]["main"])
+        self.assertEqual(self.state.read_text(), WHOLE)          # only shown: nothing saved
+
+    def test_all_back_as_saved(self):
+        got = self.arrange(screens=[EDP, HDMI, DP])
+        self.assertEqual({k: (s["x"], s["y"]) for k, s in got.items()},
+                         {"eDP-1": (524, 1440), "HDMI-A-1": (2560, 0), "DP-1": (0, 0)})
+
+    def test_change_without_it_is_the_sets_own(self):
+        self.arrange("side", "eDP-1", "below", "HDMI-A-1", screens=[EDP, HDMI])
+        text = self.state.read_text()
+        for line in WHOLE.splitlines()[1:]:
+            self.assertIn(line, text)                             # the whole one kept
+        self.assertIn(f"set desc:{LG_HDMI}|eDP-1", text)
+        got = self.arrange(screens=[EDP, HDMI])                  # its own set: below, as chosen
+        self.assertEqual(got["eDP-1"]["y"], got["HDMI-A-1"]["y"] + got["HDMI-A-1"]["h"])
+        back = self.arrange(screens=[EDP, HDMI, DP])             # DP back: the whole one again
+        self.assertEqual((back["eDP-1"]["x"], back["eDP-1"]["y"]), (524, 1440))
+        self.assertEqual((back["DP-1"]["x"], back["DP-1"]["y"]), (0, 0))
+
+    def test_main_kept_while_away(self):
+        # The main display unplugged and the panel moved: DP stands in for it, but the saved main stays HDMI
+        got = self.arrange("side", "eDP-1", "right", "DP-1", screens=[EDP, DP])
+        self.assertTrue(got["DP-1"]["main"])
+        self.assertIn(f"main desc:{LG_HDMI}", self.state.read_text())
+        self.assertTrue(self.arrange(screens=[EDP, HDMI, DP])["HDMI-A-1"]["main"])
+
+    def test_whole_saved_when_all_there(self):
+        self.arrange("side", "eDP-1", "below", "HDMI-A-1", screens=[EDP, HDMI])
+        self.arrange("side", "eDP-1", "below", "DP-1", screens=[EDP, HDMI, DP])
+        text = self.state.read_text()
+        self.assertIn(f"set desc:{LG_HDMI}|eDP-1", text)          # the set kept for next time
+        whole = text.split("\nset ")[0]
+        self.assertIn(f"desc:{LG_DP}", whole)
+
+
+if __name__ == "__main__":
+    unittest.main()

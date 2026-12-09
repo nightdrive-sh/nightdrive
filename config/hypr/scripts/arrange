@@ -8,8 +8,12 @@ Display's iPads), as the Displays window (config/displays) shows and moves them.
     <x> <y> <screen>     its top left corner in layout pixels (after the scale)
     away <screen>        a virtual screen out of the pointer's reach (a phone, used away from the desk)
     main <screen>        the main display: workspaces 1–9 are on it
+    set <screen>|<screen>…   the places after it, up to the next set, are that set of displays' alone (#4883)
 
-A screen is an external display's description (desc:LG Electronics LG HDR 4K 0x0006756A), so its place follows it to
+The places before any set are the desk's whole arrangement. Arranged with some of its displays missing (one unplugged
+or dark, the lid closed), the window saves a set of those present instead, leaving the whole one as it was for when the
+others come back; a set with none saved gets the whole one's places compacted, so they still touch (arrange_layout's
+compact). A screen is an external display's description (desc:LG Electronics LG HDR 4K 0x0006756A), so its place follows it to
 another port, else its output (eDP-1, HEADLESS-IPAD). Without the file, Hyprland's places stand (display side,
 vnc-display place). The changes write the whole arrangement, as the screens are now, reload Hyprland and print it.
 
@@ -69,21 +73,35 @@ def read_virtual():
     return out
 
 
+def set_key(keys):
+    """A set of displays as its line in the file names it: their keys sorted, so the order they came in doesn't matter."""
+    return "|".join(sorted(keys))
+
+
 def read_state():
-    places, away, main = {}, set(), None
+    """(places, away, main, sets): the whole arrangement's places, and each set's own ({ set_key: places })."""
+    places, away, main, sets = {}, set(), None, {}
+    into = places
     try:
         with open(STATE) as f:
             for line in f:
                 line = line.rstrip("\n")
                 if m := re.match(r"^(-?\d+) (-?\d+) (.+)$", line):
-                    places[m[3]] = (int(m[1]), int(m[2]))
+                    into[m[3]] = (int(m[1]), int(m[2]))
+                elif line.startswith("set "):
+                    into = sets.setdefault(set_key(line[4:].split("|")), {})
                 elif line.startswith("away "):
                     away.add(line[5:])
                 elif line.startswith("main "):
                     main = line[5:]
     except OSError:
         pass
-    return places, away, main
+    return places, away, main, sets
+
+
+def is_desk_key(key):
+    """A display's key, not a virtual screen's: those come and go with their devices and give way (soft)."""
+    return not VIRT.match(key)
 
 
 def key_of(mon):
@@ -107,7 +125,7 @@ def logical(w, h, scale, transform=0):
 
 def screens():
     """Every screen there is or may come: Hyprland's (a closed lid's too) and the virtual ones in their file."""
-    places, away, main = read_state()
+    places, away, main, sets = read_state()
     virtual = read_virtual()
     out = []
     for m in hypr_monitors():
@@ -129,6 +147,11 @@ def screens():
     twins = [s for s in out if s["kind"] == "external" and sum(o["name"] == s["name"] for o in out) > 1]
     for s in twins:
         s["name"] += " · " + s["id"]
+    # The displays on the desk now: a set saved for them has their places, over the whole arrangement's
+    present = {s["key"] for s in out if s["kind"] != "virtual" and s["on"]}
+    own = sets.get(set_key(present))
+    whole = places
+    places = dict(places, **own) if own else places
     for s in out:
         s["away"] = s["kind"] == "virtual" and (s["key"] in away or (s["key"] not in places and
                                                                        virtual.get(s["id"], (0, 0, 0, ""))[3] == "away"))
@@ -149,17 +172,47 @@ def screens():
         s["main"] = s is chosen
         s.pop("place", None)
         s["soft"] = s["kind"] == "virtual"      # gives way to the displays (arrange_layout.py)
+    # Some of the whole arrangement's displays missing and no set saved for those here: compacted as arrangement.lua
+    # does, so this shows what Hyprland has (and a save starts from it)
+    if not own and any(is_desk_key(k) and k not in present for k in whole):
+        desk = [s for s in out if not s["away"] and (s["on"] or s["kind"] == "virtual")]
+        pos = {t["id"]: (t["x"], t["y"]) for t in layout.compact(desk, chosen["id"] if chosen else None)}
+        for s in out:
+            if s["id"] in pos:
+                s["x"], s["y"] = pos[s["id"]]
     return out
 
 
-def save(all_screens, reload=True):
+def save(all_screens, reload=True, new_main=False):
+    """The arrangement as it is now: the whole one when every display of the saved whole is here (or more), else as the
+    set of displays here, the whole one and the other sets kept for when the missing ones come back (#4883). The main
+    display stays the saved one while it is away, unless new_main (arrange main) chose another."""
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    whole, _, saved_main, sets = read_state()
+    present = {s["key"] for s in all_screens if s["kind"] != "virtual" and s["on"]}
+    partial = any(is_desk_key(k) and k not in present for k in whole)
+    gone = {s["key"] for s in all_screens if s["away"]}
     lines = ["# The screens' places (arrange, the Displays window); read by config/hypr/arrangement.lua"]
-    for s in all_screens:
-        lines.append(f"away {s['key']}" if s["away"] else f"{s['x']} {s['y']} {s['key']}")
-    main = next((s for s in all_screens if s["main"]), None)
+    if partial:
+        lines += [f"{x} {y} {k}" for k, (x, y) in whole.items() if k not in gone]
+        lines += [f"away {k}" for k in sorted(gone)]
+    else:
+        for s in all_screens:
+            lines.append(f"away {s['key']}" if s["away"] else f"{s['x']} {s['y']} {s['key']}")
+    main = next((s["key"] for s in all_screens if s["main"]), None)
+    if partial and saved_main and saved_main not in present and not new_main:
+        main = saved_main
     if main:
-        lines.append(f"main {main['key']}")
+        lines.append(f"main {main}")
+    own = set_key(present)
+    for key, places in sets.items():
+        if key != own:
+            lines.append(f"set {key}")
+            lines += [f"{x} {y} {k}" for k, (x, y) in places.items()]
+    if partial:
+        lines.append(f"set {own}")
+        lines += [f"{s['x']} {s['y']} {s['key']}" for s in all_screens
+                  if not s["away"] and (s["on"] or s["kind"] == "virtual")]
     tmp = STATE + ".tmp"
     with open(tmp, "w") as f:
         f.write("\n".join(lines) + "\n")
@@ -319,7 +372,7 @@ def main(argv):
         if args == ["fit"] and [(t["x"], t["y"]) for t in all_screens] == before:
             show(all_screens, as_json)       # nothing moved: no reload, so display's own reload is the last
             return
-        save(all_screens, reload)
+        save(all_screens, reload, new_main=args[0] == "main")
         if reload and args[0] == "main":
             settle_workspaces()
         sync_virtual(all_screens)

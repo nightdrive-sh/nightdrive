@@ -44,6 +44,9 @@ applies at once. Beside the picture are the picked display's resolution, scale a
   brightness and reminders. Unplugged, the next one takes over.
 - **The other screens** have a workspace each: ⌘0 the laptop's, ⌘§ (the key left of 1) a second display's. With the lid
   closed only the displays are used.
+- **A display missing** (unplugged, dark after waking, the lid closed): the others move together so the pointer still
+  crosses, and go back to their places when it returns. Arranged while it is missing, that set of displays keeps an
+  arrangement of its own.
 - **A phone** used as a display can be dragged to Away, out of the pointer's reach.
 - **Other displays**: mirroring to a TV ([Screen Mirroring](../plugins/mirroring/README.md)), and an iPad or iPhone as a
   display of its own ([VNC Display](../plugins/vnc-display/README.md)).

@@ -4,27 +4,50 @@
 --     <x> <y> <screen>     its top left corner in layout pixels (after the scale)
 --     away <screen>        a virtual screen out of the pointer's reach
 --     main <screen>        the main display, which has workspaces 1–9
+--     set <screen>|<screen>…   the places after it are that set of displays' alone (#4883)
 --
 -- <screen> is an external display's "desc:<description>" (its make, model and serial: its place follows it to another
 -- port), else its output's name (eDP-1, HEADLESS-IPAD). display.lua and virtual-display.lua read it at every load; a
 -- screen it doesn't name keeps their places (display side, vnc-display place), and without the file nothing changes.
+--
+-- The places before any set are the desk's whole arrangement. With some of its displays missing (unplugged, dark after
+-- a wake, the lid closed), a set saved for the displays there is used; without one, the whole one's places compacted
+-- (resolve below), as left where they were the laptop and the main display no longer touched and the pointer couldn't
+-- cross (#4883). The whole one's places come back with the missing display.
 
-local STATE = os.getenv("HOME") .. "/.local/state/nightdrive/arrangement"
+local HOME = os.getenv("HOME")
+local STATE = HOME .. "/.local/state/nightdrive/arrangement"
+local LAYOUT = HOME .. "/.config/hypr/scripts/arrange_layout.py"   -- the geometry, shared with scripts/arrange
 
 local M = {}
 
-local places, away, main = {}, {}, nil
+-- A set's name: its displays' keys sorted, as scripts/arrange writes it
+local function setKey(keys)
+    table.sort(keys)
+    return table.concat(keys, "|")
+end
+
+local whole, sets, away, main = {}, {}, {}, nil
 local f = io.open(STATE)
 if f then
+    local into = whole
     for line in f:lines() do
         local x, y, key = line:match("^(%-?%d+) (%-?%d+) (.+)$")
-        if x then places[key] = x .. "x" .. y end
+        if x then into[key] = x .. "x" .. y end
+        local set = line:match("^set (.+)$")
+        if set then
+            local keys = {}
+            for k in set:gmatch("[^|]+") do keys[#keys + 1] = k end
+            into = {}
+            sets[setKey(keys)] = into
+        end
         away[line:match("^away (.+)$") or ""] = true
         main = line:match("^main (.+)$") or main
     end
     f:close()
 end
 away[""] = nil
+local places = whole   -- the places in use: resolve's
 
 -- The names a monitor goes by in the file: its description first (an external display), then its output
 local function keys(m)
@@ -32,6 +55,68 @@ local function keys(m)
     if m.description and m.description ~= "" then k[#k + 1] = "desc:" .. m.description end
     k[#k + 1] = m.name
     return k
+end
+
+local function isVirtual(name) return name:match("^HEADLESS%-") ~= nil end
+local function isBuiltin(name)
+    return name:match("^eDP%-") or name:match("^LVDS%-") or name:match("^DSI%-")
+end
+
+-- The key scripts/arrange gives a screen: an external display's description, else its output
+local function keyOf(m)
+    if not isBuiltin(m.name) and not isVirtual(m.name) and m.description and m.description ~= "" then
+        return "desc:" .. m.description
+    end
+    return m.name
+end
+
+-- The places for the screens there now, at each load before position() is asked (display.lua): list is Hyprland's
+-- monitors, size(m) a monitor's w, h in layout pixels, off[name] true for one turned off (the lid closed). A set saved
+-- for the displays on is taken as it is; else, when some of the whole arrangement's displays are missing, its places
+-- for the rest go through arrange_layout.py's compact, which brings any cut off back beside the main display's.
+function M.resolve(list, size, off)
+    local desk, keys, present = {}, {}, {}
+    for _, m in ipairs(list) do
+        if not isVirtual(m.name) and not m.disabled and not off[m.name] then
+            desk[#desk + 1] = m
+            keys[#keys + 1] = keyOf(m)
+            present[keyOf(m)] = true
+        end
+    end
+    local own = sets[setKey(keys)]
+    if own then
+        places = setmetatable({}, { __index = whole })
+        for k, v in pairs(own) do places[k] = v end
+        return
+    end
+    local missing = false
+    for k in pairs(whole) do
+        if not isVirtual(k) and not present[k] then missing = true end
+    end
+    if not missing then return end
+    -- The displays on and the virtual screens there (they give way), each at its saved place; one without stays out
+    local args, byName, first = {}, {}, nil
+    for _, m in ipairs(list) do
+        local at = (not m.disabled and not off[m.name] or isVirtual(m.name)) and M.position(m)
+        if at and not (isVirtual(m.name) and away[m.name]) then
+            local x, y = at:match("^(%-?%d+)x(%-?%d+)$")
+            local w, h = size(m)
+            args[#args + 1] = string.format("%s:%s:%s:%d:%d%s", m.name, x, y, w, h, isVirtual(m.name) and ":soft" or "")
+            byName[m.name] = m
+            if not first and not isVirtual(m.name) and M.isMain(m) then first = m.name end
+        end
+    end
+    if #args < 2 then return end
+    local p = io.popen("python3 -I " .. LAYOUT .. " compact" .. (first and (" --main " .. first) or "") ..
+                       " '" .. table.concat(args, "' '") .. "' 2>/dev/null")
+    if not p then return end
+    local out = p:read("*a") or ""
+    p:close()
+    local resolved = setmetatable({}, { __index = whole })
+    for name, x, y in out:gmatch("(%S+) (%-?%d+) (%-?%d+)") do
+        if byName[name] then resolved[keyOf(byName[name])] = x .. "x" .. y end
+    end
+    places = resolved   -- python3 missing or failing: nothing read, the saved places stand
 end
 
 -- "XxY" for Hyprland's monitor rule, or nil when the file doesn't place it

@@ -7,7 +7,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from arrange_layout import connected, move, overlaps, place_side, settle, step, touches  # noqa: E402
+from arrange_layout import compact, connected, move, overlaps, place_side, settle, step, touches  # noqa: E402
 
 
 def scr(sid, x, y, w, h):
@@ -131,6 +131,49 @@ class Side(unittest.TestCase):
         o = at(place_side(DESK + [ipad], "IPAD", "right"))
         self.assertEqual(o["IPAD"][0], 5120)
         self.assertEqual(len(connected(place_side(DESK + [ipad], "IPAD", "right"))), 1)
+
+
+# The desk of #4883: a 4K over DP on the left, the main 4K over HDMI on its right, the MacBook's panel (at 1.5) under DP
+HOME_DESK = [scr("DP", 0, 0, 2560, 1440), scr("HDMI", 2560, 0, 2560, 1440), scr("eDP", 524, 1440, 2016, 1309)]
+
+
+class Compact(unittest.TestCase):
+    def test_middle_display_gone_the_others_touch(self):
+        # DP dark after a wake: the panel was only joined to the main display through it
+        left = [s for s in HOME_DESK if s["id"] != "DP"]
+        out = compact(left, "HDMI")
+        self.assertEqual(len(connected(out)), 1)
+        self.assertEqual(at(out)["HDMI"], (2560, 0))               # the main display doesn't move
+        edp, hdmi = (next(s for s in out if s["id"] == i) for i in ("eDP", "HDMI"))
+        self.assertEqual(edp["y"] + edp["h"], hdmi["y"] + hdmi["h"])   # its whole height against the main one's edge
+        self.assertEqual(edp["x"] + edp["w"], hdmi["x"])
+
+    def test_all_touching_nothing_moves(self):
+        self.assertEqual(at(compact(HOME_DESK, "HDMI")), at(HOME_DESK))
+        no_panel = [s for s in HOME_DESK if s["id"] != "eDP"]      # the lid closed: the two still side by side
+        self.assertEqual(at(compact(no_panel, "HDMI")), at(no_panel))
+
+    def test_a_cut_off_group_moves_whole(self):
+        # Two displays below a missing one in the middle: they come back together, still side by side
+        desk = [scr("A", 0, 0, 2560, 1440), scr("B", 2560, 0, 2560, 1440), scr("C", 5120, 0, 2560, 1440),
+                scr("D", 2560, 1440, 1000, 800), scr("E", 3560, 1440, 1000, 800)]
+        out = at(compact([s for s in desk if s["id"] != "B"], "A"))
+        self.assertEqual(out["E"][0] - out["D"][0], 1000)
+        self.assertEqual(out["E"][1], out["D"][1])
+        self.assertEqual(len(connected(compact([s for s in desk if s["id"] != "B"], "A"))), 1)
+
+    def test_without_main_the_largest_stays(self):
+        out = at(compact([s for s in HOME_DESK if s["id"] != "DP"], None))
+        self.assertEqual(len(set(out.values())), 2)
+
+    def test_virtual_screen_gives_way(self):
+        ipad = dict(scr("IPAD", 5120, 0, 1180, 820), soft=True)    # right of the main display: still beside it
+        left = [s for s in HOME_DESK if s["id"] != "DP"] + [ipad]
+        self.assertEqual(at(compact(left, "HDMI"))["IPAD"], (5120, 0))
+        lost = dict(ipad, x=-1180, y=0)                             # was left of DP: comes beside the others
+        out = compact([s for s in HOME_DESK if s["id"] != "DP"] + [lost], "HDMI")
+        self.assertEqual(len(connected(out)), 1)
+        self.assertFalse(any(overlaps(a, b) for a in out for b in out if a is not b))
 
 
 if __name__ == "__main__":

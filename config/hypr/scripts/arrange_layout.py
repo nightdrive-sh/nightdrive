@@ -244,6 +244,58 @@ def settle(screens, first=None):
     return normalize(out)
 
 
+def _flush(want, other0, other_len, size):
+    """The coordinate along a shared edge that keeps as much of it as there can be: the whole of the smaller one against
+    the other, as near to want as that allows."""
+    lo, hi = sorted((other0, other0 + other_len - size))
+    return max(lo, min(hi, want))
+
+
+def compact(screens, first=None):
+    """After a display went (unplugged, dark after a wake, the laptop's lid closed): the displays left keep the saved
+    places, but a group of them cut off from the main one's (first's; else the largest group) comes back beside it as a
+    whole, the nearest first, on the side that moves it least while sharing as much edge as it can, so the pointer
+    crosses anywhere along it (#4883). Then the virtual screens give way, as after a move. All touching: nothing moves."""
+    out = [dict(s) for s in screens]
+    displays = [s for s in out if not s.get("soft")]
+    for _ in range(len(displays)):
+        groups = connected(displays)
+        if len(groups) <= 1:
+            break
+        home = next((g for g in groups if first in g), groups[0])
+        placed = [s for s in displays if s["id"] in home]
+        best = None
+        for g in groups:
+            if g is home:
+                continue
+            members = [s for s in displays if s["id"] in g]
+            for s in members:
+                for p in placed:
+                    for side in SIDES:
+                        if side in ("left", "right"):
+                            cx = p["x"] - s["w"] if side == "left" else p["x"] + p["w"]
+                            cy = _flush(s["y"], p["y"], p["h"], s["h"])
+                        else:
+                            cx = _flush(s["x"], p["x"], p["w"], s["w"])
+                            cy = p["y"] - s["h"] if side == "above" else p["y"] + p["h"]
+                        dx, dy = cx - s["x"], cy - s["y"]
+                        moved = [dict(m, x=m["x"] + dx, y=m["y"] + dy) for m in members]
+                        if any(overlaps(m, o) for m in moved for o in placed):
+                            continue
+                        d = dx * dx + dy * dy
+                        if best is None or d < best[0]:
+                            best = (d, members, dx, dy)
+        if best is None:
+            _rejoin(displays, keep=placed[0]["id"])   # nowhere flush is free (cannot happen with a few screens)
+            break
+        _, members, dx, dy = best
+        for m in members:
+            m["x"] += dx
+            m["y"] += dy
+    _settle_soft(out, displays)
+    return out
+
+
 def normalize(screens):
     """Shifted so the desk's displays start at 0,0, as Hyprland lays screens out from there (a virtual screen left of or
     above them goes negative, so whether one is there doesn't move the displays)."""
@@ -255,3 +307,22 @@ def normalize(screens):
         s["x"] -= dx
         s["y"] -= dy
     return screens
+
+
+if __name__ == "__main__":
+    # arrangement.lua, as Hyprland loads its config: compact [--main ID] ID:X:Y:W:H[:soft]… prints "ID X Y" a line. No
+    # hyprctl here: Hyprland is busy loading and would never answer
+    import sys
+    args, main = sys.argv[1:], None
+    if args[:1] != ["compact"]:
+        sys.exit("usage: arrange_layout.py compact [--main ID] ID:X:Y:W:H[:soft]…")
+    args = args[1:]
+    if args[:1] == ["--main"]:
+        main, args = args[1], args[2:]
+    given = []
+    for a in args:
+        f = a.split(":")
+        given.append({"id": f[0], "x": int(f[1]), "y": int(f[2]), "w": int(f[3]), "h": int(f[4]),
+                      "soft": f[5:] == ["soft"]})
+    for s in compact(given, main):
+        print(s["id"], s["x"], s["y"])
