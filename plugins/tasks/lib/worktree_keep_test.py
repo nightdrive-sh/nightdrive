@@ -152,7 +152,74 @@ print(json.dumps([str(p) == str(path) for p in numbering.after_pull([o])]))
         self.assertFalse(wt.exists())
         self.assertNotIn("task/1", self.git(self.repo, "branch", "--list"))
 
+    def test_renumbered_elsewhere_reaches_its_worktree(self):
+        """The other computer renumbered this one's task, and the new number came in a merge: no duplicate here, the
+        worktree and landings follow it by its UID all the same"""
+        wt = self.made()
+        self.py(f"""import re, store, numbering
+_, path, _ = store.find("1")
+path.write_text(re.sub(r"X-NIGHTDRIVE-NUMBER:1", "X-NIGHTDRIVE-NUMBER:5", path.read_text()))
+numbering.after_pull([path])
+""")
+        self.assertEqual([r["number"] for r in self.tasks("worktrees", "--json")["worktrees"]], [5])
+        self.assertIn("F (#1)", self.tasks("unland", "--card", "--json", "5")["Reverts"])
+        self.assertIn("#5: landed", self.tasks("land", "--state", "5"))   # its landing is #5's
+        self.tasks("done", "5")     # its own Done, by its new number, removes it
+        self.assertFalse(wt.exists())
+
+    def test_a_start_keeps_its_own_renumbered_worktree(self):
+        """A done, landed task renumbered since its worktree was made, given a message: the start's tidy (but=its
+        UID) leaves the folder its turn is about to work in"""
+        wt = self.made()
+        held = self.background(["sleep", "60"], cwd=wt)     # Done's own tidy must leave it for this test
+        self.tasks("done", "1")
+        held.kill()
+        held.wait()
+        self.py(f"""import re, store, numbering
+_, path, _ = store.find("1")
+path.write_text(re.sub(r"X-NIGHTDRIVE-NUMBER:1", "X-NIGHTDRIVE-NUMBER:5", path.read_text()))
+numbering.after_pull([path])
+import runs, ics, work
+_, path, t = store.find("5")
+t.put(ics.Line(work.SESSION, {{}}, "11111111-1111-4111-8111-111111111111"))
+store.save(path, t)
+runs.remember("11111111-1111-4111-8111-111111111111", dir={str(wt)!r})
+print(work.tidy(but=t.get("UID")))
+""")
+        self.assertTrue(wt.is_dir(), "the start's tidy removed the worktree its turn was given")
+
     # 3. Made whole
+
+    def test_git_cut_off_takes_what_it_started_along(self):
+        """worktree add checks out in a git of its own: out of time, it goes too, not on writing"""
+        mark = self.home / "child.pid"
+        out = self.py(f"""import os, worktree
+try:
+    worktree.run(["sh", "-c", "sleep 30 & echo $! > {mark}; wait"], 1)
+except Exception as e:
+    print(type(e).__name__)
+""")
+        self.assertEqual(out, "TimeoutExpired")
+        pid = int(mark.read_text())
+        time.sleep(0.2)
+        state = Path(f"/proc/{pid}/stat").read_text().split()[2] if Path(f"/proc/{pid}/stat").exists() else "gone"
+        self.assertIn(state, ("gone", "Z"))
+
+    def test_a_kept_folder_half_made_isnt_taken(self):
+        """A session's folder whose making was cut off (its marker left by a kill): made again, not worked in"""
+        wt = Path(self.py(f"import worktree; print(worktree.ensure({str(self.repo)!r}, 1, {self.uid!r}))"))
+        mark = wt.parent / f".{wt.name}.making"
+        mark.write_text("resume\n")
+        (wt / "a.txt").unlink()     # what a cut-off checkout leaves: files that look deleted
+        got = self.py(f"""import store, work, runs
+lst, _, t = store.find("1")
+runs.remember("11111111-1111-4111-8111-111111111111", dir={str(wt)!r})
+print(work.place(lst, "11111111-1111-4111-8111-111111111111", "", 1, uid=t.get("UID")))
+""")
+        self.assertEqual(got, str(wt))
+        self.assertFalse(mark.exists())
+        self.assertEqual(self.git(wt, "status", "--porcelain"), "")
+
 
     def test_a_cut_off_add_is_made_again(self):
         """git's time limit cut worktree add off: nothing of it is left for the next run"""

@@ -212,7 +212,7 @@ def place(lst, sid, given, n, ask=False, uid=""):
         if kept and kept != full and transcript(sid):
             raise ValueError(f"Its session works in {kept}: Claude Code finds the conversation only there.")
         return full
-    if kept and os.path.isdir(kept):
+    if kept and os.path.isdir(kept) and not worktree.own.half_made(kept):    # one cut off is made again (#4698)
         return kept
     where = folder(lst)
     if not where:
@@ -302,7 +302,7 @@ def _start(ref, kind, text, model, effort, given, opener, acct, extra):
     conf = account.choose(lst, sid, acct, transcript(sid))
     # The done tasks' worktrees whose turn was still running when they were done; not this one's, made again by
     # place() for its turn (a done task's session given a message: #4013's crashed in a removed folder, #4015)
-    tidy(but=n)
+    tidy(but=task.get("UID"))
     kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener, config=conf)
     runs.forget(sid, "asked")   # work in the session Ask began, where the work goes too (no worktree)
     resumed = bool(transcript(sid))
@@ -536,7 +536,7 @@ def try_it(ref, target="", list_only=False, repo=""):
 
 
 def tidy(only=None, but=None):
-    """The worktrees of done, landed tasks nobody works in removed (worktree_tidy.py); only: that task's alone; but:
-    not that task's. Returns the numbers removed and what was kept, {number: why}."""
+    """The worktrees of done, landed tasks nobody works in removed (worktree_tidy.py); only: that task's alone (its
+    number); but: not that task's (its UID: its worktree may be under another number, renumbered). Returns the numbers removed and what was kept, {number: why}."""
     import worktree_tidy    # here: it imports this file
     return worktree_tidy.tidy(only, but)

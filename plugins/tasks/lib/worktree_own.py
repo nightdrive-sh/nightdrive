@@ -102,6 +102,39 @@ def follow(uid, old, new, session_dir=""):
     return moved
 
 
+def reconcile(numbers):
+    """Each worktree here that keeps its task's UID gets the number that task has now (numbers: {uid: number}): a
+    renumbering made on another computer reaches this one in a merge, not as a duplicate (follow()). Returns
+    [(uid, old, new)] for those that moved."""
+    import worktree     # here: it imports this module
+    moved = []
+    for wt in sorted(worktree.ROOT.glob("*-*")) if worktree.ROOT.is_dir() else []:
+        k = worktree.folder_number(wt)
+        if k is None or not (wt / ".git").exists():
+            continue
+        try:
+            gd = worktree.git_dir(wt)
+        except ValueError:
+            continue
+        uid = owner(gd)
+        now = numbers.get(uid) if uid else None
+        if now is not None and now != number(gd, k):
+            moved.append((uid, number(gd, k), now))
+            keep_number(gd, now, k)
+    return moved
+
+
+def half_made(path):
+    """path is in a worktree of ROOT whose making was cut off (MAKING still there)"""
+    import worktree
+    root = worktree.ROOT.resolve()
+    p = Path(os.path.realpath(path))
+    if root not in p.parents:
+        return False
+    top = root / p.relative_to(root).parts[0]
+    return making(top).exists()
+
+
 def inside(path, folder):
     path, folder = os.path.realpath(path), os.path.realpath(folder)
     return path == folder or path.startswith(folder + os.sep)

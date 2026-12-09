@@ -93,7 +93,7 @@ def after_pull(fetched):
             top += 1
             renumbered(t, n, top)
             changed[p] = t
-            follow(t, n, top)
+            follow(t, n, top, p not in fetched)
     # Fetched without a number: the next free ones, oldest first
     for p, t in sorted(((p, t) for p, t in tasks if p in fetched and number(t) is None), key=lambda x: age(x[1])):
         top += 1
@@ -101,21 +101,31 @@ def after_pull(fetched):
         changed[p] = t
     for p, t in changed.items():
         store.write(Path(p), str(t))
+    # A task of this computer's renumbered on another one comes back with its new number in a merge, with no
+    # duplicate seen here: its worktrees and landings follow it by its UID (#4698)
+    try:
+        import worktree_own
+        for uid, old, new in worktree_own.reconcile({t.get("UID"): number(t) for _, t in tasks}):
+            import landing
+            landing.follow(uid, old, new, True)
+    except (OSError, ValueError):
+        pass
     return sorted(changed)
 
 
-def follow(task, old, new):
+def follow(task, old, new, local=False):
     """What this computer keeps under a renumbered task's old number goes with it (#4698): its worktrees say its new
     one (worktree_own.py), its landings move. Else the task that has old now showed this one's commits waiting to land,
     and its Done removed the worktree this one's session worked in. Nothing here when the task moved is the other
-    computer's: it has nothing kept here."""
+    computer's: it has nothing kept here. local: the task moved was this computer's already (not just fetched), so
+    landings recorded here without a UID under old are its."""
     import landing
     import runs
     import worktree_own
     sid = task.get("X-NIGHTDRIVE-SESSION")      # work.SESSION: work imports this module
     try:
         moved = worktree_own.follow(task.get("UID"), old, new, runs.settings(sid).get("dir", "") if sid else "")
-        landing.follow(task.get("UID"), old, new, bool(moved))
+        landing.follow(task.get("UID"), old, new, bool(moved) or local)
     except (OSError, ValueError):
         pass    # a worktree git can't read: tasks worktrees shows it under its folder's number
 

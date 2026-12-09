@@ -22,14 +22,15 @@ import worktree
 
 
 def tidy(only=None, but=None):
-    """only: that task's alone; but: not that task's (one about to start a turn). Returns the numbers removed and what
+    """only: that task's alone (its number); but: not that task's (its UID: one about to start a turn, whose
+    worktree may have another number, renumbered). Returns the numbers removed and what
     was kept, {number: why}."""
     removed, kept = [], {}
     for wt, n in worktree.every():
-        if (only is not None and n != only) or (but is not None and n == but):
+        if only is not None and n != only:
             continue
         task = task_of(wt, n)
-        if task is None or not store.is_done(task) or not worktree.landed(wt, n):
+        if task is None or (but and task.get("UID") == but) or not store.is_done(task) or not worktree.landed(wt, n):
             continue
         with one_run.unless_starting(task) as got:
             if not got:

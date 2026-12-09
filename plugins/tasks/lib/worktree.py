@@ -55,20 +55,37 @@ def git(where, *argv, check=True, timeout=GIT_S):
 
 
 def run(argv, timeout):
-    """argv in a process group of its own, all of it killed when out of time: `worktree add` checks the files out in
-    a git of its own, which went on writing into a worktree already cleaned away (#4698)"""
-    with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
-                          start_new_session=True) as proc:
+    """argv, with every process it started killed when out of time: `worktree add` checks the files out in a git of
+    its own, which went on writing into a worktree already cleaned away (#4698). It stays in the caller's process
+    group, so a caller killed whole (the MCP's time limit) takes git with it."""
+    with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                          text=True) as proc:
         try:
             out, err = proc.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except OSError:
-                pass
+            for pid in [proc.pid] + descendants(proc.pid):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
             proc.communicate()
             raise
     return subprocess.CompletedProcess(argv, proc.returncode, out, err)
+
+
+def descendants(pid):
+    """The processes pid started and theirs, from /proc's children lists"""
+    out, todo = [], [pid]
+    while todo:
+        p = todo.pop()
+        for t in Path(f"/proc/{p}/task").glob("*/children"):
+            try:
+                kids = [int(x) for x in t.read_text().split()]
+            except (OSError, ValueError):
+                continue
+            out += kids
+            todo += kids
+    return out
 
 
 def toplevel(folder):
