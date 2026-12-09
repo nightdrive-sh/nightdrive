@@ -8,7 +8,11 @@ It reads notmuch's JSON body (`notmuch show --format=json`: a list of parts, eac
 a string or a list of parts) or an EmailMessage turned into the same shape by tree().
 """
 
+import base64
+import binascii
+import email
 import html
+import quopri
 import re
 
 FORWARDED = "---------- Forwarded message ----------"
@@ -88,19 +92,38 @@ def forwarded(content, out):
     return "\n".join(lines) + "\n\n" + (tp or (html_text(th) if th else "")), ""
 
 
-def tree(part, read):
-    """An EmailMessage (or one of its parts) in notmuch's JSON shape. read(part) gives a text part's text."""
+def tree(part, read, forwards=True):
+    """An EmailMessage (or one of its parts) in notmuch's JSON shape. read(part) gives a text part's text. forwards:
+    a message attached inside is text to show; without it (a draft's own text), only a file it attaches."""
     kind = part.get_content_type()
     if kind == "message/rfc822":
-        inner = part.get_payload()
-        inner = inner[0] if isinstance(inner, list) and inner else None
+        inner = attached_message(part) if forwards else None
         if inner is None:
-            return {"content-type": kind}
+            return {"content-type": kind, "content-disposition": "attachment"}
         return {"content-type": kind, "content": [{"headers": {k: str(inner[k]) for k in HEADERS if inner.get(k)},
-                                                   "body": [tree(inner, read)]}]}
+                                                   "body": [tree(inner, read, forwards)]}]}
     if part.is_multipart():
-        return {"content-type": kind, "content": [tree(p, read) for p in part.get_payload()]}
+        return {"content-type": kind, "content": [tree(p, read, forwards) for p in part.get_payload()]}
     out = {"content-type": kind, "content-disposition": part.get_content_disposition(), "filename": part.get_filename()}
     if kind in ("text/plain", "text/html"):
         out["content"] = read(part)
     return out
+
+
+def attached_message(part):
+    """The message inside a message/rfc822 part. Sent base64 or quoted-printable (as EmailMessage.add_attachment
+    writes an .eml, so Mail's own sent copies), Python's parser leaves it encoded, a message of no headers whose
+    text is the code: it is decoded and read again."""
+    inner = part.get_payload()
+    inner = inner[0] if isinstance(inner, list) and inner else None
+    if inner is None:
+        return None
+    cte = (part.get("Content-Transfer-Encoding") or "").strip().lower()
+    if cte not in ("base64", "quoted-printable"):
+        return inner
+    raw = inner.as_bytes()
+    try:
+        raw = base64.b64decode(raw) if cte == "base64" else quopri.decodestring(raw)
+    except (binascii.Error, ValueError):
+        return None
+    return email.message_from_bytes(raw, policy=part.policy)

@@ -85,7 +85,7 @@ def read(msgid, written=False):
             # What sending puts in From: the account's name and address (compose.build), whatever the file says
             "from": recipients.shown(acc.get("name", ""), acc["address"]),
             "to": addresses(str(msg.get("To", ""))), "cc": addresses(str(msg.get("Cc", ""))),
-            "subject": str(msg.get("Subject", "")), "body": compose.body_text(msg),
+            "subject": str(msg.get("Subject", "")), "body": compose.body_text(msg, forwards=False),
             "attachments": [os.path.basename(p.get_filename() or "") for p in msg.iter_attachments()]}, msg
 
 

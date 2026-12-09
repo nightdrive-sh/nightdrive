@@ -4,6 +4,7 @@ Mail's text, picture, text was cut at the picture, and a message forwarded as an
 
 import sys
 import unittest
+from email import message_from_bytes, policy
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -64,6 +65,25 @@ class FromFile(unittest.TestCase):
         self.assertIn("See below", text)
         self.assertIn(textparts.FORWARDED + "\nFrom: a@example.com\nSubject: Photo\n\nBefore the picture", text)
         self.assertIn("After the picture", text)
+
+    def test_encoded_forwarded_message(self):
+        # add_attachment writes an .eml base64, as Mail sends one: its text, not the code
+        outer = EmailMessage()
+        outer.set_content("See below")
+        outer.add_attachment(b"From: a@example.com\nSubject: Hi\n\nInner text\n", "message", "rfc822",
+                             filename="hi.eml")
+        outer = message_from_bytes(outer.as_bytes(), policy=policy.default)
+        text = compose.body_text(outer)
+        self.assertIn(textparts.FORWARDED + "\nFrom: a@example.com\nSubject: Hi\n\nInner text", text)
+        self.assertNotIn("RnJvbT", text)
+
+    def test_draft_leaves_attached_message_out(self):
+        # A draft's .eml is a file the user attached: in its text, each save and resume added it again
+        outer = EmailMessage()
+        outer.set_content("My text")
+        outer.add_attachment(b"From: a@example.com\n\nInner\n", "message", "rfc822", filename="hi.eml")
+        outer = message_from_bytes(outer.as_bytes(), policy=policy.default)
+        self.assertEqual(compose.body_text(outer, forwards=False).strip(), "My text")
 
 
 class FromJson(unittest.TestCase):

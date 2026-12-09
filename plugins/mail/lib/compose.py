@@ -197,9 +197,10 @@ def content(part):
         return (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
 
 
-def body_text(msg):
-    """The text of a message read from its file: all its text parts, not only the first (#4923)."""
-    return textparts.text([textparts.tree(msg, content)])
+def body_text(msg, forwards=True):
+    """The text of a message read from its file: all its text parts, not only the first (#4923). forwards=False for a
+    draft: a message it attaches is a file the user added, not its text, or each save and resume would add it again."""
+    return textparts.text([textparts.tree(msg, content, forwards)])
 
 
 def forward(msgid):
@@ -225,7 +226,7 @@ def resume(msgid, msg=None):
         "subject": str(msg.get("Subject", "")),
         "in_reply_to": str(msg.get("In-Reply-To", "")),
         "references": str(msg.get("References", "")),
-        "body": body_text(msg),
+        "body": body_text(msg, forwards=False),
         "attachments": attachments(msgid, msg),
         "draft_id": msgid,
         "account": account_id(msgid),
