@@ -195,11 +195,11 @@ def _save_last_lines():
         pass
 
 
-def place(lst, sid, given, n, ask=False):
+def place(lst, sid, given, n, ask=False, uid=""):
     """Where the session works: the folder given, else the one it was started in (a conversation is found only from
     there), else its project's, or task n's worktree of it (worktree.py). A given one can't move a conversation that
     has begun elsewhere. A worktree removed once its task was done is made again at the same place, on its branch.
-    ask: a new session for Ask's question, which only reads: the project's folder itself, no worktree made for it."""
+    uid: the task's, kept in its worktree (worktree_own.py). ask: a new session for Ask's question, which only reads: the project's folder itself, no worktree made for it."""
     kept = runs.settings(sid).get("dir", "") if sid else ""
     if remote.parse(given or kept):     # on another computer (remote.py): there, as it is, no worktree
         if given and kept and given != kept and transcript(sid):
@@ -221,7 +221,7 @@ def place(lst, sid, given, n, ask=False):
     if remote.parse(where):
         return where
     if worktree.ours(kept) or (not kept and not ask and worktree_on(lst, where)):
-        return worktree.ensure(where, n)
+        return worktree.ensure(where, n, uid)
     return where
 
 
@@ -236,10 +236,10 @@ def session_of(ref, given="", kind="do"):
             store.save(path, task)
     sid, n, aside = task.get(SESSION), numbering.number(task), ""
     if sid and kind != "ask" and runs.settings(sid).get("asked"):
-        fresh = place(lst, "", given, n)
+        fresh = place(lst, "", given, n, uid=task.get("UID"))
         if fresh != runs.settings(sid).get("dir") and not runs.running(sid):
             sid, aside = "", sid
-    where = place(lst, sid, given, n, kind == "ask")        # git's time, a new worktree: not under the lock
+    where = place(lst, sid, given, n, kind == "ask", task.get("UID"))        # git's time, a new worktree: not under the lock
     with store.locked():
         lst, path, task = store.find(ref)
         if aside:
@@ -444,11 +444,11 @@ def worktree_of(lst, task, repo=""):
         return None
     n = numbering.number(task)
     if repo:
-        wt = worktree.of_repo(n, repo)
+        wt = worktree.of_repo(n, repo, task.get("UID"))
         if not wt:
             raise ValueError(f"#{n} has no worktree of {repo}.")
         return wt
-    return worktree.find(n, folder(lst))
+    return worktree.find(n, folder(lst), task.get("UID"))
 
 
 def waiting_of(lst, task, repo=""):
@@ -459,7 +459,8 @@ def waiting_of(lst, task, repo=""):
     if repo or remote.parse(folder(lst)) or (wt and not worktree.landed(wt, numbering.number(task))):
         return wt
     n = numbering.number(task)
-    others = [w for w, m in worktree.every() if m == n and w != wt and not worktree.landed(w, n)]
+    others = [w for w, m in worktree.every() if m == n and w != wt and worktree.whose(w) in ("", task.get("UID"))
+              and not worktree.landed(w, n)]
     return others[0] if len(others) == 1 else wt
 
 
@@ -473,7 +474,7 @@ def land(ref, repo=""):
         raise ValueError(f"#{n} has no worktree: its work is in its project's checkout.")
     out = dict(lander.land(wt, n), repo=worktree.repo_of(wt))
     if out["landed"]:
-        landing.record(n, out)
+        landing.record(n, out, task.get("UID"))
         # The release's line and the notes named the commits before the rebase: now they name the landed ones
         out["rehashed"] = rehash.notes(out.pop("rewritten", {}))
     out["number"] = n
@@ -499,9 +500,9 @@ def land_state(ref, repo=""):
     commits to land or the landings' heads. repo: its worktree of that repo, and that repo's landings (#4212)"""
     lst, _, task = store.find(ref)
     n = numbering.number(task)
-    wt = waiting_of(lst, task, repo) if not repo or worktree.of_repo(n, repo) else None
+    wt = waiting_of(lst, task, repo) if not repo or worktree.of_repo(n, repo, task.get("UID")) else None
     i = worktree.info(wt, n) if wt else {}
-    rows = [r for r in landing.pending(n) if not repo or Path(r["checkout"]).name == repo]
+    rows = [r for r in landing.pending(n, uid=task.get("UID")) if not repo or Path(r["checkout"]).name == repo]
     ahead = i.get("commits") or []
     state = "ready" if ahead else "landed" if rows else "nothing"
     return {"number": n, "state": state, "commits": ahead, "base": i.get("base") or (rows[0]["base"] if rows else ""),
@@ -535,29 +536,7 @@ def try_it(ref, target="", list_only=False, repo=""):
 
 
 def tidy(only=None, but=None):
-    """Removes the worktrees of done tasks whose branch has landed and whose session runs no turn (its folder is
-    the turn's); only: that task's alone; but: not that task's (one about to start a turn). Returns the numbers
-    removed and what was kept, {number: why}."""
-    removed, kept = [], {}
-    for wt, n in worktree.every():
-        if (only is not None and n != only) or (but is not None and n == but):
-            continue
-        try:
-            _, _, task = store.find(str(n))
-        except (ValueError, store.NotFound):
-            continue    # another computer's number, or a task deleted: `tasks worktrees` shows it
-        sid = task.get(SESSION)
-        if not store.is_done(task) or (sid and runs.running(sid)) or not worktree.landed(wt, n):
-            continue
-        import handoff  # here: handoff imports this file
-        if sid and handoff.in_terminal(sid):
-            continue    # a terminal works in it: the next tidy, once it has closed
-        try:
-            why = worktree.remove(wt, n)
-        except ValueError as e:     # its repo moved or broke: left as it is
-            why = str(e)
-        if why:
-            kept[n] = why
-        else:
-            removed.append(n)
-    return {"removed": removed, "kept": kept}
+    """The worktrees of done, landed tasks nobody works in removed (worktree_tidy.py); only: that task's alone; but:
+    not that task's. Returns the numbers removed and what was kept, {number: why}."""
+    import worktree_tidy    # here: it imports this file
+    return worktree_tidy.tidy(only, but)

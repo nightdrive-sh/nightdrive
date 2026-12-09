@@ -93,6 +93,7 @@ def after_pull(fetched):
             top += 1
             renumbered(t, n, top)
             changed[p] = t
+            follow(t, n, top)
     # Fetched without a number: the next free ones, oldest first
     for p, t in sorted(((p, t) for p, t in tasks if p in fetched and number(t) is None), key=lambda x: age(x[1])):
         top += 1
@@ -101,6 +102,22 @@ def after_pull(fetched):
     for p, t in changed.items():
         store.write(Path(p), str(t))
     return sorted(changed)
+
+
+def follow(task, old, new):
+    """What this computer keeps under a renumbered task's old number goes with it (#4698): its worktrees say its new
+    one (worktree_own.py), its landings move. Else the task that has old now showed this one's commits waiting to land,
+    and its Done removed the worktree this one's session worked in. Nothing here when the task moved is the other
+    computer's: it has nothing kept here."""
+    import landing
+    import runs
+    import worktree_own
+    sid = task.get("X-NIGHTDRIVE-SESSION")      # work.SESSION: work imports this module
+    try:
+        moved = worktree_own.follow(task.get("UID"), old, new, runs.settings(sid).get("dir", "") if sid else "")
+        landing.follow(task.get("UID"), old, new, bool(moved))
+    except (OSError, ValueError):
+        pass    # a worktree git can't read: tasks worktrees shows it under its folder's number
 
 
 def find(ref):

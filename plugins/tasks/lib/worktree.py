@@ -14,8 +14,11 @@ without its `dotfiles-` prefix, runs one called N for it.
 """
 
 import os
+import signal
 import subprocess
 from pathlib import Path
+
+import worktree_own as own
 
 ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "nightdrive/worktrees"
 BRANCH = "task/{n}"
@@ -29,18 +32,43 @@ INTO = "nightdrive-land-into"
 # the checkout's branch's history, so the branch looked landed, and Land's rebase took the reverted work out of the
 # worktree too: land (lander.py) undoes them first, and until it has, they wait to land.
 TAKEN_BACK = "nightdrive-taken-back"
+GIT_S = 120         # a git command's time limit
+LONG_S = 900        # making or removing a worktree writes every file: a big repo (LFS, a filter) takes long (#4698)
 
 
 class Conflict(ValueError):
     """The rebase stopped on these files: the run resolves them (or asks), then lands again"""
 
 
-def git(where, *argv, check=True):
-    p = subprocess.run(["git", "-C", str(where), *argv], capture_output=True, text=True, timeout=120,
-                       stdin=subprocess.DEVNULL)
+def git(where, *argv, check=True, timeout=GIT_S):
+    """A git command's output; with check false, its CompletedProcess. Out of time it is an error as any other, not
+    TimeoutExpired, which callers didn't catch"""
+    try:
+        p = run(["git", "-C", str(where), *argv], timeout)
+    except subprocess.TimeoutExpired:
+        if check:
+            raise ValueError(f"git {argv[0]} took longer than {timeout} s.") from None
+        return subprocess.CompletedProcess(argv, 124, "", f"git {argv[0]} took longer than {timeout} s.")
     if check and p.returncode:
         raise ValueError((p.stderr or p.stdout).strip() or f"git {argv[0]} failed")
     return p.stdout.strip() if check else p
+
+
+def run(argv, timeout):
+    """argv in a process group of its own, all of it killed when out of time: `worktree add` checks the files out in
+    a git of its own, which went on writing into a worktree already cleaned away (#4698)"""
+    with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
+                          start_new_session=True) as proc:
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            proc.communicate()
+            raise
+    return subprocess.CompletedProcess(argv, proc.returncode, out, err)
 
 
 def toplevel(folder):
@@ -74,23 +102,97 @@ def base(top):
     return name
 
 
-def ensure(folder, n):
+def ensure(folder, n, uid=""):
     """Task n's worktree of folder's repo, made now when it isn't there: on its branch when it has one (a done task
-    resumed after its worktree went), else on a new task/N from the checkout's branch. Returns the folder to work in."""
+    resumed after its worktree went), else on a new task/N from the checkout's branch. Returns the folder to work in.
+    uid: the task's, kept in it (worktree_own.py); a worktree of n that is another task's now (renumbered) isn't
+    taken. One half made (cut off while git wrote it) is made again, one git no longer knows is set aside."""
     top, wt, inner = path_for(folder, n)
-    if (wt / ".git").exists():
-        return str(inner)
+    have = find(n, folder, uid)
+    if have and accepted(have):
+        if uid and not own.owner(git_dir(have)):
+            own.keep_owner(git_dir(have), uid)
+        return os.path.join(str(have), os.path.relpath(inner, wt)) if inner != wt else str(have)
+    if (wt / ".git").exists() and not own.making(wt).exists() and accepted(wt):
+        gd = git_dir(wt)
+        raise ValueError(f"{wt} is #{own.number(gd, n)}'s, renumbered from #{n} after the two met over the Hub: land "
+                         f"or finish #{own.number(gd, n)} first, and its worktree goes.")
     branch = BRANCH.format(n=n)
     ROOT.mkdir(parents=True, exist_ok=True)
+    undo_making(top, wt)
+    if os.path.lexists(wt):
+        own.set_aside(wt)       # git doesn't take it as a worktree: a remove that stopped halfway
     git(top, "worktree", "prune")   # one removed by hand would still hold its path
-    if git(top, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0:
-        git(top, "worktree", "add", str(wt), branch)
-        made = created_from(top, branch) or base(top)   # a resumed branch keeps the one it was made from
-    else:
-        made = base(top)
-        git(top, "worktree", "add", "-b", branch, str(wt), made)
-    keep_target(wt, top, made)
+    resume = git(top, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0
+    own.making(wt).write_text("resume\n" if resume else "new\n", encoding="utf-8")
+    try:
+        if resume:
+            git(top, "worktree", "add", str(wt), branch, timeout=LONG_S)
+            made = created_from(top, branch) or base(top)   # a resumed branch keeps the one it was made from
+        else:
+            made = base(top)
+            git(top, "worktree", "add", "-b", branch, str(wt), made, timeout=LONG_S)
+        keep_target(wt, top, made)
+        own.keep_owner(git_dir(wt), uid)
+    except BaseException:
+        undo_making(top, wt)    # not left for the next run to take as its own, its files all deleted (#4698)
+        raise
+    own.making(wt).unlink(missing_ok=True)
     return str(inner)
+
+
+def accepted(wt):
+    """git takes wt as a worktree: it names its own top, and it isn't one still being made"""
+    if own.making(wt).exists():
+        return False
+    p = git(wt, "rev-parse", "--show-toplevel", check=False)
+    return p.returncode == 0 and os.path.realpath(p.stdout.strip()) == os.path.realpath(wt)
+
+
+def undo_making(top, wt):
+    """A worktree whose making was cut off goes, and its branch when that was made with it (it has nothing yet)"""
+    mark = own.making(wt)
+    if not mark.exists():
+        return
+    try:
+        how = mark.read_text(encoding="utf-8").strip()
+    except OSError:
+        how = ""
+    git(top, "worktree", "remove", "--force", "--force", str(wt), check=False, timeout=LONG_S)
+    own.force_rmtree(wt)
+    git(top, "worktree", "prune", check=False)
+    if how == "new":
+        git(top, "branch", "-D", BRANCH.format(n=folder_number(wt)), check=False)
+    mark.unlink(missing_ok=True)
+
+
+def folder_number(wt):
+    """The number in the worktree's folder's name, its branch's: the task's when it was made"""
+    n = Path(wt).name.rsplit("-", 1)[-1]
+    return int(n) if n.isdigit() else None
+
+
+def branch_of(wt, n=None):
+    """The worktree's branch, named for the number it was made with, whatever the task's is now (worktree_own.py)"""
+    k = folder_number(wt) if ours(wt) else None
+    return BRANCH.format(n=k if k is not None else n)
+
+
+def number_of(wt):
+    """The number of the task the worktree is now: its folder's unless renumbered (worktree_own.py)"""
+    k = folder_number(wt)
+    try:
+        return own.number(git_dir(wt), k)
+    except ValueError:
+        return k
+
+
+def whose(wt):
+    """The UID of the task the worktree is, "" when not kept (one made before #4698)"""
+    try:
+        return own.owner(git_dir(wt))
+    except ValueError:
+        return ""
 
 
 def main_of(wt):
@@ -126,8 +228,8 @@ def target(wt, n=None):
             return top, into
     except (OSError, ValueError):
         pass
-    n = int(Path(wt).name.rsplit("-", 1)[1]) if n is None else n
-    made = created_from(wt, BRANCH.format(n=n))
+    n = folder_number(wt) if n is None else n
+    made = created_from(wt, branch_of(wt, n))
     outs = checkouts(wt)
     if made:
         hits = [top for top, out in outs if out == made]
@@ -193,7 +295,7 @@ def info(wt, n):
     unland's reverts it undoes first (taken_back, a line each in commits) and why its HEAD isn't the branch
     (off_branch, "" when it is). Read in the worktree: the branches are the repo's, wherever its checkout is"""
     top, into = target(wt, n)
-    branch = BRANCH.format(n=n)
+    branch = branch_of(wt, n)
     log = git(wt, "log", "--format=%h %s", f"{into}..{branch}")
     back = taken_back(wt, into, branch)
     again = [f"{r[:9]} Reland #{n}: undo {git(wt, 'log', '-1', '--format=%s', r)}" for r in back]
@@ -253,12 +355,16 @@ def taken_back(wt, into, branch):
     return [s for s in shas if kept(s)]
 
 
-def find(n, folder=""):
-    """Task n's worktree: the one of folder's repo when folder is given, else the only one with its number"""
+def find(n, folder="", uid=""):
+    """Task n's worktree: the one of folder's repo when folder is given, else the only one with its number. By the
+    number the task has now (a renumbered task's is in the folder of its old one, worktree_own.py); uid: not one
+    another task's is"""
     if folder and toplevel(folder):
-        wt = path_for(folder, n)[1]
-        return wt if (wt / ".git").exists() else None
-    found = sorted(ROOT.glob(f"*-{n}")) if ROOT.is_dir() else []
+        repo = path_for(folder, n)[1].name.rsplit("-", 1)[0]
+        found = [wt for wt, m in every() if m == n and repo_of(wt) == repo]
+    else:
+        found = [wt for wt, m in every() if m == n]
+    found = [wt for wt in found if not uid or whose(wt) in ("", uid)]
     return found[0] if len(found) == 1 else None
 
 
@@ -267,12 +373,12 @@ def repo_of(wt):
     return Path(wt).name.rsplit("-", 1)[0]
 
 
-def of_repo(n, repo):
+def of_repo(n, repo, uid=""):
     """Task n's worktree of the repo named so (#4212: a task may have one in several), None when it has none there"""
     if not repo or "/" in repo or repo.startswith("."):
         raise ValueError(f"{repo!r} isn't a repo's name.")
-    wt = ROOT / f"{repo}-{n}"
-    return wt if (wt / ".git").exists() else None
+    found = [wt for wt, m in every() if m == n and repo_of(wt) == repo and (not uid or whose(wt) in ("", uid))]
+    return found[0] if len(found) == 1 else None
 
 
 def landed(wt, n):
@@ -286,7 +392,7 @@ def landed(wt, n):
 
 def remove(wt, n):
     """The worktree and its branch, once landed. A worktree with changes of its own (git refuses) or another HEAD
-    out stays: it says so. Returns "" when removed, else why not."""
+    out stays: it says so, and keeps its sandbox. Returns "" when removed, else why not."""
     try:
         i = info(wt, n)
     except ValueError:
@@ -294,15 +400,35 @@ def remove(wt, n):
     if i["off_branch"]:
         return i["off_branch"] + " Kept."
     if i["commits"]:
-        return f"{BRANCH.format(n=n)} hasn't landed: kept."
+        return f"{branch_of(wt, n)} hasn't landed: kept."
+    # What git would refuse, asked before the sandbox goes: a worktree that stays kept it down before (#4698)
+    dirty = git(wt, "status", "--porcelain", "--untracked-files=normal", check=False)
+    if dirty.returncode or dirty.stdout.strip():
+        return (f"{wt} has changes of its own: kept." if not dirty.returncode
+                else (dirty.stderr or "git status failed").strip())
     top = target(wt, n)[0]
     top = top if os.path.isdir(top) else main_of(wt)   # its checkout gone: any of the repo's removes it
     sandbox_down(wt)
-    p = git(top, "worktree", "remove", str(wt), check=False)
+    p = git(top, "worktree", "remove", str(wt), check=False, timeout=LONG_S)
     if p.returncode:
-        return (p.stderr or p.stdout).strip()
-    git(top, "branch", "-d", BRANCH.format(n=n), check=False)
+        if os.path.lexists(wt) and not known(top, wt):
+            # git let it go and stopped on what it couldn't delete (a read-only folder): the rest goes too, or the
+            # next run gets a folder whose .git points nowhere (#4698)
+            try:
+                own.force_rmtree(wt)
+            except OSError:
+                own.set_aside(wt)
+        else:
+            return (p.stderr or p.stdout).strip()
+    git(top, "branch", "-d", branch_of(wt, n), check=False)
     return ""
+
+
+def known(top, wt):
+    """git lists wt among the repo's worktrees"""
+    p = git(top, "worktree", "list", "--porcelain", check=False)
+    want = os.path.realpath(wt)
+    return any(os.path.realpath(line[9:]) == want for line in p.stdout.splitlines() if line.startswith("worktree "))
 
 
 def sandbox_down(wt):
@@ -318,12 +444,12 @@ def sandbox_down(wt):
 
 
 def every():
-    """The worktrees in ROOT: [(path, number)]"""
+    """The worktrees in ROOT: [(path, number)], the number its task has now (worktree_own.py)"""
     out = []
     for wt in sorted(ROOT.glob("*-*")) if ROOT.is_dir() else []:
-        n = wt.name.rsplit("-", 1)[1]
-        if n.isdigit() and (wt / ".git").exists():
-            out.append((wt, int(n)))
+        k = folder_number(wt)
+        if k is not None and (wt / ".git").exists():
+            out.append((wt, number_of(wt)))
     return out
 
 
@@ -343,17 +469,20 @@ def waiting():
     out = {}
     for (_, into), numbers in groups.items():
         where = next(iter(numbers.values()))   # a worktree: its checkout may be gone
+        by_branch = {folder_number(wt): n for n, wt in numbers.items()}
         p = git(where, "for-each-ref", f"--format=%(refname:short) %(ahead-behind:{into}) %(committerdate:unix)",
                 "refs/heads/task/", check=False)
         for line in p.stdout.splitlines() if p.returncode == 0 else []:
             parts = line.split()
-            n = parts[0].rsplit("/", 1)[1] if len(parts) == 4 else ""
-            if n.isdigit() and int(n) in numbers and parts[1].isdigit() and int(parts[1]) > 0:
-                out.setdefault(int(n), []).append(
-                    (int(parts[1]), into, int(parts[3]) if parts[3].isdigit() else 0, numbers[int(n)]))
+            k = parts[0].rsplit("/", 1)[1] if len(parts) == 4 else ""
+            # The branch is named for the folder's number; the task's may be another now (worktree_own.py)
+            n = by_branch.get(int(k)) if k.isdigit() else None
+            if n is not None and parts[1].isdigit() and int(parts[1]) > 0:
+                out.setdefault(n, []).append(
+                    (int(parts[1]), into, int(parts[3]) if parts[3].isdigit() else 0, numbers[n]))
         for n, wt in numbers.items():   # unland's work waits again (#4697); a file read for the others
             if not any(w == wt for *_, w in out.get(n, [])) and (git_dir(wt) / TAKEN_BACK).is_file():
-                back = taken_back(wt, into, BRANCH.format(n=n))
+                back = taken_back(wt, into, branch_of(wt, n))
                 at = git(wt, "log", "-1", "--format=%ct", back[-1], check=False).stdout.strip() if back else ""
                 if back:
                     out.setdefault(n, []).append((len(back), into, int(at) if at.isdigit() else 0, wt))

@@ -39,15 +39,23 @@ def starting(task):
     return locked(_key(task))
 
 
+def unless_starting(task):
+    """The task's start lock if no one holds it, without waiting: `with unless_starting(t) as got:`, got false when
+    another process is starting it. The worktrees' tidy (#4698) takes it so: a start may hold its own task's lock while
+    it tidies the others', and two such waiting for each other would never end."""
+    return locked(_key(task), wait=False)
+
+
 @contextlib.contextmanager
-def locked(name):
+def locked(name, wait=True):
     """A lock of this name, whoever holds it in whatever process: a task's start, a project manager's or an app's
-    conversation's (pm.py, chat.py, #4703), the file their sessions are kept in"""
+    conversation's (pm.py, chat.py, #4703), the file their sessions are kept in. Yields True once held; with wait
+    false, False at once when another process holds it."""
     key = re.sub(r"[^A-Za-z0-9@._-]", "_", name)
     if key in _held:
         _held[key][1] += 1
         try:
-            yield
+            yield True
         finally:
             _held[key][1] -= 1
         return
@@ -55,9 +63,13 @@ def locked(name):
     d.mkdir(parents=True, exist_ok=True)
     fd = os.open(d / f"{key}.lock", os.O_RDWR | os.O_CREAT, 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            yield False
+            return
         _held[key] = [fd, 1]
-        yield
+        yield True
     finally:
         _held.pop(key, None)
         os.close(fd)        # closing drops the flock

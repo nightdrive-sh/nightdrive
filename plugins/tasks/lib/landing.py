@@ -193,18 +193,19 @@ def every():
 
 
 @store.locked()
-def record(n, out):
-    """A landing worktree.land made: what unland reverts"""
+def record(n, out, uid=""):
+    """A landing worktree.land made: what unland reverts. uid: the task's, as its number may move (follow())"""
     kept = every()
     kept.setdefault(str(n), []).append({
         "checkout": out["checkout"], "base": out["base"], "before": out["before"], "head": out["full"],
-        "commits": out["commits"], "at": datetime.now().isoformat(timespec="seconds"), "unlanded": ""})
+        "commits": out["commits"], "at": datetime.now().isoformat(timespec="seconds"), "unlanded": "", "uid": uid})
     store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
 
 
-def pending(n, head=""):
-    """Task n's landings not taken back, newest first; head (a prefix of its hash): only that one"""
-    rows = [r for r in every().get(str(n), []) if not r.get("unlanded")]
+def pending(n, head="", uid=""):
+    """Task n's landings not taken back, newest first; head (a prefix of its hash): only that one; uid: not another
+    task's that had the number"""
+    rows = [r for r in every().get(str(n), []) if not r.get("unlanded") and (not uid or r.get("uid", "") in ("", uid))]
     if head:
         rows = [r for r in rows if r["head"].startswith(head)]
     return rows[::-1]
@@ -214,7 +215,7 @@ def card(ref, head=""):
     """What tasks_unland's card shows: the commits it takes back, and from where"""
     _, _, task = store.find(ref)
     n = numbering.number(task)
-    rows = pending(n, head)
+    rows = pending(n, head, task.get("UID"))
     if not rows:
         raise ValueError(f"#{n} has no landing to take back" + (f" with head {head}." if head else "."))
     return {"Task": f"#{n} {task.get('SUMMARY')}", "From": f"{rows[0]['base']} in {rows[0]['checkout']}",
@@ -226,7 +227,7 @@ def unland(ref, head=""):
     them. Refuses when the checkout has another branch out, a landing isn't in it anymore, or a revert conflicts."""
     _, _, task = store.find(ref)
     n = numbering.number(task)
-    rows = pending(n, head)
+    rows = pending(n, head, task.get("UID"))
     if not rows:
         raise ValueError(f"#{n} has no landing to take back" + (f" with head {head}." if head else "."))
     top, base = rows[0]["checkout"], rows[0]["base"]
@@ -255,7 +256,7 @@ def unland(ref, head=""):
     if p.returncode:
         raise ValueError(f"{top} didn't take the revert: " + (p.stderr or p.stdout).strip())
     # Its worktree's next Land brings the work back (lander.relands): its commits are in base's history all the same
-    wt = worktree.find(n, top)
+    wt = worktree.find(n, top, task.get("UID"))
     if wt:
         worktree.keep_taken_back(wt, made)
     with store.locked():
@@ -270,3 +271,19 @@ def unland(ref, head=""):
             "reverted": [c for r in rows for c in r["commits"]],
             "hypr_reloaded": hypr_reload.after(top, start, cur),   # as after a landing (#4166)
             "head": worktree.git(top, "rev-parse", "--short", "HEAD")}
+
+
+def follow(uid, old, new, theirs=False):
+    """A task renumbered old -> new (numbering.after_pull, under store.locked): its landings here go with it, for its
+    unland and land --state, and not to the task that has old now (#4698). One recorded without a uid is its when its
+    worktree followed it (theirs)."""
+    kept = every()
+    rows = kept.get(str(old), [])
+    going = [r for r in rows if r.get("uid") == uid or (theirs and not r.get("uid"))]
+    if not going:
+        return
+    kept[str(old)] = [r for r in rows if r not in going]
+    if not kept[str(old)]:
+        del kept[str(old)]
+    kept.setdefault(str(new), []).extend(dict(r, uid=uid) for r in going)
+    store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")

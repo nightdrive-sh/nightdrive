@@ -116,7 +116,7 @@ the work back with what came since. Either
 reloads Hyprland when it changed its config in the desktop's own checkout (a `.lua` in `config/hypr/` or a plugin). On
 a conflict Claude resolves it, or asks. A project's ⋯ menu › **Land without asking** switched on lets its runs land by themselves
 once their tests pass, saying so in the thread (`tasks folder LIST --land auto|ask`). Once the task is done and its
-branch landed, the worktree goes (`tasks worktrees` lists them, `--tidy` removes those). Switching off **A worktree for each task**
+branch landed, the worktree goes once nothing works in it any more (a turn, Try's window or terminal, a shell there) (`tasks worktrees` lists them, `--tidy` removes those). Switching off **A worktree for each task**
 in the same menu has runs work in the folder itself (`tasks folder LIST --worktree off`); sessions begun before keep their folder.
 **Try** on the task's page tries the change before it lands, on your real data: an app it changes opens a second window
 from the worktree beside yours (the open one comes forward the next time), other changes a terminal in the
