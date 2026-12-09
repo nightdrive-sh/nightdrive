@@ -109,16 +109,23 @@ def offer(tool, arguments, answer, state=None):
         answer["content"].append({"type": "text", "text": f"(This change can't be undone: its undo {e})"})
         return
     now = {**(state or {}), **arguments, **(answer.get("structuredContent") or {})}
-    entry = changes.add({
-        "tool": tool.name, "notice": notice_text(tool, now),
-        "arguments": arguments, "before": state or {}, "do": argv, "stdin": stdin, "undo": undo,
-        "remake": tool.spec["undo"], "dir": str(tool.dir), "timeout": run.timeout_of(tool),
-        "area": tool.area, "options_from": tool.spec.get("options_from", []),
-        "deletes": bool(tool.spec.get("deletes")), "server": server_id(os.getpid()),
-        "many": tool.spec.get("notice_many"),
-        # Ask Claude's conversation it was made in (its server's env, ask-claude.d/setup.sh): its card's Undo (#3157)
-        **({"ask": ask} if (ask := os.environ.get("NIGHTDRIVE_ASK_ID")) else {}),
-    }, batch=tool.spec.get("notify", True))
+    try:
+        entry = changes.add({
+            "tool": tool.name, "notice": notice_text(tool, now),
+            "arguments": arguments, "before": state or {}, "do": argv, "stdin": stdin, "undo": undo,
+            "remake": tool.spec["undo"], "dir": str(tool.dir), "timeout": run.timeout_of(tool),
+            "area": tool.area, "options_from": tool.spec.get("options_from", []),
+            "deletes": bool(tool.spec.get("deletes")), "server": server_id(os.getpid()),
+            "many": tool.spec.get("notice_many"),
+            # Ask Claude's conversation it was made in (its server's env, ask-claude.d/setup.sh): its card's Undo
+            # (#3157)
+            **({"ask": ask} if (ask := os.environ.get("NIGHTDRIVE_ASK_ID")) else {}),
+        }, batch=tool.spec.get("notify", True))
+    except Exception as e:
+        # The change is made all the same: Claude hears it has no undo, and the server's log why (registry.py)
+        answer["content"].append({"type": "text", "text": "(This change can't be undone: it couldn't be logged "
+                                                          f"({type(e).__name__}). Tell the user.)"})
+        raise
     # A tool whose change is plain to see where it lands, and shouldn't interrupt (inbox_post: a message is the
     # opposite of a notification), says notify: false. It is logged all the same, for recent_changes and undo_change.
     if tool.spec.get("notify", True):

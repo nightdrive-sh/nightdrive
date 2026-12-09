@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Ask Claude's card Undo (#3157): `python3 config/mcp/undo_turn_test.py`. A turn's changes are those of its
-conversation made since it started; they are undone newest first, those already undone are left alone, the rows of
-their batches are shown again as they now stand, and a failure stops it with those before it undone. The change tool's
-entry is marked with the conversation from the server's env. The log is a file of its own; undo.perform and the rows
+conversation made since it started; they are undone newest first, those already undone (or undone meanwhile, #4733)
+are left alone, the rows of their batches are shown again as they now stand, and a failure stops it with those before
+it undone. The change tool's entry is marked with the conversation from the server's env. The log is a file of its own; undo.perform and the rows
 are stand-ins (undo_test.py tests perform itself)."""
 
 import os
@@ -31,7 +31,7 @@ class Turn(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.performed, self.rows, self.fail = [], [], None
+        self.performed, self.rows, self.fail, self.meanwhile = [], [], None, None
         for p in (mock.patch.object(changes, "FILE", Path(self.tmp.name) / "claude-changes.jsonl"),
                   mock.patch.object(undo, "perform", side_effect=self.perform),
                   mock.patch.object(undo, "show", side_effect=lambda lead, action: self.rows.append((lead, action)))):
@@ -43,6 +43,9 @@ class Turn(unittest.TestCase):
         self.assertFalse(claude)   # the user's own button, as the notification's
         if entry_id == self.fail:
             raise ToolError(f"Undo of change {entry_id} failed")
+        if entry_id == self.meanwhile:   # the notification's Undo got there first, after the turn's were picked
+            changes.mark(entry_id, "undone")
+            raise ToolError(f"Change {entry_id} is undone already.")
         self.performed.append(entry_id)
         changes.mark(entry_id, "undone")
 
@@ -76,6 +79,13 @@ class Turn(unittest.TestCase):
         changes.mark(b, "undone")
         self.assertEqual(undo_turn.undo_turn(CONV, self.start), {"undone": ["Added A"]})
         self.assertEqual(self.performed, [a])
+
+    def test_undone_meanwhile_passed_over(self):
+        a, b, c = self.add("Added A"), self.add("Added B"), self.add("Added C")
+        self.meanwhile = b
+        self.assertEqual(undo_turn.undo_turn(CONV, self.start), {"undone": ["Added C", "Added A"]})
+        self.assertEqual(self.performed, [c, a])
+        self.assertEqual(changes.get(b)["state"], "undone")
 
     def test_nothing_left(self):
         changes.mark(self.add("Added A"), "undone")

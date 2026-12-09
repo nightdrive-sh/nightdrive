@@ -50,12 +50,18 @@ def listing(conversation, since_ms):
 
 
 def undo_turn(conversation, since_ms):
-    """Undoes the turn's changes still in place, newest first; {"undone"}. ToolError stops it."""
+    """Undoes the turn's changes still in place, newest first; {"undone"}. ToolError stops it. One undone meanwhile
+    (the notification's Undo, undo_change) is passed over, not taken for a failure that leaves the rest (#4733)."""
     todo = [e for e in reversed(made(conversation, since_ms)) if e.get("state") == "done"]
     undone, leads = [], []
     try:
         for entry in todo:
-            undo.perform(entry["id"], "undo")
+            try:
+                undo.perform(entry["id"], "undo")
+            except ToolError:
+                if still_done(entry["id"]):
+                    raise
+                continue
             undone.append(entry["notice"])
             lead = entry.get("batch", entry["id"])
             if lead not in leads:
@@ -63,6 +69,12 @@ def undo_turn(conversation, since_ms):
     finally:
         refresh(leads)
     return {"undone": undone}
+
+
+def still_done(entry_id):
+    """The entry is in the log and in place: an undo of it that failed is a failure, not one undone meanwhile."""
+    entry = changes.get(entry_id)
+    return entry is not None and entry.get("state") == "done"
 
 
 def refresh(leads):

@@ -90,11 +90,18 @@ def write(entries):
     """The whole log at once (a file beside it, renamed over it), so a reader never sees half of it. Readable by the
     user alone (600): it holds the tools' arguments, a draft's text say (#1837); a log from before gets it here too."""
     tmp = FILE.with_name(FILE.name + ".tmp")
+    # ASCII: an argument's lone surrogate (a file name's undecodable byte, "\udc80") can't be written as UTF-8, and
+    # the change it belongs to has already been made (#4733)
+    text = "".join(json.dumps(e, ensure_ascii=True) + "\n" for e in kept(entries))
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    os.fchmod(fd, 0o600)   # a .tmp left behind by a crash keeps its old mode through O_CREAT
-    with os.fdopen(fd, "w") as f:
-        f.write("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in kept(entries)))
-    os.replace(tmp, FILE)
+    try:
+        os.fchmod(fd, 0o600)   # a .tmp left behind by a crash keeps its old mode through O_CREAT
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+        os.replace(tmp, FILE)
+    except BaseException:
+        tmp.unlink(missing_ok=True)   # a full disk: the log stays as it was, without a half-written copy beside it
+        raise
 
 
 def private():
