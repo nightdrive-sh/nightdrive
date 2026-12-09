@@ -243,11 +243,12 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "id": {"type": "string", "title": "Task", "description": "The task's id from tasks_list"}
+          "id": {"type": "string", "title": "Id", "description": "The task's id from tasks_list"}
         },
         "required": ["id"],
         "additionalProperties": false
       },
+      "card": ["tasks", "card", "--json", "--", "{id}"],
       "command": ["tasks", "trash", "--json", "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],

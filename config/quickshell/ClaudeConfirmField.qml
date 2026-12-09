@@ -17,13 +17,14 @@ Column {
         visible: !f.entry.long
         width: parent.width
         spacing: 10
+        // The value's size, dim: a smaller label sat above the value's line in Inter, its x-height lower (#4917)
         Text {
             width: f.labelWidth
             text: f.entry.label || ""
             textFormat: Text.PlainText
             color: Theme.dim
             elide: Text.ElideRight
-            font { family: Theme.font; pixelSize: Theme.size.small }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
         Text {
             width: parent.width - f.labelWidth - 10

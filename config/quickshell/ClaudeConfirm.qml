@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.kit as Kit
 
 // Claude's confirmation card: an action with consequences (sending a mail, a device, installing) that Claude asked
 // Nightdrive's MCP server to do waits here for the user (config/mcp/confirm.py, Dashboard #1766), and so does any call
@@ -124,6 +125,9 @@ PanelWindow {
     }
 
     FileView { id: reqFile; blockLoading: true; printErrors: false }
+    // The apps' look, for the buttons: Deny and Allow are the kit's AppButton with their keys as caps, as Tasks' own
+    // Allow / Deny (ClaudePermit.qml), rather than a look of this card's own (#4917)
+    Kit.AppLook { id: look }
 
     // Typing elsewhere keeps the keyboard there: the card takes it once the typing has paused
     Typing {
@@ -212,7 +216,8 @@ PanelWindow {
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         color: Theme.title
-                        font { family: Theme.font; pixelSize: Theme.size.text; bold: true }
+                        // A dialog's question: lead and demibold, as Inter's bold read heavy beside the rows (#4917)
+                        font { family: Theme.font; pixelSize: Theme.size.lead; weight: Theme.weight.demibold }
                     }
                     Text {
                         width: parent.width
@@ -220,7 +225,7 @@ PanelWindow {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Theme.dim
-                        font { family: Theme.font; pixelSize: Theme.size.caption }
+                        font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                 }
             }
@@ -285,11 +290,11 @@ PanelWindow {
 
             Item {
                 width: parent.width
-                height: 38
-                ClaudeWriteButton {
+                height: allowButton.height
+                Kit.AppButton {
                     id: deny
-                    anchors.bottom: parent.bottom
-                    keys: ["Esc"]; label: "Deny"
+                    c: look; large: true
+                    glyph: "x"; label: "Deny"; cap: "Esc"
                     onClicked: win.decide("deny")
                 }
                 Text {
@@ -301,20 +306,23 @@ PanelWindow {
                     text: (!win.grabbed && win.left < (win.req.timeout || 60) - 1 ? "Click or stop typing to answer · "
                            : !win.seenAll ? "Scroll to the end to allow · " : "") + "Denied in " + win.left + " s"
                     color: win.left <= 10 ? Theme.warning : Theme.dim
-                    font { family: Theme.font; pixelSize: Theme.size.caption }
+                    font { family: Theme.font; pixelSize: Theme.size.small }
                 }
-                ClaudeWriteButton {
+                // Not enabled: false, which would also fade them, but dimmed by hand and the click refused until armed
+                Kit.AppButton {
                     id: restButton
                     visible: !!win.req.rest
-                    anchors { right: allowButton.left; rightMargin: 8; bottom: parent.bottom }
-                    keys: ["Shift", "Enter"]; label: "Allow all"
+                    anchors { right: allowButton.left; rightMargin: 8 }
+                    c: look; large: true
+                    glyph: "check-check"; label: "Allow all"; cap: "⇧⏎"
                     opacity: win.armed && win.seenAll ? 1 : 0.4
                     onClicked: if (win.armed && win.seenAll) win.decide("rest")
                 }
-                ClaudeWriteButton {
+                Kit.AppButton {
                     id: allowButton
-                    anchors { right: parent.right; bottom: parent.bottom }
-                    keys: ["Enter"]; label: "Allow"; strong: true
+                    anchors.right: parent.right
+                    c: look; large: true; strong: true
+                    glyph: "check"; label: "Allow"; cap: "⏎"
                     opacity: win.armed && win.seenAll ? 1 : 0.4
                     onClicked: if (win.armed && win.seenAll) win.decide("allow")
                 }

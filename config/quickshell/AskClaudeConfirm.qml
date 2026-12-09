@@ -7,30 +7,14 @@ import qs.kit as Kit
 // and its own buttons for the mouse.
 // A long request (a mail's text) gets the full card instead, which wants it read to the end.
 Rectangle {
-    id: c
+    id: root
     property var card: null              // ClaudeConfirm: req, left, keyArmed
     property int fontSize: 17
     readonly property var req: card ? card.req : ({})
 
-    // An answer as the launcher's footer shows a key: its cap (Kit.Key), then what it does; both bright, as neither is
-    // the one to take without reading. A click counts as the key
-    component Action: Row {
-        id: act
-        property string key: ""
-        property string label: ""
-        signal clicked()
-        spacing: 4
-        Kit.Key { key: act.key }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            leftPadding: 4
-            text: act.label
-            color: Theme.text
-            font { family: Theme.font; pixelSize: Theme.size.small }
-        }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: act.clicked() }
-    }
+    // Its buttons are the kit's AppButton with their keys as caps, as the desktop's card (ClaudeConfirm.qml) and Tasks'
+    // own Allow / Deny have them (#4917)
+    Kit.AppLook { id: look }
 
     height: body.implicitHeight + 24
     radius: 10
@@ -49,7 +33,7 @@ Rectangle {
             Text {
                 id: glyph
                 anchors.verticalCenter: parent.verticalCenter
-                text: Icons.g(c.req.glyph || "shield-alert")
+                text: Icons.g(root.req.glyph || "shield-alert")
                 color: Theme.warning
                 font { family: Icons.family; pixelSize: 18 }
             }
@@ -57,15 +41,15 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - glyph.width - 10
                 // An act's title says what it does ("Send an email"); an Ask names the kind, then the tool
-                text: c.req.heading || "Claude asks to: " + (c.req.title || "")
+                text: root.req.heading || "Claude asks to: " + (root.req.title || "")
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.title
-                font { family: Theme.font; pixelSize: c.fontSize - 3; bold: true }
+                font { family: Theme.font; pixelSize: root.fontSize - 3; weight: Theme.weight.demibold }
             }
         }
         Repeater {
-            model: c.req.fields || []
+            model: root.req.fields || []
             ClaudeConfirmField {
                 required property var modelData
                 width: body.width
@@ -73,30 +57,32 @@ Rectangle {
             }
         }
         Text {      // what follows from allowing it: a read goes to Anthropic, a change can be undone, a delete maybe not
-            visible: !!c.req.note
+            visible: !!root.req.note
             width: parent.width
-            text: c.req.note || ""
+            text: root.req.note || ""
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.dim
             font { family: Theme.font; pixelSize: Theme.size.small }
         }
         Text {
-            text: "Denied in " + (c.card ? c.card.left : 0) + " s"
-            color: c.card && c.card.left <= 10 ? Theme.warning : Theme.dim
+            text: "Denied in " + (root.card ? root.card.left : 0) + " s"
+            color: root.card && root.card.left <= 10 ? Theme.warning : Theme.dim
             font { family: Theme.font; pixelSize: Theme.size.small }
         }
         // Its buttons under it, on the left where the eye already is; a click counts after the same moment as Enter
         Row {
-            spacing: 18      // as between the footer's actions
-            Action {
-                key: "Enter"; label: "Allow"
-                opacity: c.card && c.card.armed ? 1 : 0.4
-                onClicked: if (c.card && c.card.armed) c.card.decide("allow")
+            spacing: 8
+            Kit.AppButton {
+                c: look; strong: true
+                glyph: "check"; label: "Allow"; cap: "⏎"
+                opacity: root.card && root.card.armed ? 1 : 0.4
+                onClicked: if (root.card && root.card.armed) root.card.decide("allow")
             }
-            Action {
-                key: "Esc"; label: "Deny"
-                onClicked: if (c.card) c.card.decide("deny")
+            Kit.AppButton {
+                c: look
+                glyph: "x"; label: "Deny"; cap: "Esc"
+                onClicked: if (root.card) root.card.decide("deny")
             }
         }
     }

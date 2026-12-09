@@ -477,6 +477,16 @@ def cmd_trash(a):
     return changed(lst, task, sid, a, "Moved to the trash", "task.trashed")
 
 
+def cmd_card(a):
+    """What Claude's confirmation card shows for a call on a task (mcp.json's "card", config/mcp/confirm.py): its
+    number and title, and its list, as an id alone (26cbe3aa-…) said nothing about which task would go (#4917).
+    A task that isn't there stops the call before the card, with find's message"""
+    lst, _, task = store.find(a.id)
+    n = numbering.number(task)
+    title = task.get("SUMMARY") or "(no title)"
+    return {"Task": f"#{n} {title}" if n else title, "List": lst["name"]}
+
+
 def cmd_restore(a):
     paths = store.restore(a.undo)
     quick.restored(paths)
@@ -553,6 +563,7 @@ def parser():
     c.add_argument("id")
     command("trash", cmd_trash).add_argument("id")
     command("restore", cmd_restore).add_argument("undo")
+    command("card", cmd_card).add_argument("id")
     order.add_commands(command)
     lists.add_commands(command)
     look.add_commands(command)
