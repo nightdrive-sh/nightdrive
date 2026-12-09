@@ -317,8 +317,7 @@ def stop(ref):
 
 def permit(ref, allow, chosen=(), said="", request=None):
     lst = store.find_list(ref)
-    user_given.answered(user_given.of_pm(lst), runs.asking(own(lst)) or {}, chosen, said)    # first: work.permit
-    ask = runs.answer(own(lst), allow, chosen, said, request)
+    ask = user_given.answer(user_given.of_pm(lst), own(lst), allow, chosen, said, request)
     return {"list": lst["name"], "tool": ask["tool"], "allowed": allow}
 
 

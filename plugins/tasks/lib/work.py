@@ -421,9 +421,7 @@ def permit(ref, allow, chosen=(), said="", request=None):
     sid = task.get(SESSION)
     if not sid:
         raise ValueError(f"#{numbering.number(task)} has no session.")
-    # Before the answer is written: the mirror sends it at once, with only the files given by then (#4702)
-    user_given.answered(user_given.of_task(task), runs.asking(sid) or {}, chosen, said)
-    ask = runs.answer(sid, allow, chosen, said, request)
+    ask = user_given.answer(user_given.of_task(task), sid, allow, chosen, said, request)
     track.answered(task)
     return {"number": numbering.number(task), "tool": ask["tool"], "allowed": allow}
 

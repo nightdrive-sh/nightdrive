@@ -97,6 +97,9 @@ def turn_lines(sid, said, path=""):
         state = "failed" if end.get("status") in ("error", "cancelled") and changed_at(path) <= end.get("at", 0) else ""
     if not state:      # ended well without an init line (a fake Claude, an old turn): nothing is known to be lost
         return []
+    import remote_files     # here: it brings the ssh side, which a run here doesn't need
+    if state == "failed" and not remote_files.sent_here(sid, text):
+        return []           # the host's own words, not the user's to send again (#4702)
     out = [dict(p, pending=state, at=head.get("at", 0)) for p in parts]
     if state == "failed" and end.get("message"):
         out[-1]["error"] = end["message"]

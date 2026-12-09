@@ -140,6 +140,46 @@ class Mirrored(unittest.TestCase):
         self.m.send_news(self.p)
         self.assertEqual(self.put, [str(self.pic)])
 
+    def test_messages_given_back_as_one(self):
+        """The host's turn takes all that waits as one prompt and gives it back whole: taken, a made-up part not"""
+        import remote_files
+        self.queue("First", f"Second\n\n{image(self.pic)}")
+        self.m.send_news(self.p)
+        a, b = self.sent()[-1]["texts"]
+        self.queue()
+        self.m.take({"op": "returned", "texts": [f"{a}\n\n{b}", f"{a}\n\n[File: {self.secret}]"], "count": 2})
+        self.assertEqual([json.loads(l) for l in self.runs.files("s")["queue"].read_text().splitlines()],
+                         [f"First\n\nSecond\n\n{image(self.pic)}"])
+        # A failed prompt in the thread: Retry only for what went from here, as written here
+        self.assertTrue(remote_files.sent_here("s", f"First\n\nSecond\n\n{image(self.pic)}"))
+        self.assertFalse(remote_files.sent_here("s", f"[File: {self.secret}]"))
+        self.assertTrue(remote_files.sent_here("here", f"[File: {self.secret}]"))      # a run on this computer
+
+    def test_an_answer_to_another_question_gives_nothing(self):
+        import user_given
+        mine = {"id": "A", "input": {"questions": [{"question": "Which?", "options": [{"label": "Plain"}]}]}}
+        os_env = {k: os.environ.pop(k) for k in ("CLAUDECODE", "NIGHTDRIVE_MCP") if k in os.environ}
+        real = (self.runs.asking, self.runs.answer)
+
+        def answer(sid, allow, chosen, said, request):      # as runs.answer: only to the question now asked
+            now = self.runs.asking(sid)
+            if not now or now["id"] != request:
+                raise ValueError("It asks something else now")
+            return now
+        self.runs.answer = answer
+        try:
+            for now in (None, dict(mine, id="B")):     # the question gone, or another in its place
+                self.runs.asking = lambda sid: now
+                with self.assertRaises(ValueError):
+                    user_given.answer("task:T", "s", True, [f"[File: {self.secret}]"], "", "A")
+                self.assertEqual(given_files.held("task:T"), [str(self.pic)])
+            self.runs.asking = lambda sid: mine
+            user_given.answer("task:T", "s", False, [], f"Mine\n\n[File: {self.secret}]", "A")
+            self.assertEqual(given_files.held("task:T"), [str(self.pic), str(self.secret)])
+        finally:
+            self.runs.asking, self.runs.answer = real
+            os.environ.update(os_env)
+
     def test_a_message_or_a_choice_naming_a_file_not_given(self):
         # tasks_message's text (handoff.message): Claude's words, which gave no file
         self.queue(f"[From the session of task #2 X: answer it with tasks_message 2.]\n\n[File: {self.secret}]")

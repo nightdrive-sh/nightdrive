@@ -32,6 +32,7 @@ MAX_BYTES = 100 << 20     # a file bigger than this isn't copied (it goes base64
 TIMEOUT = 300             # s: one message's files
 KEPT_TEXTS = 100          # messages sent changed, kept to know them again when the host says it took them
 KEPT_SENT = 300           # the newest messages sent, by their hash: what the host may give back
+MAX_PARTS = 60            # blank-line pieces of a text given back tried as joined messages; past it, whole only
 
 
 def kept(sid):
@@ -171,11 +172,35 @@ def sent_all(host, sid, texts):
     return out
 
 
+def joined(text, known):
+    """Whether text is one or more texts known(…) joined by a blank line: the host's turn takes all that waits as one
+    prompt (turn.take_queue) and gives that back whole"""
+    parts = text.split("\n\n")
+    if len(parts) > MAX_PARTS:
+        return known(text)
+    covered = [True] + [False] * len(parts)        # covered[i]: parts[:i] are known texts, one after another
+    for i in range(len(parts)):
+        if covered[i]:
+            for j in range(i + 1, len(parts) + 1):
+                covered[j] = covered[j] or known("\n\n".join(parts[i:j]))
+    return covered[-1]
+
+
 def ours(sid, texts):
     """Of the texts the host gives back, those it was sent from here: one it made up would wait in the queue as the
     user's, and go to it again with the files its lines name"""
     sent = set(kept(sid)["sent"])
-    return [t for t in texts if isinstance(t, str) and digest(t) in sent]
+    return [t for t in texts if isinstance(t, str) and joined(t, lambda part: digest(part) in sent)]
+
+
+def sent_here(sid, text):
+    """Whether a run's prompt, as the thread shows it (back), went from here: always for a run here. The host writes
+    a remote run's events, and a failed prompt of its own would show as the user's with Retry, which gives its files"""
+    if not remote.folder_of(sid):
+        return True
+    k = kept(sid)
+    sent, written = set(k["sent"]), set(k["texts"].values())
+    return isinstance(text, str) and joined(text, lambda part: part in written or digest(part) in sent)
 
 
 def carry_answer(host, sid, answer):
