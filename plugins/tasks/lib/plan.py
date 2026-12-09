@@ -7,6 +7,8 @@ task finished: #4061 split itself into 8 tasks and said done, and showed Finishe
 - **Accepted:** X-NIGHTDRIVE-PLAN-ACCEPTED, when the user accepted it (`tasks accept ID`, the page's and row's Accept
   plan). The task stays open as an effort: out of Needs you, its state its progress (0/8) instead of Finished or Ready,
   until the last task inside is done and it goes to Review for the user's Done (inner_done.review: All 8 done).
+- Once nothing is inside it any more (the last task inside moved out or trashed, inner_done.emptied; Claude's done
+  with none inside), it is neither: the user's Done on it marks it done, never Accept plan (#4872).
 - The user's Done on it is as on any task with open tasks inside: it asks first, and closes them too (inner_done.py).
 """
 
@@ -33,6 +35,12 @@ def set_ready(task, on):
         task.set(PLAN, ics.stamp())
     else:
         task.remove(PLAN)
+
+
+def clear(task):
+    """Neither plan ready nor accepted: a task with nothing inside is no plan nor effort (#4872)"""
+    set_ready(task, False)
+    task.remove(ACCEPTED)
 
 
 def accept(task):

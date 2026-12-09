@@ -90,6 +90,12 @@ def by_claude(a, after):
                 + f" {waits}, and goes to Review for the user's Done once the last of them is done")
     else:
         track.set_ready(task, True)
+        # Nothing open inside: no plan waits for Accept plan, which the user's Done would otherwise be (#4872); with
+        # nothing inside at all, no effort either
+        if inner_done.inside(task.get("UID"), every):
+            plan.set_ready(task, False)
+        else:
+            plan.clear(task)
         waits_for.put(task, after, every)       # Ready once those are done (#4369)
         held, topic = waits_for.open_of(task, waits_for.open_numbers(every)), "task.ready"
         said = waits_for.words(held) + ", then in Review" if held else "in Review"

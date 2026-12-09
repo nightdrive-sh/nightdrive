@@ -350,7 +350,9 @@ def edited(a):
         if clash:
             return {"clash": True, "note": note_edit.plain(task.get("DESCRIPTION")), "merged": a.note}
         merged = a.note != mine
+    left = None     # the task it moves out of, when that leaves nothing open in its plan (#4872)
     if a.parent is not None:
+        was = work.parent(task)
         up = store.find(a.parent)[2] if a.parent else None
         if up is not None and up.get("UID") == task.get("UID"):
             raise ValueError("A task can't go inside itself.")
@@ -359,6 +361,8 @@ def edited(a):
         if up is not None and work.parent(task) != up.get("UID"):
             inside.put_last(task, up.get("UID"))     # after the tasks already in it, not by when it was made
         work.set_parent(task, up.get("UID") if up is not None else "")
+        if was and was != work.parent(task):
+            left = inner_done.emptied(was, store.load(), task.get("UID"))
     # An open task moved into one in Review is work left in it: out of Review (#4084)
     held = inner_done.hold(work.parent(task), store.load()) if a.parent and not is_done(task) else None
     if a.title is not None:
@@ -394,10 +398,11 @@ def edited(a):
     dest = dest_list["path"] / path.name
     if dest != path and dest.exists():
         raise ValueError(f"{dest_list['name']} has a task with this file name already: nothing was changed.")
-    sid = store.snapshot(([path] if dest == path else [path, dest]) + ([held[1]] if held else []) + [p for p, _ in moved],
+    sid = store.snapshot(([path] if dest == path else [path, dest]) + [x[1] for x in (held, left) if x]
+                         + [p for p, _ in moved],
                          made=dest_list if dest_list.get("made") else None)
     store.save(dest, task)
-    for p, inner in ([held[1:]] if held else []) + moved:
+    for p, inner in [x[1:] for x in (held, left) if x] + moved:
         store.save(p, inner)
     if dest != path:
         path.unlink()
@@ -458,7 +463,11 @@ def cmd_seen(a):
 def cmd_trash(a):
     with store.locked():
         lst, path, task = store.find(a.id)
-        sid = store.snapshot([path])
+        # The last open task of a plan trashed: the plan ends (#4872)
+        left = inner_done.emptied(work.parent(task), store.load(), task.get("UID"))
+        sid = store.snapshot([path] + ([left[1]] if left else []))
+        if left:
+            store.save(left[1], left[2])
         store.trash(path)
         store.settle(sid)
     return changed(lst, task, sid, a, "Moved to the trash", "task.trashed")

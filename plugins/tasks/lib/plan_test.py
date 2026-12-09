@@ -96,6 +96,50 @@ class Plan(unittest.TestCase):
         r = self.ok("done", "--with-inner", str(top["number"]))
         self.assertEqual((r["done"], r["plan_ready"]), (True, False))
 
+    def state(self, t):
+        got = self.show(t)
+        return got["done"], got["ready"], got["plan_ready"], got["accepted"]
+
+    def test_moving_the_last_one_out_ends_the_plan(self):
+        # #4756's sequence (#4872): done with one inside, that one moved out, done again; then the user's Done
+        top, kids = self.effort(1)
+        self.ok("done", str(top["number"]), **CLAUDE)
+        self.ok("edit", "--parent", "", str(kids[0]["number"]))
+        self.assertEqual(self.state(top), (False, False, False, False), "nothing inside: no plan left")
+        r = self.ok("done", str(top["number"]), **CLAUDE)
+        self.assertEqual((r["ready"], r["plan_ready"], r["accepted"], r["open_inside"]), (True, False, False, 0))
+        self.assertEqual(self.ok("done", str(top["number"]))["done"], True, "the user's Done marks it done")
+
+    def test_an_accepted_plan_emptied_is_no_effort(self):
+        # Its last one trashed or moved out: neither plan nor effort, which #4756 was left (accepted:true)
+        top, kids = self.effort(1)
+        self.ok("done", str(top["number"]), **CLAUDE)
+        self.ok("accept", str(top["number"]))
+        self.ok("trash", str(kids[0]["number"]))
+        self.assertEqual(self.state(top), (False, False, False, False))
+        top, kids = self.effort(1)
+        self.ok("done", str(top["number"]), **CLAUDE)
+        self.ok("accept", str(top["number"]))
+        self.ok("edit", "--parent", "", str(kids[0]["number"]))
+        self.assertEqual(self.state(top), (False, False, False, False))
+
+    def test_moving_the_last_open_one_out_of_an_effort_is_review(self):
+        top, kids = self.effort(2)
+        self.ok("done", str(top["number"]), **CLAUDE)
+        self.ok("accept", str(top["number"]))
+        self.ok("done", str(kids[0]["number"]))
+        r = self.ok("edit", "--parent", "", str(kids[1]["number"]))
+        self.assertEqual(self.state(top), (False, True, False, True), "its done ones left: Review, as an effort")
+        # Its undo puts it back as it was
+        self.ok("restore", r["undo"])
+        self.assertEqual(self.state(top), (False, False, False, True))
+
+    def test_a_plan_with_open_ones_left_stays(self):
+        top, kids = self.effort(2)
+        self.ok("done", str(top["number"]), **CLAUDE)
+        self.ok("edit", "--parent", "", str(kids[0]["number"]))
+        self.assertEqual(self.state(top), (False, False, True, False))
+
 
 if __name__ == "__main__":
     unittest.main()

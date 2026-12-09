@@ -94,6 +94,24 @@ def review(task, every, closed=()):
     return x
 
 
+def emptied(uid, every, gone):
+    """The task uid when the task gone leaves it (moved out of it, trashed) and nothing open is left inside: its plan
+    ended (#4872). Plan ready with Done acting as Accept plan stayed on #4756 once its one task inside moved out.
+    Nothing inside at all: neither plan nor effort. Only done ones left in an accepted effort: Review, as the last one's
+    done does (review). Returns its (list, path, task), changed but not saved, None when it stays"""
+    x = next((x for x in every if uid and x[2].get("UID") == uid), None)
+    if x is None or store.is_done(x[2]) or not (plan.ready(x[2]) or plan.accepted(x[2])):
+        return None
+    if open_inside(x[2], every, (gone,)):
+        return None
+    if any(t.get("UID") != gone for _, _, t in inside(uid, every)):
+        plan.set_ready(x[2], False)
+        track.set_ready(x[2], True)
+    else:
+        plan.clear(x[2])
+    return x
+
+
 def hold(uid, every):
     """A task now has open work inside it (a task added or moved into it): out of Review, if it was there. Returns its
     (list, path, task), changed but not saved, so the change's snapshot keeps it too; None when it stays"""
