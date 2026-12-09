@@ -158,11 +158,26 @@ def crash(pid):
     return json.loads(out.splitlines()[-1]) if out else None
 
 
+def as_text(value):
+    """A journal field as text: journalctl's JSON gives one that isn't valid UTF-8 as a list of bytes. The kernel cuts
+    COMM at 15 bytes, which can split a multi-byte name; such a list broke `name in muted()` and ended the watcher, and
+    the crash was lost (#4745)."""
+    if isinstance(value, list):
+        try:
+            return bytes(value).decode(errors="replace")
+        except (TypeError, ValueError):
+            return ""
+    return value
+
+
+# The fields the watcher reads as strings: made text once, as each entry comes
+TEXT_FIELDS = ("COREDUMP_COMM", "COREDUMP_EXE", "COREDUMP_SIGNAL_NAME", "COREDUMP_UID", "COREDUMP_PID")
+
+
 def field(value):
     """A journal field for Claude's prompt: one line of printable text, cut at FIELD_CHARS. The crashed program sets
     it (a command line can hold a downloaded file's name), so it is untrusted."""
-    if isinstance(value, list):   # journalctl's JSON gives a field that isn't valid UTF-8 as bytes
-        value = bytes(value).decode(errors="replace")
+    value = as_text(value)
     text = "".join(ch if ch.isprintable() else " " for ch in str(value or ""))
     return text[:FIELD_CHARS] + ("…" if len(text) > FIELD_CHARS else "")
 
@@ -320,6 +335,9 @@ def watch():
             c = json.loads(line)
         except ValueError:
             continue
+        if not isinstance(c, dict):
+            continue
+        c.update({k: as_text(c[k]) for k in TEXT_FIELDS if k in c})
         name = c.get("COREDUMP_COMM", "")
         if c.get("COREDUMP_UID") != me or name in muted() or harmless(c):
             continue

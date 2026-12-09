@@ -105,6 +105,13 @@ class Watch(unittest.TestCase):
         self.assertEqual(self.watch(entry(10, "Hyprland")),
                          ["Hyprland crashed | /usr/bin/Hyprland (SIGSEGV)"])
 
+    def test_a_name_cut_inside_a_character(self):
+        # The kernel cuts COMM at 15 bytes, which can split a UTF-8 character: journalctl's JSON then gives the field
+        # as a list of bytes. It is shown (the broken byte replaced), and the watcher goes on to the next (#4745).
+        cut = {**entry(40, "P"), "COREDUMP_COMM": [80, 195]}
+        self.assertEqual(self.watch(cut, entry(41, "gedit")),
+                         sorted(["gedit crashed | /usr/bin/gedit (SIGSEGV)", "P\ufffd crashed | /usr/bin/P (SIGSEGV)"]))
+
     def test_sandbox_crashes_are_left_out(self):
         verify = "/bin/bash /home/nd/nightdrive/config/sandbox/inside check"
         shown = self.watch(entry(11, "Hyprland", podman(SANDBOX_ID), verify),
