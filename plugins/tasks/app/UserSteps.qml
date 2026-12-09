@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import qs
 import qs.kit
 
@@ -59,12 +60,23 @@ Column {
                     color: on ? root.c.primary : "transparent"
                     border.width: on ? 0 : 1.5
                     border.color: boxHover.hovered ? root.c.title : root.c.dim
-                    Text {
-                        anchors.centerIn: parent
+                    // The tick is drawn too (#4845): the font's "check" ran past the box's corner, off centre, its
+                    // stroke thin at that size. A path in the box's own units, centred on it, with an even stroke and
+                    // round ends, and the curve renderer keeps it sharp at any scale.
+                    Shape {
+                        anchors.fill: parent
                         visible: box.on
-                        text: Icons.g("check")
-                        font.family: Icons.familyMedium; font.pixelSize: 17
-                        color: root.c.bg
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeColor: root.c.solid
+                            strokeWidth: 2
+                            fillColor: "transparent"
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.RoundJoin
+                            startX: 3.9; startY: 8.3
+                            PathLine { x: 6.75; y: 11.15 }
+                            PathLine { x: 12.1; y: 5.2 }
+                        }
                     }
                     HoverHandler { id: boxHover; enabled: !root.done; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: !root.done; onTapped: root.tick(step.index, !step.modelData.done) }
