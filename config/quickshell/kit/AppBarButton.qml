@@ -32,11 +32,13 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 7
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.large ? root.glyphSize + 2 : root.glyphSize
             color: root.strong ? root.c.accent : root.hovered ? root.c.title : root.c.text     // AppButton's text colour (#3977)
         }
         Text {
+            textFormat: Text.PlainText
             visible: !root.compact && root.label !== ""
             anchors.verticalCenter: parent.verticalCenter
             // Medium as AppButton's (Tasks' bar): regular read thinner beside them (#3977)

@@ -30,7 +30,7 @@ FocusScope {
         e.accepted = true
     }
 
-    Text { id: title; visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
+    Text { id: title; textFormat: Text.PlainText; visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
     Flow {
         id: flow
         y: title.visible ? title.implicitHeight + 6 : 0
@@ -53,6 +53,7 @@ FocusScope {
                     anchors.centerIn: parent
                     spacing: 7
                     Text {
+                        textFormat: Text.PlainText
                         visible: !!chip.modelData.icon
                         anchors.verticalCenter: parent.verticalCenter
                         text: visible ? Icons.g(chip.modelData.icon) : ""

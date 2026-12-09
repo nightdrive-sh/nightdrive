@@ -103,6 +103,7 @@ AppPanel {
         }
     }
     Text {
+        textFormat: Text.PlainText
         visible: root.hint !== ""
         width: parent.width
         wrapMode: Text.WordWrap

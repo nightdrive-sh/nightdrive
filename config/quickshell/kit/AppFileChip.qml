@@ -23,12 +23,14 @@ Rectangle {
         spacing: 8
         Text {
             id: glyph
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(chip.glyph)
             font.family: Icons.family; font.pixelSize: 14
             color: chip.c.dim
         }
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, 300 - glyph.width - row.spacing)
             text: chip.name

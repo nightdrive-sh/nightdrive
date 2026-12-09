@@ -21,6 +21,7 @@ Row {
     spacing: Math.round(pixelSize / 4)
     Text {
         id: name
+        textFormat: Text.PlainText
         visible: root.logo == ""
         anchors.verticalCenter: parent.verticalCenter
         text: root.text; color: root.c.title

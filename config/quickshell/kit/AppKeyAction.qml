@@ -14,6 +14,7 @@ Row {
     spacing: 8
     KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: root.keys }
     Text {
+        textFormat: Text.PlainText
         anchors.verticalCenter: parent.verticalCenter
         text: root.label; font.family: root.c.font; font.pixelSize: root.pixelSize
         color: hover.hovered ? root.hoverColor : root.color

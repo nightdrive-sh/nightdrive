@@ -34,6 +34,7 @@ Rectangle {
 
     Text {
         id: label
+        textFormat: Text.PlainText
         anchors.centerIn: parent
         text: cap.glyph !== "" ? Icons.g(cap.glyph) : cap.letter ? cap.name.toUpperCase() : cap.name === "Hyper" ? "HYPER" : cap.name.toLowerCase()
         color: cap.ink

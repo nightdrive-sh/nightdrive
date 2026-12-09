@@ -18,12 +18,14 @@ Rectangle {
 
     Text {
         id: glyph
+        textFormat: Text.PlainText
         x: 12; anchors.verticalCenter: parent.verticalCenter
         text: Icons.g("triangle-alert"); font.family: Icons.family; font.pixelSize: 13
         color: root.c.danger
     }
     Text {
         id: line
+        textFormat: Text.PlainText
         anchors.left: glyph.right; anchors.leftMargin: 10
         anchors.right: close.left; anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter

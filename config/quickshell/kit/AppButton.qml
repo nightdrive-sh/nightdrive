@@ -70,6 +70,7 @@ Rectangle {
         spacing: root.large ? 8 : 7
         Text {
             id: glyphText
+            textFormat: Text.PlainText
             visible: root.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(root.glyph); font.family: Icons.familyLight; font.pixelSize: root.glyphSize

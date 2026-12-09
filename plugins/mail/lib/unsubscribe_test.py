@@ -53,6 +53,13 @@ class Header(unittest.TestCase):
         self.assertIsNone(from_header("<javascript:alert(1)>, <file:///etc/passwd>"))
         self.assertIsNone(from_header(""))
 
+    def test_markup_in_address_never(self):
+        # The address is shown in the bar's tip: a sender's <img> there loaded their picture (#4712)
+        self.assertIsNone(from_header("<mailto:a@b.example<img src='http://127.0.0.1:9/x'>>"))
+        msg = mail(html="<a href=\"mailto:a@b.example&lt;img src='http://127.0.0.1:9/x'&gt;unsubscribe\">Unsubscribe</a>")
+        self.assertIsNone(find(msg))
+        self.assertIsNone(unsubscribe.kind('https://b.example/u?"x'))
+
     def test_header_wins_over_body(self):
         msg = mail(html='<a href="https://shop.example/body-unsub">Unsubscribe</a>',
                    List_Unsubscribe="<https://shop.example/header-unsub>")

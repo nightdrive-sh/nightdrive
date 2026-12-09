@@ -30,6 +30,7 @@ Rectangle {
         TapHandler { onTapped: root.clicked() }
     }
     Text {
+        textFormat: Text.PlainText
         anchors.centerIn: parent
         text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.glyphSize
         color: root.hovered ? root.c.text : root.glyphColor

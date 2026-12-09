@@ -138,7 +138,7 @@ Rectangle {
                             y: root.layout.y[index] ?? 0
                             width: root.narrow ? root.room : (root.layout.cols[col]?.w ?? keyWidth + 20 + textWidth)
                             spacing: 10
-                            Text { text: modelData.title; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium; bottomPadding: 4 }
+                            Text { textFormat: Text.PlainText; text: modelData.title; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium; bottomPadding: 4 }
                             Repeater {
                                 model: modelData.keys
                                 delegate: Item {
@@ -154,6 +154,7 @@ Rectangle {
                                     }
                                     Text {
                                         id: what
+                                        textFormat: Text.PlainText
                                         x: group.keyColumn + 20
                                         y: parent.under ? 26 : (22 - line.height) / 2
                                         width: group.width - x

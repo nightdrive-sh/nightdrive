@@ -43,6 +43,7 @@ Rectangle {
     TapHandler { onTapped: root.clicked(); onDoubleTapped: root.doubleClicked() }
     Text {
         id: glyphText
+        textFormat: Text.PlainText
         x: 12; anchors.verticalCenter: parent.verticalCenter
         text: Icons.g(root.glyph); font.family: Icons.familyLight; font.pixelSize: 16
         color: root.glyphColor
@@ -60,6 +61,7 @@ Rectangle {
     }
     Text {
         id: countText
+        textFormat: Text.PlainText
         anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
         text: root.count
         font.family: root.c.font; font.pixelSize: Theme.size.small

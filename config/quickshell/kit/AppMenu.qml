@@ -150,6 +150,7 @@ Item {
                 width: parent.width - 2 * root.inset
                 spacing: 4
                 Text {
+                    textFormat: Text.PlainText
                     visible: root.title !== ""
                     width: parent.width
                     leftPadding: 8; topPadding: 4
@@ -164,6 +165,7 @@ Item {
                     opacity: root.search ? 1 : 0
                     Text {
                         id: glass
+                        textFormat: Text.PlainText
                         x: 8; anchors.verticalCenter: parent.verticalCenter
                         text: Icons.g("search"); font.family: Icons.family; font.pixelSize: 14; color: root.c.faint
                     }
@@ -176,6 +178,7 @@ Item {
                         clip: true
                         readOnly: !root.search
                         Text {
+                            textFormat: Text.PlainText
                             visible: !field.text
                             width: field.width; elide: Text.ElideRight
                             text: root.placeholder; color: root.c.faint; font: field.font
@@ -195,6 +198,7 @@ Item {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: !root.shownItems.length
                     width: parent.width; leftPadding: 8; topPadding: 6; bottomPadding: 6
                     text: "Nothing matches"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
@@ -217,6 +221,7 @@ Item {
                         readonly property bool heading: !!modelData.section
                             && (index === 0 || root.shownItems[index - 1].section !== modelData.section)
                         Text {
+                            textFormat: Text.PlainText
                             visible: entry.heading
                             height: visible ? (entry.index === 0 ? 22 : 34) : 0      // apart from the rows above it
                             leftPadding: 8; verticalAlignment: Text.AlignBottom; bottomPadding: 3
@@ -243,6 +248,7 @@ Item {
                                 visible: status === Image.Ready
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 x: 8; anchors.verticalCenter: parent.verticalCenter
                                 visible: !icon.visible
                                 text: Icons.g(entry.modelData.glyph || "app-window"); font.family: Icons.family; font.pixelSize: 16
@@ -259,6 +265,7 @@ Item {
                             }
                             Text {
                                 id: detail
+                                textFormat: Text.PlainText
                                 visible: !row.switched && !row.keyed
                                 anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                 text: entry.modelData.detail || ""
@@ -285,11 +292,13 @@ Item {
                                 width: row.side.x - x - 8
                                 spacing: 1
                                 Text {
+                                    textFormat: Text.PlainText
                                     width: parent.width
                                     text: entry.modelData.text || ""; elide: Text.ElideRight
                                     color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     visible: row.noted
                                     width: parent.width
                                     text: entry.modelData.note || ""; elide: Text.ElideRight
@@ -309,6 +318,7 @@ Item {
                         c: root.c; keys: root.hintKeys; capSize: 18
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.left: hintCaps.visible ? hintCaps.right : parent.left
                         anchors.leftMargin: 8; anchors.right: parent.right; anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter

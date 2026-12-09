@@ -169,6 +169,7 @@ Rectangle {
 
     Text {
         id: head
+        textFormat: Text.PlainText
         x: 22; y: 18
         text: thread.title
         font.family: thread.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
@@ -257,6 +258,7 @@ Rectangle {
                 width: parent.width - 12
                 spacing: 6
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     text: (said.open ? "⌄  " : "›  ") + (said.tool ? thread.summary(said.modelData.steps) : "")
                     elide: Text.ElideRight
@@ -270,6 +272,7 @@ Rectangle {
                     model: said.open ? said.modelData.steps : []
                     Text {
                         required property var modelData
+                        textFormat: Text.PlainText
                         width: steps.width
                         leftPadding: 18
                         text: modelData.text
@@ -368,6 +371,7 @@ Rectangle {
                 y: bubble.height + 6
                 spacing: 14
                 Text {
+                    textFormat: Text.PlainText
                     width: Math.min(implicitWidth, list.width * 0.85 - (said.failed ? 140 : 0))
                     elide: Text.ElideRight
                     text: said.failed ? "Not sent" + (said.modelData.error ? ": " + said.modelData.error : "") : said.pending === "sent" ? "Sent" : thread.editing && said.modelData.text === thread.editing ? "Queued · editing" : "Queued"
@@ -378,6 +382,7 @@ Rectangle {
                     model: said.failed ? [{ text: "Retry", act: "retry" }, { text: "Discard", act: "discard" }] : []
                     Text {
                         required property var modelData
+                        textFormat: Text.PlainText
                         text: modelData.text
                         font.family: thread.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
                         color: tap.hovered ? thread.c.title : modelData.act === "retry" ? thread.c.primary : thread.c.dim
@@ -504,6 +509,7 @@ Rectangle {
         // What ⏎ does with the words while a queued message is being changed (#4052)
         Text {
             id: editNote
+            textFormat: Text.PlainText
             readonly property int room: visible ? height + 6 : 0
             visible: thread.editing !== ""
             anchors.left: parent.left; anchors.right: parent.right
@@ -524,12 +530,14 @@ Rectangle {
             anchors.leftMargin: 16; anchors.rightMargin: 10
             TextEdit {
                 id: field
+                textFormat: TextEdit.PlainText
                 width: fieldView.width
                 wrapMode: TextEdit.Wrap
                 font.family: thread.c.font; font.pixelSize: Theme.size.text
                 color: thread.c.title
                 selectionColor: thread.c.textSel; selectedTextColor: thread.c.textSelText
                 Text {
+                    textFormat: Text.PlainText
                     visible: !field.text && !field.activeFocus
                     // A question waiting: what is written answers it (the app's send)
                     text: thread.ask && thread.ask.tool === "AskUserQuestion" ? "Or write your answer…" : thread.hint
@@ -567,6 +575,7 @@ Rectangle {
         }
         Text {
             id: sendGlyph
+            textFormat: Text.PlainText
             anchors.right: parent.right; anchors.rightMargin: 14
             anchors.verticalCenter: fieldView.verticalCenter
             text: Icons.g("arrow-up")

@@ -20,6 +20,7 @@ Item {
     Timer { id: hold; interval: root.minimum }
     HoverHandler { id: hover }
     Text {
+        textFormat: Text.PlainText
         anchors.centerIn: parent
         text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.glyphSize
         color: root.glyphColor

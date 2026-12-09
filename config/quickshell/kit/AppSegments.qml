@@ -66,12 +66,14 @@ Rectangle {
                     anchors.centerIn: parent
                     spacing: 8
                     Text {
+                        textFormat: Text.PlainText
                         visible: root.compact && (part.modelData.glyph || "") !== ""
                         anchors.verticalCenter: parent.verticalCenter
                         text: Icons.g(part.modelData.glyph || ""); font.family: Icons.family; font.pixelSize: root.large ? 15 : 13
                         color: part.picked ? root.c.accent : root.c.dim
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: !root.compact || (part.modelData.glyph || "") === ""
                         anchors.verticalCenter: parent.verticalCenter
                         text: part.modelData.label || ""; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small

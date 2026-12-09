@@ -15,6 +15,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         Text {
             id: mark
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             text: Icons.g("loader-circle")
             font.family: Icons.familyLight
@@ -27,6 +28,7 @@ Row {
         }
     }
     Text {
+        textFormat: Text.PlainText
         anchors.verticalCenter: parent.verticalCenter
         text: root.label
         font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium

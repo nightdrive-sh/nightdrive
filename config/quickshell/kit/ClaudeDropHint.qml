@@ -12,12 +12,14 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 8
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g("paperclip")
             font.family: Icons.familyMedium; font.pixelSize: 15
             color: hint.c.primary
         }
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: "Drop to send with your message"
             font.family: hint.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium

@@ -47,6 +47,7 @@ Rectangle {
             onClicked: root.monthMoved(-1)
         }
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             width: parent.width - 64; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
             text: Regional.format(root.first, "month")
@@ -65,6 +66,7 @@ Rectangle {
         Repeater {
             model: Regional.weekdays
             Text {
+                textFormat: Text.PlainText
                 width: root.cellWidth; height: 18
                 horizontalAlignment: Text.AlignHCenter
                 text: Regional.dayName(modelData, true).slice(0, 2)
@@ -91,6 +93,7 @@ Rectangle {
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.clicked(day.iso) }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: day.date.getDate()
                     font.family: root.c.font; font.pixelSize: Theme.size.small

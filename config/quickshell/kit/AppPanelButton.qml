@@ -31,6 +31,7 @@ Rectangle {
                 model: root.keys
                 Text {
                     required property string modelData
+                    textFormat: Text.PlainText
                     readonly property string glyph: root.glyphs[modelData] || ""
                     anchors.verticalCenter: parent.verticalCenter
                     text: glyph !== "" ? Icons.g(glyph) : modelData.toLowerCase()
@@ -40,6 +41,7 @@ Rectangle {
             }
         }
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: root.label
             color: root.strong || root.hovered ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body

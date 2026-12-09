@@ -83,6 +83,7 @@ Flow {
             }
             Text {
                 id: label
+                textFormat: Text.PlainText
                 visible: !ref.file
                 y: thumb.paintedHeight + 10
                 width: Math.max(thumb.paintedWidth, 60)

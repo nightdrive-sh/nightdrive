@@ -124,12 +124,14 @@ Rectangle {
         Row {
             spacing: 8
             Text {
+                textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
                 text: Icons.g(card.questions.length ? "message-circle-question" : "shield-alert")
                 font.family: Icons.familyLight; font.pixelSize: 15
                 color: card.tone
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
                 text: card.questions.length ? "Claude asks" : "Claude wants to use " + (card.ask ? card.ask.tool : "")
                 font.family: card.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold

@@ -77,6 +77,7 @@ Rectangle {
 
     Text {
         id: glyph
+        textFormat: Text.PlainText
         visible: root.danger
         x: 18; anchors.verticalCenter: parent.verticalCenter
         text: Icons.g("triangle-alert"); font.family: Icons.family; font.pixelSize: 13

@@ -33,6 +33,7 @@ Item {
 
     Text {
         id: icon
+        textFormat: Text.PlainText
         visible: root.titleShown && root.glyph !== ""
         x: root.indent
         anchors.verticalCenter: heading.verticalCenter

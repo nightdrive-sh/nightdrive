@@ -95,6 +95,7 @@ Column {
                 }
                 Text {
                     id: copy
+                    textFormat: Text.PlainText
                     anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
                     text: Icons.g(block.copied ? "copy-check" : "copy")
                     font.family: Icons.familyLight; font.pixelSize: 15

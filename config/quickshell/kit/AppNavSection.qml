@@ -35,6 +35,7 @@ Text {
     TapHandler { enabled: root.folds; onTapped: root.toggled() }
     Text {
         id: chevron
+        textFormat: Text.PlainText
         visible: root.folds
         x: root.leftPadding + Math.min(root.contentWidth, root.width - root.leftPadding - root.rightPadding) + 6
         // Level with the capitals' middle, which sits a little over the line's (no descenders under it)

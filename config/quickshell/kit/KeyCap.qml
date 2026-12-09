@@ -57,6 +57,7 @@ Row {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             Text {
+                textFormat: Text.PlainText
                 visible: root.or && alt.index > 0
                 anchors.verticalCenter: parent.verticalCenter
                 rightPadding: 4
@@ -74,6 +75,7 @@ Row {
                           ground: root.ground !== undefined ? root.ground : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.13) }
                     Text {
                         id: word
+                        textFormat: Text.PlainText
                         visible: !part.modelData.key
                         anchors.verticalCenter: parent.verticalCenter
                         text: part.modelData.text || ""; color: root.tint; font.family: Theme.font; font.pixelSize: Theme.size.small

@@ -112,6 +112,7 @@ Flow {
                 width: 20; height: 20; radius: 10
                 color: menuHover.hovered ? box.c.hover : Qt.rgba(0, 0, 0, 0.6)
                 Text {
+                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: Icons.g("chevron-down")
                     font.family: Icons.family; font.pixelSize: 11
@@ -128,6 +129,7 @@ Flow {
                 width: 20; height: 20; radius: 10
                 color: xHover.hovered ? box.c.danger : Qt.rgba(0, 0, 0, 0.6)
                 Text {
+                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: Icons.g("x")
                     font.family: Icons.family; font.pixelSize: 11

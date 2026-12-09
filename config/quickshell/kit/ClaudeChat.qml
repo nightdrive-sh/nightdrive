@@ -150,6 +150,7 @@ FocusScope {
         y: 9
         spacing: 4
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
             rightPadding: 6

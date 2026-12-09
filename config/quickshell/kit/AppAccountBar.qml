@@ -49,6 +49,7 @@ ColumnLayout {
             }
             Text {
                 id: count
+                textFormat: Text.PlainText
                 anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
                 visible: several
                 text: root.counts[modelData.id] > 0 ? root.counts[modelData.id] : ""

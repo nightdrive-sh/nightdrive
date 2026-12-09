@@ -105,6 +105,7 @@ AppField {
     }
     // The calendar glyph in the frame's right end, for the pointer
     Text {
+        textFormat: Text.PlainText
         parent: root.frame
         anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
         text: Icons.g("calendar"); font.family: Icons.family; font.pixelSize: 13

@@ -34,7 +34,7 @@ FocusScope {
     RowLayout {
         anchors.fill: parent
         spacing: 10
-        Text { text: Icons.g("search"); font.family: Icons.family; font.pixelSize: 15; color: root.c.faint }
+        Text { textFormat: Text.PlainText; text: Icons.g("search"); font.family: Icons.family; font.pixelSize: 15; color: root.c.faint }
         TextInput {
             id: input
             Layout.fillWidth: true
@@ -42,6 +42,7 @@ FocusScope {
             color: root.c.text; font.family: root.c.font; font.pixelSize: root.pixelSize
             selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             Text {
+                textFormat: Text.PlainText
                 visible: !input.text
                 width: input.width; elide: Text.ElideRight      // a narrow window cuts it short instead of past the field
                 text: root.placeholder; color: root.c.faint; font: input.font

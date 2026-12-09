@@ -14,7 +14,7 @@ Column {
     signal save()
     signal escaped()
     spacing: 6
-    Text { visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
+    Text { textFormat: Text.PlainText; visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
     Rectangle {
         width: root.width; height: root.boxHeight; radius: 7
         color: "transparent"

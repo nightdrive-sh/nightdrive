@@ -47,7 +47,13 @@ URL = re.compile(r"(?:https?://|mailto:)[^\s<>\"']+", re.IGNORECASE)
 
 
 def kind(url):
-    """"web", "mail", or None for a link that may not open."""
+    """"web", "mail", or None for a link that may not open.
+
+    A link with <, > or " in it is none: no address has them unescaped, and the sender's text is shown in the
+    reading bar's tip, where it was once read as HTML: `mailto:a@b.fi<img src='http://…'>` loaded their picture (#4712).
+    """
+    if re.search(r'[<>"]', url):
+        return None
     if re.match(r"https?://[^/\s]", url, re.IGNORECASE):
         return "web"
     if re.match(r"mailto:[^\s]", url, re.IGNORECASE):

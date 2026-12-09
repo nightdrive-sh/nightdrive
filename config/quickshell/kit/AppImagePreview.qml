@@ -47,6 +47,7 @@ PanelWindow {
     }
     // Its name, and where it is among them
     Text {
+        textFormat: Text.PlainText
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: 24
         text: !root.files.length ? "" : root.files[root.index].name
