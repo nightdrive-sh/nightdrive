@@ -3,6 +3,7 @@
 ~/Notes, with a socket of its own standing in for the bus's emit socket, so no bus of the user's is touched. The
 quiet time before note.saved is cut to a fraction of a second (NIGHTDRIVE_NOTES_QUIET)."""
 
+import hashlib
 import json
 import os
 import socket
@@ -71,6 +72,23 @@ class Signals(unittest.TestCase):
         self.notes("refile", "--", n["id"], "Untitled")
         s = self.signal()
         self.assertEqual((s["t"], s["data"]["name"]), ("note.created", "Groceries"))
+
+    def test_discarded_named_note_is_trashed(self):
+        n = self.notes("create", "Empty one", stdin="")
+        self.assertEqual(self.signal()["t"], "note.created")
+        text = (Path(self.env["NOTES_DIR"]) / n["id"]).read_text(encoding="utf-8")   # its heading only
+        self.notes("discard", "--expect", self.md5(text), n["id"])
+        s = self.signal()
+        self.assertEqual((s["t"], s["key"], s["data"]["name"], s["data"]["discarded"]),
+                         ("note.trashed", n["id"], "Empty one", True))
+        u = self.notes("create", "--untitled")   # never told as created: its discard sends nothing
+        text = (Path(self.env["NOTES_DIR"]) / u["id"]).read_text(encoding="utf-8")
+        self.notes("discard", "--expect", self.md5(text), u["id"])
+        self.nothing()
+
+    @staticmethod
+    def md5(text):
+        return hashlib.md5(text.encode()).hexdigest()
 
     def test_saves_come_as_one_after_the_quiet(self):
         n = self.notes("create", "Log", stdin="")

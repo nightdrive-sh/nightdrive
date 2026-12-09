@@ -62,7 +62,7 @@ def send(topic, data, key=None):
 
 
 def data_of(note, who, **extra):
-    """{note, name, folder, by}: note is its id (the path in ~/Notes without .md), name its title"""
+    """{note, name, folder, by}: note is its id (the path in ~/Notes, with .md: Travel/Plan.md), name its title"""
     return {"note": note["id"], "name": (note.get("title") or "")[:FIELD_MAX], "folder": note.get("folder", ""),
             "by": who, **extra}
 
@@ -93,6 +93,11 @@ def after(command, result):
         change("note.renamed", result, was=head or base(result["old_id"]))
     elif command == "move" and result.get("moved"):
         change("note.moved", result, was=result.get("old_folder", ""))
+    elif command == "discard" and not base(result["id"]).startswith(UNTITLED):
+        # A note made with its title (notes new TITLE) was told as created at once: one the window then left empty
+        # and deleted goes as trashed, or a rule would know of a note that isn't there (#4787)
+        change("note.trashed", {"id": result["id"], "title": base(result["id"]),
+                                "folder": result["id"].rpartition("/")[0]}, discarded=True)
     elif command == "trash":
         change("note.trashed", {"id": result["id"], "title": result.get("title"),
                                 "folder": result["id"].rpartition("/")[0]})
