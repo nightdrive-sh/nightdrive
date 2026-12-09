@@ -138,6 +138,16 @@ class Restore(unittest.TestCase):
         p = self.tasks("restore", "--json", json.loads(p.stdout)["undo"])
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(f.read_bytes(), before)
+        # A snapshot kept before, its CRLF read as LF, still undoes
+        p = self.tasks("edit", "--json", "--title", "Rice", "--", made["id"])
+        sid = json.loads(p.stdout)["undo"]
+        snap = self.undo / f"{sid}.json"
+        data = json.loads(snap.read_text())
+        for x in data["files"]:
+            x.update({k: v.replace("\r\n", "\n") for k, v in x.items() if k in ("before", "after") and v})
+        snap.write_text(json.dumps(data))
+        p = self.tasks("restore", "--json", sid)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
 
 if __name__ == "__main__":

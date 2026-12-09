@@ -266,8 +266,7 @@ class Worktree(unittest.TestCase):
         self.assertEqual(call["cwd"], str(new))
         self.assertIsNone(self.tasks("show", "--json", "1")["worktree"])
 
-    def test_submodules_are_checked_out_and_removed(self):
-        # A new worktree's submodule was an empty folder, and git refused to remove the worktree ever after (#4709)
+    def with_submodule(self):
         self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="protocol.file.allow", GIT_CONFIG_VALUE_0="always")
         lib = self.home / "lib"
         lib.mkdir()
@@ -276,12 +275,29 @@ class Worktree(unittest.TestCase):
         self.commit(lib, "Library")
         self.git(self.repo, "submodule", "add", "-q", str(lib), "lib")
         self.commit(self.repo, "With a submodule")
+
+    def test_submodules_are_checked_out_and_removed(self):
+        # A new worktree's submodule was an empty folder, and git refused to remove the worktree ever after (#4709)
+        self.with_submodule()
         self.started()
         self.assertEqual((self.wt / "lib/code.txt").read_text(), "library\n")
         self.until(lambda: not self.tasks("runs", "--json")[out_sid(self)]["running"])
         self.tasks("done", "1")
         self.assertFalse(self.wt.exists())
         self.assertEqual(self.git(self.repo, "branch", "--list", "task/1"), "")
+
+    def test_a_submodule_commit_kept_nowhere_else_keeps_the_worktree(self):
+        # The submodule's repo is the worktree's own: removed by force, a commit the run made there was lost (#4709)
+        self.with_submodule()
+        self.started()
+        self.write(self.wt / "lib/code.txt", "better\n")
+        self.commit(self.wt / "lib", "Better library")
+        self.commit(self.wt, "Bump the library (#1)")
+        self.assertTrue(self.tasks("land", "--json", "1")["landed"])
+        self.until(lambda: not self.tasks("runs", "--json")[out_sid(self)]["running"])
+        self.tasks("done", "1")
+        self.assertTrue((self.wt / "lib/code.txt").exists())
+        self.assertIn("kept nowhere else", self.tasks("worktrees", "--json", "--tidy")["worktrees"][0]["kept"])
 
 
 def out_sid(test):

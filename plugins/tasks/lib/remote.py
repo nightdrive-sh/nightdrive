@@ -136,7 +136,9 @@ def terminal_hint(where, sid):
     host, path = parse(where)
     # The path quoted in the command ssh runs there too (#4709): a space in it broke the cd. ~/ stays outside the
     # quotes, for that shell to expand
-    there = "~/" + shlex.quote(path[2:]) if path.startswith("~/") and path[2:] else shlex.quote(path)
+    home = re.match(r"~[A-Za-z0-9._-]*(?=/|$)", path)
+    rest = path[home.end():].lstrip("/") if home else path
+    there = (home.group() + ("/" + shlex.quote(rest) if rest else "")) if home else shlex.quote(path)
     return (f"This session runs on {host}: open it there with `ssh -t {host} "
             f"{shlex.quote(f'cd {there} && claude --resume {sid}')}`.")
 
@@ -322,6 +324,7 @@ def forget_places(sid):
     if isinstance(kept, dict):
         kept.update(events=0, calls=0, taken=0, returned=0, seen=0)
         kept.pop("events_id", None)
+        kept.pop("pending", None)      # an append into the old files' places (mirror.appended)
         private.write(path, json.dumps(kept) + "\n")
 
 

@@ -73,6 +73,17 @@ class Server(unittest.TestCase):
             self.assertEqual(sorted(got), [1, 2, 3])
             self.assertIn("\\ud800", (Path(d) / "s.calls.jsonl").read_text())
 
+    def test_serve_says_a_lone_surrogate_too(self):
+        # The call's line goes on to the host's serve, which died writing it to its stdout (#4709)
+        import io
+        from unittest import mock
+        import remote_agent
+        out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with mock.patch.object(remote_agent.sys, "stdout", out):
+            remote_agent.say({"op": "calls", "calls": [{"arguments": {"id": "\ud800"}}]})
+        out.seek(0)
+        self.assertEqual(json.loads(out.read())["calls"][0]["arguments"]["id"], "\ud800")
+
 
 class Here(unittest.TestCase):
     def test_host_paths_arent_taken(self):

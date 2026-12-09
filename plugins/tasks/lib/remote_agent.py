@@ -70,7 +70,9 @@ def unit(sid):
 
 
 def say(obj):
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    # ASCII: a lone surrogate in a tool call's arguments (JSON may carry one) can't be written as UTF-8, and serve
+    # died of it on every connection, the run's state never coming (#4709)
+    sys.stdout.write(json.dumps(obj) + "\n")
     sys.stdout.flush()
 
 

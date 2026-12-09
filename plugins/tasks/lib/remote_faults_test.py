@@ -155,6 +155,20 @@ class Calls(unittest.TestCase):
         self.assertEqual(runs.files(self.sid)["events"].read_text(), "A\nB\n")
         self.assertEqual(again.at["events"], 4)
 
+    def test_killed_before_the_append_keeps_a_line_written_since(self):
+        # Pending kept, nothing appended, then a Stop wrote its end here (remote.end_here): that line stays, and the
+        # tail comes again from where it was (#4709)
+        tail = lambda at, data: {"op": "tail", "file": "events", "at": at, "to": at + len(data), "data": data}
+        self.m.take(tail(0, "A\n"))
+        ev = runs.files(self.sid)["events"]
+        self.m.pending = {"file": "events", "size": 2, "len": 2, "sha": "0" * 64, "to": 4, "id": ""}
+        self.m.save()
+        with open(ev, "a") as f:
+            f.write('{"type": "nightdrive_end"}\n')
+        again = mirror.Mirror(self.sid)
+        self.assertEqual(again.at["events"], 2)
+        self.assertEqual(ev.read_text(), 'A\n{"type": "nightdrive_end"}\n')
+
     def test_bad_calls_answered_and_the_next_made(self):
         made = []
 

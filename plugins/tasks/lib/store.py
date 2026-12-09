@@ -80,6 +80,13 @@ def raw(path):
         return f.read()
 
 
+def same(now, kept):
+    """A file as a snapshot kept it. One kept before #4709 was read with its CRLF made LF: its LF text is the same"""
+    if now == kept or now is None or kept is None:
+        return now == kept
+    return "\r" not in kept and now.replace("\r\n", "\n") == kept
+
+
 def read_json(path):
     """A state file's object, read for a change to it: {} when there is none. One that is there but can't be read
     stops the change (#4699): read as {} and written back, it lost every landing remembered but the newest"""
@@ -257,7 +264,7 @@ def restore(sid):
     # Every path checked before any is read or touched: one bad path leaves the whole snapshot undone
     paths = [(f, inside(f["path"]), inside(f["path"], TRASH)) for f in files]
     for f, p, _ in paths:
-        if "after" in f and raw(p) != f["after"]:
+        if "after" in f and not same(raw(p), f["after"]):
             raise NotFound("The task has changed since, so the undo would lose that: nothing was changed. "
                            "Change it back by hand if need be.")
     import attach    # here: attach.py imports this file

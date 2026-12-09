@@ -52,6 +52,9 @@ class Parse(unittest.TestCase):
         self.assertEqual(remote.ssh_argv("server")[-3:-1], ["--", "server"])
         hint = remote.terminal_hint("server:~/my app", "s1").split("`")[1]
         self.assertEqual(shlex.split(hint), ["ssh", "-t", "server", "cd ~/'my app' && claude --resume s1"])
+        for where, cd in (("server:~", "cd ~"), ("server:~bob/x y", "cd ~bob/'x y'"), ("server:/srv/a", "cd /srv/a")):
+            hint = remote.terminal_hint(where, "s1").split("`")[1]
+            self.assertEqual(shlex.split(hint)[-1], cd + " && claude --resume s1")
 
     def test_remote_spec_leaves_this_computers_paths(self):
         import remote

@@ -21,6 +21,7 @@ remote.ensure_mirror knows whether to start another).
 """
 
 import fcntl
+import hashlib
 import json
 import os
 import queue
@@ -106,19 +107,20 @@ class Mirror:
 
     def appended(self, p):
         """A mirror killed between a tail's append and its place's save (#4709): the host sent the same lines again,
-        and the thread had them twice. Its pending says where the file ended before: all of it there, the place is
-        the tail's end; part of it, cut back to where it was. A line written here since (remote.end_here) stays"""
+        and the thread had them twice. Its pending says where the file ended before and the tail's hash: found there
+        whole, the place is the tail's end. Anything else (not appended, cut off, a line remote.end_here wrote
+        meanwhile) is left as it is, the place where it was"""
         if not isinstance(p, dict) or p.get("file") not in self.ids:
             return
         try:
-            size, path = int(p["size"]), self.tail_file(p["file"])
-            now = path.stat().st_size if path.exists() else 0
-            if now >= size + int(p["len"]):
+            size, n, path = int(p["size"]), int(p["len"]), self.tail_file(p["file"])
+            with open(path, "rb") as f:
+                f.seek(size)
+                there = f.read(n)
+            if len(there) == n and hashlib.sha256(there).hexdigest() == p["sha"]:
                 self.at[p["file"]] = int(p["to"])
                 if p.get("id"):
                     self.ids[p["file"]] = str(p["id"])
-            elif now > size:
-                os.truncate(path, size)
         except (OSError, KeyError, TypeError, ValueError):
             pass
 
@@ -274,7 +276,8 @@ class Mirror:
             else:
                 data = data.encode("utf-8")
                 self.pending = {"file": msg["file"], "size": out.stat().st_size if out.exists() else 0,
-                                "len": len(data), "to": msg["to"], "id": str(msg.get("id") or "")}
+                                "len": len(data), "sha": hashlib.sha256(data).hexdigest(), "to": msg["to"],
+                                "id": str(msg.get("id") or "")}
                 self.save()
                 with open(out, "ab") as f:
                     f.write(data)
@@ -439,7 +442,7 @@ class Mirror:
 
 
 def send(p, obj):
-    p.stdin.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
+    p.stdin.write((json.dumps(obj) + "\n").encode("ascii"))     # ASCII: a lone surrogate is no error (#4709)
     p.stdin.flush()
 
 

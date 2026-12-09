@@ -427,16 +427,22 @@ def remove(wt, n):
     if i["commits"]:
         return f"{branch_of(wt, n)} hasn't landed: kept."
     # What git would refuse, asked before the sandbox goes: a worktree that stays kept it down before (#4698)
-    dirty = git(wt, "status", "--porcelain", "--untracked-files=normal", check=False)
+    # Submodules' changes too, whatever .gitmodules' ignore says: git's own check before a removal does the same
+    dirty = git(wt, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none", check=False)
     if dirty.returncode or dirty.stdout.strip():
         return (f"{wt} has changes of its own: kept." if not dirty.returncode
                 else (dirty.stderr or "git status failed").strip())
     top = target(wt, n)[0]
     top = top if os.path.isdir(top) else main_of(wt)   # its checkout gone: any of the repo's removes it
+    # git never removes a worktree with submodules without --force (#4709). Clean, as asked above, and each
+    # submodule's commit kept elsewhere: a submodule's repo is the worktree's own, and goes with it
+    force = ()
+    if (Path(wt) / ".gitmodules").is_file():
+        why = submodule_only_here(wt, top)
+        if why:
+            return why
+        force = ("--force",)
     sandbox_down(wt)
-    # git never removes a worktree with submodules without --force (#4709): its status was asked clean above, the
-    # submodules' own changes and new files with it, so nothing of the user's goes
-    force = ("--force",) if (Path(wt) / ".gitmodules").is_file() else ()
     p = git(top, "worktree", "remove", *force, str(wt), check=False, timeout=LONG_S)
     if p.returncode:
         if os.path.lexists(wt) and not known(top, wt):
@@ -449,6 +455,26 @@ def remove(wt, n):
         else:
             return (p.stderr or p.stdout).strip()
     git(top, "branch", "-d", branch_of(wt, n), check=False)
+    return ""
+
+
+def submodule_only_here(wt, top):
+    """Why the worktree stays: a submodule whose checked-out commit is in neither the checkout's own copy of it nor a
+    branch of its remote (a commit the run made there), "" when none"""
+    p = git(wt, "submodule", "foreach", "--recursive", "--quiet", 'echo "$(git rev-parse HEAD) $displaypath"',
+            check=False)
+    if p.returncode:
+        return f"{wt}'s submodules couldn't be read: kept."
+    for line in p.stdout.splitlines():
+        head, _, path = line.partition(" ")
+        if not head or not path:
+            continue
+        mine = Path(top) / path
+        if mine.exists() and git(mine, "cat-file", "-e", head + "^{commit}", check=False).returncode == 0:
+            continue
+        if git(Path(wt) / path, "branch", "-r", "--contains", head, check=False).stdout.strip():
+            continue
+        return f"{wt}'s submodule {path} has a commit ({head[:9]}) kept nowhere else: kept."
     return ""
 
 

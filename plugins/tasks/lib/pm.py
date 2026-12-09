@@ -257,6 +257,9 @@ def _start(lst, text, opener, acct):
         set_session(lst, sid)
     kept = runs.remember(sid, dir=where, opener=opener, config=conf, brief=brief)
     resumed = bool(work.transcript(sid))
+    # Where the project stood when it began (pm_brief), after its rules: the same on every turn, kept with the session
+    # Before anything is taken from the queue or the news: an error here leaves them where they were
+    system = prompt(lst) + ("\n\n" + kept["brief"] if kept.get("brief") else "")
     said = text or (GO_ON if resumed else OPENING)
     # What waited for a turn that never took it (a Stop) goes with it, first, as a task's run does (work.start): it
     # came after the new message, and the README says it goes with it (#4709). A held process takes it itself
@@ -266,8 +269,6 @@ def _start(lst, text, opener, acct):
     # What the user did since its last turn (pm_news, #4370), first; a new session's brief has it already
     news = pm_news.take(lst) if resumed else ""
     said = f"{news}\n\n{said}" if news else said
-    # Where the project stood when it began (pm_brief), after its rules: the same on every turn, kept with the session
-    system = prompt(lst) + ("\n\n" + kept["brief"] if kept.get("brief") else "")
     try:
         how = runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
                           kept.get("opener", ""), project=lst["id"], system=system,
