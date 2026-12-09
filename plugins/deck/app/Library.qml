@@ -80,7 +80,8 @@ Item {
             christmas = j.tracks
             christmasSeason = j.season
             christmasRead = true
-        }, err => { christmasSeason = false; christmasRead = true })
+        // A failure keeps the season Deck said last: a slow Deck at the refresh doesn't close Christmas for hours
+        }, err => christmasRead = true)
     }
     Component.onCompleted: { loadGenres(); loadChristmas() }
     Timer { interval: 3 * 3600 * 1000; repeat: true; running: true; onTriggered: root.loadChristmas() }
