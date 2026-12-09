@@ -9,7 +9,8 @@ journalctl and tail run there, each word quoted, in `ssh -T` with BatchMode: no 
 lets it in, or it fails with ssh's own line), and an unknown host key fails rather than asks, so `ssh HOST` once in a
 terminal comes first. Nothing is written there.
 
-A file is followed in one connection: `tail -n LINES` first, then a marker line, then `tail -F`. What comes before the
+A file is followed in one connection: `tail -n LINES` first, then a marker line, then `tail -F` (not when the first tail fails:
+its error ends it). What comes before the
 marker is the file's end, read as a whole (its kind told from it, the last N rows kept, as filelog.tail does here);
 what comes after is followed.
 """
@@ -94,7 +95,9 @@ def file_argv(source, n=200, marker=None):
     words = ["tail", "-n", str(lines_for(n)), "--", path]
     if marker is None:
         return ssh(host, words)
-    script = f"{shlex.join(words)}; printf '%s\\n' {shlex.quote(marker)}; exec tail -n 0 -F -- {shlex.quote(path)}"
+    # A file that isn't there or can't be read ends it with tail's own line: tail -F would wait for it quietly, and the
+    # window would say nothing has come yet (#4804)
+    script = f"{shlex.join(words)} || exit; printf '%s\\n' {shlex.quote(marker)}; exec tail -n 0 -F -- {shlex.quote(path)}"
     return SSH + ["--", host, script]
 
 

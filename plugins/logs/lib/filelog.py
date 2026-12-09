@@ -16,8 +16,9 @@ import laravel
 import weblog
 
 HEAD_BYTES = 4096           # what is read to tell Laravel's format
-FIRST_CHUNK = 512 * 1024    # the first read from a file's end; doubled while too few rows came
-MAX_CHUNK = 64 * 1024 * 1024
+FIRST_CHUNK = 512 * 1024    # the first read from a file's end; each piece before it twice as long, up to MAX_PIECE
+MAX_PIECE = 8 * 1024 * 1024
+MAX_BACK = 64 * 1024 * 1024  # how far back from the end a file is read at most
 STAMP = re.compile(r"^\[?(\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d)?)\]?\s*")
 SWITCH_EVERY = 30.0         # s between looks for a glob's newer file while following
 SYSLOG_STAMP = re.compile(r"^([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d)\s+")
@@ -26,8 +27,11 @@ SYSLOG_STAMP = re.compile(r"^([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d)\s+")
 def resolve(pattern):
     """A file source's path: the pattern itself, or the newest file matching it as a glob; None when there is none"""
     path = os.path.expanduser(pattern)
+    # A path that is there is a file, though it has [ ] in it (~/Projects/[x]/…), as glob would read them as a set
+    if os.path.isfile(path):
+        return path
     if not glob.has_magic(path):
-        return path if os.path.isfile(path) else None
+        return None
     found = [p for p in glob.glob(path) if os.path.isfile(p)]
     return max(found, key=lambda p: (os.path.getmtime(p), p)) if found else None
 
@@ -129,27 +133,70 @@ def parse_text(text, kind, source):
 
 def tail(path, source, n=200, keep=lambda e: True, kind=None, since=None):
     """The last N rows of a file that keep(row) lets through, reading back from its end only as far as needed (and no
-    further back than a row older than since, epoch seconds)"""
+    further back than a row older than since, epoch seconds, or MAX_BACK)
+
+    Read back a piece at a time, each parsed once (#4804): reading the whole end again at every doubling, and keeping
+    every row, made a filter that matched nothing in a 68 MB log take 9 s and 900 MB. Only the rows that pass are kept.
+    A piece's first line is cut, and its first row may be only the end of one: their lines are carried to the piece
+    before it and parsed again with it."""
     kind = kind or kind_of(path)
-    size = os.path.getsize(path)
-    chunk = FIRST_CHUNK
-    while True:
-        start = max(0, size - chunk)
-        with open(path, "rb") as f:
+    end = os.path.getsize(path)
+    chunk, read = FIRST_CHUNK, 0
+    carry = []          # the lines of the earliest row read so far, which the piece before may still add to
+    pieces, count = [], 0
+    with open(path, "rb") as f:
+        while end > 0:
+            start = max(0, end - chunk)
             f.seek(start)
-            raw = f.read(size - start)
-        text = raw.decode("utf-8", "replace")
-        if start > 0:
-            # The first line is cut, and a cut entry's first row may be only part of one: both are dropped
-            text = text.split("\n", 1)[1] if "\n" in text else ""
-        rows = parse_text(text, kind, source)
-        if start > 0 and rows:
-            rows = rows[1:]
-        shown = [e for e in rows if keep(e)]
-        reached = since is not None and rows and rows[0]["ts"] is not None and rows[0]["ts"] < since
-        if len(shown) >= n or reached or start == 0 or chunk >= MAX_CHUNK:
-            return shown[-n:] if n else []
-        chunk *= 2
+            lines = f.read(end - start).split(b"\n")
+            read += end - start
+            if start > 0 and len(lines) == 1:
+                if read >= MAX_BACK:
+                    break       # one line longer than MAX_BACK: nothing further back is read
+                chunk *= 2      # no line ends in it: a longer piece, from the same end
+                continue
+            if start > 0:
+                end = start + len(lines[0])     # the cut line, read whole with the piece before
+                lines = lines[1:]
+            text = [b.decode("utf-8", "replace") for b in lines] + carry
+            shown, carry, oldest = parse_piece(text, kind, source, keep, whole=start == 0)
+            pieces.append(shown)
+            count += len(shown)
+            reached = since is not None and oldest is not None and oldest < since
+            if count >= n or reached or start == 0 or read >= MAX_BACK:
+                break
+            chunk = min(chunk * 2, MAX_PIECE)
+    rows = [e for piece in reversed(pieces) for e in piece]
+    return rows[-n:] if n else []
+
+
+def parse_piece(lines, kind, source, keep, whole):
+    """A piece's lines → (the rows that keep lets through, the lines carried to the piece before, the time of its first
+    whole row). Unless whole (the file's start), the first row may be cut, and the rows after it with no time of their
+    own took theirs from it: they are carried too, up to the first row with a time (or given when none has one)."""
+    p = parser(kind, source)
+    shown, pending, start, first = [], [], 0, None    # pending: (where a row began, it or None) before one with a time
+    for i in range(len(lines) + 1):
+        out = p.push(lines[i]) if i < len(lines) else p.flush()
+        for e in out:
+            begun, start = start, i     # a row is given by the push of the line after its last
+            if first is None and not whole:
+                if begun == 0:
+                    continue            # the first row: maybe cut
+                if e["ts"] is None:
+                    pending.append((begun, e if keep(e) else None))
+                    continue
+            if first is None:
+                first = (begun, e["ts"])
+            if keep(e):
+                shown.append(e)
+    if whole:
+        return [e for _, e in pending if e] + shown, [], first and first[1]
+    if first is None:
+        if not pending:
+            return [], lines, None      # one row all through: carried whole
+        return [e for _, e in pending if e], lines[:pending[0][0]], None
+    return shown, lines[:first[0]], first[1]
 
 
 def tail_argv(path, from_start=False):

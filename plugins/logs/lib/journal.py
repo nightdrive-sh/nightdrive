@@ -3,6 +3,7 @@ units there are. A source is journal:user (every user unit), journal:UNIT (a use
 journal:system:UNIT. A message's lines that journald got one by one (a Python traceback on stderr) fold into one row.
 """
 import json
+import re
 import subprocess
 
 import entry
@@ -78,7 +79,7 @@ def cuts(level):
 
 def argv(source, n=200, since=None, level=None, grep=None, follow=False, after=None):
     """The journalctl command for a source: the last N rows (since: epoch seconds; level: the least urgent one shown,
-    passed to journalctl only where it cuts nothing, see cuts(); grep: case-insensitive, journalctl's own -g), then
+    passed to journalctl only where it cuts nothing, see cuts(); grep: text, case-insensitive, journalctl's own -g), then
     following with -f; after: a cursor, what comes after it instead of the last N"""
     system, unit = scope(source)
     cmd = ["journalctl", "-o", "json", "--no-pager", "-q", "-n", str(n)]
@@ -91,7 +92,8 @@ def argv(source, n=200, since=None, level=None, grep=None, follow=False, after=N
     if level and level in MAX_PRIORITY and not cuts(level):
         cmd += ["-p", "0..%d" % MAX_PRIORITY[level]]
     if grep:
-        cmd += ["-g", grep, "--case-sensitive=false"]
+        # -g takes a pattern (PCRE2), but --grep is text, as matches() reads it: "(foo" or "[x]" taken as written (#4804)
+        cmd += ["-g", re.escape(grep), "--case-sensitive=false"]
     if after:
         cmd += ["--after-cursor", after]     # overrides -n
     if follow:

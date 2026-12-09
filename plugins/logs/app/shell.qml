@@ -76,13 +76,32 @@ ShellRoot {
             list.forceActiveFocus()
         }
         // The marked entries, else the picked one, else the newest in sight (Store.chosen)
+        // The text goes to wl-copy's stdin: as an argument, one over 128 KiB (⌘A c) failed and nothing was copied, and
+        // the toast said it was (#4804). It speaks once wl-copy has taken it.
         function copy() {
             const rows = store.chosen()
             const t = rows.map(i => store.text(i)).filter(t => t).join("\n")
             if (!t) return
-            Quickshell.execDetached(["wl-copy", "--", t])
-            toast.show(rows.length > 1 ? "Copied " + rows.length + " entries"
-                       : "Copied the entry" + (store.entry(rows[0]).trace ? " with its trace" : ""))
+            copier.createObject(win, { input: t, done: rows.length > 1 ? "Copied " + rows.length + " entries"
+                : "Copied the entry" + (store.entry(rows[0]).trace ? " with its trace" : "") })
+        }
+        Component {
+            id: copier
+            Process {
+                property string input
+                property string done
+                running: true
+                stdinEnabled: true
+                command: ["wl-copy"]
+                stderr: StdioCollector { id: copyErr }
+                onStarted: { write(input); input = ""; stdinEnabled = false }   // the end of stdin is the end of the text
+                onExited: code => {
+                    if (code === 0) toast.show(done)
+                    else toast.show("Couldn't copy: " + (copyErr.text.trim().split("\n").pop() || "wl-copy failed"),
+                                    { danger: true })
+                    destroy()
+                }
+            }
         }
         // What goes to Claude: the entries as Store has them, for bin/logs ask (lib/ask.py) to slim and mask
         function request() {

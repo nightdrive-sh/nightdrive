@@ -53,7 +53,8 @@ def run_lines(argv, parser, merge=False):
                            timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
         fail(f"{argv[0]}: {e}")
-    if r.returncode and not r.stdout:
+    # journalctl -g that matches nothing ends with 1 and says nothing: no rows, not a failure (#4804)
+    if r.returncode and not r.stdout and (merge or (r.stderr or b"").strip()):
         fail(last_line(r.stderr, argv))
     out = []
     for line in r.stdout.decode("utf-8", "replace").split("\n"):
@@ -103,8 +104,13 @@ def show(a):
         path = filelog.resolve(a.source[len("file:"):])
         if not path:
             fail(filelog.denied_hint(a.source[len("file:"):]) or f"{a.source}: no such file")
+        if not os.access(path, os.R_OK):    # only root may read it, in a folder we may read (#4804)
+            fail(filelog.denied_hint(path) or f"{path}: can't be read")
         file_kind = filelog.kind_of(path)
-        rows = filelog.tail(path, a.source, a.n, keep, file_kind, since)
+        try:
+            rows = filelog.tail(path, a.source, a.n, keep, file_kind, since)
+        except OSError as e:
+            fail(f"{path}: {e.strerror or e}")
         follow_with = lambda: follow_file(a.source, path, keep, emit)   # noqa: E731
     elif kind in containers.ENGINES:
         rows, follow_with = container_rows(a, since)

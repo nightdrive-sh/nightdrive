@@ -60,8 +60,34 @@ def make(source, message, ts=None, level="info", unit=None, topic=None, trace=No
             "unit": unit, "topic": topic, "message": message, "trace": trace or None, "data": data or {}}
 
 
-def add_trace(entry, line):
-    entry["trace"] = line if not entry["trace"] else entry["trace"] + "\n" + line
+TRACE_HEAD = 2000     # a trace's first lines kept: a JSON or SQL dump indented under its line may run to many thousands
+TRACE_TAIL = 500      # and its last ones (a Python traceback's end names the error), the middle left out
+
+
+class Trace:
+    """A held row's trace lines, gathered in a list and joined once (#4804): joining at every line copied the whole
+    trace again each time, so a long indented part took seconds. Past TRACE_HEAD lines only the last TRACE_TAIL are
+    kept, and the count of those left out."""
+
+    def __init__(self, first=None):
+        self.head = [] if first is None else first.split("\n")
+        self.tail, self.cut = [], 0
+
+    def add(self, line):
+        if len(self.head) < TRACE_HEAD:
+            self.head.append(line)
+            return
+        self.tail.append(line)
+        if len(self.tail) > 2 * TRACE_TAIL:   # trimmed now and then, not at every line
+            self.cut += len(self.tail) - TRACE_TAIL
+            del self.tail[:-TRACE_TAIL]
+
+    def text(self):
+        if len(self.tail) > TRACE_TAIL:
+            self.cut += len(self.tail) - TRACE_TAIL
+            del self.tail[:-TRACE_TAIL]
+        gap = [f"… {self.cut} lines left out"] if self.cut else []
+        return "\n".join(self.head + gap + self.tail) or None
 
 
 class Folder:
@@ -70,7 +96,7 @@ class Folder:
     key(entry): rows fold only into a row with the same key (a journal's unit and process)."""
 
     def __init__(self, key=lambda e: None):
-        self.key, self.held, self.in_traceback = key, None, False
+        self.key, self.held, self.in_traceback, self.trace = key, None, False, None
 
     def push(self, entry):
         held, msg = self.held, entry["message"]
@@ -78,7 +104,7 @@ class Folder:
             if self.in_traceback:
                 # Python's traceback ends with the error itself, unindented: the row's message when the traceback
                 # began the row, else (logging.exception's line above it) only its last trace line
-                add_trace(held, msg)
+                self.add_trace(msg)
                 if not CONTINUATION.match(msg):
                     if held["message"].startswith(PY_TRACEBACK):
                         held["message"] = msg.strip()
@@ -87,7 +113,7 @@ class Folder:
             # A traceback goes under the line above only when that one is a warning or worse (logging.exception's
             # "ERROR …"); under an info line it is a row of its own
             if CONTINUATION.match(msg) or (msg.startswith(PY_TRACEBACK) and RANK[held["level"]] >= RANK["warning"]):
-                add_trace(held, msg)
+                self.add_trace(msg)
                 self.in_traceback = msg.startswith(PY_TRACEBACK)
                 return []
         if held and self.in_traceback:
@@ -100,8 +126,15 @@ class Folder:
         self.held = entry
         return out
 
+    def add_trace(self, line):
+        if self.trace is None:
+            self.trace = Trace(self.held["trace"])
+        self.trace.add(line)
+
     def flush(self):
-        out, self.held, self.in_traceback = ([self.held] if self.held else []), None, False
+        if self.held and self.trace is not None:
+            self.held["trace"] = self.trace.text()
+        out, self.held, self.in_traceback, self.trace = ([self.held] if self.held else []), None, False, None
         return out
 
 
