@@ -44,7 +44,7 @@ class Direction(unittest.TestCase):
 
 
 class TranslateShell(unittest.TestCase):
-    """A fake `trans` on PATH logs its arguments and stdin: an address must never reach it, and text only on stdin."""
+    """A fake `trans` on PATH logs its arguments: a text starting with an address must never reach it."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -63,19 +63,19 @@ class TranslateShell(unittest.TestCase):
 
     def test_addresses_never_reach_trans(self):
         for text in ("file:///etc/passwd", "  FILE:///home/me/.ssh/id_ed25519", "https://example.com/",
-                     "Http://example.com", "hello\n\thttps://example.com/ there"):
+                     "Http://example.com", "\n\thttps://example.com/ there"):
             with self.subTest(text=text):
                 with self.assertRaises(config.Problem):
                     engines.translate("google", self.spec, text, "en", "fi")
         self.assertFalse(self.log.exists())
 
-    def test_text_goes_on_stdin_without_a_browser(self):
-        text = "a longer sentence than a few words, with https://example.com inside"
+    def test_text_goes_whole_as_one_argument_without_a_browser(self):
+        # One argument: Google gets the lines together, and trans looks only at the start for an address
+        text = "a sentence wrapped\nhttps://example.com over two lines"
         self.assertEqual(engines.translate("google", self.spec, text, "en", "fi")["translation"], "rattle")
-        args, stdin = self.log.read_text().split("---\n")
-        self.assertIn("-no-browser", args.split())
-        self.assertNotIn("example.com", args)
-        self.assertEqual(stdin, text)
+        args = self.log.read_text().split("---\n")[0]
+        self.assertIn("-no-browser", args.split("\n"))
+        self.assertTrue(args.endswith("--\n" + text + "\n"))
 
 
 class BrokenVenv(unittest.TestCase):

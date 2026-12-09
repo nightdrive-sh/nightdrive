@@ -122,8 +122,30 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
 
 
+def wanted_mark():
+    """`dictate start`'s mark, which lets the unit start (its ExecCondition): at login, with none, nothing loads."""
+    return f"{os.environ.get('XDG_RUNTIME_DIR', '')}/nightdrive/dictation-wanted"   # %t in the unit
+
+
+def unwanted():
+    # Removed here, as the server decides to go, not after it has exited: a key pressed meanwhile writes the mark again
+    # and its queued start must still find it (#4810)
+    try:
+        os.unlink(wanted_mark())
+    except FileNotFoundError:
+        pass
+
+
+def stopped(*_):
+    unwanted()
+    sys.exit(0)
+
+
 def main():
     path = socket_path()
+    # systemd stops it with SIGTERM, which would skip the finally below and leave the socket: whisper-cli would then
+    # find a socket nobody listens on (it falls back, but a new server must not look ready before it is)
+    signal.signal(signal.SIGTERM, stopped)
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     t = time.monotonic()
     Handler.parakeet = Parakeet()
@@ -143,11 +165,8 @@ def main():
     server = Server(path, Handler)
     os.umask(old)
     print(f"listening on {path}", file=sys.stderr, flush=True)
-    # systemd stops it with SIGTERM, which would skip the finally below and leave the socket: whisper-cli would then
-    # find a socket nobody listens on (it falls back, but a new server must not look ready before it is)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     Handler.idle = Idle()   # counted from now: loading isn't idle time
-    threading.Thread(target=Handler.idle.watch, args=(server,), daemon=True).start()
+    threading.Thread(target=Handler.idle.watch, args=(server, unwanted), daemon=True).start()
     try:
         server.serve_forever()
     finally:

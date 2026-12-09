@@ -52,6 +52,19 @@ class IdleTime(unittest.TestCase):
         self.wait(10)
         self.assertEqual(self.idle.idle_for(), 10)
 
+    def test_the_mark_goes_before_the_server_does(self):
+        # A key pressed while the server stops writes the mark again; removed after, its start would be skipped
+        calls = []
+
+        class Server:
+            def shutdown(self):
+                calls.append("shutdown")
+
+        self.idle.release()
+        self.wait(IDLE_SECS)
+        self.idle.watch(Server(), lambda: calls.append("unmark"))
+        self.assertEqual(calls, ["unmark", "shutdown"])
+
 
 if __name__ == "__main__":
     unittest.main()

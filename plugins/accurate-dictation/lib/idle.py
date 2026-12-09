@@ -53,8 +53,9 @@ class Idle:
             now = self.clock()
             return 0 if self.busy or now < self.held_until else now - max(self.last, self.held_until)
 
-    def watch(self, server):
+    def watch(self, server, unloading=lambda: None):
         while self.idle_for() < IDLE_SECS:
             time.sleep(1)
         print(f"idle for {IDLE_SECS}s: unloading", file=sys.stderr, flush=True)
+        unloading()
         server.shutdown()

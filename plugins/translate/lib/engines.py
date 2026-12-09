@@ -97,27 +97,27 @@ def parse_dump(raw):
 
 
 # translate-shell reads a text starting with file:// as a file to translate (its contents go to the service) and one
-# with http(s):// as a page to open in $BROWSER. On stdin it reads line by line, and in 0.9.7.1 the web branch runs
-# for a line there too, so any line starting so is refused, whatever its case or leading space (#4810)
-ADDRESS = re.compile(r"^\s*(file|https?)://", re.IGNORECASE | re.MULTILINE)
+# with http(s):// as a page to open in $BROWSER (#4810). Given as one argument, only the text's start counts: on stdin
+# it would be read line by line, each line a request of its own, and 0.9.7.1 runs its web branch for any such line.
+# Refused whatever its case or leading space, which is stricter than trans needs; -no-browser on top of it
+ADDRESS = re.compile(r"\s*(file|https?)://", re.IGNORECASE)
 
 
 def trans(name, spec, text, src, tgt):
     if not shutil.which("trans"):
         raise Problem(f"{spec['name']} needs translate-shell: translate engine install {name}")
-    if ADDRESS.search(text):
-        raise Problem(f"{spec['name']} doesn't translate a line starting with an address (file://, http://, https://)")
-    # The text goes on stdin, never as an argument (where file:// is read), and no browser opens whatever comes
+    if ADDRESS.match(text):
+        raise Problem(f"{spec['name']} doesn't translate a text starting with an address (file://, http://, https://)")
     base = ["trans", "-no-ansi", "-no-warn", "-no-browser"] + (["-e", spec["engine"]] if spec.get("engine") else [])
     # A word's other translations come only in the raw reply, and only Google's has them
     if short(text) and not spec.get("engine"):
         try:
-            parsed = parse_dump(_run(base + ["-dump", f"{src}:{tgt}"], stdin=text))
+            parsed = parse_dump(_run(base + ["-dump", f"{src}:{tgt}", "--", text]))
         except Problem:
             parsed = None
         if parsed:
             return {"translation": parsed[0], "alternatives": parsed[1]}
-    out = _run(base + ["-b", f"{src}:{tgt}"], stdin=text).strip()
+    out = _run(base + ["-b", f"{src}:{tgt}", "--", text]).strip()
     if not out:
         raise Problem(f"{spec['name']} gave no translation (is the network up?)")
     return {"translation": out, "alternatives": []}
