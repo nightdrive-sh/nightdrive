@@ -104,7 +104,8 @@ The app's command (`nightmail`, `deck-window`) sources `kit/app.sh` through the 
 `APP_TITLE` (the window's title) and `APP_IPC` (its IpcHandler's target): it starts the window or brings it forward,
 waits for it to answer over IPC (`open_ready`, `ipc …`; `open_ipc …` sends the call before an open window comes
 forward, so what it opens is drawn by then; an app whose closed window only hides, as Tasks, shows it again with
-its IPC `reveal`, which answers "shown", before anything starts it again), and `app_command` does what every app's command does: open (the
+its IPC `reveal`, which answers "shown", before anything starts it again; launches at once start it once, under a lock
+in `$XDG_RUNTIME_DIR/nightdrive`, and `stop` answers 1 while it still quits), and `app_command` does what every app's command does: open (the
 default), restart, quit, log and settings. The app's own commands come first in its case.
 
 The apps share their keys, as vim and ranger have them (#4097), so a key learnt in one works in the next. The list is

@@ -10,20 +10,27 @@ pid() { qs list -p "$QS_DIR" 2>/dev/null | awk '/Process ID/ { print $3; exit }'
 # </dev/null: started from a terminal (an installer's), Quickshell would keep its stdin and the terminal would stay open
 # env -u: a window an app's Claude conversation opened isn't that conversation's (tasks chat's NIGHTDRIVE_CHAT): Forge
 # would refuse the user's own Print and Stop in it (#4789)
-start() { env -u NIGHTDRIVE_CHAT setsid -f qs -p "$QS_DIR" </dev/null >/dev/null 2>&1; }
+# The launch lock's descriptor is closed for Quickshell: inherited, it would hold the lock for as long as the app runs.
+start() {
+  if [[ -n ${_APP_LOCK_FD:-} ]]; then
+    env -u NIGHTDRIVE_CHAT setsid -f qs -p "$QS_DIR" </dev/null >/dev/null 2>&1 {_APP_LOCK_FD}>&-
+  else
+    env -u NIGHTDRIVE_CHAT setsid -f qs -p "$QS_DIR" </dev/null >/dev/null 2>&1
+  fi
+}
 
+# 1 while it is still quitting after 3 s (an app saving on quit takes a while): a start then would make a second copy
+# beside it (#4774), so callers start again only after a 0.
 stop() {
   running || return 0
   qs kill -p "$QS_DIR" >/dev/null 2>&1
-  for _ in 1 2 3 4 5 6 7 8 9 10; do running || return 0; sleep 0.1; done
+  for _ in $(seq 30); do running || return 0; sleep 0.1; done
+  return 1
 }
 
 # A window just started answers over IPC once it has loaded: wait for that (3 s at most).
 ready() {
-  for _ in $(seq 30); do
-    qs ipc -p "$QS_DIR" show 2>/dev/null | grep -q "target $APP_IPC" && return 0
-    sleep 0.1
-  done
+  for _ in $(seq 30); do loaded && return 0; sleep 0.1; done
   return 1
 }
 
@@ -38,42 +45,73 @@ app_raise() { hyprctl dispatch "hl.dsp.focus({ window = \"address:$1\" })" >/dev
 # `reveal` answers "shown". An app without one answers nothing, and is started again.
 app_reveal() { [[ $(qs ipc -p "$QS_DIR" call "$APP_IPC" reveal 2>/dev/null) == shown ]]; }
 
+# Answering over IPC already: loaded, not starting
+loaded() { qs ipc -p "$QS_DIR" show 2>/dev/null | grep -q "target $APP_IPC"; }
+
+# Its window, for PID: one still loading (a second launch a fraction of a second after the first) gets the time to load
+# and map it first, and isn't taken for one closed while Quickshell stayed (#4774)
+loaded_window() {
+  local addr
+  addr=$(app_window "$1")
+  if [[ -z $addr ]] && ! loaded && ready; then
+    for _ in $(seq 10); do addr=$(app_window "$1"); [[ -n $addr ]] && break; sleep 0.1; done
+  fi
+  printf '%s' "$addr"
+}
+
 # On Hyprland, a second start brings the open window forward instead of starting another one. Without a window to bring
 # forward, a hidden one is shown again (app_reveal), else (closed while Quickshell stayed) it starts again. PID: the
 # running app's, when the caller has it already (each `qs list` is ~25 ms on a click's path, #3956).
 focus() {
   command -v hyprctl >/dev/null || return 0
   local addr
-  addr=$(app_window "${1:-$(pid)}")
-  if [[ -n $addr ]]; then app_raise "$addr"; elif ! app_reveal; then stop; start; fi
+  addr=$(loaded_window "${1:-$(pid)}")
+  if [[ -n $addr ]]; then app_raise "$addr"; elif ! app_reveal; then stop && start && ready; fi
 }
 
-open_window() { local p; p=$(pid); if [[ -n $p ]]; then focus "$p"; else start; fi; }
+# The launches below hold a lock of the app's from its `pid` check until it answers: two at once (a double click, a
+# launcher Enter and a key) would each find none running and start a copy each, which then save their own state over
+# each other's (#4774). Not nested: a second open of the lock file in the same shell would wait for itself. In a
+# subshell, so its descriptor goes with it; past 15 s (a stuck launch) the launch goes on without it.
+with_app_lock() {
+  local dir=${XDG_RUNTIME_DIR:-}/nightdrive
+  if [[ -z ${XDG_RUNTIME_DIR:-} || -n ${_APP_LOCK_FD:-} ]] || ! mkdir -p "$dir" 2>/dev/null; then "$@"; return; fi
+  (
+    exec {_APP_LOCK_FD}>"$dir/app-$APP_IPC.lock" || { _APP_LOCK_FD=; "$@"; exit; }
+    flock -w 15 "$_APP_LOCK_FD"
+    "$@"
+  )
+}
+
+_open_window() { local p; p=$(pid); if [[ -n $p ]]; then focus "$p"; else start && ready; fi; }
+open_window() { with_app_lock _open_window; }
 # Opened and answering, for an IPC call right after: `open_ready && ipc compose`
-open_ready() { local p; p=$(pid); if [[ -n $p ]]; then focus "$p"; else start; ready; fi; }
+_open_ready() { local p; p=$(pid); if [[ -n $p ]]; then focus "$p"; else start && ready; fi; }
+open_ready() { with_app_lock _open_ready; }
 ipc() { qs ipc -p "$QS_DIR" call "$APP_IPC" "$@" >/dev/null; }
 # open_ready, then `ipc ARGS…`; with the window already open, or hidden (#3967), the call goes first and the window
 # comes forward or shows after, so what it opens is drawn by the time it is in sight (Tasks' page from the sessions
 # bar: #3956)
-open_ipc() {
+_open_ipc() {
   local p addr status
   p=$(pid)
   if [[ -n $p ]] && command -v hyprctl >/dev/null; then
-    addr=$(app_window "$p")
+    addr=$(loaded_window "$p")
     ipc "$@"; status=$?
     if [[ -n $addr ]]; then app_raise "$addr"; return $status; fi
     app_reveal && return $status
     # Neither: closed while Quickshell stayed, which knows nothing of the call; started again, it is made once more
-    stop; start; ready; ipc "$@"; return
+    stop && start && ready && ipc "$@"; return
   fi
-  open_ready; ipc "$@"
+  _open_ready; ipc "$@"
 }
+open_ipc() { with_app_lock _open_ipc "$@"; }
 
 # open, restart, quit, log and settings; 2 for anything else, for the app's usage
 app_command() {
   case ${1:-open} in
     open)     open_window ;;
-    restart)  stop; start ;;
+    restart)  stop || { echo "$APP_TITLE is still quitting: try again in a moment." >&2; return 1; }; start ;;
     quit)     stop ;;
     log)      running || { echo "$APP_TITLE is not running." >&2; return 1; }; qs log -p "$QS_DIR" -f ;;
     settings) open_ready; ipc openSettings ;;
