@@ -70,10 +70,10 @@ def _upload(hub, collection, path, full, base, hash_, size):
     try:
         return hub.upload_commit(up["upload"], base)
     except hubclient.HubError as e:
-        if e.status == 400:
+        if e.status == 400 and e.code == "bad_request":
             # The bytes the Hub has aren't hash_ (the file changed while it was sent): the Hub dropped the upload
             raise Changed(path)
-        raise
+        raise       # path_clash and the rest: the sync says it in the status, not tried as a change (#4685)
 
 
 def download(hub, collection, path, expect):
