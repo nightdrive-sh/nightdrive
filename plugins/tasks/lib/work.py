@@ -464,6 +464,9 @@ def waiting_of(lst, task, repo=""):
     return others[0] if len(others) == 1 else wt
 
 
+merged = None   # (checkout, before, after) of the last land's merge, for Hyprland's reload even if what follows fails
+
+
 def land(ref, repo=""):
     """tasks_land: the task's branch into its project's checkout (lander.land), and the worktree removed when
     the task is done already. repo: which of its worktrees, when it has them in more than one repo (#4212). Under the
@@ -486,8 +489,9 @@ def land(ref, repo=""):
                 pass
             raise
         if out["landed"]:
+            global merged
+            merged = out["hypr"] = (out["checkout"], out["before"], out["full"])
             landing.confirm(n, out, uid)
-            out["hypr"] = (out["checkout"], out["before"], out["full"])
     if out["landed"]:
         # The release's line and the notes named the commits before the rebase: now they name the landed ones
         out["rehashed"] = rehash.notes(out.pop("rewritten", {}))

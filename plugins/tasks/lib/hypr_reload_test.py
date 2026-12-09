@@ -52,6 +52,20 @@ class HyprReload(worktree_test.Worktree):
         self.commit(self.wt, "Change (#1)")
         return self.tasks("land", "--json", "1")
 
+    def test_a_failure_after_the_merge_still_reloads(self):
+        # Review of #4699: the reload moved to the end, after the record and Ready, and an error there skipped it. The
+        # merge's hook trashes the task, so the button's Ready finds none
+        hook = self.repo / ".git/hooks/post-merge"
+        hook.write_text(f"#!/bin/sh\n'{sys.executable}' '{HERE / 'cli.py'}' trash 1 >/dev/null\n")
+        hook.chmod(0o755)
+        self.started()
+        self.write(self.wt / "config/hypr/bindings.lua", "-- more keys\n")
+        self.commit(self.wt, "Change (#1)")
+        p = self.tasks("land", "--json", "--ready", "1", ok=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s"), "Change (#1)")
+        self.assertEqual(self.reloads(), 1)
+
     def test_a_landing_that_changes_hyprlands_config_reloads_it(self):
         out = self.land("config/hypr/hyprland.lua", 'require("bindings")\nrequire("test-keys")\n')
         self.assertTrue(out["landed"])

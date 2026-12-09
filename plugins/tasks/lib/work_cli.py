@@ -250,14 +250,23 @@ def cmd_land(a):
     if a.state:
         out = work.land_state(a.id, a.repo or "")
         return out if a.json else f"#{out['number']}: {out['state']}" + "".join("\n  " + c for c in out["commits"])
-    apart.relay()   # a process of its own, which the window's reload doesn't kill (#4699)
-    out = land_ready(a.id, a.repo or "") if a.ready else work.land(a.id, a.repo or "")
-    # The user's Land (the button's --ready, or a shell's), for the project's PM (#4370): a run's own reports itself
-    if out["landed"] and (a.ready or signal_emit.by() != "claude"):
-        pm_news.add(store.find(a.id)[0], pm_news.landed(out["number"], out.get("base", "")))
-    # Last, once the landing is recorded and the task Ready: Hyprland's reload may take a while (#4699)
-    hypr = out.pop("hypr", None)
-    out["hypr_reloaded"] = bool(hypr) and hypr_reload.after(*hypr)
+    if a.ready:
+        # The button's: a process of its own, which the window's reload doesn't kill (#4699). Not tasks_land's, which
+        # the MCP's time limit and Cancel must stop whole
+        apart.relay()
+    try:
+        out = land_ready(a.id, a.repo or "") if a.ready else work.land(a.id, a.repo or "")
+        # The user's Land (the button's --ready, or a shell's), for the project's PM (#4370): a run's own reports
+        # itself
+        if out["landed"] and (a.ready or signal_emit.by() != "claude"):
+            pm_news.add(store.find(a.id)[0], pm_news.landed(out["number"], out.get("base", "")))
+    finally:
+        # Last, once the landing is recorded and the task Ready, as Hyprland's reload may take a while; but also
+        # when something after the merge failed, as the config has changed all the same (#4166, #4699)
+        hypr, work.merged = work.merged, None
+        reloaded = bool(hypr) and hypr_reload.after(*hypr)
+    out.pop("hypr", None)
+    out["hypr_reloaded"] = reloaded
     if a.json:
         return out
     if not out["landed"]:
@@ -325,7 +334,6 @@ def landed_since(task, waited_at):
 def cmd_unland(a):
     if a.card:
         return landing.card(a.id, a.head or "")
-    apart.relay()
     out = landing.unland(a.id, a.head or "")
     return out if a.json else (f"#{out['number']}: {len(out['reverted'])} commits reverted in {out['base']}, now {out['head']}."
                                 + (" Hyprland reloaded." if out.get("hypr_reloaded") else "")

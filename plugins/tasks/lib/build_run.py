@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -29,6 +30,7 @@ TAIL = 8            # the log's last lines a failure's notification and state ke
 # The build's number as a build script prints it ("==> build number: 142", "Build 142"): the last one printed
 NUMBER = re.compile(r"build[ _-]?(?:number)?\s*[:#=]?\s*(\d+)\b", re.IGNORECASE)
 ICON = "lucide:list-checks"
+HOLD_S = 5          # how long its lock may be had by another before it counts as another build
 
 
 def number_in(out):
@@ -80,11 +82,16 @@ def hold(top):
     path = build.lock_path(top)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        sys.exit(f"A build for {top} is running already.")
-    return fd
+    until = time.monotonic() + HOLD_S
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            # A status's probe holds it for an instant (build.alive): only a build that lasts is another's
+            if time.monotonic() >= until:
+                sys.exit(f"A build for {top} is running already.")
+            time.sleep(0.05)
 
 
 def run(top):

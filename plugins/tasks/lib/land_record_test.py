@@ -84,7 +84,7 @@ class LandRecord(worktree_test.Worktree):
 
     def test_the_caller_gets_the_landings_output(self):
         self.to_land()
-        p = self.land("1")
+        p = self.land("--ready", "1")      # through its process apart
         out, err = p.communicate(timeout=60)
         self.assertEqual(p.returncode, 0, err)
         self.assertTrue(json.loads(out)["landed"])

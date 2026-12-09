@@ -59,7 +59,8 @@ def held_elsewhere(path):
     except OSError:
         return False
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Shared: two probes at once don't see each other as the holder, and the holder's LOCK_EX waits a moment
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
         return False
     except BlockingIOError:
         return True

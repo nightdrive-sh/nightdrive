@@ -31,6 +31,47 @@ class Number(unittest.TestCase):
         self.assertFalse(build_run.sends({"text": "Update the Hub", "cmd": "ssh hub"}, "TestFlight", "x"))
 
 
+class Lock(unittest.TestCase):
+    """build.alive's probe against the runner's lock (#4699's review)"""
+
+    def setUp(self):
+        import file_lock
+        self.fl = file_lock
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "x.lock"
+        self.path.touch()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def held(self, kind):
+        import fcntl
+        fd = os.open(self.path, os.O_RDWR)
+        fcntl.flock(fd, kind | fcntl.LOCK_NB)
+        return fd
+
+    def test_a_probe_isnt_taken_for_a_build(self):
+        import fcntl
+        fd = self.held(fcntl.LOCK_SH)       # another status's probe, that instant
+        self.assertFalse(self.fl.held_elsewhere(self.path))
+        os.close(fd)
+        fd = self.held(fcntl.LOCK_EX)       # a runner
+        self.assertTrue(self.fl.held_elsewhere(self.path))
+        os.close(fd)
+
+    def test_the_runner_waits_out_a_probe(self):
+        import fcntl
+        import threading
+        import build
+        fd = self.held(fcntl.LOCK_SH)
+        threading.Timer(0.3, os.close, [fd]).start()
+        build.lock_path, real = (lambda top: self.path), build.lock_path
+        try:
+            os.close(build_run.hold("/x"))
+        finally:
+            build.lock_path = real
+
+
 class Cli(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

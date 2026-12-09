@@ -14,7 +14,7 @@ import file_lock
 import worktree
 
 NAME = "nightdrive-land.lock"
-WAIT_S = 300        # another Land's rebase and merge, in a big repo: longer than a file's change, not forever
+WAIT_S = 90         # another Land's rebase and merge: longer than a file's change, shorter than tasks_land's 120 s
 BUSY = "Another Land has held {repo} for too long: nothing was landed. Try again."
 
 
