@@ -94,6 +94,13 @@ class Unwire(unittest.TestCase):
             self.assertEqual((out.returncode, out.stdout), (0, odd))
 
 
+    def test_the_command_gets_sigpipe_back(self):
+        """Python ignores SIGPIPE, and exec would pass that on to the terminal's shell (found in review)"""
+        out = subprocess.run([sys.executable, "-I", os.path.join(HERE, "unwire.py"), "grep", "SigIgn", "/proc/self/status"],
+                             capture_output=True, text=True)
+        ignored = int(out.stdout.split()[1], 16)
+        self.assertFalse(ignored & (1 << 12), "SIGPIPE ignored")      # bit signal-1
+
 @unittest.skipUnless(shutil.which("fd") or shutil.which("fdfind"), "needs fd")
 class SearchWire(unittest.TestCase):
     def test_a_folder_named_in_latin1(self):

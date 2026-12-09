@@ -8,6 +8,7 @@ Windows zip) got another name (#4900). This reads each argument back as bytes an
 the commands that take a path but no --wire of their own (the terminal, a shell's test of what is at a path).
 """
 import os
+import signal
 import sys
 from urllib.parse import unquote_to_bytes
 
@@ -21,6 +22,10 @@ def main(argv):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     args = unwire(argv)
+    # Python ignores SIGPIPE and SIGXFSZ, and exec passes that on: a terminal started so gave its shell an ignored
+    # SIGPIPE (`yes | head` going on). Back to the defaults, as subprocess's restore_signals does (found in review)
+    for sig in (signal.SIGPIPE, signal.SIGXFSZ):
+        signal.signal(sig, signal.SIG_DFL)
     try:
         os.execvp(args[0], args)
     except OSError as e:

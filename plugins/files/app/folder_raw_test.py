@@ -42,6 +42,19 @@ ShellRoot {
         path: "%(parent)s/" + "dir" + String.fromCharCode(0xDCE9)
         onRebuilt: console.warn("ODD " + names(odd) + " " + (rows[0] ? rows[0].path.charCodeAt(rows[0].path.length - 7).toString(16) : ""))
     }
+    // One Folder stepping from the plain folder into the Latin-1 one and back: each folder's own listing, not the
+    // one before's (only the Latin-1 names in the odd folder, every file twice back in the plain one)
+    A.Folder {
+        id: step
+        path: "%(other)s"
+        property int at: 0
+        onRebuilt: {
+            if (!rows.length || readPath !== path) return
+            console.warn("STEP" + at + " " + names(step))
+            if (at === 0) { at = 1; path = odd.path }
+            else if (at === 1) { at = 2; path = "%(other)s" }
+        }
+    }
     Process {
         id: make
         command: ["python3", "-I", "-c", "open(b'%(plain)s/na\\\\xefve.txt', 'wb').close()"]
@@ -68,9 +81,12 @@ class RawNames(unittest.TestCase):
             os.mkdir(odd)
             write(odd + b"/b.txt")
             write(odd + b"/\xe0.txt")
+            other = Path(tmp) / "other"
+            other.mkdir()
+            (other / "x.txt").write_bytes(b"")
             shell = Path(tmp) / "shell"
             shell.mkdir()
-            (shell / "shell.qml").write_text(RUNNER % {"app": HERE, "plain": plain, "parent": tmp})
+            (shell / "shell.qml").write_text(RUNNER % {"app": HERE, "plain": plain, "parent": tmp, "other": other})
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=tmp + "/cache")
             run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=60)
             out = run.stdout + run.stderr
@@ -80,6 +96,8 @@ class RawNames(unittest.TestCase):
             self.assertEqual(plains[-1], "a.txt|caf<dce9>.txt|na<dcef>ve.txt", out)
             # Its rows' paths keep the folder's byte too: "dir" + U+DCE9 then "/b.txt"
             self.assertEqual(odds[-1], "b.txt|<dce0>.txt dce9", out)
+            steps = [line.split("STEP", 1)[1].strip() for line in out.splitlines() if "STEP" in line]
+            self.assertEqual(steps, ["0 x.txt", "1 b.txt|<dce0>.txt", "2 x.txt"], out)
 
 
 if __name__ == "__main__":

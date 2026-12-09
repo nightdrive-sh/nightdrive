@@ -51,7 +51,8 @@ Item {
         if (extraPath !== path) { extra = []; extraPath = "" }
         if (!path) return
         // --wire: Qt drops such a byte from argv
-        listing.command = ["python3", "-I", lister, "--wire", Format.wire(path)].concat(raw ? ["--all"] : [])
+        // Format.raw here, not raw: in onPathChanged that binding still has the folder before's value (found in review)
+        listing.command = ["python3", "-I", lister, "--wire", Format.wire(path)].concat(Format.raw(path) ? ["--all"] : [])
         listing.running = true
     }
     Process {
