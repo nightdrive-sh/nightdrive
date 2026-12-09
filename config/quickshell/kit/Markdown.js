@@ -1,5 +1,6 @@
 .pragma library
 .import "MarkdownTable.js" as Table
+.import "MarkdownSyntax.js" as Syntax
 
 // A note's Markdown as the HTML Qt's rich text shows (Notes' NoteView.qml, Inbox's MessageView.qml). Qt's own MarkdownText would do, but it colours links
 // its own blue whatever the theme, and it passes HTML in the note through, pictures from the web and all. This one knows
@@ -20,9 +21,7 @@ function strong(c) { return c.strong || 600 }
 // whose address a link's text would hide; MarkdownEditor's ⌘-click asks the same (#4775).
 function safeUrl(url) { return /^(https?:\/\/|mailto:|ref:)/i.test(url) }
 
-function escape(s) {
-    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-}
+function escape(s) { return Syntax.escape(s) }
 
 // Bold, italic, strike, code and links inside a line; c is the look (AppLook): its colours go in as styles
 function inline(text, c) {
@@ -50,8 +49,8 @@ function inline(text, c) {
 
 // A note's #tags as links ("tag:NAME": a click shows the tag's notes, NoteView.qml), by lib/tags.py's pattern: keep the
 // two alike. Not inside a link already made (its text or address), nor in code, which is still a placeholder here.
-// QML's JavaScript has no \p{L}: a letter is Latin (with its accents), Greek or Cyrillic, as there.
-const L = "A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u0370-\u03FF\u0400-\u04FF"
+// Its letters: Syntax.L.
+const L = Syntax.L
 const TAG = new RegExp(`(^|[\\s(\\[])#([${L}][${L}0-9_/-]*[${L}0-9_]|[${L}])`, "g")
 function tags(s, c) {
     if (c.tags === false) return s
@@ -77,7 +76,7 @@ const LIFT_MIN = 20
 function liftCommands(md) {
     let fenced = false
     return md.replace(/\r\n?/g, "\n").split("\n").map(line => {
-        if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return line }
+        if (Syntax.FENCE.test(line)) { fenced = !fenced; return line }
         if (fenced || /^\s*\|/.test(line)) return line
         // the sentence's mark right after a lifted command goes with it: a "." or "?" alone under the block read as a
         // stray (#4179, as Companion's markdown.js has it)
@@ -86,12 +85,7 @@ function liftCommands(md) {
     }).join("\n")
 }
 
-// The column a list marker's indent reaches, a tab as four
-function columns(indent) {
-    let n = 0
-    for (const ch of indent) n = ch === "\t" ? n + 4 - n % 4 : n + 1
-    return n
-}
+function columns(indent) { return Syntax.columns(indent) }
 
 // A list item's opening, in the lists open (html()'s): at the column of a list's own items it is the next of them, past
 // it it starts a list inside the item above, before it it closes lists until it is at one's level. The nesting is a
@@ -151,14 +145,14 @@ function html(md, c) {
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i]
         if (fence !== null) {
-            if (/^\s*(```|~~~)/.test(line)) {
+            if (Syntax.FENCE.test(line)) {
                 out.push(`${pre}${escape(fence.join("\n"))}${endPre}`)
                 fence = null
             } else fence.push(line)
             continue
         }
         let m
-        if (/^\s*(```|~~~)/.test(line)) { flush(); fence = []; continue }
+        if (Syntax.FENCE.test(line)) { flush(); fence = []; continue }
         // A blank line between items keeps the list going ("1. a", "", "2. b" is one list): it ends at what isn't in it
         if (!line.trim()) { flushPara(); flushQuote(); gap = lists.length > 0; continue }
         if ((m = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/))) {

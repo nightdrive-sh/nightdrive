@@ -25,6 +25,7 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+# MarkdownImages.qml's exts as a list: keep the two alike (markdowndoc_test.py checks)
 EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif", ".heic", ".svg")
 # The clipboard's picture types, the most common first, and the file ending each gets
 MIMES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif",

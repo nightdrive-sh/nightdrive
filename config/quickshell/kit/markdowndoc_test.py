@@ -305,6 +305,14 @@ class Copy(unittest.TestCase):
         self.src = self.tmp / "Downloads"
         self.src.mkdir()
 
+    def test_editor_and_script_know_the_same_pictures(self):
+        # #4775: MarkdownImages.qml takes a paste of files as pictures by its exts, the script copies them by EXTS
+        qml = re.search(r"exts: /\\.\((.*?)\)\$/i", (HERE / "MarkdownImages.qml").read_text()).group(1)
+        script = re.search(r"^EXTS = \((.*?)\)$", (HERE / "markdown_image.py").read_text(), re.M).group(1)
+        names = {n.strip(' ".') for n in script.split(",")}
+        self.assertEqual({n for n in names if not re.fullmatch(qml, n)}, set())
+        self.assertTrue(all(any(re.fullmatch(alt, n) for n in names) for alt in qml.split("|")))
+
     def add(self, *files, folder=None, base=None):
         run = subprocess.run([sys.executable, "-I", str(HERE / "markdown_image.py"), "add",
                               "--dir", str(folder or self.story / "Images"), "--base", str(base or self.story), "--", *map(str, files)],

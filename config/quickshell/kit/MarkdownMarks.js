@@ -1,6 +1,7 @@
 .pragma library
 .import "ListEdit.js" as ListEdit
 .import "Words.js" as Words
+.import "MarkdownSyntax.js" as Syntax
 
 // The rules for the cursor and deleting around the Markdown editor's hidden marks (MarkdownDoc.qml, #4092): plain
 // functions over the Markdown and where LiveMarkdown.js hid its marks, so they can be tested without an editor.
@@ -184,8 +185,8 @@ function del(m, text, p) {
     return { changes: changes, cursor: ListEdit.moved(changes, p) }
 }
 
-const HEADING = /^ {0,3}#{1,6}[ \t]+/
-const QUOTE = /^([ \t]*>[ \t]?)+/
+const HEADING = Syntax.HEADING
+const QUOTE = Syntax.QUOTE
 
 // Enter with nothing selected: { changes, cursor }. A list goes on (ListEdit.enter: the next item, an empty one ends
 // the list), so does a quote, and a heading broken in its middle; a pair open at the break closes before it and opens

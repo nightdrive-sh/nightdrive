@@ -30,6 +30,7 @@ Item {
     readonly property string toBase: base || folder
     readonly property string script: decodeURIComponent(Qt.resolvedUrl("markdown_image.py").toString().replace(/^file:\/\//, ""))
     property var shown: null                    // the big picture, while it is open
+    // markdown_image.py's EXTS as a pattern: keep the two alike (markdowndoc_test.py checks)
     readonly property var exts: /\.(jpe?g|png|webp|gif|bmp|tiff?|avif|heic|svg)$/i
 
     // A link as the file has it to the file's absolute path, or "" for one that isn't a file here (a web address)

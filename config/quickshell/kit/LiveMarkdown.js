@@ -1,6 +1,7 @@
 .pragma library
 .import "ListEdit.js" as ListEdit
 .import "MarkdownTable.js" as Table
+.import "MarkdownSyntax.js" as Syntax
 
 // The Markdown editor's page (MarkdownEditor.qml, #4092): a note's Markdown as the rich text a TextEdit shows, formatted
 // as it reads (headings, bold, lists, links) with every character of the file still in it, each at its own place. The
@@ -28,7 +29,7 @@
 // can't be read; a picture not shown, or without opts.image, is a link), hideComments (a comment line see-through but
 // on the cursor's)
 
-function escape(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+function escape(s) { return Syntax.escape(s) }
 
 // A tenth of a point: Qt lays such a character out with no width at all (1 px still left a gap after a link's address)
 const HIDE = "font-size:0.1pt; color:transparent"
@@ -46,22 +47,17 @@ const URL = /(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g
 const BOLD = /(\*\*|__)(\S(?:.*?\S)?)\1/g
 const ITALIC = /(^|[^\w*_\u0001])([*_])(\S(?:.*?\S)?)\2(?![\w*_])/g
 const STRIKE = /(~~)(\S(?:.*?\S)?)~~/g
-const L = "A-Za-zÀ-ÖØ-öø-ɏͰ-ϿЀ-ӿ"
+const L = Syntax.L
 const TAG = new RegExp(`(^|[\\s(\\[])(#[${L}][${L}0-9_/-]*[${L}0-9_]|#[${L}])`, "g")
 
-const HEADING = /^( {0,3}#{1,6}[ \t]+)/
-const QUOTE = /^([ \t]*>[ \t]?)+/
-const FENCE = /^\s*(```|~~~)/
+const HEADING = Syntax.HEADING
+const QUOTE = Syntax.QUOTE
+const FENCE = Syntax.FENCE
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/
 const COMMENT = /^\s*<!--.*-->\s*$/
 const COMMENT_ROOM = 12    // px: room under a hidden comment (opts.hideComments), for the app's marks over it
 
-// The column an indent reaches, a tab as four (Markdown.js' columns)
-function columns(indent) {
-    let n = 0
-    for (const ch of indent) n = ch === "\t" ? n + 4 - n % 4 : n + 1
-    return n
-}
+function columns(indent) { return Syntax.columns(indent) }
 
 // One line's inline formatting: a style for each of its characters (an object of flags, shared where alike), the
 // hidden marks' runs and the pairs' spans, at base (the line's place in the file). from: where its text starts (past
@@ -189,7 +185,7 @@ function piece(text, s, c, size, full) {
     const span = style ? `<span style="${style}">${text}</span>` : text
     // A link is one too (an <a>, a character's place the same): ⌘ and a click opens it; a #tag the same with opts.tags
     const href = s.link || (s.tagLink && s.tag ? "tag:" + s.tag.slice(1) : "")
-    if (href) return `<a href="${escape(href).replace(/"/g, "&quot;")}" style="color:${c.primary}; text-decoration:none">${span}</a>`
+    if (href) return `<a href="${escape(href)}" style="color:${c.primary}; text-decoration:none">${span}</a>`
     return span
 }
 
