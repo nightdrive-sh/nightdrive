@@ -26,8 +26,21 @@ QtObject {
         return n
     }
     function put(key, list) { const o = Object.assign({}, items); o[key] = list; items = o }
-    function arrived(it, lines) { return it.state !== "failed" && count(lines, it.matches) > it.base }
-
+    // What the thread has now: id → the place among the matching lines its line has. Each of n lines with the same
+    // words is one item's, oldest first: two quick sends of "yes" both have base 0, and the first read back isn't the
+    // second's too (#4773), which could still fail and then would have no line to say so. A failed one has none
+    function arrivedIds(key, lines) {
+        const ids = {}, next = {}, counts = {}
+        for (const it of items[key] || []) {
+            if (it.state === "failed") continue
+            const k = JSON.stringify(it.matches)
+            if (!(k in counts)) { counts[k] = count(lines, it.matches); next[k] = 0 }
+            const at = Math.max(it.base, next[k])
+            next[k] = at + 1
+            if (at < counts[k]) ids[it.id] = at
+        }
+        return ids
+    }
     // A message (or a card's answers: extra.chosen, and the text that shows them) on its way; returns its id
     function add(key, text, lines, extra) {
         const matches = extra && extra.chosen ? extra.chosen.map(a => String(a).slice(0, 200)) : [text.slice(0, 200)]
@@ -54,9 +67,20 @@ QtObject {
     // A thread read: what it has now leaves the outbox for good (a queued line later joined with others into one
     // turn's prompt doesn't match any more), and so does what waited too long
     function seen(key, lines) {
-        const now = Date.now(), before = items[key] || []
-        const kept = before.filter(it => !arrived(it, lines) && (it.state === "failed" || now - it.at < keepMs))
-        if (kept.length !== before.length) put(key, kept)
+        const now = Date.now(), before = items[key] || [], came = arrivedIds(key, lines)
+        // One still sending stays whatever the thread has: its say hasn't answered, and may yet fail (#4773)
+        const kept = before.filter(it => it.state === "sending"
+                                         || (!(it.id in came) && (it.state === "failed" || now - it.at < keepMs)))
+        if (kept.length !== before.length) {
+            // The lines of those gone are counted still: the ones after them wait for a line past theirs
+            const past = {}, after = []
+            for (const it of before) {
+                const k = JSON.stringify(it.matches)
+                if (kept.indexOf(it) < 0) { if (it.id in came) past[k] = came[it.id] + 1 }
+                else after.push(k in past && it.base < past[k] ? Object.assign({}, it, { base: past[k] }) : it)
+            }
+            put(key, after)
+        }
         // A change stays while its old words still wait in the queue, or are a change before it, not yet read back
         const changes = edited[key] || [], still = []
         for (const e of changes)
@@ -83,12 +107,19 @@ QtObject {
     function unedit(key, old, text) {
         setEdited(key, (edited[key] || []).filter(e => !(e.old === old && e.text === text)))
     }
+    // What failed, for the ClaudeThread showing key (its outbox): the field had been emptied of an edit's new words,
+    // and a question card's Allow or Deny waits with a spinner until a new ask (#4773)
+    signal editFailed(string key, string old, string text)
+    signal answerFailed(string key)
+    function editLost(key, old, text) { unedit(key, old, text); editFailed(key, old, text) }
+    function answerLost(key) { answerFailed(key) }
     // The thread as it shows: the session's lines (without failed ones put away) and then what is still on its way
     function merged(key, lines) {
         const away = hidden[key] || []
         const out = (lines || []).filter(l => !(l.pending === "failed" && away.indexOf(l.at) >= 0))
+        const came = arrivedIds(key, lines)
         for (const it of items[key] || [])
-            if (!arrived(it, lines))
+            if (!(it.id in came))
                 out.push({ role: "user", kind: "text", text: it.text, local: it.id, error: it.error || "",
                            pending: it.state === "sending" ? "sent" : it.state })
         // The changes, in their order (a change of a change finds its line by the words the first gave it)

@@ -104,9 +104,10 @@ Item {
         outbox.edit(id, old, text, info.thread || [])
         cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address] : [], ["--replace=" + old, "--", "say", id, text]),
                 (d, err) => {
-                    if (!d || !d.replaced) outbox.unedit(id, old, text)
-                    if (!d) { toast.show(err, { danger: true }); return }
+                    // Failed: the new words come back to the field (#4773)
+                    if (!d) { outbox.editLost(id, old, text); toast.show(err, { danger: true }); return }
                     if (!d.replaced) {
+                        outbox.unedit(id, old, text)
                         outbox.set(id, outbox.add(id, text, info.thread || []), d.queued ? "queued" : "sent")
                         toast.show("It had gone to the session already: sent as a new message")
                     }
@@ -144,6 +145,7 @@ Item {
         cli.run(["pm", "--json"].concat(answers, ["--", "permit", id, allow ? "allow" : "deny"]), (d, err) => {
             if (sent) outbox.set(id, sent, d ? "sent" : "failed", err)
             else if (!d) toast.show(err, { danger: true })
+            if (!d) outbox.answerLost(id)       // the card's buttons work again (#4773)
             changed()
         })
     }
@@ -276,6 +278,7 @@ Item {
         onSend: text => pane.send(text)
         onEdit: (old, text) => pane.edit(old, text)
         where: pane.listId
+        outbox: outbox
         onRetry: line => pane.retry(line)
         onDiscard: line => outbox.discard(pane.listId, line)
         onOpenNumber: n => pane.app.openNumber(n)

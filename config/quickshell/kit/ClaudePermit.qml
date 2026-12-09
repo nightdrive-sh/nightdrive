@@ -80,6 +80,8 @@ Rectangle {
     // takes the answer and the card goes (a new ask starts it afresh)
     property bool sending: false
     function reply(allow, chosen) { if (sending) return; sending = true; answered(allow, chosen) }
+    // The answer didn't go (ssh cut, an error): the buttons work again, as the same ask stays (#4773)
+    function failed() { sending = false }
     // A new ask, not the same one read again: the runs are read every 2 s and each read gives a new object, which reset
     // the picks (and would reset the spinner) while the user was choosing
     readonly property string askKey: ask ? JSON.stringify(ask) : ""

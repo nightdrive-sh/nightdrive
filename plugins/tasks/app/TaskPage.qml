@@ -16,6 +16,7 @@ Item {
     property var states: ({})
     property var tasks: []             // the window's, for the thread's done cards (#4091)
     property var lines: []
+    property var outbox: null          // TaskTalk's: its thread learns what failed (#4773)
     property string backTo: ""
     property bool backShown: true      // a task's own window (TaskWindow) has none until a task inside is opened there
     property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
@@ -434,6 +435,7 @@ Item {
         onSend: text => page.send(text)
         onEdit: (old, text) => page.edit(old, text)
         where: page.task.id || ""
+        outbox: page.outbox
         // A picture pasted here is the task's attachment (lib/paste.py, #3937): the note's side shows it too
         toast: page.toast
         pasteWhere: page.task.id ? ["--task", page.task.id] : []

@@ -77,9 +77,10 @@ FocusScope {
         const key = where
         outbox.edit(key, old, text, info.thread || [])
         cli.run(chat.concat(["say", "--json", "--replace=" + old, "--", text]), (d, err) => {
-            if (!d || !d.replaced) outbox.unedit(key, old, text)
-            if (!d) { if (toast) toast.show(err, { danger: true }); return }
+            // Failed: the new words come back to the field (#4773)
+            if (!d) { outbox.editLost(key, old, text); if (toast) toast.show(err, { danger: true }); return }
             if (!d.replaced) {
+                outbox.unedit(key, old, text)
                 outbox.set(key, outbox.add(key, text, info.thread || []), d.queued ? "queued" : "sent")
                 if (toast) toast.show("Claude had it already: sent as a new message")
             }
@@ -96,6 +97,7 @@ FocusScope {
         cli.run(chat.concat(["permit", "--json"], answers, ["--", allow ? "allow" : "deny"]), (d, err) => {
             if (sent) outbox.set(key, sent, d ? "sent" : "failed", err)
             else if (!d && toast) toast.show(err, { danger: true })
+            if (!d) outbox.answerLost(key)      // the card's buttons work again (#4773)
             read()
         })
     }
@@ -134,6 +136,7 @@ FocusScope {
         toast: pane.toast
         ask: pane.ask
         where: pane.where
+        outbox: outbox
         onSend: text => pane.send(text)
         onEdit: (old, text) => pane.edit(old, text)
         onAnswered: (allow, chosen) => pane.permit(allow, chosen)

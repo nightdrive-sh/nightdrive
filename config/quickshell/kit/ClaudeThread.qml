@@ -107,13 +107,12 @@ Rectangle {
     property string where: ""          // whose thread (a task's id, a project's): another's ends the change
     // What is written stays with its thread (#4764, ClaudeDrafts): a queued line being changed isn't a draft, it is in
     // the queue still. allDrafts and keepDrafts: every thread's, kept over a reload (Tasks' ViewKeep)
-    onWhereChanged: {
-        if (editing) { stopEditing(); field.text = "" }
-        keeper.moveTo(where)
-    }
+    onWhereChanged: { if (editing) { stopEditing(); field.text = "" } keeper.moveTo(where) }
     readonly property var allDrafts: keeper.all
     function keepDrafts(all) { keeper.keep(all, where) }
     ClaudeDrafts { id: keeper; field: field; pastes: pastes }
+    property var outbox: null         // its ClaudeOutbox, which tells what failed: ClaudeFailed gives it back (#4773)
+    ClaudeFailed { thread: thread; target: thread.outbox; field: field; keeper: keeper; card: permit }
     function queuedAt(text, before) {
         for (let i = (before < 0 ? lines.length : before) - 1; i >= 0; i--) {
             const l = lines[i]

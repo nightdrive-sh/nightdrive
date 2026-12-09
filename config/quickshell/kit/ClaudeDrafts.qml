@@ -23,6 +23,17 @@ QtObject {
         show(d, where)
         field.cursorPosition = field.length
     }
+    // Words given back (an edit that failed, #4773): after what is written there, in the field or the thread's draft
+    function giveBack(where, text) {
+        if (where === at) {
+            field.text = field.text.trim() ? field.text.replace(/\s+$/, "") + "\n\n" + text : text
+            field.cursorPosition = field.length
+            return
+        }
+        const d = Object.assign({}, drafts), was = d[where] || { text: "", files: [] }
+        d[where] = Object.assign({}, was, { text: was.text.trim() ? was.text.replace(/\s+$/, "") + "\n\n" + text : text })
+        drafts = d
+    }
     function keep(saved, where) { show(Object.assign({}, saved || {}), where) }
     function show(d, where) {
         const mine = d[where] || null

@@ -239,6 +239,7 @@ FloatingWindow {
             states: tw.states
             tasks: tw.tasks
             lines: talk.outbox.merged(tw.openId, tw.lines)
+            outbox: talk.outbox
             backShown: tw.trail.length > 0
             backTo: { const p = tw.tasks.find(t => t.id === tw.trail[tw.trail.length - 1]); return p ? "#" + p.number : "" }
             look: tw.openTask ? tw.looks[tw.openTask.list_id] || ({}) : ({})

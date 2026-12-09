@@ -44,9 +44,10 @@ Item {
         box.edit(t.id, old, text, app.lines)
         cli.run(["say", "--json", "--replace=" + old].concat(st.address ? ["--address", st.address] : [], ["--", t.id, text]),
                 (d, err) => {
-                    if (!d || !d.replaced) box.unedit(t.id, old, text)
-                    if (!d) { toast.show(err, { danger: true }); return }
+                    // Failed: the new words come back to the field (#4773)
+                    if (!d) { box.editLost(t.id, old, text); toast.show(err, { danger: true }); return }
                     if (!d.replaced) {
+                        box.unedit(t.id, old, text)
                         box.set(t.id, box.add(t.id, text, app.lines), d.queued ? "queued" : "sent")
                         toast.show("It had gone to the session already: sent as a new message")
                     }
@@ -65,6 +66,7 @@ Item {
                  : answers.length ? box.answer(t.id, app.lines, (app.states[t.id] || {}).ask, chosen) : 0
         cli.run(["permit", "--json"].concat(answers, ["--", t.id, allow ? "allow" : "deny"]), (d, err) => {
             if (!d) {
+                box.answerLost(t.id)            // the card's buttons work again (#4773)
                 if (id) box.set(t.id, id, "failed", err)
                 else toast.show(err, { danger: true })
                 return

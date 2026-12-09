@@ -474,6 +474,7 @@ ShellRoot {
                 states: win.states
                 tasks: win.tasks
                 lines: talk.outbox.merged(win.openId, win.lines)
+                outbox: talk.outbox
                 backTo: win.view.name || ""
                 look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})
                 toast: toast
