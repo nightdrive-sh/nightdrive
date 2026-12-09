@@ -16,33 +16,25 @@ QtObject {
     readonly property var cut: shared.cut   // the paths of the last cut, while the clipboard still holds them
     readonly property var cutSet: { const s = {}; for (const p of cut) s[p] = true; return s }
 
-    // The paths go on clipboard.py's stdin, NUL between them: in argv 20 000 of them passed ARG_MAX, the helper never
-    // started, and "Copied" was said over what the clipboard held before, which p then pasted (#4722). It exits once
-    // it has the clipboard (then serves in the background), so the toast and the cut wait for that.
+    // ClipCopier puts them there, a child of shell.qml so that closing the window doesn't stop it, and says Copied
+    // (and keeps the cut) only once clipboard.py has the clipboard (#4722). The newest supersedes one still at work.
+    // (shell.qml's copier: made in a window's context, it would lose its handlers with the window.) A paste waiting
+    // for the one superseded waits for the newest instead.
     function copy(paths, isCut) {
         if (!paths.length) return
-        copier.createObject(root, { paths: paths.slice(), isCut: !!isCut })
-    }
-    readonly property Component copier: Component {
-        Process {
-            id: c
-            property var paths: []
-            property bool isCut: false
-            property bool began: false
-            running: true
-            command: ["python3", Quickshell.shellDir + "/../lib/clipboard.py", isCut ? "cut" : "copy", "--paths-from", "-"]
-            stdinEnabled: true
-            stderr: StdioCollector { id: cerr }
-            onStarted: { began = true; write(paths.join("\0")); stdinEnabled = false }
-            onExited: code => {
-                if (code === 0) {
-                    root.shared.cut = c.isCut ? c.paths : []
-                    root.app.say((c.isCut ? "Cut " : "Copied ") + (c.paths.length === 1 ? Format.base(c.paths[0]) : c.paths.length + " items"))
-                } else root.app.say("Not copied: " + (cerr.text.trim().split("\n").pop() || "the clipboard couldn't be taken"), true)
-                destroy()
-            }
-            onRunningChanged: if (!running && !began) { root.app.say("Not copied: Files couldn't start its clipboard helper", true); destroy() }
-        }
+        let waiting = []
+        if (shared.copying) { waiting = shared.copying.after; shared.copying.after = []; shared.copying.stop() }
+        const s = shared, w = app, cutting = !!isCut, ps = paths.slice()
+        const c = shared.copier.createObject(s, { paths: ps, isCut: cutting, after: waiting, done: (ok, why) => {
+            if (ok) s.cut = cutting ? ps : []
+            // The window may be gone by now: the toast is then nobody's
+            try {
+                w.say(ok ? (cutting ? "Cut " : "Copied ") + (ps.length === 1 ? Format.base(ps[0]) : ps.length + " items")
+                         : "Not copied: " + why, !ok)
+            } catch (e) {}
+        } })
+        shared.copying = c
+        c.over.connect(() => { if (s.copying === c) s.copying = null })
     }
 
     // Reads the types on offer, then the one wanted; then copies or moves into the folder
@@ -67,6 +59,8 @@ QtObject {
         stdout: StdioCollector { onStreamFinished: root.pasted(text) }
     }
     function paste(folder) {
+        // A c / x still taking the clipboard: p waits for it, or it would paste what was there before
+        if (shared.copying) { shared.copying.after = shared.copying.after.concat([() => { try { paste(folder) } catch (e) {} }]); return }
         into = folder
         types.running = true
     }

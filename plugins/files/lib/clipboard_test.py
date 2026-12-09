@@ -4,7 +4,11 @@ files for file browsers (Nautilus's type with copy or cut, a uri-list), and the 
 text field, one a line; and the Wayland strings the helper writes and reads."""
 
 import io
+import signal
+import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -65,6 +69,44 @@ class Offers(unittest.TestCase):
     def test_usage(self):
         self.assertEqual(clipboard.main(["copy"]), 2)
         self.assertEqual(clipboard.main(["paste", "/x"]), 2)
+
+
+class Detach(unittest.TestCase):
+    """The first process exits once the child has the clipboard, and the child goes on (#4722): Files closing kills
+    the first, never the one that serves"""
+    def helper(self, child_code, wait=True):
+        code = ("import os, sys, time; sys.path.insert(0, %r); import clipboard\n"
+                "w = clipboard.detach()\n" % str(Path(__file__).resolve().parent)) + child_code
+        p = subprocess.Popen([sys.executable, "-I", "-c", code], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if wait:
+            p.wait(timeout=10)
+        return p
+
+    def test_taken(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mark = Path(tmp, "served")
+            p = self.helper("clipboard.tell(w, True); time.sleep(0.5); open(%r, 'w').close()" % str(mark))
+            self.assertEqual(p.returncode, 0)
+            self.assertFalse(mark.exists())          # exited before the child was through
+            for _ in range(50):
+                if mark.exists():
+                    break
+                time.sleep(0.1)
+            self.assertTrue(mark.exists())           # and the child went on after it
+
+    def test_not_taken(self):
+        self.assertEqual(self.helper("clipboard.tell(w, False)").returncode, 1)
+        self.assertEqual(self.helper("os._exit(3)").returncode, 1)   # died before saying
+
+    def test_stop_reaches_the_child(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mark = Path(tmp, "taken")
+            p = self.helper("time.sleep(1); open(%r, 'w').close(); clipboard.tell(w, True)" % str(mark), wait=False)
+            time.sleep(0.3)
+            p.send_signal(signal.SIGTERM)
+            self.assertEqual(p.wait(timeout=10), 1)
+            time.sleep(1.2)
+            self.assertFalse(mark.exists())
 
 
 if __name__ == "__main__":

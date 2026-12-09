@@ -409,7 +409,7 @@ FloatingWindow {
     function pickPlace(i) { if (places.entries[i]) { sideIndex = i; sideOpen() } }
 
     Shortcut { sequence: "Ctrl+Z"; enabled: !prompt.visible && !confirm.visible && !launch.visible; onActivated: if (!toast.act()) ops.undo() }
-    Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: win.manager.quit(true) }
     // A new window in the same folder, as Nautilus does: ⌘N is FileKeys'. Not a Shortcut: Qt matches "Ctrl+N" on
     // Ctrl+Shift+N too, which took ⌘⇧N (a new folder) from the keys
     function newWindow() { if (inArchive) manager.open(Format.parent(archive.file), archive.file); else manager.open(trashShown ? "" : path, "") }

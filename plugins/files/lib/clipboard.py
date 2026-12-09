@@ -2,7 +2,8 @@
 """Files on the desktop's clipboard, offered as several types at once (#3304): `clipboard.py copy|cut PATH…`,
 or `clipboard.py copy|cut --paths-from -` with the paths on stdin, separated by NUL (Clip.qml: 20 000 paths in argv
 pass ARG_MAX and the helper never started, leaving the clipboard as it was, #4722). It exits once the clipboard is
-taken (0) or not (1, why on stderr), and goes on in the background answering pastes.
+taken (0) or not (1, why on stderr), and goes on in the background answering pastes, in a session of its own
+from the start (detach), so that Files closing doesn't stop it.
 
 y / ⌘C and x / ⌘X in Files put the paths here. wl-copy offers one type a time, and one type can't serve everyone who
 pastes: a file browser wants the files, a terminal or a text field wants the paths as text, so the one who pastes picks
@@ -18,6 +19,7 @@ data-control (a compositor that has neither) it falls back to wl-copy with text/
 
 import itertools
 import os
+import signal
 import socket
 import struct
 import subprocess
@@ -172,11 +174,43 @@ def serve(wl, source, device, early, data):
             return
 
 
-def daemonize():
-    """Into the background, as wl-copy goes: the caller returns, and the clipboard holds no folder busy."""
-    if os.fork():
-        os._exit(0)
+def detach():
+    """In a session of its own at once, the first process waiting only for word that the clipboard is taken: Files
+    kills its helper when its last window closes, and one closed right after c, while thousands of paths were still
+    being read, left the old clipboard there (#4722). The first process exits 0 once taken, 1 if not (also when the
+    child dies before saying), so the window says Copied only then. Returns the pipe's end to tell(), in the child."""
+    r, w = os.pipe()
+    # A newer c / x stops this one (ClipCopier.stop): passed on, so that it doesn't take the clipboard after it. Set
+    # before the fork, so that none comes between; one before the child is known kills it as soon as it is.
+    child = [0, False]
+
+    def on_term(*_):
+        if child[0]:
+            os.kill(child[0], signal.SIGTERM)
+        else:
+            child[1] = True
+    signal.signal(signal.SIGTERM, on_term)
+    child[0] = os.fork()
+    if not child[0]:
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    elif child[1]:
+        os.kill(child[0], signal.SIGTERM)
+    if child[0]:
+        os.close(w)
+        word = os.read(r, 1)
+        os._exit(0 if word == b"1" else 1)
+    os.close(r)
     os.setsid()
+    return w
+
+
+def tell(w, taken):
+    """The word to the first process, then out of every folder and pipe, as wl-copy goes: the clipboard holds no
+    folder busy and the window's pipes close"""
+    if w is None:
+        return
+    os.write(w, b"1" if taken else b"0")
+    os.close(w)
     os.chdir("/")
     null = os.open(os.devnull, os.O_RDWR)
     for fd in (0, 1, 2):
@@ -213,6 +247,7 @@ def main(argv=None):
         print("usage: clipboard.py copy|cut [--foreground] [--paths-from - | [--] PATH…]", file=sys.stderr)
         return 2
     paths = [os.path.abspath(p) for p in paths]
+    w = None if foreground else detach()
     data = payloads(paths, opts[0] == "cut")
     try:
         taken = offer(data)
@@ -220,15 +255,15 @@ def main(argv=None):
         print("clipboard.py: %s" % e, file=sys.stderr)
         taken = None
     if not taken:
-        return fallback(data["text/uri-list"])
-    if not foreground:
-        daemonize()
+        code = fallback(data["text/uri-list"])
+        tell(w, code == 0)
+        return code
+    tell(w, True)
     try:
         serve(*taken, data)
     except (OSError, ConnectionError):
         pass
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

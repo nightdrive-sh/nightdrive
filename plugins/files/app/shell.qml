@@ -12,6 +12,8 @@ import "Format.js" as Format
 ShellRoot {
     id: shell
     property var cut: []                  // the paths of the last cut, while the clipboard still holds them (Clip)
+    property var copying: null            // the c / x still taking the clipboard (ClipCopier), for every window
+    readonly property Component copier: Component { ClipCopier {} }   // here, so a closed window doesn't end it
     property var windows: []              // [{ id, path, select, launch }]: what Variants makes a window for
     property int made: 0
     property var last: null               // the window last active
@@ -41,7 +43,14 @@ ShellRoot {
     function closed(w) {
         if (last === w) last = null
         windows = windows.filter(x => x.id !== w.key)
-        if (!windows.length) Qt.quit()
+        if (!windows.length) quit()
+    }
+    // Files ends, but not while a c / x is still taking the clipboard: clipboard.py would die with it, leaving what was
+    // there before, which p in another app then pastes (#4722). It ends once that copy has (a second or so), unless
+    // a window opened meanwhile (ever: ⌘Q quits all the same).
+    function quit(ever) {
+        if (copying) copying.over.connect(() => { if (ever || !windows.length) Qt.quit() })
+        else Qt.quit()
     }
     // Where IPC goes: the window last active, else the newest; with none open (closed while Quickshell stayed), a new one
     function go(path, select) {
