@@ -230,6 +230,15 @@ time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a mome
         self.assertEqual(self.calls(log, 1)[0]["cwd"], str(wt))
         branch = subprocess.run(["git", "branch", "--show-current"], cwd=wt, capture_output=True, text=True)
         self.assertEqual(branch.stdout.strip(), f"task/{added['number']}")
+        # A run started with a folder of its own (a Companion task on this list) doesn't give its list
+        sid = self.tasks("start", "--json", "1")["session"]
+        elsewhere = self.home / "companion"
+        elsewhere.mkdir()
+        subprocess.run([sys.executable, "-c", f"import runs; runs.remember({sid!r}, dir={str(elsewhere)!r})"],
+                       cwd=HERE, env=self.env, check=True)
+        self.env["NIGHTDRIVE_TASK"] = "1"
+        self.assertEqual(self.tasks("add", "--json", "--", "From elsewhere")["list"], "Tasks")
+        del self.env["NIGHTDRIVE_TASK"]
 
     def test_written_while_running_waits_and_stop_ends_it(self):
         self.project()

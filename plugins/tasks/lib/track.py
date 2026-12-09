@@ -60,19 +60,6 @@ def caller_task():
     return int(v) if v.isdigit() else 0
 
 
-def caller_list():
-    """The list id of the caller's own task (a run's), "" when there is none or it is gone. A run that adds a task
-    without naming a list means its own project: the default list (Omat, its folder ~/Projects) made #4729's run's
-    #4918 run there instead of in its dotfiles worktree (#4919)."""
-    n = caller_task()
-    if not n:
-        return ""
-    try:
-        return store.find(str(n))[0]["id"]
-    except store.NotFound:
-        return ""
-
-
 def set_waiting(task, text, by=None):
     """Why the task waits, or "" when it no longer does. by: the task whose session says so (caller_task() unless
     given), kept only when it is another task's, whose thread then has the question"""

@@ -142,7 +142,9 @@ def env_for(wt, n, paths=()):
     # ~/.local/bin and ~/bin right after them: Fedora's .bashrc puts them first again unless PATH has them in this order
     rest = [str(home / ".local/bin"), str(home / "bin")]
     kept = [d for d in os.environ.get("PATH", "").split(":") if d and d not in first + rest]
-    return {**os.environ, "PATH": ":".join(first + rest + kept), "NIGHTDRIVE_TRY": str(n)}
+    # Not the run's own task: what the user does there is theirs (a task added there went to the run's list, #4919)
+    env = {k: v for k, v in os.environ.items() if k != "NIGHTDRIVE_TASK"}
+    return {**env, "PATH": ":".join(first + rest + kept), "NIGHTDRIVE_TRY": str(n)}
 
 
 def pid_of(app_dir):

@@ -63,6 +63,16 @@ class Trial(unittest.TestCase):
             time.sleep(0.1)
         self.fail(f"opened {len(rows)} times, not {n}")
 
+    def test_try_is_not_the_runs_session(self):
+        """#4919: a task added in Try's terminal or window is the user's, not one the run adds to its own list"""
+        os.environ["NIGHTDRIVE_TASK"] = "7"
+        try:
+            env = trial.env_for(self.home, 7)
+        finally:
+            del os.environ["NIGHTDRIVE_TASK"]
+        self.assertNotIn("NIGHTDRIVE_TASK", env)
+        self.assertEqual(env["NIGHTDRIVE_TRY"], "7")
+
     def test_what_there_is_to_try(self):
         self.started()
         self.assertEqual(self.tasks("try", "--list", "--json", "1")["targets"], [])
