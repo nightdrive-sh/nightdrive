@@ -22,10 +22,29 @@ wmclass() {
   echo "chrome-${hostpath%%/*}_$(echo "/${hostpath#*/}" | tr / _)-Default"
 }
 
+# The address as an Exec argument (Desktop Entry spec): % doubled, as %X is a field code (?q=a%20b came as a0b), and
+# quoted when it has a reserved character (? & # ~ …), $ escaped inside (\\$ in the file: the string escape comes
+# first). What a quote can't hold plainly (space, " ` \) is percent-encoded before (url_safe). A plain address
+# stays as before, so readers of older files see no change. webapp_url undoes it (as webapp-remove, Notifs.qml and
+# SharePicker.qml read it).
+exec_url() {
+  local u=$1
+  if [[ $u =~ ^[A-Za-z0-9._:/@!+,=-]+$ ]]; then printf '%s' "$u"; return; fi
+  u=${u//%/%%}; u=${u//\$/\\\\\$}
+  printf '"%s"' "$u"
+}
+# Space, " ` and \ percent-encoded, as Chromium sends them anyway: so the Exec quote holds the rest plainly, and
+# StartupWMClass is the same now and after --fix-classes
+url_safe() { local u=$1; u=${u//\\/%5C}; u=${u//\"/%22}; u=${u//\`/%60}; printf '%s' "${u// /%20}"; }
+# The address in a web app's Exec line: quoted or plain
+webapp_url() {
+  sed -nE '/^Exec=/{s/.*--app="([^"]*)".*/\1/p;t;s/.*--app=([^ ]+).*/\1/p}' "$1" | head -1 | sed 's/\\\\\$/$/g; s/%%/%/g'
+}
+
 if [[ ${1:-} == --fix-classes ]]; then
   for f in "$apps"/webapp-*.desktop; do
     [[ -f $f ]] || continue
-    url=$(sed -nE 's/^Exec=.*--app=([^ ]+).*/\1/p' "$f")
+    url=$(webapp_url "$f")
     [[ -n $url ]] || continue
     want=$(wmclass "$url")
     grep -qxF "StartupWMClass=$want" "$f" && continue
@@ -51,9 +70,19 @@ if [[ -z $name || -z $url ]]; then
   echo "Usage: webapp-add \"Name\" https://address [icon]" >&2; exit 1
 fi
 
+if [[ $name$url$icon == *[[:cntrl:]]* ]]; then
+  echo "webapp-add: a name, address or icon can't hold a line break or a control character" >&2; exit 1
+fi
+
 [[ $url =~ ^[a-z]+:// ]] || url="https://$url"
+url=$(url_safe "$url")
 
 slug=$(slugify "$name")
+# An empty slug would make webapp-.desktop, whose profile folder is the one every web app's profile is in (and
+# webapp-remove refuses it)
+if [[ -z $slug ]]; then
+  echo "webapp-add: \"$name\" needs a Latin letter or a digit in it, for its file's name" >&2; exit 1
+fi
 icons="$HOME/.local/share/icons/webapps"
 mkdir -p "$apps" "$icons"
 
@@ -78,7 +107,7 @@ cat > "$apps/webapp-$slug.desktop" <<DESK
 [Desktop Entry]
 Type=Application
 Name=$name
-Exec=chromium-browser --no-first-run --disable-spell-checking --load-extension=$HOME/.config/hypr/webapp-links --app=$url --user-data-dir=$HOME/.local/share/webapps/$slug
+Exec=chromium-browser --no-first-run --disable-spell-checking --load-extension=$HOME/.config/hypr/webapp-links --app=$(exec_url "$url") --user-data-dir=$HOME/.local/share/webapps/$slug
 Icon=$icon
 StartupWMClass=$(wmclass "$url")
 Categories=Network;

@@ -253,7 +253,7 @@ Singleton {
         const host = site(n).toLowerCase().replace(/^www\./, "")
         if (!host) return null
         return DesktopEntries.applications.values.find(e => {
-            const m = (e.execString || "").match(/--app=[a-z]+:\/\/([^\/\s?#]+)/i)
+            const m = (e.execString || "").match(/--app="?[a-z]+:\/\/([^\/\s?#"]+)/i)   // quoted when it has ? & … (#4749)
             return !!m && m[1].toLowerCase().replace(/^www\./, "") === host
         }) || null
     }
