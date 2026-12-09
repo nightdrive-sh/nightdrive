@@ -25,20 +25,36 @@ TURN = b'{"type": "nightdrive_turn"'     # turn.py's line (json.dumps' separator
 def last_turn(sid):
     """The events of the session's last turn, its nightdrive_turn line first; [] before one. Only that turn's are
     parsed: the file holds every turn's stream, and the window reads this every few seconds"""
-    try:
-        raw = runs.files(sid)["events"].read_bytes()
-    except OSError:
-        return []
-    at = raw.rfind(TURN)
-    if at < 0:
+    raw = _from_last_turn(runs.files(sid)["events"])
+    if not raw:
         return []
     out = []
-    for line in raw[at:].decode("utf-8", "replace").split("\n"):    # not splitlines: message_queue
+    for line in raw.decode("utf-8", "replace").split("\n"):    # not splitlines: message_queue
         try:
             out.append(json.loads(line))
         except ValueError:
             pass
     return out
+
+
+def _from_last_turn(path):
+    """The file's bytes from its last nightdrive_turn line on, b"" without one. Read back from the end a block at a
+    time, as runs.last_end: read whole every few seconds, a long session's events file was megabytes each time (#4709)"""
+    try:
+        f = open(path, "rb")
+    except OSError:
+        return b""
+    with f:
+        pos, tail = f.seek(0, os.SEEK_END), b""
+        while pos > 0:
+            step = min(runs.BLOCK, pos)
+            pos -= step
+            f.seek(pos)
+            tail = f.read(step) + tail      # whole from pos on: a mark cut by the block's edge is found too
+            at = tail.rfind(TURN, 0, step + len(TURN))      # the new block, and a mark it began
+            if at >= 0:
+                return tail[at:]
+    return b""
 
 
 def queued(sid):

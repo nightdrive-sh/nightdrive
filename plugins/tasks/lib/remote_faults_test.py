@@ -135,6 +135,25 @@ class Calls(unittest.TestCase):
             out.append(self.m.outbox.get(timeout=10))
         return dict(out)
 
+    def test_killed_between_append_and_save(self):
+        # The host sends a tail again from the place last saved: one appended but not saved came twice (#4709)
+        tail = lambda at, data: {"op": "tail", "file": "events", "at": at, "to": at + len(data), "data": data}
+        self.m.take(tail(0, "A\n"))
+        real, calls = self.m.save, []
+
+        def killed():
+            calls.append(1)
+            if len(calls) == 2:
+                raise KeyboardInterrupt     # after the append, before its place is kept
+            real()
+        self.m.save = killed
+        with self.assertRaises(KeyboardInterrupt):
+            self.m.take(tail(2, "B\n"))
+        again = mirror.Mirror(self.sid)
+        again.take(tail(2, "B\n"))
+        self.assertEqual(runs.files(self.sid)["events"].read_text(), "A\nB\n")
+        self.assertEqual(again.at["events"], 4)
+
     def test_bad_calls_answered_and_the_next_made(self):
         made = []
 

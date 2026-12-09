@@ -365,18 +365,29 @@ def put_back(sid, texts):
     message_queue.requeue(files(sid)["queue"], texts)
 
 
+STOP_S = 20     # how long a Stop waits for systemd to end the turn's unit
+
+
 def stop(sid):
     import remote
     if remote.where(sid):           # also one whose launch broke off before its marker (#4706)
         return remote.stop(sid)
     if systemd_here():
-        subprocess.run(["systemctl", "--user", "stop", unit(sid)], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        try:
+            subprocess.run(["systemctl", "--user", "stop", unit(sid)], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=STOP_S)
+        except subprocess.TimeoutExpired:
+            # A line the user reads, not Python's TimeoutExpired (#4709): systemd goes on stopping it meanwhile
+            raise ValueError(f"The run didn't stop within {STOP_S} s: it is still ending "
+                             f"(systemctl --user status {unit(sid)}).") from None
         return
     # Only our own turn.py: a pid file left by a crash may name another process by now (#4704)
     pid = pid_of(sid) or int((held(sid) or {}).get("pid") or 0)
     if pid:
-        os.kill(pid, signal.SIGTERM)
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass            # it ended meanwhile
 
 
 def asking(sid):

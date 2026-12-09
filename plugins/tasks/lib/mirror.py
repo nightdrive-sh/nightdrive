@@ -67,6 +67,8 @@ class Mirror:
         self.seen = int(kept.get("seen") or 0)
         # The host's files' inodes as last mirrored: serve's tail tells a file cut there by it (#4922)
         self.ids = {k: str(kept.get(k + "_id") or "") for k in ("events", "transcript")}
+        self.pending = None         # a tail being appended, kept before it is (appended())
+        self.appended(kept.get("pending"))
         self.launched = time.time()
         self.there = None           # the host's last state
         self.sent = None            # the queue last sent, with the taken count it was sent at
@@ -95,7 +97,30 @@ class Mirror:
     def save(self):
         with self.saving:
             ids = {k + "_id": v for k, v in self.ids.items()}
-            store.write(self.r["mirror"], json.dumps(dict(self.at, **ids, seen=self.seen, pid=os.getpid())) + "\n")
+            more = {"pending": self.pending} if self.pending else {}
+            store.write(self.r["mirror"], json.dumps(dict(self.at, **ids, **more, seen=self.seen, pid=os.getpid()))
+                        + "\n")
+
+    def tail_file(self, name):
+        return self.f["events"] if name == "events" else self.r["transcript"]
+
+    def appended(self, p):
+        """A mirror killed between a tail's append and its place's save (#4709): the host sent the same lines again,
+        and the thread had them twice. Its pending says where the file ended before: all of it there, the place is
+        the tail's end; part of it, cut back to where it was. A line written here since (remote.end_here) stays"""
+        if not isinstance(p, dict) or p.get("file") not in self.ids:
+            return
+        try:
+            size, path = int(p["size"]), self.tail_file(p["file"])
+            now = path.stat().st_size if path.exists() else 0
+            if now >= size + int(p["len"]):
+                self.at[p["file"]] = int(p["to"])
+                if p.get("id"):
+                    self.ids[p["file"]] = str(p["id"])
+            elif now > size:
+                os.truncate(path, size)
+        except (OSError, KeyError, TypeError, ValueError):
+            pass
 
     # The tools' calls
 
@@ -236,7 +261,7 @@ class Mirror:
     def take(self, msg):
         op = msg.get("op")
         if op == "tail":
-            out = self.f["events"] if msg["file"] == "events" else self.r["transcript"]
+            out = self.tail_file(msg["file"])
             if msg["at"] == 0:
                 self.at[msg["file"]] = 0
             if msg["at"] != self.at[msg["file"]]:
@@ -247,8 +272,13 @@ class Mirror:
                 # over the old copy, so a reader here never finds it gone or half there
                 store.write(out, data)
             else:
-                with open(out, "a", encoding="utf-8") as f:
+                data = data.encode("utf-8")
+                self.pending = {"file": msg["file"], "size": out.stat().st_size if out.exists() else 0,
+                                "len": len(data), "to": msg["to"], "id": str(msg.get("id") or "")}
+                self.save()
+                with open(out, "ab") as f:
                     f.write(data)
+                self.pending = None
             self.at[msg["file"]] = msg["to"]
             if msg.get("id") and msg["file"] in self.ids:
                 self.ids[msg["file"]] = str(msg["id"])

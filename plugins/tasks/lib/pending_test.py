@@ -154,5 +154,20 @@ class Pending(unittest.TestCase):
                          "> [from Deck PM] Go")
 
 
+class FromLastTurn(unittest.TestCase):
+    def test_read_back_from_the_end(self):
+        # Read a block at a time from the end (#4709), a mark cut by a block's edge found too, the last one's bytes
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "s.events"
+            turn = lambda n: json.dumps({"type": "nightdrive_turn", "n": n}) + "\n"
+            for pad in range(runs.BLOCK - 40, runs.BLOCK + 5):
+                body = turn(1) + "x" * pad + "\n" + turn(2) + "y" * (runs.BLOCK - 10) + "\n"
+                path.write_text(body)
+                self.assertEqual(pending._from_last_turn(path), body[body.index(turn(2)):].encode())
+            path.write_text("no turn\n" * 20000)
+            self.assertEqual(pending._from_last_turn(path), b"")
+            self.assertEqual(pending._from_last_turn(Path(d) / "none"), b"")
+
+
 if __name__ == "__main__":
     unittest.main()
