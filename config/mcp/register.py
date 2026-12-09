@@ -5,7 +5,7 @@ install does these, and says what before doing them:
 - `claude mcp add -s user nightdrive -- …/nightdrive mcp`, so every Claude Code session sees the server (the launcher's
   ⌘⌥Enter and `nightdrive ask` included). Claude writes and Mail's replies run `claude -p --strict-mcp-config`, which
   leaves user servers out, so they stay without it.
-- `mcp__nightdrive__*` in permissions.allow of ~/.claude/settings.json, so Claude Code doesn't ask about each tool: the
+- `mcp__nightdrive__*` in permissions.allow of ~/.claude/settings.json (in CLAUDE_CONFIG_DIR when it is set), so Claude Code doesn't ask about each tool: the
   server asks itself, on its own card, for what has consequences. Asking twice would only teach the user to say yes.
 - Settings › Claude › Access's file at Normal when there is none yet (a level chosen in Welcome is there already):
   once install has run, a missing file is Strict (access.py, #1885), so it must not start missing.
@@ -33,10 +33,11 @@ import claude_rules  # noqa: E402
 NAME = "nightdrive"                                   # the name in Claude Code: its tools are mcp__nightdrive__…
 RULE = f"mcp__{NAME}__*"
 HOME = Path.home()
-SETTINGS = HOME / ".claude" / "settings.json"         # the user's own Claude Code settings
-# Where `claude mcp add -s user` keeps servers; only read here. With CLAUDE_CONFIG_DIR set (another account's session,
-# as `claude-accounts` lists them) Claude Code keeps the file in that dir instead, and `claude mcp` here writes there (#4918)
-CLAUDE_JSON = (Path(os.environ["CLAUDE_CONFIG_DIR"]) if os.environ.get("CLAUDE_CONFIG_DIR") else HOME) / ".claude.json"
+# The Claude Code account this runs for: CLAUDE_CONFIG_DIR when set (another account's session, as `claude-accounts`
+# lists them), which then holds both files below, and `claude mcp` here writes there (#4918)
+CONFIG_DIR = Path(os.environ["CLAUDE_CONFIG_DIR"]) if os.environ.get("CLAUDE_CONFIG_DIR") else None
+SETTINGS = (CONFIG_DIR or HOME / ".claude") / "settings.json"   # the user's own Claude Code settings
+CLAUDE_JSON = (CONFIG_DIR or HOME) / ".claude.json"   # where `claude mcp add -s user` keeps servers; only read here
 STATE = HOME / ".local/state/nightdrive/mcp-install.json"
 LINKED = HOME / ".local/bin/nightdrive"               # link.sh's link to the live checkout
 REPO = Path(__file__).resolve().parents[2]
@@ -144,6 +145,7 @@ def save_state(state):
     if not state.get("server") and not state.get("rule"):
         STATE.unlink(missing_ok=True)
         return
+    state["account"] = str(CLAUDE_JSON)
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(state, indent=2) + "\n")
 
@@ -216,6 +218,19 @@ def run_claude(cmd, *argv):
 
 # --- the commands -------------------------------------------------------------------------------------------------
 
+def same_account(state):
+    """STATE is one for the machine: what install added in one Claude Code account is taken away or replaced only from
+    that account, not judged by another's files (which would drop its record and its rule, #4918). Before the account
+    was written down, the only one was the default."""
+    if not state.get("server") and not state.get("rule"):
+        return
+    was = state.get("account") or str(HOME / ".claude.json")
+    if os.path.realpath(was) != os.path.realpath(CLAUDE_JSON):
+        how = f"CLAUDE_CONFIG_DIR={Path(was).parent}" if Path(was).parent != HOME else "without CLAUDE_CONFIG_DIR"
+        raise Refused(f"Nightdrive's server was installed in another Claude Code account (its servers in {was}): "
+                      f"run this there ({how}). Nothing was changed.")
+
+
 def install(args):
     changes.private()
     cmd = claude()
@@ -223,6 +238,7 @@ def install(args):
         print("Claude Code isn't installed: there is nothing to register Nightdrive's server in.")
         return 0
     state, want, have = load_state(), server_command(), registered()
+    same_account(state)
     have_cmd = have and [have["command"], *have["args"]]
     # a server of this name that install didn't add is someone else's choice: not replaced without being removed first
     # (the same command added by hand is fine as it is, and stays theirs)
@@ -273,6 +289,7 @@ def install(args):
 
 def remove(args):
     state, cmd, have = load_state(), claude(), registered()
+    same_account(state)
     text, data = read_settings()
     created = state.get("created", [])
     server = bool(state.get("server")) and have == state.get("server") and bool(cmd)

@@ -24,8 +24,10 @@ import registry  # noqa: E402
 
 HOME = Path.home()
 REPO = Path(__file__).resolve().parents[2]
-SETTINGS = HOME / ".claude" / "settings.json"
-SETTINGS_LOCAL = HOME / ".claude" / "settings.local.json"
+# Claude Code's user settings: in CLAUDE_CONFIG_DIR when it is set, as register.py writes them there (#4918)
+CONFIG = Path(os.environ["CLAUDE_CONFIG_DIR"]) if os.environ.get("CLAUDE_CONFIG_DIR") else HOME / ".claude"
+SETTINGS = CONFIG / "settings.json"
+SETTINGS_LOCAL = CONFIG / "settings.local.json"
 
 # Commands that run any other, or Nightdrive's own: a rule that lets them run with any arguments lets everything.
 # Besides shells and interpreters: what runs a command it is given (timeout, nohup, find -exec, awk's system(), sed's
@@ -67,6 +69,14 @@ GUARDED_FILES = (".config/nightdrive/claude-access.json", ".config/nightdrive/cl
 GUARDED_FOLDERS = ("config/mcp", "bin", "config/hypr/scripts", "plugins")
 SKIPPED = {"__pycache__", "node_modules"}
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+
+
+def shown(path):
+    """A settings file as the user knows it: ~/… inside home, the whole path otherwise (CLAUDE_CONFIG_DIR may be anywhere)."""
+    try:
+        return f"~/{path.relative_to(HOME)}"
+    except ValueError:
+        return str(path)
 
 
 def bash_inner(rule):
@@ -215,7 +225,7 @@ def wide_open(data, where=None, kept=None, paths=None):
     perms = data.get("permissions") if isinstance(data, dict) else None
     if not isinstance(perms, dict):
         return []
-    out, where = [], where or f"~/{SETTINGS.relative_to(HOME)}"
+    out, where = [], where or shown(SETTINGS)
     if perms.get("defaultMode") == "bypassPermissions":
         out.append(f"Claude Code doesn't ask before anything (defaultMode bypassPermissions in {where}): it can run "
                    "any command, and so get round these limits.")
@@ -266,7 +276,7 @@ def warnings(data=None):
     # Each read once, and only when a rule needs it: Settings › Claude › Access asks on every visit
     kept = kept_commands() if any(bash_inner(r) for r in rules) else []
     paths = guarded_paths() if any(rule_tool(r) in EDIT_TOOLS for r in rules) else set()
-    return wide_open(data, kept=kept, paths=paths) + wide_open(local, f"~/{SETTINGS_LOCAL.relative_to(HOME)}",
+    return wide_open(data, kept=kept, paths=paths) + wide_open(local, shown(SETTINGS_LOCAL),
                                                                kept, paths)
 
 
