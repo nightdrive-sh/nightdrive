@@ -93,6 +93,7 @@ QtObject {
             else if (back) app.closeTemplate()
             else if (d || e.text === "e") templatePage.focusFirst()
             else if (e.text === "0") templatePage.lookAgain()
+            else if (e.text === "f") { if (!e.isAutoRepeat) templatePage.enlarge() }
             else e.accepted = false
         }
         else if (d) templates.pickAt(app.look.stepFrom(templates.list, templates.index, d))
@@ -115,6 +116,7 @@ QtObject {
         else if (e.text === "m") page.pickModel()
         else if (e.text === "e") app.changeFields(store.find(draft.printId))
         else if (e.text === "0") page.lookAgain()
+        else if (e.text === "f") { if (!e.isAutoRepeat) page.enlarge() }
         else e.accepted = false
     }
 }

@@ -26,6 +26,7 @@ QtObject {
             ["m", "Another model of a zip"],
             ["e", "Change the text or sizes of one made from a template"],
             ["0", "Look at the whole bed again"],
+            ["f", "The model alone, full screen"],
             Shared.like(["back", "close"], "h  ←  Esc", "Back to the library")] },
         { title: "Templates", keys: [
             Shared.line("new", "Design your own with Claude"),
@@ -39,7 +40,14 @@ QtObject {
             ["↑ ↓", "In a number: a step up or down"],
             ["⏎", "Print it, or save its fields when it is in the library already"],
             ["⌘⏎", "Only to the library"],
+            ["f", "The model alone, full screen"],
             Shared.line("close", "Close Settings; on the page, back")] },
+        { title: "The model full screen", keys: [
+            ["w  a  s  d", "Fly: forward, left, back, right, while held (⇧ faster)"],
+            ["q  e", "Down, up"],
+            ["←  →  ↑  ↓", "Turn it, while held (or drag)"],
+            ["0", "Look at all of it again (or double-click)"],
+            Shared.like("close", "Esc  f", "Back to the page as it was")] },
         { title: "Before it prints", keys: [
             Shared.like("open", "⏎", "The bed is empty, the filament is right: print"),
             ["f", "Print with another filament"],

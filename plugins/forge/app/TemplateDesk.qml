@@ -10,6 +10,7 @@ Item {
     required property var form
     required property var designs
     required property var toast
+    property var preview: null              // Preview, for the page's 3D view
     property alias page: page
     signal back()
     signal done(var p, bool printIt)
@@ -36,6 +37,7 @@ Item {
         working: pane.working || desk.designs.beginning
         asks: pane.ask !== null
         claudeButton: desk.designs.can && !desk.claude
+        preview: desk.preview
         onBack: desk.back()
         onLeave: desk.leave()
         onDone: (p, printIt) => desk.done(p, printIt)

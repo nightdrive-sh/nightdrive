@@ -14,6 +14,7 @@ Item {
     property bool working: false            // Claude is at it (TemplateDesk)
     property bool asks: false               // it waits for an answer
     property bool claudeButton: false        // the button that brings Claude beside it
+    property var preview: null              // Preview: the model alone, full screen (f)
     signal toClaude()
     signal back()
     signal leave()                          // the settings closed: the keys back to the window
@@ -33,6 +34,7 @@ Item {
     // A card left open would greet the next visit without the keys, and Esc there would leave the page
     onVisibleChanged: if (!visible) settings.hide()
     function lookAgain() { stage.reset() }
+    function enlarge() { stage.enlarge() }
     function save(printIt) { if (ready) form.save(d => page.done(d, printIt)) }
     function go() { save(canPrint) }
 
@@ -60,6 +62,7 @@ Item {
         anchors.bottom: page.empty ? parent.bottom : above ? settings.top : bar.top
         c: page.c
         steady: true
+        preview: page.preview
         mesh: page.form.made ? page.form.made.mesh : ""
         size: page.form.made ? page.form.made.size : [0, 0, 0]
         layout: page.form.made ? page.form.made.layout : null

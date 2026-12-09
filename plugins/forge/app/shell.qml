@@ -165,6 +165,7 @@ ShellRoot {
                     draft: draft
                     actions: actions
                     leftOver: together.leftOver && together.leftOver.id === draft.printId ? together.leftOver.text : ""
+                    preview: preview
                     onBack: win.closePage()
                     onChange: win.changeFields(store.find(draft.printId))
                 }
@@ -185,6 +186,7 @@ ShellRoot {
                     form: form
                     designs: designs
                     toast: toast
+                    preview: preview
                     onLeave: win.toList()
                     onBack: win.closeTemplate()
                     onDone: (p, printIt) => win.templateDone(p, printIt)
@@ -240,6 +242,9 @@ ShellRoot {
                 }
             }
         }
+
+        // The model alone, full screen (f, or the button on a page's 3D view): over the window, under its panels
+        Preview { id: preview; anchors.fill: parent; c: win.look }
 
         AppPrompt { id: namePanel; behind: content; c: win.look; onClosed: content.forceActiveFocus() }
         // The keys go back to the page as one closes, before another opens (Print again)

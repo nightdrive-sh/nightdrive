@@ -25,6 +25,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `n`, ⌘N or a drop on the window | Add a model |
 | `Enter` | Open a print; on its page, print it |
 | `j` `k`, `+` `-` | On its page: the material, and how many |
+| `f` | On a print's or template's page: the model alone, full screen. Drag or the arrows turn it, `w` `a` `s` `d` fly (`q` `e` down and up, ⇧ faster), `0` looks at all of it, Esc goes back |
 | `p` | Print again with the same settings |
 | `s`, ⇧↑ ⇧↓, ⌘A, then `p` | Mark several and print them together |
 | `t` | The templates; `e` on a print made from one changes its text or sizes |

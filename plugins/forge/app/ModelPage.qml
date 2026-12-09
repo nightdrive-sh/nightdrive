@@ -12,6 +12,7 @@ Item {
     required property var draft
     required property var actions
     property string leftOver: ""                // of a plate just made: the models that had no room on it
+    property var preview: null                  // Preview: the model alone, full screen (f)
     signal back()
     signal change()                             // the fields of one made from a template
     readonly property bool several: item !== null && !!item.parts && item.parts.length > 0      // a plate of them (#4585)
@@ -27,6 +28,7 @@ Item {
     }
 
     function lookAgain() { stage.reset() }
+    function enlarge() { stage.enlarge() }
 
     AppPageHeader {
         id: head
@@ -52,6 +54,7 @@ Item {
         size: page.item ? page.item.size : [0, 0, 0]
         layout: page.draft.layout
         picture: page.item && page.item.picture || ""
+        preview: page.preview
         Text {
             anchors.left: parent.left; anchors.leftMargin: page.c.pad + 16
             anchors.bottom: parent.bottom; anchors.bottomMargin: page.stacked ? 4 : 20
