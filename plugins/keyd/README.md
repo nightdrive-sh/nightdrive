@@ -20,7 +20,7 @@ keyd turns the text keys into real key presses before they reach the desktop, so
 
 If the keyboard ever stops working, press Backspace, Escape and Enter together: that stops keyd.
 
-If you used keyd before Nightdrive, your `/etc/keyd/default.conf` is yours: updates leave it alone and the plugin counts as not installed. Installing the plugin keeps it beside ours as `default.conf.bak-<time>`; copy its sections back if you need them.
+If you used keyd before Nightdrive, your `/etc/keyd/default.conf` is yours: updates leave it alone and the plugin counts as not installed. Installing the plugin keeps it beside ours as `default.conf.bak-<time>`; copy its sections back if you need them. If an older version linked our `~/.config/keyd/app.conf` over yours while your `default.conf` stayed yours, the next update puts your newest `app.conf.bak-<time>` back; an older update that copied our `default.conf` over yours kept no copy of it, and then the plugin counts as installed.
 
 Homepage: https://github.com/rvaiya/keyd
 Keys: ⌥⌫, ⌥←/→, ⌘⌫, ⌘ + N O P L B I U K G E Y, ⌘+ ⌘−, ⌘,, and Enter and ⌘O in Files

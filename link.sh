@@ -105,6 +105,9 @@ if "$repo/plugins/keyd/ours"; then
     setsid sg keyd -c "keyd-application-mapper -d" </dev/null >/dev/null 2>&1 &
     echo "started     keyd-application-mapper"
   fi
+else
+  # Before #4806 a keyd of the user's own got our app.conf too: theirs goes back (#4844)
+  "$repo/plugins/keyd/restore-app-conf" || true
 fi
 # VS Code plugin (plugins/vscode): its Wayland flags. The link from before the folder (config/code-flags.conf, 19.10.2026)
 # went with the dead links above.

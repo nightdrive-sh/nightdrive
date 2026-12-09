@@ -1,0 +1,34 @@
+#!/bin/bash
+# Gives ~/.config/keyd/app.conf back to a keyd of the user's own (#4844). Before #4806 link.sh took any
+# /etc/keyd/default.conf for the plugin: on a machine with the user's own keyd it moved their app.conf aside as
+# app.conf.bak-<time> (link()) and linked ours, so their mapper read our per-app keys. link.sh runs this when
+# /etc/keyd's config isn't ours (./ours): a link to this folder's app.conf goes, and the newest backup of the user's
+# own takes its place. A backup that is ours too (a link to another checkout's app.conf that link() moved aside, by its
+# first line) or a dead link is skipped. With none, the link only goes: they had no app.conf before.
+# Only where their default.conf survived: an older nightdrive update also copied ours over theirs, with no copy kept,
+# and then ./ours passes and this never runs. Such a machine can't be told from one with the plugin installed on purpose.
+# The mapper reads app.conf's mtime at each window change and dies if the file is gone, so the backup replaces the
+# link in one rename (mv -T), and a running mapper (ours, started before #4806, or theirs) reloads it.
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+dir=$HOME/.config/keyd
+conf=$dir/app.conf
+OURS_FIRST="# keyd-application-mapper (~/.config/keyd/app.conf, linked by link.sh"
+
+[[ -L $conf && $(readlink -f "$conf") == "$(readlink -f "$here/app.conf")" ]] || exit 0
+
+newest='' newest_t=0
+for b in "$conf".bak-*; do
+  t=${b##*.bak-}
+  [[ $t =~ ^[0-9]+$ && -f $b ]] || continue
+  first=
+  { IFS= read -r first < "$b"; } 2>/dev/null
+  [[ $first == "$OURS_FIRST"* ]] && continue
+  (( 10#$t > newest_t )) && newest=$b newest_t=$((10#$t))
+done
+
+if [[ -n $newest ]]; then
+  mv -T "$newest" "$conf" && echo "restored    ${conf/#$HOME/\~} <- ${newest##*/} (your keyd's own)"
+else
+  rm "$conf" && echo "removed     ${conf/#$HOME/\~} (Nightdrive's, beside a keyd of your own)"
+fi
