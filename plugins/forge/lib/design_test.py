@@ -210,6 +210,14 @@ class Chat(Library):
 @WORKS
 class Check(Library):
     """With OpenSCAD itself, and without the slicer where it isn't installed."""
+    def test_models_at_once_as_the_ram_has_room(self):
+        """Each may take scad.MEMORY: four of them on an 8 GB machine would be twice its RAM (#4792)."""
+        for gib, want in ((7.6, 1), (8, 2), (12, 3), (64, 4)):
+            pages = int(gib * (1 << 30)) // 4096
+            with self.subTest(gib=gib), mock.patch.object(design_check.os, "sysconf",
+                                                          side_effect=lambda n, p=pages: 4096 if n == "SC_PAGE_SIZE" else p):
+                self.assertEqual(design_check.at_once(), want)
+
     def check(self, text, name=None):
         name = name or design.new("clip")
         self.put(name, text)

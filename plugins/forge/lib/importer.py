@@ -4,6 +4,7 @@ import shutil
 import stat
 import tempfile
 import zipfile
+import zlib
 
 import mesh
 import slicer
@@ -44,8 +45,8 @@ def unpack(path, folder):
             for i in files:
                 with z.open(i) as src, open(os.path.join(folder, free_name(folder, i.filename)), "xb") as out:
                     shutil.copyfileobj(src, out)
-    except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError):
-        # RuntimeError: it has a password
+    except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, zlib.error):
+        # RuntimeError: it has a password; zlib.error: a file in it is damaged (#4792)
         raise ModelError("the zip can't be opened") from None
 
 

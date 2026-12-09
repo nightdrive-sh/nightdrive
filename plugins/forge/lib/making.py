@@ -56,7 +56,8 @@ def fill(project, template, vals):
     shutil.copyfile(stl, tmp)
     os.replace(tmp, project.path("source", name))
     if template["own"] and template["path"] != project.path("source", templates.FILE):
-        shutil.copyfile(template["path"], project.path("source", templates.FILE))
+        shutil.copyfile(template["path"], tmp)          # whole or not at all, as the STL (#4792)
+        os.replace(tmp, project.path("source", templates.FILE))
     project.data.update(sha256=library.digest(stl), models=[name], template=mark(template, vals))
     prepare.make_printable(project, name, template["brim"])
 

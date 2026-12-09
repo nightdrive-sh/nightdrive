@@ -9,18 +9,19 @@ import os
 import subprocess
 import sys
 import time
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # python3 -I leaves it out
 
 import clock  # noqa: E402
 import later  # noqa: E402
+import layers  # noqa: E402
 import library  # noqa: E402
 import printer  # noqa: E402
 from words import and_text, copies_text, duration  # noqa: E402
 
 
 WATCH_UNIT = "nightdrive-forge-watch.service"
-LAYER = b";LAYER_CHANGE"
 SOON = 60                   # seconds: a print that would begin this soon begins now
 # What a Forge conversation's Claude may not run (design_chat.py, #4789): the printer and when it prints are the user's
 DESIGN_CHAT_REFUSES = ("print", "pause", "resume", "stop", "cancel", "quiet", "printer")
@@ -168,6 +169,7 @@ def change(args):
 
 
 def list_(args):
+    library.sweep()             # the window lists the library as it starts
     projects = library.all_projects()
     beside = library.last_on_plate(projects)
     if args.json:
@@ -371,21 +373,8 @@ def named(s):
             s.update(name=p.data["name"], project=p.id, material=last.get("material"), copies=last.get("copies"),
                      models=len(p.data.get("parts", [])) or None, picture=picture(p))
             if s["busy"]:
-                s["layer"], s["layers"] = layer(p.path("plate.gcode"), position, size)
+                s["layer"], s["layers"] = layers.layer(p.path("plate.gcode"), position, size)
     return s
-
-
-def layer(path, position, size):
-    """Which layer is being printed, and of how many: OctoPrint tells only how far it has read the file. Nothing when the
-    file here isn't the one it has (sliced again since)."""
-    try:
-        if position is None or os.path.getsize(path) != size:
-            return None, None
-        with open(path, "rb") as f:
-            data = f.read()
-    except OSError:
-        return None, None
-    return data.count(LAYER, 0, position), data.count(LAYER)
 
 
 STATES = {"unset": "No printer yet: nightforge printer http://ADDRESS", "offline": "The printer's server doesn't answer",
@@ -527,7 +516,8 @@ def parser():
 
 def errors():
     """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
-    kinds = [Stop, library.LibraryError, printer.PrinterError, later.LaterError, clock.TimeError, OSError]
+    kinds = [Stop, library.LibraryError, printer.PrinterError, later.LaterError, clock.TimeError, OSError,
+             zlib.error]          # a damaged zip or 3MF read anywhere (#4792)
     for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"]),
                           ("together", ["TogetherError"]), ("templates", ["TemplateError"])):
         if module in sys.modules:

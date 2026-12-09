@@ -10,6 +10,7 @@ import json
 import re
 import xml.parsers.expat
 import zipfile
+import zlib
 from array import array
 from xml.sax.saxutils import quoteattr
 
@@ -230,7 +231,7 @@ def read(path):
         with r.zip:
             return r.read(), r.settings(), r.notes
     except (zipfile.BadZipFile, xml.parsers.expat.ExpatError, SyntaxError, KeyError, ValueError, TypeError, IndexError,
-            RuntimeError, NotImplementedError, EOFError):
+            RuntimeError, NotImplementedError, EOFError, zlib.error):
         raise ModelError("the 3MF file is broken") from None
 
 

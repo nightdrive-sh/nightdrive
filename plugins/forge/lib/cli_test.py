@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fake_octoprint as fake  # noqa: E402
 import shapes  # noqa: E402
 import threemf  # noqa: E402
+import threemf_test  # noqa: E402
 
 COMMAND = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "nightforge")
 # Stands in for PrusaSlicer where it isn't installed (CI): the G-code's comments that Forge reads
@@ -222,6 +223,35 @@ class Cli(unittest.TestCase):
         other = self.forge("slice", "set", "--model", "small.stl", "--json")
         self.assertEqual((other["model"], other["size"], other["settings"].get("support_material")), ("small.stl", [10, 10, 10], None))
         self.assertNotEqual(other["picture"], first["picture"])
+
+    def test_a_picture_that_fails_leaves_the_plate_as_it_was(self):
+        """Another model of a zip, its picture not drawn (a cache that can't be written): plate.3mf stays the model
+        project.json has (#4792)."""
+        shapes.write_stl(self.file("small.stl"), shapes.box(10, 10, 10))
+        shapes.write_stl(self.file("big.stl"), shapes.box(30, 30, 30))
+        subprocess.run([sys.executable, "-I", "-m", "zipfile", "-c", self.file("set.zip"), self.file("small.stl"),
+                        self.file("big.stl")], check=True)
+        first = self.forge("add", self.file("set.zip"), "--json")
+        with open(self.file("not-a-folder"), "w", encoding="ascii"):
+            pass
+        self.env["XDG_CACHE_HOME"] = self.file("not-a-folder")
+        self.forge("slice", "set", "--model", "small.stl", fails=True)
+        del self.env["XDG_CACHE_HOME"]
+        self.assertEqual(self.forge("show", "set", "--json")["model"], first["model"])
+        plate = threemf.read_object(os.path.join(self.file("Prints"), first["id"], "plate.3mf"))
+        self.assertEqual(plate.size().round(2).tolist(), first["size"])
+
+    def test_a_damaged_file_is_a_line(self):
+        damaged = self.file("damaged.3mf")
+        shutil.copyfile(self.hook, damaged)
+        threemf_test.damage(damaged, "3D/3dmodel.model")
+        self.assertIn("broken", self.forge("add", damaged, fails=True))
+
+    def test_a_name_with_a_line_break_isnt_opened(self):
+        """The window is given the paths a line each: such a name would be two (#4792)."""
+        odd = self.file("a\nb.stl")
+        shutil.copyfile(self.hook, odd)
+        self.assertIn("line break", self.forge("open", odd, fails=True))
 
 
 class DashNames(unittest.TestCase):

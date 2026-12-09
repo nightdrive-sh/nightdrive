@@ -31,6 +31,16 @@ def move(x, y, z):
     return 'transform="1 0 0 0 1 0 0 0 1 %g %g %g"' % (x, y, z)
 
 
+def damage(path, member):
+    """The first bytes of member's deflated data in the zip at path made invalid: zipfile then raises zlib.error (#4792)."""
+    with open(path, "rb") as f:
+        data = bytearray(f.read())
+    at = data.index(member.encode()) + len(member)      # the local header's name, and its data right after
+    data[at:at + 4] = b"\xff\xff\xff\xff"
+    with open(path, "wb") as f:
+        f.write(data)
+
+
 class ThreeMF(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -139,6 +149,10 @@ class ThreeMF(unittest.TestCase):
         with open(self.path, "wb") as f:
             f.write(b"PK not a zip")
         with self.assertRaises(ModelError):
+            threemf.read(self.path)
+        threemf.write(self.path, shapes.box(10, 20, 30).on_bed(), [(50, 50)])
+        damage(self.path, "3D/3dmodel.model")
+        with self.assertRaisesRegex(ModelError, "broken"):
             threemf.read(self.path)
 
 

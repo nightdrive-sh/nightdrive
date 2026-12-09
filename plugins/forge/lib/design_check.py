@@ -28,10 +28,19 @@ FIELDS = 8                  # more than this is a form, not a template
 LABEL = 36                  # letters of a label and its hint: more don't fit over the field
 LIMIT = 30                  # seconds one model may take here
 SLOW = 4                    # and what the window, which makes it again at every pause in the typing, is slow with
-AT_ONCE = 4                 # models made at the same time
+MOST_AT_ONCE = 4            # models made at the same time, where the RAM has room for each one's scad.MEMORY
 LIFTED = 0.3                # mm over the bed: a piece that begins there is printed on nothing
 VIEWS = ((-30, 28), (150, 28), (0, 89.9), (-30, -35))
 VIEWS_SAID = "from the front left, from the back right, from straight above, and from below"
+
+
+def at_once():
+    """How many models are made at once: each may take scad.MEMORY, so 4 on 16 GiB, 1 on 8 GB (#4792)."""
+    try:
+        ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (ValueError, OSError):
+        return 1
+    return max(1, min(MOST_AT_ONCE, ram // scad.MEMORY))
 
 
 def icons():
@@ -91,7 +100,7 @@ def extremes(template, path, vals, folder, bed):
             return [("%s: %s" % (said, x)) for x in [*warned[:1], *faults(m, left), too_big(m, bed)] if x]
         except (TemplateError, mesh.ModelError) as e:
             return ["%s: %s" % (said, e)]
-    with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+    with concurrent.futures.ThreadPoolExecutor(at_once()) as pool:
         for (_, _, alone), found in zip(tries, pool.map(one, range(len(tries))), strict=True):
             (problems if alone else notes).extend(found)
     return problems, notes

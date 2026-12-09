@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import time
@@ -163,6 +164,39 @@ def all_projects():
                 with contextlib.suppress(LibraryError, OSError):
                     out.append(load(os.path.join(root(), name)))
     return sorted(out, key=lambda p: (-p.data.get("added", 0), p.id))
+
+
+LEFT_OVER = 3600            # seconds: a hidden folder of a command this old was left by one that was killed
+
+
+def sweep(now=None):
+    """Removes what a command killed midway left (#4792): a print being added (.new-*, up to 2 GB of copied files) in the
+    library, a slicing (.slice-*) in a print's folder. Only old ones: a younger one may be another command's, working."""
+    now = time.time() if now is None else now
+    with contextlib.suppress(FileNotFoundError):
+        for name in os.listdir(root()):
+            path = os.path.join(root(), name)
+            if name.startswith(".new-"):
+                old(path, now)
+            elif not name.startswith(".") and os.path.isdir(path) and not os.path.islink(path):
+                with contextlib.suppress(OSError):
+                    for inner in os.listdir(path):
+                        if inner.startswith(".slice-"):
+                            old(os.path.join(path, inner), now)
+
+
+def old(path, now):
+    """Removes the folder at path when nothing in it, or in the folders in it (an add's source/), changed for an hour."""
+    with contextlib.suppress(OSError):
+        st = os.lstat(path)
+        if not stat.S_ISDIR(st.st_mode):
+            return
+        latest = st.st_mtime
+        with os.scandir(path) as it:
+            for e in it:
+                latest = max(latest, e.stat(follow_symlinks=False).st_mtime)
+        if now - latest > LEFT_OVER:
+            shutil.rmtree(path, ignore_errors=True)
 
 
 def sent(file):

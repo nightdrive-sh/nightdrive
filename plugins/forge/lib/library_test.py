@@ -71,5 +71,27 @@ class Library(unittest.TestCase):
         self.assertEqual([(h["copies"], h["result"], h["seconds"]) for h in p.history()], [(1, "stopped", 60), (4, None, None)])
 
 
+    def test_what_a_killed_command_left_goes_after_an_hour(self):
+        """An add or a slicing killed midway (the window closed) leaves its hidden folder: `list` removes it (#4792)."""
+        p = self.add("Hook")
+        root, now = os.environ["FORGE_LIBRARY"], 10_000_000
+        made = {}
+        for name, age in ((".new-old", 7200), (".new-young", 60), ("hook/.slice-old", 7200), ("hook/.slice-young", 60),
+                          (".other", 7200), ("hook/source", 7200)):
+            path = made[name] = os.path.join(root, name)
+            os.makedirs(os.path.join(path, "inner"), exist_ok=True)
+            for each in (os.path.join(path, "inner"), path):
+                os.utime(each, (now - age, now - age))
+        # One whose folder is old, but a file in it was written a minute ago: an add copying a big zip
+        os.makedirs(os.path.join(root, ".new-busy", "source"))
+        os.utime(os.path.join(root, ".new-busy"), (now - 7200, now - 7200))
+        os.utime(os.path.join(root, ".new-busy", "source"), (now - 60, now - 60))
+        library.sweep(now)
+        left = {n for n in made if os.path.exists(made[n])}
+        self.assertEqual(left, {".new-young", "hook/.slice-young", ".other", "hook/source"})
+        self.assertTrue(os.path.exists(os.path.join(root, ".new-busy")))
+        self.assertEqual(library.find("hook").id, p.id)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -70,6 +70,8 @@ open_files() {
   for f in "$@"; do
     [[ $f == file://* ]] && f=$(python3 -Ic 'import sys, urllib.parse as u; print(u.unquote(u.urlparse(sys.argv[1]).path))' "$f")
     [[ -f $f ]] || { echo "nightforge: no such file: $f" >&2; return 1; }
+    # The window gets the paths a line each: a newline in a name would make it two (#4792)
+    [[ $f != *$'\n'* ]] || { echo "nightforge: a file name with a line break in it can't be added: rename it first" >&2; return 1; }
     paths+=("$(realpath -s -- "$f")")
   done
   open_ipc add "$(printf '%s\n' "${paths[@]}")"

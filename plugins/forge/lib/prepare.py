@@ -62,13 +62,14 @@ def make_printable(project, name, brim=0):
     d.update(model=name, size=size, settings=settings, changes=changes + lines, from_designer=bool(designer),
              max_copies=plate.most(size, bed, float(settings.get("brim_width", 0))), slice=None)
     d["copies"] = min(d["copies"], d["max_copies"])
-    lay_out(project, model, d["copies"])
-    with contextlib.suppress(FileNotFoundError):
-        os.unlink(project.path("plate.gcode"))          # another model's
-    # Named for what it is made from, so a changed model gets a new one
+    # Named for what it is made from, so a changed model gets a new one. Drawn before plate.3mf changes: a picture that
+    # fails (a full disk, a cache not writable) would leave plate.3mf another model's than project.json's (#4792)
     key = json.dumps([d["sha256"], name, size, render.VERSION])
     d["picture"] = hashlib.sha256(key.encode()).hexdigest()[:24] + ".png"
     render.picture(model, os.path.join(library.cache(), d["picture"]))
+    lay_out(project, model, d["copies"])
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(project.path("plate.gcode"))          # another model's
 
 
 def ensure_picture(project):
@@ -147,6 +148,7 @@ def slice_project(project, material=None, copies=None, model=None):
             if model not in d["models"]:
                 raise PlateError("no model %s in it: there are %s" % (model, ", ".join(d["models"])))
             make_printable(project, model)
+            project.save()          # plate.3mf is the new model's now
         d["material"] = material or d["material"]
         if copies is not None and copies != d["copies"]:
             if d.get("parts"):

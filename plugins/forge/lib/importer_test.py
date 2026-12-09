@@ -14,6 +14,16 @@ import slicer  # noqa: E402
 from mesh import ModelError  # noqa: E402
 
 
+def damage(path, member):
+    """The first bytes of member's deflated data in the zip at path made invalid: zipfile then raises zlib.error (#4792)."""
+    with open(path, "rb") as f:
+        data = bytearray(f.read())
+    at = data.index(member.encode()) + len(member)      # the local header's name, and its data right after
+    data[at:at + 4] = b"\xff\xff\xff\xff"
+    with open(path, "wb") as f:
+        f.write(data)
+
+
 class Importer(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -49,6 +59,13 @@ class Importer(unittest.TestCase):
         for path in (self.file("a.txt"), self.file("none.stl"), self.file("broken.zip"), self.zip("a.txt")):
             with self.subTest(path=path), self.assertRaises(ModelError):
                 importer.bring(path, self.into)
+
+    def test_a_damaged_zip_is_told(self):
+        with zipfile.ZipFile(self.file("a.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("a.stl", "solid a\n" * 500)
+        damage(self.file("a.zip"), "a.stl")
+        with self.assertRaisesRegex(ModelError, "can't be opened"):
+            importer.bring(self.file("a.zip"), self.into)
 
     def test_an_stl_has_no_designers_settings(self):
         shapes.write_stl(self.file("A.STL"), shapes.box(1, 2, 3))
