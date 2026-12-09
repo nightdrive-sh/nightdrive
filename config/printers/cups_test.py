@@ -8,7 +8,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cups  # noqa: E402
 import fakecups  # noqa: E402
-from fakecups import BROTHER, BROTHER_URI, HP, HP_URI, HP_UUID  # noqa: E402
+from fakecups import BROTHER, BROTHER_URI, HP, HP_IPP, HP_URI, HP_UUID  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -65,6 +65,23 @@ class Printers(Base):
         self.assertEqual(cups.destinations(), [{"name": "Office", "uri": "ipp://10.0.0.5/ipp/print"},
                                                {"name": "Lonely", "uri": None}])
         self.assertIsNone(cups.dnssd_name("ipp://10.0.0.5/ipp/print"))
+
+    def test_dnssd_uri_is_asked_over_ipp(self):
+        # CUPS 2.4.20 lists an mDNS printer as dnssd://, which ipptool refuses: the printer must be asked at the
+        # same service name under ipp:// (#4926), or it always looks unreachable
+        dnssd = "dnssd://HP%20LaserJet%20M209dw%20(545CDE)._ipp._tcp.local/?uuid=" + HP_UUID
+        asked = "ipp://HP%20LaserJet%20M209dw%20(545CDE)._ipp._tcp.local/"
+        self.fake.answer("lpstat", f"{HP} network none {dnssd}\n", when=["-l", "-e"])
+        self.fake.answer("ipptool", HP_IPP, when=[asked, "printer.test"])
+        hp = cups.printers()[0]
+        self.assertEqual(hp["state"], "idle")
+        self.assertEqual(hp["uri"], dnssd)  # what CUPS calls it stays
+
+    def test_ipp_uri(self):
+        self.assertEqual(cups.ipp_uri("dnssd://A%20B._ipps._tcp.local/?uuid=1"), "ipps://A%20B._ipps._tcp.local/")
+        self.assertEqual(cups.ipp_uri("ipp://10.0.0.5/ipp/print"), "ipp://10.0.0.5/ipp/print")
+        self.assertIsNone(cups.ipp_uri("dnssd://A._printer._tcp.local/"))  # LPD: no IPP to ask
+        self.assertIsNone(cups.ipp_uri(None))
 
 
 class Values(unittest.TestCase):

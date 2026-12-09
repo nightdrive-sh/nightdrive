@@ -72,6 +72,20 @@ def dnssd_name(uri):
     return None
 
 
+def ipp_uri(uri):
+    """The URI ipptool can ask the printer at. CUPS lists a printer it found over mDNS as
+    dnssd://NAME._ipp._tcp.local/?uuid=…, which ipptool refuses ("URI required before test file": it takes only
+    ipp, ipps, http and https), so that one would always look unreachable. ipptool resolves the same service name
+    itself under ipp:// (ipps:// for _ipps), so only the scheme changes and the query goes. Any other URI as it is;
+    None for a dnssd:// service that doesn't speak IPP (LPD, raw port 9100)."""
+    parts = urlsplit(uri or "")
+    if parts.scheme != "dnssd":
+        return uri
+    host = unquote(parts.netloc)
+    scheme = "ipps" if "._ipps._tcp" in host else "ipp" if "._ipp._tcp" in host else None
+    return f"{scheme}://{parts.netloc}/" if scheme else None
+
+
 def default_name():
     """The default printer's queue name (lpoptions -d, or the system's), or None."""
     out = run(["lpstat", "-d"], check=False).strip()
@@ -158,7 +172,8 @@ def supplies(a):
 def printer(dest, default=None):
     """One printer of destinations(), with what it says about itself. An unreachable one (gone from the network,
     asleep too deeply to answer) keeps its name and state "unreachable"."""
-    got = ipp(dest["uri"], "printer.test") if dest.get("uri") else None
+    uri = ipp_uri(dest.get("uri"))
+    got = ipp(uri, "printer.test") if uri else None
     a = got[0] if got else {}
     uuid = a.get("printer-uuid") or None
     sides = as_list(a.get("sides-supported"))
