@@ -27,16 +27,27 @@ link() {
 # only dead links into the repo (or an external plugin's folder, also a removed one's): a link of your own to somewhere
 # else stays. A Nightdrive unit's dead .wants link goes too (enable points it at the unit's file in the repo, not at the
 # link), and the unit is enabled again once its new link is in place (below): otherwise it wouldn't start at the next
-# login.
+# login. A link into a checkout that was moved (mv ~/dotfiles ~/elsewhere) is dead too, its target outside this $repo:
+# it goes when its target ends in a path this repo has (bin/…, config/…, plugins/…), as it is linked again below (#4728).
 external=$HOME/.local/share/nightdrive/plugins   # plugins from elsewhere (nightdrive plugins add)
 reenable=()
+# Whether dead link target $1 is this repo's file under the path of an earlier checkout: a tail of it, starting at one
+# of the folders link.sh links from, is in the repo
+moved_repo() {
+  local s=$1
+  while [[ $s == */* ]]; do
+    s=${s#*/}
+    [[ $s == @(bin|config|plugins)/* || $s == @(wallpapers|sounds) ]] && [[ -e $repo/$s ]] && return 0
+  done
+  return 1
+}
 for l in "$HOME"/.config/* "$HOME"/.config/{systemd/user,systemd/user/wireplumber.service.d,keyd,alsa,voxtype,gtk-3.0,gtk-4.0}/* \
   "$HOME"/.config/systemd/user/*.wants/* "$HOME"/.config/fontconfig/conf.d/* "$HOME"/.config/wireplumber/wireplumber.conf.d/* \
   "$HOME"/.local/bin/* "$HOME"/.local/share/* "$HOME"/.local/share/{applications,nightdrive,easyeffects/output,voxtype/quickshell}/* \
   "$HOME"/.local/share/nautilus-python/extensions/* "$HOME"/.bashrc.d/* "$HOME"/.local/state/nightdrive/plugins.d/icons/*; do
   [[ -L $l && ! -e $l ]] || continue
   t=$(readlink "$l")
-  if [[ $l == *.wants/* && ${l##*/} == nightdrive-* ]] || [[ $t == "$repo/"* || $t == "$external/"* ]]; then
+  if [[ $l == *.wants/* && ${l##*/} == nightdrive-* ]] || [[ $t == "$repo/"* || $t == "$external/"* ]] || moved_repo "$t"; then
     [[ $l == *.wants/* ]] && reenable+=("${l##*/}")
     rm "$l" && echo "removed     $l (its file is gone)"
   fi
@@ -155,19 +166,27 @@ cs="$HOME/.claude/settings.json"
 # to a day (claude-notify's WAIT_OPEN, #3162), not Claude Code's default 600 s: its PermissionRequest hook gets this
 hook_timeout=86400
 mkdir -p "$HOME/.claude"; [[ -s $cs ]] || echo '{}' > "$cs"
+# jq's output replaces the file the path leads to, keeping its mode: a plain `> tmp && mv tmp FILE` made a 0600
+# ~/.claude.json (MCP servers' env can hold secrets) readable by all, and a symlinked settings.json a plain file (#4728).
+# The new file is written beside the target and moved over it, so Claude Code never reads half of one
+jq_edit() {
+  local f; f=$(readlink -f "$1") || return 1; shift
+  local t; t=$(umask 077 && mktemp "$f.XXXXXX") || return 1
+  if jq "$@" "$f" > "$t" && chmod --reference="$f" "$t" && mv "$t" "$f"; then return 0; fi
+  rm -f "$t"; return 1
+}
 for ev in Notification PermissionRequest; do
   jq -e --arg e "$ev" --arg c "$cn" '[.hooks[$e][]?.hooks[]?.command] | index($c)' "$cs" >/dev/null 2>&1 && continue
-  jq --arg e "$ev" --arg c "$cn" '.hooks[$e] += [{matcher: "", hooks: [{type: "command", command: $c}]}]' "$cs" > "$cs.tmp" \
-    && mv "$cs.tmp" "$cs" || rm -f "$cs.tmp"
+  jq_edit "$cs" --arg e "$ev" --arg c "$cn" '.hooks[$e] += [{matcher: "", hooks: [{type: "command", command: $c}]}]' || true
 done
 if jq -e --arg c "$cn" --argjson t "$hook_timeout" 'any(.hooks.PermissionRequest[]?.hooks[]?; .command == $c and .timeout != $t)' \
      "$cs" >/dev/null 2>&1; then
-  jq --arg c "$cn" --argjson t "$hook_timeout" '.hooks.PermissionRequest[]?.hooks[]? |= (if .command == $c then .timeout = $t else . end)' \
-    "$cs" > "$cs.tmp" && mv "$cs.tmp" "$cs" || rm -f "$cs.tmp"
+  jq_edit "$cs" --arg c "$cn" --argjson t "$hook_timeout" \
+    '.hooks.PermissionRequest[]?.hooks[]? |= (if .command == $c then .timeout = $t else . end)' || true
 fi
 cg="$HOME/.claude.json"
 if [[ -s $cg ]] && jq -e '.preferredNotifChannel == null or .preferredNotifChannel == "auto"' "$cg" >/dev/null 2>&1; then
-  jq '.preferredNotifChannel = "notifications_disabled"' "$cg" > "$cg.tmp" && mv "$cg.tmp" "$cg" || rm -f "$cg.tmp"
+  jq_edit "$cg" '.preferredNotifChannel = "notifications_disabled"' || true
 fi
 
 # The nightdrive command (bin/nightdrive). Its parts in bin/nightdrive.d are sourced from the repo, not commands: not linked
@@ -282,8 +301,9 @@ if pgrep -u "$(id -u)" -f '[q]s -p .*/voxtype/quickshell' >/dev/null && [[ -n ${
 fi
 
 # Firefox: userChrome.css (tabs below the address bar) into the default profile, and user.js (enables userChrome.css)
-# with the choices of launcher › Settings › Apps › Firefox: firefox-prefs writes it, as it isn't a link
-for p in "$HOME"/.config/mozilla/firefox/*.default-release; do
+# with the choices of launcher › Settings › Apps › Firefox: firefox-prefs writes it, as it isn't a link. The profile is in
+# ~/.mozilla/firefox when that existed before Firefox 147 moved new ones under ~/.config/mozilla (#4728)
+for p in "$HOME"/.config/mozilla/firefox/*.default-release "$HOME"/.mozilla/firefox/*.default-release; do
   [[ -d $p ]] || continue
   mkdir -p "$p/chrome"
   link "$repo/config/firefox/userChrome.css" "$p/chrome/userChrome.css"

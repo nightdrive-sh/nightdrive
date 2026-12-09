@@ -37,9 +37,10 @@ keeps the list in `~/.local/state/nightdrive/install.txt`.
 | The boot splash, and the GRUB menu is hidden | `config/splash/install.sh off`; `--no-splash` keeps them |
 | GTK apps' fonts, icons and colours, in your other desktops too | `~/.local/state/nightdrive/gtk-before-install.sh` |
 | SSH, if it stays on: only over Tailscale and on the networks you were on, no root login, and no passwords once you have a key | Launcher › Settings › Remote login |
-| A server's firewall gets a desktop's zone (a zone you chose, or changed, stays) | `sudo firewall-cmd --set-default-zone=public` |
+| A server's firewall gets a desktop's zone, if firewalld is on (a zone you chose, or changed, stays) | `sudo firewall-cmd --set-default-zone=public` |
 | A computer with no firewall gets firewalld, turned on: SSH, ports above 1024 and the ports in use stay open. Another firewall (ufw, nftables) isn't touched | `sudo systemctl disable --now firewalld` |
 | mako is turned off, as Nightdrive shows the notifications | `systemctl --user unmask mako.service` |
+| Claude Code: Nightdrive's notification hooks in `~/.claude/settings.json` (beside your own), and its terminal notifications off in `~/.claude.json` (`preferredNotifChannel`, unless you picked one) | Remove the `claude-notify` hooks; in Claude Code, `/config` › Notifications |
 
 ## Installer options
 

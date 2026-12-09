@@ -44,7 +44,13 @@ is_nightdrive_origin() {
 # An existing clone is put on the asked channel's branch (--dev or not), as `nightdrive channel` would: without this a
 # --dev run over a stable clone went on silently with main. Never over uncommitted changes: it stops and says so.
 use_clone() {
-  local want=$1 cur; cur=$(git -C "$DIR" branch --show-current)
+  local want=$1 cur
+  # A clone cut off (killed, power lost) leaves .git with the right origin and no commit or files checked out: install.sh
+  # would then be missing (#4728)
+  if ! git -C "$DIR" rev-parse -q --verify HEAD >/dev/null || [[ ! -f $DIR/install.sh ]]; then
+    die "$DIR is an unfinished Nightdrive clone (its download was cut off): remove it (rm -rf $DIR) and run this again."
+  fi
+  cur=$(git -C "$DIR" branch --show-current)
   if [[ $cur != "$want" ]]; then
     if [[ -n $(git -C "$DIR" status --porcelain --untracked-files=no) ]]; then
       die "$DIR is on ${cur:-no branch} and has uncommitted changes, so it wasn't switched to $want. Commit or stash" \

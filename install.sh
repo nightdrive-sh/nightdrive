@@ -341,12 +341,14 @@ fi
 
 # Firefox makes its profile at its first start, and link.sh themes only a profile that exists. A headless start makes
 # the same default-release profile now, so Firefox looks like Nightdrive the first time it opens. Stopped once its
-# startup is through (sessionCheckpoints.json), or after 30 s.
-ff_dir=$HOME/.config/mozilla/firefox
-if command -v firefox >/dev/null && ! compgen -G "$ff_dir/*.default-release" >/dev/null; then
+# startup is through (sessionCheckpoints.json), or after 30 s. Its root is ~/.mozilla/firefox where that was there
+# before Firefox 147 (which makes new ones under ~/.config/mozilla), so both are looked at (#4728).
+ff_has() { local p; for p in "$HOME"/.config/mozilla/firefox/*.default-release "$HOME"/.mozilla/firefox/*.default-release; do
+  [[ -e $p$1 ]] && return 0; done; return 1; }
+if command -v firefox >/dev/null && ! ff_has ""; then
   step "Firefox profile"
   firefox --headless about:blank >/dev/null 2>&1 & ff=$!
-  for _ in {1..60}; do compgen -G "$ff_dir/*.default-release/sessionCheckpoints.json" >/dev/null && break; sleep 0.5; done
+  for _ in {1..60}; do ff_has /sessionCheckpoints.json && break; sleep 0.5; done
   # || true: one that ended by itself can't be killed, and wait returns the killed Firefox's status (143): set -e would
   # end the whole install on either
   kill "$ff" 2>/dev/null || true
@@ -388,7 +390,8 @@ if [[ $fw == none ]]; then
     (( $? == 3 )) || look+=("The firewall wasn't turned on. Run again: ${repo/#$HOME/\~}/config/system/firewall on")
     firewall=0
   fi
-elif (( fw_desktop )); then
+# Only on firewalld that is on: one turned off stays off and another firewall as it is, as the plan says (#4728)
+elif [[ $fw == firewalld ]] && (( fw_desktop )); then
   step "Firewall: a desktop's settings, as on Fedora KDE (the FedoraWorkstation zone)"
   was=$(fw_zone)
   "$repo/config/system/firewall" desktop

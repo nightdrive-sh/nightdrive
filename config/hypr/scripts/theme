@@ -350,7 +350,7 @@ def apply_look(lk):
           f'[colors.primary]\nbackground = "{bg}"\n\n[colors.cursor]\ntext = "{bg}"\n')
     # Firefox, Thunderbird (their userChrome/userContent.css import it from the profile's chrome folder) and Apostrophe
     css = f"/* written by theme */\n:root {{ --nd-bg: {bg}; }}\n"
-    for d in glob.glob(f"{HOME}/.config/mozilla/firefox/*/chrome") + glob.glob(f"{HOME}/.config/thunderbird/*/chrome"):
+    for d in glob.glob(f"{HOME}/.config/mozilla/firefox/*/chrome") + glob.glob(f"{HOME}/.mozilla/firefox/*/chrome") + glob.glob(f"{HOME}/.config/thunderbird/*/chrome"):
         write(f"{d}/nightdrive-colors.css", css)
     if os.path.isdir(APOSTROPHE):
         write(f"{APOSTROPHE}/nightdrive-colors.css", css)
