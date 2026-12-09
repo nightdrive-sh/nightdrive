@@ -12,9 +12,9 @@ Add the device in Settings › Other displays › Add a display: an iPad, iPhone
 
 - The first display gets workspace 9 (⌘9), the next 8, then 7 and 6: Workspace on its page in Settings › Other displays changes it, to any of 2–9 (1 stays on your main display). The top bar shows it as a tablet or phone icon.
 - An iPad's display is to the right of yours: the pointer slides over the edge onto it. A phone's is away, so the pointer never strays there. Place on its page in Settings › Other displays opens Displays with it picked: drag it beside your displays, or to Away. Your displays keep their places: a device, connected or not, gives way to them.
-- The display is there while the device is connected. When the device disconnects, the display goes, its windows move to workspace 1 and its icon leaves the top bar; it comes back when the device connects again. While its row is on, this computer waits for the device, also after a login: turn it off in Settings › Other displays (or `vnc-display off ipad`) and nothing listens for it.
+- The display is there while the device is connected. When the device disconnects, or goes to sleep or off its network (within ~30 s), the display goes, its windows move to workspace 1 and its icon leaves the top bar; it comes back when the device connects again. While its row is on, this computer waits for the device, also after a login: turn it off in Settings › Other displays (or `vnc-display off ipad`) and nothing listens for it.
 - The device uses this computer's own pointer and keyboard: a tap on the iPad moves the pointer there.
-- Size on its page changes the display's size and scale (a connected device reconnects to it), and Name renames it. The name is also the user name in the VNC app, so change it there too.
+- Size on its page changes the display's size and scale (a connected device reconnects to it), and Name renames it. The name is also the user name in the VNC app, so change it there too. `companion` is taken by Companion's own screen.
 - Sizes: `ipad` (11-inch), `ipad-13`, `ipad-mini`, `iphone`, `iphone-max` (Pro Max), `macbook-16` (MacBook Pro 16-inch), `display-4k` (3840 × 2160 at scale 2), or your own in pixels and scale, e.g. `2752x2064@2`. A second device of the same kind needs a name: `vnc-display add ipad ipad2`.
 
 ## On the iPad or iPhone

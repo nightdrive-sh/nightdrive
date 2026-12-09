@@ -23,6 +23,7 @@ import threading
 import time
 
 from gate import allowed
+from keepalive import keep_alive
 
 try:
     from warmup import warm_up
@@ -210,6 +211,7 @@ class Listener:
         elif self.open >= MAX_OPEN:
             why = f"already {self.open} connections"
         else:
+            keep_alive(client)   # a device that vanishes without closing lets its display go (#4808)
             return client
         log(f"refused {host} ({self.kind}): {why}")
         client.close()

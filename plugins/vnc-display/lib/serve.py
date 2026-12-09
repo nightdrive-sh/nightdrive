@@ -29,7 +29,7 @@ import sys
 import time
 
 from gate import TAILSCALE, Rate, subnet
-from headless import MAIN_WORKSPACE, current, make_output, remove_output   # the output itself, shared with Companion
+from headless import MAIN_WORKSPACE, current, make_output, outputs, remove_output   # the output itself, shared with Companion
 from listener import Listener
 
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "nightdrive", "vnc-display")
@@ -102,6 +102,12 @@ def removed(line, output):
     return (ev == "monitorremoved" and data == output) or (ev == "monitorremovedv2" and data.split(",")[1:2] == [output])
 
 
+def gone(lines, output):
+    """The output was removed and isn't there now. hide()'s own removal comes in on the event socket later, and a
+    device that reconnected meanwhile has a new output by the same name: that event isn't the new one's (#4808)."""
+    return any(removed(line.decode(errors="replace"), output) for line in lines) and output not in outputs()
+
+
 def main(name):
     conf = read_conf(name)
     output = conf["output"]
@@ -171,7 +177,7 @@ def main(name):
                 log("Hyprland is gone")
                 return 0
             *lines, buf = (buf + data).split(b"\n")
-            if shown and any(removed(line.decode(errors="replace"), output) for line in lines):
+            if shown and gone(lines, output):
                 hide(f"{output} went away")
     finally:
         for listener, _ in listeners:

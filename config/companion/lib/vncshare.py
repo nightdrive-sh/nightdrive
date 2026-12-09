@@ -37,6 +37,12 @@ try:
     import headless  # noqa: E402
 except ImportError:     # Companion copied without the rest of Nightdrive (the iOS app's simulator tests): mirror only
     headless = None
+try:
+    # An app that vanishes without closing (the phone asleep, off its network) lets go within ~30 s (#4808)
+    from keepalive import keep_alive  # noqa: E402
+except ImportError:
+    def keep_alive(sock):
+        pass
 
 TAILSCALE = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
 PORTS = range(5970, 5980)   # VNC Display's devices take 5900 up, the sandboxes 5901 up
@@ -324,6 +330,7 @@ class Share:
                 log(f"refused {peer[0]}")
                 client.close()
                 continue
+            keep_alive(client)
             inner = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             try:
                 inner.connect(self.path("vnc.sock"))

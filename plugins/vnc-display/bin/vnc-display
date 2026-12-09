@@ -63,7 +63,9 @@ migrate_conf() {
 output_of() { echo "HEADLESS-${1^^}"; }
 names() { local f; for f in "$conf_dir"/*.conf; do [[ -f $f ]] && basename "$f" .conf; done; }
 known() { [[ -f $(conf "${1:-}") ]] || die "no device ${1:-}: see vnc-display list"; }
-tailscale_ip() { tailscale ip -4 2>/dev/null | head -1; }
+# Nothing, not a failure, while Tailscale is logged out, stopped or not installed: under set -e and pipefail that
+# would end list and qr with no word (#4808)
+tailscale_ip() { tailscale ip -4 2>/dev/null | head -1 || true; }
 # The computer's name on the tailnet as a device types it ("nightdrive": MagicDNS adds the rest), or the whole name with
 # --full (for a link, which doesn't rely on the device's search domain). Nothing without MagicDNS or while it's down.
 # The name gives the IPv6 address too, so lib/serve.py listens on both.
@@ -76,7 +78,7 @@ tailscale_host() { local n; n=$(tailscale_name "${1:-}"); if [[ -n $n ]]; then e
 # A device is connected while its display is there: lib/serve.py makes it as one connects, removes it once none is
 connected() { hyprctl -j monitors all 2>/dev/null | jq -e --arg o "$(output_of "$1")" 'any(.[]; .name == $o)' >/dev/null; }
 # The device's line in the state file: <output> <mode> <scale> <place> <workspace>
-state_line() { [[ -f $state ]] && awk -v o="$(output_of "$1")" '$1 == o' "$state" | head -1; }
+state_line() { [[ -f $state ]] || return 0; awk -v o="$(output_of "$1")" '$1 == o' "$state" | head -1; }
 
 # The size of a DEVICE word: "WIDTHxHEIGHT SCALE PLACE". An iPad goes beside the desk's screens, the pointer sliding over
 # as with Sidecar; a phone far off, used away from the desk. A size of your own: beside if it's wider than tall.
@@ -134,7 +136,28 @@ current_network() {
   done
 }
 
-home_ip() { [[ -n $1 ]] && nmcli -g IP4.ADDRESS connection show "$1" 2>/dev/null | head -1 | sed 's/ |.*//; s,/.*,,'; }
+# Nothing while that network isn't there, never a failure: qr goes on to say there's no address
+home_ip() { [[ -n $1 ]] || return 0; nmcli -g IP4.ADDRESS connection show "$1" 2>/dev/null | head -1 | sed 's/ |.*//; s,/.*,,' || true; }
+
+# check_name NAME EXAMPLE: a name a device may have. Not companion: HEADLESS-COMPANION is Companion's Extend screen,
+# which its start-up and Extend remove with their line (config/companion/lib/vncshare.py, #4808)
+check_name() {
+  [[ $1 =~ ^[a-z0-9][a-z0-9-]{0,15}$ ]] || die "a name is lowercase letters, digits and -, at most 16: $2"
+  [[ $1 != companion ]] || die "companion is Companion's own screen: give the device another name"
+}
+
+# The Displays window's arrangement (config/hypr/arrangement.lua) names a device's output: a rename takes its exact
+# place along (move_arrangement OLD NEW), and a remove forgets it (move_arrangement OLD), so a later add --beside isn't
+# put where the old one was (#4808). Lines: "X Y OUTPUT", "away OUTPUT"
+move_arrangement() {
+  local file=$HOME/.local/state/nightdrive/arrangement tmp
+  [[ -f $file ]] || return 0
+  tmp=$(mktemp "$file.XXXXXX")
+  awk -v o="$1" -v n="${2:-}" '
+    $NF == o && (($1 == "away" && NF == 2) || ($1 ~ /^-?[0-9]+$/ && NF == 3)) { if (n == "") next; $NF = n }
+    { print }' "$file" > "$tmp"
+  mv "$tmp" "$file"   # whole, as Hyprland may read it at any moment
+}
 
 # set_state NAME [LINE]: the device's line replaced where it is, or added last, or removed without a LINE. Its place in
 # the file is its order on a side of the desk (virtual-display.lua: the first added is next to the desk's screens).
@@ -145,7 +168,9 @@ set_state() {
   tmp=$(mktemp "$state.XXXXXX")
   {
     [[ -s $state ]] || echo "# Virtual screens: vnc-display add (plugins/vnc-display); read by config/hypr/virtual-display.lua"
-    [[ -f $state ]] && awk -v o="$o" -v l="${2:-}" '$1 == o { if (l != "") { print l; done = 1 } next } { print } END { if (!done && l != "") print l }' "$state"
+    # /dev/null without the file: the first device ever added still gets its line (#4808)
+    awk -v o="$o" -v l="${2:-}" '$1 == o { if (l != "") { print l; done = 1 } next } { print } END { if (!done && l != "") print l }' \
+      "$([[ -f $state ]] && echo "$state" || echo /dev/null)"
   } > "$tmp"
   mv "$tmp" "$state"   # whole, as Hyprland may read it at any moment
 }
@@ -178,8 +203,10 @@ cmd_add() {
   read -r mode scale default_place <<<"$size"
   place=${place:-$default_place}
   [[ -n $name ]] || { name=${device%%-*}; [[ $name == *x*@* ]] && name=screen; }
-  [[ $name =~ ^[a-z0-9][a-z0-9-]{0,15}$ ]] || die "a name is lowercase letters, digits and -, at most 16: $name"
+  check_name "$name" "$name"
   [[ ! -e $(conf "$name") ]] || die "$name is already added (vnc-display show $name), or give another name: vnc-display add $device ${name}2"
+  # Before anything is written: a refused turn on would leave a conf and a state line, and "already added" (#4808)
+  [[ ! -e $off ]] || die "the plugin is turned off: nightdrive plugins on vnc-display"
   command -v wayvnc >/dev/null && [[ -f $key ]] || die "not installed yet: nightdrive plugins install vnc-display"
   ws=$(free_workspace) || die "all four workspaces for displays (6–9) are taken: vnc-display remove one first"
   port=$(free_port)
@@ -363,7 +390,7 @@ cmd_size() {
 cmd_rename() {
   known "${1:-}"
   local n=$1 new=${2:-} was_on=0 line
-  [[ $new =~ ^[a-z0-9][a-z0-9-]{0,15}$ ]] || die "a name is lowercase letters, digits and -, at most 16: vnc-display rename $n ipad2"
+  check_name "$new" "vnc-display rename $n ipad2"
   [[ $new != "$n" ]] || return 0
   [[ ! -e $(conf "$new") ]] || die "$new is already a device's name (vnc-display list)"
   systemctl --user -q is-enabled "$(unit "$n")" 2>/dev/null && was_on=1
@@ -375,6 +402,7 @@ cmd_rename() {
   rm -f "$(conf "$n")"
   # In its place in the file, which is its order on its side of the desk
   [[ -z $line ]] || set_state "$n" "$(awk -v o="$(output_of "$new")" '{ $1 = o; print }' <<<"$line")"
+  move_arrangement "$(output_of "$n")" "$(output_of "$new")"
   ((was_on)) && turn on "$new"
   echo "$n is now $new: in the VNC app, the user name is $new."
 }
@@ -398,6 +426,7 @@ cmd_remove() {
   known "${1:-}"
   turn off "$1"
   set_state "$1"
+  move_arrangement "$(output_of "$1")"
   rm -f "$(conf "$1")"
   echo "$1 removed: its display is gone, and its password no longer works."
 }
