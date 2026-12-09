@@ -235,18 +235,26 @@ def main():
                "groups": groups, "contacts": contacts, "people": people(contacts)}, sys.stdout, ensure_ascii=False)
 
 
+def address_key(v):
+    """A postal address as its words, so the same one written another way ("9 Rinnetie" for "Rinnetie 9") meets"""
+    return " ".join(sorted(re.findall(r"\w+", " ".join(v["lines"]).casefold())))
+
+
 def reach(x):
-    """A contact's numbers (their last 9 digits, so +358 40… and 040… meet) and addresses, to tell one person from two"""
-    return ({re.sub(r"\D", "", p["value"])[-9:] for p in x["phones"]} - {""}) | {e["value"].lower() for e in x["emails"]}
+    """A contact's numbers (their last 9 digits, so +358 40… and 040… meet), email addresses and postal addresses, to
+    tell one person from two"""
+    return (({re.sub(r"\D", "", p["value"])[-9:] for p in x["phones"]} - {""}) | {e["value"].lower() for e in x["emails"]}
+            | ({"adr:" + k for k in map(address_key, x["addresses"])} - {"adr:"}))
 
 
 def people(contacts):
     """All contacts as people: the cards of one person in several accounts (the same name, and a number or address
-    in common, or nothing to tell them apart by) as one, with every line of them once. ids lists the cards."""
+    in common) as one, with every line of them once. ids lists the cards. A card with nothing to compare stays apart:
+    two people of one name, one card with only a postal address, were one, and Delete removed both (#4738)."""
     out, by_name = [], {}
     for x in contacts:
         key = x["name"].casefold()
-        same = next((p for p in by_name.get(key, []) if not reach(p) or not reach(x) or reach(p) & reach(x)), None)
+        same = next((p for p in by_name.get(key, []) if reach(p) & reach(x)), None)
         if same is None:
             p = dict(x, ids=[x["id"]], accounts=[x["account"]])
             by_name.setdefault(key, []).append(p)
@@ -261,8 +269,7 @@ def people(contacts):
             same["note"] = (same["note"] + "\n\n" + x["note"]).strip()
         for field, key_of in (("emails", lambda v: v["value"].lower()), ("urls", lambda v: v["value"]),
                               ("phones", lambda v: re.sub(r"\D", "", v["value"])[-9:]),
-                              # The same address written another way ("9 Rinnetie" for "Rinnetie 9"): its words
-                              ("addresses", lambda v: " ".join(sorted(re.findall(r"\w+", " ".join(v["lines"]).casefold()))))):
+                              ("addresses", address_key)):
             have = {key_of(v) for v in same[field]}
             same[field] = same[field] + [v for v in x[field] if key_of(v) not in have]
     return out
