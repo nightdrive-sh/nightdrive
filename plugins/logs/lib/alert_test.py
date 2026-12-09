@@ -97,6 +97,11 @@ class PickTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         with open(called) as f:
             self.assertEqual(f.read().splitlines(), [f"--user enable {alert.UNIT_FILE}", f"--user restart {alert.UNIT}"])
+        with open(os.path.join(bindir, "systemctl"), "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        r = install()                                  # no user manager: said, not silent
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("didn't start", r.stderr)
 
 
 class LimiterTest(unittest.TestCase):
@@ -198,6 +203,25 @@ class WatchTest(unittest.TestCase):
             t.join(5)
         self.assertEqual([d["message"] for d in sent], ["ERROR a new day, broken"])
         self.assertFalse(t.is_alive())      # stop ends tail too
+
+    def test_two_files_both_written_dont_take_turns(self):
+        # *.log over two files still written: neither is read again from its start, its old error not sent again
+        a, b = os.path.join(self.tmp, "a.log"), os.path.join(self.tmp, "b.log")
+        os.rename(self.log, a)
+        with open(b, "w") as f:
+            f.write("2026-12-06 10:00:00 INFO b\n")
+        got, stop = [], threading.Event()
+        t = threading.Thread(target=filelog.follow, args=(self.tmp + "/*.log", "file:x", got.append),
+                             kwargs={"stop": stop, "every": 0.2}, daemon=True)
+        t.start()
+        for path in (a, b, a, b):
+            time.sleep(0.5)
+            with open(path, "a") as f:
+                f.write("2026-12-06 10:00:01 INFO more\n")
+        time.sleep(0.5)
+        stop.set()
+        t.join(5)
+        self.assertNotIn("ERROR before: not sent", [e["message"] for e in got])
 
     def test_a_traceback_at_priority_6_is_sent(self):
         # a service's traceback on stderr: every line at info in the journal, an error only once folded (#4803)

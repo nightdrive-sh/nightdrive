@@ -269,8 +269,11 @@ def main(argv=None):
     if a.cmd == "run":
         return run_service()
     if a.cmd == "resume":
-        if resume():
-            print(f"Following again for {TOPIC}: {', '.join(picked())}")
+        if not picked():
+            return
+        if not resume():
+            fail(f"the alerts picked aren't followed: the service didn't start (systemctl --user status {UNIT})")
+        print(f"Following again for {TOPIC}: {', '.join(picked())}")
         return
     if a.cmd == "list":
         rows = [{"id": s, "title": title_of(s)} for s in picked()]

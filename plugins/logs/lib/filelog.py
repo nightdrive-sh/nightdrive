@@ -162,19 +162,30 @@ def follow(pattern, source, emit, path=None, stop=None, every=None, stderr=subpr
     """Follows a file source from now on until stop is set or tail ends, each row to emit; → tail's exit code (None
     when stopped or there is no file). A glob's (a daily log's laravel-*.log) newest match is looked for again every
     EVERY seconds: tail -F keeps to the file it was given, so after midnight a new day's file would never be read
-    (#4803). Once a newer one matches, its tail takes over, from the new file's first line."""
+    (#4803). Once a new file matches, its tail takes over, from its first line."""
     every = SWITCH_EVERY if every is None else every
     path = path or resolve(pattern)
     from_start = False
+    # Only a file that wasn't there when following began is moved on to: two files of one glob both still written
+    # (access.log, error.log), or yesterday's touched again, would otherwise take turns and be read again from the
+    # start, their old errors sent again
+    magic = glob.has_magic(os.path.expanduser(pattern))
+    seen = set(glob.glob(os.path.expanduser(pattern))) if magic else set()
+
+    def newer():
+        if not magic:
+            return None
+        found = [p for p in glob.glob(os.path.expanduser(pattern)) if p not in seen and os.path.isfile(p)]
+        return max(found, key=lambda p: (os.path.getmtime(p), p)) if found else None
     while path and not (stop and stop.is_set()):
         proc = subprocess.Popen(tail_argv(path, from_start), stdout=subprocess.PIPE, stderr=stderr)
         moved, ended = [], threading.Event()
 
         def watch(path=path, proc=proc, moved=moved, ended=ended):
             while not ended.wait(every):
-                newer = resolve(pattern) if glob.has_magic(os.path.expanduser(pattern)) else None
-                if (stop and stop.is_set()) or (newer and newer != path):
-                    moved.append(newer)
+                new = None if (stop and stop.is_set()) else newer()
+                if (stop and stop.is_set()) or new:
+                    moved.append(new)
                     proc.terminate()
                     return
         threading.Thread(target=watch, daemon=True).start()
@@ -187,4 +198,5 @@ def follow(pattern, source, emit, path=None, stop=None, every=None, stderr=subpr
         if not moved or not moved[0]:
             return None if moved or (stop and stop.is_set()) else code
         path, from_start = moved[0], True
+        seen.add(path)
     return None
