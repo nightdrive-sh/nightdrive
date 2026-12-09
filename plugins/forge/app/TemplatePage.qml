@@ -54,12 +54,10 @@ Item {
 
     Stage {
         id: stage
-        // With the settings open, the room they leave: beside them in a wide page, above them in a narrow one
-        readonly property bool beside: settings.visible && page.width >= 620
-        readonly property bool above: settings.visible && page.width < 620
-        anchors.left: parent.left; anchors.right: beside ? settings.left : parent.right
+        // The settings float over it: it keeps its size and its view as they open and close (the user)
+        anchors.left: parent.left; anchors.right: parent.right
         anchors.top: head.bottom; anchors.topMargin: 12
-        anchors.bottom: page.empty ? parent.bottom : above ? settings.top : bar.top
+        anchors.bottom: page.empty ? parent.bottom : bar.top
         c: page.c
         steady: true
         preview: page.preview
@@ -102,16 +100,13 @@ Item {
         page: page
         onSettings: page.openSettings()
     }
-    // Floating over the bed above the bar, at its right where Settings is: the model stays in sight beside it in a wide
-    // page, above it in a narrow one
+    // Floating over the bed above the bar, at its right where Settings is; the bed stays as it is under it
     TemplateForm {
         id: settings
         readonly property int margin: 14
         width: Math.min(400, parent.width - 2 * margin)
         x: parent.width - width - margin
-        // A narrow page keeps some of the bed above it, which gives way first in a short window
-        readonly property real room: bar.y - margin - stage.y
-        height: Math.max(0, Math.min(fullHeight, page.width < 620 ? Math.max(room - 170, Math.min(room, 200)) : room))
+        height: Math.max(0, Math.min(fullHeight, bar.y - margin - stage.y))
         y: bar.y - margin - height
         z: 2
         c: page.c

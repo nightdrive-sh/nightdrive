@@ -3,8 +3,8 @@ import qs
 import qs.kit
 
 // A template's settings (#4848): every field of its model, its sizes and its text, in a card over the page. It replaced
-// the sidebar beside the bed: the bed keeps the page's width, and the card leaves it in sight, so a change shows there as
-// it is typed. Settings or e opens it, Esc in a field or its ✕ closes it; ⏎ in a field prints, ⌘⏎ only to the library.
+// the sidebar beside the bed: the bed keeps the page's width and size under it, and what the card leaves in sight shows a
+// change as it is typed. Settings or e opens it, Esc in a field or its ✕ closes it; ⏎ in a field prints, ⌘⏎ only to the library.
 Rectangle {
     id: card
     required property QtObject c
