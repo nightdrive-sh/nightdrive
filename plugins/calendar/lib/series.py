@@ -146,6 +146,21 @@ def shifter(was, now):
     return move, days.days
 
 
+def shift_until(until, start, move, days):
+    """A rule's UNTIL moved days on. One at the series' time of day (a phone's: the last time's start) goes to the new
+    time of day as the times do; another (ours: 23:59:59 local) keeps its own. Written in UTC, as it was read"""
+    if not isinstance(until, dt.datetime):
+        return until + dt.timedelta(days=days)
+    zone = write.local_zone()
+    local = aware(until).astimezone(zone)
+    same = isinstance(start, dt.datetime) and local.time() == aware(start).astimezone(zone).time()
+    moved = move(local) if same else dt.datetime.combine(local.date() + dt.timedelta(days=days), local.timetz())
+    if not isinstance(moved, dt.datetime):     # the series turned all day: the kind is fixed below
+        moved = dt.datetime.combine(moved, local.timetz())
+    moved = moved.replace(tzinfo=zone) if moved.tzinfo is None else moved
+    return moved.astimezone(until.tzinfo or zone) if until.tzinfo else moved.replace(tzinfo=None)
+
+
 def move_all(ics, master, events, was, now):
     """Every time moved as the one the user changed was (start, DTEND) to now: the master's new start and DTEND,
     with its EXDATEs and its changed times' RECURRENCE-IDs moved along. Nothing moves when only the length changed"""
@@ -168,6 +183,11 @@ def move_all(ics, master, events, was, now):
             # Weekly on Tue moved a day on: on Wed. Other rules (the second Tuesday) keep their days
             r["BYDAY"] = [repeat.DAYS[(repeat.DAYS.index(d) + days) % 7] for d in byday]
         until = (repeat.part(r, "UNTIL") or [None])[0]
+        if until is not None and days:
+            # The last day moves as every time does: left where it was, a series moved a day on lost its last time
+            # (Mondays until 28.12 moved to Tuesdays: the 29th is past it, #4740)
+            until = shift_until(until, start, move, days)
+            r["UNTIL"] = [until]
         if until is not None and isinstance(until, dt.datetime) != isinstance(new_start, dt.datetime):
             day = repeat.local_day(until)   # all day now, or timed now: UNTIL is the same kind as DTSTART
             r["UNTIL"] = [day if not isinstance(new_start, dt.datetime) else dt.datetime.combine(

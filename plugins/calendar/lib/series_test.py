@@ -10,10 +10,13 @@ import sys
 import tempfile
 import unittest
 import zoneinfo
+
+import icalendar
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import calendars  # noqa: E402
+import repeat  # noqa: E402
 import change  # noqa: E402
 import sources  # noqa: E402
 import write  # noqa: E402
@@ -171,6 +174,35 @@ class SeriesTest(unittest.TestCase):
         r = write.add({"title": "Holiday", "start": "2026-12-24", "calendar": "acc/home", "repeat": "yearly"})
         change.edit("acc/home", r["uid"], {"scope": "this", "occurrence": "2027-12-24", "start": "2027-12-23"})
         self.assertIn("RECURRENCE-ID;VALUE=DATE:20271224", self.file(r["uid"]).read_text())
+
+    def shown_times(self, uid):
+        """Each time's start as the window shows it, from the rule itself (no khal needed)"""
+        ics = icalendar.Calendar.from_ical(self.file(uid).read_bytes())
+        master = next(e for e in ics.walk("VEVENT") if "recurrence-id" not in e)
+        return [write.shown(t) for t in repeat.times(master)]
+
+    def test_every_time_moved_keeps_its_last(self):
+        # Mondays until 28.12 moved to Tuesdays: UNTIL moves a day on too, or the 29th is past it (#4740)
+        r = write.add({"title": "Gym", "start": "2026-12-07T18:00", "calendar": "acc/home",
+                       "repeat": {"every": "week", "days": ["MO"], "until": "2026-12-28"}})
+        change.edit("acc/home", r["uid"], {"scope": "this", "occurrence": "2026-12-28T18:00", "title": "Last gym"})
+        change.edit("acc/home", r["uid"], {"scope": "all", "occurrence": "2026-12-07T18:00", "start": "2026-12-08T18:00"})
+        self.assertEqual(self.shown_times(r["uid"]), ["2026-12-08T18:00", "2026-12-15T18:00", "2026-12-22T18:00",
+                                                      "2026-12-29T18:00"])
+        text = self.file(r["uid"]).read_text()
+        self.assertIn("UNTIL=20261229T215959Z", text, "the last day a day on, its time of day kept")
+        self.assertIn("Last gym", text, "the last time's changed copy stays")
+        # Moved back and to the morning: the same four times, a day earlier at 9:00
+        change.edit("acc/home", r["uid"], {"scope": "all", "occurrence": "2026-12-08T18:00", "start": "2026-12-07T09:00"})
+        self.assertEqual(self.shown_times(r["uid"]), ["2026-12-07T09:00", "2026-12-14T09:00", "2026-12-21T09:00",
+                                                      "2026-12-28T09:00"])
+
+    def test_phones_until_moves_to_the_new_time(self):
+        # A phone writes UNTIL as the last time's start: moved a day on and to 11:00, the last time stays in
+        self.file().write_text(SERIES.replace("COUNT=4", "UNTIL=20261124T080000Z"))
+        change.edit("acc/home", "S-1", {"scope": "all", "occurrence": "2026-11-03T10:00", "start": "2026-11-04T11:00"})
+        self.assertEqual(self.shown_times("S-1"), ["2026-11-04T11:00", "2026-11-11T11:00", "2026-11-18T11:00",
+                                                   "2026-11-25T11:00"])
 
     def test_undo_puts_the_series_back(self):
         r = change.edit("acc/home", "S-1", {"scope": "all", "occurrence": "2026-11-10T10:00", "start": "2026-11-10T09:00"})
