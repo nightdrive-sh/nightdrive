@@ -10,7 +10,11 @@ CMD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin/mirroring")
 CTL = """#!/bin/sh
 case $1 in
   devices) echo '{"devices": [{"name": "Living Room", "ip": "10.0.0.5"}]}' ;;
-  status) echo '{"ok": true, "state": "streaming"}' ;;
+  status)
+    # PIN_LOOKS: the receiver asks for its code that many times first (a code typed late)
+    n=$(cat "$HOME/looks" 2>/dev/null || echo 0); echo $((n + 1)) > "$HOME/looks"
+    if [ "$n" -lt "${PIN_LOOKS:-0}" ]; then echo '{"ok": true, "state": "pin_required"}'
+    else echo '{"ok": true, "state": "streaming"}'; fi ;;
 esac
 """
 
@@ -23,7 +27,9 @@ class Active(unittest.TestCase):
         bin_ = os.path.join(self.tmp, ".local/bin")
         os.makedirs(bin_)
         self.log = os.path.join(self.tmp, "sent")
+        # sleep: at once, so a wait of minutes takes none
         for name, body in (("doubletake-ctl", CTL), ("notify-send", "#!/bin/sh\n"), ("qs", "#!/bin/sh\n"),
+                           ("sleep", "#!/bin/sh\n"),
                            ("signals", f'#!/bin/sh\nprintf "%s\\n" "$*" >> {self.log}\n')):
             with open(os.path.join(bin_, name), "w") as f:
                 f.write(body)
@@ -42,6 +48,13 @@ class Active(unittest.TestCase):
                 "emit mirroring.active --state --src mirroring -q on:=true receiver=Living Room",
                 "emit mirroring.active --state --src mirroring -q on:=false receiver=",
             ])
+
+    def test_a_code_typed_after_two_minutes_still_mirrors(self):
+        env = dict(self.env, PIN_LOOKS="400")   # 400 looks at the code's wait: over 6 minutes, more than the 240 before
+        subprocess.run([CMD, "connect", "10.0.0.5"], env=env, check=True, timeout=60)
+        with open(self.log) as f:
+            self.assertEqual(f.read().splitlines(), [
+                "emit mirroring.active --state --src mirroring -q on:=true receiver=Living Room"])
 
 
 if __name__ == "__main__":
