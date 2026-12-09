@@ -218,6 +218,15 @@ class Worktree(unittest.TestCase):
         self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s", "dev"), "Fix (#1)")
         self.assertEqual(self.git(self.repo, "log", "--format=%s", "main"), "First")
 
+    def test_relative_worktree_paths(self):
+        # worktree.useRelativePaths (git 2.48) writes the .git file's gitdir relative to the worktree, not to us
+        self.git(self.repo, "config", "worktree.useRelativePaths", "true")
+        self.started()
+        self.write(self.wt / "b.txt", "fix\n")
+        self.commit(self.wt, "Fix (#1)")
+        self.assertTrue(self.tasks("land", "--json", "1")["landed"])
+        self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s"), "Fix (#1)")
+
     def waits(self):
         """Task 1's Land in Needs you: how many commits and the button's word"""
         row = next(r for r in self.tasks("list", "--json", "--view", "all")["tasks"] if r["number"] == 1)

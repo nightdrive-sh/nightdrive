@@ -99,11 +99,11 @@ def main_of(wt):
 
 def git_dir(wt):
     """The worktree's own git folder (<repo>/.git/worktrees/<name>), read from its .git file without a git call;
-    git's when wt is a folder inside it"""
+    git's when wt is a folder inside it. The file's path is relative to wt with worktree.useRelativePaths (git 2.48)"""
     try:
         line = (Path(wt) / ".git").read_text(encoding="utf-8").strip()
         if line.startswith("gitdir:"):
-            return Path(line.split(":", 1)[1].strip())
+            return (Path(wt) / line.split(":", 1)[1].strip()).resolve()
     except OSError:
         pass
     return Path(git(wt, "rev-parse", "--absolute-git-dir"))
@@ -130,7 +130,10 @@ def target(wt, n=None):
     if made:
         hits = [top for top, out in outs if out == made]
         if hits:
-            keep_target(wt, hits[0], made)
+            try:
+                keep_target(wt, hits[0], made)
+            except OSError:
+                pass    # told again next time
             return hits[0], made
         if len(outs) == 1:
             raise ValueError(wrong_branch(outs[0][0], outs[0][1], made, n))
@@ -162,7 +165,9 @@ def checkouts(where):
             branch = line[18:]
         elif not line and path:
             if not ours(path) and not branch.startswith("task/") and os.path.isdir(path):
-                out.append((os.path.realpath(path), branch))
+                # A submodule's is listed as its git folder (<super>/.git/modules/<sub>): git knows its files' place
+                top = path if (Path(path) / ".git").exists() else toplevel(path) or path
+                out.append((os.path.realpath(top), branch))
             path = None
     return out
 
