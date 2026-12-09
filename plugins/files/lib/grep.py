@@ -19,7 +19,7 @@ aside. At most search.LIMIT files are found. The JSON is ASCII, as search.py's.
 import base64, json, os, shutil, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves the script's folder out
-from search import BATCH, LIMIT, row  # noqa: E402
+from search import BATCH, LIMIT, dies_with_us, row, stop_on_term  # noqa: E402
 
 PER_FILE = 100      # matching lines counted in a file at most: "+99 more" is enough to know there are many
 BEFORE = 24         # characters kept before the match; the rest of a long line's start becomes "…" (a narrow row still shows it)
@@ -71,7 +71,8 @@ def search(folder, words, hidden=False, emit=print, rg=None):
         emit(json.dumps({"missing": "rg"}))
         return None
     root = os.path.realpath(folder)
-    proc = subprocess.Popen(command(rg, root, words, hidden), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(command(rg, root, words, hidden), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            preexec_fn=dies_with_us)
     count, batch, first = 0, [], {}     # first: path -> its row, from its first match until its "end" counts the rest
     try:
         for raw in proc.stdout:
@@ -107,7 +108,7 @@ def search(folder, words, hidden=False, emit=print, rg=None):
                     break
     finally:
         if proc.poll() is None:
-            proc.terminate()            # LIMIT reached: rg would go on through the rest of home
+            proc.terminate()            # LIMIT reached, or stopped (SIGTERM): rg would go on through the rest of home
         proc.stdout.close()
         proc.wait()
     if batch:
@@ -126,6 +127,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    stop_on_term()
     try:
         sys.exit(main(sys.argv[1:]))
     except (BrokenPipeError, KeyboardInterrupt):

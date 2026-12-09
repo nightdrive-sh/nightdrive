@@ -16,7 +16,7 @@ left aside, in the name only. At most LIMIT are found: more than that is a sign 
 The JSON is ASCII, so a name that isn't UTF-8 comes as its lone surrogates (cli.py says why) rather than stopping the
 search at it (#4721).
 """
-import json, os, shutil, subprocess, sys
+import ctypes, json, os, shutil, signal, subprocess, sys
 
 LIMIT = 2000        # rows at most; the list stays quick and the window's sort with it
 BATCH = 50          # rows a line: the window adds each line at once, so fewer lines are fewer rebuilds
@@ -29,6 +29,23 @@ def command(fd, folder, words, hidden):
         cmd += ["--hidden", "--exclude", ".git"]
     # "--" so that words starting with "-" stay words; the folder is fd's search path
     return cmd + ["--", words, folder]
+
+
+def dies_with_us():
+    """preexec_fn: the child (fd, rg) gets SIGKILL when this helper goes, however it goes. Search.qml stops a search
+    with SIGTERM at every letter typed, which ends Python before a finally could stop the child, and fd or rg then
+    went on through the whole home on its own (#4723)"""
+    try:
+        ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL)     # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+    if os.getppid() == 1:           # the helper went before prctl took hold
+        os._exit(1)
+
+
+def stop_on_term():
+    """SIGTERM ends the helper as an exit does, so its finally stops the child too (dies_with_us is the backstop)"""
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
 
 def row(path, root):
@@ -52,7 +69,8 @@ def search(folder, words, hidden=False, emit=print, fd=None):
         emit(json.dumps({"missing": "fd"}))
         return None
     root = os.path.realpath(folder)
-    proc = subprocess.Popen(command(fd, root, words, hidden), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(command(fd, root, words, hidden), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            preexec_fn=dies_with_us)
     count, batch, rest = 0, [], b""
     try:
         for chunk in iter(lambda: proc.stdout.read1(65536), b""):
@@ -67,6 +85,8 @@ def search(folder, words, hidden=False, emit=print, fd=None):
                     emit(json.dumps({"rows": batch}))
                     batch = []
     finally:
+        if proc.poll() is None:
+            proc.terminate()            # stopped early (SIGTERM, a closed pipe): fd would go on alone
         proc.stdout.close()
         proc.wait()
     if batch:
@@ -85,6 +105,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    stop_on_term()
     try:
         sys.exit(main(sys.argv[1:]))
     except (BrokenPipeError, KeyboardInterrupt):
