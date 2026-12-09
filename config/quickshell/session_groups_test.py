@@ -77,6 +77,25 @@ class Groups(unittest.TestCase):
     def test_no_pm_running_leaves_it_alone(self):
         self.assertEqual(self.row([s("#1 one", 200, pmName="Nightdrive PM")]), ["#1 one"])
 
+    def test_opener_loops_show_each_once(self):
+        # Sessions naming each other as opener (two, and a 3-cycle with a child under it) are each shown once,
+        # none lost or doubled (#4761)
+        a = s("#1 one", 100, openerName="#2 two")
+        b = s("#2 two", 200, openerName="#1 one")
+        names = [n.lstrip("*") for n in self.row([a, b]) if n != "·"]
+        self.assertEqual(sorted(names), ["#1 one", "#2 two"])
+        x = s("#3 x", 100, openerName="#5 z")
+        y = s("#4 y", 200, openerName="#3 x")
+        z = s("#5 z", 300, openerName="#4 y")
+        child = s("#6 child", 400, openerName="#4 y")
+        names = [n.lstrip("*") for n in self.row([x, y, z, child]) if n != "·"]
+        self.assertEqual(sorted(names), ["#3 x", "#4 y", "#5 z", "#6 child"])
+        # By pid too
+        p = s("#7 p", 100, pid=7, openerPid=8, address="0x7", ws=1)
+        q = s("#8 q", 200, pid=8, openerPid=7, address="0x8", ws=1)
+        names = [n.lstrip("*") for n in self.row([p, q]) if n != "·"]
+        self.assertEqual(sorted(names), ["#7 p", "#8 q"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -31,8 +31,7 @@ installed (Claude Code, Tasks) doesn't show.
 | Orange shield | waits for your permission; red after 3 minutes |
 | Green check | finished: its last reply ends on a ✅ line |
 | A time | how long its turn has run or it has waited for you, from 5 minutes on; orange past 10 minutes of work, when it is likely stuck |
-| A small number | its task: a session named `#N topic` (`nightdrive ask --name`) |
-| A small name | its account, when it isn't `~/.claude` ([Two accounts](#two-claude-accounts)) |
+| `in #N` | a run inside task #N, while that task's own run waits hidden |
 
 A click goes to the session's window. A soft sound tells when one starts to ask (rising) or finishes (falling), but not
 for the window you're in, nor in Do Not Disturb.

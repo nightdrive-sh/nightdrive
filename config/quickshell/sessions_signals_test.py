@@ -62,20 +62,37 @@ LOOKS = [
 ]
 
 
+# The id arrives a look after the window (claude-sessions gives "" until the record exists), then /clear gives the
+# same window a new one, then it closes: every key it had ends "ended" (#4761)
+KEY_LOOKS = [
+    [[], T],
+    [[s("w", id="", started=T - 2)], T + 4],                         # 1: its window, no id yet: keyed by address
+    [[s("w", started=T - 2)], T + 8],                                # 2: the id comes, status unchanged
+    [[s("w", id="sid-new", started=T - 2, state="working")], T + 12],   # 3: /clear: a new id
+    [[], T + 16],                                                    # 4: missing
+    [[], T + 30],                                                    # 5: gone
+]
+
+
+def run_looks(looks):
+    with tempfile.TemporaryDirectory() as tmp:
+        shell = Path(tmp) / "shell.qml"
+        shell.write_text(RUNNER % ((HERE / "SessionsSignals.js").as_uri(), json.dumps(looks)))
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
+        run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=30)
+    log = run.stdout + run.stderr
+    found = re.search(r"RESULT (\[.*\])", log)
+    if not found:
+        raise AssertionError("SessionsSignals.js didn't run:\n" + log)
+    return json.loads(found.group(1))
+
+
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
 class SessionsSignals(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with tempfile.TemporaryDirectory() as tmp:
-            shell = Path(tmp) / "shell.qml"
-            shell.write_text(RUNNER % ((HERE / "SessionsSignals.js").as_uri(), json.dumps(LOOKS)))
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
-            run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=30)
-        log = run.stdout + run.stderr
-        found = re.search(r"RESULT (\[.*\])", log)
-        if not found:
-            raise AssertionError("SessionsSignals.js didn't run:\n" + log)
-        cls.out = json.loads(found.group(1))
+        cls.out = run_looks(LOOKS)
+        cls.keyed = run_looks(KEY_LOOKS)
 
     def topics(self, i):
         """A look's events (session.status aside, test_status)"""
@@ -119,6 +136,23 @@ class SessionsSignals(unittest.TestCase):
         self.assertEqual(self.status(5), [("sid-a", "done"), ("sid-b", "waiting")])
         self.assertEqual(self.status(8), [("sid-b", "ended")])
         self.assertEqual(self.out[3][0][1]["task"], 3757)
+
+    def test_key_moves(self):
+        # Each look's states, then the last status every key was left with: none stays "waiting" on the bus
+        looks = [[(k, d["status"]) for t, d, k, kind in look if kind == "state"] for look in self.keyed]
+        self.assertEqual(looks[1], [("w", "waiting")])
+        self.assertEqual(looks[2], [("w", "ended"), ("sid-w", "waiting")])
+        self.assertEqual(looks[3], [("sid-w", "ended"), ("sid-new", "working")])
+        self.assertEqual(looks[4], [])
+        self.assertEqual(looks[5], [("sid-new", "ended")])
+        self.assertEqual([(t, k) for t, _, k, kind in self.keyed[5] if kind == "event"],
+                         [("session.ended", "sid-new")])
+        last = {}
+        for look in looks:
+            last.update(look)
+        self.assertEqual(last, {"w": "ended", "sid-w": "ended", "sid-new": "ended"})
+        # Its key moving isn't a new session
+        self.assertEqual([t for look in self.keyed[2:4] for t, _, _, kind in look if kind == "event"], [])
 
 
 if __name__ == "__main__":

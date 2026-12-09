@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.kit as Kit
+import "SessionsNewPick.js" as Pick
 
 // What the bottom bar's + (SessionsNew.qml, #3792) opens above it: today's tasks in Tasks (due today and late, as its
 // Today), a click starting one as its Do task does (`tasks do N`: the task's page instead when it can't start, say with no
@@ -23,9 +24,11 @@ PanelWindow {
     property var tasks: []                // `tasks list --view today --json`'s tasks
     property bool hasTasks: false         // the Tasks plugin answered
     property bool loaded: false
-    property int sel: -1                  // the row picked by the keyboard: a task's index, or tasks.length for New session
+    // The row picked by the keyboard, by what it is (SessionsNewPick.js: the poll replaces tasks, #4761); sel is its index
+    property var pick: null
+    readonly property int sel: Pick.index(pick, tasks)
 
-    function show(x) { anchorX = x; sel = -1; refresh(); visible = true }
+    function show(x) { anchorX = x; pick = null; refresh(); visible = true }
     function close() { visible = false }
     function refresh() { proc.running = true }
 
@@ -91,9 +94,8 @@ PanelWindow {
         Keys.onEscapePressed: p.close()
         Keys.onPressed: event => {
             MenuPointer.moved(event)
-            const n = p.tasks.length + 1
-            if (event.key === Qt.Key_Down) { p.sel = (p.sel + 1) % n; event.accepted = true }
-            else if (event.key === Qt.Key_Up) { p.sel = p.sel <= 0 ? n - 1 : p.sel - 1; event.accepted = true }
+            if (event.key === Qt.Key_Down) { p.pick = Pick.move(p.pick, p.tasks, 1); event.accepted = true }
+            else if (event.key === Qt.Key_Up) { p.pick = Pick.move(p.pick, p.tasks, -1); event.accepted = true }
             else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && p.sel >= 0) { p.activate(p.sel); event.accepted = true }
         }
     }

@@ -71,7 +71,7 @@ PopupWindow {
             Text {
                 id: title
                 width: parent.width
-                text: t.row.title
+                text: t.row.title || ""   // a "later" row may have none (quick.py: SUMMARY), and null logs an error
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 lineHeight: 1.12

@@ -57,21 +57,30 @@ function step(prev, seen, now) {
             }
         }
         var st = status(s)
-        if (!was || was.status !== st) {
+        // Its key moved (the id came a look after the window, or /clear gave the same window a new one): the old
+        // key's state ends, as the broker keys states by (topic, key) and would keep it for good (#4761), and the
+        // new key gets the current status even when it didn't change
+        var moved = was && was.key !== undefined && was.key !== key
+        if (moved) {
+            var o = data(was.s); o.status = "ended"
+            out.push(["session.status", o, was.key, "state"])
+        }
+        if (!was || moved || was.status !== st) {
             var f = data(s); f.status = st
             out.push(["session.status", f, key, "state"])
         }
-        next[s.address] = { s: s, asking: asking, done: done, status: st, missing: 0 }
+        next[s.address] = { s: s, key: key, asking: asking, done: done, status: st, missing: 0 }
     }
     for (var a in prev) {
         if (a in next) continue
         var p = prev[a]
         var since = p.missing || now
         if (now - since >= GONE_AFTER) {
-            out.push(["session.ended", data(p.s), p.s.id || a, "event"])
+            var k = p.key || p.s.id || a
+            out.push(["session.ended", data(p.s), k, "event"])
             var g = data(p.s); g.status = "ended"
-            out.push(["session.status", g, p.s.id || a, "state"])
-        } else next[a] = { s: p.s, asking: p.asking, done: p.done, status: p.status, missing: since }
+            out.push(["session.status", g, k, "state"])
+        } else next[a] = { s: p.s, key: p.key, asking: p.asking, done: p.done, status: p.status, missing: since }
     }
     return { next: next, out: out }
 }
