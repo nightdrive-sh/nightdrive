@@ -34,6 +34,16 @@ def fetch(url):
     return data
 
 
+def zones_used(event):
+    """The TZIDs an event's times name: a cancelled or moved time's too, as a zone only the feed defines (Outlook's
+    "FLE Standard Time") left out made khal miss it and show the cancelled time"""
+    for key in ("dtstart", "dtend", "recurrence-id", "exdate", "rdate"):
+        value = event.get(key)
+        for prop in value if isinstance(value, list) else [value]:   # EXDATE and RDATE may come on several lines
+            if prop is not None and "TZID" in prop.params:
+                yield str(prop.params["TZID"])
+
+
 def split(data):
     """{file name: .ics bytes}: each UID's events (a recurring one with its changed times) with the zones they use"""
     cal = icalendar.Calendar.from_ical(data)
@@ -48,7 +58,7 @@ def split(data):
         one = icalendar.Calendar()
         one.add("prodid", "-//Nightdrive//Calendar feed//EN")
         one.add("version", "2.0")
-        used = {p.params.get("TZID") for e in events for k in ("dtstart", "dtend") if (p := e.get(k)) is not None}
+        used = {tzid for e in events for tzid in zones_used(e)}
         for tzid in sorted(t for t in used if t in zones):
             one.add_component(zones[tzid])
         for e in events:
