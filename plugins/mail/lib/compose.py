@@ -327,14 +327,17 @@ def file_in(folder, msg, tags):
                    input=msg.as_bytes(), check=True)
 
 
-def failure(e):
-    """A sending error's text, as the window and mail_send show it; None for an error that isn't sending's."""
+def failure(e, doing="Sending"):
+    """A sending error's text, as the window and mail_send show it; None for an error that isn't sending's. doing:
+    what failed, for an OSError ("Saving" a draft); None for one in a step that isn't sending or saving itself."""
     if isinstance(e, subprocess.CalledProcessError):
         return f"{e.cmd[0]} failed: {(e.stderr or '').strip() or e.returncode}"
     if isinstance(e, ssl.SSLCertVerificationError):
         return f"Not sent: the mail server's certificate is not valid ({e.verify_message})"
-    if isinstance(e, (smtplib.SMTPException, OSError)):
+    if isinstance(e, smtplib.SMTPException):
         return f"Sending failed: {e}"
+    if isinstance(e, OSError):
+        return f"{doing} failed: {e}" if doing else str(e)
     return None
 
 
@@ -348,7 +351,7 @@ def send(f):
         return sending(f, gone)
     except Exception as e:
         if gone:
-            return {"ok": True, "id": gone[0], "warning": f"Sent, but then: {failure(e) or e}"}
+            return {"ok": True, "id": gone[0], "warning": f"Sent, but then: {failure(e, None) or e}"}
         error = failure(e)
         if error:
             import signal_emit
@@ -405,11 +408,11 @@ def sending(f, gone):
     try:
         file_in(acc["sent"], msg, ["+sent"])
     except Exception as e:
-        warnings.append(f"no copy was kept in Sent ({failure(e) or e})")
+        warnings.append(f"no copy was kept in Sent ({failure(e, None) or e})")
     try:
         drop(f.get("draft_id"))
     except Exception as e:
-        warnings.append(f"its draft is still in Drafts ({failure(e) or e})")
+        warnings.append(f"its draft is still in Drafts ({failure(e, None) or e})")
     import signal_emit   # mail.sent on the signal bus (#3756); only here, the window's other commands don't need it
     signal_emit.sent(msg, f.get("account") or next(iter(accounts())), sent_id)
     out = {"ok": True, "id": sent_id}
@@ -493,7 +496,7 @@ def draft(f):
         drop(f.get("draft_id"))
     except Exception as e:
         out["warning"] = "; ".join(filter(None, [out.get("warning"),
-                                   f"Saved, but the earlier copy is still in Drafts ({failure(e) or e})"]))
+                                   f"Saved, but the earlier copy is still in Drafts ({failure(e, None) or e})"]))
     return out
 
 
@@ -503,8 +506,9 @@ def fields(args):
     return json.loads(sys.stdin.read() if not args or args[0] == "-" else args[0])
 
 
-def answered(fn):
-    """fn's answer, or what went wrong as {"error": …}: the window shows it (main), and outgoing.py keeps it."""
+def answered(fn, doing=None):
+    """fn's answer, or what went wrong as {"error": …}: the window shows it (main), and outgoing.py keeps it. doing:
+    "Sending" or "Saving", which an error reading or writing a file is said to have failed (failure)."""
     try:
         return fn()
     except SystemExit as e:     # accounts(): {"error": …} as JSON
@@ -514,7 +518,7 @@ def answered(fn):
     except subprocess.TimeoutExpired:
         return {"error": "Claude took too long"}
     except (subprocess.CalledProcessError, smtplib.SMTPException, OSError) as e:
-        return {"error": failure(e)}
+        return {"error": failure(e, doing)}
     except Exception as e:   # anything else said in the window, not lost in a traceback ("No answer from compose.py")
         return {"error": f"{type(e).__name__}: {e}"}
 
@@ -541,4 +545,5 @@ def command(cmd, args):
 
 
 if __name__ == "__main__":
-    print(json.dumps(answered(lambda: command(sys.argv[1], sys.argv[2:]))))
+    print(json.dumps(answered(lambda: command(sys.argv[1], sys.argv[2:]),
+                              {"send": "Sending", "draft": "Saving"}.get(sys.argv[1]))))

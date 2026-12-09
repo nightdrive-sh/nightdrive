@@ -298,5 +298,20 @@ class Attachments(Base):
         self.assertIn("Hei Jari", compose.forward(self.insert(msg))["body"])
 
 
+class Failure(unittest.TestCase):
+    """A file error says what failed: a draft's save isn't "Sending failed" (#4715)."""
+
+    def test_words(self):
+        self.assertEqual(compose.failure(OSError("disk full"), "Saving"), "Saving failed: disk full")
+        self.assertEqual(compose.failure(OSError("disk full"), None), "disk full")
+        self.assertEqual(compose.failure(OSError("refused")), "Sending failed: refused")
+        self.assertTrue(compose.failure(smtplib.SMTPException("no"), "Saving").startswith("Sending failed"))
+
+    def test_answered_draft(self):
+        def save():
+            raise OSError("read-only file system")
+        self.assertEqual(compose.answered(save, "Saving"), {"error": "Saving failed: read-only file system"})
+
+
 if __name__ == "__main__":
     unittest.main()

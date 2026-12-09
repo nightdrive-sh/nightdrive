@@ -202,6 +202,9 @@ QtObject {
         } })
     }
 
+    // What earlier runs left in the attachments' cache (parts.py prune), as Mail starts
+    function pruneParts() { proc.createObject(nm, { command: ["python3", parter, "prune"], done: t => {} }) }
+
     // Show in folder: the folder the saved files are in, with them picked, in the file manager (parts.py show)
     function showSaved(paths) { proc.createObject(nm, { command: ["python3", parter, "show"].concat(paths), done: t => {} }) }
 

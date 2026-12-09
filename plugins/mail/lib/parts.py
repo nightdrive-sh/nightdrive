@@ -7,6 +7,8 @@
                                      the same for each, all or none, and prints {"paths": [...]}
     parts.py save|save-all --to DIR MSGID …
                                      the same into DIR instead (the chip menu's Save to…, #4307)
+    parts.py prune                   removes what open, a drag or a forward left in ~/.cache/nightmail/parts/ over a day
+                                     ago (Mail runs it as it starts; open removes what is over a week old itself)
     parts.py show PATH [PATH …]      the folder they are in, with them picked, in the file manager (Show in folder)
     parts.py html MSGID              writes the message's HTML for the browser, with nothing that loads from the network,
                                      to $XDG_RUNTIME_DIR/nightmail/ and prints {"path": ...} to open. With remote images
@@ -24,8 +26,10 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -33,6 +37,12 @@ import ids
 import newfile
 
 PARTS = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "nightmail", "parts")
+# How long a message's copied attachments stay in PARTS: they are there to be opened, dragged out or attached to a
+# forward, and each of those writes them again, but they are the mail's files in plain sight. Mail clears what is
+# older than a day as it starts (no window of the last run is open then); an open clears what is over a week old, for
+# a Mail that runs for weeks, sparing what a forward written meanwhile still attaches from there
+PRUNE_START = 24 * 3600
+PRUNE_OPEN = 7 * 24 * 3600
 # The HTML pages: in memory (tmpfs), the user's alone, gone at logout. Never in /tmp, where another user could make
 # the folder first and read the mail.
 PAGES = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "nightmail")
@@ -65,12 +75,40 @@ def downloads():
 def write(msgid, part, name):
     """A part copied where it can be opened from (the cache, by the message), to open it."""
     name = newfile.clean_name(name)
+    prune(PRUNE_OPEN)
     folder = os.path.join(PARTS, hashlib.sha1(msgid.encode()).hexdigest()[:12])
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, name)
     with open(path, "wb") as fh:
         fh.write(raw(msgid, part))
     return path
+
+
+def prune(age, now=None):
+    """Removes the messages' folders in PARTS last written over age seconds ago; returns how many."""
+    now = time.time() if now is None else now
+    gone = 0
+    try:
+        entries = list(os.scandir(PARTS))
+    except OSError:
+        return 0
+    for e in entries:
+        try:
+            folder = e.is_dir(follow_symlinks=False)
+            # A folder's newest file decides: a part written again today keeps its message's folder
+            times = [e.stat(follow_symlinks=False).st_mtime]
+            if folder:
+                times += [f.stat(follow_symlinks=False).st_mtime for f in os.scandir(e.path)]
+            if now - max(times) < age:
+                continue
+            if folder:
+                shutil.rmtree(e.path)
+            else:
+                os.unlink(e.path)
+            gone += 1
+        except OSError:
+            continue
+    return gone
 
 
 def save(msgid, pairs, folder=None):
@@ -168,6 +206,9 @@ def main(argv=None):
     if len(argv) > 3 and argv[1] in ("save", "save-all") and argv[2] == "--to":
         folder = os.path.expanduser(argv[3])
         del argv[2:4]
+    if argv[1] == "prune":
+        print(json.dumps({"removed": prune(PRUNE_START)}))
+        return
     cmd, msgid = argv[1], argv[2]
     if cmd == "html":
         print(json.dumps({"path": page(msgid)}))

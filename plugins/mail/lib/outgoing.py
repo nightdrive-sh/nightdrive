@@ -135,12 +135,12 @@ def outcome(data):
     f = data["f"]
     f.pop("autosave", None)
     if data.get("what") == "save":
-        result = compose.answered(lambda: compose.draft(f))
+        result = compose.answered(lambda: compose.draft(f), "Saving")
         return result if not result.get("error") else dict(result, kept="")
-    result = compose.answered(lambda: compose.send(f))
+    result = compose.answered(lambda: compose.send(f), "Sending")
     if result.get("error"):
         # Kept in Drafts until it goes: the new copy replaces the one saved before, and sending drops it
-        saved = compose.answered(lambda: compose.draft(f))
+        saved = compose.answered(lambda: compose.draft(f), "Saving")
         result["kept"] = saved.get("id", "")
         note = saved.get("error") or saved.get("warning")
         if note:

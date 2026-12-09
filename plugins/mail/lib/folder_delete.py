@@ -9,7 +9,7 @@ lock so no fetch comes in between:
 1. A folder with folders inside it, here or on the server, isn't deleted. The server is asked before anything moves,
    so one out of reach (or a name it can't take) changes nothing.
 2. The folder is synced (mbsync, its channel alone) and indexed (notmuch new), so all it holds is known.
-3. Its mail moves to the inbox (move.py), announced as old.
+3. Its mail moves to the inbox (move.py), announced as old; what was never seen (in new/) stays unread (--unread).
 4. Only if nothing is left in it here, and the server's copy holds no message but those moved, is it deleted: on the
    server, then its rules, its folder here and its channel. Otherwise an error says why, and nothing is deleted (what
    had moved stays in the inbox).
@@ -114,7 +114,7 @@ def move_back(m, name):
     query = f'(path "{where}/**")'
     if not folders.notmuch("search", "--output=messages", "--exclude=false", "--query=sexp", query).split():
         return []
-    out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", "INBOX", query, where],
+    out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", "--unread", "INBOX", query, where],
                          capture_output=True, text=True, check=True).stdout
     result = json.loads(out)
     if result.get("error"):

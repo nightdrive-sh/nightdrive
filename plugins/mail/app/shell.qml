@@ -357,6 +357,7 @@ ShellRoot {
                 if (old.length) nm.tag(old.map(x => "-" + x), old.map(x => "tag:" + x).join(" or "))
             })
             loadAccounts()
+            nm.pruneParts()
             outbox.load()
             fetchWatch.check()
             book.load()

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs
 import qs.kit
 
@@ -16,9 +17,21 @@ Item {
 
     readonly property bool shown: menu.shown   // the chip's tip keeps out of its way
 
-    // Where Save to… opens: the last folder picked, else the downloads folder
-    readonly property string start: app.settings.saveDir
-        || Quickshell.env("XDG_DOWNLOAD_DIR") || Quickshell.env("HOME") + "/Downloads"
+    // Where Save to… opens: the last folder picked, else the downloads folder, the one Save to Downloads saves in
+    readonly property string start: app.settings.saveDir || downloads
+    // xdg-user-dir's, as parts.py's downloads(): a desktop in another language names it otherwise ("Lataukset"), and
+    // XDG_DOWNLOAD_DIR is in user-dirs.dirs, seldom in the environment. Home alone (no such folder set) isn't it.
+    property string downloads: Quickshell.env("HOME") + "/Downloads"
+    Process {
+        command: ["xdg-user-dir", "DOWNLOAD"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const d = text.trim()
+                if (d && d !== Quickshell.env("HOME")) root.downloads = d
+            }
+        }
+    }
 
     // chip: the chip clicked; pos: the click in its coordinates
     function show(chip, pos, msg, f) {

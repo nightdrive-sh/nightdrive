@@ -74,6 +74,8 @@ done
         for mid in ("n1@shop.fi", "n2@shop.fi", "late@shop.fi", "phone@shop.fi"):
             self.assertEqual(self.folder_of(mid), ["INBOX"], mid)
             self.assertTrue({"inbox", "notified"} <= self.tags(mid), mid)
+        # Never seen (it came into new/): still unread in the inbox, as it was in the folder (#4715)
+        self.assertIn("unread", self.tags("phone@shop.fi"))
         self.assertIn("acc:Offers", (self.dir / "mbsync.log").read_text())      # synced first, its channel alone
         self.assertEqual(self.commands("DELETE"), [["Offers"]])
         self.assertFalse((self.root / "acc" / "Offers").exists())

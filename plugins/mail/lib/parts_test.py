@@ -5,8 +5,10 @@ picked with --to, never over a file there. notmuch is stood in for: raw() gives 
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -66,6 +68,52 @@ class Save(unittest.TestCase):
         to = self.root / "picked"
         r = run("save", "--to", str(to), "id@x", "2", "../../evil.sh")
         self.assertEqual(Path(r["path"]).parent, to)
+
+
+class Prune(unittest.TestCase):
+    """The attachments' cache is cleared of what is old (#4715): it kept every opened, dragged or forwarded file."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.cache = Path(self.tmp.name) / "parts"
+        p = mock.patch.object(parts, "PARTS", str(self.cache))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def folder(self, name, age, newer=None):
+        d = self.cache / name
+        d.mkdir(parents=True)
+        f = d / "a.pdf"
+        f.write_bytes(b"x")
+        t = time.time() - age
+        os.utime(f, (t, t))
+        if newer is not None:
+            g = d / "b.pdf"
+            g.write_bytes(b"y")
+            os.utime(g, (time.time() - newer,) * 2)
+        os.utime(d, (t, t))
+        return d
+
+    def test_old_go_new_stay(self):
+        old = self.folder("old", 2 * 86400)
+        new = self.folder("new", 3600)
+        touched = self.folder("touched", 2 * 86400, newer=60)
+        self.assertEqual(run("prune"), {"removed": 1})
+        self.assertFalse(old.exists())
+        self.assertTrue(new.exists() and touched.exists())
+
+    def test_open_clears_week_old(self):
+        week = self.folder("week", 8 * 86400)
+        day = self.folder("day", 2 * 86400)
+        with mock.patch.object(parts, "raw", lambda msgid, part=None: b"data"):
+            r = run("open", "id@x", "2", "a.pdf")
+        self.assertTrue(Path(r["path"]).exists())
+        self.assertFalse(week.exists())
+        self.assertTrue(day.exists())
+
+    def test_no_cache_yet(self):
+        self.assertEqual(run("prune"), {"removed": 0})
 
 
 if __name__ == "__main__":
