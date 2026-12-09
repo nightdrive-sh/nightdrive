@@ -202,7 +202,7 @@ FloatingWindow {
             }
         }
     }
-    function reload() { if (trashShown) loadTrash(); else if (inArchive) archive.read(); else folder.rebuild(); places.refresh() }
+    function reload() { if (trashShown) loadTrash(); else if (inArchive) archive.read(); else folder.reread(); places.refresh() }
 
     // The rows came (again): the one asked for (keep), else the same file stays picked, else the next row still there
     // in the place of those gone (Settle.place), and the view stays where it was (#3415). shown is the rows' paths as
@@ -408,7 +408,9 @@ FloatingWindow {
     // 1–9: the sidebar's rows by their place, from either pane (#4130)
     function pickPlace(i) { if (places.entries[i]) { sideIndex = i; sideOpen() } }
 
-    Shortcut { sequence: "Ctrl+Z"; enabled: !prompt.visible && !confirm.visible && !launch.visible; onActivated: if (!toast.act()) ops.undo() }
+    // ⌘Z runs the toast's Undo, never its other action: a copy's progress toast has Stop, which ⌘Z ran, and an app
+    // not found has Install (#4723)
+    Shortcut { sequence: "Ctrl+Z"; enabled: !prompt.visible && !confirm.visible && !launch.visible; onActivated: if (!(toast.action === "Undo" && toast.act())) ops.undo() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: win.manager.quit(true) }
     // A new window in the same folder, as Nautilus does: ⌘N is FileKeys'. Not a Shortcut: Qt matches "Ctrl+N" on
     // Ctrl+Shift+N too, which took ⌘⇧N (a new folder) from the keys

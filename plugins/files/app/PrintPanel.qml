@@ -43,7 +43,7 @@ AppPanel {
 
     function ask() {
         if (app.trashShown) return
-        if (app.inArchive) { app.say("Take it out of the archive first (y, then p in a folder) to print it", true); return }
+        if (app.inArchive) { app.say("Take it out of the archive first (c, then p in a folder) to print it", true); return }
         const rs = app.marked.length ? app.marked : app.picked ? [app.picked] : []
         if (!rs.length) return
         // Office documents count as printable here: whether LibreOffice is there is known once the panel asks

@@ -169,7 +169,7 @@ Rectangle {
         stdout: StdioCollector {
             onStreamFinished: {
                 const what = text.trim(), p = checker.target
-                if (what === "dir") { bar.app.go(p, ""); bar.input.text = ""; bar.focusName() }
+                if (what === "dir") { bar.app.go(p, ""); input.text = ""; bar.focusName() }
                 else if (what === "file") bar.askReplace(p)
                 else bar.answer([p])
             }
@@ -204,7 +204,7 @@ Rectangle {
     }
     // ⏎ or a double click on a file (FilesWindow.openRow): Save takes its name, Open takes it
     function take(f) {
-        if (f.member !== undefined) { app.say("Files in an archive can't be picked: take them out first (y, p)", true); return }
+        if (f.member !== undefined) { app.say("Files in an archive can't be picked: take them out first (c, then p in a folder)", true); return }
         if (naming) { input.text = f.name; focusName() }
         else if (req.mode === "open") open(app.selection().indexOf(f.path) >= 0 ? app.selection() : [f.path])
     }

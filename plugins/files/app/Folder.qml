@@ -29,6 +29,10 @@ Item {
         showOnlyReadable: false
         caseSensitive: false
     }
+    // ⌘R: the folder read again. The model watches the folder's entries, not its files, so a file grown or touched
+    // in place kept its old size and date, and setting the same folder again is a no-op. A change to its sort
+    // (off all the same, see above) makes its thread list the folder anew, and the rows stay meanwhile (#4723).
+    function reread() { model.sortReversed = !model.sortReversed }
     // Rows come and go one by one as a folder is read: one rebuild for the lot
     Timer { id: later; interval: 40; onTriggered: root.rebuild() }
     Connections {
