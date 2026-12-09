@@ -242,7 +242,10 @@ def let_go_for(sid, spec):
     if spec.get("mode") == "ask":
         raise ValueError(f"#{spec.get('number')}'s Claude still runs {', '.join(background(sid)) or 'a command'} in "
                          "the background, which a question can't use read-only: Stop it first, or ask once it ends.")
-    let_go(sid)
+    if not let_go(sid) and running(sid):
+        # Its command ended meanwhile and Claude began a turn of its own about it: as it was started, still
+        raise ValueError(f"#{spec.get('number')}'s Claude began a turn of its own as its command ended: write again "
+                         "once it ends, or Stop it.")
     return True
 
 

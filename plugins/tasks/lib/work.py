@@ -365,6 +365,8 @@ def _terminal(ref, kind, text, model, effort, given, background, acct):
     task, n, sid, where, lst = session_of(ref, given)
     if one_run.alive(sid):
         raise ValueError(f"#{n} has a turn running here: Stop it first, or wait for it to end.")
+    if runs.held(sid):      # Claude kept for its background command: a terminal would be a second one beside it (#4708)
+        raise ValueError(f"#{n}'s Claude still runs a command in the background here: Stop it first.")
     if remote.parse(where):
         raise ValueError(remote.terminal_hint(where, sid))
     conf = account.choose(lst, sid, acct, transcript(sid))

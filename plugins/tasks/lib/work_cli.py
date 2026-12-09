@@ -300,7 +300,11 @@ def land_ready(ref, repo=""):
         info = worktree.info(wt, n) if wt else {}
         word = landing.word(lst, info["base"]) if info.get("base") else "Land"
         word += f" · {repo}" if repo else ""
-        work.say(ref, CONFLICT.format(n=n, word=word, why=e))
+        try:
+            work.say(ref, CONFLICT.format(n=n, word=word, why=e))
+        except ValueError as told:      # its terminal waits for an answer, or typing failed (#4708)
+            raise ValueError(f"#{n} didn't land: {str(e).split(':', 1)[0]}. Its session couldn't be told: {told}") \
+                from None
         raise ValueError(f"#{n} didn't land: {str(e).split(':', 1)[0]}. Its session resolves it and lands it.") from None
     if out["landed"]:
         with store.locked():

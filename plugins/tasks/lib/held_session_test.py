@@ -109,6 +109,8 @@ class Held(unittest.TestCase):
         self.sid = self.tasks("start", "--json", "1")["session"]
         self.held()
         pid = self.calls(log, 1)[0]["pid"]
+        # Nor a terminal beside it: a second Claude in the conversation
+        self.assertIn("Stop it first", self.tasks("terminal", "1", ok=False).stderr)
         self.tasks("done", "--anyway", "1")
         self.until(lambda: not alive(pid))
         r = self.tasks("runs", "--json")[self.sid]
