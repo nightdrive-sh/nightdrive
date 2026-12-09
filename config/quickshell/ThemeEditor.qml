@@ -158,7 +158,8 @@ FloatingWindow {
                     width: parent.width - saveBtn.width - saveAsBtn.width - 16
                     model: win.saved.map(c => ({ value: c.id, name: c.name, swatch: c.swatch }))
                     current: win.inUse ? win.inUse.id : undefined
-                    text: win.inUse ? win.inUse.name + (win.inUse.state === "changed" ? " <font color=\"" + Theme.dim + "\">· changed</font>" : "") : "…"
+                    // The name escaped: the label is rich text for the "changed" mark, and a saved name may hold < or &
+                    text: win.inUse ? win.inUse.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + (win.inUse.state === "changed" ? " <font color=\"" + Theme.dim + "\">· changed</font>" : "") : "…"
                     onPicked: v => { win.naming = false; win.use(v) }
                 }
                 SettingButton {
