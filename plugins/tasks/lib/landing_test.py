@@ -5,7 +5,9 @@ you with Try and Land (to_land in `list --json`, `land --ready`), or the run lan
 is auto; tasks_land asks on the card only for another task's branch; `tasks unland` reverts a task's
 landings in its checkout's branch, keeping what came after, and stops on a conflict with nothing written."""
 
+import json
 import shutil
+import subprocess
 import sys
 import time
 import unittest
@@ -82,7 +84,12 @@ class Landing(worktree_test.Worktree):
         card = self.tasks("unland", "--card", "--json", "1")
         self.assertIn("Second (#1)", card["Reverts"])
         self.assertEqual(card["From"], f"dev in {self.repo}")
-        done = self.tasks("unland", "--json", "--head", out["full"][:7], "1")
+        # Through the `tasks` command, as tasks_unland and tasks_land's undo run it (mcp.json): it didn't know unland,
+        # and printed its usage (#4692)
+        p = subprocess.run([str(HERE.parent / "bin/tasks"), "unland", "--json", "--head", out["full"][:7], "--", "1"],
+                           capture_output=True, text=True, env=self.env, timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        done = json.loads(p.stdout)
         self.assertEqual(done["reverted"], out["commits"])
         self.assertEqual((self.repo / "a.txt").read_text(), "one\n")
         self.assertEqual((self.repo / "b.txt").read_text(), "later\n")
