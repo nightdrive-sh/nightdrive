@@ -151,6 +151,29 @@ class SyncTest(Here):
         self.assertEqual(list(mf.Manifest("plain").held), ["a"])
         self.assertEqual(self.sync().fetched, 1)
 
+    def test_a_file_whose_content_the_hub_lost_is_skipped(self):
+        # The Hub answers 500 damaged to a read of a file whose history file is gone, and serves the rest (#4681)
+        self.on_hub("a", b"a")
+        self.on_hub("b", b"b")
+        get = hubclient.Client.get
+
+        def lost(client, coll, path):
+            if path == "a":
+                raise hubclient.HubError(500, "damaged", "This file's content is lost on the Hub")
+            return get(client, coll, path)
+        with mock.patch.object(hubclient.Client, "get", lost):
+            rep = self.sync()
+        self.assertEqual((rep.fetched, list(rep.skipped)), (1, ["a"]))
+        self.assertEqual(os.listdir(self.rule.folder), ["b"])
+        self.assertEqual(self.sync().fetched, 1)        # held, and taken once the Hub has it again
+
+    def test_another_hub_error_still_stops_the_sync(self):
+        self.on_hub("a", b"a")
+        with mock.patch.object(hubclient.Client, "get",
+                               side_effect=hubclient.HubError(500, "internal", "The Hub failed: try again")):
+            with self.assertRaises(hubclient.HubError):
+                self.sync()
+
     def test_a_path_of_the_hubs_that_isnt_text(self):
         self.on_hub("b", b"b")
         with self.hub.mem.lock:

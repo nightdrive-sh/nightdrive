@@ -216,6 +216,10 @@ beside it. Restore from that folder like from any copy; nothing in it is pruned.
 file edited by hand under `~/nightdrive-hub/.doctor/`. Damaged content it can't put right; the computers have it, and
 restoring a copy or a new Hub has them send it again.
 
+A file whose content the Hub lost (a disk fault) stops nothing else: the Hub starts and serves the rest, and a computer
+skips that file, which `nightdrive hub status` names. A copy without it restores the rest and lists what is missing.
+A new Hub gets the file from the computers at once.
+
 ## Ask Claude on the Hub
 
 Optional: Ask Claude also works while your computer is off, on the Hub's machine, with only Tasks, Notes and Inbox.

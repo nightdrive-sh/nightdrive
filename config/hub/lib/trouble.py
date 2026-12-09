@@ -12,6 +12,8 @@ import client as hubclient
 # file being fetched only to fail
 NO_ROOM = (errno.ENOSPC, errno.EDQUOT, errno.EMFILE, errno.ENFILE)
 
+# The Hub's answer to a read of a file whose content it lost (a disk fault), when it serves the rest (#4681)
+DAMAGED = "damaged"
 LINK = "a link here, which isn't synced"
 NOT_A_FILE = "not a file here"
 NOT_UTF8 = "its name isn't UTF-8"
@@ -30,6 +32,8 @@ def of_a_file(e):
     protocol doesn't allow aren't a file's; anything else is, a merge's bug on an odd file too."""
     if isinstance(e, Outside):
         return True
+    if isinstance(e, hubclient.HubError) and e.code == DAMAGED:
+        return True     # the Hub lost this file's content (its doctor names it): the rest of its files are there
     if isinstance(e, (hubclient.Offline, hubclient.ServerChanged, hubclient.HubError)):
         return False
     return not (isinstance(e, OSError) and e.errno in NO_ROOM)
