@@ -22,12 +22,16 @@ echo "==> Nerd Fonts symbols (icons for the top bar and menus)"
 fonts=$HOME/.local/share/fonts; mkdir -p "$fonts"
 if ! ls "$fonts"/SymbolsNerdFont-Regular.ttf >/dev/null 2>&1; then
   fetch "$NERD_FONTS_URL" "$NERD_FONTS_SHA256" "$tmp/nf.zip"
-  unzip -o -q "$tmp/nf.zip" -d "$tmp/nf" && cp "$tmp"/nf/*.ttf "$fonts"/ && fc-cache -f "$fonts"
+  # One command a line: set -e doesn't stop at a failure inside an && list, only at its last command
+  unzip -o -q "$tmp/nf.zip" -d "$tmp/nf"
+  cp "$tmp"/nf/*.ttf "$fonts"/
+  fc-cache -f "$fonts"
 fi
 echo "==> Six Caps (the clock screensaver's font, Google Fonts)"
 if ! ls "$fonts"/SixCaps.ttf >/dev/null 2>&1; then
   fetch "$SIX_CAPS_URL" "$SIX_CAPS_SHA256" "$tmp/SixCaps.ttf"
-  cp "$tmp/SixCaps.ttf" "$fonts"/ && fc-cache -f "$fonts"
+  cp "$tmp/SixCaps.ttf" "$fonts"/
+  fc-cache -f "$fonts"
 fi
 
 # config/bash/00-blesh.sh loads it
@@ -35,7 +39,10 @@ echo "==> ble.sh (bash: history suggestions while typing, syntax colours)"
 blesh_src=$HOME/.local/src/ble.sh
 # Built again when the commit above changes (an install from before 28.10.2026 has master of its day: it moves to it)
 if [[ $(git -C "$blesh_src" rev-parse HEAD 2>/dev/null) != "$BLESH_REF" || ! -e $HOME/.local/share/blesh/ble.sh ]]; then
-  [[ -d $blesh_src/.git ]] || { git init -q "$blesh_src" && git -C "$blesh_src" remote add origin https://github.com/akinomyoga/ble.sh.git; }
+  [[ -d $blesh_src/.git ]] || git init -q "$blesh_src"
+  # Its own test, as a run cut off between init and remote add left a .git without origin, and every fetch after failed
+  git -C "$blesh_src" remote get-url origin >/dev/null 2>&1 \
+    || git -C "$blesh_src" remote add origin https://github.com/akinomyoga/ble.sh.git
   git -C "$blesh_src" fetch -q --depth 1 origin "$BLESH_REF"
   git -C "$blesh_src" checkout -q "$BLESH_REF"
   git -C "$blesh_src" submodule update -q --init --recursive --depth 1

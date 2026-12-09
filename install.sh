@@ -210,7 +210,12 @@ missing=$(missing_packages)
 show_plan
 if (( dry )); then show_details; exit 0; fi
 echo
-echo "It takes 10-30 minutes and asks nothing after your password. Reboot when it's done."
+# --remove-unused in a terminal lets dnf ask before it removes anything (docs/install.md), so not "asks nothing" then
+if (( remove && !yes )) && [[ -t 0 ]]; then
+  echo "It takes 10-30 minutes; after your password it asks only before removing what a Mac seldom uses. Reboot when it's done."
+else
+  echo "It takes 10-30 minutes and asks nothing after your password. Reboot when it's done."
+fi
 # One keypress, as sudo asks nothing when it was used a moment ago (bootstrap.sh's git). Without a terminal, no question
 if [[ -t 0 ]] && (( !yes )); then
   printf '%sPress Enter to start%s, or Ctrl+C to leave everything as it is. ' "$c_ok" "$c_0"
@@ -223,6 +228,7 @@ sudo -v || die "sudo didn't work, so nothing was changed." \
   "Your user must be an administrator (in the group wheel; as root: usermod -aG wheel $USER, then log in again)," \
   "and sudo needs a terminal for the password: over ssh, ssh -t."
 started=1; at="Start"
+fresh_changes
 watch_errors
 while sleep 50; do kill -0 $$ 2>/dev/null || exit; sudo -n -v 2>/dev/null; done &
 keepalive=$!

@@ -30,7 +30,7 @@ its keys on this computer.
 Ask: client_id | The Client ID | 1a2b3c…
 
 ```
-mkdir -p ~/.config/deck && printf 'client_id = "%s"\n' {client_id} >> ~/.config/deck/config.toml
+mkdir -p ~/.config/deck && touch ~/.config/deck/config.toml && sed -i --follow-symlinks '/^[[:space:]]*client_id[[:space:]]*=/d' ~/.config/deck/config.toml && printf 'client_id = "%s"\n' {client_id} >> ~/.config/deck/config.toml
 ```
 
 Done when: grep -qsE '^\s*client_id\s*=\s*"[^"]+"' ~/.config/deck/keys.toml ~/.config/deck/config.toml

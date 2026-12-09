@@ -91,6 +91,22 @@ class FailedSleep(unittest.TestCase):
         self.assertIsNone(self.state())
         self.assertFalse(os.path.exists(os.path.join(self.run_dir, "nightdrive-sleep.fails")))
 
+    @unittest.skipIf(os.path.exists("/etc/nightdrive-sleep.conf"), "this machine's /etc/nightdrive-sleep.conf decides")
+    def test_radios_go_off_on_asahi_only(self):
+        # #4732: every machine had its Wi-Fi and Bluetooth cut, and a PC's Bluetooth keyboard couldn't wake it
+        del self.env["NIGHTDRIVE_RADIOS"]
+        compat = os.path.join(self.tmp.name, "compatible")
+        self.env["NIGHTDRIVE_COMPATIBLE"] = compat
+        for tree, want in ((b"apple,j314s\0apple,arm-platform\0", "radios=1"), (b"", "radios=0")):
+            with open(compat, "wb") as f:
+                f.write(tree)
+            self.hook("pre")
+            with open(self.env["NIGHTDRIVE_SLEEP_LOG"]) as f:
+                self.assertTrue(f.read().splitlines()[-1].endswith(want))
+        self.env["NIGHTDRIVE_COMPATIBLE"] = os.path.join(self.tmp.name, "none")   # a PC has no device tree
+        self.hook("pre")
+        with open(self.env["NIGHTDRIVE_SLEEP_LOG"]) as f:
+            self.assertTrue(f.read().splitlines()[-1].endswith("radios=0"))
 
 if __name__ == "__main__":
     unittest.main()

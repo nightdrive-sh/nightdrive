@@ -8,7 +8,7 @@
 #    unplugged during sleep) brings the machine back at once, and logind tries again and again while the lid is closed,
 #    so it stays awake for hours in a bag. The kernel counts the failures (/sys/power/suspend_stats); the first one of a
 #    run notifies (hypr/scripts/sleep-failed, run as the desktop's user), a sleep that works ends the run.
-# To disable the radio cut-off: put NIGHTDRIVE_RADIOS=0 in /etc/nightdrive-sleep.conf.
+# The radio cut-off is on Asahi only: NIGHTDRIVE_RADIOS=0 (or 1 elsewhere) in /etc/nightdrive-sleep.conf changes that.
 LOG=${NIGHTDRIVE_SLEEP_LOG:-/var/log/nightdrive-sleep.log}
 RUN=${NIGHTDRIVE_SLEEP_RUN:-/run}
 WAS_ON=$RUN/nightdrive-sleep.radios   # radios that were on before sleep
@@ -22,7 +22,10 @@ if [ -z "$BAT" ]; then
     [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && [ "$(cat "$b/scope" 2>/dev/null)" != Device ] && { BAT=$b; break; }
   done
 fi
-RADIOS=1
+# The radio cut-off is for Asahi's s2idle (as `platform machine` tells it, from the device tree). Elsewhere it would
+# only cost a Bluetooth keyboard or mouse its wake-up, and on a desktop the Wi-Fi's.
+COMPATIBLE=${NIGHTDRIVE_COMPATIBLE:-/proc/device-tree/compatible}
+if tr '\0' '\n' 2>/dev/null < "$COMPATIBLE" | grep -qx 'apple,arm-platform'; then RADIOS=1; else RADIOS=0; fi
 [ -r /etc/nightdrive-sleep.conf ] && . /etc/nightdrive-sleep.conf
 [ -n "$NIGHTDRIVE_RADIOS" ] && RADIOS=$NIGHTDRIVE_RADIOS
 
