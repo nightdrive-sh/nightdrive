@@ -267,7 +267,11 @@ ShellRoot {
         function afterFirstRead() { history.note(); const f = waiting; waiting = null; if (f) f() }
         function openNumber(n) {
             const t = tasks.find(x => x.number === n)
-            if (t) open(t); else toast.show("No task #" + n + " here.")
+            if (!t) { toast.show("No task #" + n + " here."); return }
+            // From outside the list (the session bar, a notification, Inbox, a #N clicked): the task's own project
+            // in the sidebar first, so back leads to its list and not to the project shown before (#4833)
+            if (t.list_id && !(view.kind === "list" && view.id === t.list_id)) projectPins.show(t.list_id)
+            open(t)
         }
 
         function sideMenu(i) { side.openMenu(i) }       // TasksIpc projectMenu
