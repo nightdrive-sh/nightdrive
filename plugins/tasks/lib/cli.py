@@ -266,6 +266,7 @@ def cmd_add(a):
             inside.put_last(task, up.get("UID"))
             a.list = a.list or up_list["id"]    # inside a task: in its list, unless one is named
             held = inner_done.hold(up.get("UID"), store.load())    # work left in it: out of Review (#4084)
+        a.list = a.list or track.caller_list()    # from a run: its task's list, not the default (#4919)
         numbering.give(task)
         track.set_waiting(task, a.waiting)      # after its number: a session's own task keeps no waiting-by
         outside.note(task, numbering.number(task))

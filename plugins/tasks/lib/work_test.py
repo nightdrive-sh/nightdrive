@@ -211,6 +211,26 @@ time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a mome
         self.assertEqual((a[a.index("--resume") + 1], a[-1]), (out["session"], "Yes, like that"))
         self.assertEqual(a[a.index("--permission-mode") + 1], "plan")
 
+    def test_a_task_added_from_a_run_runs_in_its_worktree(self):
+        """#4919: #4729's run added #4918 without a list; it went to the default list, whose folder is ~/Projects,
+        and its run started there. Added from a run, a task goes to the run's task's list, and runs in its worktree."""
+        project = self.project()
+        for argv in (("init", "-q", "-b", "dev"), ("-c", "user.name=T", "-c", "user.email=t@example.invalid",
+                                                    "commit", "-q", "--allow-empty", "-m", "first")):
+            subprocess.run(["git", *argv], cwd=project, check=True, env=self.env)
+        self.env["NIGHTDRIVE_TASK"] = "1"           # in #1's run
+        added = self.tasks("add", "--json", "--", "Found along the way")
+        named = self.tasks("add", "--json", "--list", "Elsewhere", "--", "Named")
+        del self.env["NIGHTDRIVE_TASK"]
+        plain = self.tasks("add", "--json", "--", "From the user")
+        self.assertEqual((added["list"], named["list"], plain["list"]), ("Nightdrive", "Elsewhere", "Tasks"))
+        log = self.fake_claude()
+        self.tasks("start", "--json", str(added["number"]))
+        wt = self.home / f".local/share/nightdrive/worktrees/dotfiles-{added['number']}"
+        self.assertEqual(self.calls(log, 1)[0]["cwd"], str(wt))
+        branch = subprocess.run(["git", "branch", "--show-current"], cwd=wt, capture_output=True, text=True)
+        self.assertEqual(branch.stdout.strip(), f"task/{added['number']}")
+
     def test_written_while_running_waits_and_stop_ends_it(self):
         self.project()
         log = self.fake_claude()
