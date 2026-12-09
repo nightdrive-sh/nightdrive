@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "blanks.js" as Blanks
 import "flowed.js" as Flowed
+import "html.js" as Html
 import "order.js" as Order
 
 // The only part that talks to notmuch, and the only Quickshell import besides the window:
@@ -297,50 +298,12 @@ QtObject {
         }
     }
 
-    // HTML for Qt's rich text: no scripts, styles or head, and nothing that loads from the sender's server (and tells
-    // it the message was opened). Qt fetches <img>, a background="…" and CSS url(…) from the network, so those go, in
-    // any quoting (as an attribute: ?src= in a link stays); an image keeps its alt text. Again until nothing changes: a
-    // tag split by another (<im<img>g src=…>) forms once the inner one goes.
-    function safeHtml(h) {
-        for (let was = ""; was !== h;) {
-            was = h
-            h = h.replace(/<(style|script|head|title)\b[\s\S]*?<\/\1\s*>/gi, "")
-                 .replace(/<img\b[^>]*?\balt\s*=\s*"([^"]+)"[^>]*>/gi, "[$1]")
-                 .replace(/<\/?(img|style|script|link|meta|base)\b[^>]*>/gi, "")
-                 .replace(/(^|[\s"'])(src|srcset|background)\s*=\s*("[^"]*"|'[^']*'|[^\s>]*)/gi, "$1")
-                 .replace(/(^|[\s"'])style\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, (m, s, v) => s + 'style="' + safeStyle(/^["']/.test(v) ? v.slice(1, -1) : v) + '"')
-                 .replace(/url\s*\(/gi, "none(")
-        }
-        return h
-    }
-    // A style attribute without the declarations that load something. Qt reads the value with its entities
-    // (&#117;rl( is url(), and CSS has \75 escapes of its own), so they are read first, and written back escaped.
-    function safeStyle(v) {
-        const loads = d => /url\s*\(|image|@import/i.test(d.replace(/\/\*[\s\S]*?\*\//g, "")
-            .replace(/\\([0-9a-f]{1,6})\s?/gi, (m, x) => entity("#x" + x) ?? "").replace(/\\/g, ""))
-        return v.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);?/gi, (m, e) => entity(e) ?? m)
-                .split(";").filter(d => !loads(d)).join(";")
-                .replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    }
-
-    // The same HTML for a dark page: the sender's text and background colours go, so the text takes the window's own
-    // light colour; links get the accent.
-    function darken(h, link) {
-        return h.replace(/\s(bgcolor|color|background)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-                .replace(/\sstyle\s*=\s*"([^"]*)"/gi, (m, css) =>
-                    ' style="' + css.replace(/(^|;)\s*(color|background(-color|-image)?)\s*:[^;]*/gi, "$1") + '"')
-                .replace(/<a\b/gi, '<a style="color:' + link + '"')
-    }
-
+    // HTML for Qt's rich text with nothing in it that loads from the sender's server (html.js): as sent, for the paper
+    // page, and darkened, with the sender's colours left out and links in link, for the dark one
+    function safeHtml(h) { return Html.clean(h, "") }
+    function darken(h, link) { return Html.clean(h, link) }
     // Enough to read an HTML-only message as text; a real renderer comes later.
-    function htmlToText(h) {
-        return h.replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, "")
-                .replace(/<br\s*\/?>/gi, "\n")
-                .replace(/<\/(p|div|tr|h\d|li)>/gi, "\n\n")
-                .replace(/<[^>]+>/g, "")
-                .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e) => entity(e) ?? m)
-                .replace(/\n{3,}/g, "\n\n").trim()
-    }
+    function htmlToText(h) { return Html.text(h) }
     // Some senders put HTML's entities in the plain part too ("Hei&nbsp;Jari", "viel&auml;"). One that only HTML writes
     // (&nbsp;, a letter, a numbered character) shows the part came out of HTML, and then the entities are read; a plain
     // text that only has &amp; or &lt; may be quoting HTML on purpose, so it stays as it is.
@@ -348,16 +311,5 @@ QtObject {
         if (!/&(nbsp|[a-z]+(uml|acute|grave|ring|circ|tilde|cedil|slash)|#x?[0-9a-f]+);/i.test(t)) return t
         return t.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e) => entity(e) ?? m)
     }
-    // &#228; &#xE4; &auml; → ä: every numbered character, and the named ones mail most often has
-    readonly property var entities: ({ nbsp: " ", amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", auml: "ä", Auml: "Ä",
-        ouml: "ö", Ouml: "Ö", aring: "å", Aring: "Å", uuml: "ü", Uuml: "Ü", eacute: "é", Eacute: "É", egrave: "è", agrave: "à",
-        aacute: "á", oacute: "ó", iacute: "í", uacute: "ú", ccedil: "ç", ntilde: "ñ", oslash: "ø", Oslash: "Ø", aelig: "æ",
-        AElig: "Æ", szlig: "ß", euro: "€", pound: "£", copy: "©", reg: "®", trade: "™", hellip: "…", ndash: "–", mdash: "—",
-        lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", laquo: "«", raquo: "»", bull: "•", middot: "·", deg: "°", times: "×",
-        shy: "", zwnj: "", zwj: "" })
-    function entity(e) {
-        if (e[0] !== "#") return entities[e]
-        const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
-        return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : undefined
-    }
+    function entity(e) { return Html.entity(e) }
 }
