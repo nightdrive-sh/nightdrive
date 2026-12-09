@@ -81,6 +81,12 @@ function edits(f, was) {
     out.notes = f.notes.trim()
     if (f.calendar !== was.calendar) out.move_to = f.calendar
     if (was.scope) { out.scope = was.scope; out.occurrence = was.occurrence }
+    // The event as it was opened: change.py writes nothing when a sync has changed it since, rather than put these
+    // values back over the phone's (#4740)
+    if (was.event) {
+        const e = was.event
+        out.was = { title: e.title, start: e.start, end: e.end, location: e.location || "", notes: e.notes || "" }
+    }
     // Every time: only the fields changed here. The editor shows the time that was opened, which may be one changed on
     // its own ("Standup moved"): its title saved as it is would rename them all
     if (was.scope === "all" && was.event) {

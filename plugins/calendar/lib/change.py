@@ -7,6 +7,10 @@
                                          the start, alarms.py; null: none), repeat, scope and occurrence (below)
     change.py restore [--json] UNDO        puts the event back as it was before the edit that printed UNDO
 
+was (the window's editor) is the event as it was opened: title, start, end, location and notes, of the time occurrence
+names for a recurring one. When the file says otherwise now (a sync brought the phone's change while the editor was
+open), nothing is written: saving would put the old values back without a word (#4740), as delete's --check.
+
 start and end are write.py's forms (YYYY-MM-DDTHH:MM, or YYYY-MM-DD for all day, whose end is its last day). A start
 without an end keeps the event's length, unless it turns a timed event into an all-day one or back (an hour, a day).
 
@@ -110,11 +114,49 @@ def calendar_of(path):
     return next((c for c in calendars.calendars() if str(Path(c["path"]).resolve()) == folder), None)
 
 
+def as_seen(events, main, scope, occurrence):
+    """The event, or the time occurrence names, as calendar events shows it: title, start, end (an all-day one's last
+    day), location, notes"""
+    if scope is None:
+        event, (start, end) = main, series.old_span(main)
+    else:
+        master = main if "recurrence-id" not in main else None
+        rid, found = series.locate(master, events, occurrence)
+        if found is not None:
+            event, (start, end) = found, series.old_span(found)
+        else:
+            s, e = series.old_span(master)
+            event, start, end = master, series.aware(rid), series.aware(rid) + (e - s)
+    last = end - dt.timedelta(days=1) if not isinstance(start, dt.datetime) else end
+    out = {"title": str(event.get("summary", "")), "start": write.shown(start), "end": write.shown(last),
+           "location": str(event.get("location", "")), "notes": str(event.get("description", ""))}
+    if end <= start:     # DTEND at its start (the phone writes such): khal shows it an hour long, its own end
+        del out["end"]
+    return out
+
+
+def check_seen(was, now):
+    """Exits when the event isn't as was says the editor opened it. Text compared by its words alone: khal, which the
+    window reads it through, may tidy the spaces and line ends"""
+    words = lambda v: " ".join(str(v or "").split())   # noqa: E731
+    if any(words(was.get(k)) != words(now[k]) for k in now if k in was):
+        sys.exit(f"Nothing changed: the event is {now['title']!r} at {now['start']} now, not as it was opened. Read it "
+                 "again with calendar_events.")
+
+
 def edit(calendar_id, uid, data):
+    was = data.get("was")
     data = {k: v for k, v in data.items() if k in FIELDS}
     cal = write.writable(calendar_id)
     path, ics, events, main = write.event_parts(cal, uid)
     scope = series.scope(events, data)
+    if isinstance(was, dict):
+        try:
+            now = as_seen(events, main, scope, data.get("occurrence"))
+        except SystemExit:   # the time it was opened at is gone: the phone moved or deleted it
+            sys.exit(f"Nothing changed: the event is no longer at {data.get('occurrence')} as it was opened. Read it "
+                     "again with calendar_events.")
+        check_seen(was, now)
     rule = repeat.spec(data["repeat"]) if "repeat" in data else None
     target = write.writable(data["move_to"].strip()) if (data.get("move_to") or "").strip() else cal
     if scope == "this" and target["id"] != cal["id"]:
@@ -171,7 +213,8 @@ def edit(calendar_id, uid, data):
             "when": write.span(start, last), "moved": moved, "synced": synced, "undo": sid,
             **({"scope": scope} if scope else {}),
             **({"repeat": repeat.read(main)["text"]} if "recurrence-id" not in main and repeat.read(main) else {}),
-            **({} if synced else {"note": "Saved on this computer; the next sync takes it to the server."})}
+            **({} if synced else {"note": "Saved on this computer; the next sync takes it to the server. Changed on "
+                                          "another device before that, the other device's version is kept."})}
 
 
 def restore(sid):

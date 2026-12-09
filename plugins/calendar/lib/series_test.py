@@ -175,6 +175,27 @@ class SeriesTest(unittest.TestCase):
         change.edit("acc/home", r["uid"], {"scope": "this", "occurrence": "2027-12-24", "start": "2027-12-23"})
         self.assertIn("RECURRENCE-ID;VALUE=DATE:20271224", self.file(r["uid"]).read_text())
 
+    def test_refuses_a_time_a_sync_changed_since(self):
+        was = {"title": "Standup", "start": "2026-11-10T10:00", "end": "2026-11-10T10:30", "location": "", "notes": ""}
+        # The phone moved that time to 11:00 while the editor was open: neither this time nor every time is saved
+        change.edit("acc/home", "S-1", {"scope": "this", "occurrence": "2026-11-10T10:00", "start": "2026-11-10T11:00"})
+        moved = self.file().read_text()
+        for scope in ("this", "all"):
+            with self.assertRaises(SystemExit) as stop:
+                change.edit("acc/home", "S-1", {"scope": scope, "occurrence": "2026-11-10T10:00",
+                                                "start": "2026-11-10T10:00", "title": "Standup", "was": was})
+            self.assertIn("Nothing changed: the event is", str(stop.exception))
+        self.assertEqual(self.file().read_text(), moved)
+        # A time it didn't touch is as it was opened
+        r = change.edit("acc/home", "S-1", {"scope": "this", "occurrence": "2026-11-17T10:00", "title": "Retro",
+                                            "was": {**was, "start": "2026-11-17T10:00", "end": "2026-11-17T10:30"}})
+        self.assertEqual(r["title"], "Retro")
+        # The series moved on the phone: the time it was opened at is gone
+        with self.assertRaises(SystemExit) as stop:
+            change.edit("acc/home", "S-1", {"scope": "this", "occurrence": "2026-11-24T09:00", "title": "x",
+                                            "was": {**was, "start": "2026-11-24T09:00"}})
+        self.assertIn("Nothing changed: the event is no longer at", str(stop.exception))
+
     def shown_times(self, uid):
         """Each time's start as the window shows it, from the rule itself (no khal needed)"""
         ics = icalendar.Calendar.from_ical(self.file(uid).read_bytes())

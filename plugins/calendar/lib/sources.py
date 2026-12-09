@@ -191,7 +191,9 @@ def pair(s):
 a = "{name}_remote"
 b = "{name}_local"
 collections = ["from a"]
-# Calendar only adds and deletes (calendar add, delete), never edits: an event changed on both sides is the server's
+# An event changed on both sides between two syncs is the server's: an edit here (calendar edit) syncs at once, and the
+# editor writes nothing over a change a sync brought (change.py's was), so this loses only an edit made offline that the
+# phone also changed before the next sync. calendar edit's note says so when its sync didn't go through (#4740)
 conflict_resolution = "a wins"
 metadata = ["displayname", "color"]
 

@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
+import zoneinfo
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -73,6 +74,27 @@ class EditTest(unittest.TestCase):
         self.assertIn("SEQUENCE:3", text)
         self.assertIn("TRIGGER:-PT15M", text, "the alarm Calendar doesn't show stays")
         self.assertEqual(self.synced, ["acc/home"])
+
+    def test_refuses_what_a_sync_changed_since(self):
+        # The editor sends the event as it opened it (was): a sync that brought the phone's change since leaves the
+        # file as it is, rather than the old values written back over it (#4740)
+        self.saved.append((write, "local_zone", write.local_zone))
+        write.local_zone = lambda: zoneinfo.ZoneInfo("Europe/Helsinki")
+        was = {"title": "Dentist", "start": "2026-11-05T10:00", "end": "2026-11-05T11:30", "location": "Kamppi",
+               "notes": "Bring the card"}
+        phone = EVENT.replace("SUMMARY:Dentist", "SUMMARY:Dentist (moved)")
+        self.file().write_text(phone)
+        with self.assertRaises(SystemExit) as stop:
+            change.edit("acc/home", "ABC-1", {"title": "Dentist", "notes": "Bring the card", "was": was})
+        self.assertIn("Nothing changed: the event is", str(stop.exception))
+        self.assertEqual(self.file().read_text(), phone, "the phone's change stays")
+        self.assertEqual(self.synced, [])
+        # As it was opened, it is saved; spaces khal tidied away don't count
+        self.file().write_text(EVENT)
+        r = change.edit("acc/home", "ABC-1", {"title": "Dentist", "location": "Töölö",
+                                              "was": {**was, "notes": "Bring  the card "}})
+        self.assertIn("LOCATION:Töölö", self.file().read_text())
+        self.assertEqual(r["title"], "Dentist")
 
     def test_all_day_and_back(self):
         r = change.edit("acc/home", "ABC-1", {"start": "2026-11-07"})

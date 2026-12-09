@@ -199,8 +199,13 @@ AppPanel {
             if (code === 0) try { result = JSON.parse(writeOut.text) } catch (e) {}
             if (!result) {
                 // write.py's own words (sys.exit), the last line: the rest is a traceback, if anything
-                root.error = writeErr.text.trim().split("\n").pop()
-                             || (root.editing ? "The event wasn't changed" : "The event wasn't added") + ": calendar log says why."
+                // A sync changed the event while the panel was open (change.py's was): its words are Claude's, and
+                // here the fresh read is the window's own. The fields stay as typed, to copy from
+                const said = writeErr.text.trim().split("\n").pop()
+                const stale = said.startsWith("Nothing changed: the event is")
+                root.error = stale ? "It has changed since it was opened (a sync), so nothing was saved. Open it again to see it as it is."
+                           : said || (root.editing ? "The event wasn't changed" : "The event wasn't added") + ": calendar log says why."
+                if (stale) root.app.reload()
                 return
             }
             const edited = !!root.editing
