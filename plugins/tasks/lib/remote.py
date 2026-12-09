@@ -66,7 +66,7 @@ FIRST_TIMEOUT = 45
 STARTED_WAIT = 8        # s: how long launch waits for the mirror to say the turn runs, so the window shows it
 REVIVE_EVERY = 30       # s: at most this often a mirror is started again for a run whose mirror ended
 # What the host's turn gets of the environment Tasks gives a turn here: the rest are this computer's paths
-REMOTE_ENV = ("NIGHTDRIVE_TASKS_PERMISSION_MODE",)
+REMOTE_ENV = ("NIGHTDRIVE_TASKS_PERMISSION_MODE", "NIGHTDRIVE_TASKS_KEEP_EVENTS")
 # What the mirror needs of the caller's environment (a systemd unit starts with the user manager's)
 MIRROR_ENV = runs.PASS + ("NIGHTDRIVE_TASKS_SSH", "SSH_AUTH_SOCK", "HOME")
 
@@ -317,6 +317,7 @@ def forget_places(sid):
         return
     if isinstance(kept, dict):
         kept.update(events=0, calls=0, taken=0, returned=0, seen=0)
+        kept.pop("events_id", None)
         private.write(path, json.dumps(kept) + "\n")
 
 

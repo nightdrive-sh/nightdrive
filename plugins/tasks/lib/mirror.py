@@ -65,6 +65,8 @@ class Mirror:
         kept = self.read_json(self.r["mirror"]) or {}
         self.at = {k: int(kept.get(k) or 0) for k in ("events", "transcript", "taken", "calls", "returned")}
         self.seen = int(kept.get("seen") or 0)
+        # The host's files' inodes as last mirrored: serve's tail tells a file cut there by it (#4922)
+        self.ids = {k: str(kept.get(k + "_id") or "") for k in ("events", "transcript")}
         self.launched = time.time()
         self.there = None           # the host's last state
         self.sent = None            # the queue last sent, with the taken count it was sent at
@@ -92,7 +94,8 @@ class Mirror:
 
     def save(self):
         with self.saving:
-            store.write(self.r["mirror"], json.dumps(dict(self.at, seen=self.seen, pid=os.getpid())) + "\n")
+            ids = {k + "_id": v for k, v in self.ids.items()}
+            store.write(self.r["mirror"], json.dumps(dict(self.at, **ids, seen=self.seen, pid=os.getpid())) + "\n")
 
     # The tools' calls
 
@@ -234,18 +237,25 @@ class Mirror:
         op = msg.get("op")
         if op == "tail":
             out = self.f["events"] if msg["file"] == "events" else self.r["transcript"]
-            if msg["at"] == 0 and self.at[msg["file"]]:
-                out.unlink(missing_ok=True)
+            if msg["at"] == 0:
                 self.at[msg["file"]] = 0
             if msg["at"] != self.at[msg["file"]]:
                 return
-            with open(out, "a", encoding="utf-8") as f:
-                f.write(remote_files.back(self.sid, msg["data"], in_json=True))
+            data = remote_files.back(self.sid, msg["data"], in_json=True)
+            if msg["at"] == 0:
+                # The file from its start (a reset: cut there to its last turn, #4922): written whole and renamed
+                # over the old copy, so a reader here never finds it gone or half there
+                store.write(out, data)
+            else:
+                with open(out, "a", encoding="utf-8") as f:
+                    f.write(data)
             self.at[msg["file"]] = msg["to"]
+            if msg.get("id") and msg["file"] in self.ids:
+                self.ids[msg["file"]] = str(msg["id"])
             self.save()
         elif op == "reset":
-            out = self.f["events"] if msg["file"] == "events" else self.r["transcript"]
-            out.unlink(missing_ok=True)
+            # Its copy stays until the start comes again (the tail at 0 above replaces it): the window keeps the
+            # last turn meanwhile, and a mirror restarted in between doesn't append to the old one (at is 0)
             self.at[msg["file"]] = 0
             self.save()
         elif op == "taken":
@@ -297,7 +307,8 @@ class Mirror:
 
     def session(self):
         """One connection, until the run is over or stopped here (True) or the link fails (False)"""
-        p = remote.connect(self.host, ["serve", {"sid": self.sid, **self.at}])
+        p = remote.connect(self.host, ["serve", {"sid": self.sid, **self.at,
+                                                 **{k + "_id": v for k, v in self.ids.items()}}])
         inbox = queue.Queue()
         got = [time.time()]         # when bytes last came
 

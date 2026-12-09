@@ -249,9 +249,9 @@ def main(sid):
         hold_path.unlink(missing_ok=True)
         line = {"type": "nightdrive_turn", "prompt": prompt, "mode": spec["mode"], "at": now_ms()}
         with events_lock(ev):   # prune.py's cut waits, and then finds the turn running
-            if not os.environ.get(TAKEN_ENV):
-                # Not on another computer: the mirror reads its file by the place it got to
-                keep_last_turn(ev, keep_bytes(spec.get("env")))
+            # On another computer too (#4922): the cut file is a new one (renamed over), which serve tells the
+            # mirror by its inode, and the mirror takes it again from the start
+            keep_last_turn(ev, keep_bytes(spec.get("env")))
             append(ev, dict(line, by=by) if by else line)
         sent.clear()        # given after the last turn's last step: this turn's prompt now, not a line that waits
         if prompt:

@@ -107,6 +107,31 @@ class Queue(unittest.TestCase):
                 self.assertEqual(kick.call_count, kicks)
 
 
+class Tail(unittest.TestCase):
+    def test_a_file_cut_and_grown_again_is_sent_from_its_start(self):
+        """serve's tail knows a cut file by its inode, even when it is already longer than the place the mirror got
+        to (#4922)"""
+        import remote_agent
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(remote_agent, "say") as say:
+            f = Path(d) / "s.jsonl"
+            f.write_text("one\n")
+            ids = {}
+            self.assertEqual(remote_agent.tail("events", f, 0, ids), 4)
+            tmp = Path(d) / "new"
+            tmp.write_text("two, longer\n")
+            os.replace(tmp, f)
+            say.reset_mock()
+            self.assertEqual(remote_agent.tail("events", f, 4, ids), 12)
+            self.assertEqual([c.args[0]["op"] for c in say.call_args_list], ["reset", "tail"])
+            self.assertEqual(say.call_args_list[1].args[0]["at"], 0)
+            # A new connection: the inode the mirror had comes in ids
+            say.reset_mock()
+            self.assertEqual(remote_agent.tail("events", f, 12, dict(ids)), 12)
+            self.assertEqual(say.call_args_list, [])
+            self.assertEqual(remote_agent.tail("events", f, 4, {"events": "1"}), 12)
+            self.assertEqual(say.call_args_list[0].args[0]["op"], "reset")
+
+
 class Remote(unittest.TestCase):
     setUp_, tearDown_, tasks, fake_claude, calls, until = (getattr(work_test.Work, n) for n in (
         "setUp", "tearDown", "tasks", "fake_claude", "calls", "until"))
@@ -167,6 +192,28 @@ class Remote(unittest.TestCase):
         self.assertIsNone(self.tasks("show", "--json", "1").get("worktree"))
         # The mirror ends with the run: nothing says it runs
         self.until(lambda: not (runs_here / f"{sid}.pid").exists())
+
+    def test_events_cut_there_and_here(self):
+        """SID.jsonl is cut to its last turns on the host too (#4922): the mirror's copy follows it, the same bytes,
+        not the old file with the new one appended"""
+        self.tasks("add", "--list", "Nightdrive", "--", "Remote work")
+        log = self.fake_claude()
+        self.tasks("folder", "Nightdrive", f"host:{self.there}")
+        self.env["NIGHTDRIVE_TASKS_KEEP_EVENTS"] = "1"      # cut at every turn
+        sid = self.tasks("start", "--json", "1")["session"]
+        here = self.home / "state/nightdrive/tasks/runs" / f"{sid}.jsonl"
+        there = self.home / "state/nightdrive/remote-runs" / f"{sid}.jsonl"
+
+        def prompts(f):
+            return [json.loads(l).get("prompt") for l in f.read_text().splitlines() if '"nightdrive_turn"' in l]
+        for n, text in ((2, "SECOND"), (3, "THIRD")):
+            self.until(lambda: not self.runs()[sid]["running"] and self.runs()[sid]["status"] == "done")
+            self.tasks("say", "1", text)
+            self.until(lambda: len(self.calls(log, n)) >= n)
+        self.until(lambda: not self.runs()[sid]["running"] and self.runs()[sid]["status"] == "done")
+        self.assertEqual(prompts(there)[1:], ["THIRD"])     # the first two turns gone there
+        self.until(lambda: here.exists() and here.read_bytes() == there.read_bytes())
+        self.assertEqual(self.tasks("runs", "--json")[sid]["status"], "done")
 
     def test_a_stop_there_gives_back_what_wasnt_read(self):
         # Given to Claude there, never read in before the Stop: waiting in Tasks' queue again (turn.give_back)

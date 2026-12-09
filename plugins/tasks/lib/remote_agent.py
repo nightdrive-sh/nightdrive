@@ -9,10 +9,11 @@ unpacked beside turn.py and permit.py. remote_agent.main(args), args [op, …]:
 - put {sid}        files pasted into a message (remote_files.py, #4309), on stdin: a line {name} per file, then its
                    bytes as lines {data: base64}; written in ~/.cache/nightdrive/pasted/SID/, their paths answered
 - serve {sid, events, transcript, taken, calls}  the mirror's connection (mirror.py): until stdin ends, sends
-                   what is new in SID.jsonl and Claude Code's transcript from the places given, what turn.py and
-                   permit.py took from the queue (SID.taken), the calls to Nightdrive's tools (SID.calls.jsonl,
-                   remote_tools.py, #4204) and the run's state; takes the queue Tasks has, the answers (Allow/Deny)
-                   and the tools' results to write here
+                   what is new in SID.jsonl and Claude Code's transcript from the places given (all of it
+                   again after a reset: a file cut or made again, events_id/transcript_id its inode as it was),
+                   what turn.py and permit.py took from the queue (SID.taken), the calls to Nightdrive's tools
+                   (SID.calls.jsonl, remote_tools.py, #4204) and the run's state; takes the queue Tasks has, the
+                   answers (Allow/Deny) and the tools' results to write here
 Answers and messages are JSON lines on stdout.
 
 The queue here is a copy of the one in Tasks: only the mirror writes it, under SID.queue.lock, and only when it has
@@ -315,17 +316,22 @@ def find_transcript(sid, spec):
     return None
 
 
-def tail(name, file, at):
-    """What is new in file after at, whole lines, as messages; returns the new place"""
+def tail(name, file, at, ids=None):
+    """What is new in file after at, whole lines, as messages; returns the new place. ids[name] is the file's inode
+    as the mirror last had it: turn.py's cut renames a new file over SID.jsonl (#4922), which may have grown past at
+    again before this looks (or while the link was down), so its size alone wouldn't tell"""
     if file is None:
         return at
     try:
-        size = file.stat().st_size
+        st = file.stat()
     except OSError:
         return at
-    if size < at:                       # made again, or cut: the mirror starts it over
+    size, ident = st.st_size, str(st.st_ino)
+    ids = {} if ids is None else ids
+    if size < at or (at and ids.get(name) and ids[name] != ident):  # made again, or cut: the mirror starts over
         say({"op": "reset", "file": name})
         at = 0
+    ids[name] = ident
     while at < size:
         with open(file, "rb") as f:
             f.seek(at)
@@ -334,7 +340,8 @@ def tail(name, file, at):
         if cut < 0 and len(data) < CHUNK:
             break                       # a line still being written
         data = data[:cut + 1] if cut >= 0 else data
-        say({"op": "tail", "file": name, "at": at, "to": at + len(data), "data": data.decode("utf-8", "replace")})
+        say({"op": "tail", "file": name, "at": at, "to": at + len(data), "id": ident,
+             "data": data.decode("utf-8", "replace")})
         at += len(data)
     return at
 
@@ -469,6 +476,7 @@ def put(a):
 def serve(a):
     sid = a["sid"]
     at = {"events": int(a.get("events") or 0), "transcript": int(a.get("transcript") or 0)}
+    ids = {k: str(a.get(k + "_id") or "") for k in at}     # the files' inodes as the mirror had them (tail)
     seen = int(a.get("taken") or 0)
     back = int(a.get("returned") or 0)
     calls_at = int(a.get("calls") or 0)
@@ -490,8 +498,8 @@ def serve(a):
     while True:
         if transcript is None and time.time() - looked > FIND_EVERY:
             transcript, looked = find_transcript(sid, spec), time.time()
-        at["events"] = tail("events", path(sid, ".jsonl"), at["events"])
-        at["transcript"] = tail("transcript", transcript, at["transcript"])
+        at["events"] = tail("events", path(sid, ".jsonl"), at["events"], ids)
+        at["transcript"] = tail("transcript", transcript, at["transcript"], ids)
         calls_at = tail_calls(sid, calls_at)
         took = taken(sid)
         if seen > len(took):            # the host's runs folder was emptied: from the start again
