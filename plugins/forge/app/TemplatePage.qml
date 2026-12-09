@@ -49,6 +49,11 @@ Item {
             glyph: "sparkles"; glyphSize: 16; tip: page.t && page.t.own ? "Change it with Claude" : "Change a copy with Claude"; keys: "⌘J"; tipAlign: "right"
             onClicked: page.toClaude()
         }
+        AppIconButton {
+            c: page.c; visible: page.preview !== null && stage.shows
+            glyph: "maximize"; glyphSize: 18; tip: "Full screen: the model alone"; keys: "f"; tipAlign: "right"
+            onClicked: stage.enlarge()
+        }
     }
     PageBack { id: backButton; c: page.c; head: head; keys: "Esc"; onClicked: page.back() }
 

@@ -40,6 +40,11 @@ Item {
         subtitle: page.item ? [page.several ? page.store.amount(page.item, 1) : page.draft.model, page.item.size.map(n => Math.round(n)).join(" × ") + " mm"].join("  ·  ") : ""
         AppIconButton { c: page.c; glyph: "pencil"; tip: "Rename"; keys: "r"; tipAlign: "right"; onClicked: page.actions.rename(page.row) }
         AppIconButton { c: page.c; glyph: "trash-2"; tip: "To the trash"; keys: "d"; tipAlign: "right"; onClicked: page.actions.trash(page.row) }
+        AppIconButton {
+            c: page.c; visible: page.preview !== null && stage.shows
+            glyph: "maximize"; glyphSize: 18; tip: "Full screen: the model alone"; keys: "f"; tipAlign: "right"
+            onClicked: stage.enlarge()
+        }
     }
     PageBack { id: backButton; c: page.c; head: head; keys: "h"; onClicked: page.back() }
 

@@ -4,7 +4,7 @@ import qs
 import qs.kit
 
 // The model alone, full screen (#4846): what a page's bed shows (a print's page, a template being designed), without the
-// bed or brim, on the dark of the menus, to see its shape from any side. Over the whole window, which goes full screen
+// bed or brim, on the colour of the bed, to see its shape from any side. Over the whole window, which goes full screen
 // with it when it is the one in use. A drag or the arrows turn it, the wheel zooms, w a s d fly (q e down and up, ⇧
 // faster), 0 or a double click looks at it all again; Esc or f go back to the page as it was. The page's own view is left as it was:
 // this one is a second view (Stage, bare) bound to the same model, so a change Claude makes meanwhile shows here too.
@@ -51,7 +51,7 @@ Item {
     // The page it came from went away (its print to the trash, another template): nothing to show
     Connections { target: preview.source; function onVisibleChanged() { if (!preview.source.visible) preview.close() } }
 
-    Rectangle { anchors.fill: parent; color: Theme.bg }
+    Rectangle { anchors.fill: parent; color: preview.c.raised }      // the bed's colour, without the bed
     // Clicks stop here: the 3D view's handlers grab only passively, and the press would go on to the page under it
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: w => w.accepted = true }
     Stage {
@@ -119,7 +119,7 @@ Item {
     AppIconButton {
         anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 14
         c: preview.c
-        glyph: "minimize"; tip: "Back to the page"; keys: "Esc"; tipAlign: "right"
+        glyph: "minimize"; glyphSize: 18; tip: "Back to the page"; keys: "Esc"; tipAlign: "right"
         onClicked: preview.close(false)
     }
     Text {
