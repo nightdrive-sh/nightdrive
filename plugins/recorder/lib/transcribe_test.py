@@ -156,6 +156,21 @@ class Transcribe(unittest.TestCase):
         self.assertEqual((self.rec / "Talk.txt").read_text(), "the old one\n")
         self.assertEqual(self.status(), [])
 
+    def test_cancel_leaves_a_pid_given_to_another_program(self):
+        # A run killed outright leaves its job; its pid, given since to another program, gets no signal (review)
+        other = subprocess.Popen(["sleep", "30"])
+        try:
+            jobs = Path(self.env["XDG_RUNTIME_DIR"]) / "recorder/transcribe"
+            jobs.mkdir(parents=True)
+            (jobs / "Talk.json").write_text(json.dumps({"name": "Talk", "state": "running", "pid": other.pid,
+                                                         "done": 0, "total": 3, "error": None}))
+            self.assertEqual(self.py("transcribe.py", "cancel", "Talk")["state"], "cancelled")
+            time.sleep(0.2)
+            self.assertIsNone(other.poll())
+        finally:
+            other.kill()
+            other.wait()
+
     def test_a_run_whose_job_is_gone_doesnt_write(self):
         # Cancelled with its signal missed (or come after the last piece): run sees its job gone and writes nothing
         (self.rec / "Talk.txt").write_text("the old one\n")

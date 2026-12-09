@@ -107,17 +107,18 @@ def data_ranges(fd, start, end):
 
 
 def copy(r, w, start, length, at):
-    """length bytes of r from start, written into w at at (holes left as holes)."""
-    for lo, hi in data_ranges(r.fileno(), start, start + length):
-        r.seek(lo)
+    """length bytes of r from start, written into w at at (holes left as holes). Read with pread on r's descriptor,
+    whose offset data_ranges moves: a buffered read after its lseek would take bytes from the wrong place."""
+    fd = r.fileno()
+    for lo, hi in data_ranges(fd, start, start + length):
         w.seek(at + lo - start)
-        left = hi - lo
-        while left:
-            block = r.read(min(COPY_BLOCK, left))
+        pos = lo
+        while pos < hi:
+            block = os.pread(fd, min(COPY_BLOCK, hi - pos), pos)
             if not block:
                 return     # the piece got shorter meanwhile: the rest stays zeros (silence)
             w.write(block)
-            left -= len(block)
+            pos += len(block)
 
 
 def join(pieces, out):
@@ -144,7 +145,7 @@ def join(pieces, out):
             w.write(header(rate, channels, bits, total))
             at = 44
             for p, info in infos:
-                with p.open("rb") as r:
+                with p.open("rb", buffering=0) as r:
                     copy(r, w, info.offset, info.length, at)
                 at += info.length
             w.truncate(at)   # its full length, a hole at the end too

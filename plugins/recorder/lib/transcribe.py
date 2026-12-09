@@ -72,6 +72,16 @@ def alive(pid):
         return False
 
 
+def is_run(pid, name):
+    """pid is still this recording's transcribe.py run, not a pid the system has since given to another program (a
+    run killed by the OOM killer leaves its job behind): cancel signals only that."""
+    try:
+        cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    except (OSError, TypeError):
+        return False
+    return any(a.endswith(b"transcribe.py") for a in cmdline) and name.encode() in cmdline
+
+
 def status():
     """The jobs on file, oldest first. One whose process is gone without a word (killed, a crash) counts as failed."""
     jobs = []
@@ -119,7 +129,7 @@ def cancel(who):
     if not job:
         raise TranscribeError(f"{name} isn't being transcribed.")
     job_file(name).unlink(missing_ok=True)   # first: a queued one sees it gone and doesn't begin
-    if job["state"] != "failed" and alive(job.get("pid")):
+    if job["state"] != "failed" and is_run(job.get("pid"), name):
         pid = job["pid"]
         try:
             # start's run leads a session of its own: its ffmpeg and voxtype go with it. A terminal's --wait run is in
@@ -157,7 +167,8 @@ def run(name, progress=None):
         tmp = Path(tempfile.mkdtemp(prefix="transcribe-", dir=RUNTIME))
         try:
             job["state"] = "running"
-            write_job(job)
+            if job_file(name).exists():
+                write_job(job)
             path = recordings.find(name)
             language = settings.get()["language"]
             points = voxtype.cut_points(wav.duration(path), voxtype.silences(path))

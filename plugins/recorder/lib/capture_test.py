@@ -128,6 +128,19 @@ class Wav(unittest.TestCase):
                                     str(out)], capture_output=True, text=True)
             self.assertAlmostEqual(float(probe.stdout), (2 * big + 20) / 96000, delta=0.01)
 
+    def test_a_piece_with_holes_is_copied_byte_for_byte(self):
+        # Ranges of data between holes (a piece's unwritten extents after a power cut): each in its place (review)
+        p = self.dir / "holes.wav"
+        size = 300 * 1024
+        with p.open("wb") as f:
+            f.write(wav.header(48000, 1, 16, 3 * size + 2 * 65536))
+            for i, byte in enumerate((b"\x11", b"\x22", b"\x33")):
+                f.seek(44 + i * (size + 65536))
+                f.write(byte * size)
+        out = self.dir / "out.wav"
+        wav.join([p], out)
+        self.assertEqual(out.read_bytes()[44:], p.read_bytes()[44:])
+
     def test_a_piece_past_4_gib_is_read_whole(self):
         # pw-record (libsndfile) writes 0xFFFFFFFF past 4 GiB; another writer may wrap the size round
         length = 4_400_000_000
