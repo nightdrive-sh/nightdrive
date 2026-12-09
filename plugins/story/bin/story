@@ -63,7 +63,8 @@ Usage: story [-p STORY] [command]
   restore ID NAME…   trash's undo: back from the trash (NAME: trash's names) and to its place (--under ID --index N)
   read ID            its text (--json: with its path and md5)
   write ID           its whole text replaced by stdin (--json; --expect MD5: only while it is still that text, else
-                     exit status 3; --md5 MD5: only if stdin is that text, whole), as the window saves
+                     exit status 3; --md5 MD5: only if stdin is that text, whole), as the window saves; an empty
+                     stdin is refused without --md5 or --empty
 
   drafts             Claude's drafts in STORY: each one's id, file, line and title (--json)
   draft ID           a new draft at the end of file ID, its text from stdin, between <!-- draft dN: TITLE --> and

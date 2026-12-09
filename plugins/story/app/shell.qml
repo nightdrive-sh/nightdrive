@@ -198,7 +198,7 @@ ShellRoot {
 
         // What was written is saved before Story goes, then what is still running or waiting (next)
         property bool quitting: false
-        function quit() { quitting = true; editor.flush(true); next() }
+        function quit() { quitting = true; store.flushRemember(); editor.flush(true); next() }
         // A save that never answers (story.py stuck): gone after a moment all the same; --md5 keeps a cut one out
         Timer { running: win.quitting; interval: 5000; onTriggered: Qt.quit() }
 

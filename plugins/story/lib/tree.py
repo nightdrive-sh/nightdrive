@@ -14,7 +14,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from projects import ORDER_FILE, StoryError, clean_name
+from projects import ORDER_FILE, StoryError, clean_name, locked, write_json
 
 SUFFIX = ".md"
 TRASHED_KEEP = 20          # the trashed nodes' order kept for restore: the latest so many
@@ -62,6 +62,7 @@ class Tree:
         trashed = data.get("trashed")
         self.trashed = trashed if isinstance(trashed, dict) else {}
         self.kept = {k: v for k, v in data.items() if k not in ("version", "tree", "trashed")}
+        self.read_kept = json.loads(json.dumps(self.kept))    # as read: what this command changed, save() tells by it
         tree = data.get("tree", [])
         return tree if isinstance(tree, list) else []
 
@@ -150,12 +151,30 @@ class Tree:
         def plain(nodes):
             return [dict({"id": n["id"]}, **({"children": plain(n["children"])} if n["children"] else {}))
                     for n in nodes]
-        tmp = self.path / (ORDER_FILE + ".tmp")
-        data = dict({"version": 1, "tree": plain(self.nodes)}, **self.kept)
-        if self.trashed:
-            data["trashed"] = dict(list(self.trashed.items())[-TRASHED_KEEP:])
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(tmp, self.path / ORDER_FILE)
+        # Under the story's lock, over the file as it is now: what another command wrote since this one read it (a
+        # draft's id given, drafts.py) is kept, and only what this one changed is its own (#4795)
+        with locked(self.path):
+            try:
+                disk = json.loads((self.path / ORDER_FILE).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                disk = {}
+            disk = disk if isinstance(disk, dict) else {}
+            kept = {k: v for k, v in disk.items() if k not in ("version", "tree", "trashed")}
+            for k in set(self.kept) | set(self.read_kept):
+                if self.kept.get(k) != self.read_kept.get(k):
+                    if k in self.kept:
+                        kept[k] = self.kept[k]
+                    else:
+                        kept.pop(k, None)
+            # A draft id is never given twice: the higher count stays, whoever wrote it
+            counts = [c for c in (disk.get("drafts"), self.kept.get("drafts")) if isinstance(c, int)]
+            if counts:
+                kept["drafts"] = max(counts)
+            self.kept, self.read_kept = kept, json.loads(json.dumps(kept))
+            data = dict({"version": 1, "tree": plain(self.nodes)}, **self.kept)
+            if self.trashed:
+                data["trashed"] = dict(list(self.trashed.items())[-TRASHED_KEEP:])
+            write_json(self.path / ORDER_FILE, data, ensure_ascii=False)
 
     # Paths ---------------------------------------------------------------------------------------------------------
 

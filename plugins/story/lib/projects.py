@@ -3,9 +3,12 @@ the story is), Characters/ (a file per character) and the story's own files, and
 (tree.py). The window's last project and the file open in each are kept in the state folder, not in the project, so a
 project stays only the story's files."""
 
+import fcntl
 import json
 import os
 import re
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(os.environ.get("STORIES_DIR") or Path.home() / "Documents" / "Stories")
@@ -20,6 +23,33 @@ OVERVIEW_TEXT = """# {name}
 What this story is: its world, its tone, where it starts and where it is going. Claude reads this beside the
 characters when it helps you write.
 """
+
+
+@contextmanager
+def locked(path):
+    """One writer at a time over a file kept as JSON (#4795): the story's .story.json (tree.py, drafts.py) or the
+    window's state, read again and written back inside, so two commands at once don't lose what the other wrote.
+    The lock is on the folder itself (flock), so a story gets no lock file of its own."""
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def write_json(path, data, indent=2, ensure_ascii=True):
+    """path written whole: a temporary file of its own beside it (mkstemp, never a fixed name two writers share), then
+    one rename"""
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, indent=indent, ensure_ascii=ensure_ascii) + "\n")
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 class StoryError(Exception):
@@ -83,9 +113,18 @@ def read_state():
 
 def write_state(state):
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = STATE.with_name(STATE.name + ".tmp")
-    tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, STATE)
+    write_json(STATE, state)
+
+
+@contextmanager
+def changing_state():
+    """The state read under the lock and written back after the block changed it: `pick`s the window runs as j and k
+    go by and a `prefs` at once each keep the other's (#4795)"""
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    with locked(STATE.parent):
+        state = read_state()
+        yield state
+        write_state(state)
 
 
 def current():
@@ -98,22 +137,25 @@ def current():
 def pick(name, file_id=None):
     """The window's project, and the file open in it, for next time."""
     project_path(name)
-    state = read_state()
-    state["project"] = name
-    if file_id is not None:
-        state.setdefault("open", {})[name] = file_id
-    write_state(state)
+    with changing_state() as state:
+        state["project"] = name
+        if file_id is not None:
+            if not isinstance(state.get("open"), dict):
+                state["open"] = {}
+            state["open"][name] = file_id
     return {"project": name, "open": state.get("open", {}).get(name, "")}
 
 
 def prefs(**given):
     """The window's own choices (the Claude pane shown or hidden), kept with its state; given ones (not None) set"""
-    state = read_state()
-    kept = state.get("prefs") if isinstance(state.get("prefs"), dict) else {}
     changed = {k: v for k, v in given.items() if v is not None}
-    if changed:
+    if not changed:
+        state = read_state()
+        kept = state.get("prefs") if isinstance(state.get("prefs"), dict) else {}
+        return dict({"claude": "shown"}, **kept)
+    with changing_state() as state:
+        kept = state.get("prefs") if isinstance(state.get("prefs"), dict) else {}
         state["prefs"] = kept = dict(kept, **changed)
-        write_state(state)
     return dict({"claude": "shown"}, **kept)
 
 

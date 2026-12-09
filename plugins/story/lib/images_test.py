@@ -121,6 +121,41 @@ class ImagesTest(unittest.TestCase):
         self.assertIn(str(self.root / "Characters/Jack.md"), given)
         self.assertIn(str(self.root / "Characters/Jack 2.png"), given)
 
+    def test_a_shared_picture_stays_when_its_character_is_trashed(self):
+        # A picture of the story's own listed for Jack, and one of his that a chapter shows: neither goes with him (#4795)
+        self.add_three()
+        (self.root / "Images").mkdir()
+        (self.root / "Images/x.png").write_bytes(PIXEL)
+        (self.root / "Day 1.md").write_text("# Day 1\n\n![](Images/x.png)\n![](Characters/Jack%202.png)\n")
+        self.p("images", "Characters/Jack.md", "--add", str(self.root / "Images/x.png"), "--json")
+        self.assertIn("Images/x.png", self.paths("Characters/Jack.md"))
+        with mock.patch("tree.nightdrive", return_value={"names": []}) as trash:
+            self.p("trash", "Characters/Jack.md", "--json")
+        given = trash.call_args.args
+        self.assertIn(str(self.root / "Characters/Jack.jpg"), given)
+        self.assertNotIn(str(self.root / "Images/x.png"), given)
+        self.assertNotIn(str(self.root / "Characters/Jack 2.png"), given)
+
+    def test_a_listed_path_outside_the_story_is_left_out(self):
+        # .story.json written by hand: ×, a rename or a trash never reach a file outside the story (#4795)
+        outside = self.src / "keep.png"
+        outside.write_bytes(PIXEL)
+        order = self.root / ".story.json"
+        data = json.loads(order.read_text())
+        data["images"] = {"Characters/Jack.md": [str(outside), os.path.relpath(outside, self.root / "Characters"),
+                                                 os.path.relpath(outside, self.root)]}
+        order.write_text(json.dumps(data))
+        os.symlink(self.src, self.root / "Out")
+        data["images"]["Characters/Jack.md"].append("Out/keep.png")
+        order.write_text(json.dumps(data))
+        self.assertEqual(self.paths("Characters/Jack.md"), [])
+        code, _, err = run("-p", self.name, "images", "Characters/Jack.md", "--remove", "Out/keep.png")
+        self.assertEqual(code, 1)
+        with mock.patch("tree.nightdrive", return_value={"names": []}) as trash:
+            self.p("trash", "Characters/Jack.md", "--json")
+        self.assertEqual(trash.call_args.args[-1], str(self.root / "Characters/Jack.md"))
+        self.assertTrue(outside.exists())
+
     def test_removed_to_the_trash(self):
         self.add_three()
         with mock.patch("tree.nightdrive", return_value={"names": ["x"]}) as trash:

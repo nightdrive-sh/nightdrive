@@ -6,6 +6,7 @@ rules; the window's prefs keep the pane shown or hidden."""
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -42,9 +43,17 @@ class ChatTest(unittest.TestCase):
         self.assertIn(f"# {self.name}", text)
         self.assertIn("`Overview.md`", text)
         self.assertIn("`Characters/`", text)
-        self.assertIn(f'story -p "{self.name}" tree', text)
+        self.assertIn(f"story -p {shlex.quote(self.name)} tree", text)
         # Not one of the story's files
         self.assertNotIn(".claude", json.dumps(Tree(self.root).rows()))
+
+    def test_a_name_with_dollar_or_backtick_reaches_the_command_as_it_is(self):
+        # "Bob's $5 story" in double quotes was the shell's $5; a backtick would have run a command (#4795)
+        for name in ("Bob's $5 story", "a `touch x` b", 'say "hi"', "plain"):
+            out = subprocess.run(["bash", "-c", "printf %s " + chat.quoted(name)], capture_output=True, text=True,
+                                 cwd=self.root, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
+            self.assertEqual(out.stdout, name)
+        self.assertFalse((self.root / "x").exists())
 
     def test_guide_is_the_users_once_made(self):
         path = self.root / ".claude/CLAUDE.md"
@@ -76,7 +85,7 @@ class ChatTest(unittest.TestCase):
 
     def test_rules_name_the_storys_images(self):
         rules = chat.system(self.name, self.root)
-        self.assertIn(f'story -p "{self.name}" images', rules)
+        self.assertIn(f"story -p {shlex.quote(self.name)} images", rules)
         self.assertNotIn("The story's images now", rules)                   # none yet
         (self.root / "Characters/Jack.md").write_text("# Jack\n")
         (self.root / "Characters/Jack.jpg").write_bytes(b"x")

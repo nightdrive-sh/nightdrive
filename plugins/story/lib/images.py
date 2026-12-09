@@ -37,7 +37,17 @@ def stored(tree):
     data = tree.kept.get(KEY)
     if not isinstance(data, dict):
         return {}
-    return {k: [p for p in v if isinstance(p, str)] for k, v in data.items() if isinstance(k, str) and isinstance(v, list)}
+    root = tree.path.resolve()
+    return {k: [p for p in v if inside(root, p)] for k, v in data.items() if isinstance(k, str) and isinstance(v, list)}
+
+
+def inside(root, p):
+    """A path the order file may list: relative, without "..", and in the story where it leads (not through a link
+    out of it). One written there by hand or by another program ("../../x", "/home/…") would be trashed with ×
+    (remove()) or renamed into the story (follow()) (#4795)."""
+    if not isinstance(p, str) or not p or os.path.isabs(p) or ".." in Path(p).parts:
+        return False
+    return (root / p).resolve().is_relative_to(root)
 
 
 def store(tree, data):
@@ -82,8 +92,19 @@ def of(tree, nid, data=None):
 
 
 def own(tree, nid):
-    """The images to trash with a node: its own that aren't in its folder (a group's go with the folder)"""
-    return [p for p in of(tree, nid) if not p.startswith(nid + "/")]
+    """The images to trash with a node: those beside it named after it ("Jack.jpg", "Jack 2.png"), but not one in its
+    folder (a group's go with the folder), one another node lists, or one another file's text shows. One listed for it
+    from elsewhere in the story ("Images/map.png", which a chapter shows) stays where it is (#4795)."""
+    data = stored(tree)
+    elsewhere = {p for k, v in data.items() if k != nid for p in v}
+    folder, title = place(tree, nid)
+    named_so = set(named(folder, title, tree.path, elsewhere))
+    mine = [p for p in of(tree, nid, data) if p in named_so and not p.startswith(nid + "/")]
+    if not mine:
+        return []
+    # Its own text, or a group's files, may show it: they go with it
+    shown = shown_in(tree.path)
+    return [p for p in mine if all(f == nid or f.startswith(nid + "/") for f in shown.get(p, []))]
 
 
 def free(root, folder, title, ext):

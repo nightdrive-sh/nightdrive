@@ -13,7 +13,7 @@ reading and writing its files, as the window's editor saves them (MarkdownSaver:
     story.py [-p PROJECT] trash ID [--json]
     story.py [-p PROJECT] restore ID NAME… [--under ID] [--index N] [--json]     trash's undo
     story.py [-p PROJECT] read ID [--json]
-    story.py [-p PROJECT] write ID [--md5 MD5] [--expect MD5] [--json]     the text on stdin
+    story.py [-p PROJECT] write ID [--md5 MD5] [--expect MD5] [--empty] [--json]  the text on stdin
     story.py [-p PROJECT] pick [ID] [--json]
     story.py [-p PROJECT] drafts [--json]                  Claude's drafts in the story (drafts.py)
     story.py [-p PROJECT] draft ID [--title T] [--after-line N] [--json]     a new draft in file ID, its text on stdin
@@ -148,7 +148,7 @@ def parser():
     for name in ("trash", "read", "note"):
         s = sub.add_parser(name); s.add_argument("id"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("write"); s.add_argument("id"); s.add_argument("--json", action="store_true")
-    s.add_argument("--md5"); s.add_argument("--expect")
+    s.add_argument("--md5"); s.add_argument("--expect"); s.add_argument("--empty", action="store_true")
     s = sub.add_parser("pick"); s.add_argument("id", nargs="?"); s.add_argument("--json", action="store_true")
     sub.add_parser("drafts").add_argument("--json", action="store_true")
     s = sub.add_parser("images"); s.add_argument("id", nargs="?"); s.add_argument("--json", action="store_true")
@@ -185,7 +185,13 @@ def run(args):
         text = file_path(root, args.id).read_text(encoding="utf-8", errors="replace")
         return dict(brief(name, root, args.id, text), text=text), text
     if args.command == "write":
+        # The whole file replaced by what comes on stdin: nothing (a terminal, an empty pipe) would leave it empty, so an
+        # empty text is written only as the window's (--md5 says it came whole) or asked for with --empty (#4795)
+        if sys.stdin.isatty():
+            raise StoryError(f"write {args.id}: the file's new text goes on stdin (story -p NAME write ID < file).")
         text = stdin_text()
+        if not text and args.md5 is None and not args.empty:
+            raise StoryError(f"write {args.id}: no text came, so the file was left as it was (--empty to empty it).")
         write(root, args.id, text, args.expect, args.md5)
         return brief(name, root, args.id, text), f"Saved {args.id}"
     if args.command == "drafts":

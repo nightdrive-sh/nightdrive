@@ -30,12 +30,16 @@ Item {
         function onRowsChanged() { box.read() }
     }
 
-    // One command at a time; the row read again after each
-    function cmd(args, done) {
-        if (!node || runner.running) return
+    // One command at a time; the row read again after each. One asked while another runs (a drop or the picker's
+    // answer during the read every change and the 5 s refresh start) waits its turn, for the node it was asked for (#4795)
+    property var waiting: []
+    function cmd(args, done, forNode) {
+        const n = forNode || node
+        if (!n) return
+        if (runner.running) { waiting = waiting.concat([{ args: args, done: done, node: n }]); return }
         runner.done = done || null
-        runner.forNode = node
-        runner.command = store.inProject.concat(["images", node, "--json"], args)
+        runner.forNode = n
+        runner.command = store.inProject.concat(["images", n, "--json"], args)
         runner.running = true
     }
     function read() { if (node) { if (runner.running) runner.again = true; else cmd([]) } }
@@ -69,7 +73,11 @@ Item {
         stderr: StdioCollector {
             onStreamFinished: if (text.trim()) box.message(text.trim().split("\n").pop(), true)
         }
-        onExited: if (again) { again = false; box.read() }
+        onExited: {
+            const w = box.waiting
+            if (w.length) { box.waiting = w.slice(1); box.cmd(w[0].args, w[0].done, w[0].node) }
+            else if (again) { again = false; box.read() }
+        }
     }
 
     // The desktop's file picker (as Contacts' photo): several at once, pictures only

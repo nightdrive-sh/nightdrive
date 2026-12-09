@@ -11,9 +11,8 @@ user's to add to. Hidden (a dot folder), so the tree doesn't list it among the s
                                                           stop, permit, new; say adds --dir, --name and --system
 """
 
-import json
 import os
-import re
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -91,7 +90,7 @@ def key(root):
 
 def quoted(name):
     """The story's name as a shell takes it"""
-    return name if re.fullmatch(r"[\w.-]+", name) else json.dumps(name, ensure_ascii=False)
+    return shlex.quote(name)      # in single quotes: "$5" or a backtick in "…" would be the shell's (#4795)
 
 
 def guide(name, root):

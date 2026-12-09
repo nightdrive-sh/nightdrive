@@ -19,7 +19,7 @@ import os
 import re
 from pathlib import Path
 
-from projects import ORDER_FILE, StoryError
+from projects import ORDER_FILE, StoryError, locked, write_json
 
 OPEN = re.compile(r"^<!-- draft (d\d+)(?::[ \t]*(.*?))?[ \t]*-->[ \t]*$")
 CLOSE = re.compile(r"^<!-- /draft (d\d+) -->[ \t]*$")
@@ -102,21 +102,21 @@ def find(root, did):
 
 
 def next_id(root):
-    """A new draft's id: past every id in the files and every one given before (kept in .story.json)"""
+    """A new draft's id: past every id in the files and every one given before (kept in .story.json), counted under the
+    story's lock, so a tree change at the same moment doesn't write an older count back (tree.py)"""
     root = Path(root)
     order = root / ORDER_FILE
-    try:
-        data = json.loads(order.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        data = {}
-    data = data if isinstance(data, dict) else {}
-    given = data.get("drafts", 0)
-    given = given if isinstance(given, int) else 0
-    n = max([given] + [int(d["id"][1:]) for d in in_story(root)]) + 1
-    data["drafts"] = n
-    tmp = root / (ORDER_FILE + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, order)
+    with locked(root):
+        try:
+            data = json.loads(order.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        data = data if isinstance(data, dict) else {}
+        given = data.get("drafts", 0)
+        given = given if isinstance(given, int) else 0
+        n = max([given] + [int(d["id"][1:]) for d in in_story(root)]) + 1
+        data["drafts"] = n
+        write_json(order, data, ensure_ascii=False)
     return f"d{n}"
 
 

@@ -51,6 +51,7 @@ Item {
     // A story picked: its tree read, and the file it had open last (projects' open) picked once it is
     function open(name, fileId) {
         if (name === project && !fileId) return
+        flushRemember()                  // the story before's file, still waiting to be remembered
         project = name
         path = ""
         rows = []
@@ -62,10 +63,15 @@ Item {
         refresh()
         remember()
     }
-    // The story and file for next time (projects' current and open)
-    function remember() {
+    // The story and file for next time (projects' current and open): once the picking stops, not a python per row j
+    // and k go by, each writing the state over a prefs written meanwhile (#4795)
+    function remember() { if (project) rememberer.restart() }
+    function rememberNow() {
+        rememberer.stop()
         if (project) Quickshell.execDetached(inProject.concat(["pick"], file ? [picked] : []))
     }
+    function flushRemember() { if (rememberer.running) rememberNow() }
+    Timer { id: rememberer; interval: 400; onTriggered: store.rememberNow() }
     function pick(id) { if (id === picked) return; picked = id; if (file) remember() }
     function step(d) { if (shown.length) pick(shown[Math.max(0, Math.min(shown.length - 1, (index < 0 ? 0 : index) + d))].id) }
     function pickAt(i) { if (shown.length) pick(shown[Math.max(0, Math.min(shown.length - 1, i))].id) }

@@ -24,9 +24,15 @@ import story  # noqa: E402
 from tree import Tree  # noqa: E402
 
 
-def run(*args, stdin=""):
+class Tty(io.TextIOWrapper):
+    def isatty(self):
+        return True
+
+
+def run(*args, stdin="", tty=False):
     out, err = io.StringIO(), io.StringIO()
-    with redirect_stdout(out), redirect_stderr(err), mock.patch("sys.stdin", io.TextIOWrapper(io.BytesIO(stdin.encode()))):
+    given = (Tty if tty else io.TextIOWrapper)(io.BytesIO(stdin.encode()))
+    with redirect_stdout(out), redirect_stderr(err), mock.patch("sys.stdin", given):
         code = story.main(list(args))
     return code, json.loads(out.getvalue()) if code == 0 and "--json" in args else out.getvalue(), err.getvalue()
 
@@ -161,6 +167,62 @@ class StoryTest(unittest.TestCase):
         code, _, _ = self.p("write", "Overview.md", "--json", "--md5", md5, stdin="# Over")
         self.assertEqual(code, 1)
         self.assertEqual((self.root / "Overview.md").read_text(), text)
+
+    def test_an_empty_write_leaves_the_file(self):
+        # Nothing on stdin (an empty pipe, a terminal) emptied the file; now only --md5 (the window's) or --empty (#4795)
+        old = (self.root / "Overview.md").read_text()
+        code, _, err = self.p("write", "Overview.md", stdin="")
+        self.assertEqual(code, 1)
+        self.assertIn("--empty", err)
+        self.assertEqual((self.root / "Overview.md").read_text(), old)
+        code, _, _ = run("-p", self.name, "write", "Overview.md", "--empty", tty=True)
+        self.assertEqual(code, 1)
+        self.assertEqual((self.root / "Overview.md").read_text(), old)
+        code, _, _ = self.p("write", "Overview.md", "--md5", hashlib.md5(b"").hexdigest(), stdin="")
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / "Overview.md").read_text(), "")
+        (self.root / "Overview.md").write_text(old)
+        code, _, _ = self.p("write", "Overview.md", "--empty", stdin="")
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / "Overview.md").read_text(), "")
+
+    def test_a_tree_change_keeps_a_draft_id_given_meanwhile(self):
+        # Tree.save wrote back .story.json as it read it, so a draft's count given between was lost (#4795)
+        tree = Tree(self.root)
+        self.p("draft", "Overview.md", "--title", "T", stdin="text")
+        given = json.loads((self.root / ".story.json").read_text())["drafts"]
+        tree.save()
+        self.assertEqual(json.loads((self.root / ".story.json").read_text())["drafts"], given)
+        # And what this one changed is still its own
+        tree.kept["images"] = {"Overview.md": ["x.png"]}
+        tree.save()
+        data = json.loads((self.root / ".story.json").read_text())
+        self.assertEqual((data["drafts"], data["images"]), (given, {"Overview.md": ["x.png"]}))
+        self.assertEqual([p.name for p in self.root.iterdir() if p.name.endswith(".tmp")], [])
+
+    def test_state_writers_at_once_keep_each_others(self):
+        # pick as j and k go by and prefs at once: each kept the other's or failed on one .tmp name (#4795)
+        import threading
+        errors = []
+
+        def picks():
+            try:
+                for i in range(40):
+                    projects.pick(self.name, f"F{i}.md")
+            except Exception as e:      # noqa: BLE001 (the test's own failure)
+                errors.append(e)
+        threads = [threading.Thread(target=picks) for _ in range(3)]
+        for t in threads:
+            t.start()
+        for i in range(40):
+            projects.prefs(claude="hidden" if i % 2 else "shown")
+        projects.prefs(claude="hidden")
+        for t in threads:
+            t.join()
+        self.assertEqual(errors, [])
+        state = projects.read_state()
+        self.assertEqual(state["prefs"], {"claude": "hidden"})
+        self.assertEqual(state["project"], self.name)
 
     def test_no_file_outside_the_story(self):
         code, _, err = self.p("read", "../../etc/passwd", "--json")
