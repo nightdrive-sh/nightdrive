@@ -127,7 +127,7 @@ class There(unittest.TestCase):
         self.conf = self.home / ".config/nightdrive"
         self.conf.mkdir(parents=True, exist_ok=True)
         self.access("allow")
-        (self.conf / "claude-allowed.json").write_text(json.dumps({"version": 1, "allowed": {"tasks_run": ["App"]}}))
+        (self.conf / "claude-allowed.json").write_text(json.dumps({"version": 1, "allowed": {"tasks_run": ["App (asked from host)"]}}))
 
     def notmuch(self, *args):
         return subprocess.run(["notmuch", *args], env=self.env, capture_output=True, text=True, check=True).stdout

@@ -45,7 +45,6 @@ from datetime import datetime
 
 import account
 import connectors
-import given_mail
 import handoff
 import mcp_servers
 import one_run
@@ -54,6 +53,7 @@ import pm_brief
 import pm_news
 import runs
 import store
+import user_given
 import work
 
 PMS = work.CONFIG / "pm.json"
@@ -237,7 +237,7 @@ def start(ref, text=None, opener="", acct=""):
 
 
 def _start(lst, text, opener, acct):
-    given_mail.note(given_mail.of_pm(lst), text)        # before its turn, which may read it at once (#4624)
+    user_given.note(user_given.of_pm(lst), text)        # before its turn, which may read it at once (#4624)
     sid = session(lst)
     if one_run.alive(sid):
         if text is None:
@@ -279,7 +279,7 @@ def say(ref, text, address="", acct="", replace=""):
     """The user's, from the window: kept while a turn runs, typed into a terminal that shows it, else a turn.
     replace: your queued message this one takes the place of (work.say, #4052)"""
     lst = store.find_list(ref)
-    given_mail.note(given_mail.of_pm(lst), text)
+    user_given.note(user_given.of_pm(lst), text)
     sid = session(lst)
     out = {"list": lst["name"], "name": name(lst), "replaced": False}
     if replace and sid and runs.replace_queued(sid, replace, text):
@@ -317,8 +317,8 @@ def stop(ref):
 
 def permit(ref, allow, chosen=(), said="", request=None):
     lst = store.find_list(ref)
+    user_given.answered(user_given.of_pm(lst), runs.asking(own(lst)) or {}, chosen, said)    # first: work.permit
     ask = runs.answer(own(lst), allow, chosen, said, request)
-    given_mail.answered(given_mail.of_pm(lst), ask, chosen, said)
     return {"list": lst["name"], "tool": ask["tool"], "allowed": allow}
 
 
@@ -329,7 +329,7 @@ def message(ref, text):
     who = handoff.caller()
     if who.get("pm") == lst["id"]:
         raise ValueError(f"This is {name(lst)} itself.")
-    given_mail.note(given_mail.of_pm(lst), text)
+    user_given.note(user_given.of_pm(lst), text)
     said = handoff.sender(who) + "\n\n" + text
     out = {"list": lst["name"], "name": name(lst), "session": sid}
     if runs.running(sid):
@@ -414,7 +414,7 @@ def _back(lst, sid):
 
 
 def asks(ref):
-    return f"first {store.find_list(ref)['name']}"
+    return handoff.access_key(store.find_list(ref)["name"])
 
 
 # The command

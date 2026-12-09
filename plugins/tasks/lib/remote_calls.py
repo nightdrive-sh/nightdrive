@@ -15,11 +15,14 @@ gives is a folder on its own host, made HOST:PATH here, and a terminal (this des
 mail_thread (#4624) reads only the mails the user gave its task or project manager (given_mail.py): no other mail
 leaves this computer, whatever Access lets Claude read here. Text and the attachments' names, not the files.
 open_address (#4644) opens a page in the browser here; a localhost in it is the host's (remote_address.py).
+A step's command (tasks_edit step_command, #4702) is the host's too: it is kept as `ssh -t HOST 'COMMAND'`, so the
+step's Run and Copy run it there, not in a shell here.
 """
 
 import base64
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -149,6 +152,10 @@ def tools(host="", env=None):
                 "computer's own, as you use it here: its port is brought to the user's computer over ssh, so a dev "
                 "server needs no other address. A page that is only a file: "
                 f"{remote_address.SERVE[0].lower()}{remote_address.SERVE[1:]}"))
+        if t["name"] == "tasks_edit":
+            t = dict(t, description=t.get("description", "") + (
+                f" This session runs on {host or 'another computer'}: a step_command is a command there, as you would "
+                f"run it in your shell; the user's Run and Copy give it as ssh -t {host or 'HOST'} '…'."))
         if t["name"] == "tasks_run":
             t = dict(t, description=t.get("description", "") + (
                 f" This session runs on {host or 'another computer'}: dir is a folder there (a full path or ~/…), "
@@ -182,6 +189,21 @@ def unpack(call, into):
             paths.append(str(d / safe))
         args[key] = paths
     return args
+
+
+def on_host(command, host):
+    """A command the host's session gave, as this computer runs it there (a terminal for its questions)"""
+    return f"ssh -t {shlex.quote(host)} {shlex.quote(command)}"
+
+
+def edit_args(args, host):
+    """tasks_edit's arguments from a session on host: a step's command runs there; ValueError without the host"""
+    command = args.get("step_command")
+    if not isinstance(command, str) or not command.strip():
+        return args
+    if not host:
+        raise ValueError("This session's host isn't known, so where step_command runs can't be told: leave it out.")
+    return dict(args, step_command=on_host(command, host))
 
 
 def run_args(args, host):
@@ -246,6 +268,8 @@ def apply(sid, call, host=""):
             args = unpack(call, into)
             if name == "tasks_run":
                 args = run_args(args, host)
+            elif name == "tasks_edit":
+                args = edit_args(args, host)
         except (OSError, ValueError) as e:
             return error(str(e))
         try:

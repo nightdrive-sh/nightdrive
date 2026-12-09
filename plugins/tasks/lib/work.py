@@ -31,7 +31,6 @@ from pathlib import Path
 import account
 import build
 import connectors
-import given_mail
 import lander
 import landing
 import mcp_servers
@@ -44,6 +43,7 @@ import runs
 import session_index
 import store
 import track
+import user_given
 import worktree
 from folders import FOLDERS, WORKTREES, folder, folders, set_folder, set_worktree, worktree_on, worktree_settings  # noqa: F401
 from ics import Line
@@ -289,7 +289,7 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener="", a
 
 def _start(ref, kind, text, model, effort, given, opener, acct, extra):
     task, n, sid, where, lst = session_of(ref, given, kind)
-    given_mail.note(given_mail.of_task(task), text)     # before its turn, which may read it at once (#4624)
+    user_given.note(user_given.of_task(task), text)     # before its turn, which may read it at once (#4624)
     if one_run.alive(sid):
         if text is None:
             one_run.refuse(n, sid, "Create plan" if kind == "plan" else "Do task")
@@ -373,7 +373,7 @@ def say(ref, text, address="", replace=""):
     replace: your queued message this one takes the place of (↑ in the field, #4052); when the turn has taken it
     already, this goes as a new message (replaced false)."""
     _, _, task = store.find(ref)
-    given_mail.note(given_mail.of_task(task), text)
+    user_given.note(user_given.of_task(task), text)
     if text.strip():
         track.answered(task)
         track.unready(ref)      # your message is its next turn, typed or queued too (#4054)
@@ -421,8 +421,9 @@ def permit(ref, allow, chosen=(), said="", request=None):
     sid = task.get(SESSION)
     if not sid:
         raise ValueError(f"#{numbering.number(task)} has no session.")
+    # Before the answer is written: the mirror sends it at once, with only the files given by then (#4702)
+    user_given.answered(user_given.of_task(task), runs.asking(sid) or {}, chosen, said)
     ask = runs.answer(sid, allow, chosen, said, request)
-    given_mail.answered(given_mail.of_task(task), ask, chosen, said)
     track.answered(task)
     return {"number": numbering.number(task), "tool": ask["tool"], "allowed": allow}
 

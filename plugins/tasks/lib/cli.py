@@ -61,7 +61,6 @@ import build
 import carry
 import chat
 import done
-import given_mail
 import ics
 import inner_done
 import inside
@@ -86,6 +85,7 @@ import steps
 import store
 import track
 import uncommitted
+import user_given
 import waits_for
 import when
 import work
@@ -275,7 +275,7 @@ def cmd_add(a):
         if held:
             store.save(held[1], held[2])
         store.settle(sid)
-    given_mail.note(given_mail.of_task(task), f"{title}\n{a.note or ''}")    # for a run on another computer (#4624)
+    user_given.note(user_given.of_task(task), f"{title}\n{a.note or ''}")    # for a run on another computer (#4624)
     return changed(lst, task, sid, a, "Added", "task.added")
 
 
@@ -335,7 +335,7 @@ def cmd_edit(a):
         return out
     lst, task, sid, before = out.pop("change")
     if a.title is not None or a.note is not None or a.note_append is not None:
-        given_mail.note(given_mail.of_task(task), "\n".join(x for x in (a.title, a.note, a.note_append) if x), before)
+        user_given.note(user_given.of_task(task), "\n".join(x for x in (a.title, a.note, a.note_append) if x), before)
     return changed(lst, task, sid, a, "Changed", **out)
 
 

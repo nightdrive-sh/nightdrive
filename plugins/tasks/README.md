@@ -144,7 +144,9 @@ HOST:PATH` (HOST as ssh knows it: a `Host` in `~/.ssh/config`, or `user@host`). 
 user unit of their own, and go on when the connection drops or this computer sleeps; Tasks mirrors them over one ssh
 connection, catching up once it is back, so the thread, Allow and Deny, Stop and your messages work as for a folder here.
 Pictures and files you paste or drop into a message go along: copied to the host first (`~/.cache/nightdrive/pasted/`,
-100 MB at most each, kept a month), the message naming the copy; one that can't go says so in the message.
+100 MB at most each, kept a month), the message naming the copy; one that can't go says so in the message. Only files
+you gave go: in a message, an answer, or a task's title or note. One named by Claude or the host (a message it gives
+back, `tasks_message`, a note, a question's choice) isn't copied, unless its task or Project Manager was given it.
 The host needs Claude Code (signed in; found in `~/.local/bin` or on its PATH), `python3` (3.9 is enough), and an ssh key
 that logs in without a question; Tasks brings what runs there itself. Lingering keeps a run going after your last login
 there ends (`sudo loginctl enable-linger USER` on the host; `tasks folder` warns when it's off). Tasks makes no worktree
@@ -155,8 +157,10 @@ Nightdrive's tools for the task come along: `tasks_done`, `tasks_edit` (waiting,
 (a draft in Mail, nothing sent) and `remind_add` are made here, as that session, so its Needs you, Inbox messages, cards
 and your Access are as for a run here. So its Project Manager starts its tasks' runs too, working where a Do task would:
 its `dir` is a folder on that host, and it can't ask for a terminal. Files it attaches (to Inbox or a draft) are copied
-over from the host (20 MB a call); a button that opens a path or runs a command can't come from there. A call made while
-the link is down waits and is made once it is back.
+over from the host (20 MB a call); a button that opens a path or runs a command can't come from there, and a step's
+command runs on the host: its Run and copy give `ssh -t HOST '…'`. Starting or writing to a session (`tasks_run`,
+`tasks_message`, `tasks_pm_message`) asks once per project for each computer: your Allow for a session here doesn't
+count there, and the card says which computer asks. A call made while the link is down waits and is made once it is back.
 
 Ask a session there to open its site in your browser and it opens here (`open_address`), after one Allow per site on a
 card that says which computer asks:

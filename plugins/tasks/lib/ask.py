@@ -29,7 +29,6 @@ import sys
 
 import account
 import connectors
-import given_mail
 import handoff
 import mcp_servers
 import numbering
@@ -37,6 +36,7 @@ import one_run
 import runs
 import signal_emit
 import store
+import user_given
 import work
 
 # The menu's rows (#3980): a question to answer, a plan to make with the user, or the work itself
@@ -201,7 +201,7 @@ def _ask_one(ref, key, text, who):
     task, n, sid, where, lst = work.session_of(ref, kind="ask")
     resumed = bool(work.transcript(sid))
     conf = account.choose(lst, sid, "", work.transcript(sid))     # the project's default account for a new one
-    given_mail.note(given_mail.of_task(task), text)
+    user_given.note(user_given.of_task(task), text)
     said = text.strip() if text else text_of(key, n)
     if who:
         handoff.not_own(who, n)

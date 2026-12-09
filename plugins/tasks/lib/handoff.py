@@ -13,7 +13,9 @@
   the caller's task (NIGHTDRIVE_TASK, which a run and a `--task` session have), else its Claude Code session's name,
   found up the process tree (the nightdrive MCP server runs under Claude Code, the command under the server).
 - **Access** asks once per project (the tools' asks_if: `tasks asks N` says `first LIST`): a session can't start
-  work in a project the user hasn't let Claude start work in.
+  work in a project the user hasn't let Claude start work in. A session on another computer asks once more for its
+  own (`first LIST (asked from HOST)`, #4702): the user's Allow for a session here doesn't let that host's start
+  Claude in this computer's folders with its own words, and the card says which computer asks.
 """
 
 import json
@@ -23,12 +25,12 @@ import sys
 from pathlib import Path
 
 import began
-import given_mail
 import numbering
 import one_run
 import outside
 import runs
 import store
+import user_given
 import work
 
 MODEL = "opus"          # a session tasks_run starts, unless given: nightdrive ask's
@@ -152,7 +154,7 @@ def message(ref, text):
     sid = task.get(work.SESSION)
     if not sid:
         raise ValueError(f"#{n} has no session: tasks_run starts one.")
-    given_mail.note(given_mail.of_task(task), text)     # a mail the caller was given, handed on (#4624)
+    user_given.note(user_given.of_task(task), text)     # a mail or file the caller was given, handed on
     said = sender(who) + "\n\n" + text
     out = {"number": n, "session": sid, "title": task.get("SUMMARY")}
     if runs.running(sid):
@@ -166,7 +168,22 @@ def message(ref, text):
     return dict(out, delivered=got.get("delivered", "turn"))     # a turn another started meanwhile got it
 
 
+def asked_from():
+    """The host of the calling session when it runs on another computer, "" for one here: remote_calls gives its
+    server the session's id, whose run here is mirrored (remote.folder_of); a local session's id has no such file"""
+    import remote   # here: it imports runs and remote_calls, which a plain tasks command doesn't need
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    where = remote.parse(remote.folder_of(sid)) if sid and "/" not in sid else None
+    return where[0] if where else ""
+
+
+def access_key(project):
+    """`first PROJECT`, the project's once-only Allow, of its own for each computer a session asks from (#4702)"""
+    host = asked_from()
+    return f"first {project}" + (f" (asked from {host})" if host else "")
+
+
 def asks(ref):
-    """Access's key for tasks_run and tasks_message (asks_if): the task's project"""
+    """Access's key for tasks_run and tasks_message (asks_if): the task's project, and the computer that asks"""
     lst, _, _ = store.find(ref)
-    return f"first {lst['name']}"
+    return access_key(lst["name"])

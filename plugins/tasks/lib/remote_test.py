@@ -226,9 +226,10 @@ class Carry(unittest.TestCase):
     """remote_files.carry alone: a copy that fails says so in the message; a file not here is left as it is"""
 
     def test_failed_copy_and_paths_not_here(self):
+        import given_files
         import remote_files
         import runs
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(given_files, "held", lambda who: [str(f)]):
             runs.RUNS = Path(d)
             f = Path(d, "a.png")
             f.write_bytes(b"x")

@@ -160,12 +160,14 @@ class Remote(remote_test.Remote):
         active = self.home / ".local/state/nightdrive/plugins.d/active"
         active.parent.mkdir(parents=True)
         active.write_text(f"tasks\t{HERE.parents[1]}\n")
-        # Access allows Tasks, and its once-per-project card was allowed already: no desktop here to show it
+        # Access allows Tasks, and its once-per-project card was allowed already for sessions here, not for this
+        # host's (#4702): no desktop here to show it
         conf = self.home / ".config/nightdrive"
         conf.mkdir(parents=True, exist_ok=True)
         (conf / "claude-access.json").write_text(json.dumps(
             {"version": 2, "level": "normal", "areas": {"tasks": {"modify": "allow"}}}))
-        (conf / "claude-allowed.json").write_text(json.dumps({"version": 1, "allowed": {"tasks_run": ["Nightdrive"]}}))
+        allowed = conf / "claude-allowed.json"
+        allowed.write_text(json.dumps({"version": 1, "allowed": {"tasks_run": ["Nightdrive"]}}))
         for title in ("Remote work", "Next piece"):
             self.tasks("add", "--list", "Nightdrive", "--", title)
         log = self.fake_claude()
@@ -179,6 +181,17 @@ class Remote(remote_test.Remote):
         self.assertIn("remind_add", names)      # the core's; mail_draft comes with Mail, not installed here
         sub = self.there / "sub"
         sub.mkdir()
+        refused = mcp(there, sid, {"name": "tasks_run", "arguments": {"number": "2", "message": "Run me here."}},
+                      cwd=self.there, env=self.env)[2]["result"]
+        self.assertTrue(refused["isError"])
+        self.assertIn("confirmation card", refused["content"][0]["text"])
+        allowed.write_text(json.dumps({"version": 1, "allowed": {"tasks_run": ["Nightdrive (asked from host)"]}}))
+        # A step it gives the user runs on the host (#4702): its Run here is an ssh there
+        stepped = mcp(there, sid, {"name": "tasks_edit", "arguments": {"id": "2", "step": "Restart",
+                                                                       "step_command": "make restart"}},
+                      cwd=self.there, env=self.env)[2]["result"]
+        self.assertFalse(stepped.get("isError"), stepped)
+        self.assertEqual([s["cmd"] for s in self.tasks("show", "--json", "2")["steps"]], ["ssh -t host 'make restart'"])
         got = mcp(there, sid, {"name": "tasks_run", "arguments": {"number": "2", "terminal": True}},
                   {"name": "tasks_run", "arguments": {"number": "2", "dir": "elsewhere:/srv"}},
                   {"name": "tasks_run", "arguments": {"number": "2", "message": "Go on from #1.", "dir": str(sub)}},

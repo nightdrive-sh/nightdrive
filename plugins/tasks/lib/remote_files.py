@@ -5,9 +5,14 @@ read. carry() copies each file the message names that is on this computer to the
 connection as the rest (remote_agent's put: ~/.cache/nightdrive/pasted/SID/ there) and names the copy instead; one
 that can't go says so ("[Image not copied: name – reason]") rather than giving a dead path.
 
+Only a file the user gave the session's task or project manager goes (given_files.py, #4702): the host may put any
+such line in what reaches it again (a message it gives back, a tasks_message, a task's note, a question's choice), and
+got any file this user can read. One not given stays as the line names it, a path the host can't read.
+
 SID.carried.json keeps what went (path here → path there, with the file's size and time), so the mirror, which sends
 the queue again on every change, copies a file once, and back() turns the host's paths into this computer's again in
-what comes back (what the turn took, the transcript), so the thread shows the picture from here.
+what comes back (what the turn took, the transcript), so the thread shows the picture from here. It keeps what was
+sent too (sent_all), so a message the host gives back is taken only when it went from here (ours).
 """
 
 import base64
@@ -17,28 +22,33 @@ import os
 import re
 import subprocess
 
+import given_files
 import remote
 import runs
 import store
 
-MARK = re.compile(r"^(\s*)\[(Image|File): (/[^\]\n]+)\](\s*)$", re.M)
+MARK = given_files.MARK
 MAX_BYTES = 100 << 20     # a file bigger than this isn't copied (it goes base64 on one connection)
 TIMEOUT = 300             # s: one message's files
 KEPT_TEXTS = 100          # messages sent changed, kept to know them again when the host says it took them
+KEPT_SENT = 300           # the newest messages sent, by their hash: what the host may give back
 
 
 def kept(sid):
-    """{files: {path here: {there, stamp}}, texts: {message as sent: as written here}}"""
+    """{files: {path here: {there, stamp}}, texts: {message as sent: as written here}, sent: [hash, …]}"""
     try:
         got = json.loads(remote.files(sid)["carried"].read_text(encoding="utf-8"))
     except (OSError, ValueError):
         got = None
     got = got if isinstance(got, dict) else {}
-    return {k: got.get(k) if isinstance(got.get(k), dict) else {} for k in ("files", "texts")}
+    out = {k: got.get(k) if isinstance(got.get(k), dict) else {} for k in ("files", "texts")}
+    out["sent"] = got.get("sent") if isinstance(got.get("sent"), list) else []
+    return out
 
 
 def save(sid, k):
     k["texts"] = dict(list(k["texts"].items())[-KEPT_TEXTS:])
+    k["sent"] = k["sent"][-KEPT_SENT:]
     runs.RUNS.mkdir(parents=True, exist_ok=True)
     store.write(remote.files(sid)["carried"], json.dumps(k, ensure_ascii=False) + "\n")
 
@@ -103,17 +113,22 @@ def carry(host, sid, text):
         return text
     k = kept(sid)
     went = k["files"]
+    given = set(given_files.held(given_files.of_session(sid)))
     failed, need = {}, []
     for path in dict.fromkeys(found):
         if not os.path.isfile(path):
             continue        # not a file here: a path there already (a message given back), or one typed
+        if path not in given and path not in went:
+            continue        # not the user's to give: not even whether it can be read is told
         try:
             now = stamp(path)
         except OSError as e:
             failed[path] = e.strerror or str(e)
             continue
         if path in went and went[path].get("stamp") == now:
-            continue
+            continue        # there already, as it is: named by its copy, nothing more goes
+        if path not in given:
+            continue        # changed since it went, and not given (one that went before #4702): its copy stays as it was
         if now[0] > MAX_BYTES:
             failed[path] = f"over {MAX_BYTES >> 20} MB"
             continue
@@ -139,6 +154,28 @@ def carry(host, sid, text):
         k["texts"][out] = text
         save(sid, k)
     return out
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:32]
+
+
+def sent_all(host, sid, texts):
+    """The texts carried (carry), and kept as sent: the host may give these back, no other"""
+    out = [carry(host, sid, t) for t in texts]
+    k = kept(sid)
+    new = [h for h in (digest(t) for t in out if isinstance(t, str)) if h not in k["sent"]]
+    if new:
+        k["sent"] += new
+        save(sid, k)
+    return out
+
+
+def ours(sid, texts):
+    """Of the texts the host gives back, those it was sent from here: one it made up would wait in the queue as the
+    user's, and go to it again with the files its lines name"""
+    sent = set(kept(sid)["sent"])
+    return [t for t in texts if isinstance(t, str) and digest(t) in sent]
 
 
 def carry_answer(host, sid, answer):
