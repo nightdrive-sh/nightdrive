@@ -26,6 +26,9 @@ To check a change, run `bin/nightdrive verify` from its checkout first: the size
 the branch's commits, the tests of the changed files, the plugin and sandbox checks where they apply, and the shots asked
 for (`--shot NAME[=IPC…]`, `--win NAME=CMD`), printing only the findings and the pictures' paths (`--help`). The commands
 below are for what it doesn't do.
+Its `review:` line says whether a new agent reviews the diff before the branch lands: past ~100 lines of code, or a risky
+path. Judge a risk its paths don't tell yourself (a delete, a send, a permission in an ordinary file): then it is needed
+too. How, and the reviewer's prompt: [`REVIEW.md`](REVIEW.md).
 
 Test over IPC (`qs ipc show`, e.g. `qs ipc call launcher openLevel settings`) and take screenshots with `grim`. `launcher rows`
 returns the open level's title, footer and rows as JSON: compare it before and after a change to the launcher.

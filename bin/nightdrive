@@ -119,7 +119,7 @@ usage() {
   section "For developers"
   row "platform [WHAT]"          "What this runs on: arch, name, machine, gpu, keyboard, pagesize"
   row "unit-failed list|log UNIT" "Nightdrive's services failing now, or one's log (in Logs when installed)"
-  row "verify [--shot NAME[=IPC]]" "For coding agents: check a change in one go (size guard, syntax, its tests, sandbox, shots), only the findings"
+  row "verify [--shot NAME[=IPC]]" "For coding agents: check a change in one go (size guard, syntax, its tests, sandbox, shots, whether it needs a review), only the findings"
   row "sandbox COMMAND"          "Nightdrive in a headless container: up, check, shot, ipc, vnc, down, list"
   row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, keys, close, list, check)"
   row "software-catalog"         "Rebuild Install › Software's lists from Flathub"

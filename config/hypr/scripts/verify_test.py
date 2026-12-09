@@ -1,11 +1,12 @@
 """Tests for nightdrive verify's choice of tests (#3964): a change runs its own tests, not half the suite.
 
-The script is loaded as a module (it has no .py). Only related_tests, area and the secret scan of a branch's
-commits (#4572) are tested: the other checks it runs are check.py's and the sandbox's own, tested there.
+The script is loaded as a module (it has no .py). Only related_tests, area, the secret scan of a branch's
+commits (#4572) and whether a change needs a review (#4823) are tested: the other checks it runs are check.py's and the sandbox's own, tested there.
 """
 import importlib.machinery
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -104,6 +105,72 @@ class SecretsTest(unittest.TestCase):
 
     def test_a_failed_scan_is_a_finding(self):
         self.assertEqual(verify.secrets(self.root, "nosuchrev")[0], "secrets: gitleaks failed")
+
+
+class ReviewTest(unittest.TestCase):
+    """A big change, or a small one on a risky path, says a review is needed; a small ordinary one says it isn't."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.git("init", "-q")
+        self.write("plugins/today/lib/view.py", "x = 1\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.base = self.git("rev-parse", "HEAD")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                               *args], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
+
+    def write(self, path, text):
+        os.makedirs(os.path.join(self.root, os.path.dirname(path)), exist_ok=True)
+        with open(os.path.join(self.root, path), "w") as f:
+            f.write(text)
+
+    def review(self):
+        files, _ = verify.changed(self.root, self.base)
+        return verify.review(self.root, self.base, files)
+
+    def test_a_big_change_needs_one(self):
+        self.write("plugins/today/lib/view.py", "".join(f"x{i} = {i}\n" for i in range(80)))   # 80 added, 1 removed
+        self.git("commit", "-qam", "more")
+        self.write("plugins/today/lib/new.py", "y = 1\n" * 30)   # new, not yet in git
+        rv = self.review()
+        self.assertTrue(rv["needed"], rv)
+        self.assertEqual(rv["lines"], 111)
+        self.assertEqual(rv["risks"], [])
+        self.assertTrue(rv["line"].startswith("review: needed (111 lines of code (over 100))"), rv["line"])
+
+    def test_tests_and_docs_dont_count(self):
+        self.write("plugins/today/lib/view_test.py", "t = 1\n" * 300)
+        self.write("plugins/today/README.md", "words\n" * 300)
+        self.write("plugins/today/lib/save_test.py", "t = 1\n")   # a test's name is no risk
+        rv = self.review()
+        self.assertFalse(rv["needed"], rv)
+        self.assertEqual(rv["lines"], 0)
+
+    def test_a_small_risky_change_needs_one(self):
+        self.write("plugins/mail/lib/folder_delete.py", "rm = 1\n")
+        self.write("config/hypr/scripts/lock", "#!/bin/sh\n")
+        rv = self.review()
+        self.assertTrue(rv["needed"], rv)
+        self.assertEqual(rv["risks"], [("deletes, moves or saves user data", "plugins/mail/lib/folder_delete.py"),
+                                       ("the lock", "config/hypr/scripts/lock")])
+        self.assertIn("the lock: config/hypr/scripts/lock", rv["line"])
+
+    def test_each_risk(self):
+        for path in ("config/hub/lib/client.py", "config/mcp/access.py", "plugins/1password/x.sh",
+                     "config/greeter/nightdrive-lock.pam", "bin/nightdrive.d/update.sh", "install.sh",
+                     "config/backup/excludes.txt", "plugins/files/lib/Store.qml"):
+            self.assertTrue(any(re.search(p, path, re.I) for _, p in verify.RISKS), path)
+
+    def test_a_small_ordinary_change_needs_none(self):
+        self.write("plugins/today/lib/view.py", "x = 2\n")
+        rv = self.review()
+        self.assertFalse(rv["needed"], rv)
+        self.assertEqual(rv["lines"], 2)
+        self.assertTrue(rv["line"].startswith("review: not needed (2 lines of code, no risky paths)"), rv["line"])
 
 
 if __name__ == "__main__":
