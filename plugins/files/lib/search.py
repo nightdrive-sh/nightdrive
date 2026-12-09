@@ -2,7 +2,7 @@
 """Files' search below a folder (Search.qml runs it): the names under FOLDER, at every depth, that have WORDS in them,
 found with fd and printed as they come, one JSON object a line:
 
-  search.py FOLDER WORDS [--hidden]
+  search.py [--wire] FOLDER WORDS [--hidden]     (--wire: the arguments as Format.wire writes them, #4900)
 
   {"rows": [{"name", "path", "dir", "size", "modified", "folder"}, …]}   a batch of what was found ("folder": where it
                                                                        is, relative to FOLDER, "" for FOLDER itself)
@@ -17,6 +17,7 @@ The JSON is ASCII, so a name that isn't UTF-8 comes as its lone surrogates (cli.
 search at it (#4721).
 """
 import ctypes, json, os, shutil, signal, subprocess, sys
+from urllib.parse import unquote_to_bytes
 
 LIMIT = 2000        # rows at most; the list stays quick and the window's sort with it
 BATCH = 50          # rows a line: the window adds each line at once, so fewer lines are fewer rebuilds
@@ -96,6 +97,8 @@ def search(folder, words, hidden=False, emit=print, fd=None):
 
 
 def main(argv):
+    if argv[:1] == ["--wire"]:      # Format.wire's "%XX": a folder named in Latin-1 keeps its byte (#4900)
+        argv = [os.fsdecode(unquote_to_bytes(a)) for a in argv[1:]]
     args = [a for a in argv if a != "--hidden"]
     if len(args) != 2:
         print(__doc__.strip(), file=sys.stderr)

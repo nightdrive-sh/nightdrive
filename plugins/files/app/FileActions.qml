@@ -94,7 +94,8 @@ QtObject {
     function openTerminal() {
         if (app.trashShown) { app.say("The trash has no folder to open a terminal in", true); return }
         const dir = app.inArchive ? Format.parent(app.archive.file) : app.path
-        Quickshell.execDetached([terminal, "--dir", dir])
+        // Through unwire.py: a folder named in Latin-1 keeps the byte Qt drops from argv (#4900)
+        Quickshell.execDetached(["python3", "-I", app.helper.replace(/cli\.py$/, "unwire.py")].concat([terminal, "--dir", dir].map(Format.wire)))
     }
 
     // b: the picked folder among the bookmarks, or out of them; with a file picked, the folder on show

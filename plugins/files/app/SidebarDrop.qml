@@ -33,7 +33,9 @@ DropArea {
         if (!own && paths.length > 500) folders = false
         else if (!own && paths.length) {
             probe.asked = paths
-            probe.command = ["sh", "-c", 'for p; do [ -d "$p" ] || exit 1; done', "sh"].concat(paths)
+            // Through unwire.py: a folder named in Latin-1 keeps the byte Qt drops from argv (#4900)
+            probe.command = ["python3", "-I", app.helper.replace(/cli\.py$/, "unwire.py")].concat(
+                ["sh", "-c", 'for p; do [ -d "$p" ] || exit 1; done', "sh"].concat(paths).map(Format.wire))
             probe.running = true
         }
         look()

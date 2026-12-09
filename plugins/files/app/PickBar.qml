@@ -165,7 +165,9 @@ Rectangle {
     Process {
         id: checker
         property string target
-        command: ["sh", "-c", '[ -d "$1" ] && echo dir || { [ -e "$1" ] && echo file; }; true', "-", target]
+        // Through unwire.py: a name with a Latin-1 byte (a folder so named) keeps it, which Qt drops from argv (#4900)
+        command: ["python3", "-I", bar.app.helper.replace(/cli\.py$/, "unwire.py")].concat(
+            ["sh", "-c", '[ -d "$1" ] && echo dir || { [ -e "$1" ] && echo file; }; true', "-", target].map(Format.wire))
         stdout: StdioCollector {
             onStreamFinished: {
                 const what = text.trim(), p = checker.target

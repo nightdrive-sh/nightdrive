@@ -1,0 +1,32 @@
+#!/usr/bin/python3 -I
+"""Runs a command whose arguments come as Format.wire writes them ("%25" a "%", "%XX" a byte that isn't UTF-8):
+
+  unwire.py CMD ARG...
+
+Qt drops such a byte when it puts a string in argv, so a command given a folder named in Latin-1 (an old USB stick, a
+Windows zip) got another name (#4900). This reads each argument back as bytes and execs the command with them: for
+the commands that take a path but no --wire of their own (the terminal, a shell's test of what is at a path).
+"""
+import os
+import sys
+from urllib.parse import unquote_to_bytes
+
+
+def unwire(args):
+    return [unquote_to_bytes(a) for a in args]
+
+
+def main(argv):
+    if not argv:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    args = unwire(argv)
+    try:
+        os.execvp(args[0], args)
+    except OSError as e:
+        print(f"unwire.py: {os.fsdecode(args[0])}: {e.strerror}", file=sys.stderr)
+        return 127
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -37,7 +37,8 @@ Item {
     // A key or two more is likely: one search for the lot (fd itself is quick; rg reads every file, so it waits longer)
     Timer { id: later; interval: root.contents ? 350 : 180; onTriggered: { proc.command = root.command(); proc.running = true } }
     function command() {
-        const c = ["python3", "-I", helper, folder, words.trim()]
+        // --wire: a folder named in Latin-1 keeps the byte Qt drops from argv (#4900)
+        const c = ["python3", "-I", helper, "--wire", Format.wire(folder), Format.wire(words.trim())]
         return hidden ? c.concat(["--hidden"]) : c
     }
 

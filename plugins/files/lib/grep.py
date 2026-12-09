@@ -2,7 +2,7 @@
 """Files' search in the text of files below a folder (Search.qml runs it, the filter's third scope): the files under
 FOLDER, at every depth, that have WORDS in them, found with ripgrep and printed as they come, one JSON object a line:
 
-  grep.py FOLDER WORDS [--hidden]
+  grep.py [--wire] FOLDER WORDS [--hidden]       (--wire: as search.py takes it)
 
   {"rows": [{"name", "path", "dir", "size", "modified", "folder",      a batch, as search.py's, each row with its first
              "line", "text", "at", "len", "hits", "more"}, …]}           match: its line's number, the line ("text",
@@ -17,6 +17,7 @@ ripgrep leaves out what fd does (search.py): hidden files unless --hidden (.git 
 aside. At most search.LIMIT files are found. The JSON is ASCII, as search.py's.
 """
 import base64, json, os, shutil, subprocess, sys
+from urllib.parse import unquote_to_bytes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves the script's folder out
 from search import BATCH, LIMIT, dies_with_us, row, stop_on_term  # noqa: E402
@@ -118,6 +119,8 @@ def search(folder, words, hidden=False, emit=print, rg=None):
 
 
 def main(argv):
+    if argv[:1] == ["--wire"]:      # Format.wire's "%XX": a folder named in Latin-1 keeps its byte (#4900)
+        argv = [os.fsdecode(unquote_to_bytes(a)) for a in argv[1:]]
     args = [a for a in argv if a != "--hidden"]
     if len(args) != 2:
         print(__doc__.strip(), file=sys.stderr)
