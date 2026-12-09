@@ -263,7 +263,9 @@ in Nightdrive. `config/welcome/steps` reads it; Tailscale's, Mail's and Deck's a
 
 - Each `## Title` is a step: its paragraphs (Markdown), at most one fenced code block, and lines of their own:
   - `Ask: key | Label | example`: a field to fill in. `{key}` in a later code block, button or test becomes its value,
-    kept only while the window is open; a command that needs one waits until it is filled in.
+    kept only while the window is open; a command that needs one waits until it is filled in. In a command, a `Run:`
+    or a test the value is shell-quoted, so put `{key}` outside quotes (`--label="Mail: "{email}`); in an `Edit:`
+    template it is as typed.
   - `Edit: ~/path`: the code block is the file's template. Enter writes it, if the file isn't there yet, and opens it
     in the text editor. Without `Edit:`, the code block is a command: Enter runs it in a terminal, y copies it.
   - `Run: Label | command` and `Open: Label | https://…`: a button that runs a command in the plugin's folder, or opens

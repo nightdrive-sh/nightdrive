@@ -7,8 +7,9 @@ import qs.kit
 // Welcome's step "Claude's access" (tasks: only with Claude Code installed): how much Claude may use of the desktop
 // through Nightdrive's MCP server (config/mcp). A level writes ~/.config/nightdrive/claude-access.json (`nightdrive mcp
 // access level …`, access.py owns the file) and turns the server on in Claude Code (`nightdrive mcp install --yes`:
-// choosing here is the yes). Off, picked to begin with (Dashboard #1837: turning Claude on is the user's own step), leaves
-// it off and the row skipped. Settings › Claude › Access changes it later, area by area. Esc goes back to the list.
+// choosing here is the yes). Off, picked to begin with (Dashboard #1837: turning Claude on is the user's own step), takes
+// away what install added (`nightdrive mcp remove --yes`: the row opens with Change once done, so Off may come after a
+// level, #4729) and marks the row skipped. Settings › Claude › Access changes it later, area by area. Esc goes back.
 Item {
     id: root
     required property var app
@@ -31,7 +32,7 @@ Item {
           about: "Claude Code doesn't get Nightdrive's tools: Settings › Claude › Access turns them on later." }
     ]
 
-    // When shown, the level chosen before is picked; Off until there is one
+    // When shown, the level chosen before is picked; Off until there is one and the server is on (the row is done)
     onVisibleChanged: if (visible) { error = ""; reader.running = true }
     Process {
         id: reader
@@ -40,18 +41,23 @@ Item {
             onStreamFinished: {
                 let now = {}
                 try { now = JSON.parse(text) } catch (e) {}
-                const i = now.chosen ? root.choices.findIndex(ch => ch.level === now.level) : -1
+                const row = (root.app.tasks || []).find(t => t.id === "claude-access")
+                const i = now.chosen && row && row.done ? root.choices.findIndex(ch => ch.level === now.level) : -1
                 root.current = i < 0 ? root.choices.length - 1 : i
             }
         }
     }
-    // The level and the server in one go; a failure stays on screen in its own words
+    // The level and the server in one go, or Off's removal; a failure stays on screen in its own words
     Process {
         id: worker
+        property bool off: false
         stdout: StdioCollector { id: out }
         stderr: StdioCollector { id: err }
         onExited: code => {
-            if (code === 0) { root.app.refresh(); root.done(); return }
+            if (code === 0) {
+                if (off) root.app.run([root.app.setupCmd, "mark", "claude-access", "skipped"])
+                root.app.refresh(); root.done(); return
+            }
             root.error = (err.text.trim() || out.text.trim()).split("\n").pop() || "It didn't work (exit " + code + ")"
         }
     }
@@ -61,12 +67,11 @@ Item {
         current = i
         if (worker.running) return
         error = ""
-        if (ch.level === "") {
-            app.run([app.setupCmd, "mark", "claude-access", "skipped"])
-            done()
-            return
-        }
-        worker.command = ["bash", "-c", '"$1" mcp access level "$2" && "$1" mcp install --yes', "_", nd, ch.level]
+        // Off takes away the server and the rule install added, as its words say: only the mark would leave Claude
+        // its tools (#4729). With nothing installed, remove says so and changes nothing
+        worker.off = ch.level === ""
+        worker.command = worker.off ? [nd, "mcp", "remove", "--yes"]
+            : ["bash", "-c", '"$1" mcp access level "$2" && "$1" mcp install --yes', "_", nd, ch.level]
         worker.running = true
     }
 

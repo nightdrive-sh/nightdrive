@@ -57,7 +57,12 @@ Item {
     Timer { id: soon; interval: 1200; onTriggered: root.load() }
     Timer { id: unCopy; interval: 1500; onTriggered: root.copied = false }
 
-    function fill(text) { return text.replace(/\{(\w+)\}/g, (m, k) => values[k] || m) }
+    // As steps fills them: shell-quoted (quote) in a command, as shlex.quote does, so what is shown and copied is what
+    // runs; as typed in prose and a template (#4729)
+    function fill(text, quote) {
+        const q = v => !quote || /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(v) ? v : "'" + v.replace(/'/g, "'\"'\"'") + "'"
+        return text.replace(/\{(\w+)\}/g, (m, k) => values[k] ? q(values[k]) : m)
+    }
     function setValue(k, v) {
         const all = Object.assign({}, kept)
         all[taskId] = Object.assign({}, values)
@@ -78,7 +83,7 @@ Item {
     }
     function copy() {
         if (!step || !step.code) return
-        Quickshell.execDetached(["wl-copy", "--", fill(step.code)])
+        Quickshell.execDetached(["wl-copy", "--", fill(step.code, step.edit === "")])
         copied = true; unCopy.restart()
     }
     // A step's fields take the keyboard as it opens, the first empty one first; Enter goes on, Esc gives it back
@@ -204,7 +209,7 @@ Item {
                         Text {
                             id: code
                             width: codeFlick.width
-                            text: root.step ? root.fill(root.step.code) : ""
+                            text: root.step ? root.fill(root.step.code, root.step.edit === "") : ""
                             wrapMode: Text.WrapAnywhere; lineHeight: 1.2
                             color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                         }

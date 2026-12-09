@@ -41,7 +41,7 @@ Contacts never keeps your password in a file. This command asks for it (the app 
 keyring, which opens when you log in.
 
 ```
-secret-tool store --label="Contacts: {email}" service contacts user {email}
+secret-tool store --label="Contacts: "{email} service contacts user {email}
 ```
 
 Done when: secret-tool lookup service contacts user {email} >/dev/null
@@ -54,7 +54,7 @@ and close the editor.
 If the file was already there (another account), it opens as it is: add these lines at its end.
 
 Edit: ~/.config/contacts/accounts.conf
-Done when: grep -q "^\[account {account}\]" ~/.config/contacts/accounts.conf
+Done when: grep -qxF "[account "{account}"]" ~/.config/contacts/accounts.conf
 
 ```
 [account {account}]

@@ -6,7 +6,9 @@
   steps run ID N VALUES             step N's code block in a terminal, which stays open afterwards
   steps action ID N I VALUES        step N's I-th Run: or Open: button
 VALUES is a JSON object of the Ask: fields filled so far ({"email": "you@example.com"}): {key} in a command or a
-template becomes its value. The window keeps them only while it is open.
+template becomes its value, shell-quoted in what bash runs (a code block that is a command, Run:, Done when:) and as
+typed in an Edit: template, an Open: page and the prose. So {key} stands outside quotes in a command ("Mail: "{email}).
+The window keeps them only while it is open.
 
 steps.md (plugins/README.md › steps.md): what comes before the first step is for its readers only; each `## Title` is
 a step, its paragraphs in plain words, at most one fenced code block (a command, or the template of its `Edit:` file),
@@ -17,7 +19,7 @@ and lines of their own:
   Open: Label | https://…            a button: a page in the browser, or a file of the folder's (README.md) in
                                      Apostrophe, as the "I'll do it myself" path opens it
   Done when: test                    a quick shell test, in the folder: the step shows as done while it succeeds"""
-import json, os, re, subprocess, sys
+import json, os, re, shlex, subprocess, sys
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../.."))
 HOME = os.path.expanduser("~")
@@ -95,8 +97,11 @@ def passes(test, cwd):
         return False
 
 
-def fill(text, values):
-    return re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1)) or m.group(0), text)
+def fill(text, values, quote=False):
+    """{key} as its value, shell-quoted for bash (quote): a value is what the user typed, and "My Gmail" or a half-typed
+    $( must stay one word, not split the command or run, as the tests run every few seconds while they type (#4729)"""
+    return re.sub(r"\{(\w+)\}", lambda m: (shlex.quote if quote else str)(values[m.group(1)]) if values.get(m.group(1))
+                  else m.group(0), text)
 
 
 def show(pid, vals):
@@ -104,7 +109,7 @@ def show(pid, vals):
     c = conf(f)
     steps = parse(open(os.path.join(f, "steps.md")).read())
     for s in steps:
-        s["done"] = passes(fill(s["test"], vals), f) if s["test"] else None
+        s["done"] = passes(fill(s["test"], vals, True), f) if s["test"] else None
         del s["test"]
     print(json.dumps({"id": pid, "name": c.get("name", pid), "icon": c.get("icon", "puzzle"), "steps": steps}))
 
@@ -143,7 +148,7 @@ def edit(pid, n, vals):
 
 def run(pid, n, vals):
     f, s = step(pid, n)
-    detach([TERMINAL, "--hold", "--dir", HOME, "--class", TERMINAL_CLASS, "--", "bash", "-c", fill(s["code"], vals)], f)
+    detach([TERMINAL, "--hold", "--dir", HOME, "--class", TERMINAL_CLASS, "--", "bash", "-c", fill(s["code"], vals, True)], f)
 
 
 def action(pid, n, i, vals):
@@ -155,7 +160,7 @@ def action(pid, n, i, vals):
     elif a["kind"] == "open":
         detach(["xdg-open", fill(a["arg"], vals)], f)
     else:
-        detach(["bash", "-c", fill(a["arg"], vals)], f)
+        detach(["bash", "-c", fill(a["arg"], vals, True)], f)
 
 
 def main(argv):
