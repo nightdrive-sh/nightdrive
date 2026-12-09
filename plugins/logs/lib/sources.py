@@ -16,6 +16,8 @@ Files come from DISCOVER (Laravel's storage/logs under ~/Projects) and from what
 ~/.config/nightdrive/logs.json as {"files": [path or glob, …], "remote": [ssh:… id, …]}: per machine, never synced. A daily log's files
 (laravel-2026-12-05.log …) are one source, their glob.
 """
+import contextlib
+import fcntl
 import glob
 import json
 import os
@@ -42,32 +44,65 @@ def config_path():
     return os.path.join(base, "nightdrive", "logs.json")
 
 
-def load_all():
+def load_all(strict=False):
+    """logs.json as a dict, {} when there is none. One that can't be read is {} too for a reader, but strict (a
+    change about to be written) raises ValueError: written over, the user's sources would be gone (#4805)"""
     try:
         with open(config_path()) as f:
             got = json.load(f)
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
-    return got if isinstance(got, dict) else {}
+    except (OSError, ValueError) as e:
+        if strict:
+            raise ValueError(f"{config_path()} can't be read ({e}): fix or remove it, nothing was changed") from None
+        return {}
+    if not isinstance(got, dict):
+        if strict:
+            raise ValueError(f"{config_path()} isn't a JSON object: fix or remove it, nothing was changed")
+        return {}
+    return got
+
+
+def items_of(got, key):
+    items = got.get(key, [])
+    return [p for p in items if isinstance(p, str) and p] if isinstance(items, list) else []
 
 
 def load(key="files"):
-    """One of logs.json's lists: files, remote"""
-    items = load_all().get(key, [])
-    return [p for p in items if isinstance(p, str) and p] if isinstance(items, list) else []
+    """One of logs.json's lists: files, remote, alerts"""
+    return items_of(load_all(), key)
+
+
+@contextlib.contextmanager
+def locked():
+    """One writer at a time (logs add and logs alert add at once): each reads what the other wrote"""
+    path = config_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def edit(key, change):
+    """One list of logs.json changed, the others kept: change(items) → (the new items or None to keep them, what
+    edit returns). Under the lock, read strictly (load_all)"""
+    with locked():
+        got = load_all(strict=True)
+        items, result = change(items_of(got, key))
+        if items is not None:
+            got[key] = items
+            path = config_path()
+            tmp = path + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(got, f, indent=2)
+                f.write("\n")
+            os.replace(tmp, path)   # whole or not at all: the window reads it while it may be written
+        return result
 
 
 def save(items, key="files"):
     """One list into logs.json, the others kept"""
-    path = config_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    got = load_all()
-    got[key] = items
-    tmp = path + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(got, f, indent=2)
-        f.write("\n")
-    os.replace(tmp, path)   # whole or not at all: the window reads it while it may be written
+    edit(key, lambda _: (items, None))
 
 
 def tidy(path):
@@ -82,20 +117,12 @@ def add(path):
     matches none, or a remote source isn't one"""
     if path.startswith("ssh:"):
         kept = remote.canonical(path)
-        added = load("remote")
-        if kept in added:
-            return kept, False
-        save(added + [kept], "remote")
-        return kept, True
+        return edit("remote", lambda added: (None, (kept, False)) if kept in added else (added + [kept], (kept, True)))
     kept = tidy(path)
     full = os.path.expanduser(kept)
     if not (glob.glob(full) if filelog.is_glob(full) else os.path.isfile(full)):
         raise ValueError(f"{path}: no such file")
-    files = load()
-    if kept in files:
-        return kept, False
-    save(files + [kept])
-    return kept, True
+    return edit("files", lambda files: (None, (kept, False)) if kept in files else (files + [kept], (kept, True)))
 
 
 def remove(path):
@@ -106,17 +133,9 @@ def remove(path):
             kept = remote.canonical(path)
         except ValueError:
             return False
-        added = load("remote")
-        if kept not in added:
-            return False
-        save([p for p in added if p != kept], "remote")
-        return True
+        return edit("remote", lambda added: ([p for p in added if p != kept], True) if kept in added else (None, False))
     kept = tidy(path[len("file:"):] if path.startswith("file:") else path)
-    files = load()
-    if kept not in files:
-        return False
-    save([p for p in files if p != kept])
-    return True
+    return edit("files", lambda files: ([p for p in files if p != kept], True) if kept in files else (None, False))
 
 
 def title_of(path):

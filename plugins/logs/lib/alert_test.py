@@ -104,6 +104,23 @@ class PickTest(unittest.TestCase):
         self.assertIn("didn't start", r.stderr)
 
 
+class BackoffTest(unittest.TestCase):
+    def test_a_source_that_keeps_ending_says_so_once_and_waits_longer(self):
+        # A stopped container wrote a line every 30 s into the journal (#4805)
+        import contextlib
+        import io
+        b, err = alert.Backoff("docker:web"), io.StringIO()
+        now = time.monotonic()
+        with contextlib.redirect_stderr(err):
+            waits = [b.ended("docker ended (1)", now) for _ in range(6)]
+            b.ended("docker ended (125)", now)
+        self.assertEqual(waits, [30, 60, 120, 240, 300, 300])
+        self.assertEqual(err.getvalue().splitlines(), ["docker:web: docker ended (1)", "docker:web: docker ended (125)"])
+        # One that ran for long starts over
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(b.ended("docker ended (1)", now - alert.RETRY_MAX - 1), alert.RETRY)
+
+
 class LimiterTest(unittest.TestCase):
     def setUp(self):
         self.sent, self.clock = [], Clock()

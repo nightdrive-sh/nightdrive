@@ -62,15 +62,20 @@ def run_lines(argv, parser, merge=False):
     return out + parser.flush()
 
 
-def follow(argv, parser, emit, merge=False):
-    """Follows a command's output (journalctl -f, tail -F, signals watch, ENGINE logs -f) until it ends or we are
-    stopped. Its stderr is kept aside (merge: read as its output, a container's), and when it ends by itself with an
-    error, its last line is ours."""
+def start(argv, merge=False):
+    """A command to follow, started: (proc, its stderr kept aside)"""
     err = tempfile.TemporaryFile()
     try:
-        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else err)
+        return subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else err), err
     except OSError as e:
         fail(f"{argv[0]}: {e}")
+
+
+def follow(argv, parser, emit, merge=False, started=None):
+    """Follows a command's output (journalctl -f, tail -F, signals watch, ENGINE logs -f) until it ends or we are
+    stopped. Its stderr is kept aside (merge: read as its output, a container's), and when it ends by itself with an
+    error, its last line is ours. started: start()'s, when it was started before the rows shown were read."""
+    proc, err = started or start(argv, merge)
     try:
         entry.follow(proc.stdout, parser, emit)
     except (KeyboardInterrupt, BrokenPipeError):
@@ -108,22 +113,29 @@ def show(a):
             fail(filelog.denied_hint(path) or f"{path}: can't be read")
         file_kind = filelog.kind_of(path)
         try:
-            rows = filelog.tail(path, a.source, a.n, keep, file_kind, since)
+            # Read up to a byte, and followed from it: nothing written meanwhile falls between (#4805)
+            end = filelog.line_end(path)
+            rows = filelog.tail(path, a.source, a.n, keep, file_kind, since, end=end)
         except OSError as e:
             fail(f"{path}: {e.strerror or e}")
-        follow_with = lambda: follow_file(a.source, path, keep, emit)   # noqa: E731
+        follow_with = lambda: follow_file(a.source, path, keep, emit, end)   # noqa: E731
     elif kind in containers.ENGINES:
         rows, follow_with = container_rows(a, since)
     elif kind == "ssh":
         rows, follow_with = remote_rows(a, since, level, keep)
     else:
+        # Watched before the recent ones are read, its output waiting in the pipe meanwhile: a signal sent between
+        # the two comes in one or both, and the parser drops by id what was shown already (#4805)
+        watcher = start(signals_src.watch_argv(a.source)) if a.follow else None
         r = subprocess.run(signals_src.recent_argv(a.source, max(a.n, 1000) if (a.grep or a.level or since) else a.n),
                            capture_output=True, text=True, timeout=30)
         rows = signals_src.from_recent(r.stdout, a.source)
         if r.returncode and not rows:
+            if watcher:
+                watcher[0].terminate()
             fail((r.stderr.strip() or "the signal bus didn't answer").splitlines()[-1])
         seen = [e["data"].get("id") for e in rows if e["data"].get("id")]
-        follow_with = (signals_src.watch_argv(a.source), signals_src.Parser(a.source, seen))
+        follow_with = (signals_src.watch_argv(a.source), signals_src.Parser(a.source, seen), False, watcher)
 
     rows = [e for e in rows if keep(e)][-a.n:] if a.n else []
     if a.json and not a.follow:
@@ -138,11 +150,12 @@ def show(a):
         follow(argv, Filtered(parser, keep), emit, *merge)
 
 
-def follow_file(source, path, keep, emit):
-    """A file followed as follow() follows a command, moving on to a glob's newer file (filelog.follow)"""
+def follow_file(source, path, keep, emit, offset=None):
+    """A file followed as follow() follows a command, moving on to a glob's newer file (filelog.follow), from offset"""
     err = tempfile.TemporaryFile()
     try:
-        code = filelog.follow(source[len("file:"):], source, lambda e: keep(e) and emit(e), path=path, stderr=err)
+        code = filelog.follow(source[len("file:"):], source, lambda e: keep(e) and emit(e), path=path, stderr=err,
+                              offset=offset)
     except OSError as e:
         fail(f"tail: {e}")
     except (KeyboardInterrupt, BrokenPipeError):
@@ -249,7 +262,11 @@ def add(a):
 
 
 def remove(a):
-    if not sources.remove(a.path):
+    try:
+        gone = sources.remove(a.path)
+    except ValueError as e:
+        fail(str(e))
+    if not gone:
         fail(f"{a.path}: not among the files or computers you added (logs sources lists them)")
     print(f"Removed: {a.path}")
 

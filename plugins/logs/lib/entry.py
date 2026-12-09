@@ -188,9 +188,13 @@ def follow(stream, parser, emit, idle=FLUSH_IDLE):
     row to emit. A row held for its trace is let out after IDLE seconds with nothing new, so the last one shows."""
     buf = b""
     fd = stream.fileno()
+    # Woken by the timeout only while a row may be held (lines pushed since the last flush): a quiet log otherwise
+    # sleeps until its next line, rather than every IDLE seconds for each source the alerts follow (#4805)
+    held = False
     while True:
-        ready, _, _ = select.select([fd], [], [], idle)
+        ready, _, _ = select.select([fd], [], [], idle if held else None)
         if not ready:
+            held = False
             for e in parser.flush():
                 emit(e)
             continue
@@ -200,6 +204,7 @@ def follow(stream, parser, emit, idle=FLUSH_IDLE):
         buf += chunk
         *lines, buf = buf.split(b"\n")
         for raw in lines:
+            held = True
             for e in parser.push(raw.decode("utf-8", "replace")):
                 emit(e)
     for e in parser.flush():

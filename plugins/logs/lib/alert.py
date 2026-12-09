@@ -11,7 +11,7 @@
 Each source is followed by the command Logs follows it with (journalctl -f, tail -F and a glob's newer file once
 there is one, ENGINE logs -f, the same over
 ssh), from now on only, and started again RETRY seconds after it ends (a container stopped, a file not there yet, ssh
-down). A source sends at most one signal a GAP: the first error at once, and what comes in the minute after as one
+down), longer while it keeps ending. A source sends at most one signal a GAP: the first error at once, and what comes in the minute after as one
 signal once it is over, its count saying how many (the latest one's message). The message is masked
 (config/mcp/mask.py) and cut, as what reaches the bus is read by rules and by Claude. Signals can't be picked: a rule's
 error would send a signal that fires a rule.
@@ -43,6 +43,7 @@ UNIT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file
 TOPIC = "log.error"
 GAP = 60.0           # s: a source's signals at most this often
 RETRY = 30.0         # s before a source's command that ended is started again
+RETRY_MAX = 300.0    # … and at most, while it keeps ending (Backoff)
 MESSAGE_MAX = 300    # characters of a message in the signal
 ANSI = entry.ANSI
 
@@ -68,9 +69,9 @@ def check(source):
     return source
 
 
-def picked():
+def picked(items=None):
     out = []
-    for s in sources.load("alerts"):
+    for s in sources.load("alerts") if items is None else items:
         try:
             out.append(check(s))
         except ValueError:
@@ -81,11 +82,11 @@ def picked():
 def add(source):
     """→ (its kept form, whether it was new)"""
     kept = check(source)
-    have = picked()
-    if kept in have:
-        return kept, False
-    sources.save(have + [kept], "alerts")
-    return kept, True
+
+    def change(items):
+        have = picked(items)
+        return (None, (kept, False)) if kept in have else (have + [kept], (kept, True))
+    return sources.edit("alerts", change)
 
 
 def remove(source):
@@ -93,11 +94,11 @@ def remove(source):
         kept = check(source)
     except ValueError:
         kept = source
-    have = picked()
-    if kept not in have:
-        return False
-    sources.save([s for s in have if s != kept], "alerts")
-    return True
+
+    def change(items):
+        have = picked(items)
+        return ([s for s in have if s != kept], True) if kept in have else (None, False)
+    return sources.edit("alerts", change)
 
 
 def resume(run=subprocess.run):
@@ -210,34 +211,57 @@ class Limiter:
             self.send(d)
 
 
+class Backoff:
+    """A source that keeps ending (a container stopped, a server down, a file not there yet): started again after
+    RETRY, then twice as long each time up to RETRY_MAX, and its line in the journal only when it says something new,
+    not every RETRY seconds for as long as it is down (#4805). A run that lasted starts it over."""
+
+    def __init__(self, source):
+        self.source, self.delay, self.said = source, RETRY, None
+
+    def ended(self, text, began):
+        if time.monotonic() - began > RETRY_MAX:
+            self.delay, self.said = RETRY, None
+        if text != self.said:
+            print(f"{self.source}: {text}", file=sys.stderr, flush=True)
+            self.said = text
+        delay = self.delay
+        self.delay = min(self.delay * 2, RETRY_MAX)
+        return delay
+
+
 def watch(source, limiter, stop):
-    """Follows one source until stop is set, again after RETRY when its command ends"""
+    """Follows one source until stop is set, again (Backoff) when its command ends"""
+    backoff = Backoff(source)
     while not stop.is_set():
+        began = time.monotonic()
         if source.startswith("file:"):
-            # a glob moves on to its newer file (a daily log's); none there yet: looked for again after RETRY
+            # a glob moves on to its newer file (a daily log's); none there yet: looked for again later
+            text = None
             try:
                 code = filelog.follow(source[len("file:"):], source, limiter.offer, stop=stop)
             except OSError as e:
-                print(f"{source}: {e}", file=sys.stderr, flush=True)
+                text = str(e)
             else:
                 if code is not None:
-                    print(f"{source}: tail ended ({code}), again in {RETRY:.0f} s", file=sys.stderr, flush=True)
-            stop.wait(RETRY)
+                    text = f"tail ended ({code})"
+                elif not stop.is_set():
+                    text = "no such file yet"
+            stop.wait(backoff.ended(text, began) if text else RETRY)
             continue
         argv, parser, merge = command(source)
         try:
             proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT if merge else subprocess.DEVNULL)
         except OSError as e:
-            print(f"{source}: {e}", file=sys.stderr, flush=True)
+            text = str(e)
         else:
             try:
                 entry.follow(proc.stdout, parser, limiter.offer)
             finally:
                 proc.terminate()
-            print(f"{source}: {argv[0]} ended ({proc.wait()}), again in {RETRY:.0f} s", file=sys.stderr,
-                  flush=True)
-        stop.wait(RETRY)
+            text = f"{argv[0]} ended ({proc.wait()})"
+        stop.wait(backoff.ended(text, began))
 
 
 def run_service():
@@ -289,7 +313,11 @@ def main(argv=None):
         print(f"{kept}: its errors send {TOPIC}" + ("" if new else " (already)")
               + ("" if started else ". The service didn't start: systemctl --user status " + UNIT))
         return
-    if not remove(a.source):
+    try:
+        gone = remove(a.source)
+    except ValueError as e:
+        fail(str(e))
+    if not gone:
         fail(f"{a.source}: not picked (logs alert list)")
     service()
     print(f"{a.source}: no longer sends {TOPIC}")

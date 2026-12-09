@@ -138,7 +138,20 @@ def parse_text(text, kind, source):
     return out + p.flush()
 
 
-def tail(path, source, n=200, keep=lambda e: True, kind=None, since=None):
+def line_end(path, back=65536):
+    """Where the file's last whole line ends, in bytes: what tail() reads and following goes on from (#4805). A line
+    still being written is left to the follower, which then reads it whole"""
+    size = os.path.getsize(path)
+    with open(path, "rb") as f:
+        f.seek(max(0, size - back))
+        piece = f.read(size - max(0, size - back))
+    cut = piece.rfind(b"\n")
+    if cut < 0:
+        return size     # no line ends in it: read as it is
+    return size - len(piece) + cut + 1
+
+
+def tail(path, source, n=200, keep=lambda e: True, kind=None, since=None, end=None):
     """The last N rows of a file that keep(row) lets through, reading back from its end only as far as needed (and no
     further back than a row older than since, epoch seconds, or MAX_BACK)
 
@@ -147,7 +160,8 @@ def tail(path, source, n=200, keep=lambda e: True, kind=None, since=None):
     A piece's first line is cut, and its first row may be only the end of one: their lines are carried to the piece
     before it and parsed again with it."""
     kind = kind or kind_of(path)
-    end = os.path.getsize(path)
+    size = os.path.getsize(path)
+    end = size if end is None else min(end, size)
     chunk, read = FIRST_CHUNK, 0
     carry = []          # the lines of the earliest row read so far, which the piece before may still add to
     pieces, count = [], 0
@@ -209,17 +223,21 @@ def parse_piece(lines, kind, source, keep, whole, carry_all=True):
     return shown, lines[:first[0]], first[1]
 
 
-def tail_argv(path, from_start=False):
-    """Following from now on (from_start: from its first line): tail -F (by name, so a rotated file's new one is read
-    too)"""
+def tail_argv(path, from_start=False, offset=None):
+    """Following from now on (from_start: from its first line; offset: from that byte, where the rows shown ended, so
+    a line written between reading them and tail starting isn't lost, #4805): tail -F (by name, so a rotated file's
+    new one is read too)"""
+    if offset is not None and not from_start:
+        return ["tail", "-F", "-c", f"+{offset + 1}", "--", path]
     return ["tail", "-F", "-n", "+1" if from_start else "0", "--", path]
 
 
-def follow(pattern, source, emit, path=None, stop=None, every=None, stderr=subprocess.DEVNULL):
+def follow(pattern, source, emit, path=None, stop=None, every=None, stderr=subprocess.DEVNULL, offset=None):
     """Follows a file source from now on until stop is set or tail ends, each row to emit; → tail's exit code (None
     when stopped or there is no file). A glob's (a daily log's laravel-*.log) newest match is looked for again every
     EVERY seconds: tail -F keeps to the file it was given, so after midnight a new day's file would never be read
-    (#4803). Once a new file matches, its tail takes over, from its first line."""
+    (#4803). Once a new file matches, its tail takes over, from its first line. offset: the first file from that byte
+    (tail_argv)."""
     every = SWITCH_EVERY if every is None else every
     path = path or resolve(pattern)
     from_start = False
@@ -235,7 +253,7 @@ def follow(pattern, source, emit, path=None, stop=None, every=None, stderr=subpr
         found = [p for p in glob.glob(os.path.expanduser(pattern)) if p not in seen and os.path.isfile(p)]
         return max(found, key=lambda p: (os.path.getmtime(p), p)) if found else None
     while path and not (stop and stop.is_set()):
-        proc = subprocess.Popen(tail_argv(path, from_start), stdout=subprocess.PIPE, stderr=stderr)
+        proc = subprocess.Popen(tail_argv(path, from_start, offset), stdout=subprocess.PIPE, stderr=stderr)
         moved, ended = [], threading.Event()
 
         def watch(path=path, proc=proc, moved=moved, ended=ended):

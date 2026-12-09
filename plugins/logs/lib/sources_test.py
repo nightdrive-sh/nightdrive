@@ -83,6 +83,18 @@ class SourcesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sources.kind_of(bad)
 
+    def test_a_broken_logs_json_isnt_written_over(self):
+        # Read as empty, the next add wrote over it and the user's sources were gone (#4805)
+        mine = self.touch(os.path.join(self.tmp, "app.log"))
+        conf = os.path.join(self.tmp, ".config", "nightdrive", "logs.json")
+        os.makedirs(os.path.dirname(conf))
+        self.touch(conf, '{"files": ["~/kept.log"],')
+        self.assertEqual(sources.load(), [])
+        with self.assertRaises(ValueError):
+            sources.add(mine)
+        with open(conf) as f:
+            self.assertEqual(f.read(), '{"files": ["~/kept.log"],')
+
 
 class TailTest(unittest.TestCase):
     def setUp(self):
@@ -90,6 +102,8 @@ class TailTest(unittest.TestCase):
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
+
+    touch = SourcesTest.touch
 
     def test_a_big_files_tail_reads_back_as_far_as_needed(self):
         path = os.path.join(self.tmp, "big.log")
@@ -105,6 +119,33 @@ class TailTest(unittest.TestCase):
             filelog.FIRST_CHUNK = old
         self.assertEqual([e["message"] for e in rows], [f"row {i}" for i in (15000, 16000, 17000, 18000, 19000)])
         self.assertEqual([e["message"] for e in filelog.tail(path, "file:big", 2)], ["row 19998", "row 19999"])
+
+    def test_rows_read_up_to_a_byte_and_followed_from_it(self):
+        # A line written between the rows shown and tail starting isn't lost (#4805); one half written waits for tail
+        path = self.touch(os.path.join(self.tmp, "app.log"), "2026-12-05 10:00:00 INFO one\n2026-12-05 10:00:01 INFO tw")
+        end = filelog.line_end(path)
+        self.assertEqual(end, len("2026-12-05 10:00:00 INFO one\n"))
+        self.assertEqual([e["message"] for e in filelog.tail(path, "file:x", 10, end=end)], ["INFO one"])
+        self.assertEqual(filelog.tail_argv(path, offset=end), ["tail", "-F", "-c", f"+{end + 1}", "--", path])
+        self.assertEqual(filelog.tail_argv(path, from_start=True, offset=end)[2:4], ["-n", "+1"])
+
+    @unittest.skipUnless(shutil.which("tail"), "needs tail (coreutils)")
+    def test_following_from_an_offset_reads_what_came_meanwhile(self):
+        import threading
+        path = self.touch(os.path.join(self.tmp, "app.log"), "2026-12-05 10:00:00 INFO before\n")
+        end = filelog.line_end(path)
+        with open(path, "a") as f:
+            f.write("2026-12-05 10:00:01 ERROR meanwhile\n")
+        got, stop = [], threading.Event()
+
+        def emit(e):
+            got.append(e["message"])
+            stop.set()
+        t = threading.Thread(target=filelog.follow, args=(path, "file:x", emit),
+                             kwargs={"path": path, "stop": stop, "every": 0.2, "offset": end}, daemon=True)
+        t.start()
+        t.join(10)
+        self.assertEqual(got, ["ERROR meanwhile"])
 
     @unittest.skipUnless(shutil.which("tail"), "needs tail (coreutils)")
     def test_following_goes_on_through_rotation(self):
