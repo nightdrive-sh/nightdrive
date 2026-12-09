@@ -1,5 +1,6 @@
 """The Hub's requests (client.py) against the in-memory Hub (testhub.py): 409 with the Hub's state, tombstones,
-paging, names in URLs, another Hub at the address, and a Hub out of reach or stopped behind its proxy.
+paging, names in URLs, another Hub at the address, a Hub out of reach or stopped behind its proxy, and a file sent
+over a slow uplink.
 
     python3 config/hub/lib/client_test.py
 """
@@ -8,6 +9,7 @@ import os
 import socket
 import sys
 import threading
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -107,6 +109,78 @@ class ClientTest(unittest.TestCase):
     def test_bad_address(self):
         with self.assertRaises(ValueError):
             hc.Client("hub.example")
+
+
+class SlowUplinkTest(unittest.TestCase):
+    """A file under transfer.BIG goes in one put: on a slow uplink it takes longer than the timeout in all, and must
+    still go while it moves, and time out once it stops (#4677)."""
+    TIMEOUT = 0.5
+    SIZE = 2 * 1024 * 1024          # at READ / PAUSE ≈ 1.25 MiB/s: ~1.6 s, three times the timeout
+    READ, PAUSE = 64 * 1024, 0.05
+    BUF = 64 * 1024                 # small socket buffers, so the kernel can't take the whole body at once
+
+    def setUp(self):
+        self.srv = socket.socket()
+        self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, self.BUF)
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(1)
+        self.stalled = threading.Event()
+        self.got = None
+        self.c = hc.Client("http://127.0.0.1:%d" % self.srv.getsockname()[1], timeout=self.TIMEOUT)
+        connect = self.c._connect
+
+        def small_send_buffer():
+            conn = connect()
+            conn.connect()
+            conn.sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, self.BUF)
+            return conn
+        self.c._connect = small_send_buffer
+
+    def tearDown(self):
+        self.stalled.set()
+        self.c.close()
+        self.srv.close()
+
+    def serve(self, stall):
+        conn, _ = self.srv.accept()
+        with conn:
+            head = b""
+            while b"\r\n\r\n" not in head:
+                head += conn.recv(4096)
+            head, body = head.split(b"\r\n\r\n", 1)
+            if stall:
+                self.stalled.wait(10)       # reads nothing more: the upload stops moving
+                return
+            size = int(next(ln.split(b":")[1] for ln in head.split(b"\r\n") if ln.lower().startswith(b"content-length")))
+            while len(body) < size:
+                time.sleep(self.PAUSE)
+                body += conn.recv(self.READ)
+            self.got = body
+            out = b'{"version": 1, "hash": "x", "changed": true}'
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s" % (len(out), out))
+
+    def put(self, stall):
+        t = threading.Thread(target=self.serve, args=(stall,), daemon=True)
+        t.start()
+        body = os.urandom(self.SIZE)
+        start = time.monotonic()
+        try:
+            return body, self.c.put("files", "a.mov", body, 0, h(body)), time.monotonic() - start
+        finally:
+            self.stalled.set()
+            t.join(10)
+
+    def test_slow_but_moving_goes_through(self):
+        body, r, took = self.put(stall=False)
+        self.assertEqual(r["version"], 1)
+        self.assertEqual(self.got, body)
+        self.assertGreater(took, 2 * self.TIMEOUT)      # really longer than the timeout in all
+
+    def test_stalled_times_out(self):
+        start = time.monotonic()
+        with self.assertRaises(hc.Offline):
+            self.put(stall=True)
+        self.assertLess(time.monotonic() - start, 5)
 
 
 if __name__ == "__main__":

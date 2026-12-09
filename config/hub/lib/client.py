@@ -231,8 +231,12 @@ class Client:
 
     def put(self, collection, path, body, base, hash_):
         """{"version", "hash", "changed"}; Conflict with the Hub's state on 409."""
-        status, hdrs, data = self.request("PUT", "%s?base=%d" % (file_url(collection, path), base), body,
-                                          {"Hub-Hash": hash_, "Content-Type": "application/octet-stream"})
+        # As in upload_piece: a file-like body goes out in small writes, each with a timeout of its own. Sent as
+        # bytes, a file just under transfer.BIG (16 MiB) would have to go in TIMEOUT seconds in all, never on a slow
+        # uplink, and its Offline would stop the rest of the sync behind it (#4677)
+        status, hdrs, data = self.request("PUT", "%s?base=%d" % (file_url(collection, path), base),
+                                          io.BytesIO(body), {"Hub-Hash": hash_, "Content-Length": str(len(body)),
+                                                             "Content-Type": "application/octet-stream"})
         if status == 409:
             raise Conflict(State.from_answer(hdrs, data).verified())
         if status != 200:
