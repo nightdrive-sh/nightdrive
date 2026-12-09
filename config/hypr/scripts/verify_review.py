@@ -9,27 +9,32 @@ import subprocess
 
 # Lines of code added and removed: in two weeks' 975 commits 39 % were past it. The PM tunes it from the first runs
 REVIEW_LINES = 100
-# Not code, for the count and the risks: tests, docs and generated files (a test named save_test.py saves nothing).
-# A binary file isn't counted either (git's numstat gives "-", a new one is looked at for a NUL byte)
-NOT_CODE = re.compile(r"(_test\.py|\.md)$|(^|/)(docs|tests?|fixtures|screenshots)/"
+# Not code, for the count and the risks: tests, docs, assets and generated files (a test named save_test.py saves
+# nothing, an icon trash-2.svg deletes nothing). A binary file isn't counted either (git's numstat gives "-", a new one
+# is looked at for a NUL byte). REVIEW.md and AGENTS.md are docs too: a change to the rule isn't a risk by its path
+NOT_CODE = re.compile(r"(_test\.py|\.md|\.svg|\.png|\.jpg|\.webp|\.gif|\.ico|\.wav|\.ogg|\.oga|\.ttf|\.otf)$|(^|/)(docs|tests?|fixtures|screenshots)/"
                       r"|(^|/)(Icons\.qml|icon-words\.json|mask_samples\.json)$")
 
-# Risky whatever the size: a few lines here can lose data, send something, or open a door. Each: what, the words a file
-# name starts a part of itself with (save.py, files_move.py, EventDelete.qml, sender.js, uploads.py), and paths.
+# Risky whatever the size: a few lines here can lose data, send something, or open a door. Each: what, the words that
+# are a part of a file name, as such or with an ending in ENDINGS (save.py, files_move.py, EventDelete.qml, sender.js,
+# uploads.py; not SharedKeys.js or SaverShell.qml), and paths. Measured on 500 commits: words as prefixes flagged 35 %
+# by path alone, mostly views (Store.qml, AppEmpty.qml), so those words are out and their real cases are paths
+ENDINGS = ("", "s", "es", "er", "ers", "ing")
 RISKS = (
     ("deletes, moves or saves user data",
-     ("delete", "erase", "empty", "trash", "move", "rename", "remove", "clean", "archive", "save", "store", "backup",
-      "restore", "undo", "sync", "isync", "draft", "fsops"),
-     r"^config/backup/"),
+     ("delete", "erase", "trash", "move", "rename", "remove", "archive", "save", "backup", "restore", "undo", "sync",
+      "isync", "draft", "drafts", "fsops"),
+     r"^config/backup/|^plugins/mail/lib/empty\.py$|^plugins/disk-usage/lib/clean\.py$"),
     ("sends something out",
-     ("send", "outgoing", "outbox", "compose", "smtp", "push", "upload", "share", "vncshare", "remote"),
+     ("send", "outgoing", "outbox", "compose", "smtp", "push", "upload", "share", "sharepicker", "vncshare", "remote"),
      r"^config/hub/|^plugins/(ferry|localsend|vnc-display|tailscale)/"),
-    ("Claude's access",
-     ("access", "permit", "permission"),
-     r"^config/claude-access/|^config/mcp/(allowed|areas|confirm|mask|levels|registry|pace|server)\.py$"
-     r"|^config/mcp/tools/|(^|/)mcp\.json$|^plugins/tasks/lib/mcp_servers\.py$|^config/quickshell/ClaudeAccess"),
+    ("access (Claude's, ssh)",
+     ("access", "permit", "permission", "permissions", "sshd"),
+     r"^config/claude-access/|^config/mcp/(allowed|areas|confirm|mask|levels|registry|pace|server|register"
+     r"|claude_rules)\.py$|^config/mcp/tools/|(^|/)mcp\.json$|^plugins/tasks/lib/(mcp_servers|turn|plan_mode)\.py$"
+     r"|^config/quickshell/ClaudeAccess|^config/hypr/scripts/(ask-claude\.d/|terminal-or-claude$|claude-setup$)"),
     ("passwords",
-     ("passw", "secret", "keyring", "credential", "signin", "pam"),
+     ("password", "passwd", "secret", "secrets", "keyring", "credential", "credentials", "signin", "pam"),
      r"^plugins/1password/"),
     ("the lock",
      ("lock", "relock", "hyprlock", "lid", "hypridle", "idle"),
@@ -58,7 +63,7 @@ def risk(path):
         return None
     parts = name_parts(path)
     for what, words, pattern in RISKS:
-        if any(p.startswith(w) for p in parts for w in words) or re.search(pattern, path):
+        if any(p[len(w):] in ENDINGS for p in parts for w in words if p.startswith(w)) or re.search(pattern, path):
             return what
     return None
 
@@ -78,12 +83,15 @@ def review(root, base):
         return {"needed": None, "lines": 0, "risks": [], "new": [],
                 "line": f"review: unknown (no commit {base}): judge it yourself by REVIEW.md"}
     lines, paths = 0, set()
-    for row in git(root, "diff", "--numstat", "--no-renames", base, "--")[1].splitlines():
+    # -z: a name with other than ASCII would come quoted ("s\303\244ve.py") and match nothing
+    for row in git(root, "diff", "--numstat", "--no-renames", "-z", base, "--")[1].split("\0"):
         added, removed, path = (row.split("\t", 2) + ["", ""])[:3]
+        if not path:
+            continue
         paths.add(path)
         if added.isdigit() and removed.isdigit() and not NOT_CODE.search(path):
             lines += int(added) + int(removed)
-    new = sorted(f for f in git(root, "ls-files", "--others", "--exclude-standard")[1].splitlines()
+    new = sorted(f for f in git(root, "ls-files", "--others", "--exclude-standard", "-z")[1].split("\0")
                  if f and os.path.isfile(os.path.join(root, f)) and not os.path.islink(os.path.join(root, f)))
     for f in new:
         paths.add(f)

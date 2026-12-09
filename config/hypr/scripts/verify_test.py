@@ -180,6 +180,14 @@ class ReviewTest(unittest.TestCase):
         rv = self.review()
         self.assertEqual((rv["needed"], rv["lines"]), (False, 0), rv)
 
+    def test_a_name_with_other_than_ascii(self):
+        self.write("plugins/today/lib/sync_ä.py", "x = 1\n" * 120)   # new: counted, and a risk by its name
+        self.write("plugins/today/lib/ä.md", "words\n" * 120)
+        self.git("add", "plugins/today/lib/ä.md")   # in numstat, still a doc
+        rv = self.review()
+        self.assertEqual(rv["lines"], 120)
+        self.assertEqual(rv["risks"], [("deletes, moves or saves user data", "plugins/today/lib/sync_ä.py")])
+
     def test_a_new_binary_doesnt_count(self):
         self.write("sounds/new.ogg", "\0\n" * 500)
         self.assertEqual(self.review()["lines"], 0)
@@ -200,12 +208,18 @@ class ReviewTest(unittest.TestCase):
                  "config/mcp/tools/mail.json", "config/quickshell/kit/ClaudePermit.qml", "plugins/1password/x.sh",
                  "config/greeter/nightdrive-lock.pam", "config/hypr/hyprlock.conf", "bin/nightdrive.d/update.sh",
                  "install.sh", "config/quickshell/InstallLevels.qml", "config/backup/excludes.txt",
-                 "plugins/files/lib/Store.qml", "plugins/files/lib/fsops.py", "plugins/mail/app/SendStatus.qml",
+                 "plugins/files/lib/fsops.py", "plugins/mail/app/SendStatus.qml",
                  "config/inbox/sender.py", "plugins/netdrive/lib/uploads.py", "config/quickshell/RemoveLevels.qml",
-                 "config/systemd/user/nightdrive-update-check.timer", "config/companion/lib/permission.py")
+                 "config/systemd/user/nightdrive-update-check.timer", "config/companion/lib/permission.py",
+                 "plugins/tasks/lib/turn.py", "config/hypr/scripts/ask-claude.d/setup.sh", "config/mcp/register.py",
+                 "config/system/sshd-nightdrive.conf", "plugins/mail/lib/empty.py", "config/quickshell/SharePicker.qml")
         self.assertEqual([p for p in risky if not verify_review.risk(p)], [])
         ordinary = ("plugins/today/lib/view.py", "config/quickshell/Clock.qml", "plugins/tasks/lib/due.py",
-                    "config/hypr/scripts/async-thing", "config/quickshell/Launcher.qml", "plugins/mail/lib/save_test.py")
+                    "config/hypr/scripts/async-thing", "config/quickshell/Launcher.qml", "plugins/mail/lib/save_test.py",
+                    # a word as part of another (shared, saver), a view's store, an empty state, an icon or a sound
+                    "config/quickshell/kit/SharedKeys.js", "config/screensaver/SaverShell.qml",
+                    "plugins/today/app/Store.qml", "config/quickshell/kit/AppEmpty.qml",
+                    "config/thunderbird/icons/lucide/trash-2.svg", "sounds/system/lock.wav")
         self.assertEqual([p for p in ordinary if verify_review.risk(p)], [])
 
 if __name__ == "__main__":
