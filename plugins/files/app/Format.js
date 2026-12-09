@@ -43,36 +43,60 @@ function glyph(row) {
     return "file"
 }
 
-// Names in the order people count: "img2" before "img10", case left aside
-function natural(a, b) {
-    const re = /(\d+)|(\D+)/g
-    const x = a.toLowerCase().match(re) || [], y = b.toLowerCase().match(re) || []
+// Names in the order people count: "img2" before "img10", case left aside. A name's parts are split once (_key):
+// splitting both names with a regex on every comparison cost ~5 µs each, which 20 000 names multiplied (#4867).
+function _key(name) {
+    const parts = name.toLowerCase().match(/(\d+)|(\D+)/g) || []
+    return { name: name, parts: parts, nums: parts.map(p => /^\d/.test(p) ? parseInt(p, 10) : NaN) }
+}
+function _natural(a, b) {
+    const x = a.parts, y = b.parts
     for (let i = 0; i < Math.min(x.length, y.length); i++) {
         const p = x[i], q = y[i]
         if (p === q) continue
-        const dp = /^\d/.test(p), dq = /^\d/.test(q)
-        if (dp && dq) {
-            const d = parseInt(p, 10) - parseInt(q, 10)
+        const np = a.nums[i], nq = b.nums[i]
+        if (np === np && nq === nq) {           // both numbers (NaN isn't equal to itself)
+            const d = np - nq
             if (d !== 0) return d
             continue
         }
         return p < q ? -1 : 1
     }
-    return x.length - y.length || (a < b ? -1 : a > b ? 1 : 0)
+    return x.length - y.length || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+}
+
+// A merge sort, O(n log n) whatever the order it is given. QML's Array.prototype.sort isn't: a sorted list with a few
+// rows after it (the folder model's order once files come into a folder already read) took ~n²/12 comparisons, and
+// 17 000 rows two minutes with the window not responding (#4867). Stable, as the rows' tie-break needs no more.
+function sorted(items, cmp) {
+    let a = items.slice(), b = new Array(a.length)
+    for (let w = 1; w < a.length; w *= 2) {
+        for (let lo = 0; lo < a.length; lo += 2 * w) {
+            const mid = Math.min(lo + w, a.length), hi = Math.min(lo + 2 * w, a.length)
+            let i = lo, j = mid, k = lo
+            while (i < mid && j < hi) b[k++] = cmp(a[j], a[i]) < 0 ? a[j++] : a[i++]
+            while (i < mid) b[k++] = a[i++]
+            while (j < hi) b[k++] = a[j++]
+        }
+        const t = a; a = b; b = t
+    }
+    return a
 }
 
 // The list's order: folders first, then by the field (name, modified, size, type), the name breaking ties.
 // Newest and largest come first, as one looks for those; reversed turns any of them round.
 function order(rows, by, reversed) {
     const dir = reversed ? -1 : 1
-    return rows.slice().sort((a, b) => {
+    const items = rows.map(r => ({ r: r, name: _key(r.name), type: by === "type" ? _key(suffix(r.name)) : null }))
+    return sorted(items, (x, y) => {
+        const a = x.r, b = y.r
         if (a.dir !== b.dir) return a.dir ? -1 : 1
         let d = 0
         if (by === "modified") d = b.modified - a.modified
         else if (by === "size") d = a.dir ? 0 : b.size - a.size
-        else if (by === "type") d = natural(suffix(a.name), suffix(b.name))
-        return dir * (d || natural(a.name, b.name))
-    })
+        else if (by === "type") d = _natural(x.type, y.type)
+        return dir * (d || _natural(x.name, y.name))
+    }).map(x => x.r)
 }
 
 // A name that isn't UTF-8 (Latin-1 from an old USB stick, a Windows zip) comes from the helpers' JSON with each byte
