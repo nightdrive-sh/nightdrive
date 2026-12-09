@@ -166,6 +166,63 @@ class Worktree(unittest.TestCase):
                            text=True, env=self.env, timeout=30)
         self.assertIn("Mine (#1)", json.loads(p.stdout or "{}").get("Commits", ""), p.stderr)
 
+    def test_a_project_that_is_a_worktree_lands_in_its_own_branch(self):
+        # #4696: AGENTS.md's ~/dotfiles-calendar on branch calendar. The common .git folder's parent is ~/dotfiles:
+        # the task and all of calendar's unfinished work landed in its dev
+        side = self.home / "dotfiles-x"
+        self.git(self.repo, "worktree", "add", "-q", "-b", "x", str(side), "dev")
+        self.write(side / "x.txt", "half\n")
+        self.commit(side, "X half done")
+        self.tasks("folder", "Nightdrive", str(side))
+        self.wt = self.home / ".local/share/nightdrive/worktrees/dotfiles-x-1"
+        out, call = self.started()
+        self.assertEqual(out["dir"], str(self.wt))
+        self.assertIn("made from x", call["argv"][-1])
+        self.write(self.wt / "b.txt", "fix\n")
+        self.commit(self.wt, "Fix (#1)")
+        dev = self.git(self.repo, "rev-parse", "dev")
+        shown = self.tasks("show", "--json", "1")["worktree"]
+        self.assertEqual((shown["checkout"], shown["base"]), (str(side.resolve()), "x"))
+        self.assertTrue(self.tasks("land", "--json", "1")["landed"])
+        self.assertEqual(self.git(side, "log", "--format=%s"), "Fix (#1)\nX half done\nFirst")
+        self.assertEqual((side / "b.txt").read_text(), "fix\n")
+        self.assertEqual(self.git(self.repo, "rev-parse", "dev"), dev)
+
+    def test_a_checkout_switched_to_another_branch_refuses(self):
+        # #4696: made from dev, the checkout on main by Land (`nightdrive channel stable`): main was fast-forwarded
+        # with dev's unreleased commits along. A worktree made before the target was kept tells it from the reflog
+        self.git(self.repo, "branch", "main")
+        self.write(self.repo / "u.txt", "new\n")
+        self.commit(self.repo, "Unreleased on dev")
+        self.started()
+        self.write(self.wt / "b.txt", "fix\n")
+        self.commit(self.wt, "Fix (#1)")
+        tip = self.git(self.wt, "rev-parse", "HEAD")
+        self.git(self.repo, "switch", "-q", "main")
+        kept = Path(self.git(self.wt, "rev-parse", "--absolute-git-dir")) / "nightdrive-land-into"
+        for legacy in (False, True):
+            if legacy:
+                kept.unlink()
+            err = self.tasks("land", "1", ok=False).stderr
+            self.assertIn("dotfiles has main out, #1 was made from dev", err)
+            self.assertEqual(self.git(self.repo, "log", "--format=%s", "main"), "First")
+            self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s", "dev"), "Unreleased on dev")
+            self.assertEqual(self.git(self.wt, "rev-parse", "HEAD"), tip)
+            if not legacy:  # Needs you still offers it for dev, as made, and its Land says the above
+                self.assertEqual(self.waits(), (1, "Vie deviin"))
+        # Switched back, it lands there
+        self.git(self.repo, "switch", "-q", "dev")
+        self.assertEqual(self.waits(), (1, "Vie deviin"))
+        self.assertTrue(kept.is_file())     # the reflog's answer kept
+        self.assertTrue(self.tasks("land", "--json", "1")["landed"])
+        self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s", "dev"), "Fix (#1)")
+        self.assertEqual(self.git(self.repo, "log", "--format=%s", "main"), "First")
+
+    def waits(self):
+        """Task 1's Land in Needs you: how many commits and the button's word"""
+        row = next(r for r in self.tasks("list", "--json", "--view", "all")["tasks"] if r["number"] == 1)
+        return row.get("to_land"), row.get("land_word")
+
     def test_switched_off_runs_in_the_checkout(self):
         self.assertFalse(self.tasks("folder", "--json", "--worktree", "off", "Nightdrive")["worktree"])
         out, call = self.started()

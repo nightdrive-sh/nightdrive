@@ -266,8 +266,7 @@ def first(n, task, text, kind, where, lst=None, extra=""):
     said += mcp_servers.note(lst) if lst else ""
     if not ours:
         return said
-    top = worktree.main_of(where)
-    base = worktree.base(top)
+    top, base = worktree.target(where, n)     # as ensure() kept them (#4696)
     # The button's word is the project's (#3991): its own, else made from its branch, not Nightdrive's "Vie deviin"
     land = LAND[landing.mode(lst) if lst else landing.ASK].format(base=base, n=n, word=landing.word(lst, base))
     said += WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=base, top=top, land=land, n=n)

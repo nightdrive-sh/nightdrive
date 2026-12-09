@@ -154,9 +154,12 @@ def waiting_fields(lst, got, many):
 
 
 def mine(home, wt):
-    """Whether worktree wt is of the project's own repo (its folder is in wt's checkout)"""
-    top = worktree.common_of(wt)
-    if not home or not top or remote.parse(home):
+    """Whether worktree wt is of the project's own repo (its folder is in the checkout wt was made from)"""
+    if not home or remote.parse(home):
+        return False
+    try:
+        top = worktree.target(wt)[0]
+    except (OSError, ValueError):
         return False
     home, top = os.path.realpath(os.path.expanduser(home)), os.path.realpath(top)
     return home == top or home.startswith(top + os.sep)

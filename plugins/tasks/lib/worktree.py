@@ -4,8 +4,9 @@
 Every run used to edit the project's one checkout (~/dotfiles), so a commit question showed other sessions' changes
 and unfinished code reached the live desktop at once. Now a run of task N works in
 ~/.local/share/nightdrive/worktrees/<repo>-N on branch task/N, made from the branch the project's checkout has out
-(dev here, main in Deck or Ferry). The run commits there without asking; landing it is the user's yes: rebased onto
-that branch and fast-forwarded into the checkout, never pushed. Once the task is done and its branch landed, the
+(dev here, main in Deck or Ferry, calendar in ~/dotfiles-calendar). The run commits there without asking; landing it
+is the user's yes: rebased onto that branch and fast-forwarded into that checkout, never pushed. Both are kept when
+the worktree is made (target()): a checkout that has another branch out by then refuses it. Once the task is done and its branch landed, the
 worktree and the branch go.
 
 The worktree's folder keeps the repo's name before the number, so the sandbox, which names itself after a folder
@@ -21,6 +22,11 @@ import hypr_reload
 ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "nightdrive/worktrees"
 BRANCH = "task/{n}"
 LAND_FROM = "nightdrive-land-from"   # in the worktree's git folder: the branch's tip before a rebase that stopped
+# Also there: the checkout it was made from and that checkout's branch then, one a line (#4696). Told again at land
+# time, the target followed whatever the checkout had out by then (main after `nightdrive channel stable`, which took
+# dev's unreleased commits along), and the common .git folder's parent was the wrong checkout for a project that is
+# itself a worktree (~/dotfiles-calendar landed in ~/dotfiles' dev) or a submodule.
+INTO = "nightdrive-land-into"
 
 
 class Conflict(ValueError):
@@ -77,23 +83,110 @@ def ensure(folder, n):
     git(top, "worktree", "prune")   # one removed by hand would still hold its path
     if git(top, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0:
         git(top, "worktree", "add", str(wt), branch)
+        made = created_from(top, branch) or base(top)   # a resumed branch keeps the one it was made from
     else:
-        git(top, "worktree", "add", "-b", branch, str(wt), base(top))
+        made = base(top)
+        git(top, "worktree", "add", "-b", branch, str(wt), made)
+    keep_target(wt, top, made)
     return str(inner)
 
 
 def main_of(wt):
-    """The project's checkout a worktree belongs to: its repo's common .git folder's parent"""
+    """The repo's main checkout: its common .git folder's parent. Not where a task lands (target())"""
     common = git(wt, "rev-parse", "--path-format=absolute", "--git-common-dir")
     return str(Path(common).parent)
 
 
+def git_dir(wt):
+    """The worktree's own git folder (<repo>/.git/worktrees/<name>), read from its .git file without a git call;
+    git's when wt is a folder inside it"""
+    try:
+        line = (Path(wt) / ".git").read_text(encoding="utf-8").strip()
+        if line.startswith("gitdir:"):
+            return Path(line.split(":", 1)[1].strip())
+    except OSError:
+        pass
+    return Path(git(wt, "rev-parse", "--absolute-git-dir"))
+
+
+def keep_target(wt, top, branch):
+    (git_dir(wt) / INTO).write_text(f"{os.path.realpath(top)}\n{branch}\n", encoding="utf-8")
+
+
+def target(wt, n=None):
+    """(checkout, branch): where task n's worktree lands, as ensure() kept them when it made it (#4696). One made
+    before that has them told by its branch's reflog ("branch: Created from dev") and the checkout that has that
+    branch out, and kept; without a reflog, the repo's only checkout. Anything less certain stops: landing in the
+    wrong branch takes its unreleased commits along."""
+    try:
+        top, into = (git_dir(wt) / INTO).read_text(encoding="utf-8").splitlines()[:2]
+        if top and into:
+            return top, into
+    except (OSError, ValueError):
+        pass
+    n = int(Path(wt).name.rsplit("-", 1)[1]) if n is None else n
+    made = created_from(wt, BRANCH.format(n=n))
+    outs = checkouts(wt)
+    if made:
+        hits = [top for top, out in outs if out == made]
+        if hits:
+            keep_target(wt, hits[0], made)
+            return hits[0], made
+        if len(outs) == 1:
+            raise ValueError(wrong_branch(outs[0][0], outs[0][1], made, n))
+        raise ValueError(f"No checkout has {made} out, and #{n} was made from it: switch one back to {made} first.")
+    if len(outs) == 1 and outs[0][1]:
+        return outs[0]
+    raise ValueError(f"Can't tell which checkout #{n} lands in: its branch doesn't say where it was made from, and "
+                     f"the repo has {len(outs)} checkouts. Land it by hand (git rebase, git merge --ff-only).")
+
+
+def created_from(where, branch):
+    """The branch git made branch from, as its reflog's first line says it, "" when it doesn't (no reflog, or made
+    from a commit)"""
+    p = git(where, "reflog", "show", "--format=%gs", f"refs/heads/{branch}", "--", check=False)
+    lines = p.stdout.strip().splitlines() if p.returncode == 0 else []
+    said = lines[-1] if lines else ""
+    made = said[len("branch: Created from "):].strip() if said.startswith("branch: Created from ") else ""
+    return "" if made == "HEAD" or made.startswith("refs/") or " " in made else made
+
+
+def checkouts(where):
+    """[(path, branch or "")]: the repo's checkouts that aren't a task's worktree, real paths. One on a task/ branch
+    is a task's too, made by hand elsewhere (~/Projects/nightdrive-companion-4214)"""
+    out, path = [], None
+    for line in git(where, "worktree", "list", "--porcelain").splitlines() + [""]:
+        if line.startswith("worktree "):
+            path, branch = line[9:], ""
+        elif line.startswith("branch refs/heads/"):
+            branch = line[18:]
+        elif not line and path:
+            if not ours(path) and not branch.startswith("task/") and os.path.isdir(path):
+                out.append((os.path.realpath(path), branch))
+            path = None
+    return out
+
+
+def wrong_branch(top, out, into, n):
+    return (f"{Path(top).name} has {out or 'no branch'} out, #{n} was made from {into}: "
+            f"switch it back to {into} to land it.")
+
+
+def check_out(i, n):
+    """The checkout still has the branch the task was made from out: a merge there goes into whatever it has"""
+    if not os.path.isdir(i["checkout"]):
+        raise ValueError(f"{i['checkout']}, which #{n} was made from, isn't there anymore.")
+    out = git(i["checkout"], "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
+    if out != i["base"]:
+        raise ValueError(wrong_branch(i["checkout"], out, i["base"], n))
+
+
 def info(wt, n):
-    """What land and the cleanup need: the worktree, its checkout, the branch it lands in and its commits not there"""
-    top = main_of(wt)
-    into = base(top)
+    """What land and the cleanup need: the worktree, its checkout, the branch it lands in and its commits not there.
+    Read in the worktree: the branches are the repo's, wherever its checkout is"""
+    top, into = target(wt, n)
     branch = BRANCH.format(n=n)
-    log = git(top, "log", "--format=%h %s", f"{into}..{branch}")
+    log = git(wt, "log", "--format=%h %s", f"{into}..{branch}")
     return {"worktree": str(wt), "checkout": top, "branch": branch, "base": into,
             "commits": log.splitlines() if log else []}
 
@@ -125,6 +218,7 @@ def land(wt, n):
     pushed. Stops with what to do when the worktree has uncommitted changes, a rebase stops on a conflict (Conflict,
     left in progress for the run to resolve), or the checkout's own uncommitted changes are in the way."""
     i = info(wt, n)
+    check_out(i, n)
     if os.path.isdir(git(wt, "rev-parse", "--path-format=absolute", "--git-path", "rebase-merge")):
         raise ValueError(f"A rebase is in progress in {wt}: resolve it (git rebase --continue) or abort it first.")
     if git(wt, "status", "--porcelain"):
@@ -145,6 +239,7 @@ def land(wt, n):
         raise Conflict(f"Rebasing {i['branch']} onto {i['base']} stopped on a conflict in: {', '.join(files)}. "
                        f"Resolve them in {wt}, `git add` them and `git rebase --continue`, then land again "
                        f"(or `git rebase --abort`). Ask the user when the right resolution isn't clear.")
+    check_out(i, n)     # again: the rebase took a while, and the checkout may have switched meanwhile
     before = git(i["checkout"], "rev-parse", "HEAD")
     p = git(i["checkout"], "merge", "--ff-only", i["branch"], check=False)
     if p.returncode:
@@ -191,7 +286,8 @@ def remove(wt, n):
     Returns "" when removed, else why not."""
     if not landed(wt, n):
         return f"{BRANCH.format(n=n)} hasn't landed: kept."
-    top = main_of(wt)
+    top = target(wt, n)[0]
+    top = top if os.path.isdir(top) else main_of(wt)   # its checkout gone: any of the repo's removes it
     sandbox_down(wt)
     p = git(top, "worktree", "remove", str(wt), check=False)
     if p.returncode:
@@ -222,39 +318,23 @@ def every():
     return out
 
 
-def common_of(wt):
-    """The repo's checkout a worktree belongs to, read from its .git file (`gitdir: <repo>/.git/worktrees/<name>`)
-    without a git call; main_of's git when the file reads otherwise"""
-    try:
-        line = (Path(wt) / ".git").read_text(encoding="utf-8").strip()
-    except OSError:
-        return ""
-    gitdir = Path(line.split(":", 1)[1].strip()) if line.startswith("gitdir:") else None
-    if gitdir and gitdir.parent.name == "worktrees" and gitdir.parent.parent.name == ".git":
-        return str(gitdir.parent.parent.parent)
-    try:
-        return main_of(wt)
-    except ValueError:
-        return ""
-
-
 def waiting():
-    """{number: [(commits, base, at, worktree)]}: each worktree's branch with commits its checkout's branch lacks,
-    waiting to land (#4066: Needs you's Land), one per repo the task has a worktree in (#4212); at, its last commit's
-    time (s), for when it began to wait (#4083: Needs you's order).
-    Two git calls per repo, not one per task, as `tasks list --json` reads it on every change: the checkout's branch,
-    and every task branch's ahead count (for-each-ref's ahead-behind, git 2.41)."""
-    repos = {}
+    """{number: [(commits, base, at, worktree)]}: each worktree's branch with commits the branch it was made from
+    lacks, waiting to land (#4066: Needs you's Land), one per repo the task has a worktree in (#4212); at, its last
+    commit's time (s), for when it began to wait (#4083: Needs you's order). Its base is kept (target()), not what the
+    checkout has out now: a checkout switched away still shows the task waiting, and Land says what to do.
+    One git call per checkout and branch, not one per task, as `tasks list --json` reads it on every change: every
+    task branch's ahead count (for-each-ref's ahead-behind, git 2.41)."""
+    groups = {}
     for wt, n in every():
-        top = common_of(wt)
-        if top:
-            repos.setdefault(top, {})[n] = wt
+        try:
+            groups.setdefault(target(wt, n), {})[n] = wt
+        except (OSError, ValueError):
+            continue    # it can't tell where it lands: tasks show says why
     out = {}
-    for top, numbers in repos.items():
-        into = git(top, "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
-        if not into:
-            continue
-        p = git(top, "for-each-ref", f"--format=%(refname:short) %(ahead-behind:{into}) %(committerdate:unix)",
+    for (_, into), numbers in groups.items():
+        where = next(iter(numbers.values()))   # a worktree: its checkout may be gone
+        p = git(where, "for-each-ref", f"--format=%(refname:short) %(ahead-behind:{into}) %(committerdate:unix)",
                 "refs/heads/task/", check=False)
         for line in p.stdout.splitlines() if p.returncode == 0 else []:
             parts = line.split()

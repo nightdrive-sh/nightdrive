@@ -215,7 +215,7 @@ def base_of(folder):
     """The branch the project's checkout has out, "" when it isn't a git repo with one: the Land button's word is
     made from it (#3991)"""
     try:
-        return worktree.base(worktree.main_of(folder)) if folder and os.path.isdir(folder) else ""
+        return worktree.base(worktree.toplevel(folder)) if folder and os.path.isdir(folder) else ""
     except Exception:   # noqa: BLE001 - no repo, no branch: no word to show
         return ""
 
