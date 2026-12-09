@@ -110,6 +110,14 @@ ShellRoot {
                     own: store.now ? store.now.own : 0
                     onPicked: id => win.level(id)
                 }
+                Text {   // a write that failed, or what applies that couldn't be read back (#4734)
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    text: store.error || store.readError
+                    wrapMode: Text.Wrap
+                    color: c.danger
+                    font { family: c.font; pixelSize: Theme.size.body }
+                }
                 Text {
                     visible: store.failed || !!(store.now && store.now.problem)
                     Layout.fillWidth: true

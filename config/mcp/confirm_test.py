@@ -113,7 +113,8 @@ class Show(unittest.TestCase):
     """What qs answers decides what Claude tells the user (#1877): no card is "couldn't be shown", not "showed wrong"."""
 
     def show(self, said):
-        real, confirm.qs = confirm.qs, lambda *args: said if args[0] == "open" else ""
+        self.calls = []
+        real, confirm.qs = confirm.qs, lambda *args: self.calls.append(args[0]) or (said if args[0] == "open" else "")
         try:
             with self.assertRaises(confirm.ToolError) as caught:
                 confirm.show({"tool": "test_tool", "id": "c1"})
@@ -125,6 +126,8 @@ class Show(unittest.TestCase):
         for said in (None, "Target not found.", "", "Function not found."):
             with self.subTest(said=said):
                 self.assertIn("couldn't be shown", self.show(said))
+                # None too: the open may have timed out on a card that did show (#4734)
+                self.assertEqual(self.calls, ["open", "close"])
 
     def test_wrong_digest(self):
         self.assertIn("didn't show the request", self.show("shown 0123"))
@@ -242,6 +245,16 @@ class Phone(unittest.TestCase):
         self.phone = ["allow"]
         self.assertIs(self.ask(), True)
 
+    def test_an_answer_that_timed_out_closes_the_screens_card(self):
+        # A busy Quickshell's `answer` timed out (None) with the card still up: it is closed before it is let go,
+        # not left to allow nothing and hold every other card back (#4734)
+        self.desk, self.phone = [None], ["pending", "allow"]
+        self.assertIs(self.ask(), True)
+        self.assertIn("close", self.calls)
+        self.taken, self.calls = None, []
+        with self.assertRaises(confirm.ToolError):
+            self.ask()
+        self.assertIn("close", self.calls)
 
 
 class Conversation(unittest.TestCase):

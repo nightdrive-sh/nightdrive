@@ -14,8 +14,13 @@ them.
 import json
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import filelock  # noqa: E402  (after the path above)
 
 FILE = Path.home() / ".config/nightdrive/claude-allowed.json"
 VERSION = 1
@@ -41,7 +46,8 @@ def load(path=None):
 
 
 def save(allowed, path=None):
-    """Atomic (a temporary file renamed over it): the server may read it at any moment"""
+    """Atomic (a temporary file renamed over it): the server may read it at any moment. A change reads and saves
+    under filelock.held, as remember and forget do."""
     path = path_of(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {"version": VERSION, "allowed": {t: sorted(set(k)) for t, k in sorted(allowed.items()) if k}}
@@ -62,20 +68,23 @@ def has(tool, key, path=None):
 def remember(tool, key, path=None):
     if not KEY.fullmatch(key):
         raise ValueError(f"not a key: {key!r}")
-    allowed = load(path)
-    if key not in allowed.get(tool, []):
-        allowed.setdefault(tool, []).append(key)
-        save(allowed, path)
+    # Locked from the read to the write: a `forget` from the CLI between them would come back otherwise (#4734)
+    with filelock.held(path_of(path)):
+        allowed = load(path)
+        if key not in allowed.get(tool, []):
+            allowed.setdefault(tool, []).append(key)
+            save(allowed, path)
 
 
 def forget(tool, key=None, path=None):
     """Forget one key of a tool, or all of them: the next call asks again. How many were forgotten."""
-    allowed = load(path)
-    keys = allowed.get(tool, [])
-    gone = [k for k in keys if key is None or k == key]
-    if gone:
-        allowed[tool] = [k for k in keys if k not in gone]
-        save(allowed, path)
+    with filelock.held(path_of(path)):
+        allowed = load(path)
+        keys = allowed.get(tool, [])
+        gone = [k for k in keys if key is None or k == key]
+        if gone:
+            allowed[tool] = [k for k in keys if k not in gone]
+            save(allowed, path)
     return len(gone)
 
 

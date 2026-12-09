@@ -222,8 +222,9 @@ def show(request, queue=True):
             # qs answers a Quickshell without the card "Target not found." with exit 0 (#1877): anything but the
             # card's own replies means no card, not a card that showed the request wrong
             if said is None or not (said == "busy" or said.startswith("shown ")):
-                if said is not None:
-                    qs("close", request["id"])   # in case something did open: nothing stays on screen
+                # In case something did open: nothing stays on screen. None too: a busy Quickshell may have opened
+                # it after the call timed out (#4734)
+                qs("close", request["id"])
                 raise ToolError(f"{request['tool']} wasn't run: Nightdrive's confirmation card couldn't be shown "
                                 "(Quickshell isn't running on this desktop, or is a version without the card). "
                                 "Tell the user; it can't be run without their answer on screen.")
@@ -280,6 +281,10 @@ def wait(cid, tool, timeout, desk=True, remote=False):
                 if said != "pending":
                     # None or gone: Quickshell (or Companion) stopped or reloaded, and the card with it
                     if where == "desk":
+                        # Or a busy Quickshell's answer timed out, the card still up: an Allow there would do
+                        # nothing and hold every other card back, so it is closed once before it is let go (#4734)
+                        if said is None:
+                            qs("close", cid)
                         desk = False
                     else:
                         remote = False

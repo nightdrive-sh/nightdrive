@@ -13,6 +13,11 @@ QtObject {
     readonly property string nd: Quickshell.shellDir + "/../../bin/nightdrive"
     property var now: null              // access.py's summary: { level, levels, own, areas: [...], problem?, chosen }
     property bool failed: false
+    // Why the last write didn't happen (a full disk, a read-only file: the CLI's stderr), or what it said it did (the
+    // broken file kept), and why what applies couldn't be read back: shown in the window, as the choice just goes back
+    // otherwise (#4734). The next write that goes through clears it.
+    property string error: ""
+    property string readError: ""
     readonly property var areas: now ? now.areas : []
 
     function area(id) { return areas.find(a => a.id === id) || null }
@@ -22,7 +27,11 @@ QtObject {
         command: [store.nd, "mcp", "access"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { store.now = JSON.parse(text); store.failed = false } catch (e) { store.failed = store.now === null }
+                try { store.now = JSON.parse(text); store.failed = false; store.readError = "" } catch (e) {
+                    store.failed = store.now === null
+                    // what's shown is from before: say so rather than let it pass for what applies
+                    if (!store.failed) store.readError = "What applies couldn't be read back, so this may not show it: see `nightdrive mcp access` in a terminal."
+                }
             }
         }
         onRunningChanged: if (!running && again) { again = false; running = true }
@@ -53,10 +62,21 @@ QtObject {
     // One write at a time: a second choice while the first runs isn't lost, nor done out of order
     property var queue: []
     property Process writer: Process {
+        // The exit and the end of stderr come in either order: the error is settled once both are in
+        property var code: null
+        property var said: null
+        function settle() {
+            if (code === null || said === null) return
+            const why = said.trim().replace(/^access: /, "")
+            store.error = why || (code !== 0 ? "Your choice couldn't be saved (exit " + code + ")." : "")
+        }
+        stderr: StdioCollector { onStreamFinished: { store.writer.said = text; store.writer.settle() } }
+        onExited: (exitCode, status) => { code = exitCode; settle() }
         onRunningChanged: if (!running) { if (store.queue.length) store.next(); else store.refresh() }
     }
     function run(args) { queue = queue.concat([args]); if (!writer.running) next() }
     function next() {
+        writer.code = null; writer.said = null
         writer.command = [nd, "mcp", "access"].concat(queue[0])
         queue = queue.slice(1)
         writer.running = true

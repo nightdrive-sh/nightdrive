@@ -322,6 +322,7 @@ Access window, its page in Settings and `nightdrive mcp status` warn you, naming
 
 The choices are in `~/.config/nightdrive/claude-access.json`, which `nightdrive mcp install` writes at *Normal* when
 there is none. Once it has, a missing file means *Strict*, as a broken one does, until you choose a level again.
+The next choice over a broken file keeps it beside as `claude-access.json.broken`, so what you wrote isn't lost.
 
 A change applies at once: a session already open may still list a tool you set to *No*, but its use is refused; a new
 session sees the new list. Welcome to Nightdrive asks for the level once, at the first login, with *Off* picked.

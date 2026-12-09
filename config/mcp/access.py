@@ -36,6 +36,7 @@ the private areas); change → the level's; act is gone, the card's Ask is built
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -45,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import allowed  # noqa: E402  (after the path above)
 import areas  # noqa: E402
+import filelock  # noqa: E402
 from areas import AREAS, RIGHTS  # noqa: E402,F401  (registry.py checks a tool's area against AREAS)
 from levels import LEVELS, VALUES, option_preset, preset  # noqa: E402
 
@@ -58,6 +60,8 @@ BROKEN = "strict"
 # a missing file is one taken away (a sync, a clean-up, a command), and that is Strict too, not Normal (#1885)
 INSTALL_STATE = Path.home() / ".local/state/nightdrive/mcp-install.json"
 AREA_ID = re.compile(r"[a-z][a-z0-9-]{0,63}")
+# Where a file that couldn't be read as written is kept before a change replaces it (#4734): what the user wrote stays
+BROKEN_COPY = ".broken"
 LIST_ITEM = re.compile(r"[^\x00-\x1f\x7f]{1,200}")   # a list's entry without a pattern of its own: one line of text
 
 
@@ -120,6 +124,7 @@ class Access:
             by_area.setdefault(t.area, {}).setdefault(t.right, []).append(t)
         names = [a for a in AREAS if a in by_area] + sorted(a for a in by_area if a not in AREAS)
         rows = []
+        hidden = 0   # own values that show as the level's (an Ask where everything asks): no dot, so not counted
         for a in names:
             rights = {}
             for r in RIGHTS:
@@ -138,12 +143,14 @@ class Access:
                     "tools": [{"name": t.name, "title": t.spec.get("title") or t.name,
                                "asks": t.cls == "act", "undo": t.cls == "change"} for t in found],
                 }
+                hidden += r in self.own.get(a, {}) and not rights[r]["own"]
             options = [{**o, "value": self.option(a, o["id"]), "preset": option_default(self.level, a, o["id"]),
                         "own": self.option(a, o["id"]) != option_default(self.level, a, o["id"])}
                        for o in areas.options(a)]
             rows.append({"id": a, "name": areas.name(a), "glyph": areas.glyph(a), "rights": rights,
                          "options": options})
-        own = self.count_own()
+        # The title's count is the rows' dots (#4734)
+        own = self.count_own() - hidden
         # custom: a level the user has changed shows as Custom, not as that level (#1902); level stays the one it's from
         return {"file": str(FILE), "chosen": FILE.exists(), "level": self.level, "levels": list(LEVELS),
                 "own": own, "custom": own > 0, "areas": rows, **({"problem": self.problem} if self.problem else {})}
@@ -296,13 +303,43 @@ def write(now, path=None):
     save(data, path)
 
 
+def keep_broken(path):
+    """A copy of a file that couldn't be read as written, beside it, before a change replaces it: the path, or None."""
+    copy = path.with_name(path.name + BROKEN_COPY)
+    try:
+        shutil.copy2(path, copy)
+    except FileNotFoundError:
+        return None
+    return copy
+
+
+def change(edit, path=FILE):
+    """Read, edit and write the file as one step: no other writer's change between the read and the write is lost
+    (filelock, #4734). A file that couldn't be read as written (broken, a newer version, a value unknown) is copied
+    to .broken first, as the change writes over it what was read of it. edit(Access) gives the Access to write.
+    Returns the copy's path when one was made."""
+    path = Path(path)
+    with filelock.held(path):
+        now = load(path)
+        kept = keep_broken(path) if now.problem else None
+        write(edit(now), path)
+    return kept
+
+
+def everything_asks(area, right, tools=None):
+    """Whether every tool of the right asks on the card (class act): Allow there is the Ask it shows as."""
+    found = [t for t in list(installed_tools() if tools is None else tools) + builtin_tools()
+             if t.area == area and t.right == right]
+    return bool(found) and all(t.cls == "act" for t in found)
+
+
 def set_level(level, path=FILE):
     if level not in LEVELS:
         raise ValueError(f"unknown level {level!r}: {', '.join(LEVELS)}")
-    write(Access(level), path)
+    return change(lambda now: Access(level), path)
 
 
-def set_value(area, right, value, path=FILE):
+def set_value(area, right, value, path=FILE, tools=None):
     if not AREA_ID.fullmatch(area):
         raise ValueError(f"not an area: {area!r}")
     if right not in RIGHTS:
@@ -312,9 +349,17 @@ def set_value(area, right, value, path=FILE):
     if value not in areas.choices(area, right):
         raise ValueError(f"{area} {right} is {' or '.join(areas.choices(area, right))}: Claude Code can't ask about "
                          "its own tools in the background")
-    now = load(path)
-    now.own.setdefault(area, {})[right] = value
-    write(now, path)
+
+    def edit(now):
+        preset = now.preset(area, right)
+        # The level's Allow shows as Ask where every tool asks anyway: Ask there is the level's, not one of the user's
+        # own, which would count in the title with no dot on its row (#4734)
+        if value == preset or (value == "ask" and preset == "allow" and everything_asks(area, right, tools)):
+            now.own.get(area, {}).pop(right, None)
+        else:
+            now.own.setdefault(area, {})[right] = value
+        return now
+    return change(edit, path)
 
 
 def set_option(area, option, value, item=None, path=FILE):
@@ -322,20 +367,25 @@ def set_option(area, option, value, item=None, path=FILE):
     known = {o["id"]: o for o in areas.options(area)}
     if option not in known:
         raise ValueError(f"{area} has no option {option!r}" + (f": {', '.join(known)}" if known else ""))
-    now = load(path)
     if known[option].get("list"):
         if value not in ("add", "remove") or item is None:
             raise ValueError(f"{area} {option} is a list: add VALUE, remove VALUE")
         item = item.strip()
         if not list_item(known[option]).fullmatch(item):
             raise ValueError(f"not {known[option].get('item_words', 'an entry')}: {item!r}")
-        kept = [v for v in now.option(area, option) if v.lower() != item.lower()]
-        now.own_options.setdefault(area, {})[option] = kept + ([item] if value == "add" else [])
+
+        def edit(now):
+            kept = [v for v in now.option(area, option) if v.lower() != item.lower()]
+            now.own_options.setdefault(area, {})[option] = kept + ([item] if value == "add" else [])
+            return now
     else:
         if value not in ("on", "off") or item is not None:
             raise ValueError(f"unknown value {value!r}: on, off")
-        now.own_options.setdefault(area, {})[option] = value == "on"
-    write(now, path)
+
+        def edit(now):
+            now.own_options.setdefault(area, {})[option] = value == "on"
+            return now
+    return change(edit, path)
 
 
 def installed_tools():
@@ -347,6 +397,10 @@ def installed_tools():
         return []
 
 
+# The commands that change the file, by word and length
+WRITES = {("level", 2): set_level, ("set", 4): set_value, ("option", 4): set_option, ("option", 5): set_option}
+
+
 def main(argv):
     usage = ("usage: access.py [level strict|normal|open | set AREA read|modify|delete allow|ask|no | "
              "value AREA read|modify|delete | option AREA OPTION on|off | option AREA LIST add|remove VALUE | "
@@ -355,14 +409,12 @@ def main(argv):
         if not argv:
             json.dump(load().summary(installed_tools()), sys.stdout, ensure_ascii=False, indent=2)
             print()
-        elif argv[0] == "level" and len(argv) == 2:
-            set_level(argv[1])
-        elif argv[0] == "set" and len(argv) == 4:
-            set_value(*argv[1:])
+        elif (argv[0], len(argv)) in WRITES:
+            kept = WRITES[argv[0], len(argv)](*argv[1:])
+            if kept:   # on stderr, so the Access window shows it too (Store.qml)
+                print(f"access: the file couldn't be read as written; it is kept as {kept}", file=sys.stderr)
         elif argv[0] == "value" and len(argv) == 3 and argv[2] in RIGHTS:
             print(load().value(*argv[1:]))
-        elif argv[0] == "option" and len(argv) in (4, 5):
-            set_option(*argv[1:])
         elif argv[0] == "allowed" and len(argv) == 1:
             print("\n".join(allowed.lines()) or "Nothing allowed for good: every first-time call asks.")
         elif argv[0] == "forget" and len(argv) in (2, 3):

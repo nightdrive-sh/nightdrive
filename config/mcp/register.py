@@ -247,8 +247,10 @@ def install(args):
         return 0
 
     # The level before anything that counts as installed: from then on a missing file would be Strict
-    if level and not access.FILE.exists():
-        access.write(access.Access(access.UNCHOSEN))
+    if level:
+        with access.filelock.held(access.FILE):   # not over a level the window chose meanwhile (#4734)
+            if not access.FILE.exists():
+                access.write(access.Access(access.UNCHOSEN))
     # settings.json first: a `claude mcp add` may rewrite the file, and after ours it keeps the rule
     text, data = read_settings()
     if allow and not allowed(allow_list(data)):   # the user may have allowed it meanwhile, and then it is theirs
