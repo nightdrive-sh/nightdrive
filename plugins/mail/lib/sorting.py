@@ -11,6 +11,9 @@ then on, and mail dragged out of it back to the inbox ends that. For Mail's drag
 An ID is a message's id or a thread (ids.py). Its sender is the From of its newest message that isn't from one of
 your addresses. Prints {"senders": [...], "added": [rules], "removed": [rules], "moved": [message ids],
 "account": ID, "folder": FOLDER}: the undo's input. Failures: {"error": "..."}, exit status 1.
+
+For Claude (NIGHTDRIVE_MCP=1), the mail Access › Mail keeps from it (blocked.py) is as if it weren't there: an ID of
+nothing else isn't found, a thread's blocked messages give no sender, and none of it is moved or named.
 """
 
 import json
@@ -18,6 +21,7 @@ import os
 import subprocess
 import sys
 
+import blocked
 import browse
 import compose
 import ids
@@ -71,6 +75,15 @@ def from_addresses(query, test):
     return [m["id"] for m in browse.walk(shown, []) if test(rules.address(m["headers"].get("From", "")))]
 
 
+def visible(ident, block):
+    """An ID's s-expression with the blocked mail left out (blocked.visible); block is None outside Claude's calls."""
+    return blocked.visible(ident, ids.one(ident), block)
+
+
+def unblocked(query, block):
+    return f"(and {query} (not {block}))" if block else query
+
+
 def move(ids_, m, to, back=False):
     """Messages to the account's folder `to` (from INBOX, or from `to` back to INBOX), tagged as moved by hand."""
     if not ids_:
@@ -106,7 +119,8 @@ def learn(account, folder, idents, by_domain):
     root = isync.mail_root()
     if not os.path.isdir(os.path.join(root, m, folder, "cur")):
         raise ValueError(f"No folder {folder} in {account}")
-    terms = [ids.one(i) for i in idents]
+    block = blocked.query(blocked.entries())
+    terms = [visible(i, block) for i in idents]
     mine = yours()
     senders = list(dict.fromkeys(filter(None, (sender(t, mine) for t in terms))))
     if not senders:
@@ -130,7 +144,8 @@ def learn(account, folder, idents, by_domain):
     picked = from_addresses(f"(and {inbox_of(m)} (or {' '.join(terms)}))", lambda a: True)
     # notmuch's from: narrows it down first (by words: news@shop.fi, shop.fi in mail.shop.fi), covered() decides
     words = " ".join(f"(from {ids.string(v)})" for v in values)
-    theirs = from_addresses(f"(and {inbox_of(m)} (or {words}))", covered)
+    # The sender's other mail goes along, but not what Access › Mail keeps from Claude (tag:health, a To at bank.fi)
+    theirs = from_addresses(unblocked(f"(and {inbox_of(m)} (or {words}))", block), covered)
     moved = list(dict.fromkeys(picked + theirs))
     move(moved, m, folder)
     return {"account": account, "folder": folder, "senders": senders, "added": added, "removed": removed,
@@ -140,7 +155,8 @@ def learn(account, folder, idents, by_domain):
 def forget(account, idents):
     account_dir(account)
     mine = yours()
-    senders = list(dict.fromkeys(filter(None, (sender(ids.one(i), mine) for i in idents))))
+    block = blocked.query(blocked.entries())
+    senders = list(dict.fromkeys(filter(None, (sender(visible(i, block), mine) for i in idents))))
     # Read, changed and written under the rules' lock (rules.py)
     gone = rules.remove_where(lambda r: any(rules.covering([r], account, s) for s in senders))
     return {"account": account, "folder": "", "senders": senders, "added": [], "removed": gone, "moved": []}
@@ -148,8 +164,11 @@ def forget(account, idents):
 
 def undo(step):
     rules.restore(step.get("added") or [], step.get("removed") or [])
-    if step.get("moved"):
-        move(step["moved"], account_dir(step["account"]), step["folder"], back=True)
+    # Claude's undo gives back its own ids, but one it made up doesn't bring blocked mail into the inbox either
+    hidden = blocked.among(step.get("moved") or [], blocked.query(blocked.entries()))
+    moved = [i for i in step.get("moved") or [] if i not in hidden]
+    if moved:
+        move(moved, account_dir(step["account"]), step["folder"], back=True)
         notmuch("new", "--quiet", "--no-hooks")
     return {"undone": True}
 

@@ -22,6 +22,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import blocked
 import ids
 
 CALENDAR = Path(__file__).resolve().parents[2] / "calendar/bin/calendar"
@@ -31,8 +32,10 @@ TYPES = ("text/calendar", "application/ics")
 
 
 def part(msgid):
-    """The invitation's bytes, or None"""
-    raw = subprocess.run(["notmuch", "show", "--format=raw", "--query=sexp", ids.exact(msgid)],
+    """The invitation's bytes, or None. For Claude, a message Access › Mail keeps from it isn't there (blocked.py):
+    not read, answered or put in a calendar."""
+    query = blocked.visible(msgid, ids.exact(msgid), blocked.query(blocked.entries()), "message")
+    raw = subprocess.run(["notmuch", "show", "--format=raw", "--query=sexp", query],
                          capture_output=True, check=True).stdout
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     found = [p for p in msg.walk() if not p.is_multipart() and

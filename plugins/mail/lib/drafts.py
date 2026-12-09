@@ -53,6 +53,9 @@ def is_draft(msgid):
     """Every file of the message is in an account's Drafts folder: discard and send touch nothing else."""
     try:
         query = ids.one(msgid, threads=False)
+        # For Claude, a draft to someone Access › Mail keeps from it (a reply to them) isn't there: not shown,
+        # rewritten, sent or thrown away (blocked.py)
+        blocked.visible(msgid, query, blocked.query(blocked.entries()), "message")
     except LookupError:
         raise LookupError(f"No draft {msgid} (it may have been sent or thrown away)") from None
     root = notmuch("config", "get", "database.path").strip()
@@ -90,13 +93,14 @@ def draft(f):
         raise LookupError(f"No account {f['account']!r}: the accounts are {', '.join(accs)}")
     text = str(f.get("body", "")).rstrip()
     files = attach.files(f.get("attachments"))   # all checked before anything is written
+    # The reply quotes it: mail Access › Mail keeps from Claude isn't answered by Claude either (blocked.py), nor in a
+    # new version of a draft (draft: ID). The id is quoted, so a malformed one just isn't found here
+    if f.get("reply_to") and blocked.among([str(f["reply_to"])], blocked.query(blocked.entries())):
+        raise LookupError(f"No message {f['reply_to']} (it may have been deleted, or not synced yet)")
     if f.get("draft"):
         return again(f, text, files, accs)
     if f.get("reply_to"):
         ids.one(f["reply_to"], threads=False)
-        # The reply quotes it: mail Access › Mail keeps from Claude isn't answered by Claude either (blocked.py)
-        if blocked.among([f["reply_to"]], blocked.query(blocked.entries())):
-            raise LookupError(f"No message {f['reply_to']} (it may have been deleted, or not synced yet)")
         # One reply, one draft (#3624): a second one looked like the user's own unfinished reply and went out too
         there = redraft.answering(f["reply_to"])
         if there:

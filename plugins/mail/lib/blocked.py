@@ -83,6 +83,18 @@ def among(ids, blocked):
     return {line.removeprefix("id:") for line in found.split()}
 
 
+def visible(ident, term, block, what="message or thread"):
+    """An id's s-expression (ids.py) with the blocked mail left out, for a command that acts on what it finds: a
+    thread's blocked messages are left alone, and an id the list hides all of is as if it weren't there, with
+    ids.single's answer, so Claude can't tell a blocked message from one that doesn't exist (save.message)."""
+    if not block:
+        return term
+    narrowed = f"(and {term} (not {block}))"
+    if not int(notmuch("count", "--exclude=false", "--query=sexp", narrowed).strip() or 0):
+        raise LookupError(f"No {what} {ident} (it may have been deleted, or not synced yet)")
+    return narrowed
+
+
 def walk(nodes, out):
     for n in nodes:
         if isinstance(n, dict) and "headers" in n:

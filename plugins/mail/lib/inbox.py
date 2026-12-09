@@ -13,7 +13,8 @@ or nothing moves: an id is never a query. Only what is in the inbox moves, so yo
 
 delete --check reads {"subjects": […]} on stdin, one for each ID in order, as `nightmail search` or `thread` gave them
 (Claude's confirmation card shows them, since an id says nothing to the user), and deletes nothing if one isn't the
-subject of its ID. Failures go to stderr with exit status 1.
+subject of its ID. Failures go to stderr with exit status 1. For Claude (NIGHTDRIVE_MCP=1), the mail Access › Mail
+keeps from it (blocked.py) is as if it weren't there: not moved, not named.
 """
 
 import json
@@ -21,6 +22,7 @@ import os
 import subprocess
 import sys
 
+import blocked
 import browse
 import ids
 
@@ -28,6 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 INBOX = "(tag inbox)"
 ARCHIVED = '(folder (rx "Archive$"))'
 SUBJECTS_MAX = 100   # characters of "subjects", the line of a notification
+BLOCK = None         # for Claude, the mail Access › Mail keeps from it (blocked.query), set by main
 
 
 def notmuch(*args):
@@ -36,6 +39,15 @@ def notmuch(*args):
 
 def subject(query):
     """The subject of what an s-expression (ids.py) finds: a thread's, or a message's."""
+    if BLOCK:
+        # notmuch gives a thread (and so a message searched for) its first message's subject, matched or not: for
+        # Claude, that of the oldest message it may see (browse.visible_only)
+        shown = json.loads(notmuch("show", "--format=json", "--body=false", "--entire-thread=false", "--exclude=false",
+                                   "--query=sexp", query) or "[]")
+        msgs = sorted(browse.walk(shown, []), key=lambda m: m["timestamp"])
+        if not msgs:
+            raise LookupError("No such message or thread")
+        return msgs[0]["headers"].get("Subject", "")
     found = json.loads(notmuch("search", "--format=json", "--exclude=false", "--limit=1", "--query=sexp", query) or "[]")
     if not found:
         raise LookupError("No such message or thread")
@@ -44,7 +56,9 @@ def subject(query):
 
 def subjects_of(query):
     """The subjects a thread (or a message) goes by: the thread's, and each of its messages' ("Re: …")."""
-    shown = json.loads(notmuch("show", "--format=json", "--body=false", "--exclude=false", "--query=sexp", query) or "[]")
+    whole = "--entire-thread=false" if BLOCK else "--entire-thread=true"   # Claude's: not the blocked ones' subjects
+    shown = json.loads(notmuch("show", "--format=json", "--body=false", whole, "--exclude=false", "--query=sexp",
+                               query) or "[]")
     return {subject(query).strip()} | {m["headers"].get("Subject", "").strip() for m in browse.walk(shown, [])}
 
 
@@ -90,6 +104,11 @@ def main():
     # them (ids.exact): a notification's or archive's own may hold a `*`, a quote or no @ (#4713), and quoted they are
     # never a query
     terms = [ids.exact(i) for i in idents]
+    # For Claude, the mail Access › Mail keeps from it stays where it is and is never named, in a subject or an id: a
+    # thread's blocked messages are left out, and an id of nothing else is one that doesn't exist (blocked.visible)
+    global BLOCK
+    BLOCK = blocked.query(blocked.entries())
+    terms = [blocked.visible(i, t, BLOCK) for i, t in zip(idents, terms)]
     if "--check" in args:
         check(idents, terms, json.loads(sys.stdin.read() or "{}").get("subjects") or [])
     asked = f"(or {' '.join(terms)})"
