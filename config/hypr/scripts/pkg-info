@@ -14,10 +14,16 @@ NAMES = {"dnf": re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*"), "flatpak": re.compil
 
 
 def run(*cmd):
+    p = ran(*cmd)
+    return p.stdout if p else ""
+
+
+def ran(*cmd):
+    """The finished process, or None when it couldn't run or took over 30 s"""
     try:
-        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).stdout
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
-        return ""
+        return None
 
 
 def component(data, tag, value):
@@ -103,7 +109,11 @@ def source(repo):
 
 def dnf(name):
     installed = subprocess.run(["rpm", "-q", "--", name], capture_output=True).returncode == 0
-    f = keyvalues(run("dnf", "info", "-q", "--installed" if installed else "--available", "--", name))
+    p = ran("dnf", "info", "-q", "--installed" if installed else "--available", "--", name)
+    if p is None:
+        # Not "nothing by that name" (the empty name below): dnf never said
+        sys.exit("dnf didn't answer in 30 s")
+    f = keyvalues(p.stdout)
     paras = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n\s*\n", f.get("Description", ""))]
     cat = sorted(glob.glob("/usr/share/swcatalog/xml/*.xml.gz"))
     comp = None
@@ -138,7 +148,11 @@ def dnf(name):
 
 def flatpak(app):
     installed = subprocess.run(["flatpak", "info", "--user", "--", app], capture_output=True).returncode == 0
-    out = run("flatpak", "info", "--user", "--", app) if installed else run("flatpak", "remote-info", "--user", "--", "flathub", app)
+    p = ran("flatpak", "info", "--user", "--", app) if installed else ran("flatpak", "remote-info", "--user", "--", "flathub", app)
+    out = p.stdout if p else ""
+    # Flathub not reached (offline) isn't an app that isn't there: only "Can't find ref" leaves it without a name
+    if not installed and not out.strip() and "find ref" not in (p.stderr if p else ""):
+        sys.exit("Flathub didn't answer" + (f": {p.stderr.strip()}" if p and p.stderr.strip() else ""))
     lines = out.splitlines()
     title = next((l.strip() for l in lines if l.strip()), "")     # "Name - summary"
     f = {}

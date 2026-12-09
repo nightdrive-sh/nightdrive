@@ -478,8 +478,9 @@ def run(args):
         time.sleep(args.wait)
         layer_closed(name)
         shot, colour = shoot(name, args.shot) if args.shot else (None, None)
-        if args.keep:
-            write_slot(name, {**read_slot(name), "kept": True})   # outlives us: stale() leaves it
+        st = read_slot(name)
+        if args.keep and st:    # none: its program ended and another testwin's stale() closed it
+            write_slot(name, {**st, "kept": True})   # outlives us: stale() leaves it
         kept = args.keep
     finally:
         if not kept:
