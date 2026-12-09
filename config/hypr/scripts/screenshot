@@ -79,12 +79,19 @@ esac
 
 dir="$(xdg-user-dir PICTURES)/Screenshots"   # e.g. ~/Kuvat on a Finnish system
 mkdir -p "$dir"
-file=$dir/$(date +%Y-%m-%d_%H-%M-%S).png
 case "$mode" in
-  region) geom=$(slurp "${SLURP_OPTS[@]}") || exit 0;        grim -g "$geom" "$file"; glyph=crop ;;
-  window) geom=$(pick_window) || exit 0;  grim -g "$geom" "$file"; glyph=app-window ;;
-  *)      grim "$file"; glyph=monitor ;;
+  region) geom=$(slurp "${SLURP_OPTS[@]}") || exit 0; glyph=crop ;;
+  window) geom=$(pick_window) || exit 0; glyph=app-window ;;
+  *)      geom=""; glyph=monitor ;;
 esac
+# Named once the area is picked, and claimed with noclobber: two shots in the same second (a rule, Claude, a quick
+# repeat) get -2, -3 rather than one writing over the other (#4749)
+base=$dir/$(date +%Y-%m-%d_%H-%M-%S); file=$base.png; n=1
+until (set -o noclobber; : > "$file") 2>/dev/null; do
+  file=$base-$((++n)).png
+  (( n > 99 )) && exit 1   # not reached in practice: 99 shots in one second
+done
+grim ${geom:+-g "$geom"} "$file" || { rm -f "$file"; exit 1; }
 [[ -s $file ]] && shutter
 wl-copy < "$file"
 notify "$file" "Saved and copied to clipboard" "$glyph"
