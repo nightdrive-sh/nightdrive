@@ -128,22 +128,23 @@ def others(r, me, warnings):
 def merge_two(r, cur, h, machine, pick, here):
     """(the merge commit of cur and h, [(here, machine, conflict)]): cur's files are here's side (this machine's, or
     in a join the first other machine's)."""
-    bases = [r.files(b) for b in r.merge_bases(cur, h)]
-    cf, hf = r.files(cur), r.files(h)
+    # After a criss-cross (two machines that each merged the other's) there are several best bases, and any one alone
+    # would take a change back: they are merged with each other into one, as git's recursive strategy does, what they
+    # can't agree on left UNKNOWN
+    bases = r.merge_bases(cur, h)
+    base = bases[0] if bases else None
+    for other in bases[1:]:
+        base, _ = merge_two(r, base, other, "base", lambda *x: "unknown", "base")
+    bf, cf, hf = r.files(base), r.files(cur), r.files(h)
     out, conflicts = {}, []
-    for path in sorted(set(cf) | set(hf).union(*bases)):
-        c, t = cf.get(path), hf.get(path)
-        b = bases[0].get(path) if bases else None
-        if any(x.get(path) != b for x in bases):
-            # Bases that disagree (a criss-cross): one of their own, as bytes, never equal to a side's blob id
-            b = merge.virtual_base(path, [r.blob(x.get(path)) for x in bases])
+    for path in sorted(set(bf) | set(cf) | set(hf)):
+        b, c, t = bf.get(path), cf.get(path), hf.get(path)
         if c == t or b == t:
             v = c
         elif b == c:
             v = t
         else:
-            base = b if isinstance(b, bytes) else r.blob(b)
-            v, cs = merge.merge_file(path, base, r.blob(c), r.blob(t), lambda x: pick(x, machine, here))
+            v, cs = merge.merge_file(path, r.blob(b), r.blob(c), r.blob(t), lambda x: pick(x, machine, here))
             conflicts += [(here, machine, x) for x in cs]
         if v is not None:
             out[path] = v
@@ -153,16 +154,18 @@ def merge_two(r, cur, h, machine, pick, here):
 
 
 def merge_all(r, cur, heads, pick, here):
-    """(cur with every head merged in, conflicts): a head cur has already is skipped, one that has cur taken whole."""
+    """(cur with every head merged in, conflicts): a head cur has already is skipped, one that has cur taken whole.
+    here names cur's side, and the machines merged into it so far ("a + b"), so a conflict's label says whose it is."""
     for machine, h in sorted(heads.items()):
         if r.is_ancestor(h, cur):
             continue
         if r.is_ancestor(cur, h):
-            cur = h
+            cur, here = h, "%s + %s" % (here, machine)
             continue
         cur, conflicts = merge_two(r, cur, h, machine, pick, here)
         if conflicts:
             return None, conflicts
+        here = "%s + %s" % (here, machine)
     return cur, []
 
 
@@ -215,6 +218,19 @@ def apply(paths, out):
     journal().unlink(missing_ok=True)
 
 
+def own_bundle(r, me):
+    """Whether the name is free for this machine: no bundle of it on the Hub, or one whose commit this repository has
+    made (the sync's state folder wiped, a join again). A reinstalled machine without its history joins as another."""
+    path = rule.bundles_dir() / ("%s.bundle" % me)
+    if not path.exists():
+        return True
+    head, theirs = r.head(), r.bundle_head(str(path))
+    try:
+        return bool(head and theirs and r.is_ancestor(theirs, head))
+    except git.GitError:
+        return False        # a commit this repository hasn't got
+
+
 def finish(warnings):
     """A sync cut off between its writes and its apply: the apply now."""
     paths = hubsettings.read_json(journal())
@@ -246,7 +262,7 @@ def run(a, me, joining=False):
     if joining and hub != "ok":
         raise Stop("The Hub can't be reached (%s): joining needs it, to see the names taken and take the settings "
                    "there. Nothing changed; try again once it is in reach." % why)
-    if joining and (rule.bundles_dir() / ("%s.bundle" % me)).exists():
+    if joining and not own_bundle(r, me):
         raise Stop("Another machine syncs its settings as %s already: nightdrive sync join --name OTHER" % me)
     st["hub"] = hub
     if hub != "ok":

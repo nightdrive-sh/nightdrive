@@ -68,7 +68,7 @@ Item {
         return ""
     }
     function opened() { statusProc.running = true }
-    function entered(level) { if (level === "hub") { message = ""; now = new Date(); statusProc.running = true; syncStatusProc.running = true } }
+    function entered(level) { if (level === "hub") { message = ""; now = new Date(); statusProc.running = true; setMessage = ""; syncStatusProc.running = true } }
     function shiftActivate(item) {}
 
     function items(level, q) {
@@ -184,6 +184,8 @@ Item {
             try { j = JSON.parse(text) } catch (e) { j = {} }
             // A status that failed (state error with no time) keeps the joined rows: only "joined" false offers join
             if (j.joined === undefined && s.sst.joined !== undefined) j = Object.assign({}, s.sst, { state: "error", error: "sync status didn't answer" })
+            // A sync since (a terminal's): what Sync settings said before is old
+            if (j.last_try && s.sst.last_try && j.last_try !== s.sst.last_try) s.setMessage = ""
             if (JSON.stringify(j) === JSON.stringify(s.sst)) return
             s.sel()
             s.sst = j
@@ -191,7 +193,7 @@ Item {
     }
     Sh {
         id: setSyncProc
-        script: "'" + s.bin + "' sync --json"
+        script: "'" + s.bin + "' sync --json 2>/dev/null"     // the JSON alone: a stray stderr line would break it
         // Its status file has the outcome (a conflict too, then Choose… opens a terminal); what stopped it before
         // that (another sync, the Hub left) only its own answer
         onResult: text => {

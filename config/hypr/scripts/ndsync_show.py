@@ -37,9 +37,9 @@ def asker(a, me):
             return None
         key = (machine, c.file, c.key, merge.show(c.here), merge.show(c.there))
         if key not in asked:
-            if here == me:
+            if here.split(" + ")[0] == me:
                 print("\n%s was changed here and on %s:" % (c.name(), machine))
-                print("  1  here (%s): %s" % (me, merge.show(c.here)))
+                print("  1  here (%s): %s" % (here, merge.show(c.here)))
             else:
                 print("\n%s differs on %s and %s:" % (c.name(), here, machine))
                 print("  1  %s: %s" % (here, merge.show(c.here)))
@@ -72,7 +72,8 @@ def report(a, st, joined=False):
     if st["state"] == "conflict":
         out.append("Stopped: the same setting changed here and on another machine. Nothing was written here.")
         for c in st["conflicts"]:
-            mark = "here (%s)" % st["machine"] if c["here_machine"] == st["machine"] else c["here_machine"]
+            mine = c["here_machine"].split(" + ")[0] == st["machine"]
+            mark = "here (%s)" % c["here_machine"] if mine else c["here_machine"]
             out.append("  %s\n    %s: %s\n    %s: %s" % (c["name"], mark, c["here"], c["machine"], c["there"]))
         out.append("Pick in a terminal (nightdrive sync), or keep one side for all: nightdrive sync --keep here|there")
         print("\n".join(out))

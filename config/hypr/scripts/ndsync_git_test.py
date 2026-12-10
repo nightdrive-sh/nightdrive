@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`nightdrive sync`'s repository (#3359): ndsync_git.py and ndsync.py's merge of two machines' commits in a throwaway
-repository. A criss-cross (two machines that each merged the other's) neither takes a change back nor hides a
-conflict; a commit holding anything but settings files ("..", a script) is never merged or written; a stray file in
+repository. After a criss-cross (two machines that each merged the other's) a change on one side is taken and one on
+both is a conflict, as with one base; a commit holding anything but settings files ("..", a script) is never merged or written; a stray file in
 the folder isn't committed.
 
     .github/ci/check.py --test config/hypr/scripts/ndsync_git_test.py
@@ -34,6 +34,15 @@ class RepoTest(unittest.TestCase):
     def commit(self, values, parents):
         return self.r.commit(self.r.tree({"bar.json": merge.dumps(values)}), parents, "test")
 
+    def cross(self, o, a1, b1):
+        """Two machines' merges of each other's change from o: (a's merge, b's merge)."""
+        x = self.commit(o, [])
+        a, b = self.commit(a1, [x]), self.commit(b1, [x])
+        ma, _ = ndsync.merge_two(self.r, a, b, "b", stop, "a")
+        mb, _ = ndsync.merge_two(self.r, b, a, "a", stop, "b")
+        self.assertEqual(len(self.r.merge_bases(ma, mb)), 2)
+        return ma, mb
+
     def values(self, commit):
         return json.loads(self.r.blob(self.r.files(commit)["bar.json"]))
 
@@ -46,12 +55,33 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(len(self.r.merge_bases(ma, mb)), 2)
         return ma, mb
 
-    def test_a_change_after_a_criss_cross_is_a_conflict_not_lost(self):
+    def test_a_change_after_a_criss_cross_isnt_taken_back(self):
         ma, mb = self.criss_cross()
         a2 = self.commit({"j": 2, "k": 0}, [ma])        # k back to 0 on a, after both merged
         result, conflicts = ndsync.merge_two(self.r, a2, mb, "b", stop, "a")
+        self.assertEqual((self.values(result), conflicts), ({"j": 2, "k": 0}, []))
+
+    def test_a_change_on_both_after_a_criss_cross_is_a_conflict(self):
+        ma, mb = self.criss_cross()
+        a2 = self.commit({"j": 2, "k": 5}, [ma])
+        b2 = self.commit({"j": 2, "k": 6}, [mb])
+        result, conflicts = ndsync.merge_two(self.r, a2, b2, "b", stop, "a")
         self.assertIsNone(result)
         self.assertEqual([c.name() for _, _, c in conflicts], ["bar.json › k"])
+
+    def test_a_set_after_a_criss_cross(self):
+        ma, mb = self.cross({"hidden": ["a"]}, {"hidden": ["a", "b"]}, {"hidden": ["a", "c"]})
+        self.assertNotEqual(self.values(ma), self.values(mb))       # the same set in another order
+        a2 = self.commit({"hidden": ["a", "c"]}, [ma])              # b shown again on a
+        result, conflicts = ndsync.merge_two(self.r, a2, mb, "b", stop, "a")
+        self.assertEqual((sorted(self.values(result)["hidden"]), conflicts), (["a", "c"], []))
+
+    def test_keys_the_bases_disagree_on_conflict_only_when_both_change_them(self):
+        ma, mb = self.cross({"color": "violet", "look": "a"}, {"color": "blue", "look": "a"},
+                            {"color": "violet", "look": "x"})
+        a2 = self.commit({"color": "red", "look": "x"}, [ma])
+        result, conflicts = ndsync.merge_two(self.r, a2, mb, "b", stop, "a")
+        self.assertEqual((self.values(result), conflicts), ({"color": "red", "look": "x"}, []))
 
     def test_a_change_after_a_criss_cross_on_one_side_merges(self):
         ma, mb = self.criss_cross()
@@ -94,7 +124,7 @@ class RepoTest(unittest.TestCase):
             self.r.files(head)
 
     def test_a_stray_file_in_the_folder_isnt_committed(self):
-        for name in ("bar.json", "my theme.json"):
+        for name in ("bar.json", "my theme.json", "[b]ar.json", "*.json"):     # globs too: never another file
             with open(os.path.join(self.r.path, name), "w") as f:
                 f.write("{}\n")
         head = self.r.snapshot(None, "first")

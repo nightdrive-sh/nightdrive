@@ -247,6 +247,14 @@ class SyncTest(unittest.TestCase):
         self.assertIn("a's bundle can't be read", r.stdout)
         self.assertFalse(os.path.exists(os.path.join(self.b.settings, "run.sh")))
 
+    def test_a_machine_whose_sync_state_was_wiped_joins_again_under_its_name(self):
+        self.join_both()
+        subprocess.run(["rm", "-rf", self.b.state], check=True)
+        self.a.set("bar", opacity=40)
+        self.a.nsync()
+        self.b.nsync("join", "--name", "b")
+        self.assertEqual(self.b.get("bar")["opacity"], 40)
+
     def test_not_joined(self):
         self.assertIn("sync join", self.a.nsync(code=1).stderr)
         self.assertFalse(json.loads(self.a.nsync("status", "--json").stdout)["joined"])

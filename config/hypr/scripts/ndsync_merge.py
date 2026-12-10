@@ -12,7 +12,7 @@ conflict, shown and picked, never guessed.
   object, so only the keys both set to different values conflict.
 
 Pure functions over bytes, for ndsync.py and its tests; `pick(conflict)` answers each conflict with "here", "there"
-or None (stop: the conflict is returned).
+or None (stop: the conflict is returned); "unknown" leaves UNKNOWN in its place (a virtual base's).
 """
 import json
 import os
@@ -24,8 +24,8 @@ SETS = {
     "bar.json": {("hidden",)},
 }
 MISSING = object()      # a key, or a file, that one side hasn't got
-# A base's value where several bases disagree (virtual_base): equal to no side's, so both sides' change of it is a
-# conflict and one side's alone is taken. Not valid JSON on its own, so a whole file of it is a conflict too.
+# A value the bases of a criss-cross couldn't agree on (pick's "unknown", ndsync.merge_two's virtual base): equal to
+# no side's, so a change of it on either side is a conflict. Not valid JSON on its own: a whole file of it is too.
 UNKNOWN = "\0ndsync: the bases disagree"
 
 
@@ -93,6 +93,8 @@ def merge_value(file, key, base, here, there, pick, conflicts):
         return _set_merge(base, here, there)
     c = Conflict(file, key, base, here, there)
     side = pick(c)
+    if side == "unknown":
+        return UNKNOWN
     if side == "there":
         return there
     if side != "here":
@@ -147,37 +149,13 @@ def merge_file(file, base, here, there, pick=lambda c: None):
     c = Conflict(file, (), MISSING if base is None else base, MISSING if here is None else here,
                  MISSING if there is None else there)
     side = pick(c)
+    if side == "unknown":
+        return UNKNOWN.encode(), []
     if side == "there":
         return there, []
     if side != "here":
         conflicts.append(c)
     return here, conflicts
-
-
-def virtual_base(file, bases):
-    """One base (bytes or None) for several: after a criss-cross, two machines that each merged the other's commit,
-    git has two best common ancestors, and either alone would take a change back to its value for no change at all.
-    Where they agree it is theirs; where not, UNKNOWN, key by key in JSON objects."""
-    if all(b == bases[0] for b in bases):
-        return bases[0]
-    if file.endswith(".json"):
-        vals = [MISSING if b is None else _json(b) for b in bases]
-        if all(isinstance(v, dict) for v in vals):
-            return dumps(_virtual(vals))
-    return UNKNOWN.encode()
-
-
-def _virtual(vals):
-    if all(v == vals[0] for v in vals):
-        return vals[0]
-    if all(isinstance(v, dict) for v in vals):
-        out = {}
-        for k in sorted(set().union(*vals)):
-            v = _virtual([x.get(k, MISSING) for x in vals])
-            if v is not MISSING:
-                out[k] = v
-        return out
-    return UNKNOWN
 
 
 def changes(file, old, new):

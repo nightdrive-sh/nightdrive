@@ -77,7 +77,7 @@ class Repo:
                 meta, path = line.split(b"\t", 1)
                 mode, kind, oid = meta.decode().split()
                 path = path.decode(errors="replace")
-                if kind != "blob" or mode != "100644" or not FILE_RE.match(path):
+                if kind != "blob" or mode != "100644" or not FILE_RE.fullmatch(path):
                     raise GitError("commit %s holds %r, which isn't a settings file" % (commit[:12], path))
                 out[path] = oid
         return out
@@ -95,9 +95,9 @@ class Repo:
             self.git("add", "-A", ".", env=env)
             # A file IGNORE lets in that isn't a settings file ("my theme.json"): left out, else files() refuses it
             odd = [p for p in self.git("ls-files", "-z", env=env).decode(errors="replace").split("\0")
-                   if p and not FILE_RE.match(p)]
+                   if p and not FILE_RE.fullmatch(p)]
             if odd:
-                self.git("rm", "-q", "--cached", "--", *odd, env=env)
+                self.git("--literal-pathspecs", "rm", "-q", "--cached", "--", *odd, env=env)   # "[t]heme.json"
             tree = self.text("write-tree", env=env)
         if parent and tree == self.text("rev-parse", parent + "^{tree}"):
             return parent
