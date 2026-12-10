@@ -298,6 +298,13 @@ ShellRoot {
         function focusMessage() { taskPage.focusMessage() }
         function editQueued() { return openTask ? taskPage.editQueued() : "" }
         function focusForward() { taskPage.focusForward() }
+        // ⌘End (#4948): the open page's conversation, else the project manager's beside the list, to its newest line
+        function threadToEnd() {
+            if (openTask) taskPage.threadToEnd()
+            else if (pmShown) pmPane.threadToEnd()
+            else return false
+            return true
+        }
         function innerKey(e) { return taskPage.innerKey(e) }
         function toggleNote() { taskPage.toggleNote() }
         function dropOnPage(paths) { return openTask ? taskPage.dropFiles(paths) : false }

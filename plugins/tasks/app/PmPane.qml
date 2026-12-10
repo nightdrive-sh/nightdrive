@@ -43,6 +43,7 @@ Item {
     function takeFiles(paths) { return thread.takeFiles(paths) }
     // m: its question card when one waits (#3947), else the field (↓ from the card goes there too)
     function focusForward() { thread.focusForward() }
+    function threadToEnd() { thread.toEnd() }      // ⌘End (#4948)
     function letGo(scenePoint) { thread.letGo(scenePoint) }
     function read() {
         const id = listId

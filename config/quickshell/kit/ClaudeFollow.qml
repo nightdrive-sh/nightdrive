@@ -39,14 +39,32 @@ QtObject {
         settle.restart()
     }
     function toNewest() {
+        glide.stop()
         on = true
         place = null
         view.positionViewAtBeginning()
     }
+    // The ↓ button and ⌘End (ClaudeToEnd, #4948): back to the newest, gliding there as a chat app does, and following
+    // again. From far up the glide starts two views away: past rows the view hasn't made it would only guess the end
+    function glideToNewest() {
+        on = true
+        place = null
+        const from = view.contentY
+        view.positionViewAtBeginning()
+        const to = view.contentY
+        if (Math.abs(to - from) < 2) return
+        view.contentY = Math.abs(to - from) > view.height * 2 ? to + (from < to ? -1 : 1) * view.height * 2 : from
+        glide.to = to
+        glide.restart()
+    }
+    property NumberAnimation glide: NumberAnimation {
+        target: follow.view; property: "contentY"; duration: 260; easing.type: Easing.OutCubic
+        onFinished: { follow.view.positionViewAtBeginning(); follow.on = true }
+    }
     // Once what changes now has changed, and before it is drawn
     function hold() { if (on || place) Qt.callLater(stick) }
     function stick() {
-        if (view.height <= 0 || view.count === 0) return
+        if (view.height <= 0 || view.count === 0 || glide.running) return
         if (!on && !place) return
         view.forceLayout()
         if (on) {
@@ -58,6 +76,7 @@ QtObject {
         if (Math.abs(off) > 0.5) view.contentY += off
     }
     function scrolled() {
+        glide.stop()                                    // the user's own scroll wins over the glide
         on = atNewest()
         place = null
     }

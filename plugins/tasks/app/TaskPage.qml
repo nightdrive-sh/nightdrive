@@ -102,6 +102,8 @@ Item {
     function editQueued() { focusMessage(); return thread.editQueued() ? thread.editing : "" }
     // →: Claude's question card if one waits, else the message field (#3947)
     function focusForward() { pane = 1; thread.focusForward() }
+    // ⌘End: the conversation to its newest line (ClaudeThread.toEnd, #4948), on its side of a narrow page
+    function threadToEnd() { pane = 1; thread.toEnd() }
     function letGo(scenePoint) { thread.letGo(scenePoint) }
     // ↓ ↑ j k among the tasks inside, ⏎ → l o open the picked one (InnerList.key, #4165); on a narrow page the note
     // comes forward for them. False when e isn't one of those keys, for the page's own

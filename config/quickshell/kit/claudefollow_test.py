@@ -39,6 +39,7 @@ ShellRoot {
         property var list: null
         property var field: null
         property var touch: null
+        property var toEnd: null
         property var out: ({ lost: [], moved: [], steps: 0 })
         property int seed: 3
         property int made: 0
@@ -53,6 +54,7 @@ ShellRoot {
         function find(it) {
             for (const k of it.children) {
                 if (!list && k.verticalLayoutDirection === ListView.BottomToTop) { list = k; continue }
+                if (!toEnd && k.shown !== undefined && k.follow !== undefined) toEnd = k
                 if (!field && k.cursorRectangle !== undefined && !k.readOnly) field = k
                 find(k)
             }
@@ -139,6 +141,22 @@ ShellRoot {
             s.push(set("rest", () => {}))
             s.push(say("wheelGap", () => { hold(); return gap() }))
             for (let i = 0; i < 6; i++) s.push(comes())
+            // The round ↓ (#4948): there while reading back, lines that came didn't pull the view down; a click glides to
+            // the newest, it fades away there, and what comes next is followed
+            s.push(say("button", () => ({ shown: toEnd.shown, opacity: toEnd.opacity, gap: gap(), on: t.atEnd })))
+            s.push(set("click", () => events.mouseClick(toEnd, toEnd.width / 2, toEnd.height / 2, Qt.LeftButton, Qt.NoModifier, -1)))
+            s.push(set("glide", () => {}))
+            s.push(set("glide", () => {}))
+            s.push(say("clicked", () => ({ shown: toEnd.shown, opacity: toEnd.opacity, gap: gap(), on: t.atEnd })))
+            for (let i = 0; i < 4; i++) s.push(follows("after click", true))
+            // ⌘End in the field does the same
+            s.push(set("up again", () => { for (let i = 0; i < 30; i++) { touch.scrollBy(50); list.forceLayout() } }))
+            s.push(say("upAgain", () => ({ shown: toEnd.shown, gap: gap() })))
+            s.push(set("ctrl end", () => { field.forceActiveFocus(); events.keyClick(Qt.Key_End, Qt.ControlModifier, -1) }))
+            s.push(set("glide", () => {}))
+            s.push(set("glide", () => {}))
+            s.push(say("keyed", () => ({ shown: toEnd.shown, gap: gap(), on: t.atEnd })))
+            s.push(set("up", () => { for (let i = 0; i < 30; i++) { touch.scrollBy(50); list.forceLayout() } }))
             // Reading the upper part of a long newest reply
             s.push(set("end", () => { for (let i = 0; i < 80; i++) { touch.scrollBy(-3000); list.forceLayout() } }))
             s.push(set("long", () => add({ role: "assistant", kind: "text", text: words(300) })))
@@ -221,6 +239,17 @@ class ClaudeFollow(unittest.TestCase):
         self.assertEqual(self.r["moved"], [], "a new line moved the rows being read")
         self.assertEqual(self.r["grown"], 0, "a reply that grew further down moved them")
         self.assertEqual(self.r["afterPaste"], 0, "a paste written and taken away moved them")
+
+    def test_the_round_button_takes_you_to_the_end(self):
+        b = self.r["button"]
+        self.assertTrue(b["shown"], "the ↓ shows while reading back")
+        self.assertFalse(b["on"])
+        self.assertNotEqual(b["gap"], 0, "new lines didn't pull the view down")
+        c = self.r["clicked"]
+        self.assertEqual((c["shown"], c["opacity"], c["gap"], c["on"]), (False, 0, 0, True), "a click: at the end, the ↓ gone")
+        self.assertTrue(self.r["upAgain"]["shown"])
+        k = self.r["keyed"]
+        self.assertEqual((k["shown"], k["gap"], k["on"]), (False, 0, True), "⌘End in the field: at the end")
 
     def test_back_at_the_end_it_follows_again(self):
         self.assertEqual(self.r["downGap"], 0)

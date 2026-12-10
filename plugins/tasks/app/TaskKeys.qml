@@ -42,6 +42,7 @@ QtObject {
             else if (k === Qt.Key_R) a.load()
             else if (k === Qt.Key_B) a.toggleSidebar()
             else if (k === Qt.Key_K) a.jumper.jump()
+            else if (k === Qt.Key_End && !shift) return a.threadToEnd()     // the conversation to its newest line (#4948)
             else if (k === Qt.Key_Comma) a.openSettings()       // Settings (#3930; Ask's rows moved to its Edit…, #3980)
             // ⌘⇧N: a new project, as a new folder is in Files, Notes and Mail: the projects are the sidebar's folders (#4248)
             else if (k === Qt.Key_N && shift) a.listOps.create()
@@ -255,6 +256,7 @@ QtObject {
                                   Shared.like("open", "→  l {on a page}", "To Claude's question (← → a button, Space presses, ⏎ picks an option, ↓ the field, Esc back), else the field"), ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["⇧S {in a project}", "Start its Project Manager: it reviews where the project stands"],
                                   ["⇧M", "Show or hide the Project Manager"],
+                                  ["⌘End", "The conversation to its newest line, following it again (or its round ↓)"],
                                   ["t", "Try its change from its worktree (an app's window, a terminal)"],
                                   ["Ctrl L", "Land its branch (Vie deviin) once it waits to land: it is in Review then"]] },
         { title: "Changing", keys: [Shared.line("new", "New task in this project (on a page: the task's)"), ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],

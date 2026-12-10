@@ -40,7 +40,8 @@ QtObject {
             ["⏎", "Send (⇧⏎ a new line)"],
             Shared.like("move", "↑", "In the empty field: change your message still queued"),
             Shared.line("close", "To the tree"),
-            ["⌘J", "Into Claude's field; in it, hide Claude"]] },
+            ["⌘J", "Into Claude's field; in it, hide Claude"],
+            ["⌘End {in the field}", "The conversation to its newest line (or its round ↓)"]] },
         { title: "Window", keys: [
             ["⌘\\", "Show or hide the tree"],
             Shared.line("help"),

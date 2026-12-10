@@ -57,6 +57,9 @@ Rectangle {
     readonly property bool typing: field.focus
     property alias cursor: field.cursorPosition
     function focusField() { field.forceActiveFocus() }
+    // ⌘End and the ↓ button (ClaudeToEnd, #4948): back to the newest line, following it again; atEnd: there already
+    function toEnd() { list.follow.glideToNewest() }
+    readonly property bool atEnd: list.follow.on
     // Text dropped on the thread goes in where the cursor is, a space before it after a word, and the keys go there
     // (its own drop place below; Tasks' PM pane takes a drop anywhere on it, #4290)
     function insertText(text) {
@@ -404,6 +407,13 @@ Rectangle {
         height: thread.working && thread.lines.length ? threadWorking.height + 14 : 0
         ClaudeWorking { id: threadWorking; c: thread.c; visible: parent.height > 0; anchors.bottom: parent.bottom }
     }
+    ClaudeToEnd {
+        c: thread.c
+        follow: list.follow
+        anchors.horizontalCenter: list.horizontalCenter
+        anchors.bottom: list.bottom; anchors.bottomMargin: 10
+        onClicked: thread.toEnd()
+    }
     ClaudeLoading { anchors.centerIn: list; c: thread.c; loading: thread.loading && thread.lines.length === 0 }
     AppEmpty {
         anchors.centerIn: list
@@ -549,6 +559,10 @@ Rectangle {
                 // ⏎ sends, ⇧⏎ a new line
                 Keys.onPressed: e => {
                     if (TextKeys.key(e, field)) return
+                    // ⌘End: the conversation to its newest line (#4948); the cursor's end of the text is End, ⌘⇧End selects
+                    if (e.key === Qt.Key_End && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) && !(e.modifiers & Qt.ShiftModifier)) {
+                        thread.toEnd(); e.accepted = true; return
+                    }
                     // ⌘C with nothing selected here copies what is selected in the thread (AppSelection, #3936)
                     if (field.selectedText === "" && AppSelection.isCopy(e) && AppSelection.copy()) { e.accepted = true; return }
                     if (e.key === Qt.Key_Escape && thread.editing) { thread.stopEditing(); field.text = ""; e.accepted = true; return }
