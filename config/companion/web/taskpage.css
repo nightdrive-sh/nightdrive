@@ -11,9 +11,13 @@
 .tk-pm .te-box, .tk-pm .tt-log { min-height: 0; }
 /* With the keyboard up (keyboard.js), the page in the part of the screen that shows, as a session's view (app.css
    .detail): iOS lays the keyboard over the page, and its scroll to the field took the bar away. Its left and width
-   are where it was (taskpm.js) */
+   are where it was (taskpm.js). Wider than a phone it starts under the top bar, held there too (viewbar.css, #4994) */
 .tk-app.pmed .tk-pm.pm-kb { position: fixed; top: var(--vtop, 0); height: var(--vh, 100%); z-index: 5;
                             background: var(--bg); padding-top: 8px; box-sizing: border-box; }
+@media (min-width: 601px) {
+  .tk-app.pmed .tk-pm.pm-kb { top: calc(var(--vtop, 0px) + var(--bar, 0px)); height: calc(var(--vh, 100%) - var(--bar, 0px));
+                              padding-top: 13px; }
+}
 /* Its title the size of a list's name (appframe.css .af-name), not a task's */
 .tk-pm .tp-title { margin: 0; font-size: 26px; line-height: 1.2; display: flex; align-items: center; gap: 10px; }
 .tk-app.narrow .tk-pm .tp-title { font-size: 21px; }

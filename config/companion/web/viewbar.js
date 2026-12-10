@@ -14,10 +14,13 @@ const css = document.documentElement.style;
 const views = () => [...document.querySelectorAll("body > .detail")];
 
 // The bar's bottom edge, where a view starts (--bar): its height and the page's padding over it (the safe area, a new
-// version's pill). Hidden (a phone's view) it keeps the last, which viewbar.css doesn't use there.
+// version's pill), the same whether the bar is in the page or held at the top (viewbar.css, #4994); its height alone is
+// --barh. Hidden (a phone's view) it keeps the last, which viewbar.css doesn't use there.
 function measure() {
-  const r = bar.getBoundingClientRect();
-  if (r.height) css.setProperty("--bar", `${Math.round(r.bottom + scrollY)}px`);
+  const h = bar.getBoundingClientRect().height;
+  if (!h) return;
+  css.setProperty("--barh", `${Math.round(h)}px`);
+  css.setProperty("--bar", `${Math.round(parseFloat(getComputedStyle(document.body).paddingTop) + h)}px`);
 }
 const sizes = new ResizeObserver(measure);
 sizes.observe(bar);
