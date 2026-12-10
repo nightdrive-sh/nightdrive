@@ -7,8 +7,8 @@ import "FileUrl.js" as FileUrl
 // A task's attachments on its page (#3894): the files kept beside it (lib/attach.py), which Claude's tasks_attach and a
 // drop from Files put there. A picture is a thumbnail, as the kit's AppFileRefs shows a reply's, and a click shows it big
 // (AppImagePreview, ← → through the task's pictures); another file is its name, and a click opens it in its own app. The ×
-// under the pointer moves one to Tasks' trash. Read with `tasks attachments` when the task's row counts another number
-// of them (list --json's attached, which watch.py's read of the lists brings when the folder changes, #4769): not on
+// under the pointer moves one to Tasks' trash. Read with `tasks attachments` when the task's row has another attached_sig
+// (list --json's count and the folder's mtime, which watch.py's read of the lists brings when the folder changes, #4769): not on
 // every read, whose task is always a new object.
 Column {
     id: box
@@ -23,8 +23,9 @@ Column {
 
     Cli { id: cli }
     readonly property bool busy: cli.busy       // TaskWindow closes after it
-    readonly property int count: task.attached || 0
-    onCountChanged: read()
+    // Its folder's count and mtime (attach.py's mark): a file added, removed or renamed, here or by a sync
+    readonly property string sig: task.attached_sig || ""
+    onSigChanged: read()
     onTaskIdChanged: { files = []; read() }
     function read() {
         if (!taskId) return

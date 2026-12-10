@@ -18,7 +18,7 @@ def library(name, *functions):
     return f"const {name} = new Function({json.dumps(src)} + '; return {{ {', '.join(functions)} }}')();\n"
 
 
-JS = library("FileUrl", "fromPath", "toPath", "paths") + library("Status", "threadLive")
+JS = library("FileUrl", "fromPath", "toPath", "paths") + library("Status", "threadLive", "turnMark")
 
 
 @unittest.skipUnless(shutil.which("node"), "needs node, to run the window's JavaScript")
@@ -52,6 +52,10 @@ class WindowJs(unittest.TestCase):
         for kind in ("replied", "done", "closed", "failed", "stopped", ""):
             self.assertFalse(self.js(f'Status.threadLive({{ kind: "{kind}", running: false }})'), kind)
         self.assertFalse(self.js("Status.threadLive(undefined)"))
+        # A terminal's turn that no read saw working: its new last line or end still reads the thread
+        a = self.js('Status.turnMark({ kind: "replied", last: "one", ended: 5 })')
+        self.assertNotEqual(a, self.js('Status.turnMark({ kind: "replied", last: "two", ended: 5 })'))
+        self.assertNotEqual(a, self.js('Status.turnMark({ kind: "replied", last: "one", ended: 9 })'))
 
 
 if __name__ == "__main__":

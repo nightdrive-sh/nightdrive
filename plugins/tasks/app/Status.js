@@ -78,6 +78,9 @@ function threadLive(st) {
     return !!st && (!!st.running || st.kind === "working" || st.kind === "asking" || st.kind === "permission")
 }
 
+// A turn's last line and end, as one string: a change says the thread has grown, also when no read saw it working
+function turnMark(st) { return st ? (st.last || "") + "\n" + (st.ended || 0) : "" }
+
 function sessionState(task, sessions, runs) {
     if (!task.session) return { kind: "", address: "", last: "", running: false }
     const live = sessions.find(s => s.id === task.session)

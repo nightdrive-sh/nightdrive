@@ -175,6 +175,10 @@ Item {
     // The open task's conversation while its session works or asks (Status.threadLive, #4769), and once more as it stops
     readonly property bool threadLive: app.openTask !== null && Status.threadLive(app.states[app.openTask.id])
     onThreadLiveChanged: if (!threadLive) Qt.callLater(readThread)
+    // A terminal's turn may start and end between two reads of the sessions, never working here: its new last line
+    // or end read it all the same
+    readonly property string threadTurn: app.openTask ? Status.turnMark(app.states[app.openTask.id]) : ""
+    onThreadTurnChanged: Qt.callLater(readThread)
     Timer {
         interval: 3000; repeat: true
         running: app.visible && reads.threadLive

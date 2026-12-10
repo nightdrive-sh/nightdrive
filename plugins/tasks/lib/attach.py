@@ -43,22 +43,28 @@ def listing(path):
 
 
 def counts(lists):
-    """{folder: how many attachments} of every task's folder in these lists, by one look at each list rather than one
-    per task. `list --json` gives each row its `attached` from it (#4769): the window reads a task's attachments
-    again only when that changes, not on every read of the lists."""
+    """{folder: (how many attachments, "n:mtime")} of every task's folder in these lists, by one look at each list
+    rather than one per task. The folder's mtime changes with a file added, removed or renamed in it, which a count
+    alone misses. A folder that can't be read, or went meanwhile (a task trashed during the read), is left out: one
+    such mustn't fail the read of every list."""
     out = {}
     for lst in lists:
         for d in Path(lst["path"]).glob("*" + SUFFIX):
-            if d.is_dir():
-                out[d] = sum(1 for f in d.iterdir() if not f.name.startswith(".") and f.is_file() and not f.is_symlink())
+            try:
+                if d.is_dir():
+                    n = sum(1 for f in d.iterdir() if not f.name.startswith(".") and f.is_file() and not f.is_symlink())
+                    out[d] = (n, f"{n}:{d.stat().st_mtime_ns}")
+            except OSError:
+                continue
     return out
 
 
 def mark(rows, loaded):
-    """Each row its `attached`: rows are store.load()'s tasks (loaded), in the same order"""
+    """Each row its `attached` (a count) and `attached_sig`, from which the window reads a task's attachments again
+    only when it changes, not on every read of the lists (#4769). rows are store.load()'s tasks (loaded), in order"""
     n = counts({lst["id"]: lst for lst, _, _ in loaded}.values())
     for r, (_, path, _) in zip(rows, loaded):
-        r["attached"] = n.get(folder(path), 0)
+        r["attached"], r["attached_sig"] = n.get(folder(path), (0, ""))
 
 
 def free_name(d, name):

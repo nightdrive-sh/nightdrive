@@ -131,6 +131,8 @@ FloatingWindow {
     // While its session works or asks (Status.threadLive, #4769), and once more as it stops
     readonly property bool threadLive: tw.openTask !== null && Status.threadLive(tw.states[tw.openTask.id])
     onThreadLiveChanged: if (!threadLive && !tw.ended) Qt.callLater(readThread)
+    readonly property string threadTurn: tw.openTask ? Status.turnMark(tw.states[tw.openTask.id]) : ""   // as Reads'
+    onThreadTurnChanged: if (!tw.ended) Qt.callLater(readThread)
     Timer { interval: 3000; repeat: true; running: !tw.ended && tw.threadLive; onTriggered: tw.readThread() }
     // A turn's end, read by the main window: the conversation and what there is to try, read here too
     Connections { target: tw.main; enabled: !tw.ended; function onRunsChanged() { tw.readThread(); taskRuns.readTrial() } }

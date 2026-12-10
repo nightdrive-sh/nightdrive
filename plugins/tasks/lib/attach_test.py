@@ -58,6 +58,21 @@ class Attach(unittest.TestCase):
         other = self.tasks("add", "--json", "--", "Nothing here")["id"]
         rows = {r["id"]: r for r in self.tasks("list", "--json", "--view", "all")["tasks"]}
         self.assertEqual(rows[other]["attached"], 0)
+        # A rename keeps the count but not the signature; a folder that can't be read fails no read of the lists
+        sig = rows[uid]["attached_sig"]
+        d = next((self.data / "tasks").glob("*.files"))
+        os.utime(d, ns=(0, 0))
+        (d / "shot.png").rename(d / "renamed.png")
+        rows = {r["id"]: r for r in self.tasks("list", "--json", "--view", "all")["tasks"]}
+        self.assertEqual(rows[uid]["attached"], 2)
+        self.assertNotEqual(rows[uid]["attached_sig"], sig)
+        if os.geteuid() != 0:          # root reads it all the same
+            d.chmod(0)
+            try:
+                rows = {r["id"]: r for r in self.tasks("list", "--json", "--view", "all")["tasks"]}
+                self.assertEqual(rows[uid]["attached"], 0)
+            finally:
+                d.chmod(0o755)
 
     def test_a_missing_file_attaches_nothing(self):
         uid = self.tasks("add", "--json", "--", "Look")["id"]
