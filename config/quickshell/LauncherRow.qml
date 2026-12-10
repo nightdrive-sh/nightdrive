@@ -78,7 +78,13 @@ Rectangle {
             border.color: Theme.accent
         }
         Text {
+            id: glyphText
+            // Lucide glyphs whose ink box is centred in the em but which still read as sitting high beside the name,
+            // in 24ths of the em (#4955): the bot's antenna rises above its head and its bottom stops at 20 of 24 where
+            // most icons reach 21-22, so on the Ask Claude row it looked raised above the text
+            readonly property var nudge: ({ "bot": 2 })
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: Math.round((nudge[row.modelData.glyph] || 0) * font.pixelSize / 24)
             visible: row.modelData.glyph !== undefined
             text: row.modelData.glyph !== undefined ? Icons.g(row.modelData.glyph) : ""
             color: row.modelData.glyphColor !== undefined ? row.modelData.glyphColor   // Home: a light that's on is yellow
