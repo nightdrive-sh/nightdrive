@@ -27,6 +27,14 @@ class LandSafety(worktree_test.Worktree):
     def finished(self):
         self.until(lambda: not any(r["running"] for r in self.tasks("runs", "--json").values()))
 
+    def done_unlanded(self):
+        """Done on a task whose commits aren't in dev asks first (#4700): no terminal here, so it refuses and
+        --anyway is the user's yes (#4924)"""
+        p = self.tasks("done", "1", ok=False)
+        self.assertIn("#1 still waits: 1 commit not in dev.", p.stderr)
+        self.assertFalse(self.tasks("show", "--json", "1")["done"])
+        self.tasks("done", "--anyway", "1")
+
     def test_a_fix_made_in_a_merge_commit_lands(self):
         # 8_merge_moved.py: the run merges dev and fixes its caller in the merge commit; dev moves on, and
         # --rebase-merges redid the merge from scratch without the fix
@@ -135,7 +143,7 @@ class LandSafety(worktree_test.Worktree):
         self.assertIn("Detached work (#1)", err)
         self.assertNotIn("On the branch", err)
         self.finished()
-        self.tasks("done", "1")
+        self.done_unlanded()
         self.assertTrue(self.wt.exists())
         # Brought to the branch, it lands, and the original counts as there (the same patch)
         self.git(self.wt, "cherry-pick", sha)
@@ -209,7 +217,7 @@ class LandSafety(worktree_test.Worktree):
         self.tasks("land", "--json", "1")
         self.tasks("unland", "--json", "1")
         self.finished()
-        self.tasks("done", "1")
+        self.done_unlanded()
         self.assertTrue(self.wt.exists())   # its work waits to land again
         self.tasks("undone", "1")
         self.assertTrue(self.tasks("land", "--json", "1")["landed"])
@@ -226,7 +234,7 @@ class LandSafety(worktree_test.Worktree):
         self.git(self.wt, "merge", "-q", "--ff-only", "dev")
         self.assertEqual(self.waits(), (1, "Vie deviin"))
         self.finished()
-        self.tasks("done", "1")
+        self.done_unlanded()
         self.assertTrue(self.wt.exists())
         self.tasks("undone", "1")
         self.assertTrue(self.tasks("land", "--json", "1")["landed"])
