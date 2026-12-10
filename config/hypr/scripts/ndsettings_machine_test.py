@@ -145,6 +145,23 @@ class Legacy(Base):
         with self.assertRaises(ndsettings.SettingsError):
             ndsettings.file("../x")
 
+    def test_app_keys_under_xdg_state_home(self):
+        self.put("state/nightdrive/app-keys", "M\tmail.desktop\n")
+        os.environ["XDG_STATE_HOME"] = os.path.join(self.home, "state")
+        self.assertEqual(ndsettings.read("app-keys"), {"M": "mail.desktop"})
+        self.assertFalse(self.exists("state/nightdrive/app-keys"))
+
+    def test_every_plugin_id_and_a_shared_file_already_there(self):
+        # A sync brought another machine's plugins.json before this machine's first read: its own still go in
+        self.put(".config/nightdrive/settings/plugins.json", '{"localsend": "off"}\n')
+        for p in ("1password", "my_ext", "disk", ".hidden"):
+            self.put(".local/state/nightdrive/plugins-off/" + p, "")
+        self.assertEqual(ndsettings.read("plugins"), {"1password": "off", "disk": "off", "localsend": "off",
+                                                      "my_ext": "off"})
+        # Once: taken back to the shared value, a marker doesn't make it this machine's own again
+        ndsettings.share("plugins", ["disk"])
+        self.assertEqual(ndsettings.read("plugins"), {"1password": "off", "localsend": "off", "my_ext": "off"})
+
     def test_plugins_off_become_this_machines_own(self):
         for p in ("keyd", "airplay-receiver"):
             self.put(".local/state/nightdrive/plugins-off/" + p, "")

@@ -101,10 +101,29 @@ class MachinesTest(unittest.TestCase):
         self.assertEqual(self.b.get("bar"), base.BAR)                        # the Hub's
         self.assertEqual(json.loads(self.b.read("machines/b/plugins.json")), {"keyd": "off"})
         self.assertIsNone(self.b.read("machines/bhost/plugins.json"))
-        self.assertNotIn("machines/b/plugins.json", self.b.applied())     # unchanged here: nothing to apply
+        self.assertIn("machines/b/plugins.json", self.b.applied())     # moved by the join's write, and applied
         self.a.nsync()
         self.assertEqual(json.loads(self.a.read("machines/b/plugins.json")), {"keyd": "off"})
         self.assertNotIn("machines/b/plugins.json", self.a.applied())
+
+    def test_a_failed_join_moves_nothing(self):
+        self.a.nsync("join", "--name", "a")
+        self.b.write("machines/bhost/idle.json", '{"off": 60}\n')
+        self.assertIn("syncs its settings as a already", self.b.nsync("join", "--name", "a", code=1).stderr)
+        self.assertEqual(json.loads(self.b.read("machines/bhost/idle.json")), {"off": 60})
+        self.assertIsNone(self.b.read("machines/a/idle.json"))
+        self.assertEqual(self.b.nd("get", "idle"), '{\n  "off": 60\n}\n')
+
+    def test_a_join_as_the_first_machine_moves_its_own_values_too(self):
+        self.a.write("machines/a-host/idle.json", '{"off": 60}\n')
+        self.a.env["NIGHTDRIVE_HOST"] = "a-host"
+        out = self.a.nsync("join", "--name", "a", "--dry-run").stdout
+        self.assertIsNotNone(self.a.read("machines/a-host/idle.json"))      # a dry run moves nothing
+        self.a.nsync("join", "--name", "a")
+        self.assertIsNone(self.a.read("machines/a-host/idle.json"))
+        self.assertEqual(json.loads(self.a.read("machines/a/idle.json")), {"off": 60})
+        self.assertEqual(self.a.nd("get", "idle", "off"), "60\n")
+        self.assertNotIn("deleted", out)
 
     def test_a_repository_from_before_carries_the_folders(self):
         self.a.nsync("join", "--name", "a")

@@ -10,8 +10,13 @@ plugin_install() {
   local id name inst dir rc pk
   IFS=$'\t' read -r id name inst dir < <(plugin_rows | awk -F'\x1f' -v n="$1" 'tolower($1) == tolower(n) || tolower($2) == tolower(n) { print $1 "\t" $2 "\t" $6 "\t" $9; exit }')
   [[ -n ${id:-} ]] || { echo "Unknown plugin: ${1:-} (see: nightdrive plugins)" >&2; exit 1; }
+  # Off here: installing it is the user's word that they want it here. Off by the setting: on for this machine only
+  # (another machine's off stays); only a marker left over: just the marker's state
+  if [[ -e $off/$id ]]; then
+    if plugins_wanted_off | grep -qxF "$id"; then plugin_switch on "$id" --here >/dev/null
+    else plugin_toggle on "$id" "$name" "$dir" >/dev/null; fi
+  fi
   [[ $dir == - ]] && dir=$repo
-  [[ -e $off/$id ]] && plugin_switch on "$id" >/dev/null
   rm -f "$fresh/$id"     # installing it is the user's word that its code may run (plugins add left it unrun)
   [[ ${NIGHTDRIVE_INSTALL:-} == install.sh ]] || echo "==> $name"   # install.sh has a heading of its own for each
   # Its commands first, as link.sh links them: an installer that puts the app among the desktop's apps (Recorder's) would
@@ -135,7 +140,8 @@ plugin_remove() {
       echo "$dir has changes or commits of its own: nothing removed (--force removes it anyway)" >&2; return 1
     fi
   fi
-  plugin_switch off "$id" >/dev/null
+  # Stopped here only: the shared setting (plugins.json) is another machine's choice too, and a reinstall starts clean
+  plugin_toggle off "$id" "$id" "$dir" >/dev/null
   for u in $(plugin_units "$dir"); do
     systemctl --user disable "$u" >/dev/null 2>&1
     rm -f "$HOME/.config/systemd/user/$u.d/nightdrive-off.conf"; rmdir "$HOME/.config/systemd/user/$u.d" 2>/dev/null

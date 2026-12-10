@@ -43,13 +43,16 @@ plugin_switch() {
 # The plugins whose setting is off on this machine (its own values over the shared ones): ndsettings writes a key a
 # line, two spaces in, so a pattern reads them
 plugins_wanted_off() {
-  python3 -I "$scripts/ndsettings.py" get plugins 2>/dev/null | sed -n 's/^  "\([a-z0-9-]*\)": "off",\{0,1\}$/\1/p'
+  local v
+  v=$(python3 -I "$scripts/ndsettings.py" get plugins) || return 1
+  sed -n 's/^  "\([a-z0-9][a-z0-9_-]*\)": "off",\{0,1\}$/\1/p' <<<"$v"
 }
 
 # plugins apply: this machine made to match the setting, after a sync brought another machine's change (ndsettings_apply)
 plugins_apply() {
   local want id name dir
-  want=$(plugins_wanted_off)
+  # Unread, every plugin off would look wanted on: nothing changes then
+  want=$(plugins_wanted_off) || { echo "plugins apply: the setting couldn't be read; nothing changed" >&2; return 1; }
   while IFS=$'\t' read -r id name dir; do
     [[ -n $id ]] || continue
     if grep -qxF "$id" <<<"$want"; then

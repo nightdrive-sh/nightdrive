@@ -229,28 +229,33 @@ def send_bundle(r, me, hub):
     return hub_sync() if hub == "ok" else (hub, None)
 
 
-def joined(r, me, mine, theirs):
-    """A join's result: the settings on the Hub, with this machine's own values (machines/<me>/) kept."""
-    own = "machines/%s/" % me
-    files = {p: o for p, o in r.files(theirs).items() if not p.startswith(own)}
-    files.update({p: o for p, o in r.files(mine).items() if p.startswith(own)})
+def own_files(files, me, host):
+    """This machine's own values among files ({path: blob}), as they go under its name: before joining they are under
+    its hostname (ndsettings.machine()), and its name's own win."""
+    out = {}
+    for name in (host, me):
+        prefix = "machines/%s/" % name
+        out.update({"machines/%s/%s" % (me, p[len(prefix):]): o for p, o in files.items() if p.startswith(prefix)})
+    return out
+
+
+def joined(r, me, host, mine, result):
+    """A join's result: result (the settings on the Hub, or this machine's own as the first) with this machine's own
+    values kept, moved from its hostname to its name. Made in the tree, so the folder moves only with a join's write,
+    never when it fails."""
+    rf, mf = r.files(result), r.files(mine)
+    gone = {"machines/%s/" % host, "machines/%s/" % me}
+    files = {p: o for p, o in rf.items() if not any(p.startswith(g) for g in gone)}
+    files.update(own_files(mf, me, host))
     tree = r.tree(files)
-    if tree == r.text("rev-parse", theirs + "^{tree}") and r.is_ancestor(mine, theirs):
-        return theirs
-    return r.commit(tree, [mine, theirs], "%s joins: the settings on the Hub" % me)
-
-
-def rename_own(me):
-    """Before joining, this machine's own values are under its hostname: they move to the name it joins as."""
-    base = os.path.join(ndsettings.folder(), "machines")
-    old, new = os.path.join(base, ndsettings.machine()), os.path.join(base, me)
-    with ndsettings._locked():
-        if old != new and os.path.isdir(old) and not os.path.exists(new):
-            os.rename(old, new)
+    if tree == r.text("rev-parse", result + "^{tree}") and r.is_ancestor(mine, result):
+        return result
+    return r.commit(tree, [mine, result] if mine != result else [mine], "%s joins: the settings on the Hub" % me)
 
 
 def run(a, me, joining=False):
     """One sync (join's too): returns the status it wrote."""
+    host = ndsettings.machine()     # before joining: the hostname, the folder this machine's own values are in
     st = hubsettings.read_json(status_file(), {}) or {}
     st.update(machine=me, last_try=now(), error=None, conflicts=[], warnings=[], applied=[], dry_run=bool(a.dry_run))
     warnings = st["warnings"]
@@ -281,9 +286,11 @@ def run(a, me, joining=False):
         if joining and heads:
             first = sorted(heads)[0]
             theirs, conflicts = merge_all(r, heads[first], {m: h for m, h in heads.items() if m != first}, pick, first)
-            result = theirs and joined(r, me, mine, theirs)
+            result = theirs and joined(r, me, host, mine, theirs)
         else:
             result, conflicts = merge_all(r, mine, heads, pick, me)
+            if joining and result:
+                result = joined(r, me, host, mine, result)      # the first machine: its own values under its name
         st["would_change"] = show.diff(r, mine, result) if result else []
         if conflicts:
             st.update(state="conflict", conflicts=[dict(c.as_json(), here_machine=h, machine=m) for h, m, c in conflicts])
@@ -325,8 +332,6 @@ def cmd_join(a):
     if not NAME_RE.match(me):
         raise Stop("%r can't be a machine's name: letters, digits, - and _, at most 32 (--name NAME)" % me)
     ndsettings.migrate()        # the files from before, into the folder that is committed
-    if not a.dry_run:
-        rename_own(me)
     with lock():
         st = run(a, me, joining=True)
     return show.report(a, st, joined=True)
@@ -336,6 +341,8 @@ def cmd_sync(a):
     me = rule.machine()
     if not me:
         raise Stop("This machine hasn't joined the settings sync: nightdrive sync join")
+    if not a.dry_run:
+        ndsettings.migrate()    # files from before (a pull without nightdrive update): in before another's come
     with lock():
         st = run(a, me)
     return show.report(a, st)

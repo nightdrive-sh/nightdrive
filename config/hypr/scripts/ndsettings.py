@@ -50,6 +50,7 @@ import ndsettings_legacy as legacy  # noqa: E402
 
 AREA_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")     # a machine's name, as sync takes it
+PLUGIN_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")               # a plugin's id, as plugin-install.sh takes it
 KEEP = object()     # override(): the value the key has now
 
 
@@ -139,7 +140,15 @@ def merged(shared, here):
 
 
 def _old(area):
-    return [(os.path.join(home(), f), convert) for f, convert in legacy.LEGACY.get(area, [])]
+    """(file, convert) of the area's files from before, each under ~/.local/state, and under XDG_STATE_HOME too when
+    that is set elsewhere (app-keys honoured it)."""
+    xdg = os.environ.get("XDG_STATE_HOME")
+    out = []
+    for f, convert in legacy.LEGACY.get(area, []):
+        out.append((os.path.join(home(), f), convert))
+        if xdg and f.startswith(legacy.STATE + "/") and os.path.join(home(), legacy.STATE) != os.path.normpath(xdg):
+            out.append((os.path.join(xdg, f[len(legacy.STATE) + 1:]), convert))
+    return out
 
 
 def _old_values(file, convert):
@@ -152,13 +161,17 @@ def _old_values(file, convert):
     return v if isinstance(v, dict) else {}
 
 
+def _seeded():
+    # This machine's own state: once its markers are in, they are only the setting's state (never read again here)
+    return os.path.join(home(), legacy.PLUGINS_OFF + ".moved")
+
+
 def _plugins_seed():
-    """The plugins turned off here before #3360 (the marker folder), when the setting has no file yet."""
-    if os.path.exists(path("plugins")) or os.path.exists(here_path("plugins")):
-        return {}
+    """The plugins turned off here before #3360 (the marker folder), once. Whatever the shared file says: another
+    machine's sync may have brought one before this machine's first read."""
     d = os.path.join(home(), legacy.PLUGINS_OFF)
     try:
-        return {n: "off" for n in sorted(os.listdir(d)) if AREA_RE.match(n)}
+        return {n: "off" for n in sorted(os.listdir(d)) if PLUGIN_RE.match(n)}
     except OSError:
         return {}
 
@@ -166,12 +179,17 @@ def _plugins_seed():
 def _migrate(area):
     """Moves an area's files from before into its file; the caller holds the lock. Returns the files moved."""
     if area == "plugins":
+        if os.path.exists(_seeded()):
+            return []
         seed = _plugins_seed()
         if seed:
-            # This machine's own: off was per machine, and joining sync mustn't turn another machine's plugins off
-            _write(here_path(area), seed)
-            return [os.path.join(home(), legacy.PLUGINS_OFF)]
-        return []
+            # This machine's own: off was per machine, and joining sync mustn't turn another machine's plugins off.
+            # A value this machine has already wins
+            _write(here_path(area), dict(seed, **_load(here_path(area))))
+        os.makedirs(os.path.dirname(_seeded()), exist_ok=True)
+        with open(_seeded(), "w"):
+            pass
+        return [os.path.join(home(), legacy.PLUGINS_OFF)] if seed else []
     old = [(file, convert) for file, convert in _old(area) if os.path.lexists(file)]
     if not old:
         return []
@@ -249,7 +267,7 @@ def file(name):
 
 def _pending(area):
     if area == "plugins":
-        return bool(_plugins_seed())
+        return not os.path.exists(_seeded())
     return any(os.path.lexists(f) for f, _ in _old(area))
 
 

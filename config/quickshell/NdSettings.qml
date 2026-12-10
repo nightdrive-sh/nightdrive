@@ -131,11 +131,28 @@ Scope {
         }
     }
 
-    // This machine's own values
+    // This machine's own values. Their folder is named for sync's name for the machine, or its hostname before it
+    // joined: asked again when sync's name comes or changes (a join moves the folder)
     Process {
+        id: where
         running: true
         command: ["python3", "-I", s.tool, "path", s.area, "--here"]
         stdout: StdioCollector { onStreamFinished: s.hereFile = text.trim() }
+    }
+    readonly property string machineFile: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
+                                          + "/nightdrive/sync/machine"
+    property string machine: ""
+    property bool machineRead: false
+    // The folder hereFile names (machines/<name>/<area>.json) isn't sync's name: asked again
+    function checkHere() {
+        if (machine && hereFile && hereFile.split("/").slice(-2)[0] !== machine && !where.running) where.running = true
+    }
+    onHereFileChanged: checkHere()
+    FileView {
+        id: machineView
+        path: s.machineFile; watchChanges: true; onFileChanged: reload(); printErrors: false
+        onLoaded: { s.machineRead = true; s.machine = text().trim(); s.checkHere() }
+        onLoadFailed: s.machineRead = false
     }
     FileView {
         id: hereView
@@ -144,9 +161,13 @@ Scope {
         onLoaded: { s.hereExists = true; s.here = s.parse(text()); s.combine() }
         onLoadFailed: { s.hereExists = false; s.here = ({}); s.combine() }
     }
-    // A file made after the watch began isn't watched (`ndsettings.py override` makes it): looked for again until it is
+    // A file made after the watch began isn't watched (`ndsettings.py override` makes it, `sync join` sync's name):
+    // looked for again until it is
     Timer {
-        interval: 3000; repeat: true; running: s.hereFile !== "" && !s.hereExists
-        onTriggered: { hereView.path = ""; hereView.path = s.hereFile }
+        interval: 3000; repeat: true; running: s.hereFile !== "" && (!s.hereExists || !s.machineRead)
+        onTriggered: {
+            if (!s.hereExists) { hereView.path = ""; hereView.path = s.hereFile }
+            if (!s.machineRead) { machineView.path = ""; machineView.path = s.machineFile }
+        }
     }
 }
