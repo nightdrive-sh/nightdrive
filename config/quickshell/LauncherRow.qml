@@ -79,10 +79,10 @@ Rectangle {
         }
         Text {
             id: glyphText
-            // Lucide glyphs whose ink box is centred in the em but which still read as sitting high beside the name,
-            // in 24ths of the em (#4955): the bot's antenna rises above its head and its bottom stops at 20 of 24 where
-            // most icons reach 21-22, so on the Ask Claude row it looked raised above the text
-            readonly property var nudge: ({ "bot": 2 })
+            // Lucide glyphs whose ink box is centred in the em but which don't read as centred beside the name, in 24ths
+            // of the em, + down (#4955): the bot's head, which the eye takes for the icon, is 8-20 of 24 under a thin
+            // antenna, so it sat low beside Ask Claude; up 2 centres the head on the text (2 down looked lower still)
+            readonly property var nudge: ({ "bot": -2 })
             anchors.centerIn: parent
             anchors.verticalCenterOffset: Math.round((nudge[row.modelData.glyph] || 0) * font.pixelSize / 24)
             visible: row.modelData.glyph !== undefined
