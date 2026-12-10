@@ -169,10 +169,11 @@ PanelWindow {
                         }
                         MouseArea {
                             id: area
+                            // Not on hover: on the way down to Share the pointer crosses the others, and Share
+                            // acted on the last one crossed (#4976). A click picks directly; hover only lights it
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: win.index = tile.index
                             onClicked: win.pick(tile.index)
                         }
                     }
@@ -220,10 +221,11 @@ PanelWindow {
                     }
                     MouseArea {
                         id: warea
+                        // Not on hover: on the way down to Share the pointer crosses the others, and Share
+                        // acted on the last one crossed (#4976). A click picks directly; hover only lights it
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: win.index = wrow.index
                         onClicked: win.pick(wrow.index)
                     }
                 }
