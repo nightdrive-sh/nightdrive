@@ -301,14 +301,18 @@ class OnTheBus(unittest.TestCase):
     def test_a_print_s_end_pushed_from_outside(self):
         # Forge's awake service on the printer's computer, for a print whose starter sleeps (#4981): the server's rules,
         # Do not disturb asked of the bus as it pushes
+        on = [True]
         out = pushwatch.Outside(push.Pusher(self.store, away=lambda: self.away.pop(0) if self.away else True,
-                                            dnd=lambda: pushwatch.dnd_now(self.connect)))
+                                            dnd=lambda: pushwatch.dnd_now(self.connect)), lambda: on[0])
         done = {"name": "Clip", "copies": 2, "took": "2 h 0 min"}
         self.assertEqual(out.why_not("forge.print.done", done), "")
         self.assertEqual(out.push("forge.print.done", done), 1)
         self.assertEqual(self.plain(0), {"title": "Clip × 2 is ready", "body": "Printed in 2 h 0 min", "app": "forge"})
         self.away = [False]
         self.assertEqual(out.why_not("forge.print.done", done), "someone is at the computer")
+        on[0] = False                       # `companion off` keeps the subscriptions
+        self.assertEqual(out.why_not("forge.print.done", done), "Companion is off")
+        on[0] = True
         self.emit("dnd", {"on": True}, kind="state")
         end = time.time() + WAIT
         while not pushwatch.dnd_now(self.connect) and time.time() < end:
@@ -316,7 +320,8 @@ class OnTheBus(unittest.TestCase):
         self.assertEqual(out.why_not("forge.print.failed", {**done, "reason": "printer"}), "do not disturb")
         self.assertEqual(out.why_not("forge.print.failed", {**done, "reason": "lost"}), "not one the phone gets")
         self.emit("dnd", {"on": False}, kind="state")
-        nobody = pushwatch.Outside(push.Pusher(push.Store(os.path.join(self.home, "none.json")), away=lambda: True))
+        nobody = pushwatch.Outside(push.Pusher(push.Store(os.path.join(self.home, "none.json")), away=lambda: True),
+                                   lambda: True)
         self.assertEqual(nobody.why_not("forge.print.done", done), "no phone subscribed")
         self.assertFalse(pushwatch.dnd_now(lambda: (_ for _ in ()).throw(OSError("no bus"))))
 
@@ -325,7 +330,7 @@ class OnTheBus(unittest.TestCase):
         other = {**Phone().subscription(), "device": "iPad-2"}
         self.assertEqual(push.api(self.store, "POST", other), (200, {"ok": True}))
         reached = []
-        out = pushwatch.Outside(push.Pusher(self.store, away=lambda: True))
+        out = pushwatch.Outside(push.Pusher(self.store, away=lambda: True), lambda: True)
         self.assertEqual(out.push("forge.print.done", {"name": "Clip", "took": "1 h"}, reached), 2)
         self.assertEqual(sorted(reached), sorted(self.store.read()))
         self.relay.wait(2)

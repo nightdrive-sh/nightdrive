@@ -24,6 +24,7 @@ other's done or failed then say told_by, and go only to the devices not in their
 import json
 import os
 import socket
+import subprocess
 import sys
 import time
 
@@ -34,6 +35,7 @@ import wire  # noqa: E402  the bus's socket paths: through XDG_RUNTIME_DIR only 
 TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "forge.print.done",
           "forge.print.failed", "dnd"]
 RETRY = 5          # seconds before the watch tries the bus again
+UNIT = "nightdrive-companion.service"
 
 
 def _name(d, fallback):
@@ -132,19 +134,30 @@ def dnd_now(connect=bus):
         return False
 
 
+def server_on():
+    """Whether Companion is on here (`companion on`): `companion off` keeps the subscriptions, but nothing may go"""
+    try:
+        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", UNIT], stdin=subprocess.DEVNULL,
+                              timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 class Outside:
     """A signal pushed by a service outside the server, as the watch would push it, when it can't count on its bus: Forge's
     awake service, for a print's end that the computer it was set on sleeps through (#4981). why_not() says whether it
     would go now, before the service takes it on: "" when it would."""
 
-    def __init__(self, pusher=None):
+    def __init__(self, pusher=None, on=server_on):
         import push         # here: the server hands the watch a Pusher of its own
-        self.pusher = pusher or push.Pusher(push.Store(), dnd=dnd_now)
+        self.pusher, self.on = pusher or push.Pusher(push.Store(), dnd=dnd_now), on
 
     def why_not(self, t, d):
         p = payload({"t": t, "data": d})
         if not p:
             return "not one the phone gets"
+        if not self.on():
+            return "Companion is off"
         return self.pusher.why_not(p) or ("" if self.pusher.store.read() else "no phone subscribed")
 
     def push(self, t, d, took_by=None):

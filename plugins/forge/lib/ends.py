@@ -10,8 +10,8 @@ first: the watch as soon as it sees the end, the printer's computer only WAIT af
 always tells it itself. A rename or a delete succeeds only once, so only one of them takes it.
 
 - The watch takes it by deleting it, and tells the phone as before.
-- The printer's computer takes it only when its own Companion would push it now (a phone subscribed there, nobody at it,
-  no Do not disturb), and pushes it itself, as the watch's signal would go (pushwatch.Outside), not through its bus,
+- The printer's computer takes it only when its own Companion would push it now (on, a phone subscribed there, nobody
+  at it, no Do not disturb), and pushes it itself, as the watch's signal would go (pushwatch.Outside), not through its bus,
   where it would be a second done for its rules. It renames the mark telling.AT.ID.gcode first, and once a relay took
   it, told.AT.ID.DEVICES.gcode: the devices it reached (Companion's ids, joined by _). Nothing reached, a failure or a
   stop puts it back to end.
@@ -19,7 +19,9 @@ always tells it itself. A rename or a delete succeeds only once, so only one of 
   to its other devices only: a phone subscribed on one computer alone still hears. One that finds it telling waits for
   it up to TELLING, then takes it: told twice rather than never.
 
-A mark that no watch comes for goes after KEEP, and an end that OctoPrint dates more than STALE ago isn't pushed.
+A mark that no watch comes for goes after KEEP, and an end that OctoPrint dates more than STALE ago isn't pushed. With a
+Forge from before this on the computer it was set on, its watch doesn't take the mark nor its Companion skip told_to: the
+phone hears twice until both are updated, never not at all.
 """
 import os
 import re
@@ -106,6 +108,7 @@ class Ends:
         self.wall, self.phone = wall, phone
         self.ended = {}             # mark -> (when its print was first seen over, the printer's status then)
         self.left = set()           # marks left to the watch, as the phone couldn't be told from here
+        self.unfinished = {}        # (at, id) -> the devices a push reached, while its told rename hasn't gone through
 
     def pending(self):
         """An end it may still tell: the computer stays awake for it."""
@@ -118,8 +121,13 @@ class Ends:
             if now - at > KEEP:
                 driver.delete(path(*m))
                 continue
-            if kind == "telling":       # a stop in the middle of a push: it may not have gone
-                driver.move(path(*m), path("end", at, id))
+            if kind == "telling":
+                end = ("end", at, id, ())
+                if (at, id) not in self.unfinished:     # a stop in the middle of a push: it may not have gone
+                    driver.move(path(*m), path(*end))
+                    continue
+                open_.add(end)                          # ours, whose rename failed: tried once all the same
+                self.finish(driver, at, id)
                 continue
             if kind == "told":
                 continue
@@ -151,7 +159,15 @@ class Ends:
         except Exception as e:          # noqa: BLE001  whatever it was, the mark goes back
             print("forge: the end of %s didn't reach the phone: %s" % (data["name"], e), flush=True)
         finally:
-            driver.move(telling, path("told", at, id, took) if took else path(*m))
+            self.unfinished[at, id] = took
+            self.finish(driver, at, id)
+
+    def finish(self, driver, at, id):
+        """telling becomes told with the devices reached, or end again when none was. Kept for the next look while the
+        server doesn't answer."""
+        took = self.unfinished[at, id]
+        driver.move(path("telling", at, id), path("told", at, id, took) if took else path("end", at, id))
+        del self.unfinished[at, id]
 
 
 def about(driver, s, at, id):

@@ -393,6 +393,27 @@ class Later(unittest.TestCase):
         self.phone.fails = ValueError("a broken key")
         self.left_to_the_other(1)
 
+    def test_the_told_rename_fails(self):
+        at = self.begun_by_the_printers_computer()
+        self.ready()
+        self.pc.step()
+        self.now += ends.WAIT
+        move = octoprint.OctoPrint.move
+
+        def fails_once(op, name, to):
+            if to.startswith("forge/told."):
+                patched.stop()
+                raise PrinterError("OctoPrint doesn't answer")
+            return move(op, name, to)
+        patched = mock.patch.object(octoprint.OctoPrint, "move", fails_once)
+        patched.start()
+        self.pc.step()
+        self.assertEqual(self.names(), ["forge/telling.%d.t-rex.gcode" % at, "t-rex.gcode"])
+        for _ in range(3):
+            self.now += ends.WAIT
+            self.pc.step()
+        self.assertEqual((len(self.phone.got), self.names()), (1, self.told(at)))      # renamed, not pushed again
+
     def test_an_end_long_ago(self):
         """After a restart of the printer's computer, an end that nobody told: old news."""
         at = self.begun_by_the_printers_computer()
