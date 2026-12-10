@@ -72,6 +72,7 @@ import landing
 import lists
 import look
 import note_edit
+import note_write
 import numbering
 import pin
 import plan
@@ -589,6 +590,7 @@ def parser():
     paste.add_commands(command)
     steps.add_commands(command)
     note_edit.add_commands(command)
+    note_write.add_commands(command)
     quick.add_commands(command)
     build.add_commands(command)
     batch.add_commands(command, parser)

@@ -25,6 +25,7 @@ QtObject {
     property int lineHeight: 135                // the lines' height in %, as Notes' reading view (AppText's lineHeight)
     property var words: []                      // a search's words, lower case: marked where they are (LiveMarkdown)
     property bool tags: false                   // each #tag a link "tag:NAME" (LiveMarkdown's opts.tags)
+    property bool numbers: false                // each #123 a link "tag:123" (opts.numbers: Tasks' task numbers)
     property bool hideComments: false           // a comment line see-through but on the cursor's (LiveMarkdown)
     // Pictures in the text (#4141): a function (a path as the file has it) giving the address to read it from, or "" for
     // one not shown; null shows none (a picture is a link then). MarkdownImages has it.
@@ -79,7 +80,7 @@ QtObject {
         rendering = true
         if (a === cur || cursorLine < 0 || cursorLine >= text.split("\n").length) cursorLine = lineOf(cur)
         let r = Live.render(text, c, { raw: raw, pending: pending, lineHeight: lineHeight, cursorLine: cursorLine,
-                                         words: words, tags: tags, hideComments: hideComments,
+                                         words: words, tags: tags, numbers: numbers, hideComments: hideComments,
                                          image: imageUrl ? { url: imageUrl, size: imageSize } : null })
         // A selection held over the new text sent Qt looking for its places in the old one ("Position '-1' out of
         // range"): it is put back below anyway

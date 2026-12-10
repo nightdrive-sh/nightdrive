@@ -1,6 +1,7 @@
 import QtQuick
 import qs.kit
 import "kit/SharedKeys.js" as Shared
+import "NoteKeys.js" as NoteKeys
 
 // Tasks's keys, as Files has them (plugins/files/app/FileKeys.qml): yazi's letters and the desktop's ⌘ keys side by
 // side, so the same fingers work in both apps. g starts a pair (gg: the first task). press(e) does what e asks and
@@ -263,10 +264,11 @@ QtObject {
                                     ["Ctrl D", "Done, or open again"], ["Ctrl ⇧D", "Seen: a reply out of Needs you, the task left open"],
                                     Shared.line("copy", "Copy the number (#42)"), ["⇧C", "Copy the note (Markdown)"], Shared.line("rename"),
                                     Shared.like("delete", "d  ⌘⌫", "To the trash (Undo in the message)"), Shared.line("undo", "Undo the last change, and the one before")] },
-        { title: "Note, due", keys: [["e", "Write the note (Markdown; ⌘S saves, Esc leaves)"], ["Space {on a page}", "A long note whole, or its first lines again"],
+        { title: "Note, due", keys: [["e", "Into the note, to write: it saves by itself (Esc: back to these keys)"], ["Space {on a page}", "A long note whole, or its first lines again"],
                                      ["w", "Due: Tomorrow, Next week… or Pick a day (← → ↑ ↓, Tab: time)"], ["⇧W", "Due and priority in one panel (fri, +3d)"],
                                      ["!", "High priority, or back to normal"], ["b", "Type: bug, feature or idea"],
                                      ["z", "Later: an hour on, or tomorrow"]] },
+        NoteKeys.group,
         { title: "Quick tasks", keys: [Shared.like("open", "⏎  l  o", "Open the thing it came from (it stays)"), ["r", "Run its command: success clears it"],
                                        ["Ctrl D", "Clear it: dealt with"]] }
     ]

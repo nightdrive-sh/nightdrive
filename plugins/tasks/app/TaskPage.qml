@@ -44,7 +44,6 @@ Item {
     signal toggleDone()
     signal seen()                  // Seen (#4941): a reply or a broken turn out of Needs you, the task as it is
     property string now: ""        // cli.py's "YYYY-MM-DDTHH:MM", for Seen's button (Status.seeable)
-    signal toggleBox(int k)
     signal tickStep(int k, bool on)    // a step of the user's own ticked or opened again (UserSteps, #4205)
     signal runStep(int k)              // its command run, ticked on success (UserSteps, #4492)
     signal openNumber(int n)
@@ -65,33 +64,22 @@ Item {
     signal pickPriority(Item anchor)   // the priority's menu under it
     signal pickKind(Item anchor)       // the type's (KindMenu, #3898)
     signal later()                 // as the notification's Later
-    signal saveNote(string text, string base)      // base: the note it was started from
+    signal noteWritten(string id, string text)     // the note saved: shown so until the window's next read
 
-    // The note being written (NoteEdit, #3874) in the place of NoteView; shell.qml's save answers with noteSaved
-    property bool editing: false
+    // The note is written in where it shows (NoteView's NoteWrite, #5003), saving by itself. writing: the keys are in
+    // it, so the window's own keys wait
+    readonly property alias noteWrite: note.noteWrite
+    readonly property bool writing: noteWrite.focused
+    // e: the keys into the note
     function editNote() {
         if (!task.id) return
         pane = 0
-        editing = true
-        noteEdit.start(task.note || "")
-    }
-    // id: the task whose note was saved. Another task's answer (its save came back after the page moved on) closes
-    // nothing here: its kept draft goes once saved, and stays to be saved again when not (#4764).
-    // clash: not saved, as the note changed in the same lines; the editor goes on from both versions (#4765)
-    function noteSaved(ok, id, clash) {
-        if (id && id !== shownId) {
-            if (clash && noteDrafts[id]) noteDrafts = Object.assign({}, noteDrafts, { [id]: { text: clash.merged, original: clash.note } })
-            if (ok && noteDrafts[id]) { const d = Object.assign({}, noteDrafts); delete d[id]; noteDrafts = d }
-            return
-        }
-        noteEdit.busy = false
-        if (clash && editing) noteEdit.clashed(clash.note, clash.merged)
-        if (ok) { editing = false; leaveField() }
+        noteWrite.write()
     }
 
     // Space: a long note whole, or its first lines again (NoteView, #4086); on a narrow page the note comes forward
     function toggleNote() {
-        if (editing) return
+        if (writing) return
         pane = 0
         note.toggleMore()
     }
@@ -108,7 +96,7 @@ Item {
     // ↓ ↑ j k among the tasks inside, ⏎ → l o open the picked one (InnerList.key, #4165); on a narrow page the note
     // comes forward for them. False when e isn't one of those keys, for the page's own
     function innerKey(e) {
-        if (editing || !note.innerList.key(e)) return false
+        if (writing || !note.innerList.key(e)) return false
         pane = 0
         return true
     }
@@ -141,7 +129,8 @@ Item {
     readonly property bool attaching: note.attachments.busy
     property alias draft: thread.draft      // ViewKeep (#4011)
     // Every task's message and note written and not yet sent or saved, kept over a reload (ViewKeep, TaskWindow) and
-    // put back with keepDrafts(): the messages' are the thread's (ClaudeThread.drafts), the notes' the page's (#4764)
+    // put back with keepDrafts(): the messages' are the thread's (ClaudeThread.drafts), the notes' the page's (#4764):
+    // a note's with a conflict left unsettled, as the others save by themselves
     readonly property var drafts: ({ messages: thread.allDrafts, notes: noteDrafts })
     function keepDrafts(k) {
         thread.keepDrafts((k || {}).messages || {})
@@ -150,39 +139,34 @@ Item {
     // Which field has the keys (the message's, the note's or none), its cursor, and the note being written: a reload
     // put the page back without them, and what was typed next went to the list's keys (#4176)
     readonly property var field: ({
-        where: editing && noteEdit.typing ? "note" : thread.typing ? "message" : "",
+        where: noteWrite.typing ? "note" : thread.typing ? "message" : "",
         cursor: thread.cursor,
-        note: editing ? noteEdit.text : null,
-        noteFrom: editing ? noteEdit.original : "",
-        noteCursor: editing ? noteEdit.cursor : 0
+        note: noteWrite.dirty ? noteWrite.text : null,
+        noteFrom: noteWrite.dirty ? noteWrite.base : "",
+        noteCursor: noteWrite.cursor
     })
     function resumeField(f) {
         if (!f || !task.id) return
-        if (typeof f.note === "string") {
-            editNote()
-            noteEdit.original = f.noteFrom
-            noteEdit.resume(f.note, f.noteCursor, f.where === "note")
-        }
+        if (typeof f.note === "string") noteWrite.resume(f.note, f.noteFrom, f.noteCursor, f.where === "note")
+        else if (f.where === "note") { noteWrite.editor.moveTo(f.noteCursor || 0); noteWrite.editor.focusText() }
         if (f.where === "message") focusMessage()
         thread.cursor = Math.max(0, Math.min(f.cursor || 0, thread.draft.length))
     }
-    // A note being changed stays with its task (#4764): another task opened (a #N, a chip, Back, the sidebar, IPC) kept
-    // it in noteDrafts, unsaved and unwarned, and coming back to the task opens it again as it was left
+    // Another task opened (a #N, a chip, Back, the sidebar, IPC): what was written in the note saves by itself, and one
+    // with a conflict left unsettled stays with its task in noteDrafts (#4764), to be settled once it is back
     onTaskChanged: if (task.id !== shownId) {
         const d = Object.assign({}, noteDrafts)
-        if (editing && shownId && noteEdit.dirty) d[shownId] = { text: noteEdit.text, original: noteEdit.original }
-        shownId = task.id || ""; pane = 0; editing = false
+        const left = noteWrite.draft()
+        if (shownId && left) d[shownId] = left
+        shownId = task.id || ""; pane = 0
         const mine = d[shownId] || null
         delete d[shownId]
         noteDrafts = d
-        if (mine) {
-            editing = true
-            noteEdit.start(mine.original)
-            noteEdit.resume(mine.text, mine.text.length, false)
-        }
+        // A draft kept by a window from before #5003 has the note it started from as original
+        noteWrite.show(task, mine ? { text: mine.text, base: mine.base !== undefined ? mine.base : mine.original || "" } : null)
     }
     property string shownId: ""
-    property var noteDrafts: ({})           // task id => { text, original }: other tasks' notes being changed
+    property var noteDrafts: ({})           // task id => { text, base }: other tasks' notes left with a conflict
 
     // Back (or the logo) and the buttons
     TaskPageBar {
@@ -388,29 +372,20 @@ Item {
         states: page.states
         tasks: page.tasks
         x: page.side
-        visible: (page.wide || page.pane === 0) && !page.editing
+        visible: page.wide || page.pane === 0
         anchors.top: head.bottom; anchors.topMargin: page.wide ? 30 : 24
         width: page.wide ? page.leftWidth : parent.width - 2 * page.side
         height: parent.height - y - 24
-        onToggleBox: k => page.toggleBox(k)
         onOpenNumber: n => page.openNumber(n)
         onOpenTask: t => page.openTask(t)
         onCopyNumber: t => page.copyInner(t)
         onAddInside: page.addInside()
         onDoInner: t => page.doInner(t)
         onMoveInside: (t, where, failed) => page.moveInside(t, where, failed)
-        onEditNote: page.editNote()
+        onLeaveNote: page.leaveField()
+        onNoteWritten: (id, text) => page.noteWritten(id, text)
         onTickStep: (k, on) => page.tickStep(k, on)
         onRunStep: k => page.runStep(k)
-    }
-    NoteEdit {
-        id: noteEdit
-        c: page.c
-        visible: page.editing && (page.wide || page.pane === 0)
-        x: note.x; y: note.y
-        width: note.width; height: note.height
-        onSave: text => page.saveNote(text, noteEdit.original)
-        onCancel: { page.editing = false; page.leaveField() }
     }
     Thread {
         id: thread

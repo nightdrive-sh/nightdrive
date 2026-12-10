@@ -27,7 +27,10 @@ ShellRoot {
         onClosed: visible = false
         // Shown again: what rested while hidden is read at once, so the page isn't left behind
         // and no row is picked: the window opens on its view as a new one does (#4156)
-        onVisibleChanged: if (visible && opened) { unpick(); load(); reads.sessions(); pollRuns(); readThread() }
+        onVisibleChanged: {
+            if (visible && opened) { unpick(); load(); reads.sessions(); pollRuns(); readThread() }
+            else if (!visible) taskPage.noteWrite.flush()      // what was written in the note saved now (#5003)
+        }
 
         // Compact under 900 (a quarter of the screen is ~740): less room around the sidebar and the pages (#3881)
         Look { id: c; compact: win.width < 900 }
@@ -152,7 +155,7 @@ ShellRoot {
         // Not while a field with words in it has the keys (⌥← moves in it), nor while the note is being changed. What is
         // written stays with its task or project either way (ClaudeThread.drafts, TaskPage.noteDrafts, #4764)
         function stepHistory(d) {
-            if (taskPage.editing) return
+            if (taskPage.writing) return
             const f = keyRoot.Window.activeFocusItem
             if (f && typeof f.text === "string" && f.text.length && !taskList.searchBar.typing) return
             if (d < 0) history.back(); else history.forward()
@@ -339,7 +342,7 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (win.overlaid || taskPage.editing || listEdits.busy || taskList.searchBar.typing) return
+                if (win.overlaid || taskPage.writing || listEdits.busy || taskList.searchBar.typing) return
                 if (win.fieldKey(e)) return
                 c.moved(e)                     // Tab and the arrows show the keys' frame (AppPointer)
                 sheet.pressed(e)
@@ -510,7 +513,6 @@ ShellRoot {
                 onSeen: taskEdits.acknowledge(win.openTask)
                 now: win.now
                 onToggleDone: { const t = win.openTask; taskEdits.finish(t, () => { if (t && !t.done) win.openId = "" }) }
-                onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onTickStep: (k, on) => taskEdits.tickStep(win.openTask, k, on)
                 onRunStep: k => {
                     const st = ((win.openTask || {}).steps || [])[k]
@@ -538,7 +540,7 @@ ShellRoot {
                 }
                 onPickKind: anchor => kindMenu.pick(anchor, win.openTask ? [win.openTask] : [])
                 onLater: taskEdits.later(win.openTask)
-                onSaveNote: (text, base) => { const id = win.openId; taskEdits.saveNote(win.openTask, text, base, (ok, clash) => taskPage.noteSaved(ok, id, clash)) }
+                onNoteWritten: (id, text) => taskEdits.noteWritten(id, text)
             }
             DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
             // The due and the priority from their own places on a task's page (#3881)

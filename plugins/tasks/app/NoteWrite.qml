@@ -1,0 +1,100 @@
+import QtQuick
+import Quickshell
+import qs
+import qs.kit
+
+// A task's note on its page, written in where it shows (#5003): the kit's MarkdownEditor, as Notes' (the note formatted
+// as it reads, the format bar over a selection, ⌘B ⌘I ⌘K, Ctrl+1 … 6), saving by itself a moment after typing stops
+// through `tasks note write` (lib/note_write.py). A session's note_append or another window's change while it is
+// written in is merged in by lines when it is saved (the editor's merges); only lines both changed are a conflict,
+// held for Keep mine or Keep theirs. Nothing is saved for a note only looked at, so its text stays as it was, byte for
+// byte. What is Tasks' own is here: which task's note it is, the window's read of it (outside()), and a conflict's
+// text kept with its task when the page moves on (draft()) instead of being lost.
+//
+// The editor is as tall as its text (fit), in NoteView's column with the steps and the tasks inside: caretMoved
+// tells the view where the cursor is, to keep it in sight.
+Item {
+    id: root
+    required property var c
+    property var task: ({})
+    signal done()                               // Esc in the text: the keys back to the page
+    signal message(string text, bool danger)    // for the window's toast
+    signal written(string id, string text)      // saved: the window shows it until its next read (Reads.patch)
+    signal openNumber(int n)                    // ⌘ and a click on a #number
+    signal caretMoved(real top, real bottom)    // in this item's coordinates
+
+    readonly property string taskId: task.id || ""
+    // The note as the window read it, with \n line ends as the editor gives them back (else it reads as changed)
+    readonly property string note: plain(task.note)
+    function plain(t) { return (t || "").replace(/\r\n?/g, "\n") }
+
+    readonly property bool focused: ed.focused
+    readonly property bool typing: ed.typing
+    readonly property bool conflicted: ed.conflicted
+    readonly property bool dirty: ed.dirty
+    readonly property bool busy: ed.busy
+    readonly property string text: ed.text
+    readonly property string base: ed.base
+    readonly property int cursor: ed.cursor
+    readonly property string status: ed.status
+    readonly property bool empty: ed.text === ""
+    readonly property alias editor: ed          // for the window's test (note_edit_test.py)
+    implicitHeight: ed.implicitHeight
+
+    property string shown: ""                   // the task whose note is in the editor
+    // The editor's file: the task's #number, which its messages name ("Not saved in #42: …"), and which `tasks note`
+    // finds as it finds an id
+    function fileOf(t) { return t.number ? "#" + t.number : (t.id || "") }
+
+    // Another task on the page: what is written saves (a save not yet answered goes on in the background), and the new
+    // one's note is read in; draft: its text left with a conflict before ({ text, base }), written in again
+    function show(t, draft) {
+        if (shown && ed.open) ed.flush()
+        shown = t.id || ""
+        if (!shown) { ed.clear(true); return }
+        if (draft) ed.resume(fileOf(t), draft.text, draft.base, draft.text.length, false)
+        else ed.load(fileOf(t), plain(t.note), 0, false)
+    }
+    // A conflict's text when the page moves on: its task keeps it (TaskPage.noteDrafts), as a save can't take it
+    function draft() { return ed.open && ed.conflicted && ed.dirty ? { text: ed.text, base: ed.base } : null }
+    // A reload on save (ViewKeep, #4176): the text as it was, over the note it started from
+    function resume(text, base, cursor, typing) {
+        ed.resume(fileOf(task), text, base, cursor, typing)
+    }
+    // e: the keys into the text, at its end the first time
+    function write() {
+        if (!ed.open) return
+        if (!ed.focused) ed.moveTo(ed.text.replace(/\s+$/, "").length)
+        ed.focusText()
+    }
+    // What is written saved now (the window hidden or closing). close: the window goes, so a conflict's text is kept
+    // in a task of its own inside this one (`tasks note create`), as no one is left to settle it
+    function flush(close) { if (ed.open) ed.flush(close) }
+    function keepMine() { ed.keepMine() }
+    function keepTheirs() { ed.keepTheirs(note) }
+
+    // The window read the note again: a change from elsewhere comes in, or merges with what is written here
+    onNoteChanged: if (taskId === shown && ed.open) ed.outside(note)
+
+    MarkdownEditor {
+        id: ed
+        anchors.left: parent.left; anchors.right: parent.right
+        height: implicitHeight
+        c: root.c
+        // The window's changes are the user's (Cli.qml's NIGHTDRIVE_TASKS_BY), even when it was started from a session
+        command: ["env", "NIGHTDRIVE_TASKS_BY=user", "python3", Quickshell.shellDir + "/../lib/cli.py", "note"]
+        margin: 0
+        maxWidth: 100000                        // the page's column is the width
+        topMargin: 0
+        fit: true
+        merges: true
+        numberLinks: true
+        asideTitle: (id, text) => "Note of " + id
+        asideArgs: id => ["--parent", id]
+        onDone: root.done()
+        onMessage: (text, danger) => root.message(text, danger)
+        onTagClicked: tag => { if (/^\d+$/.test(tag)) root.openNumber(+tag) }
+        onCaretMoved: (top, bottom) => root.caretMoved(top, bottom)
+        onSaved: (id, text, answer) => root.written(root.shown, answer && typeof answer.text === "string" ? answer.text : text)
+    }
+}

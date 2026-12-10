@@ -4,6 +4,7 @@ import qs
 import qs.kit
 import "Status.js" as Status
 import "kit/SharedKeys.js" as Shared
+import "NoteKeys.js" as NoteKeys
 
 // A task in a window of its own (#4051): a double click on its row, ⇧O, `tasks window N`. Its page as the main window
 // shows it (TaskPage), with the page's keys; Esc or ⌘W closes it. The tasks, their states and the sessions are the
@@ -33,8 +34,8 @@ FloatingWindow {
     // Closed, it stays out of sight until its commands have returned (#4642): destroyed at once, a Done that closes the
     // window, or a Land, was killed on its way, and the main window never heard of it
     property bool ended: false
-    readonly property bool busy: cli.busy || taskPage.attaching
-    function end() { if (!ended) { ended = true; visible = false; ending() } leave() }
+    readonly property bool busy: cli.busy || taskPage.attaching || taskPage.noteWrite.busy   // the note's save too
+    function end() { if (!ended) { ended = true; taskPage.noteWrite.flush(true); visible = false; ending() } leave() }
     function leave() { if (ended && !busy) destroy() }
     onBusyChanged: Qt.callLater(leave)      // after the command's own then(), which may start another
     signal ending()                         // TaskWindows lets go of it
@@ -214,7 +215,7 @@ FloatingWindow {
         focus: true
         Keys.onPressed: e => {
             if (ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown
-                || kindMenu.shown || taskPage.editing) return
+                || kindMenu.shown || taskPage.writing) return
             // A key a message field left unused stays there; Esc takes the keys back (ListKeys' fieldKey, #4045)
             const f = keyRoot.Window.activeFocusItem
             if (f && f !== keyRoot && f.readOnly === false && typeof f.cursorPosition === "number") {
@@ -275,7 +276,6 @@ FloatingWindow {
             onSeen: taskEdits.acknowledge(tw.openTask)
             now: tw.now
             onToggleDone: { const t = tw.openTask; taskEdits.finish(t, () => { if (t && !t.done) tw.visible = false }) }
-            onToggleBox: k => taskEdits.toggleBox(tw.openTask, k)
             onTickStep: (k, on) => taskEdits.tickStep(tw.openTask, k, on)
             onOpenNumber: n => tw.openNumber(n)
             onStopWaiting: taskEdits.stopWaiting(tw.openTask)
@@ -299,7 +299,7 @@ FloatingWindow {
             }
             onPickKind: anchor => kindMenu.pick(anchor, tw.openTask ? [tw.openTask] : [])
             onLater: taskEdits.later(tw.openTask)
-            onSaveNote: (text, base) => { const id = tw.openId; taskEdits.saveNote(tw.openTask, text, base, (ok, clash) => taskPage.noteSaved(ok, id, clash)) }
+            onNoteWritten: (id, text) => taskEdits.noteWritten(id, text)
         }
         TaskRuns { id: taskRuns; c: tw.look; app: tw; cli: cli; toast: toast; page: taskPage }
         DuePanel { id: duePanel; c: tw.look; app: tw; edits: taskEdits; onVisibleChanged: if (!visible) tw.keysBack() }
@@ -326,8 +326,9 @@ FloatingWindow {
                                           ["t", "Try its change"], ["⇧T", "The session in a terminal of its own"]] },
                 { title: "Changing", keys: [["Ctrl D", "Done (closes the window), or open again"], ["⇧N", "A task inside it"],
                                             Shared.line("copy", "Copy the number"), ["⇧C", "Copy the note"], Shared.line("rename"), Shared.like("delete", "d  ⌘⌫", "To the trash"),
-                                            ["e", "Write the note"], ["Space", "A long note whole, or folded"], ["w  ⇧W", "Due"], ["!", "High priority"], ["b", "Type"], ["z", "Later"],
-                                            Shared.line("undo", "Undo the last change made here")] }
+                                            ["e", "Into the note, to write (it saves by itself)"], ["Space", "A long note whole, or folded"], ["w  ⇧W", "Due"], ["!", "High priority"], ["b", "Type"], ["z", "Later"],
+                                            Shared.line("undo", "Undo the last change made here")] },
+                NoteKeys.group
             ]
         }
         AppPrompt {

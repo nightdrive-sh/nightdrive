@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import qs.kit
 import "NewTask.js" as NewTask
-import "kit/ListEdit.js" as ListEdit
 import "Status.js" as Status
 
 // The changes to a task that aren't Claude's (#3874): its title, note, checkboxes, due and priority (DuePanel), Later,
@@ -275,36 +274,9 @@ QtObject {
         toast.show("Copied the note of " + num(t))
     }
 
-    // The note, whole (Markdown as typed), with base, the note it was started from: what a session added meanwhile is
-    // merged in (lib/note_edit.py, #4765). then(ok, clash) lets the editor close only once it is saved; clash: lines both
-    // changed, nothing saved, { note: as it is now, merged: with both versions } for the editor to go on from
-    function saveNote(t, text, base, then) {
-        if (!t) return
-        cli.run(["edit", "--json", "--stdin"], (d, err) => {
-            if (d && d.clash) {
-                toast.show("Not saved yet: the note of " + num(t) + " changed meanwhile, in lines you changed too", { danger: true })
-                app.load()
-                if (then) then(false, d)
-                return
-            }
-            // Until the next read, the page and an editor opened again have the note as saved
-            if (d) app.settled(app.patchTasks({ [t.id]: { note: d.note } }), true)
-            const ok = done(d, err, r => "Saved the note of " + num(t) + (r.merged ? ", with what changed in it meanwhile" : ""))
-            if (then) then(ok, null)
-        }, JSON.stringify({ id: t.id, note: text, note_base: base }))
-    }
-
-    // The K-th checkbox of the note, as Markdown.js counts them (list items, not inside code). Shown at once, so a second
-    // tick before the next read starts from the first; the file's own note gets only the box (`tasks box`, #4765)
-    function toggleBox(t, k) {
-        if (!t) return
-        const was = (t.note || "").replace(/\r\n?/g, "\n"), at = ListEdit.boxes(was)[k]
-        if (at === undefined) return
-        const on = was[at] === " "
-        const shown = app.patchTasks({ [t.id]: { note: ListEdit.toggle(was, k) } })
-        cli.run(["box", "--json", on ? "--tick" : "--untick", String(k + 1), "--line=" + ListEdit.lineAt(was, at).text, t.id],
-                (d, err) => settled(shown, d) && done(d, err, () => (on ? "Ticked a box in " : "Unticked a box in ") + num(t)))
-    }
+    // The note saved by its editor (NoteWrite, `tasks note write`, #5003): shown so at once, as a read begun before the
+    // save would put the old note back in the editor
+    function noteWritten(id, text) { app.settled(app.patchTasks({ [id]: { note: text } }), true) }
 
     // DuePanel's fields that were changed, as the old window's editor sent them (cli.py edit --stdin): day and time as
     // typed, which lib/when.py reads; priority high, normal or low

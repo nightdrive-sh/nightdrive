@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """A note's box ticked and a note saved from an old copy lose nothing (#4765):
 `.github/ci/check.py --test plugins/tasks/lib/note_edit_test.py`. The rules (note_edit.py), the commands, and the whole
-window offscreen: boxes ticked one after another, a step ticked after another was removed, a note being written while a
-session adds to it or changes the same line."""
+window offscreen: a step ticked after another was removed, and the note's editor (NoteWrite, #5003): a note only
+looked at isn't written, one written in is saved as typed, merged with a session's line added meanwhile, or held as a
+conflict when both changed the same line."""
 
+import hashlib
 import json
 import os
 import re
@@ -67,7 +69,7 @@ import os, subprocess, sys
 sys.exit(subprocess.run([sys.executable, os.environ["REAL_CLI"]] + sys.argv[1:]).returncode)
 """
 
-# real() changes a task behind the window's back and waits for it; the window's own reads are stopped with hold()
+# real() changes a task behind the window's back and waits for it
 DRIVER = r"""
     Cli { id: other; helper: Quickshell.env("REAL_CLI") }
     Timer { running: true; interval: 100; onTriggered: tc.go() }
@@ -78,16 +80,10 @@ DRIVER = r"""
         function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
         function real(args) { let r; other.run(args, (d, err) => r = d || { err: err }); until(() => r); return r }
         function kept(id) { return real(["show", "--json", id]) }
-        function hold(on) { reads.listing = on; if (!on) reads.load() }     // a read on its way: none other begins
         function open(id) { win.open(win.tasks.find(t => t.id === id)); wait(200) }
-        function editor() { return find(taskPage, x => x.clashed !== undefined) }
-        function find(item, test) {
-            if (test(item)) return item
-            for (const x of item.children) { const f = find(x, test); if (f) return f }
-            return null
-        }
-        function write(f) { const e = editor(); e.resume(f(e.text), 0, true); e.save(e.text) }
-        function idle() { return until(() => !cli.busy) }
+        function ed() { return taskPage.noteWrite.editor }
+        // Past the editor's save delay, and its save answered
+        function settle() { wait(1200); until(() => !ed().busy); wait(300) }
         function go() {
             try { steps() } catch (e) { out.error = String(e) + e.stack }
             console.warn("RESULT " + JSON.stringify(out))
@@ -96,47 +92,50 @@ DRIVER = r"""
         function steps() {
             until(() => win.opened && !reads.listing)
 
-            // Two boxes before the next read, and a session's line the window hasn't read
-            open(ids.boxes)
-            hold(true)
-            win.settled(win.patchTasks({ [ids.boxes]: { note: win.openTask.note.replace(/\n/g, "\r\n") } }), true)    // CRLF as read
-            real(["edit", "--json", "--note-append", "log", ids.boxes])
-            taskPage.toggleBox(0); taskPage.toggleBox(1)
-            out.shown = win.openTask.note
-            idle()
-            out.boxes = kept(ids.boxes).note
+            // A note only looked at isn't written: the spaces and lines at its end stay
+            const before = kept(ids.untouched).note
+            open(ids.untouched)
+            wait(1500)
+            out.untouched = [before, kept(ids.untouched).note === before]
 
             // A step, after another before it was removed
             open(ids.steps)
             real(["step", "--json", "--remove", "1", ids.steps])
             taskPage.tickStep(1, true)
-            idle()
+            until(() => !cli.busy)
             out.steps = kept(ids.steps).steps.map(s => s.text + (s.done ? " done" : ""))
 
-            // Added to while it is written
+            // A newline typed at its end is saved as typed (#5003: no strip)
             open(ids.note)
             taskPage.editNote()
+            ed().insert("\n")
+            settle()
+            out.newline = kept(ids.note).note
+
+            // Added to by a session while it is written: merged in, and the field shows it
+            ed().edit([[0, -3], [0, "ONE"]], -1)
             real(["edit", "--json", "--note-append", "log", ids.note])
-            write(t => t.replace("one", "ONE"))
-            idle()
+            settle()
+            until(() => ed().text === kept(ids.note).note)
             out.added = kept(ids.note).note
-            out.closed = !taskPage.editing
-            out.page = win.openTask.note        // before any read
+            out.shown = ed().text
 
-            // The same line changed
-            taskPage.editNote()
+            // The same line changed: held as a conflict, nothing written over theirs
+            ed().edit([[0, -3], [0, "mine"]], -1)
             real(["edit", "--json", "--note", "theirs\ntwo", ids.note])
-            write(t => "mine\ntwo")
-            idle()
-            out.unsaved = kept(ids.note).note
-            out.clash = [taskPage.editing, editor().clash, editor().busy, editor().text]
-            write(t => t)
-            idle()
-            out.saved = kept(ids.note).note
-            out.closedAfter = !taskPage.editing
-
-            hold(false)
-            out.read = until(() => win.tasks.find(t => t.id === ids.boxes).note === out.boxes)
+            settle()
+            until(() => ed().conflicted)
+            out.clash = [ed().conflicted, kept(ids.note).note]
+            // Kept with its task while another is open, and a conflict again once back
+            open(ids.steps)
+            out.draft = !!taskPage.noteDrafts[ids.note]
+            open(ids.note)
+            settle()
+            until(() => ed().conflicted)
+            out.again = [ed().conflicted, ed().text]
+            ed().keepMine()
+            settle()
+            out.mine = kept(ids.note).note
         }
     }
 }
@@ -168,10 +167,38 @@ class InTasks(unittest.TestCase):
         self.cli("restore", r["undo"])
         self.assertTrue(self.cli("show", i)["note"].endswith("- [ ] real"))
 
+    def write(self, i, text, *args, code=0):
+        r = subprocess.run([sys.executable, str(HERE / "cli.py"), "note", "--json", "write", *args, i], env=self.env,
+                           input=text, capture_output=True, text=True)
+        self.assertEqual(r.returncode, code, r.stderr)
+        return json.loads(r.stdout) if code == 0 else r.stderr
+
+    def test_note_write_command(self):
+        """`tasks note write` (#5003): as given, checked, merged from its base, or refused with exit 3"""
+        i = self.add("t", "one\ntwo")
+        md5 = lambda t: hashlib.md5(t.encode()).hexdigest()
+        r = self.write(i, "one\ntwo\n", "--md5", md5("one\ntwo\n"), "--expect", md5("one\ntwo"))
+        self.assertEqual((r["text"], r["md5"], r["id"]), ("one\ntwo\n", md5("one\ntwo\n"), "#1"))
+        self.write(i, "cut", "--md5", md5("cut short"), code=1)
+        self.write(i, "x", "--expect", md5("old"), code=3)
+        self.cli("edit", "--note-append", "log", i)
+        both = json.dumps({"text": "ONE\ntwo\n", "base": "one\ntwo\n"})
+        self.assertEqual(self.write(i, both, "--with-base")["text"], "ONE\ntwo\n\nlog")
+        clash = json.dumps({"text": "mine\ntwo\n\nlog", "base": "one\ntwo\n\nlog"})
+        self.write(i, clash, "--with-base", code=3)
+        self.assertEqual(self.cli("show", i)["note"], "ONE\ntwo\n\nlog")
+        # A conflict's text kept: a task inside, the text its note
+        r = subprocess.run([sys.executable, str(HERE / "cli.py"), "note", "--json", "create", "--parent", i, "Note of #1"],
+                           env=self.env, input="mine", capture_output=True, text=True, check=True)
+        made = json.loads(r.stdout)
+        self.assertEqual((made["id"], made["title"], made["parent"]), ("#2", "Note of #1", self.cli("show", i)["id"]))
+        self.assertEqual(self.cli("show", "2")["note"], "mine")
+
     @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
     def test_window(self):
-        ids = {"boxes": self.add("boxes", "~~~\n- [ ] in code\n~~~\n- [ ] a\n- [ ] b"),
-               "steps": self.add("steps", "x"), "note": self.add("note", "one\ntwo")}
+        ids = {"untouched": self.add("untouched", "x"), "steps": self.add("steps", "x"),
+               "note": self.add("note", "one\ntwo")}
+        self.cli("note", "write", ids["untouched"], stdin="x\n\n- [ ] a  \n\n")      # spaces at its end, as typed
         for s in ("first", "second", "third"):
             self.cli("edit", "--step", s, ids["steps"])
         self.env["IDS"] = json.dumps(ids)
@@ -180,12 +207,11 @@ class InTasks(unittest.TestCase):
         log = run.stdout + run.stderr
         found = re.search(r"RESULT (\{.*\})", log)
         self.assertTrue(found, "The window didn't run:\n" + log[-4000:])
-        ticked = "~~~\n- [ ] in code\n~~~\n- [x] a\n- [x] b"
         self.assertEqual(json.loads(found[1]), {
-            "shown": ticked, "boxes": ticked + "\n\nlog", "steps": ["second done", "third"],
-            "added": "ONE\ntwo\n\nlog", "closed": True, "page": "ONE\ntwo\n\nlog",
-            "unsaved": "theirs\ntwo", "clash": [True, True, False, "mine\ntheirs\ntwo"],
-            "saved": "mine\ntheirs\ntwo", "closedAfter": True, "read": True}, log[-1500:])
+            "untouched": ["x\n\n- [ ] a  \n\n", True], "steps": ["second done", "third"], "newline": "one\ntwo\n",
+            "added": "ONE\ntwo\n\nlog", "shown": "ONE\ntwo\n\nlog",
+            "clash": [True, "theirs\ntwo"], "draft": True, "again": [True, "mine\ntwo\n\nlog"],
+            "mine": "mine\ntwo\n\nlog"}, log[-1500:])
 
 
 if __name__ == "__main__":

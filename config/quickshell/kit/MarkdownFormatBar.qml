@@ -23,6 +23,9 @@ Item {
     readonly property int settleDelay: 250     // ms the selection stays put before the bar shows
     readonly property int gap: 8               // between the bar and the selected line
     readonly property int edge: 6              // kept this far inside the editor
+    // false: over or under the selection though that is out of the editor (MarkdownEditor's fit: it is only as tall
+    // as its text, and a one-line note has no room for the bar inside it)
+    property bool bounded: true
 
     readonly property bool selected: area.activeFocus && area.selectionStart !== area.selectionEnd
     property bool settled: false
@@ -65,6 +68,7 @@ Item {
         const p = place
         const above = p.y1 - height - gap
         const y = above >= edge ? above : p.y2 + gap
+        if (!bounded) return p.y1 - height - gap
         return Math.max(edge, Math.min(y, parent.height - height - edge))
     }
 

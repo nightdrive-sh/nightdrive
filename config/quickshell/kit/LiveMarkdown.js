@@ -49,6 +49,7 @@ const ITALIC = /(^|[^\w*_\u0001])([*_])(\S(?:.*?\S)?)\2(?![\w*_])/g
 const STRIKE = /(~~)(\S(?:.*?\S)?)~~/g
 const L = Syntax.L
 const TAG = new RegExp(`(^|[\\s(\\[])(#[${L}][${L}0-9_/-]*[${L}0-9_]|#[${L}])`, "g")
+const NUMBER = /(^|[\s(\[])(#\d{1,6})(?![\w#])/g       // opts.numbers: a task's number, as Tasks' reading linked it
 
 const HEADING = Syntax.HEADING
 const QUOTE = Syntax.QUOTE
@@ -162,6 +163,16 @@ function spans(line, a, b, st, c, size, full) {
         i = j
     }
     return html
+}
+// Each #123 outside code, links and hidden marks a link "tag:123", as a #tag with opts.tags (Tasks' note, #5003)
+function numbers(line, from, st) {
+    let m
+    for (NUMBER.lastIndex = from; (m = NUMBER.exec(line));) {
+        const a = m.index + m[1].length, d = a + m[2].length
+        let free = a >= from
+        for (let q = a; free && q < d; q++) free = !(st[q] && (st[q].code || st[q].link || st[q].hide || st[q].img))
+        if (free) for (let q = a; q < d; q++) st[q] = Object.assign({}, st[q], { tag: m[2], tagLink: true })
+    }
 }
 function same(x, y) {
     x = x || {}; y = y || {}
@@ -346,6 +357,7 @@ function render(md, c, opts) {
         // A line with a picture in it: the lines' height (a %) would stretch the picture's line with it
         if (out.atoms.length > atoms && lh) { style = style.replace(lh, ""); if (wrap) wrap[0] = wrap[0].replace(lh, "") }
         if (opts.tags) for (let q = 0; q < st.length; q++) if (st[q] && st[q].tag && !st[q].link) st[q] = Object.assign({}, st[q], { tagLink: true })
+        if (opts.numbers) numbers(line, from, st)
         markWords(line, st, words)
         const full = line.slice(from).trim() === ""
         const body = spans(line, 0, line.length, st, c, 0, full)

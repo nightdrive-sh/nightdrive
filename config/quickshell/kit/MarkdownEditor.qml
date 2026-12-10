@@ -18,6 +18,12 @@ import "Markdown.js" as Markdown
 // closing, another file opened) keeps what was written in a file of its own (aside(), named by asideTitle), so nothing
 // is lost.
 //
+// merges (Tasks' note, #5003, where a session adds to the note while it is written in): the app's command merges what
+// changed in the file meanwhile into a save by lines (MarkdownSaver's withBase), so a change from elsewhere with
+// something unsaved here is saved at once with it, and only lines both changed are a conflict. fit: the editor as tall
+// as its text, in a view of the app's that scrolls it (Tasks' page: the steps above the note, the tasks inside under
+// it), caretMoved saying where the cursor is so that the view keeps it in sight.
+//
 // What the app adds stays in the app: Notes' new note left empty and its file named after its title (NoteEditor.qml).
 // The app goes through the properties and functions here (text, cursor, focused, focusText, insert, edit, moveTo),
 // never the text field inside: how the editor shows the Markdown is its own (#4092: formatted, written in as it
@@ -52,6 +58,10 @@ Item {
     // which its overlay marks instead, #4208)
     property bool hideComments: false
     property bool tagLinks: false               // each #tag a link: ⌘ and a click on one says so (tagClicked)
+    property bool numberLinks: false            // each #123 a link the same (Tasks' task numbers): tagClicked("123")
+    property bool merges: false                 // the command merges a save with what changed meanwhile (above)
+    property bool fit: false                    // as tall as the text, scrolled by the app (above)
+    signal caretMoved(real top, real bottom)    // fit: the cursor's line, in the editor's own coordinates
     // The open file, absolute (Notes' note, Story's text): its pictures are read from beside it, and others put there.
     // "" shows only pictures whose paths are absolute, and takes none in
     property string filePath: ""
@@ -176,13 +186,16 @@ Item {
     function keepMine() { conflicted = false; saver.save(fileId, text, null) }
     function keepTheirs(theirs) { conflicted = false; take(theirs) }
 
-    // The text in the field replaced (a change from elsewhere), the cursor kept where it was as far as it can be
+    // The text in the field replaced (a change from elsewhere), the cursor kept where it was as far as it can be: by
+    // the text before it, so lines added above it don't move it into other words
     function take(text) {
-        const at = area.cursorPosition
-        const n = cut(text)
+        const at = area.cursorPosition, was = doc.text
+        const n = cut(text), body = text.slice(n)
+        let same = 0
+        while (same < at && same < body.length && was[same] === body[same]) same++
         base = text
         head = text.slice(0, n)
-        doc.reset(text.slice(n), Math.min(at, text.length - n))
+        doc.reset(body, Math.max(0, Math.min(same < at ? at + body.length - was.length : at, body.length)))
     }
     function cut(text) { return split ? Math.max(0, Math.min(split(text), text.length)) : 0 }
 
@@ -194,6 +207,8 @@ Item {
         else if (!dirty) take(text)
         // Only the part the app shows changed (Notes' title, renamed): what is written here stays, to be saved under it
         else if (text.slice(cut(text)) === base.slice(cut(base))) { head = text.slice(0, cut(text)); base = text }
+        // Saved now, with the change merged in by the command; a clash there is the conflict
+        else if (merges) { if (!conflicted) flush() }
         else conflicted = true
     }
 
@@ -223,9 +238,15 @@ Item {
     MarkdownSaver {
         id: saver
         command: root.open ? root.fileCommand : root.command
+        withBase: root.merges
         onSaved: (id, text, answer) => {
             if (id !== root.fileId) return
-            root.base = text
+            // merges: the file has what changed meanwhile as well. Into the field when nothing was typed since; else
+            // the next save (which typing has asked for) merges it from the text sent
+            const merged = root.merges && answer && typeof answer.text === "string" && answer.text !== text
+            if (merged && root.text === text) root.take(answer.text)
+            else if (!merged) root.base = text
+            else { root.base = text; autosave.restart() }
             root.saved(id, text, answer)
         }
         onConflict: (id, text) => {
@@ -248,6 +269,7 @@ Item {
         c: root.c
         words: root.words
         tags: root.tagLinks
+        numbers: root.numberLinks
         hideComments: root.hideComments
         imageUrl: src => images.url(src)
         imageSize: url => images.size(url)
@@ -274,13 +296,17 @@ Item {
     // The pictures drawn again at the text's new width, once it has settled
     Timer { id: rewidth; interval: 150; onTriggered: images.redraw() }
 
+    // fit: the text's height and the room under it, for the app's view to give the editor
+    implicitHeight: fit ? area.y + area.implicitHeight + 8 : 0
+
     Flickable {
         id: flick
-        TouchScroll { view: flick }
+        TouchScroll { view: flick; enabled: !root.fit }      // fit: the app's view takes the touchpad
         anchors.fill: parent
         // No dragging with the mouse: a press and drag on the text doesn't move it (#4089). The wheel, the touchpad
         // (TouchScroll) and a finger on a touch screen still scroll.
         acceptedButtons: Qt.NoButton
+        interactive: !root.fit
         clip: true
         contentHeight: area.y + area.height + 48
         boundsBehavior: Flickable.StopAtBounds
@@ -288,6 +314,7 @@ Item {
         // The cursor stays in sight as it moves or the text grows under it
         function follow(r) {
             const top = area.y + r.y, bottom = top + r.height
+            if (root.fit) { root.caretMoved(top, bottom); return }
             if (top < contentY + 12) contentY = Math.max(0, top - 12)
             else if (bottom > contentY + height - 24) contentY = bottom - height + 24
         }
@@ -312,7 +339,7 @@ Item {
             id: area
             x: root.margin; y: top.item ? top.y + top.height + root.headerGap : root.topMargin
             width: Math.min(root.width - 2 * root.margin, root.maxWidth)
-            height: Math.max(implicitHeight, flick.height - 72)
+            height: root.fit ? implicitHeight : Math.max(implicitHeight, flick.height - 72)
             textFormat: TextEdit.RichText
             wrapMode: TextEdit.Wrap
             selectByMouse: true
@@ -395,5 +422,5 @@ Item {
     Loader { anchors.fill: parent; active: root.overlay !== null && root.open; sourceComponent: root.overlay }
 
     // Over a selection: heading, bold, italic, code, link, lists and quote
-    MarkdownFormatBar { c: root.c; area: area; flick: flick; help: help }
+    MarkdownFormatBar { c: root.c; area: area; flick: flick; help: help; bounded: !root.fit }
 }

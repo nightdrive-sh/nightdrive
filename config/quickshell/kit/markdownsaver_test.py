@@ -16,18 +16,22 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 QUICKSHELL = HERE.parent
 
-# COMMAND ROOT write|create|discard --json [--md5 M] [--expect E] ID|TITLE; a file called hang.md never answers
+# COMMAND ROOT write|create|discard --json [--md5 M] [--expect E] [--with-base] ID|TITLE; a file called hang.md never
+# answers. --with-base (Tasks' note, #5003) merges as simply as a test needs: lines added at the file's end since base
+# go after the text, anything else is a conflict
 FAKE = r'''
 import hashlib, json, os, sys, time
 root, command, *rest = sys.argv[1:]
 opts = {}
 while rest[0].startswith("--"):
     flag = rest.pop(0)
-    if flag != "--json":
-        opts[flag] = rest.pop(0)
+    opts[flag] = True if flag in ("--json", "--with-base") else rest.pop(0)
 name = rest[0]
 md5 = lambda t: hashlib.md5(t.encode()).hexdigest()
-text = sys.stdin.read()
+text, base = sys.stdin.read(), None
+if "--with-base" in opts:
+    d = json.loads(text)
+    text, base = d["text"], d["base"]
 time.sleep(60 if name == "hang.md" else 0.3)
 if "--md5" in opts and md5(text) != opts["--md5"]:
     sys.exit("cut short")
@@ -38,13 +42,18 @@ if command == "create":
 path = root + "/" + name
 if command != "create" and not os.path.exists(path):
     sys.exit("No such file")
-if "--expect" in opts and md5(open(path).read()) != opts["--expect"]:
+now = open(path).read() if os.path.exists(path) else ""
+if base is not None and now not in (base, text):
+    if not (now.startswith(base) and text.startswith(base)):
+        sys.exit(3)
+    text += now[len(base):]
+elif "--expect" in opts and md5(now) != opts["--expect"]:
     sys.exit(3)
 if command == "discard":
     os.unlink(path)
 else:
     open(path, "w").write(text)
-print(json.dumps({"id": name, "md5": md5(text)}))
+print(json.dumps({"id": name, "md5": md5(text), "text": text}))
 '''
 
 SHELL = r'''
@@ -199,6 +208,28 @@ class Editor(Case):
             w.after(1500, () => { w.log.push(ed.status, ed.text); w.quit() })''', self.FILES)
         self.assertEqual(log, ["Changed elsewhere", "A mine"])
         self.assertEqual(files, self.FILES)
+
+
+class Merging(Case):
+    """merges (Tasks' note, #5003): a line added at the file's end elsewhere ("log") while the editor has "A" unsaved"""
+    def test_a_change_elsewhere_is_saved_with_what_is_written(self):
+        log, files = self.play("ed", '''ed.merges = true; ed.load("a.md", "A", -1); ed.insert(" mine")
+            ed.outside("A\\nlog"); w.after(1500, () => { w.log.push(ed.text, ed.status); w.quit() })''', {"a.md": "A\nlog"})
+        self.assertEqual(files, {"a.md": "A mine\nlog"})
+        self.assertEqual(log, ["A mine\nlog", "Saved"])
+
+    def test_typing_during_the_save_goes_on_and_takes_the_merge_next(self):
+        log, files = self.play("ed", '''ed.merges = true; ed.load("a.md", "A", -1); ed.insert(" mine"); ed.flush()
+            w.after(100, () => { ed.insert(" more"); w.after(2500, () => { w.log.push(ed.text, ed.status); w.quit() }) })''',
+                               {"a.md": "A\nlog"})
+        self.assertEqual(files, {"a.md": "A mine more\nlog"})
+        self.assertEqual(log, ["A mine more\nlog", "Saved"])
+
+    def test_lines_both_changed_are_a_conflict(self):
+        log, files = self.play("ed", '''ed.merges = true; ed.load("a.md", "A", -1); ed.insert(" mine")
+            ed.outside("theirs"); w.after(1500, () => { w.log.push(ed.status, ed.text); w.quit() })''', {"a.md": "theirs"})
+        self.assertEqual(files, {"a.md": "theirs"})
+        self.assertEqual(log, ["Changed elsewhere", "A mine"])
 
 
 if __name__ == "__main__":

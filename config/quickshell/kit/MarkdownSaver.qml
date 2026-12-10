@@ -7,6 +7,9 @@ import Quickshell.Io
 // from: a save elsewhere meanwhile (Apostrophe, Claude) is reported as a conflict (exit status 3), never written over
 // unasked. The answer is JSON with the file's new md5. What is asked for while one runs waits in the queue, a file's
 // latest text alone: saving often stays one write at a time, and no file's save takes another's place (#4772).
+// withBase (Tasks' note, #5003): a save sends the text it started from too, stdin then JSON {"text", "base"} and the
+// arguments --with-base: the command merges in what changed in the file meanwhile, by lines, and answers with the
+// file's text as written ("text") when that isn't the one sent; lines both changed are still a conflict (exit 3).
 // keepAside runs `COMMAND create --json --md5 MD5 [ARGS] TITLE`, the text on stdin, discard `COMMAND discard --json --expect MD5
 // ID`: an app that uses neither needn't have them.
 Item {
@@ -15,6 +18,7 @@ Item {
     // keeps the one it was asked with (Story's has the story in it, and another may be open by its turn).
     required property var command
     property int timeLimit: 15000            // ms a command may take: a stuck one fails, and the next gets its turn
+    property bool withBase: false            // the command merges from the text a save started from (above)
     // From save() until nothing runs or waits, never false in between: a window that quits once it is false (shell.qml)
     // would leave the waiting text unwritten. Set at once, not when the process has started, for the same reason.
     property bool writing: false
@@ -47,6 +51,7 @@ Item {
         return queue.find(j => same(j, like)) || (current && same(current.job, like) ? current.job : null)
     }
 
+    function merging(job) { return withBase && job.kind === "save" && job.base !== null && job.base !== undefined }
     function sameFile(a, b) { return a.id === b.id && a.command.join("\n") === b.command.join("\n") }
     function same(a, b) { return a.kind === b.kind && sameFile(a, b) }
 
@@ -74,7 +79,7 @@ Item {
         const args = job.kind === "discard" ? ["discard", "--json", "--expect", job.expect, job.id]
             : job.kind === "aside" ? ["create", "--json", "--md5", Qt.md5(job.text)].concat(job.args, [job.title])
             : ["write", "--json", "--md5", Qt.md5(job.text)]
-                .concat(job.expect === null ? [] : ["--expect", job.expect], [job.id])
+                .concat(job.expect === null ? [] : ["--expect", job.expect], merging(job) ? ["--with-base"] : [], [job.id])
         current = runner.createObject(root, { job: job, command: job.command.concat(args) })
         limit.restart()
         current.running = true
@@ -86,8 +91,10 @@ Item {
         let note = null
         if (code === 0) try { note = JSON.parse(out) } catch (e) {}
         // The file's jobs that wait started from what this one wrote, if it wrote: their check is against that
+        // With withBase their base is the text this one sent, which the editor went on from: what the command merged
+        // in besides is in the file for their merge to keep
         if (note && job.kind === "save")
-            for (const j of queue) if (sameFile(j, job) && j.expect) j.expect = note.md5
+            for (const j of queue) if (sameFile(j, job) && j.expect) { j.expect = note.md5; if (withBase && j.base !== null) j.base = job.text }
         const later = job.kind === "save" && queue.some(j => same(j, job))
         if (job.kind === "discard") discarded(job.id, code === 0)
         else if (note && job.kind === "aside") setAside(job.id, note)
@@ -111,7 +118,10 @@ Item {
                 root.answer(job, code, out.text, message)
             }
             stdinEnabled: true
-            onStarted: { write(job.text); stdinEnabled = false }   // the end of stdin ends the read
+            onStarted: {
+                write(root.merging(job) ? JSON.stringify({ text: job.text, base: job.base }) : job.text)
+                stdinEnabled = false        // the end of stdin ends the read
+            }
             stdout: StdioCollector { id: out }
             stderr: StdioCollector { id: err }
             // The command's own words, the last line: the rest is a traceback, if anything

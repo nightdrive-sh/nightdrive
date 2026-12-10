@@ -70,6 +70,7 @@ Usage: tasks [command]
                  Claude's done leaves it in Review, or Plan ready when tasks inside are open
   step ID        your steps on it: --tick K, --untick K, --remove K (K: its number from 1, or all)
   box ID         a checkbox of its note: --tick K, --untick K (K: its number in the note, from 1)
+  note write ID  its note whole from stdin, as the window's editor saves it (--md5, --expect, --with-base: see lib/note_write.py)
   done-here N    the window's Done on #N, which asks there when tasks inside it are open
   undone ID      back among the open ones (a task done)
   accept ID      accept the plan Claude said is ready: the task stays open, waiting for its tasks inside
@@ -186,7 +187,7 @@ case ${1:-open} in
   # Every command of cli.py's is in one of these two lines (commands_test.py holds it, mcp.json's and the README's
   # too): one missing fell to the usage, as unland did, Claude's tasks_unland and tasks_land's undo with it (#4692)
   lists|list|when|show|thread|runs|asks|try|attachments|chat|card) cli "$@" ;;
-  add|edit|done|step|box|quick|undone|accept|snooze|move|trash|restore|batch|list-new|list-rename|list-remove|list-look|list-pin|list-archive|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|unland|worktrees|attach|detach|paste|unpaste|seen|build) change "$@" ;;
+  add|edit|done|step|box|note|quick|undone|accept|snooze|move|trash|restore|batch|list-new|list-rename|list-remove|list-look|list-pin|list-archive|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|unland|worktrees|attach|detach|paste|unpaste|seen|build) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;
