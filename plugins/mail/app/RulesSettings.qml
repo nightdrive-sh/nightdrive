@@ -16,9 +16,10 @@ Column {
     spacing: 10
     function removeAt(i) { if (rules[i]) win.operations.stopSorting(rules[i]) }
 
-    Text { text: "Sorting"; color: root.current >= 0 ? c.title : c.text; font.family: c.font; font.pixelSize: Theme.size.body }
+    Text { leftPadding: 12; text: "Sorting"; color: root.current >= 0 ? c.title : c.text; font.family: c.font; font.pixelSize: Theme.size.body }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
+        // In line with the rows' text, as the settings' titles and hints are
+        width: parent.width; leftPadding: 12; rightPadding: 12; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
         text: root.rules.length ? "Mail from these goes to its folder as it arrives, without a notification (" + win.account.address + ")"
                                 : "Drag a message into a folder of your own, and its sender's mail goes there from then on"
     }
@@ -29,12 +30,16 @@ Column {
             required property var modelData
             required property int index
             width: root.width
-            implicitHeight: 32
-            radius: 8
-            color: index === root.current ? c.sel : rh.hovered ? c.hover : "transparent"
+            readonly property bool here: index === root.current
+            implicitHeight: 34
+            // The kit's row ground, lit and framed where the keys are, as the settings above (#4968)
+            radius: c.radius
+            color: c.rowFill(false, here, false, rh.hovered)
+            border.color: c.rowLine(false, here, false, true)
+            border.width: c.rowFramed(here, true) ? 2 : 1
             HoverHandler { id: rh }
             Text {
-                anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 60; elide: Text.ElideMiddle
                 textFormat: Text.PlainText
                 text: (ruleRow.modelData.sender || "all of " + ruleRow.modelData.domain) + "  →  " + ruleRow.modelData.folder
@@ -42,7 +47,7 @@ Column {
             }
             AppIconButton {
                 anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
-                visible: rh.hovered || ruleRow.index === root.current
+                visible: rh.hovered || ruleRow.here
                 c: root.c
                 glyph: "x"
                 tip: "Stop sorting"; keys: "⌫"; tipAlign: "right"

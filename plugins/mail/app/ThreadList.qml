@@ -126,16 +126,17 @@ Rectangle {
                 text: "Nothing here"; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
             }
         }
-        // In Trash or Spam: emptying it, which asks first
-        AppKeyAction {
+        // In Trash or Spam: emptying it, which asks first. A quiet kit button with its key as a cap (#4968)
+        AppButton {
             readonly property string dir: win.folders[win.folder].dir
-            Layout.leftMargin: c.inset + c.rowPad + c.dotPad
+            Layout.leftMargin: c.inset + c.rowPad + c.dotPad - 10
             Layout.topMargin: 8
-            Layout.bottomMargin: 24
+            Layout.bottomMargin: 20
             // (not over a search of all folders: what it found isn't in Trash or Spam)
             visible: (dir === "Trash" || dir === "Spam") && win.threads.length > 0 && !win.searcher.wide
             c: win.look
-            keys: "⌘⇧⌫"; label: "Empty " + dir; hoverColor: c.danger
+            quiet: true
+            glyph: "trash-2"; label: "Empty " + dir; cap: "⌘⇧⌫"
             onClicked: ops.emptyFolder()
         }
     }

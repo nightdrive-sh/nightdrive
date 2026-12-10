@@ -6,8 +6,9 @@ import qs.kit
 // which keeps the file's other lines and comments) when it is left: Esc, ⌘⏎, a click elsewhere or the panel closing.
 // Mail adds the "-- " line above it when it signs, so it isn't typed here. The accounts are read again after a save,
 // so the next message is signed with it without a restart. Apart from SettingsPanel.qml, which places it between the
-// settings and the sorting rules and gives it the keyboard on ⏎ (edit()).
-Column {
+// settings and the sorting rules and gives it the keyboard on ⏎ (edit()). On the kit's row ground as the settings above
+// it, lit where the keys are, with Edit (⏎) as the kit's button with its key as a cap (#4968).
+Rectangle {
     id: root
     required property var win
     property bool current: false        // the row the panel's keys are on
@@ -21,7 +22,11 @@ Column {
     property string error: ""
     property bool justSaved: false
     readonly property bool editing: area.input.activeFocus
-    spacing: 10
+    height: body.implicitHeight + 20
+    radius: c.radius
+    color: c.rowFill(false, current || editing, false, false)
+    border.color: c.rowLine(false, current || editing, false, true)
+    border.width: c.rowFramed(current || editing, true) ? 2 : 1
 
     // The account the field's text is of, and its signature as loaded: switching accounts (Ctrl Tab) while it is
     // being written saves it to the account it was written for, not over the next one's, and before the field
@@ -64,25 +69,36 @@ Column {
     }
     Timer { id: savedTimer; interval: 2000; onTriggered: root.justSaved = false }
 
-    Text {
-        width: parent.width; elide: Text.ElideRight
-        text: "Signature"
-        color: root.current || root.editing ? c.title : c.text; font.family: c.font; font.pixelSize: Theme.size.body
-    }
-    AppTextArea {
-        id: area
-        width: parent.width
-        c: root.c
-        boxHeight: 96
-        onSave: root.finished()
-        onEscaped: root.finished()
-    }
-    Text {
-        width: parent.width; wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        text: root.error || (root.justSaved ? "Saved" :
-              "Under what you write from " + win.account.address + ", after a “-- ” line Mail adds"
-              + (root.editing ? ". Esc or ⌘⏎ saves" : ". ⏎ edits"))
-        color: root.error ? c.danger : c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
+    Column {
+        id: body
+        x: 12; y: 10; width: parent.width - 24
+        spacing: 10
+        Text {
+            width: parent.width; elide: Text.ElideRight
+            text: "Signature"
+            color: root.current || root.editing ? c.title : c.text; font.family: c.font; font.pixelSize: Theme.size.body
+        }
+        AppTextArea {
+            id: area
+            width: parent.width
+            c: root.c
+            boxHeight: 96
+            onSave: root.finished()
+            onEscaped: root.finished()
+        }
+        Text {
+            width: parent.width; wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: root.error || (root.justSaved ? "Saved" :
+                  "Under what you write from " + win.account.address + ", after a “-- ” line Mail adds"
+                  + (root.editing ? ". Esc or ⌘⏎ saves" : ""))
+            color: root.error ? c.danger : c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
+        }
+        AppButton {
+            visible: !root.editing
+            c: root.c
+            glyph: "pencil"; label: "Edit"; cap: "⏎"; tipAlign: "left"
+            onClicked: root.edit()
+        }
     }
 }

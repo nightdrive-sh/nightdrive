@@ -12,19 +12,21 @@ AppPanel {
     visible: win.needsAccount
     c: win.look
     Keys.onPressed: e => {
-        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) setup.startSetup()
+        if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !e.isAutoRepeat) setup.startSetup()
         e.accepted = true
     }
-    Text { text: "Set up your email account"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
+    Text { text: "Set up your email account"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
     Text {
         width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
         text: setup.setupStarted
             ? "Claude opens in a terminal and goes through it with you. When it's done, your inbox shows here."
             : "Mail keeps your mail on this computer, fetched from your provider. Claude can set up the account with you in a terminal, a step at a time: it asks your address and writes the settings. Your password goes only into the login keyring, never to Claude."
     }
-    AppKeyAction {
-        c: win.look
-        keys: "⏎"; label: setup.setupStarted ? "Open Claude again" : "Set up with Claude"; color: c.primary; hoverColor: c.title
+    // The kit's large strong answer with its key as a cap (#4968), as Contacts' first start; no Esc: there is
+    // nothing to go back to before an account
+    AppButton {
+        c: win.look; large: true; strong: true; panelAnswer: true
+        glyph: "sparkles"; label: setup.setupStarted ? "Open Claude again" : "Set up with Claude"; cap: "⏎"
         onClicked: setup.startSetup()
     }
     Text {

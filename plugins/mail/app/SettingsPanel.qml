@@ -2,9 +2,10 @@ import QtQuick
 import qs
 import qs.kit
 
-// Settings (⌘,): one row per choice; ←/→ or a click changes it, Esc or ⌘, closes. Under them the account's signature
-// (SignatureSettings.qml, ⏎ edits it) and sorting rules (RulesSettings.qml), which ↓ goes on into and ⌫ ends. Apart from shell.qml, which keeps the settings themselves
-// (settings.json) and shows this panel over the window.
+// Settings (⌘,): one row per choice on the kit's row ground, its choices the kit's segments (#4968); ↑/↓ a row, ←/→ or
+// a click changes it, Esc, Close or ⌘, closes. Under them the account's signature (SignatureSettings.qml, ⏎ edits it)
+// and sorting rules (RulesSettings.qml), which ↓ goes on into and ⌫ ends. Apart from shell.qml, which keeps the
+// settings themselves (settings.json) and shows this panel over the window.
 AppPanel {
     id: settingsPanel
     required property var win
@@ -18,7 +19,7 @@ AppPanel {
     ]
     visible: win.showSettings
     c: win.look
-    spacing: 28
+    spacing: 20
     property int row: 0
     onOutsideTapped: win.showSettings = false
     readonly property int settingCount: settingRows.length
@@ -41,42 +42,42 @@ AppPanel {
         else return
         e.accepted = true
     }
-    Row {
+    Text { width: parent.width; text: "Settings"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
+    // Each setting on the kit's row ground, lit where the keys are (#4968, as Calendar's): its title, the kit's
+    // segments and its hint. z: a segment's tip hangs over the rows after it
+    Column {
+        z: 2
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; text: "Settings"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium; width: parent.width - escHint.width }
-        KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: win.look; keys: "esc" }
-    }
-    Repeater {
-        model: settingsPanel.settingRows
-        delegate: Column {
-            id: settingRow
-            required property var modelData
-            required property int index
-            width: parent.width
-            spacing: 10
-            Text { text: modelData.title; color: index === settingsPanel.row ? c.title : c.text; font.family: c.font; font.pixelSize: Theme.size.body }
-            // A Flow and a wrapping hint, so a narrow card (#2030) takes them on more lines rather than past its edge
-            Flow {
+        spacing: 6
+        Repeater {
+            model: settingsPanel.settingRows
+            delegate: Rectangle {
+                id: settingRow
+                required property var modelData
+                required property int index
+                readonly property bool here: settingsPanel.row === index
+                z: settingsPanel.settingCount - index
                 width: parent.width
-                spacing: 8
-                Repeater {
-                    model: settingRow.modelData.choices
-                    delegate: Rectangle {
-                        id: choice
-                        required property var modelData
-                        readonly property bool on: win.settings[settingRow.modelData.key] === modelData[0]
-                        implicitWidth: choiceText.implicitWidth + 32
-                        implicitHeight: 34
-                        radius: height / 2     // a pill, as the apps' buttons (#4102)
-                        color: on ? c.sel : chh.hovered ? c.hover : "transparent"
-                        border.color: on ? c.primary : c.line
-                        HoverHandler { id: chh; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: { settingsPanel.row = settingRow.index; win.setting(settingRow.modelData.key, choice.modelData[0]) } }
-                        Text { id: choiceText; anchors.centerIn: parent; text: choice.modelData[1]; color: choice.on ? c.title : c.dim; font.family: c.font; font.pixelSize: Theme.size.small }
+                height: body.implicitHeight + 20
+                radius: c.radius
+                color: c.rowFill(false, here, false, false)
+                border.color: c.rowLine(false, here, false, true)
+                border.width: c.rowFramed(here, true) ? 2 : 1
+                TapHandler { onTapped: settingsPanel.row = settingRow.index }
+                Column {
+                    id: body
+                    x: 12; y: 10; width: parent.width - 24
+                    spacing: 8
+                    Text { text: settingRow.modelData.title; color: settingRow.here ? c.title : c.text; font.family: c.font; font.pixelSize: Theme.size.body }
+                    AppSegments {
+                        c: settingsPanel.c
+                        options: settingRow.modelData.choices.map(ch => ({ label: ch[1] }))
+                        current: Math.max(0, settingRow.modelData.choices.findIndex(ch => ch[0] === win.settings[settingRow.modelData.key]))
+                        onPicked: i => { settingsPanel.row = settingRow.index; win.setting(settingRow.modelData.key, settingRow.modelData.choices[i][0]) }
                     }
+                    Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption }
                 }
             }
-            Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption }
         }
     }
     SignatureSettings {
@@ -92,5 +93,11 @@ AppPanel {
         width: parent.width
         win: settingsPanel.win
         current: settingsPanel.row - settingsPanel.signatureRow - 1
+    }
+    // Close as the kit's answers are, its Esc a cap, rather than an esc cap alone in the header
+    AppButton {
+        c: settingsPanel.c; large: true; panelAnswer: true
+        glyph: "x"; label: "Close"; cap: "Esc"
+        onClicked: win.showSettings = false
     }
 }
