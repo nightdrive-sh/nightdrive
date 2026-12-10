@@ -16,6 +16,9 @@ import qs.kit
 // Ctrl+Shift+Return or its button; only beside altLabel (⌘⇧Return is the desktop's browser, so it is the real Ctrl). buttons, also set as the panel is made, shows okLabel's button with Cancel instead
 // (Tasks' Save of a folder or a name, #3946), as AppConfirm's.
 //
+// In the kit's current style (#4959, as Files' Print panel, #4927): the panel's own radius and padding, the field framed as
+// AppField's, and the answers the kit's large pill AppButtons with their keys as caps (⏎, ⇧⏎, Ctrl⇧⏎, Esc).
+//
 // paste, a function(field, e) set by the app, sees ⌘V first and returns true when it took it (Tasks' New task keeps a
 // pasted picture with the task, #3937); without it, or when it returns false, the field pastes as before.
 AppPanel {
@@ -34,8 +37,6 @@ AppPanel {
     visible: done !== null
     cardWidth: Math.min(560, width - 80)     // Tasks': 40 px from a narrow window's sides
     cardTop: 0.22
-    cardRadius: 16
-    padX: 28; padY: 28
     spacing: 14
     onOutsideTapped: answer(false)
 
@@ -67,20 +68,19 @@ AppPanel {
         wrapMode: Text.WordWrap
         textFormat: Text.PlainText
         text: root.title
-        font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
+        font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
         color: root.c.title
     }
     Rectangle {
         width: parent.width
-        height: 44
-        radius: 10
-        color: root.c.raised
-        border.width: 1
-        border.color: field.activeFocus ? Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.6) : root.c.divider
+        height: 40
+        radius: 8
+        color: "transparent"
+        border.color: field.activeFocus ? root.c.primary : root.c.line
         TextInput {
             id: field
             anchors.fill: parent
-            anchors.leftMargin: 14; anchors.rightMargin: 14
+            anchors.leftMargin: 12; anchors.rightMargin: 12
             verticalAlignment: TextInput.AlignVCenter
             clip: true
             selectByMouse: true
@@ -111,16 +111,16 @@ AppPanel {
         font.family: root.c.font; font.pixelSize: Theme.size.body
         color: root.c.dim
     }
-    // The two answers, as AppConfirm's: the strong one is Return's. A Flow, so a narrow card puts the second under it.
+    // The answers: the strong one is Return's. A Flow, so a narrow card puts the second under it.
     // Shown or not for good, by altLabel as the panel is made: AppPanel lifts this into its footer, and buttons shown
     // there only later stayed blank (#3922), so a prompt with and one without them are two panels.
     Flow {
         visible: root.altLabel !== "" || root.buttons
         width: parent.width
         spacing: 8
-        AppPanelButton { c: root.c; keys: ["Enter"]; label: root.okLabel; strong: true; onClicked: root.answer(true, false) }
-        AppPanelButton { c: root.c; visible: root.altLabel !== ""; keys: ["Shift", "Enter"]; label: root.altLabel; onClicked: root.answer(true, true) }
-        AppPanelButton { c: root.c; visible: root.altLabel !== "" && root.thirdLabel !== ""; keys: ["Ctrl", "Shift", "Enter"]; label: root.thirdLabel; onClicked: root.answer(true, true, "third") }
-        AppPanelButton { c: root.c; visible: root.altLabel === ""; keys: ["Esc"]; label: "Cancel"; onClicked: root.answer(false) }
+        AppButton { c: root.c; large: true; strong: true; panelAnswer: true; label: root.okLabel; cap: "⏎"; onClicked: root.answer(true, false) }
+        AppButton { c: root.c; large: true; panelAnswer: true; visible: root.altLabel !== ""; label: root.altLabel; cap: "⇧⏎"; onClicked: root.answer(true, true) }
+        AppButton { c: root.c; large: true; panelAnswer: true; visible: root.altLabel !== "" && root.thirdLabel !== ""; label: root.thirdLabel; cap: "Ctrl⇧⏎"; onClicked: root.answer(true, true, "third") }
+        AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; visible: root.altLabel === ""; label: "Cancel"; cap: "Esc"; onClicked: root.answer(false) }
     }
 }

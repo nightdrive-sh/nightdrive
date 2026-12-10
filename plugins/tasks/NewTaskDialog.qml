@@ -13,7 +13,7 @@ import "app/Status.js" as Status
 // card (or ⌘ and a drag) moves it aside. Its rule is in hyprland.lua. The card is the Tasks window's own New task (the
 // kit's AppPrompt, bare: the card is the window): what is typed is the task, ⏎ adds it, ⇧⏎ adds it and starts Do task,
 // ⌃⇧⏎ adds it and opens it in the Tasks window (`tasks task N`, #4100), Esc closes it. Under the field the project it
-// goes in and its due, as chips (Tab, then ← →); the project last
+// goes in and its due, as the kit's chips and segments (Tab, then ← →); the project last
 // added to is kept for the next time (STATE_FILE), the due starts at Today each time, as in the window. Everything is
 // `tasks …` as it is: nothing is worked out here. A failed add opens the card again with the text and cli.py's error.
 //   qs ipc call newTask open | toggle | close
@@ -146,7 +146,9 @@ FloatingWindow {
             // Each project's icon in its colour, as the sidebar has it (Status.projectRows): a folder when it has none
             options: win.projects.map(p => ({ id: p.id, name: p.name, color: p.color, icon: p.icon || "folder" }))
             // Hundreds of projects keep the window on the screen (#4768): five rows, the rest scrolled to, the pick in sight
-            maxHeight: 5 * 30 + 4 * 6
+            maxHeight: 5 * chipHeight + 4 * 6
+            // Tab is the card's, round its three: Qt's own chain took it here first and never went back to the field
+            activeFocusOnTab: false
             picked: ""
             onAccepted: prompt.answer(true, false)
             onEscaped: prompt.answer(false)
@@ -156,6 +158,8 @@ FloatingWindow {
             width: parent.width
             c: look
             label: "Due"
+            segmented: true
+            activeFocusOnTab: false
             options: win.dues
             picked: "today"
             onAccepted: prompt.answer(true, false)

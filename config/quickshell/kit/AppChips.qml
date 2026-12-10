@@ -4,7 +4,10 @@ import qs
 // One of a few, as chips in a row that wraps, for the panels (the list a new task goes in): a handful people see all at
 // once, where a menu would hide them. Tab reaches it; ← → (h l) move the pick, as the arrows do elsewhere in the apps;
 // ⏎ comes out as accepted (the panel saves), Esc as escaped. An option with an icon gets that glyph, in its color or the
-// name's (a project's, as the Tasks sidebar draws it, #4825); one with only a color gets a dot of it.
+// name's (a project's, as the Tasks sidebar draws it, #4825); one with only a color gets a dot of it. The chips are pills,
+// as the kit's buttons are (#4959). segmented: a few short ones that are one setting (Tasks' Due: Today, Tomorrow, No due)
+// show as the kit's AppSegments instead, one framed pill, its frame in the theme colour while the keys are on it; the keys
+// are the same.
 FocusScope {
     id: root
     required property QtObject c
@@ -14,11 +17,13 @@ FocusScope {
     // More than this tall (px, 0: no limit), the chips scroll, the picked one kept in sight: hundreds of a user's own
     // (Tasks' projects in New task, #4768) would make a window taller than the screen
     property real maxHeight: 0
+    property bool segmented: false
+    readonly property int chipHeight: 32    // a row's, for a maxHeight of so many rows
     signal accepted()
     signal escaped()
     activeFocusOnTab: true
-    implicitHeight: (title.visible ? title.implicitHeight + 6 : 0) + scroller.height
-    implicitWidth: flow.implicitWidth
+    implicitHeight: (title.visible ? title.implicitHeight + 6 : 0) + (segmented ? segments.height : scroller.height)
+    implicitWidth: segmented ? segments.implicitWidth : flow.implicitWidth
 
     function step(n) {
         const i = options.findIndex(x => x.id === picked)
@@ -44,8 +49,20 @@ FocusScope {
     }
 
     Text { id: title; textFormat: Text.PlainText; visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
+    AppSegments {
+        id: segments
+        visible: root.segmented
+        y: title.visible ? title.implicitHeight + 6 : 0
+        c: root.c
+        large: true
+        options: root.segmented ? root.options.map(o => ({ label: o.name })) : []
+        current: root.options.findIndex(o => o.id === root.picked)
+        border.color: root.activeFocus ? root.c.primary : root.c.line
+        onPicked: i => { root.picked = root.options[i].id; root.forceActiveFocus() }
+    }
     Flickable {
         id: scroller
+        visible: !root.segmented
         y: title.visible ? title.implicitHeight + 6 : 0
         width: root.width
         height: root.maxHeight > 0 ? Math.min(flow.implicitHeight, root.maxHeight) : flow.implicitHeight
@@ -65,8 +82,8 @@ FocusScope {
                     id: chip
                     required property var modelData
                     readonly property bool on: modelData.id === root.picked
-                    width: row.implicitWidth + 22; height: 30; radius: 7
-                    color: on ? root.c.sel : hover.hovered ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+                    width: row.implicitWidth + 28; height: root.chipHeight; radius: height / 2
+                    color: on ? root.c.sel : hover.hovered ? root.c.hover : "transparent"
                     // The frame shows where the keys are: on the picked chip while the chips have the focus
                     border.color: on && root.activeFocus ? root.c.primary : root.c.line
                     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
