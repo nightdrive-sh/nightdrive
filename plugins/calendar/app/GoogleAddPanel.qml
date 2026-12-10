@@ -64,12 +64,7 @@ AppPanel {
 
     Keys.onEscapePressed: cancel()
 
-    Row {
-        width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - esc.width
-               text: "Add Google account"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-        KeyCap { id: esc; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
-    }
+    Text { width: parent.width; text: "Add Google account"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
     Text {
         width: parent.width; wrapMode: Text.Wrap
         text: "Calendar signs in through an OAuth client of your own, a Desktop app client in Google Cloud with the CalDAV API on."
@@ -99,20 +94,43 @@ AppPanel {
         input.echoMode: TextInput.Password
         onAccepted: root.go(); onEscaped: root.cancel()
     }
-    Text {
-        visible: root.waiting || root.problem !== ""
-        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-        text: root.waiting ? (root.signIn.phase === "sync" ? "Signed in. Syncing your calendars…"
-                              : root.signIn.phase === "signed" ? "Signed in"
-                              : "Sign in as " + address.text.trim() + " in the browser…")
-                           : root.problem
-        color: root.waiting ? root.c.text : root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
+    // Waiting for the browser and the sync, in the quiet colour; what went wrong as the kit's failure note
+    AppNote {
+        visible: root.waiting
+        width: parent.width
+        c: root.c
+        tone: root.c.dim
+        glyph: "loader"
+        closable: false
+        text: root.signIn.phase === "sync" ? "Signed in. Syncing your calendars…"
+            : root.signIn.phase === "signed" ? "Signed in"
+            : "Sign in as " + address.text.trim() + " in the browser…"
     }
+    AppNote {
+        visible: !root.waiting && root.problem !== ""
+        width: parent.width
+        c: root.c
+        text: root.problem
+        onDismissed: root.problem = ""
+    }
+    // The answers as PrintPanel's (#4927): the kit's large pills with their keys as caps, the one it leads to first
     Flow {
         width: parent.width
         spacing: 8
-        AppPanelButton { c: root.c; visible: !root.waiting; label: "Sign in"; strong: true; keys: ["Enter"]; onClicked: root.go() }
-        AppPanelButton { c: root.c; visible: root.waiting && root.signIn.url !== ""; label: "Open the sign-in again"; onClicked: root.signIn.openAgain() }
-        AppPanelButton { c: root.c; label: "Cancel"; keys: ["Esc"]; onClicked: root.cancel() }
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true; visible: !root.waiting
+            glyph: "log-in"; label: "Sign in"; cap: "⏎"
+            onClicked: root.go()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true; visible: root.waiting && root.signIn.url !== ""
+            glyph: "external-link"; label: "Open the sign-in again"
+            onClicked: root.signIn.openAgain()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.cancel()
+        }
     }
 }

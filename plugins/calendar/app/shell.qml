@@ -171,10 +171,10 @@ ShellRoot {
             if (d !== day) day = d
             editor.open(d, hour, minute)
         }
-        // The colour picker for a calendar, or the one picked in the sidebar (c): All calendars has none of its own
+        // The colour picker for a calendar, or the one picked in the sidebar (⇧C): All calendars has none of its own
         function pickColor(cal) {
             const it = cal || sources[source]
-            if (!it || !it.id) { say("Pick a calendar first (1–9 or Ctrl ↓), then c gives it a colour.", false, false); return }
+            if (!it || !it.id) { say("Pick a calendar first (1–9 or Ctrl ↓), then ⇧C gives it a colour.", false, false); return }
             colorPicker.open(it)
         }
         // Saved by the picker: said with an Undo, which gives back the colour it had

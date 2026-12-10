@@ -225,7 +225,7 @@ AppPanel {
 
     Text {
         text: !root.editing ? "New event" : root.scope === "this" ? "Edit this time" : root.scope === "all" ? "Edit every time" : "Edit event"
-        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.demibold
     }
     AppField {
         id: title
@@ -268,47 +268,56 @@ AppPanel {
         onToggled: root.allDayToggled()
         onAccepted: root.save()
     }
-    // Its repeat, and the day it ends (none: it goes on). Not for one time of a series: the rule is every time's
-    AppChips {
-        id: repeat
-        c: root.c
+    // Its repeat, and the day it ends (none: it goes on). Not for one time of a series: the rule is every time's.
+    // The kit's selects (#4966): side by side, a long list (seven repeats) no longer wraps the chips onto two rows
+    Row {
         width: parent.width
+        spacing: 14
         visible: root.scope !== "this"
-        label: "Repeat"
-        options: Repeat.options(root.repeatWas, root.repeatRule)
-        onAccepted: root.save()
-        onEscaped: root.close()
-    }
-    AppDatePicker {
-        id: untilDay
-        c: root.c
-        width: 136
-        visible: repeat.visible && repeat.picked !== "none" && repeat.picked !== "own"
-        label: "Until"; hint: "empty: no end"
-        base: startDay.day || root.app.today
-        onPicked: root.tidyDay(untilDay); onAccepted: root.save(); onEscaped: root.close()
+        AppSelect {
+            id: repeat
+            c: root.c
+            width: (parent.width - parent.spacing) / 2
+            label: "Repeat"
+            options: Repeat.options(root.repeatWas, root.repeatRule)
+            onAccepted: root.save()
+            onEscaped: root.close()
+        }
+        AppDatePicker {
+            id: untilDay
+            c: root.c
+            width: 136
+            visible: repeat.visible && repeat.picked !== "none" && repeat.picked !== "own"
+            label: "Until"; hint: "empty: no end"
+            base: startDay.day || root.app.today
+            onPicked: root.tidyDay(untilDay); onAccepted: root.save(); onEscaped: root.close()
+        }
     }
     Connections { target: untilDay.input; function onActiveFocusChanged() { root.entered(untilDay) } function onEditingFinished() { root.tidyDay(untilDay) } }
-    // Its reminder, a notification that long before (lib/remind.py); the options follow All day
-    AppChips {
-        id: reminder
-        c: root.c
+    // Its reminder, a notification that long before (lib/remind.py; the options follow All day), and the calendar it
+    // goes in: the writable ones, each with its colour's dot
+    Row {
         width: parent.width
-        label: "Reminder"
-        options: Form.reminderOptions(allDay.on, root.reminderWas, Regional.time("09:00"))
-        onAccepted: root.save()
-        onEscaped: root.close()
-    }
-    // The calendar it goes in: the writable ones as chips with their colour, all seen at once
-    AppChips {
-        id: picker
-        c: root.c
-        width: parent.width
-        visible: root.scope !== "this"     // one time stays with the others
-        label: "Calendar"
-        options: root.writable
-        onAccepted: root.save()
-        onEscaped: root.close()
+        spacing: 14
+        AppSelect {
+            id: reminder
+            c: root.c
+            width: (parent.width - parent.spacing) / 2
+            label: "Reminder"
+            options: Form.reminderOptions(allDay.on, root.reminderWas, Regional.time("09:00"))
+            onAccepted: root.save()
+            onEscaped: root.close()
+        }
+        AppSelect {
+            id: picker
+            c: root.c
+            width: (parent.width - parent.spacing) / 2
+            visible: root.scope !== "this"     // one time stays with the others
+            label: "Calendar"
+            options: root.writable
+            onAccepted: root.save()
+            onEscaped: root.close()
+        }
     }
     AppField {
         id: location
@@ -327,19 +336,26 @@ AppPanel {
         onSave: root.save()
         onEscaped: root.close()
     }
-    // What stops it, in the danger colour: a field to fix, or the server's answer
-    Text {
-        textFormat: Text.PlainText
-        visible: root.error !== ""
-        width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
+    // What stops it: a field to fix, or the server's answer, as the kit's note
+    AppNote {
+        width: parent.width
+        c: root.c
         text: root.error
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
+        onDismissed: root.error = ""
     }
+    // The answers as PrintPanel's (#4927): the kit's large pills with their keys as caps, the one it leads to first
     Row {
-        anchors.right: parent.right
-        spacing: 10
-        AppPanelButton { c: root.c; keys: ["Esc"]; label: "Cancel"; onClicked: root.close() }
-        AppPanelButton { c: root.c; keys: ["Ctrl", "Enter"]; strong: true
-                         label: root.editing ? (root.busy ? "Saving…" : "Save") : (root.busy ? "Adding…" : "Add"); onClicked: root.save() }
+        spacing: 8
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: root.editing ? "check" : "plus"; cap: "Ctrl⏎"
+            label: root.editing ? (root.busy ? "Saving…" : "Save") : (root.busy ? "Adding…" : "Add")
+            onClicked: root.save()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.close()
+        }
     }
 }

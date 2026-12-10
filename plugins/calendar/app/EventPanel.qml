@@ -8,8 +8,8 @@ import "links.js" as Links
 
 // An event, opened from a view: its title, when, where, its calendar and notes, with Edit (e), which opens it in the
 // editor, and Delete (d, Del, ⌫), which asks first (EventDelete). A recurring one (#2009) says its repeat, and which of
-// its times Edit and Delete are for: this one or every one, two chips (← →); one in a read-only calendar says why
-// there are no buttons instead. Esc, Enter or a click outside close it. The place and notes show their web links
+// its times Edit and Delete are for: this one or every one, the kit's segments (← →); one in a read-only calendar says
+// why there are no buttons instead, as a note. Esc, Enter or a click outside close it. The place and notes show their web links
 // clickable and short (links.js, #3444): a click opens one in the browser. An event with a meeting link (Teams, Meet,
 // Zoom, Webex: lib/meeting.py, in the event as `meeting`) has Join (j), which opens the call, read only or not.
 AppPanel {
@@ -25,18 +25,19 @@ AppPanel {
     readonly property bool fixed: !!event && readOnly
     // This time or every time: only when the series is in the file (repeat); one time alone is just that
     readonly property bool asks: !!event && event.recurring && !!event.repeat && !fixed
+    property string which: "this"       // a recurring event's: "this" time or "all"
     signal closed()
     signal editRequested(var event, string scope)
     signal deleteRequested(var event, string scope)
     cardWidth: Math.min(520, width - 24)     // a narrow window (#2025): the card fits in it
     spacing: 14
 
-    function show(e) { event = e; which.picked = "this"; shown = true; forceActiveFocus() }
+    function show(e) { event = e; which = "this"; shown = true; forceActiveFocus() }
     function close() { shown = false; closed() }
     // Shown as the app asked, not Item.visible, which goes false as a reload takes the old window down (CalendarKeep)
     property bool shown: false
     visible: shown
-    function scope() { return !event || !event.recurring ? "" : asks ? which.picked : "this" }
+    function scope() { return !event || !event.recurring ? "" : asks ? which : "this" }
     function edit() { if (event && !fixed) { const e = event, s = scope(); close(); editRequested(e, s) } }
     // Only a web address opens: an event can come from anyone, and file: or an app's own scheme would open something
     // on this computer at their word
@@ -51,8 +52,8 @@ AppPanel {
         else if (e.key === Qt.Key_E) edit()
         else if (e.key === Qt.Key_J) join()
         else if (e.key === Qt.Key_D || e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) remove()
-        else if (asks && (e.key === Qt.Key_Left || e.key === Qt.Key_H)) which.picked = "this"
-        else if (asks && (e.key === Qt.Key_Right || e.key === Qt.Key_L)) which.picked = "all"
+        else if (asks && (e.key === Qt.Key_Left || e.key === Qt.Key_H)) which = "this"
+        else if (asks && (e.key === Qt.Key_Right || e.key === Qt.Key_L)) which = "all"
         e.accepted = true
     }
 
@@ -122,40 +123,50 @@ AppPanel {
         onLinkActivated: link => root.openLink(link)
         HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
     }
-    // Why there is no Edit or Delete, in the hint's colour
-    Text {
-        textFormat: Text.PlainText
+    // Why there is no Edit or Delete: a note in the quiet colour, as it is no failure
+    AppNote {
         visible: root.readOnly
-        width: parent.width; wrapMode: Text.Wrap
-        text: "Its calendar is read only here."
-        color: c.dim; font.family: c.font; font.pixelSize: Theme.size.body; font.italic: true
-    }
-    // Which times Edit and Delete are for. Picked with the pointer it doesn't keep the keys: the panel's own take
-    // them, e and Del among them
-    AppChips {
-        id: which
-        c: root.c
         width: parent.width
-        visible: root.asks
-        activeFocusOnTab: false
-        options: [{ id: "this", name: "This time" }, { id: "all", name: "Every time" }]
-        picked: "this"
-        onActiveFocusChanged: if (activeFocus) root.forceActiveFocus()
+        c: root.c
+        tone: root.c.dim
+        glyph: "lock"
+        closable: false
+        text: "Its calendar is read only here."
     }
-    // The answers, right as the editor's. A Flow, so in a narrow card they go on two lines rather than out of it
+    // Which times Edit and Delete are for (#2009): the kit's segments; the panel's keys (← → h l) move them
+    AppSegments {
+        visible: root.asks
+        c: root.c
+        large: true
+        options: [{ label: "This time", keys: "←" }, { label: "Every time", keys: "→" }]
+        current: root.which === "all" ? 1 : 0
+        onPicked: i => root.which = i === 1 ? "all" : "this"
+    }
+    // The answers as PrintPanel's (#4927): the kit's large pills with their keys as caps, Join first (the one it leads
+    // to) when there is a call. A Flow, so in a narrow card they go on two lines rather than out of it
     Flow {
         width: parent.width
-        spacing: 10
-        layoutDirection: Qt.RightToLeft
-        // First, so it is on the right, where the strong answer is, and stays on the first line in a narrow card
-        AppPanelButton {
-            c: root.c; keys: ["j"]; strong: true
+        spacing: 8
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
             visible: !!(root.event && root.event.meeting)
-            label: root.event && root.event.meeting ? "Join " + root.event.meeting.service : ""
+            glyph: "video"; label: root.event && root.event.meeting ? "Join " + root.event.meeting.service : ""; cap: "J"
             onClicked: root.join()
         }
-        AppPanelButton { c: root.c; keys: ["Esc"]; label: "Close"; onClicked: root.close() }
-        AppPanelButton { c: root.c; keys: ["e"]; label: "Edit"; visible: !root.fixed; onClicked: root.edit() }
-        AppPanelButton { c: root.c; keys: ["Del"]; label: "Delete"; visible: !root.fixed; onClicked: root.remove() }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true; visible: !root.fixed
+            glyph: "pencil"; label: "Edit"; cap: "E"
+            onClicked: root.edit()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true; visible: !root.fixed
+            glyph: "trash-2"; label: "Delete"; cap: "Del"
+            onClicked: root.remove()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Close"; cap: "Esc"
+            onClicked: root.close()
+        }
     }
 }

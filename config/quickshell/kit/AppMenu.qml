@@ -7,10 +7,10 @@ import qs
 // no room below), inside the window's edges; typing narrows the rows, ↑ ↓ move, ⏎ or a click picks, Esc or a click
 // outside closes. picked(item, modifiers) gives the app the row and the keys held with it (⌘⏎: Ctrl or Meta), closed()
 // comes out either way and the keys go back where they were.
-// items: [{ text, detail, keys, icon, glyph, tint, section, checked, note }]: detail is quiet text at the row's right ("default"),
+// items: [{ text, detail, keys, icon, glyph, tint, dot, section, checked, note }]: detail is quiet text at the row's right ("default"),
 // keys the row's shortcut there instead, as caps (KeyCap: "⌘C", "⇧R"; Mail's thread menu, #4296), icon a theme
 // icon's name or a file's path (a row without one, or whose icon can't be found, shows glyph, an Icons name, else
-// a window's, in tint's colour if given: a project's, as in the sidebar), section a heading shown
+// a window's, in tint's colour if given: a project's, as in the sidebar; dot a colour's dot in its place, a calendar's), section a heading shown
 // above the first row of it that is left after the search. A setting's row (Tasks' project menu, #3946) names the
 // setting, not what a click would do: checked (true or false) draws a switch at its right in that state, and note a quiet
 // second line under the text that says what the setting means as it stands. The menu knows nothing of what the rows are: the app does.
@@ -247,10 +247,17 @@ Item {
                                 source: !name ? "" : name.startsWith("/") ? "file://" + name : Quickshell.iconPath(name, true)
                                 visible: status === Image.Ready
                             }
+                            Rectangle {
+                                id: dot
+                                visible: !icon.visible && !!entry.modelData.dot
+                                x: 12; anchors.verticalCenter: parent.verticalCenter
+                                width: 9; height: 9; radius: 4.5
+                                color: entry.modelData.dot || "transparent"
+                            }
                             Text {
                                 textFormat: Text.PlainText
                                 x: 8; anchors.verticalCenter: parent.verticalCenter
-                                visible: !icon.visible && root.glyphs
+                                visible: !icon.visible && !dot.visible && root.glyphs
                                 text: Icons.g(entry.modelData.glyph || "app-window"); font.family: Icons.family; font.pixelSize: 16
                                 color: entry.modelData.tint || root.c.dim
                             }

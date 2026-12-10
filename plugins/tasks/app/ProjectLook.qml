@@ -98,39 +98,16 @@ AppPanel {
         font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold; font.letterSpacing: 1.1
         color: root.c.faint
     }
-    Flow {
+    // The kit's colour pick, as Calendar's (#4966)
+    AppColorPick {
+        c: root.c
         width: parent.width
         spacing: 8
-        Repeater {
-            model: root.swatches
-            delegate: Item {
-                id: sw
-                required property var modelData
-                required property int index
-                width: 34; height: 34
-                Rectangle {
-                    anchors.fill: parent; radius: width / 2
-                    color: "transparent"; border.width: 2
-                    border.color: root.inColors && sw.index === root.colorAt ? root.c.primary
-                                : swHover.hovered ? root.c.line : "transparent"
-                }
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 24; height: 24; radius: 12
-                    color: sw.modelData.color || "transparent"
-                    border.width: sw.modelData.color ? 0 : 1.5
-                    border.color: root.c.dim
-                }
-                Text {
-                    visible: sw.modelData.color === root.color
-                    anchors.centerIn: parent
-                    text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 14
-                    color: sw.modelData.color ? root.c.solid : root.c.dim
-                }
-                HoverHandler { id: swHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { root.forceActiveFocus(); root.colorAt = sw.index; root.color = sw.modelData.color } }
-            }
-        }
+        swatches: root.swatches
+        current: root.swatches.findIndex(s => s.color === root.color)
+        cursor: root.colorAt
+        showCursor: root.inColors
+        onClicked: i => { root.forceActiveFocus(); root.colorAt = i; root.color = root.swatches[i].color }
     }
     Text {
         text: "ICON"

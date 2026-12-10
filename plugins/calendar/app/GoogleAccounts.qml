@@ -7,6 +7,7 @@ import qs.kit
 // Sign in again and Remove, and Add Google account under them. The state is `calendar google --json` at once (the
 // keyring's), then `--check` (Google's answer to a refresh: a token Google signed out is "expired"). The keys are
 // SettingsPanel's: current is the keyboard's row here (accounts.length: Add), ⏎ signs in again or adds, ⌫ removes.
+// Each account and Add sit on the kit's row ground, as the settings above them, so the keys' row shows (#4966).
 Column {
     id: root
     required property QtObject c
@@ -68,11 +69,13 @@ Column {
             required property var modelData
             required property int index
             readonly property bool busy: root.signIn.name === modelData.name
+            readonly property bool here: root.current === index
             width: root.width
             height: info.implicitHeight + 20
-            radius: 8
-            color: root.current === index ? root.c.sel : "transparent"
-            border.color: root.current === index ? root.c.primary : root.c.line
+            radius: root.c.radius
+            color: root.c.rowFill(false, here, false, false)
+            border.color: root.c.rowLine(false, here, false, true)
+            border.width: root.c.rowFramed(here, true) ? 2 : 1
             Column {
                 id: info
                 anchors { left: parent.left; right: buttons.left; leftMargin: 12; rightMargin: 8; verticalCenter: parent.verticalCenter }
@@ -103,12 +106,22 @@ Column {
             }
         }
     }
-    // The kit's button, as Remove beside the accounts (#4102); on while the keys are on it
-    AppButton {
-        c: root.c
-        glyph: "plus"; label: "Add Google account"
-        on: root.current === root.accounts.length
-        onClicked: { root.picked(root.accounts.length); root.addAsked() }
+    // The kit's button, as Remove beside the accounts (#4102), on a row ground of its own that the keys light
+    Rectangle {
+        readonly property bool here: root.current === root.accounts.length
+        width: root.width
+        height: add.height + 16
+        radius: root.c.radius
+        color: root.c.rowFill(false, here, false, false)
+        border.color: root.c.rowLine(false, here, false, true)
+        border.width: root.c.rowFramed(here, true) ? 2 : 1
+        AppButton {
+            id: add
+            x: 8; anchors.verticalCenter: parent.verticalCenter
+            c: root.c
+            glyph: "plus"; label: "Add Google account"; tipAlign: "left"
+            onClicked: { root.picked(root.accounts.length); root.addAsked() }
+        }
     }
     Text { width: parent.width; wrapMode: Text.Wrap
            text: "Your Google calendars, read and written. Your iCloud account is Contacts'; a calendar by its address: calendar subscribe"

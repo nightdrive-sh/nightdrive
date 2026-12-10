@@ -20,7 +20,7 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 | `j` | Join the open event's meeting: Teams, Google Meet, Zoom, Webex (also Join on it) |
 | `e` | Edit the event open (also Edit on it) |
 | `d`, `Del` or `⌫` | Delete the event open, or the one picked in the agenda or a search, after you say yes (also Delete on it) |
-| ← → on a recurring event | Whether Edit and Delete are for this time or every time (also the chips on it) |
+| ← → on a recurring event | Whether Edit and Delete are for this time or every time (also the switch on it) |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A calendar of the sidebar, or All calendars |
 | ⇧C | The colour of the calendar picked (also its palette in the sidebar, or a right click on it) |
 | ⌘R | Sync now |
@@ -38,7 +38,7 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 - Search (`/`) finds the events whose title, place or notes have every word you type, half a year back and ahead of today, in the calendar picked in the sidebar. `↓` or `Enter` goes to the results, `/` back to the words, `Esc` leaves.
 - In a narrow window the buttons show as icons, and below about 500 px the month or week shows as a list of its days; the day keeps its hours.
 - Editing keeps what Calendar doesn't show (invitees, the phone's own fields); another calendar moves the event there. An event a sync changed while you edited it isn't saved over: the editor says so, and you open it again. An edit made offline that a phone also changes before the next sync is lost to the phone's. One in a read-only calendar isn't changed or deleted here: the card says so. A deleted event goes from the server too, and the window has no undo for it.
-- **Repeating events**: a new or edited event's Repeat makes it repeat (every day, weekday, week, two weeks, month or year), Until ends it on a day (empty: no end). A recurring event shows at each of its times; its card says how it repeats and asks which times Edit and Delete are for. This time changes or deletes that one only (it keeps its calendar and the repeat); every time changes them all, and moving the time you opened moves each by as much (an hour later, or to Wednesdays). Only what you change is changed: a time changed on its own keeps its changes. A rule the phone made that Repeat can't say (the second Tuesday) shows as its own chip and stays as it is.
+- **Repeating events**: a new or edited event's Repeat makes it repeat (every day, weekday, week, two weeks, month or year), Until ends it on a day (empty: no end). A recurring event shows at each of its times; its card says how it repeats and asks which times Edit and Delete are for. This time changes or deletes that one only (it keeps its calendar and the repeat); every time changes them all, and moving the time you opened moves each by as much (an hour later, or to Wednesdays). Only what you change is changed: a time changed on its own keeps its changes. A rule the phone made that Repeat can't say (the second Tuesday) shows as its own choice in Repeat and stays as it is.
 - A calendar's colour, picked with ⇧C, is one of the theme's colours, or its own again (the one its server gives). It is kept on this computer, in `~/.config/calendar/colors.json`, so a sync doesn't change it, and your phone keeps its own. ⌘Z or Undo just after puts the one before back.
 - The events are kept as `.ics` files in `~/.local/share/calendar`, a folder per account and calendar, and vdirsyncer syncs them. khal reads them, recurring events and all.
 

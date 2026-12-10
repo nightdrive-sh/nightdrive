@@ -92,56 +92,23 @@ AppPanel {
         textFormat: Text.PlainText
         width: parent.width; wrapMode: Text.Wrap
         text: root.calendar ? "Colour of " + root.calendar.name : ""
-        color: c.title; font.family: c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.medium
+        color: c.title; font.family: c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.demibold
     }
     Text {
         width: parent.width; wrapMode: Text.Wrap
         text: "On this computer: your phone and other devices keep their own."
         color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
     }
-    // The swatches in rows that fit the card: a narrow window gets more rows, not a cut row
-    Flow {
+    // The swatches in rows that fit the card (the kit's AppColorPick, #4966): a narrow window gets more rows
+    AppColorPick {
         id: grid
+        c: root.c
         width: parent.width
-        spacing: 10
-        readonly property int size: 34
-        readonly property int perRow: Math.max(1, Math.floor((width + spacing) / (size + spacing)))
-        Repeater {
-            model: root.swatches
-            delegate: Item {
-                id: sw
-                required property var modelData
-                required property int index
-                readonly property bool picked: index === root.current()
-                readonly property bool keyed: index === root.cursor
-                width: grid.size; height: grid.size
-                // The keys' place: a ring around it in the theme colour, apart from the swatch so its colour reads
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: 2
-                    border.color: sw.keyed ? root.c.primary : swHover.hovered ? root.c.line : "transparent"
-                }
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: grid.size - 10; height: width; radius: width / 2
-                    color: sw.modelData.color
-                    // Its own colour is marked apart from the palette's, by a ring of the card inside it
-                    border.width: sw.index === 0 ? 3 : 0
-                    border.color: root.c.solid
-                }
-                // The colour it has now: a check over it, dark so it reads on these light colours
-                Text {
-                    visible: sw.picked
-                    anchors.centerIn: parent
-                    text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 14
-                    color: root.c.solid
-                }
-                HoverHandler { id: swHover; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) root.cursor = sw.index }
-                TapHandler { onTapped: root.pick(sw.index) }
-            }
-        }
+        swatches: root.swatches.map((s, i) => ({ color: s.color, name: s.name, own: i === 0 }))
+        current: root.current()
+        cursor: root.cursor
+        onHoveredAt: i => root.cursor = i
+        onClicked: i => root.pick(i)
     }
     // What the swatch under the keys or the pointer is
     Text {
@@ -151,11 +118,18 @@ AppPanel {
         text: !s ? "" : root.cursor === 0 ? s.name + ", the one it comes with (" + s.color.toUpperCase() + ")" : s.name
         color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
     }
-    Flow {
-        width: parent.width
-        spacing: 10
-        layoutDirection: Qt.RightToLeft
-        AppPanelButton { c: root.c; keys: ["Esc"]; label: "Cancel"; onClicked: root.close() }
-        AppPanelButton { c: root.c; keys: ["Enter"]; label: root.busy ? "Saving…" : "Use it"; strong: true; onClicked: root.pick(root.cursor) }
+    // The answers as PrintPanel's (#4927): the kit's large pills with their keys as caps, the one it leads to first
+    Row {
+        spacing: 8
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: "check"; label: root.busy ? "Saving…" : "Use it"; cap: "⏎"
+            onClicked: root.pick(root.cursor)
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.close()
+        }
     }
 }
