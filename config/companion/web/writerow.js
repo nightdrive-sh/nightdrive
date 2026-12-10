@@ -16,12 +16,15 @@ const MAX_LINES = 8;       // then it scrolls inside: the conversation keeps mos
 // opts: send(words, files, ctx) → true once they got there; pictures() → msgpics.js's place for them, null while none
 // can go; begin() → ctx, taken before the pictures go (the task it was written for); changed() as the row's height
 // changes; label: the field's name; escape() for Esc in the field (the default lets go of the field).
-// Returns { el, area, fit(), focus(), put(words), clear(), typing(), placeholder(text), refresh() }
+// Returns { el, area, fit(), focus(), put(words), clear(), typing(), placeholder(text), refresh(), tools(html) }
 export function writeRow({ send, pictures, begin = () => null, changed = () => {}, label = "Message Claude", escape = null }) {
   const el = document.createElement("div");
   el.className = "wrow";
-  el.innerHTML = `<button class="wr-pic" aria-label="Picture">${icon("image-plus", 19)}</button>
-    <div class="wr-field"><textarea rows="1" enterkeyhint="enter" aria-label="${label}"></textarea>
+  // Every button inside the field's box (Jari 10.12.: beside it they took a phone's row from the words): the view's
+  // own (tools(), a session's End and Stop) and Picture at its left, the microphone or Send at its right
+  el.innerHTML = `<div class="wr-field"><span class="wr-tools"></span>
+      <button class="wr-pic" aria-label="Picture">${icon("image-plus", 19)}</button>
+      <textarea rows="1" enterkeyhint="enter" aria-label="${label}"></textarea>
       <button class="wr-mic" aria-label="Dictate">${icon("mic", 19)}</button>
       <button class="wr-go" aria-label="Send">${icon("send", 17)}</button></div>`;
   const area = el.querySelector("textarea"), picBtn = el.querySelector(".wr-pic");
@@ -98,6 +101,8 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     }
   });
   goBtn.addEventListener("click", go);
+  // A tap on the box beside the words is a tap on them
+  el.querySelector(".wr-field").addEventListener("click", e => { if (e.target === e.currentTarget) area.focus(); });
   // Pressed, Send would take the focus and the keyboard would drop between words: the field keeps it
   goBtn.addEventListener("pointerdown", e => e.preventDefault());
   swap();
@@ -111,5 +116,10 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     typing: () => document.activeElement === area,
     placeholder(text) { area.placeholder = text; },
     refresh: swap,          // pictures() may say otherwise now (the computer came or went)
+    // the view's buttons at the box's left (a session's End and Stop away, detail.js); "" for none
+    tools(html) {
+      const t = el.querySelector(".wr-tools");
+      if (t.innerHTML !== html) t.innerHTML = html;
+    },
   };
 }

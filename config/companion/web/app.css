@@ -293,20 +293,17 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .md a { color: var(--primary); }
 .md hr { border: none; border-top: 1px solid var(--line); margin: 12px 0; }
 /* The field for writing in a session's view and Ask Claude's (writebar.js): the row (writerow.css) with × before it,
-   at the computer in place of the buttons; docked (away, #4990) always there, the session's End and Stop before it */
+   at the computer in place of the buttons; docked (away, #4990) always there, the session's End and Stop inside it */
 .wbar { display: flex; gap: 10px; align-items: flex-end; flex: none; }
 .wbar[hidden], .detail.writing .dfoot { display: none; }
 .wbar .close { background: none; }
 .wbar .wrow { flex: 1; min-width: 0; }
 .detail.docked .wbar .close { display: none; }
 .dbottom { display: flex; flex-direction: column; gap: 10px; flex: none; }
-.detail.dock-row .dbottom { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
-.detail.dock-row .dfoot { display: contents; }
-.detail.dock-row .dfoot .meta { flex-basis: 100%; order: -1; }
-.detail.dock-row .wbar { flex: 1 1 0; min-width: 0; order: 1; }
-.dfoot .pill.small { width: 46px; height: 46px; padding: 0; flex: none; }
+.detail.dock-row .dfoot { order: -1; }     /* its line ("asks in its terminal") over the field */
+.detail.dock-row .dfoot:empty { display: none; }
 /* On a phone End gives the words its room while there are some (Stop stays: it is what a working session wants) */
-@media (max-width: 600px) { .detail.dock-row:has(.wrow.has-words) .dfoot [data-act="close"] { display: none; } }
+@media (max-width: 600px) { .wrow.has-words .wr-tools [data-act="close"] { display: none; } }
 /* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own above the field's row, and in your
    line after, each a chip by its name */
 .cm-send { flex-wrap: wrap; }

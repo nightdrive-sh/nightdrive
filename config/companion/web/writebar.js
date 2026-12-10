@@ -16,7 +16,7 @@ import { writeRow } from "./writerow.js";
 // The bar inside the view's element el, for session id. atEnd() and toEnd() keep the conversation's end in sight
 // as the field opens, grows and shrinks; to(words, pictures): where the words go instead of the session (Ask Claude's
 // view, ask.js), true once they got there; pictures(): where a picture goes (msgpics.js's to), null while none can.
-// Returns { open, put(words), shown(visible), dock(on) }.
+// Returns { open, put(words), shown(visible), dock(on), tools(html) }.
 export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id, withPictures(words, files)),
                                    pictures = () => `session:${id}`, label = "Write to the session" }) {
   const bar = document.createElement("div");
@@ -52,8 +52,9 @@ export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id,
   };
 
   bar.querySelector(".close").addEventListener("click", close);
-  // The bar's clicks are its own: the view's handler (detail.js) acts on the buttons under it
-  bar.addEventListener("click", e => e.stopPropagation());
+  // The bar's clicks are its own: the view's handler (detail.js) acts on the buttons under it, and on the view's own
+  // put inside the field (tools: End, Stop)
+  bar.addEventListener("click", e => { if (!e.target.closest(".wr-tools")) e.stopPropagation(); });
 
   return {
     open,
@@ -66,6 +67,7 @@ export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id,
       allowed = visible;
       show();
     },
+    tools: row.tools,       // the view's buttons inside the field (writerow.js)
     // Always there (away from the computer), or behind Write; what is written stays either way
     dock(on) {
       if (on === docked) return;

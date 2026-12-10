@@ -135,7 +135,10 @@ function label(s) {
 
 // End first, apart from the rest: it ends the session (its request is close, protocol.md)
 const END = `<button class="pill quiet danger" data-act="close">${icon("x", 16)}End</button>`;
-const END_SMALL = `<button class="pill quiet danger small" data-act="close" aria-label="End">${icon("x", 16)}</button>`;
+const END_SMALL = `<button class="danger" data-act="close" aria-label="End">${icon("x", 17)}</button>`;
+// End and Stop inside the docked field's box, at its left (writerow.js tools)
+const tools = s => `${s.run ? "" : END_SMALL}${s.state === "working"
+  ? `<button data-act="stop" aria-label="Stop">${icon("square", 14, 2.2)}</button>` : ""}`;
 
 function buttons(s, docked) {
   const CLOSE = s.run ? "" : END;     // a Tasks run has no window to close (#3919)
@@ -149,12 +152,9 @@ function buttons(s, docked) {
         : p.allow ? `<button class="pill main" data-act="allow" data-request="${esc(p.request)}">${icon("check", 16, 2.2)}Allow</button>` : ""}`;
   }
   if (s.question) return `${questionHTML(s)}${CLOSE}`;    // its own answers in place of Answer: the terminal waits on it
-  // Away, the field is always there with its microphone (writebar.js docked, #4990): End and Stop as their icons
-  // beside it, no Write or Answer
-  if (docked) {
-    return `${s.asks ? `<span class="meta">${ASKS}</span>` : ""}${s.run ? "" : END_SMALL}
-      ${s.state === "working" ? `<button class="pill quiet small" data-act="stop" aria-label="Stop">${icon("square", 14, 2.2)}</button>` : ""}`;
-  }
+  // Away, the field is always there with its microphone (writebar.js docked, #4990), End and Stop inside it (tools()
+  // below): no Write or Answer
+  if (docked) return s.asks ? `<span class="meta">${ASKS}</span>` : "";
   // At work it still takes words, as its terminal does mid-turn: Stop beside Write and Answer. Four on a phone's row:
   // Stop and Write give up their words there (.squeeze, app.css)
   if (s.state === "working") {
@@ -190,6 +190,7 @@ function frame(state) {
   view.bar.shown(free);
   view.bar.dock(docked);
   view.el.classList.toggle("dock-row", docked && free);
+  view.bar.tools(docked && free ? tools(s) : "");
   if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
   if (view.logSig && live() !== view.live) draw(false);     // done now: its newest step goes into its run
   // the buttons stay as they are under a held Answer (not taken from under the finger), and when nothing changed
