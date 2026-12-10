@@ -5,22 +5,24 @@ import "Format.js" as Format
 import "Printable.js" as Printable
 
 // ⌘P and the preview's Print: the marked files, or the picked one, to a printer here (Dashboard #3689). The panel asks
-// only what a print needs: the printer, as chips of those on this network now with this network's default picked
-// (`nightdrive printers list`: one out of reach isn't there at all), the copies (↑ ↓ in the field count them), the
-// pages for one file, and two-sided where the printer can (the last choice is kept, settings.json "printDuplex"). PDFs,
-// pictures and texts go as they are, Office documents through LibreOffice when it is installed; what can't be
-// printed (a folder, a sound, an archive) is left out with a word. ⏎ prints, Esc doesn't. PrintJobs does the sending.
+// only what a print needs: the printer, picked in the kit's AppSelect from those on this network now with this
+// network's default picked (`nightdrive printers list`: one out of reach isn't there at all), the copies (AppStepper:
+// ↑ ↓ in the field count them), the pages for one file, and two-sided where the printer can (the last choice is kept,
+// settings.json "printDuplex"). PDFs, pictures and texts go as they are, Office documents through LibreOffice when it
+// is installed; what can't be printed (a folder, a sound, an archive) is left out with a word. ⏎ prints, Esc doesn't.
+// PrintJobs does the sending. Kit parts only, in today's style (#4927): the printer's trouble an AppNote, the answers
+// AppButtons with their keys as caps, as Claude's card has them (#4917).
 AppPanel {
     id: root
     required property var app             // FilesWindow: marked, picked, inArchive, trashShown, settings, setting(), say()
     property var rows: []                 // what was asked for, printable or not
     readonly property var parts: Printable.split(rows, jobs.hasOffice)
-    readonly property var printer: jobs.printers.find(p => p.name === chips.picked) || null
+    readonly property var printer: jobs.printers.find(p => p.name === picker.picked) || null
     readonly property bool oneFile: parts.ok.length === 1
     readonly property bool pagesOk: !oneFile || Printable.pagesOk(pages.text)
     readonly property bool ready: parts.ok.length > 0 && printer !== null && !jobs.loading && copiesOk && pagesOk
-    readonly property int copies: parseInt(copiesField.text, 10)
-    readonly property bool copiesOk: /^\d+$/.test(copiesField.text.trim()) && copies >= 1 && copies <= 99
+    readonly property int copies: copiesField.value
+    readonly property bool copiesOk: copiesField.ok
     visible: false
     cardWidth: 460
     c: app.look
@@ -35,9 +37,9 @@ AppPanel {
         target: jobs
         function onLoadingChanged() { if (!jobs.loading && !jobs.printers.length && root.visible) root.forceActiveFocus() }
         function onPrintersChanged() {
-            if (jobs.printers.some(p => p.name === chips.picked)) return
+            if (jobs.printers.some(p => p.name === picker.picked)) return
             const d = jobs.printers.find(p => p.default) || jobs.printers[0]
-            chips.picked = d ? d.name : ""
+            picker.picked = d ? d.name : ""
         }
     }
 
@@ -57,7 +59,7 @@ AppPanel {
         rows = rs
         copiesField.text = "1"
         pages.text = ""
-        chips.picked = ""
+        picker.picked = ""
         jobs.printers = []
         jobs.refresh()
         visible = true
@@ -76,10 +78,6 @@ AppPanel {
         })
         app.marks = ({})                  // done with them, as a compress is
     }
-    function count(n) {
-        const v = (copiesOk ? copies : 1) + n
-        copiesField.text = String(Math.max(1, Math.min(99, v)))
-    }
 
     Text {
         width: parent.width
@@ -87,7 +85,7 @@ AppPanel {
         elide: Text.ElideMiddle
         text: root.parts.ok.length === 1 ? "Print “" + root.parts.ok[0].name + "”"
             : root.parts.ok.length ? "Print " + root.parts.ok.length + " files" : "Print"
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
     }
     // What stays behind, and why: a folder or a sound, or an Office document with no LibreOffice to turn it into a PDF
     Text {
@@ -101,41 +99,48 @@ AppPanel {
             + (root.parts.left.length > 3 ? " and " + (root.parts.left.length - 3) + " more" : "")
             + (office ? (root.parts.ok.length ? ". " : ": ") + "Office documents print through LibreOffice, which isn't installed" : "")
         color: root.parts.ok.length ? root.c.faint : root.c.danger
-        font.family: root.c.font; font.pixelSize: 11
+        font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 
-    // The printer: chips, or a line while they are looked for, when there are none, or when CUPS doesn't answer
+    // The printer: a select, or a line while they are looked for or when there are none; CUPS not answering is a note
     Text {
-        visible: jobs.loading || jobs.printers.length === 0
+        visible: jobs.loading || (jobs.printers.length === 0 && !jobs.error)
         width: parent.width
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         text: jobs.loading ? "Looking for printers…"
-            : jobs.error ? jobs.error
             : "No printers on this network. One that prints without a driver (AirPrint, IPP Everywhere) shows here once it is on and on the same network."
-        color: jobs.loading ? root.c.dim : jobs.error ? root.c.danger : root.c.text
-        font.family: root.c.font; font.pixelSize: 12
+        color: jobs.loading ? root.c.dim : root.c.text
+        font.family: root.c.font; font.pixelSize: Theme.size.body
     }
-    AppChips {
-        id: chips
+    AppNote {
+        visible: !jobs.loading && jobs.printers.length === 0 && jobs.error !== ""
+        width: parent.width
+        c: root.c
+        closable: false
+        text: jobs.error
+    }
+    AppSelect {
+        id: picker
         visible: !jobs.loading && jobs.printers.length > 0
         c: root.c
         width: parent.width
         label: "Printer"
-        options: jobs.printers.map(p => ({ id: p.name, name: jobs.label(p) }))
+        options: jobs.printers.map(p => ({ id: p.name, name: jobs.label(p), glyph: "printer", detail: p.default ? "default" : "" }))
         onAccepted: root.go()
         onEscaped: root.close()
     }
     // The picked one's trouble, said before printing rather than after: out of paper, stopped, not answering
-    Text {
+    AppNote {
         readonly property var p: root.printer
-        visible: chips.visible && p !== null && (p.state !== "idle" && p.state !== "printing" || p.reasons.some(r => r.severity !== "report"))
+        visible: picker.visible && p !== null && (p.state !== "idle" && p.state !== "printing" || p.reasons.some(r => r.severity !== "report"))
         width: parent.width
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
+        c: root.c
+        tone: Theme.caution
+        glyph: "circle-alert"
+        closable: false
         text: !p ? "" : p.reasons.length ? p.reasons.map(r => r.text).join(", ")
             : p.state === "unreachable" ? "It doesn't answer just now" : p.state === "stopped" ? "It is stopped" : ""
-        color: Theme.caution; font.family: root.c.font; font.pixelSize: 11
     }
 
     // Shown while the printers are looked for, so the copies can be typed at once; gone when none can take them
@@ -143,15 +148,12 @@ AppPanel {
         visible: jobs.loading || jobs.printers.length > 0
         width: parent.width
         spacing: 16
-        AppField {
+        AppStepper {
             id: copiesField
             c: root.c
-            width: root.oneFile ? 110 : parent.width
+            width: 130
             label: "Copies"
-            keyFilter: e => {
-                if (e.key === Qt.Key_Up) { root.count(1); e.accepted = true }
-                else if (e.key === Qt.Key_Down) { root.count(-1); e.accepted = true }
-            }
+            from: 1; to: 99
             onAccepted: root.go()
             onEscaped: root.close()
         }
@@ -168,7 +170,7 @@ AppPanel {
     }
     AppCheck {
         id: sides
-        visible: chips.visible && root.printer !== null && root.printer.duplex === true
+        visible: picker.visible && root.printer !== null && root.printer.duplex === true
         c: root.c
         label: "Two-sided"
         on: root.app.settings.printDuplex === true
@@ -176,11 +178,16 @@ AppPanel {
     }
     Row {
         spacing: 8
-        AppPanelButton {
-            c: root.c; label: "Print"; strong: true; keys: ["Enter"]
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: "printer"; label: "Print"; cap: "⏎"
             opacity: root.ready ? 1 : 0.4
             onClicked: root.go()
         }
-        AppPanelButton { c: root.c; label: "Cancel"; keys: ["Esc"]; onClicked: root.close() }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.close()
+        }
     }
 }

@@ -28,6 +28,7 @@ Item {
     property bool search: true
     property int menuWidth: 340
     property int rowHeight: 34
+    property int offsetX: 24              // the card's left past the anchor's: 0 lines it up with a field (AppSelect)
     property int maxRows: 9               // more scroll
     // A soft shadow lifts it off the window, no edge (#3875): the rows a little roomier, their rounding smaller
     readonly property int inset: 8        // the card's padding around the rows
@@ -54,14 +55,16 @@ Item {
     property Item focusBefore: null
     readonly property int edge: 6
 
-    function open(anchor, list) {
+    // at: the row the keys start on (AppSelect's pick); none: the first
+    function open(anchor, list, at) {
         items = list
         field.text = ""
-        current = 0
+        current = Math.max(0, Math.min(list.length - 1, at || 0))
         anchorItem = anchor
         focusBefore = Window.activeFocusItem
         place()
         shown = true
+        if (current > 0) Qt.callLater(() => rows.positionViewAtIndex(current, ListView.Contain))
         field.forceActiveFocus()
     }
     function close() {
@@ -97,7 +100,7 @@ Item {
     }
     readonly property real cardX: {
         if (!over) return 0
-        const x = anchorItem ? anchorAt.x + 24 : (over.width - card.width) / 2
+        const x = anchorItem ? anchorAt.x + root.offsetX : (over.width - card.width) / 2
         return Math.max(edge, Math.min(x, over.width - card.width - edge))
     }
     readonly property real cardY: {

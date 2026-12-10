@@ -39,6 +39,9 @@ Rectangle {
     property string tipAlign: "right"      // the tip's edge that lines up with the button's: "right" or "left"
     property real maxWidth: Infinity
     property bool compact: false
+    // true: a panel's answer (Print, Cancel), which AppPanel keeps in sight under its scrolling column, as it does
+    // AppPanelButton's: a panel in today's style (Files' Print, #4927) answers with these, their keys as caps
+    property bool panelAnswer: false
     readonly property bool labelShown: label !== "" && !compact
     readonly property real fullWidth: (glyph !== "" ? glyphText.implicitWidth : 0)
         + (label !== "" ? labelText.implicitWidth + (glyph !== "" ? row.spacing : 0) + (large ? 30 : 24) : (large ? 20 : 14))
