@@ -71,8 +71,10 @@ class Broker:
         self.sel = selectors.DefaultSelector()
         self.history = History()
         # The states from before a restart, as they were: not delivered again, so no rule fires for them (#3801)
-        self.states = states_file.Keeper(os.path.join(directory, states_file.NAME))
-        for msg in states_file.load(self.states.path):
+        login = states_file.current_login(directory)
+        self.states = states_file.Keeper(os.path.join(directory, states_file.NAME), login=login)
+        kept, kept_login = states_file.load_kept(self.states.path)
+        for msg in kept:
             self.history.retained[(msg["t"], msg.get("key", ""))] = msg
         self.flood = Flood()
         self.coalesce = Coalesce(self.flood)
@@ -82,7 +84,8 @@ class Broker:
         self.rules = Engine(self.deliver, self.history.current, log,     # rules_engine.py: the rules (#3752)
                             alarm=self.alarms.from_action)
         self.rules.set_catalogue(self.entries)                           # and the default ones (#3776)
-        self.rules.restored(self.history.state())                        # their for counts go on (#4687)
+        # their for counts go on (#4687), unless another login kept them: then this start is a login (#4943)
+        self.rules.restored(self.history.state(), same_login=kept_login == login)
         self.holds = Holds(self.rules, self.deliver, lambda c, obj: self.send(c, dumps(obj)),
                            lambda: self.showing("hold"), log)
         self.running = True

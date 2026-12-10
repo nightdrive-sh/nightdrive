@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Rules that fired wrongly (#4687), each on a bus of its own (testbus.py) where it takes one: docs/signals.md's own
 --for examples, as written, fire (a keyed state, another key's change between); a state sent again unchanged, and a
-state's first value as the bus starts, fire nothing, unless the rule says login; a for count goes on across the bus's restart; a once rule leaves
+state's first value as the bus starts, fire nothing, unless the rule says login, also at a login whose runtime dir
+kept the last session's states (#4943); a for count goes on across the bus's restart; a once rule leaves
 the file before its actions, so a restart meanwhile doesn't fire it twice; an --instead rule over its rate lets the
 request go; a time zone change moves the clock rules (Engine.on_signal's tzset)."""
 import json
@@ -72,6 +73,15 @@ class DocsExamplesTest(unittest.TestCase):
             self.assertEqual([m["key"] for _, m in d.tick(rule["for"])], ["A"], args)
 
 
+def until(check, timeout=5):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.05)
+    return check()
+
+
 class BusTest(unittest.TestCase):
     def setUp(self):
         self.bus = Bus().start()
@@ -119,6 +129,65 @@ class BusTest(unittest.TestCase):
         got = [read(w) for _ in range(7)]
         self.assertEqual([m["t"] for m in got].count("rule.fired"), 3, got)
         self.assertEqual(sorted(self.fired()), ["login", "login", "plain"])
+
+    def relogin(self, login):
+        """The bus's restart, with autostart.lua's login id written first when login is given (#4943): a login
+        whose runtime dir outlived the last session (linger, an ssh session), which keeps states.json."""
+        self.bus.down()
+        if login:
+            with open(os.path.join(self.bus.dir, "login"), "w") as f:
+                f.write(login + "\n")
+        self.bus.start()
+
+    def place_rules(self, places):
+        """The login rule and a plain one on place.current eq work, places sent, then another login's, as the bus
+        starts again (relogin) and the session's sensor tells the place."""
+        work = [{"field": "place", "op": "eq", "value": "work"}]
+        self.bus.write_rules([{"id": "plain", "on": "place.current", "if": work, "do": [self.writer("plain")]},
+                              {"id": "login", "on": "place.current", "if": work, "login": True,
+                               "do": [self.writer("login")]}])
+        _, w = self.bus.watcher(["place.current"])
+        self.bus.datagram({"t": "place.current", "kind": "state", "data": {"place": places[0]}})
+        read(w)
+
+    def test_a_login_with_the_runtime_dir_kept_is_a_login(self):
+        """#4943: work kept from the last session, work again at a new login: the login rule fires (it fired
+        nothing, the same again); "" kept and work at the login: the plain rule doesn't (it took it for a change)."""
+        for kept, want in (("work", ["login"]), ("", ["login"])):
+            with self.subTest(kept=kept):
+                self.bus.stop()
+                self.bus = Bus().start()
+                os.makedirs(self.out, exist_ok=True)
+                self.place_rules([kept])
+                self.relogin(f"second-{kept}")
+                _, w = self.bus.watcher(["place.current", "rule.fired"])
+                self.bus.datagram({"t": "place.current", "kind": "state", "data": {"place": "work"}})
+                got = [read(w) for _ in range(1 + len(want))]
+                self.assertEqual(sorted(m["data"]["rule"] for m in got if m["t"] == "rule.fired"), want, got)
+                time.sleep(0.3)
+                self.assertEqual(self.fired(), want)
+                # After it, a change is a change again
+                for place in ("", "work"):
+                    self.bus.datagram({"t": "place.current", "kind": "state", "data": {"place": place}})
+                self.assertTrue(until(lambda: len(self.fired()) == 3), self.fired())
+                self.assertEqual(sorted(self.fired()), ["login", "login", "plain"])
+
+    def test_a_restart_in_the_same_login_is_a_restart(self):
+        """The bus restarted (a crash, an update) under the same login id: work kept and work again fires nothing,
+        as before (#4687); a change fires both."""
+        os.makedirs(self.bus.dir, exist_ok=True)
+        with open(os.path.join(self.bus.dir, "login"), "w") as f:
+            f.write("one\n")
+        self.bus.down()
+        self.bus.start()
+        self.place_rules(["work"])
+        self.relogin(None)
+        self.bus.datagram({"t": "place.current", "kind": "state", "data": {"place": "work"}})
+        self.bus.datagram({"t": "place.current", "kind": "state", "data": {"place": ""}})
+        self.bus.datagram({"t": "place.current", "kind": "state", "data": {"place": "work"}})
+        self.assertTrue(until(lambda: len(self.fired()) == 2), self.fired())
+        time.sleep(0.3)
+        self.assertEqual(sorted(self.fired()), ["login", "plain"])
 
     def test_for_goes_on_across_a_restart(self):
         self.bus.write_rules([{"id": "w", "on": "session.status", "for": 3, "do": [self.writer("w")],

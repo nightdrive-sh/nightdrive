@@ -10,7 +10,7 @@ started without waiting for them.
   dropped and told in the journal.
 - A state that comes again unchanged (a sensor's start sends how things stand) fires nothing: "when the charger is
   plugged in" means a change (#4687). Nor does a state's first value in the bus's first FIRST_S after a login (no
-  states kept: restored()), as the session's sensors tell how things stand at login: nothing changed. A rule with
+  states kept, or another login's: restored(), #4943), as the session's sensors tell how things stand at login: nothing changed. A rule with
   login: true fires on it all the same: "at login, if I'm at work, start Lan Mouse" is on place.current, and at work
   the place never changes after the login (#4931). A for count (rules_time.py) starts from it all the same, and
   the default notifications (none is on a state) don't look at this. A first value later (a new session, an app that
@@ -76,11 +76,18 @@ class Engine:
         self.left_out = []            # what the last read left out, so the journal has it once, not on every reload
         self.direct = os.environ.get("NIGHTDRIVE_RULES_DIRECT") == "1"
         self.started = time.monotonic()
+        self.earlier = set()          # (topic, key) whose kept value is another login's (restored)
         self.reload()
 
-    def restored(self, states):
+    def restored(self, states, same_login=True):
         """The states the bus kept across its restart (states_file.py): the for counts start again from them. With
-        any kept, this is a restart, not a login: a first value from now on is a new key's, a change."""
+        any kept, this is a restart, not a login: a first value from now on is a new key's, a change. Kept by another
+        login (the runtime dir outlived it: linger, an ssh session, #4943), they are how things stood for while, but
+        this is a login all the same: each one's first new value in the first FIRST_S is how things stand, as with
+        none kept, and their for counts don't go on across the logout."""
+        if not same_login:
+            self.earlier = {(m["t"], m.get("key", "")) for m in states}
+            return
         if states:
             self.started = float("-inf")
         self.durations.restored(states, self.current, time.time())
@@ -178,6 +185,11 @@ class Engine:
         self.durations.on_signal(msg, self.current, time.time())
         first = False
         if msg.get("kind") == "state" and prev is not UNKNOWN:
+            key = (msg["t"], msg.get("key", ""))
+            if key in self.earlier:   # the last session's value: at this login, its first is how things stand
+                self.earlier.discard(key)
+                if time.monotonic() - self.started < FIRST_S:
+                    prev = None
             if prev is not None and prev.get("data") == msg.get("data"):
                 return []             # the same again: nothing happened
             first = prev is None and time.monotonic() - self.started < FIRST_S

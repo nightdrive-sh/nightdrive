@@ -52,8 +52,11 @@ function NightdriveLocked()
     -- graphical-session.target for xdg-desktop-portal (config/systemd/user); restart: fresh environment after a re-login.
     -- XDG_SESSION_TYPE first: Hyprland sets it (wayland) only for its own children and leaves it out of what it imports
     -- into systemd, so an app a user service starts (a Tasks turn, the crash report terminal) took it for an X11
-    -- session: Chromium browsers opened in XWayland at scale 1, all tiny (#3990)
+    -- session: Chromium browsers opened in XWayland at scale 1, all tiny (#3990).
+    -- A fresh login id beside the bus's kept states (config/signals/states_file.py): a runtime dir that outlived the last
+    -- session (linger, an ssh session) keeps its states, and the bus then knows they are another login's (#4943)
     hl.exec_cmd("sh -c 'dbus-update-activation-environment --systemd XDG_SESSION_TYPE; "
+        .. "mkdir -m 700 -p \"$XDG_RUNTIME_DIR/nightdrive\" && cat /proc/sys/kernel/random/uuid > \"$XDG_RUNTIME_DIR/nightdrive/login\"; "
         .. "exec systemctl --user restart nightdrive-session.target'")
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/lid watch")   -- the lid with an external display (display.lua)
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/vm-display watch")   -- in a VM, its screen follows its window (display.lua)
