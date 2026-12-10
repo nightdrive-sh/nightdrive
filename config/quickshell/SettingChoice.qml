@@ -1,6 +1,7 @@
 import QtQuick
+import qs.kit as Kit
 
-// One of a few choices side by side (a segmented control): title, an optional explanation, `options` (the labels) and
+// One of a few choices side by side (the kit's AppSegments): title, an optional explanation, `options` (the labels) and
 // `current` (an index); picked(i). (plugins/README.md › Settings windows)
 Column {
     id: ch
@@ -25,31 +26,14 @@ Column {
             font { family: Theme.font; pixelSize: Theme.size.small }
         }
     }
-    Rectangle {
-        width: parent.width; height: 36; radius: 8
-        color: Qt.rgba(1, 1, 1, 0.05)
-        Row {
-            id: opts
-            anchors { fill: parent; margins: 3 }
-            spacing: 4
-            Repeater {
-                model: ch.options
-                Rectangle {
-                    required property string modelData
-                    required property int index
-                    readonly property bool on: ch.current === index
-                    width: (opts.width - opts.spacing * (ch.options.length - 1)) / Math.max(1, ch.options.length); height: parent.height; radius: 6
-                    // the theme colour, stronger than a selected row: the choice has to read at a glance
-                    color: on ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.32) : area.containsMouse ? Theme.hover : "transparent"
-                    Text {
-                        anchors.centerIn: parent
-                        text: parent.modelData
-                        color: parent.on ? Qt.lighter(Theme.accent, 1.08) : Theme.dim
-                        font { family: Theme.font; pixelSize: Theme.size.small; weight: parent.on ? Theme.weight.medium : Theme.weight.normal }
-                    }
-                    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ch.picked(parent.index) }
-                }
-            }
-        }
+    // The kit's segmented switch (#4976), as the apps have it: its fill slides to the part picked. As wide as its
+    // labels, at the left under the title, rather than stretched over the column
+    Kit.AppSegments {
+        c: look
+        large: true
+        options: ch.options.map(o => ({ label: o }))
+        current: ch.current
+        onPicked: i => ch.picked(i)
     }
+    Kit.AppLook { id: look }
 }

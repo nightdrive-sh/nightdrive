@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.kit as Kit
 
 // Power dialog in the middle of the screen: Lock, Sleep, Log out, Restart, Shut down.
 // Opened by the power button (Touch ID key, hypr/bindings.lua):  qs ipc call power toggle
@@ -61,54 +62,64 @@ PanelWindow {
 
     Rectangle {
         anchors.centerIn: parent
-        width: row.implicitWidth + 48
-        height: row.implicitHeight + 48
-        radius: 16
+        width: body.implicitWidth + 48
+        height: body.implicitHeight + 48
+        // The kit's dialog card, as ClaudeConfirm's (#4917): radius 14 and a 1 px edge (#4976)
+        radius: 14
         color: Theme.launcherBg
         border.color: Theme.primary
-        border.width: 2
+        border.width: 1
         MouseArea { anchors.fill: parent }
 
-        Row {
-            id: row
+        Column {
+            id: body
             anchors.centerIn: parent
-            spacing: 12
-            Repeater {
-                model: win.actions
-                Rectangle {
-                    id: tile
-                    required property var modelData
-                    required property int index
-                    readonly property bool current: win.index === index
-                    width: 132; height: 132
-                    radius: 12
-                    color: current ? Theme.sel : area.containsMouse ? Theme.hover : "transparent"
-                    border.color: current ? Theme.primary : "transparent"
-                    border.width: 2
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 14
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: Icons.g(tile.modelData.glyph)
-                            color: tile.current ? Theme.accent : Theme.text
-                            font { family: Icons.family; pixelSize: 40 }
+            spacing: 20
+            Row {
+                id: row
+                spacing: 12
+                Repeater {
+                    model: win.actions
+                    Rectangle {
+                        id: tile
+                        required property var modelData
+                        required property int index
+                        readonly property bool current: win.index === index
+                        width: 132; height: 132
+                        radius: 12
+                        color: current ? Theme.sel : area.containsMouse ? Theme.hover : "transparent"
+                        border.color: current ? Theme.primary : "transparent"
+                        border.width: 2
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 14
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: Icons.g(tile.modelData.glyph)
+                                color: tile.current ? Theme.accent : Theme.text
+                                font { family: Icons.family; pixelSize: 40 }
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: tile.modelData.name
+                                color: tile.current ? Theme.accent : Theme.text
+                                font { family: Theme.font; pixelSize: Theme.size.lead }
+                            }
                         }
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: tile.modelData.name
-                            color: tile.current ? Theme.accent : Theme.text
-                            font { family: Theme.font; pixelSize: Theme.size.lead }
+                        MouseArea {
+                            id: area
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onEntered: win.index = tile.index
+                            onClicked: win.run(tile.index)
                         }
-                    }
-                    MouseArea {
-                        id: area
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onEntered: win.index = tile.index
-                        onClicked: win.run(tile.index)
                     }
                 }
+            }
+            // The keys as the apps' caps: a power button opens it, and nothing on it said the keyboard works (#4976)
+            Kit.KeyCap {
+                anchors.horizontalCenter: parent.horizontalCenter
+                keys: "← → {select}  ⏎ {choose}  Esc {close}"
             }
         }
     }

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.kit as Kit
 
 // What to share, when an app asks to capture the screen (Screen Mirroring, Chromium's Cast, a video call): the whole screen
 // (a tile per display) or one window. Replaces Hyprland's own share window: xdg-desktop-portal-hyprland runs
@@ -68,6 +69,9 @@ PanelWindow {
     function back() { if (windowsShown) { windowsShown = false; index = tiles.length - 1 } else answer("") }
     function step(d) { if (count > 0) index = (index + d + count) % count }
 
+    // The apps' look, for the answers: Cancel (Back) and Share as the kit's AppButton with their keys as caps, as
+    // ClaudeConfirm's Deny and Allow (#4917, #4976)
+    Kit.AppLook { id: look }
     FileView { id: listFile; blockLoading: true; printErrors: false }
     IpcHandler {
         target: "sharepicker"
@@ -109,12 +113,13 @@ PanelWindow {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.max(title.implicitWidth, win.windowsShown ? 560 : tileRow.implicitWidth) + 48
+        width: Math.max(title.implicitWidth, win.windowsShown ? 560 : tileRow.implicitWidth, answers.least) + 48
         height: col.implicitHeight + 48
-        radius: 16
+        // The kit's dialog card, as ClaudeConfirm's (#4917): radius 14 and a 1 px edge (#4976)
+        radius: 14
         color: Theme.launcherBg
         border.color: Theme.primary
-        border.width: 2
+        border.width: 1
         MouseArea { anchors.fill: parent }
 
         Column {
@@ -224,11 +229,35 @@ PanelWindow {
                 }
             }
 
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: win.windowsShown ? "↑ ↓  ·  Enter: share  ·  Esc: back" : "← →  ·  Enter: share  ·  Esc: cancel"
-                color: Theme.dim
-                font { family: Theme.font; pixelSize: Theme.size.caption }
+            // The answers: Cancel (Back from the windows) at the left, Share at the right, the arrows' caps between
+            Item {
+                id: answers
+                readonly property real least: cancelButton.implicitWidth + arrows.implicitWidth + shareButton.implicitWidth + 32
+                // As wide as the card's widest (not parent.width: the Column's width comes from its children)
+                width: Math.max(least, title.implicitWidth, win.windowsShown ? list.width : tileRow.implicitWidth)
+                height: shareButton.height
+                Kit.AppButton {
+                    id: cancelButton
+                    c: look; large: true; quiet: true
+                    glyph: win.windowsShown ? "arrow-left" : "x"
+                    label: win.windowsShown ? "Back" : "Cancel"; cap: "Esc"
+                    onClicked: win.back()
+                }
+                Kit.KeyCap {
+                    id: arrows
+                    anchors.centerIn: parent
+                    keys: win.windowsShown ? "↑ ↓" : "← →"
+                }
+                Kit.AppButton {
+                    id: shareButton
+                    anchors.right: parent.right
+                    c: look; large: true; strong: true
+                    // On the Window tile, Enter opens the list of windows rather than sharing
+                    readonly property bool opensList: !win.windowsShown && !!win.tiles[win.index] && win.tiles[win.index].kind === "window"
+                    glyph: opensList ? "chevron-right" : "screen-share"
+                    label: opensList ? "Choose" : "Share"; cap: "⏎"
+                    onClicked: win.pick(win.index)
+                }
             }
         }
     }
