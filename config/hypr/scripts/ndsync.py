@@ -302,8 +302,10 @@ def run(a, me, joining=False):
         st["would_change"] = show.diff(r, mine, result) if result else []
         if result:
             # Taken off the list elsewhere (a join's own list is replaced, not removed); a dry run's list as it would be
-            st["programs_removed"] = [] if joining else programs.removed(*(
-                r.blob(r.files(c).get(programs.AREA + ".json")) for c in (mine, result)))
+            # Kept with those an earlier sync took off but didn't get to say (--no-programs, a check that failed):
+            # its after_sync empties it once they are in the status's removed_here
+            st["programs_removed"] = [] if joining else sorted(set(st.get("programs_removed") or []) | set(
+                programs.removed(*(r.blob(r.files(c).get(programs.AREA + ".json")) for c in (mine, result)))))
             if a.dry_run:
                 st["_programs_view"] = programs_view(r, result, me)
         if conflicts:

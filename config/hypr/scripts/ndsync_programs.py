@@ -85,7 +85,9 @@ def entry(key, value):
 
 def slugify(name):
     """webapp-add's slugify: lower case, a space as -, only a-z 0-9 -."""
-    return "".join(c for c in name.replace(" ", "-").lower() if c in "abcdefghijklmnopqrstuvwxyz0123456789-")
+    # ASCII only, as tr works on bytes there: Python's lower() makes the Kelvin sign a k, which webapp-add drops
+    ascii_name = "".join(c for c in name if c < "\x80")
+    return "".join(c for c in ascii_name.replace(" ", "-").lower() if c in "abcdefghijklmnopqrstuvwxyz0123456789-")
 
 
 def load(b):
@@ -240,6 +242,8 @@ def plan(values, system, removed_keys=(), away_keys=()):
             gone.append(e)
     have = system.installed(ents + gone)
     lack = [e for e in ents if e.key not in have]
+    # A plugin this Nightdrive hadn't got may have come with an update since: looked at again (cheap)
+    away_keys = {k for k in away_keys if not (k.startswith("plugin:") and k[len("plugin:"):] in system.plugins())}
     return {"missing": [e for e in lack if e.key not in away_keys],
             "unavailable": [e for e in lack if e.key in away_keys], "installed": [e for e in ents if e.key in have],
             "removed_here": [e for e in gone if e.key in have], "bad": bad}
@@ -263,6 +267,7 @@ def save_status(programs):
     if not isinstance(st, dict) or not st.get("machine"):
         return          # not syncing: no status to add to
     st["programs"] = programs
+    st.pop("programs_removed", None)        # in removed_here now
     tmp = "%s.tmp%d" % (path, os.getpid())
     with open(tmp, "w") as f:
         json.dump(st, f, indent=1, ensure_ascii=False)
@@ -337,16 +342,33 @@ def install(p, system, yes=False, tty=None):
     return EXIT_FAILED if failed else 0
 
 
+def carried(st):
+    """(removed keys, unavailable keys) the last sync's status carries: a removal elsewhere is said until it is gone
+    here or back on the list, and what the last install found isn't for this machine isn't offered again by
+    Settings › Hub (an install looks again)."""
+    last = st.get("programs") or {}
+    gone = set(st.get("programs_removed") or []) | {r.get("key") for r in last.get("removed_here") or []
+                                                    if isinstance(r, dict)}
+    away = {r.get("key") for r in last.get("unavailable") or [] if isinstance(r, dict)}
+    return sorted(k for k in gone if isinstance(k, str)), away
+
+
+def last_status():
+    try:
+        with open(status_file()) as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return st if isinstance(st, dict) else {}
+
+
 def after_sync(st, values):
     """sync's part: what this machine lacks of the list (values), in st["programs"] and the status Settings › Hub
     reads. Returns (the plan, the system) for the install that may follow."""
     system = ndsync_system.system()
     # The last sync's (status.json): a removal elsewhere is said until it is gone here or back on the list, and what
     # the last install found isn't for this machine isn't offered again by Settings › Hub (an install looks again)
-    last = st.get("programs") or {}
-    gone = set(st.get("programs_removed") or []) | {r.get("key") for r in last.get("removed_here", [])}
-    away = {r.get("key") for r in last.get("unavailable", [])}
-    p = plan(values, system, sorted(k for k in gone if isinstance(k, str)), away)
+    p = plan(values, system, *carried(st))
     st["programs"] = as_json(p, system)
     if st.get("state") == "ok":
         save_status(st["programs"])
@@ -405,7 +427,7 @@ def main(argv):
             return listing(ndsync_system.system(), as_json_out)
         if cmd == "install" and not rest:
             system = ndsync_system.system()
-            return install(plan(view(), system), system, yes=yes)
+            return install(plan(view(), system, *carried(last_status())), system, yes=yes)
         if cmd == "add" and len(rest) == 4 and rest[0] == "webapp":
             add("webapp", rest[1], {"name": rest[2], "url": rest[3]})
             return 0

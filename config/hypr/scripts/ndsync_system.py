@@ -224,7 +224,9 @@ class Fake:
         return {e.key for e in entries if e.key in have}
 
     def unavailable(self, entries):
-        bad = self.d.get("unavailable", {})
+        bad = dict(self.d.get("unavailable", {}))
+        bad.update({e.key: "this Nightdrive hasn't got it" for e in entries if e.kind == "plugin" and
+                    e.id not in self.plugins() and not e.value.get("url")})      # as System's
         return {e.key: bad[e.key] for e in entries if e.key in bad}
 
     def install(self, entries):

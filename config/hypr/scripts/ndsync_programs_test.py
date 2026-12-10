@@ -126,11 +126,36 @@ class ProgramsTest(unittest.TestCase):
         self.assertIn("Removed on another machine, still installed here: org.gimp.GIMP", self.b.nsync("status").stdout)
         self.assertIn("flatpak:org.gimp.GIMP", self.b.has()["installed"])
         self.assertNotIn("flatpak:org.gimp.GIMP", self.b.get("programs"))
+        # Settings › Hub's Install… (sync programs install) beside it keeps it
+        self.programs(self.b, "install", "--yes", code=None)
+        self.assertIn("Removed on another machine", self.b.nsync("status").stdout)
         # Once it is gone here too, it isn't said any more
         has = self.b.has()
         has["installed"].remove("flatpak:org.gimp.GIMP")
         self.b.machine(has)
         self.assertNotIn("Removed on another machine", self.b.nsync().stdout)
+
+    def test_a_removal_in_a_sync_without_programs_is_said_by_the_next(self):
+        self.a.nsync("join", "--name", "a")
+        self.b.nsync("join", "--name", "b")
+        self.programs(self.b, "install", "--yes", code=None)
+        self.programs(self.a, "forget", "webapp", "clockify")
+        self.a.nsync()
+        self.b.nsync("--no-programs")
+        self.assertIn("Removed on another machine, still installed here: clockify (web app)", self.b.nsync().stdout)
+
+    def test_a_plugin_that_comes_with_an_update_is_offered_again(self):
+        self.programs(self.a, "add", "plugin", "newer")
+        self.a.nsync("join", "--name", "a")
+        self.b.nsync("join", "--name", "b")
+        self.programs(self.b, "install", "--yes", code=None)
+        r = json.loads(self.b.nsync("--json").stdout)["programs"]
+        self.assertIn("plugin:newer", [m["key"] for m in r["unavailable"]])
+        has = self.b.has()
+        has["plugins"]["newer"] = {}          # nightdrive update brought it
+        self.b.machine(has)
+        r = json.loads(self.b.nsync("--json").stdout)["programs"]
+        self.assertIn("plugin:newer", [m["key"] for m in r["missing"]])
 
     def test_a_join_keeps_what_was_on_the_list_before(self):
         self.a.nsync("join", "--name", "a")
@@ -210,9 +235,13 @@ class EntryTest(unittest.TestCase):
                 "name": "OK", "url": "https://ok.example"}, "webapp:js": {"name": "JS", "url": "javascript:alert(1)"},
             "webapp:nl": {"name": "a\nb", "url": "https://x"}, "rpm:htop": {}, "dnf:x": "not an object",
             # Its file would be webapp-slack: another web app's, written over
-            "webapp:chat2": {"name": "Slack", "url": "https://other.example"}})
-        self.assertEqual([e.key for e in good], ["plugin:keyd", "dnf:htop", "flatpak:org.gimp.GIMP", "webapp:ok"])
-        self.assertEqual(len(bad), 10)
+            "webapp:chat2": {"name": "Slack", "url": "https://other.example"},
+            # webapp-add's tr drops the Kelvin sign's bytes: its file is webapp-slack
+            "webapp:kslack": {"name": "\u212aslack", "url": "https://other.example"},
+            "webapp:zmir": {"name": "\u0130zmir", "url": "https://izmir.example"}})
+        self.assertEqual([e.key for e in good], ["plugin:keyd", "dnf:htop", "flatpak:org.gimp.GIMP", "webapp:ok",
+                                                 "webapp:zmir"])
+        self.assertEqual(len(bad), 11)
 
     def test_removed_and_changes(self):
         old, new = b'{"dnf:htop": {}, "flatpak:org.gimp.GIMP": {}}', b'{"dnf:htop": {}, "dnf:ripgrep": {}}'
