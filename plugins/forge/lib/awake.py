@@ -2,7 +2,7 @@
 printer takes its G-code line by line over USB, so a sleep stops the print in the middle.
 
 It also takes over a print that begins later (later.py, #4584), whichever computer it was set on: keeps this one awake for
-it and begins it. And tells its end for the phone when that computer sleeps through it (ends.py, #4981).
+it and begins it. And tells the phone its end when that computer sleeps through it (ends.py, #4981).
 
 Apart from the watch (watch.py), which follows a print begun in Forge on this computer, wherever the printer is. This one
 is for the printer's server on this computer, whoever began the print: Forge on another one, or OctoPrint's own page.
@@ -24,7 +24,6 @@ import ends
 import later
 import library
 import printer
-import tell
 
 KEEP_AWAKE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "keep-awake", "bin", "keep-awake")
 POLL = 10                   # seconds between two looks at a printer on this computer
@@ -82,10 +81,10 @@ class Hold:
 class Keeper:
     """step() looks once and returns the seconds to the next look."""
 
-    def __init__(self, driver=printer.quiet_driver, here=is_here, keep=keep_awake, wall=time.time, tell=tell):
+    def __init__(self, driver=printer.quiet_driver, here=is_here, keep=keep_awake, wall=time.time, phone=ends.companion):
         self.make_driver, self.here, self.wall = driver, here, wall
         self.hold = Hold("forge", keep, wall)
-        self.ends = ends.Ends(tell, wall)
+        self.ends = ends.Ends(wall, phone)
         self.url = self.driver = None
 
     def step(self):

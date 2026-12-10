@@ -44,7 +44,7 @@
         "took": "the same in words: 2 h 4 min",
         "grams": "the filament it took",
         "picture": "the camera's picture of it, or the model's without a camera",
-        "told_by": "\"printer\" when the printer's computer told the phone already, as this one slept (forge.print.ended)"
+        "told_by": "\"printer\" when the printer's computer began it at its time and told the phone its end, as this one slept: Companion doesn't again"
       },
       "examples": ["when the print is done, switch the printer off in 10 minutes", "send me the picture when it is ready"],
       "source": "plugins/forge/lib/watch.py (#4470)",
@@ -70,7 +70,7 @@
         "seconds": "how long it had printed",
         "reason": "stopped, printer or lost",
         "message": "what is known of it, in a line",
-        "told_by": "\"printer\" when the printer's computer told the phone already, as this one slept (forge.print.ended)"
+        "told_by": "\"printer\" when the printer's computer began it at its time and told the phone its end, as this one slept: Companion doesn't again"
       },
       "examples": ["when a print fails, alarm me", "when the print ends in any way, turn the light off"],
       "source": "plugins/forge/lib/watch.py (#4470)",
@@ -84,25 +84,6 @@
         "when": [{"field": "reason", "op": "eq", "value": "printer"}],
         "actions": [{"label": "Open", "run": ["nightforge"], "click": true}]
       }
-    },
-    {
-      "name": "forge.print.ended",
-      "kind": "event",
-      "area": "forge",
-      "summary": "A 3D print that the printer's computer began at its time (Ready at a time) ended while the computer it was set on slept: told on the printer's computer, so that the phone hears of it. That one's own forge.print.done or failed follows on waking.",
-      "data": {
-        "id": "its folder in the library",
-        "name": "its name",
-        "copies": "how many were printed, when the library is on this computer",
-        "material": "pla, petg …, the same",
-        "result": "done or failed",
-        "seconds": "how long it printed",
-        "took": "the same in words, when done",
-        "reason": "stopped or printer, when failed",
-        "message": "what is known of it, in a line, when failed"
-      },
-      "examples": ["when the print ends, switch the printer off"],
-      "source": "plugins/forge/lib/ends.py, run by the printer's computer's awake service (#4981)"
     },
     {
       "name": "forge.print.missed",

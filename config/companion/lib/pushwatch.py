@@ -10,7 +10,6 @@ Do not disturb is off: a reminder always, the rest only while nobody is at the c
   remind.came          a reminder came (remind_open.py; under the lock as it starts to wait)    → remind, its id
   forge.print.done     a 3D print is ready (plugins/forge/lib/watch.py)                         → forge
   forge.print.failed   a 3D print stopped or failed; not `lost`, which may still be printing     → forge
-  forge.print.ended    either of those, told by the printer's computer for one that sleeps        → forge
 
 Nothing else: no other topic is watched, and `payload` answers None for anything else. A permission's notification
 names the tool only, never its command: the phone's lock screen shows it. Do not disturb is the bus's `dnd` state,
@@ -18,8 +17,8 @@ read as the watch connects and kept as it changes.
 
 Forge's go from the one computer that follows the print (its watch service, where it was started), as its signals are on
 that computer's bus only: one notification per print, whichever computers have Companion (#4578). Except for one that the
-printer's computer began for it, later, whose end that one tells when the other sleeps through it (forge.print.ended);
-the other's done or failed then say told_by and don't go again (plugins/forge/lib/ends.py, #4981).
+printer's computer began for it, later, whose end that one pushes itself (Outside) when the other sleeps through it; the
+other's done or failed then say told_by and don't go again (plugins/forge/lib/ends.py, #4981).
 """
 import json
 import os
@@ -32,7 +31,7 @@ sys.path.append(os.path.realpath(os.path.join(HERE, "../../signals")))   # last:
 import wire  # noqa: E402  the bus's socket paths: through XDG_RUNTIME_DIR only (#3816)
 
 TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "forge.print.done",
-          "forge.print.failed", "forge.print.ended", "dnd"]
+          "forge.print.failed", "dnd"]
 RETRY = 5          # seconds before the watch tries the bus again
 
 
@@ -77,8 +76,6 @@ def payload(msg):
         return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind", "remind": str(d.get("id") or "")}
     if t in ("forge.print.done", "forge.print.failed"):
         return None if d.get("told_by") else forge(t, d)
-    if t == "forge.print.ended":
-        return forge("forge.print.done" if d.get("result") == "done" else "forge.print.failed", d)
     return None
 
 
@@ -99,6 +96,56 @@ def forge(t, d):
             "app": "forge"}
 
 
+def bus():
+    """A connection to the bus's stream"""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        s.connect(wire.stream_path())
+    except OSError:
+        s.close()
+        raise
+    return s
+
+
+def ask_dnd(f):
+    """Do not disturb's state now, over a connection's file"""
+    f.write(json.dumps({"op": "state", "patterns": ["dnd"]}).encode() + b"\n")
+    f.flush()
+    now = json.loads(f.readline() or b"{}")
+    return any(bool((m.get("data") or {}).get("on")) for m in now.get("signals") or [])
+
+
+def dnd_now(connect=bus):
+    """For a push from outside the server: Do not disturb asked of the bus now; off without a bus"""
+    try:
+        with connect() as s, s.makefile("rwb") as f:
+            s.settimeout(5)
+            return ask_dnd(f)
+    except (OSError, ValueError):
+        return False
+
+
+class Outside:
+    """A signal pushed by a service outside the server, as the watch would push it, when it can't count on its bus: Forge's
+    awake service, for a print's end that the computer it was set on sleeps through (#4981). why_not() says whether it
+    would go now, before the service takes it on: "" when it would."""
+
+    def __init__(self, pusher=None):
+        import push         # here: the server hands the watch a Pusher of its own
+        self.pusher = pusher or push.Pusher(push.Store(), dnd=dnd_now)
+
+    def why_not(self, t, d):
+        p = payload({"t": t, "data": d})
+        if not p:
+            return "not one the phone gets"
+        return self.pusher.why_not(p) or ("" if self.pusher.store.read() else "no phone subscribed")
+
+    def push(self, t, d):
+        """→ how many relays took it"""
+        p = payload({"t": t, "data": d})
+        return self.pusher.push(p) if p else 0
+
+
 class Watch:
     """The bus's signals into pusher.push, for as long as the server runs; the bus may come and go"""
 
@@ -106,17 +153,8 @@ class Watch:
         self.pusher = pusher
         self.dnd = False
         self.seen = 0           # signals handled: the tests wait on it
-        self.connect = connect or self._connect
+        self.connect = connect or bus
         pusher.dnd = lambda: self.dnd
-
-    def _connect(self):
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        try:
-            s.connect(wire.stream_path())
-        except OSError:
-            s.close()
-            raise
-        return s
 
     def handle(self, msg):
         """One signal: Do not disturb's state kept, anything else pushed when it is one"""
@@ -130,10 +168,7 @@ class Watch:
     def once(self):
         """One connection: the dnd state now, then each signal until the bus goes"""
         with self.connect() as s, s.makefile("rwb") as f:
-            f.write(json.dumps({"op": "state", "patterns": ["dnd"]}).encode() + b"\n")
-            f.flush()
-            now = json.loads(f.readline() or b"{}")
-            self.dnd = any(bool((m.get("data") or {}).get("on")) for m in now.get("signals") or [])
+            self.dnd = ask_dnd(f)
             f.write(json.dumps({"op": "watch", "patterns": TOPICS}).encode() + b"\n")
             f.flush()
             for line in f:

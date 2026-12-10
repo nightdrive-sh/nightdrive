@@ -22,6 +22,20 @@ from printer import PrinterError  # noqa: E402
 HOURS = 3600
 
 
+class Phone:
+    """Companion's push from outside its server (pushwatch.Outside), as the printer's computer has it."""
+
+    def __init__(self):
+        self.got, self.why, self.took = [], "", 1
+
+    def why_not(self, topic, data):
+        return self.why
+
+    def push(self, topic, data):
+        self.got.append((topic, data))
+        return self.took
+
+
 class Later(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -43,15 +57,14 @@ class Later(unittest.TestCase):
             f.write("G28\n")
         self.said = int(time.time())
         self.now = self.said                # the clock of both computers; the fake's own is the real one
-        self.missed, self.holds, self.ended = [], {}, []
+        self.missed, self.holds, self.phone = [], {}, Phone()
         self.restart()
 
     def restart(self):
         """Both computers' services begin again."""
         tell = mock.Mock(missed=lambda data: self.missed.append(data["reason"]))
         self.laptop = wait.Wait(lambda: self.op, tell, lambda: self.now, lambda url: False, self.keep)
-        told = mock.Mock(signal=lambda topic, data: self.ended.append((topic, data)))
-        self.pc = awake.Keeper(lambda: self.op, lambda url: True, self.keep, lambda: self.now, told)
+        self.pc = awake.Keeper(lambda: self.op, lambda url: True, self.keep, lambda: self.now, lambda: self.phone)
 
     def keep(self, what, name, why=None, minutes=None):
         self.holds.pop(name, None)
@@ -300,15 +313,14 @@ class Later(unittest.TestCase):
         self.pc.step()
         self.now += ends.WAIT - 1
         self.pc.step()
-        self.assertEqual(self.ended, [])                            # left to the other a while
+        self.assertEqual(self.phone.got, [])                        # left to the other a while
         self.now += 1
         self.pc.step()
-        (topic, data), = self.ended
-        self.assertEqual((topic, data["name"], data["copies"], data["result"], data["took"]),
-                         ("forge.print.ended", "T-rex", 2, "done", "2 h 0 min"))
+        (topic, data), = self.phone.got
+        self.assertEqual((topic, data["name"], data["copies"], data["took"]), ("forge.print.done", "T-rex", 2, "2 h 0 min"))
         self.assertEqual(self.names(), ["forge/told.%d.t-rex.gcode" % at, "t-rex.gcode"])
         self.pc.step()
-        self.assertEqual(len(self.ended), 1)
+        self.assertEqual(len(self.phone.got), 1)
         self.now += 3 * HOURS                                       # the other wakes: its own doesn't go to the phone
         self.assertIsNone(self.laptop.step())
         told = mock.Mock(away=lambda: False)
@@ -330,7 +342,7 @@ class Later(unittest.TestCase):
         self.assertEqual((topic, "told_by" in data), ("forge.print.done", False))
         self.now += ends.WAIT
         self.pc.step()
-        self.assertEqual((self.ended, self.names()), ([], ["t-rex.gcode"]))
+        self.assertEqual((self.phone.got, self.names()), ([], ["t-rex.gcode"]))
 
     def test_a_failure_told_as_it_was_seen(self):
         self.begun_by_the_printers_computer()
@@ -340,8 +352,48 @@ class Later(unittest.TestCase):
         self.machine.state = "Operational"                          # reset at the printer meanwhile
         self.now += ends.WAIT
         self.pc.step()
-        (_, data), = self.ended
-        self.assertEqual((data["result"], data["reason"], data["message"]), ("failed", "printer", "Error: Thermal runaway"))
+        (topic, data), = self.phone.got
+        self.assertEqual((topic, data["reason"], data["message"]), ("forge.print.failed", "printer", "Error: Thermal runaway"))
+
+    def left_to_the_other(self):
+        at = self.begun_by_the_printers_computer()
+        self.ready()
+        self.pc.step()
+        self.now += ends.WAIT
+        self.pc.step()
+        self.pc.step()
+        self.assertEqual(self.names(), ["forge/end.%d.t-rex.gcode" % at, "t-rex.gcode"])
+        self.assertIsNone(self.laptop.step())
+        told = mock.Mock(away=lambda: False)
+        self.assertTrue(self.watch(told).step())                    # it tells the phone itself, as before
+        self.assertNotIn("told_by", told.signal.call_args.args[1])
+        self.assertEqual(self.names(), ["t-rex.gcode"])
+
+    def test_nobody_to_tell_here(self):
+        self.phone.why = "no phone subscribed"                      # or someone at it, Do not disturb, no Companion
+        self.left_to_the_other()
+        self.assertEqual(self.phone.got, [])
+
+    def test_a_relay_that_took_nothing(self):
+        self.phone.took = 0
+        self.left_to_the_other()
+        self.assertEqual(len(self.phone.got), 1)                    # tried once
+
+    def test_a_start_late_by_its_grace(self):
+        self.schedule()
+        self.pc.step()
+        self.to_start(later.GRACE - 10)                             # its awake service came back only now
+        self.pc.step()
+        self.ready()
+        self.pc.step()
+        self.now += ends.WAIT
+        self.pc.step()
+        self.assertEqual(len(self.phone.got), 1)
+        self.now += HOURS
+        self.assertIsNone(self.laptop.step())
+        told = mock.Mock(away=lambda: False)
+        self.assertTrue(self.watch(told).step())                    # the watch's begin is the planned start
+        self.assertEqual(told.signal.call_args.args[1]["told_by"], "printer")
 
     def test_a_told_mark_nobody_came_for(self):
         at = self.begun_by_the_printers_computer()

@@ -7,13 +7,16 @@ held) may end while that one sleeps, and the phone would hear of it only once it
 So the printer's computer (awake.py) leaves a mark on the server as it begins one: forge/end.AT.ID.gcode, AT its Unix
 time then (dots, so that later.py takes it for no job of its own). The end goes from whichever computer takes the mark
 first: the watch as soon as it sees the end, the printer's computer only WAIT after, so that a starter that is awake
-always tells it itself. The printer's computer takes it by renaming it told.AT.ID.gcode, its signal being
-forge.print.ended, for Companion alone; the watch, on waking, finds it so and marks its own done or failed told_by
-"printer", which Companion doesn't push again. The watch takes it by deleting it. Either succeeds only once, so the
-phone hears of it once. A told mark that no watch comes for goes after KEEP.
+always tells it itself. The watch takes it by deleting it. The printer's computer takes it by renaming it
+told.AT.ID.gcode, and only when its own Companion would push it now (a phone subscribed there, nobody at it, no Do not
+disturb): it pushes it itself, as the watch's signal would go (pushwatch.Outside), not through its bus, where the
+signal would be a second done for its rules. A relay that takes nothing puts the mark back. The watch, on waking,
+finds it told and marks its own done or failed told_by "printer", which Companion doesn't push again. A rename or a
+delete succeeds only once, so the phone hears of it once. A told mark that no watch comes for goes after KEEP.
 """
 import os
 import re
+import sys
 import tempfile
 
 import later
@@ -22,9 +25,24 @@ from words import duration
 
 WAIT = 90                   # seconds the printer's computer leaves the end to the watch
 STARTING = 60               # a print begun this recently may not show as printing yet
-SAME = 600                  # a mark this near the watch's begin is of its print: the two computers' clocks differ
+SAME = later.GRACE + 300    # a mark this near the watch's begin is of its print: a start may be late by GRACE, and the
+                            # watch of one that ended in its sleep has the planned start; the two clocks differ too
 KEEP = 7 * 24 * 3600        # a told mark is deleted after this, when no watch came for it
 MARK = re.compile(r"(end|told)\.(\d+)\.(.+)\.gcode")
+COMPANION = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "config", "companion", "lib")
+
+
+def companion():
+    """Companion's push from outside its server (pushwatch.Outside), None where it can't be had."""
+    where = os.path.realpath(COMPANION)
+    if where not in sys.path:
+        sys.path.append(where)          # last: none of its names hide ours
+    try:
+        import pushwatch
+        return pushwatch.Outside()
+    except (ImportError, OSError) as e:
+        print("forge: no Companion to tell the phone: %s" % e, flush=True)
+        return None
 
 
 def path(kind, at, id):
@@ -61,11 +79,13 @@ def told_elsewhere(driver, id, at):
 
 
 class Ends:
-    """On the printer's computer: look() tells the end of each print it began whose watch hasn't told it within WAIT."""
+    """On the printer's computer: look() tells the phone the end of each print it began whose watch hasn't told it within
+    WAIT. `phone` makes Companion's pushwatch.Outside, or None."""
 
-    def __init__(self, tell, wall):
-        self.tell, self.wall = tell, wall
+    def __init__(self, wall, phone=companion):
+        self.wall, self.phone = wall, phone
         self.ended = {}             # mark -> (when its print was first seen over, the printer's status then)
+        self.left = set()           # marks left to the watch, as the phone couldn't be told from here
 
     def look(self, driver, s):
         now, open_ = self.wall(), set()
@@ -80,25 +100,40 @@ class Ends:
                 self.ended.pop(m, None)
                 continue
             since, first = self.ended.setdefault(m, (now, s))
-            if now - since >= WAIT and driver.move(path(*m), path("told", at, id)):
-                del self.ended[m]
-                self.tell.signal("forge.print.ended", about(driver, first, at, id))
+            if now - since >= WAIT and m not in self.left:
+                self.tell(driver, m, *about(driver, first, at, id))
         self.ended = {m: v for m, v in self.ended.items() if m in open_}
+        self.left &= open_
+
+    def tell(self, driver, m, topic, data):
+        phone = self.phone()
+        why = phone.why_not(topic, data) if phone else "no Companion here"
+        if why:
+            # Once: the watch tells it as it wakes, as before
+            print("forge: the end of %s is left to the computer it was set on: %s" % (data["name"], why), flush=True)
+            self.left.add(m)
+            return
+        told = path("told", *m[1:])
+        if not driver.move(path(*m), told):
+            return                      # the watch took it meanwhile
+        if not phone.push(topic, data):
+            driver.move(told, path(*m))
+            self.left.add(m)
 
 
 def about(driver, s, at, id):
-    """The signal's data, as the watch's done or failed has it. `s` is the printer as it was first seen after the end."""
+    """The topic and data of the watch's done or failed for it. `s` is the printer as it was first seen after the end."""
     file = id + ".gcode"
     p = library.sent(file)          # the library is on the computer it was set on, unless that is this one
     out = {"id": id, "name": p.data["name"] if p else id.replace("-", " ").capitalize(),
            "copies": p.data.get("copies") if p else None, "material": p.data.get("material") if p else None}
     if s["done"] and s["file"] == file:
-        return {**out, "result": "done", "seconds": s["elapsed"], "took": duration(s["elapsed"])}
+        return "forge.print.done", {**out, "seconds": s["elapsed"], "took": duration(s["elapsed"])}
     past = driver.outcome(file, at)
     seconds = past and past["seconds"]
     if past and past["done"]:
-        return {**out, "result": "done", "seconds": seconds, "took": duration(seconds)}
+        return "forge.print.done", {**out, "seconds": seconds, "took": duration(seconds)}
     if s["state"] in ("off", "error"):
-        return {**out, "result": "failed", "reason": "printer", "message": s["message"] or "the printer went off",
-                "seconds": seconds}
-    return {**out, "result": "failed", "reason": "stopped", "message": "stopped", "seconds": seconds}
+        return "forge.print.failed", {**out, "reason": "printer", "message": s["message"] or "the printer went off",
+                                      "seconds": seconds}
+    return "forge.print.failed", {**out, "reason": "stopped", "message": "stopped", "seconds": seconds}

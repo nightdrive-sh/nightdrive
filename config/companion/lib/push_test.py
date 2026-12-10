@@ -281,13 +281,10 @@ class OnTheBus(unittest.TestCase):
         self.emit("forge.print.done", done)
         self.emit("forge.print.failed", {**done, "reason": "lost", "message": "the printer's server doesn't answer"})
         self.emit("forge.print.failed", {**done, "copies": 2, "reason": "printer", "message": "Thermal runaway"})
-        # #4981: the printer's computer told the next one's end, as this one slept; this one's own doesn't go again
-        self.emit("forge.print.ended", {**done, "name": "Clip", "result": "done"})
-        self.emit("forge.print.done", {**done, "name": "Clip", "told_by": "printer"})
-        got = self.relay.wait(3)
+        self.emit("forge.print.done", {**done, "told_by": "printer"})     # the printer's computer told it (#4981)
+        got = self.relay.wait(2)
         time.sleep(0.1)
-        self.assertEqual(len(got), 3)
-        self.assertEqual(self.plain(2)["title"], "Clip is ready")
+        self.assertEqual(len(got), 2)
         self.assertEqual(self.plain(0), {"title": "Pipe hook is ready", "body": "Printed in 2 h 4 min", "app": "forge"})
         self.assertEqual(self.plain(1), {"title": "Pipe hook × 2 failed", "body": "The print ended: Thermal runaway",
                                          "app": "forge"})
@@ -300,6 +297,28 @@ class OnTheBus(unittest.TestCase):
         while self.store.read() and time.time() < end:
             time.sleep(0.01)
         self.assertEqual(self.store.read(), {})
+
+    def test_a_print_s_end_pushed_from_outside(self):
+        # Forge's awake service on the printer's computer, for a print whose starter sleeps (#4981): the server's rules,
+        # Do not disturb asked of the bus as it pushes
+        out = pushwatch.Outside(push.Pusher(self.store, away=lambda: self.away.pop(0) if self.away else True,
+                                            dnd=lambda: pushwatch.dnd_now(self.connect)))
+        done = {"name": "Clip", "copies": 2, "took": "2 h 0 min"}
+        self.assertEqual(out.why_not("forge.print.done", done), "")
+        self.assertEqual(out.push("forge.print.done", done), 1)
+        self.assertEqual(self.plain(0), {"title": "Clip × 2 is ready", "body": "Printed in 2 h 0 min", "app": "forge"})
+        self.away = [False]
+        self.assertEqual(out.why_not("forge.print.done", done), "someone is at the computer")
+        self.emit("dnd", {"on": True}, kind="state")
+        end = time.time() + WAIT
+        while not pushwatch.dnd_now(self.connect) and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual(out.why_not("forge.print.failed", {**done, "reason": "printer"}), "do not disturb")
+        self.assertEqual(out.why_not("forge.print.failed", {**done, "reason": "lost"}), "not one the phone gets")
+        self.emit("dnd", {"on": False}, kind="state")
+        nobody = pushwatch.Outside(push.Pusher(push.Store(os.path.join(self.home, "none.json")), away=lambda: True))
+        self.assertEqual(nobody.why_not("forge.print.done", done), "no phone subscribed")
+        self.assertFalse(pushwatch.dnd_now(lambda: (_ for _ in ()).throw(OSError("no bus"))))
 
 
 @unittest.skipUnless(HAVE, "needs python3-cryptography")
@@ -384,10 +403,6 @@ class Plaintext(unittest.TestCase):
         self.assertIsNone(self.p("forge.print.failed", name="Pipe hook", reason="lost"))   # may still be printing
         self.assertIsNone(self.p("forge.print.started", name="Pipe hook"))
         # the printer's computer told it for one that slept (#4981): its own then doesn't go again
-        self.assertEqual(self.p("forge.print.ended", name="Pipe hook", result="done", took="2 h 4 min")["title"],
-                         "Pipe hook is ready")
-        self.assertEqual(self.p("forge.print.ended", name="Pipe hook", result="failed", reason="printer",
-                                message="Error: Thermal runaway")["body"], "The print ended: Error: Thermal runaway")
         self.assertIsNone(self.p("forge.print.done", name="Pipe hook", took="2 h", told_by="printer"))
         self.assertIsNone(self.p("forge.print.failed", name="Pipe hook", reason="stopped", told_by="printer"))
 
