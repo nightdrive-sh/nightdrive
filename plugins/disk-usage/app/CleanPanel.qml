@@ -16,6 +16,8 @@ AppPanel {
     property int row: 0                  // the keyboard's row
     property bool working: false
     property string result: ""           // "Freed 2.3 GB" once done
+    property bool failed: false          // result is clean.py's error
+    property bool partly: false          // freed, but some files couldn't go
     readonly property string helper: Quickshell.shellDir + "/../lib/clean.py"
     readonly property real total: kinds.reduce((t, k) => t + k.size, 0)
     readonly property var ticked: kinds.filter(k => k.size > 0 && !off[k.id])
@@ -27,7 +29,7 @@ AppPanel {
     spacing: 16
 
     function refresh() { listProc.running = true }
-    function open() { result = ""; row = 0; refresh(); visible = true; forceActiveFocus() }
+    function open() { result = ""; failed = false; partly = false; row = 0; refresh(); visible = true; forceActiveFocus() }
     function close() { visible = false; closed() }
     function toggle(i) {
         const k = kinds[i]
@@ -73,6 +75,8 @@ AppPanel {
             root.working = false
             let r = { freed: 0, failed: [] }
             try { r = JSON.parse(runOut.text) } catch (e) {}
+            root.failed = code !== 0
+            root.partly = code === 0 && r.failed.length > 0
             root.result = code !== 0 ? (runErr.text.trim() || "Clean up failed")
                 : "Freed " + Fmt.bytes(r.freed) + (r.failed.length ? ". Some files couldn't go: " + r.failed[0] : "")
             root.cleaned(r.freed)
@@ -80,7 +84,10 @@ AppPanel {
         }
     }
 
-    Text { text: "Clean up"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
+    Text {
+        text: "Clean up"
+        color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
+    }
     Text {
         width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
         text: "What apps make again by themselves, and what you already threw away. Your own files stay."
@@ -92,26 +99,30 @@ AppPanel {
         spacing: 2
         Repeater {
             model: root.kinds
-            delegate: Rectangle {
+            // The kit's row ground with its AppCheck: the panel keeps the keys (j k Space ⏎), so the box only shows
+            // the tick, and a click anywhere on the row turns it
+            delegate: AppRow {
                 id: kind
                 required property var modelData
                 required property int index
                 readonly property bool empty: modelData.size <= 0
-                readonly property bool on: !empty && !root.off[modelData.id]
-                width: parent.width; height: 50; radius: 8
-                color: index === root.row && root.c.keyboard ? root.c.sel : hover.hovered && !empty ? root.c.hover : "transparent"
-                HoverHandler { id: hover; cursorShape: kind.empty ? Qt.ArrowCursor : Qt.PointingHandCursor }
+                c: root.c
+                width: parent.width; height: 50
+                selected: index === root.row && root.c.keyboard
                 TapHandler { onTapped: { root.row = kind.index; root.toggle(kind.index) } }
-                Text {
+                AppCheck {
                     id: tick
                     // On the title's line, not the row's middle: the row has two lines, and the icons belong to its name
                     x: 12; y: texts.y + nameText.y + (nameText.height - height) / 2
-                    text: Icons.g(kind.on ? "square-check" : "square"); font.family: Icons.family; font.pixelSize: 15
-                    color: kind.on ? root.c.primary : root.c.faint
+                    width: 16
+                    c: root.c
+                    enabled: false          // its own click and keys would break on's binding; the row's do it
+                    opacity: kind.empty ? 0.4 : 1
+                    on: !kind.empty && !root.off[kind.modelData.id]
                 }
                 Text {
                     id: glyph
-                    anchors.left: tick.right; anchors.leftMargin: 14; y: tick.y
+                    anchors.left: tick.right; anchors.leftMargin: 14; anchors.verticalCenter: tick.verticalCenter
                     text: Icons.g(kind.modelData.glyph); font.family: Icons.family; font.pixelSize: 15
                     color: kind.empty ? root.c.faint : root.c.dim
                 }
@@ -146,21 +157,32 @@ AppPanel {
         }
     }
 
-    Text {
-        visible: root.result !== "" || root.working
-        width: parent.width; wrapMode: Text.Wrap
-        text: root.working ? "Cleaning…" : root.result
-        textFormat: Text.PlainText          // it may name a file that couldn't go
-        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
+    // What came of it: freed (the accent), some files left behind (caution), or clean.py's error (danger). It stays
+    // until the panel opens again, so no ✕
+    AppNote {
+        width: parent.width
+        c: root.c
+        closable: false
+        text: root.result       // it may name a file that couldn't go: AppNote's text is plain
+        tone: root.failed ? root.c.danger : root.partly ? Theme.caution : root.c.primary
+        glyph: root.failed ? "triangle-alert" : root.partly ? "circle-alert" : "circle-check"
     }
 
     Row {
         spacing: 8
-        AppPanelButton {
-            c: root.c; strong: root.tickedSize > 0; keys: ["Enter"]
-            label: root.tickedSize > 0 ? "Free " + Fmt.bytes(root.tickedSize) : "Nothing to free"
+        // ⏎ frees at once, with no question after: the ticks and the sizes above are the question
+        AppButton {
+            c: root.c; large: true; strong: root.tickedSize > 0; panelAnswer: true
+            glyph: root.working ? "loader-circle" : "trash-2"; cap: "⏎"; busy: root.working
+            label: root.working ? "Cleaning…" : root.tickedSize > 0 ? "Free " + Fmt.bytes(root.tickedSize) : "Nothing to free"
+            opacity: root.tickedSize > 0 || root.working ? 1 : 0.4
             onClicked: root.clean()
         }
-        AppPanelButton { c: root.c; label: "Close"; keys: ["Esc"]; onClicked: if (!root.working) root.close() }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Close"; cap: "Esc"
+            opacity: root.working ? 0.4 : 1
+            onClicked: if (!root.working) root.close()
+        }
     }
 }
