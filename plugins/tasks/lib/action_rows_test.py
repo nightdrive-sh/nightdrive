@@ -73,6 +73,10 @@ class ActionRows(unittest.TestCase):
                          [("play", "", False), ("file-text", None, None), ("triangle-alert", "red", False)])
         self.assertEqual((got[1]["glyph"], got[1]["busy"]), ("globe", True))
 
+    def test_no_gap_without_groups(self):
+        self.assertEqual([(r["section"], r["act"]) for r in self.rows([action("A")])],
+                         [("", "run"), ("", "new"), ("", "edit")])
+
     def test_no_actions(self):
         self.assertEqual([r["act"] for r in self.rows([])], ["new"])
 

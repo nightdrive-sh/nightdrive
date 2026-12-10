@@ -47,10 +47,10 @@ function rows(actions, of, known, colors) {
         if ((s.running || s.failed) && a.log)
             out.push({ text: a.name + ": log", act: "log", id: a.id, action: a, section: a.group || "", glyph: "file-text" })
     }
-    // A section of a blank name: a gap under the actions, so these don't look like the last group's
-    const gap = out.length ? " " : ""
+    // Under a group, a section of a blank name: a gap, so these don't look like the group's. None without groups
+    const gap = out.length && out[out.length - 1].section ? " " : ""
     out.push({ text: "New action…", act: "new", id: "", section: gap, glyph: "plus", note: "Plan it with Claude: a build, a deploy, a script" })
-    if (gap) out.push({ text: "Edit or remove…", act: "edit", id: "", section: gap, glyph: "pencil" })
+    if (actions.length) out.push({ text: "Edit or remove…", act: "edit", id: "", section: gap, glyph: "pencil" })
     return out
 }
 

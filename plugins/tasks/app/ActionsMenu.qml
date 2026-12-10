@@ -28,7 +28,7 @@ Item {
         listName = app.view.name
         anchor = item
         actions.load()
-        menu.open(anchor, actions.rows(listId, c))
+        menu.open(anchor, actions.rows(listId, c), -1)      // no row picked: the first may be a deploy
     }
     // An action that begins or ends while the menu is open shows there. The same rows in the same places all the same:
     // a log's row come or gone would put another action under the pointer, or the keys

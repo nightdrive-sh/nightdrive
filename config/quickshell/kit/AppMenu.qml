@@ -59,11 +59,12 @@ Item {
     property Item focusBefore: null
     readonly property int edge: 6
 
-    // at: the row the keys start on (AppSelect's pick); none: the first
+    // at: the row the keys start on (AppSelect's pick); none: the first; -1: no row until a key or the pointer picks one
+    // (Tasks' actions, where a stray ⏎ would run one, #5013)
     function open(anchor, list, at) {
         items = list
         field.text = ""
-        current = Math.max(0, Math.min(list.length - 1, at || 0))
+        current = at === -1 ? -1 : Math.max(0, Math.min(list.length - 1, at || 0))
         anchorItem = anchor
         focusBefore = Window.activeFocusItem
         place()
