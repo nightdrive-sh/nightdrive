@@ -20,6 +20,9 @@ QtObject {
 
     function done(d, err, words) { return undos.took(d, err, words) }
     function num(t) { return "#" + (t.number || "") }
+    // A due about to change: the list's picked row goes to the task taking its place, and the list doesn't scroll after
+    // it (ListKeys.dueLeaves, #4939). A task's own window passes it to the main one
+    function dueLeaves(ts) { if (app.dueLeaves) app.dueLeaves(ts) }
 
     function rename(t) {
         if (!t) return
@@ -260,6 +263,7 @@ QtObject {
     // DuePanel's fields that were changed, as the old window's editor sent them (cli.py edit --stdin): day and time as
     // typed, which lib/when.py reads; priority high, normal or low
     function save(t, changes, then) {
+        if ("day" in changes || "time" in changes) dueLeaves([t])
         cli.run(["edit", "--json", "--stdin"], (d, err) => {
             const ok = done(d, err, r => "#" + (r.number || "") + (r.due ? ": due " + r.due_label : ": no due") + along(r.carried))
             if (then) then(ok, err)
@@ -295,6 +299,7 @@ QtObject {
     function later(t, until) {
         if (!t) return
         if (t.done) { toast.show(num(t) + " is done."); return }
+        dueLeaves([t])
         cli.run(["snooze", "--json"].concat(until ? ["--until", until] : []).concat([t.id]),
                 (d, err) => done(d, err, r => "#" + (r.number || "") + " later: " + r.due_label + along(r.carried)))
     }
@@ -305,6 +310,7 @@ QtObject {
     function along(n) { return n ? " · +" + n + (n === 1 ? " task inside" : " tasks inside") : "" }
 
     function setDueAll(ts, due) {
+        dueLeaves(ts)
         if (!due) { each(ts, ["edit", "--no-due"], n => n + ": no due"); return }
         const when = t => {
             const own = (t.due || "").length > 10 ? t.due.slice(11, 16) : ""
@@ -321,6 +327,7 @@ QtObject {
     }
 
     function clearDue(t) {
+        dueLeaves([t])
         cli.run(["edit", "--json", "--no-due", t.id], (d, err) => done(d, err, () => num(t) + ": no due"))
     }
 

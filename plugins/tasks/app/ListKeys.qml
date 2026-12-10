@@ -22,12 +22,56 @@ QtObject {
     // task gone from the view leaves its place, at most the last row. at: the place it had
     function repick(id, at) {
         const shown = app.shown
+        repicking = true
+        const next = leftFor(id, at)
         // Its place first: one task may show twice, also inside another
-        const i = !id || shown[at] && shown[at].id === id ? -1 : shown.findIndex(t => t.id === id)
+        const i = next >= 0 ? next : !id || shown[at] && shown[at].id === id ? -1 : shown.findIndex(t => t.id === id)
         app.current = i >= 0 ? i : Math.min(at, shown.length - 1)
         notePicked()
+        repicking = false
     }
-    function notePicked() { const t = app.shown[app.current]; app.pickedId = t ? t.id : "" }
+    function notePicked() {
+        const t = app.shown[app.current]
+        app.pickedId = t ? t.id : ""
+        if (!repicking) leaving = null          // picked by a key or a click: the rows' change is no longer the due's
+    }
+
+    // A due changed here (TaskEdits: the due menu and picker, Later, the page's due panel) doesn't take the list along
+    // (#4939): repick above found the picked task again where it went (Upcoming's later day, Today's other time) and the
+    // list scrolled after it, while moving today's tasks one by one wants to stay put. The picked row goes to the task
+    // that takes the moved one's place (the next one in the old order that stays, else the one before) and the scroll
+    // stays, as TaskList keeps contentY through a read. Only for the picked task; one that ends up where it was stays.
+    // leaving: { ids: {id: its due before}, order: the shown ids then, to: the task picked instead, once known, since }
+    property var leaving: null
+    property bool repicking: false
+    function dueLeaves(ts) {
+        const p = app.shown[app.current]
+        if (!p || !ts.some(t => t && t.id === p.id)) { leaving = null; return }
+        const ids = {}
+        for (const t of ts) if (t) ids[t.id] = t.due || ""
+        leaving = { ids: ids, order: app.shown.map(t => t.id), to: "", since: Date.now() }
+    }
+    // The row to pick instead of id's, or -1 to go on as before
+    function leftFor(id, at) {
+        const l = leaving, shown = app.shown
+        if (!l || !id || !(id in l.ids)) return -1
+        // An edit that failed, or never read: no later rows change goes by it
+        if (Date.now() - l.since > 15000) { leaving = null; return -1 }
+        // A later repick in the same read (Reads' own, with the id it took before) goes to the same one
+        if (l.to) { const j = shown.findIndex(t => t.id === l.to); return j }
+        const now = shown.find(t => t.id === id)
+        // Not yet read with its new due (a read begun before the edit), or still in its place: nothing to do yet
+        if (shown[at] && shown[at].id === id) { if ((shown[at].due || "") !== l.ids[id]) leaving = null; return -1 }
+        if (now && (now.due || "") === l.ids[id]) return -1
+        const from = l.order.indexOf(id)
+        const stays = k => !(l.order[k] in l.ids) && shown.some(t => t.id === l.order[k])
+        let k = from + 1
+        while (k < l.order.length && !stays(k)) k++
+        if (k >= l.order.length) { k = from - 1; while (k >= 0 && !stays(k)) k-- }
+        if (k < 0) { leaving = null; return -1 }
+        l.to = l.order[k]
+        return shown.findIndex(t => t.id === l.to)
+    }
     function picked() { return app.keys ? app.shown[app.current] || null : null }
     // The first key shows a row picked but hidden (the search's first) where it is; the next ones move it
     // ↓ ↑ j k pick the task the pointer last moved onto, before going on from the picked one, even as the first key; with

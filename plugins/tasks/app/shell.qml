@@ -134,6 +134,7 @@ ShellRoot {
         property string pickedId: ""        // its task, which it stays on when the rows change (ListKeys.repick, #4766)
         onCurrentChanged: listKeys.notePicked()
         function repick(id, at) { listKeys.repick(id, at) }
+        function dueLeaves(ts) { listKeys.dueLeaves(ts) }     // a due about to change: the list stays put (#4939)
         property bool keys: false           // the keys have moved in the list: its picked row shows
         function unpick() { current = -1; keys = false }
         // Several tasks marked at once (Marks, #3928): another view drops them, a read the ones gone from it

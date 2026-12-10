@@ -73,6 +73,7 @@ FloatingWindow {
     readonly property var looks: main.looks
     readonly property string today: main.today
     readonly property string helper: main.helper
+    function dueLeaves(ts) { main.dueLeaves(ts) }      // the main window's list stays put (#4939)
     readonly property var openTask: tasks.find(t => t.id === openId) || null
     // Its project, for New task's due (NewTask.due) inside it
     readonly property var view: openTask ? { kind: "list", id: openTask.list_id, name: openTask.list } : ({})

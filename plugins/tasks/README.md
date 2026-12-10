@@ -225,7 +225,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `e` | Write the note (Markdown; ⌘S saves) |
 | Space | The open tasks inside the picked one, shown under it or hidden (as a click on its `› 0/8`) |
 | Space on a task's page | A long note whole, or back to its first lines (also Show more, Show less, or a click on its faded end) |
-| `w` | Due: Today, Tomorrow, End of week, This weekend, Next week, Next month, or Pick a day… (a month: arrows, ⏎; Tab: the time). **Repeat…** makes it repeat every week, month or year on its due's day. A click on the due on a task's page opens the same; its priority has its own menu |
+| `w` | Due: Today, Tomorrow, End of week, This weekend, Next week, Next month, or Pick a day… (a month: arrows, ⏎; Tab: the time). **Repeat…** makes it repeat every week, month or year on its due's day. A click on the due on a task's page opens the same; its priority has its own menu. The list stays where it is when a due changes (here, `z` or Later): the pick goes to the next task, not after the moved one |
 | `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
 | `!` | High priority |
 | `b` | The task's type: Bug, Feature or Idea (or none), shown as a chip on its row; the type on a task's page opens the same. With tasks marked, all of them |
