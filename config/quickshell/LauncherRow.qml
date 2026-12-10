@@ -45,8 +45,15 @@ Rectangle {
     Item {
         id: slot
         visible: !row.noIcon
-        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter; verticalCenterOffset: row.topShift }
+        // A two-line row centres its icon on what the eye reads as the text: from the name's capitals to the first
+        // sub line's baseline (#4961). The text box's middle, as before, counts the sub line's descender room too, and
+        // the icon sat low, its foot at the sub line's baseline.
+        readonly property real textMid: (nameText.y + nameText.baselineOffset - nameCaps.tightBoundingRect("H").height
+                                          + subText.y + subText.baselineOffset) / 2
+        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter
+                  verticalCenterOffset: nameText.twoLines ? Math.round(textMid - row.height / 2) : row.topShift }
         width: row.launcher.iconSize; height: row.launcher.iconSize
+        FontMetrics { id: nameCaps; font: nameText.font }     // QML's FontMetrics has no capHeight
         LevelRing {      // row.slider (Home's lights): the brightness as a ring around the bulb
             id: brightRing
             anchors.centerIn: parent
