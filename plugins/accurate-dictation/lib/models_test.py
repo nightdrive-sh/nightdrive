@@ -69,13 +69,13 @@ class Models(unittest.TestCase):
             for name in names:
                 f = self.path(model, name)
                 f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_text("new" if name.startswith("ggml") else "old")
+                f.write_text("new")
 
     def run_it(self, *cuts):
         (self.home / "cuts").write_text("\n".join(cuts))
         (self.home / "log").write_text("")
         env = {"HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}", "TMPDIR": str(self.home),
-               "NIGHTDRIVE_TEST_WHISPER_SHA256": hashlib.sha256(b"new").hexdigest()}
+               "NIGHTDRIVE_TEST_MODEL_SHA256": hashlib.sha256(b"new").hexdigest()}
         r = subprocess.run([str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(list(self.home.glob("tmp.*")), [], "the throwaway config is left behind")
         self.assertEqual(list(self.models.rglob("*.aside")), [])
@@ -128,16 +128,29 @@ class Models(unittest.TestCase):
         self.path(P + "-int8", "encoder-model.int8.onnx").unlink()
         r, _ = self.run_it("always")
         self.assertEqual(r.returncode, 1)
-        self.assertEqual(self.path(P + "-int8", "vocab.txt").read_text(), "old")
+        self.assertEqual(self.path(P + "-int8", "vocab.txt").read_text(), "new")
 
-    def test_a_whisper_model_with_another_checksum_is_removed(self):
+    def test_a_file_with_another_checksum_is_removed(self):
+        # Every file of each model, Parakeet's too (#4847), not only Whisper's (#4810)
+        for model, names in FILES.items():
+            for name in names:
+                with self.subTest(model=model, name=name):
+                    self.setUp()
+                    self.fill()
+                    self.path(model, name).write_text("tampered")
+                    r, _ = self.run_it()
+                    self.assertEqual(r.returncode, 1)
+                    self.assertIn("checksum differs", r.stderr)
+                    self.assertIn(name, r.stderr)
+                    self.assertFalse(self.path(model, name).exists())
+
+    def test_the_pinned_sums_are_the_ones_used(self):
+        # Without the tests' own sum, the file must match the pinned one: "new" doesn't
         self.fill()
-        self.path("large-v3-turbo", "ggml-large-v3-turbo.bin").write_text("tampered")
-        r, _ = self.run_it()
+        env = {"HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}", "TMPDIR": str(self.home)}
+        r = subprocess.run([str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("checksum differs", r.stderr)
-        self.assertFalse(self.path("large-v3-turbo", "ggml-large-v3-turbo.bin").exists())
-
+        self.assertIn(P + "/encoder-model.onnx", r.stderr)
 
 if __name__ == "__main__":
     unittest.main()

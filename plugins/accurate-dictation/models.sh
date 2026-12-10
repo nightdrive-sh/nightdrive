@@ -5,9 +5,26 @@
 set -euo pipefail
 VOXTYPE="$HOME/.local/bin/voxtype-onnx"
 MODELS="$HOME/.local/share/voxtype/models"
-# Whisper's model, Hugging Face's ggerganov/whisper.cpp at resolve/main: the sha256 its LFS entry gives (#4810). A
-# changed or damaged file would otherwise run at every Finnish dictation. The tests give their own.
-WHISPER_SHA256=${NIGHTDRIVE_TEST_WHISPER_SHA256:-1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69}
+# Each file's sha256, as Hugging Face gives them at resolve/main (#4810, #4847): Whisper's from ggerganov/whisper.cpp,
+# Parakeet's from istupakov/parakeet-tdt-0.6b-v3-onnx, where Voxtype fetches them (its LFS entries; config.json and
+# vocab.txt, kept in git there, hashed from the download). A changed or damaged file would otherwise run at every
+# dictation. The tests give one of their own for every file.
+TEST_SHA256=${NIGHTDRIVE_TEST_MODEL_SHA256:-}
+P=parakeet-tdt-0.6b-v3
+PARAKEET=(
+  encoder-model.onnx=98a74b21b4cc0017c1e7030319a4a96f4a9506e50f0708f3a516d02a77c96bb1
+  encoder-model.onnx.data=9a22d372c51455c34f13405da2520baefb7125bd16981397561423ed32d24f36
+  decoder_joint-model.onnx=e978ddf6688527182c10fde2eb4b83068421648985ef23f7a86be732be8706c1
+  vocab.txt=d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d
+  config.json=666903c76b9798caf2c210afd4f6cd60b08a8dbf9800ec8d7a3bc0d2148ac466
+)
+PARAKEET_INT8=(
+  encoder-model.int8.onnx=6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09
+  decoder_joint-model.int8.onnx=eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70
+  vocab.txt=d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d
+  config.json=666903c76b9798caf2c210afd4f6cd60b08a8dbf9800ec8d7a3bc0d2148ac466
+)
+WHISPER=(ggml-large-v3-turbo.bin=1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69)
 # Seconds before each new try: Voxtype itself gives up after 30 s without data, and has no retry for a model's files
 PAUSES=(5 15 30)
 
@@ -52,13 +69,25 @@ fetch() {
   exit 1
 }
 
-P=parakeet-tdt-0.6b-v3
-fetch $P $P/{encoder-model.onnx,encoder-model.onnx.data,decoder_joint-model.onnx,vocab.txt,config.json}
-fetch large-v3-turbo ggml-large-v3-turbo.bin
-if [[ $(sha256sum <"$MODELS/ggml-large-v3-turbo.bin") != "$WHISPER_SHA256  -" ]]; then
-  rm -f "$MODELS/ggml-large-v3-turbo.bin"
-  echo "Whisper's model isn't the file expected (its checksum differs): removed. Install Accurate Dictation again." >&2
+# get MODEL DIR FILE=SHA256…: fetches the model, then checks every file against its sum. One that differs is removed,
+# so the next install fetches it again, and this stops: dictation must not run on it.
+get() {
+  local model=$1 dir=$2 pair f names=() bad=()
+  shift 2
+  for pair; do names+=("$dir${pair%%=*}"); done
+  fetch "$model" "${names[@]}"
+  for pair; do
+    f=${pair%%=*}
+    [[ $(sha256sum <"$MODELS/$dir$f") == "${TEST_SHA256:-${pair#*=}}  -" ]] && continue
+    rm -f "$MODELS/$dir$f"
+    bad+=("$dir$f")
+  done
+  ((${#bad[@]} == 0)) && return
+  echo "Not the files expected (their checksum differs), removed: ${bad[*]}. Install Accurate Dictation again." >&2
   exit 1
-fi
+}
+
+get $P $P/ "${PARAKEET[@]}"
+get large-v3-turbo "" "${WHISPER[@]}"
 # The fallback (whisper-cli, when the server is down) is the int8 model the daemon has always used
-fetch $P-int8 $P-int8/{encoder-model.int8.onnx,decoder_joint-model.int8.onnx,vocab.txt,config.json}
+get $P-int8 $P-int8/ "${PARAKEET_INT8[@]}"
