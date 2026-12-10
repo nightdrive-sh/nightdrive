@@ -174,7 +174,10 @@ arrives where auto-expand is on.
 - Merged snippet by snippet, by trigger: changes on two computers both stay. A trigger given two different texts keeps
   both: the Hub's under the trigger, the other as `TRIGGER (computer)`; remove the one you don't want.
 - The first sync keeps the snippets every computer had before joining.
+- A `snippets.json` edited by hand that doesn't read, or gives one trigger twice, stays on that computer until it is
+  fixed: `nightdrive hub status` says why.
 - Auto-expand (`nightdrive snippets enable`) stays each computer's own choice. The file stays readable by you alone.
+  The Hub's Ask Claude doesn't get your snippets.
 
 ## Task numbers
 

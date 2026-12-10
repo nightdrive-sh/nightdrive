@@ -10,8 +10,10 @@ A snippet is known by its trigger, so the merge goes trigger by trigger from the
   snippet of its own beside it, "TRIGGER (host)", which shows in Launcher › Tools › Snippets for the person to keep or
   remove (as Notes' and Tasks' copies do). A copy already there with the same text isn't made again.
 
-A side that isn't a list of snippets (a hand edit gone wrong) can't be merged: None, and the sync keeps this side aside
-(apps.Rule.keep_both); a broken Hub side gives way to a good one here, as the Hub keeps every version anyway.
+A side that isn't a list of snippets (a hand edit gone wrong), or that gives one trigger twice (only a hand edit does),
+can't be merged: problem() says why, and the sync neither sends such a file nor takes one from the Hub
+(snippets_rule.refuses). Should one meet the merge anyway, this side broken gives None (the sync keeps it aside,
+apps.Rule.keep_both), and a broken Hub side gives way to a good one here, as the Hub keeps every version anyway.
 """
 import json
 
@@ -21,21 +23,33 @@ def usable(s):
     return isinstance(s, dict) and isinstance(s.get("trigger"), str) and s["trigger"] and isinstance(s.get("text"), str)
 
 
-def parse(data):
-    """{trigger: snippet} of a file's bytes, None when it isn't a list of snippets. None data (no file): empty. Of two
-    rows with one trigger (only a hand edit makes them) the first, as the expansion picks."""
+def read(data):
+    """({trigger: snippet}, None) of a file's bytes, or (None, why it can't be merged). None data (no file): empty."""
     if data is None:
-        return {}
+        return {}, None
     try:
         rows = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
-        return None
+    except (UnicodeDecodeError, ValueError) as e:
+        return None, "it isn't JSON (%s)" % e
     if not isinstance(rows, list) or not all(map(usable, rows)):
-        return None
+        return None, "it isn't a list of {\"trigger\": text, \"text\": text}"
     out = {}
     for s in rows:
-        out.setdefault(s["trigger"], s)
-    return out
+        if s["trigger"] in out:
+            # Merged by trigger, one of the two would be lost
+            return None, "two snippets have the trigger %r" % s["trigger"]
+        out[s["trigger"]] = s
+    return out, None
+
+
+def parse(data):
+    """{trigger: snippet} of a file's bytes, None when it can't be merged (problem says why)."""
+    return read(data)[0]
+
+
+def problem(data):
+    """Why a file's bytes can't be merged, or None."""
+    return read(data)[1]
 
 
 def dump(snips):

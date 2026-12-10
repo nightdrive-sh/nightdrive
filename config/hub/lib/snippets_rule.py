@@ -10,6 +10,9 @@
   deleted on another computer is moved to the Hub's trash here, its mode with it.
 - The sync reads and writes it under the command's own lock (snippets.json.lock), so a snippet saved in the launcher
   meanwhile is neither lost nor writes over the Hub's.
+- A snippets.json the command can't read, or with one trigger twice, is neither sent nor taken from the Hub
+  (refuses): `nightdrive hub status` says why, and the other computers keep theirs.
+- The Hub's Ask copy doesn't sync it (apps.ONLY_APPS): what it holds would be typed on every desktop.
 - Auto-expand (`snippets enable`, a udev rule and a service) stays each computer's own choice. The daemon and the
   launcher read the file again when it changes, so what a sync brings expands at once.
 """
@@ -51,6 +54,11 @@ class SnippetsRule(apps.Rule):
 
     def merge(self, path, base, mine, theirs):
         return snippets_merge.merge(base, mine, theirs, apps.host()) if path == NAME else None
+
+    def refuses(self, path, data):
+        # A file the command can't read (a hand edit gone wrong) would leave every computer without snippets, and set
+        # and remove refusing there (#4749): it stays on the computer it was made on, said in `nightdrive hub status`
+        return snippets_merge.problem(data) if path == NAME else None
 
     def locked(self):
         # The command's flock (snippets: editing()); counted when taken again inside, so the rule's own methods may

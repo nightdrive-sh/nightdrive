@@ -1,7 +1,8 @@
 """Snippets between two devices through a Hub (snippets_rule.py, #4575): each device a throwaway home whose snippets
 the real `snippets` command writes, the Hub in memory (testhub.py). Snippets added, changed and removed on either side
 meet; the snippets each computer had before joining are all kept, and a trigger given two texts keeps both; the file
-stays mode 600 wherever the sync writes it; the desktop's other settings beside it never go to the Hub.
+stays mode 600 wherever the sync writes it; the desktop's other settings beside it never go to the Hub. A file the
+command can't read is neither sent nor taken (#4575's review), and the Hub's Ask copy doesn't sync Snippets.
 
     .github/ci/check.py --test config/hub/lib/snippets_sync_test.py
 """
@@ -15,6 +16,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import client as hubclient  # noqa: E402
 import devices  # noqa: E402
+import manifest as mf  # noqa: E402
 import testhub  # noqa: E402
 
 SNIPPETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../hypr/scripts/snippets")
@@ -154,6 +156,58 @@ class SnippetsSyncTest(unittest.TestCase):
         self.b.sync()
         self.a.sync()
         self.assertEqual(self.sa.all(), {})
+
+    def hand_edit(self, text):
+        with open(self.sa.file, "w") as f:
+            f.write(text)
+
+    def test_a_file_the_command_cant_read_stays_where_it_was_made(self):
+        self.sa.set("@@", "me@example.com")
+        self.sa.set("sig", "Sig")
+        self.join()
+        self.b.sync()
+        for broken in ('[{"trigger": "@@", "text": "me@example.com"},]\n',          # a trailing comma
+                       '[{"trigger": "@@", "text": "a"}, {"trigger": "@@", "text": "b"}]\n'):   # one trigger twice
+            self.hand_edit(broken)
+            rep = self.a.sync()["collections"]["snippets"]
+            self.assertIn("not sent", rep["skipped"].get("snippets.json", ""))
+            self.b.sync()
+            self.assertEqual(self.sb.all(), {"@@": "me@example.com", "sig": "Sig"})
+        # Mended, it goes as any edit
+        self.hand_edit('[{"trigger": "@@", "text": "new"}]\n')
+        self.a.sync()
+        self.b.sync()
+        self.assertEqual(self.sb.all(), {"@@": "new"})
+
+    def test_a_broken_file_on_the_hub_isnt_taken(self):
+        self.sa.set("@@", "me@example.com")
+        self.join()
+        self.b.sync()
+        hub = hubclient.Client(self.url)
+        try:
+            version = 0
+            for changes, _ in hub.changes("snippets", 0):
+                version = max([version] + [c["version"] for c in changes])
+            body = b"[oops\n"
+            hub.put("snippets", "snippets.json", body, version, mf.data_hash(body))
+        finally:
+            hub.close()
+        rep = self.b.sync()["collections"]["snippets"]
+        self.assertIn("not taken", rep["skipped"].get("snippets.json", ""))
+        self.assertEqual(self.sb.all(), {"@@": "me@example.com"})
+        # This computer's next edit goes over it
+        self.sb.set("sig", "Sig")
+        self.b.sync()
+        self.a.sync()
+        self.assertEqual(self.sa.all(), {"@@": "me@example.com", "sig": "Sig"})
+
+    def test_the_hubs_ask_copy_doesnt_sync_snippets(self):
+        self.sa.set("@@", "me@example.com")
+        self.b.env["NIGHTDRIVE_HUB_APPS"] = "tasks notes inbox"      # as config/hub/ask/turn.py's child_env
+        self.join()
+        self.b.sync()
+        self.assertFalse(os.path.exists(self.sb.file))
+        self.assertNotIn("snippets", self.b.sync()["collections"])
 
 
 if __name__ == "__main__":

@@ -264,6 +264,11 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
             self.agreed(path, st.version, st.hash, st.body)
             return
         data = st.body
+        why = self.rule.refuses(path, data)
+        if why:
+            # Not agreed either: this computer's next edit goes over it, merged with nothing of it (Rule.refuses)
+            self.report.skip(path, "the Hub's not taken: %s" % why)
+            return
         if here is not None and not (m and m["h"] == here) and way != fresh.HUBS:
             # Both sides changed (or a fresh start found two different files): merged, or the Hub's in place and ours
             # beside. A merge differs from the Hub's, so the push sends it in this same sync.
@@ -384,6 +389,10 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
         data = self.read(path)
         if mf.data_hash(data) != h:
             return      # changed since the scan: the next sync sends it as it is then
+        why = self.rule.refuses(path, data)
+        if why:
+            self.report.skip(path, "not sent: %s" % why)     # sent once mended; the other computers keep theirs
+            return
         for _ in range(3):
             try:
                 r = self.hub.put(self.name, path, data, base, h)

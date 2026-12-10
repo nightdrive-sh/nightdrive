@@ -72,7 +72,9 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   the live watch is on that folder only. Merged by trigger from the agreed version, and without one too
   (`merges_without_base`): what either side added, changed or removed; a trigger changed on both keeps the Hub's text
   and this computer's as `TRIGGER (host)`. Written mode 600 (`Rule.private`: the file, its agreed copy, a conflict's
-  copy), under the `snippets` command's own lock (`snippets.json.lock`). The daemon reads it again when its time
+  copy), under the `snippets` command's own lock (`snippets.json.lock`). A file the command can't read (or one trigger
+  twice) is neither sent nor taken from the Hub (`Rule.refuses`), said as skipped in the status. The Hub's Ask copy
+  syncs only the apps `NIGHTDRIVE_HUB_APPS` names (`apps.rules`), not Snippets. The daemon reads it again when its time
   changes and the launcher at each opening, so a sync's change needs no restart.
 - Settings (`lib/settings_rule.py`): `nightdrive sync`'s git bundles, `<machine>.bundle` in
   `~/.local/state/nightdrive/sync/bundles`, once the machine joined it (#3359). Each machine writes only its own, so the

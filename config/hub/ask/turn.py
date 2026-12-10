@@ -29,6 +29,9 @@ REPO = HERE.parents[2]
 LIMIT = 900             # seconds Claude gets for one turn (ask-claude's LIMIT)
 SYNC_WAIT = 120         # seconds a sync may take before the turn goes on without it
 SERVER = "nightdrive"   # the tools are mcp__nightdrive__*, as on the desktop
+# The apps the copy syncs, the most (apps.rules: not Snippets, whose texts a desktop types, #4575); the plugins of
+# server.PLUGINS among them make Notes' and Inbox's rules want their folders
+APPS = "tasks notes inbox"
 HOST = "hub"            # the copy's name where a device's name goes (an Inbox message's, a conflict's copy)
 CREDENTIAL = "claude-token"     # LoadCredentialEncrypted='s name (install.py)
 
@@ -73,7 +76,7 @@ def child_env(home, cid):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "XDG_", "NIGHTDRIVE_"))}
     env.pop("CREDENTIALS_DIRECTORY", None)
     env.update(HOME=str(home), NIGHTDRIVE_HOST=HOST, NIGHTDRIVE_HUB_NO_TIMER="1", DISABLE_AUTOUPDATER="1",
-               CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
+               CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", NIGHTDRIVE_HUB_APPS=APPS)
     env.setdefault("PATH", "/usr/bin:/bin")
     if cid:
         env["NIGHTDRIVE_ASK_ID"] = cid

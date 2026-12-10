@@ -69,6 +69,13 @@ class Merge(unittest.TestCase):
         self.assertEqual(merge(None, f(a="1"), b"not json"), {"a": "1"})
         self.assertEqual(merge(b"[", f(a="1"), f(b="2")), {"a": "1", "b": "2"})
 
+    def test_one_trigger_twice_isnt_merged(self):
+        twice = json.dumps([{"trigger": "a", "text": "1"}, {"trigger": "a", "text": "2"}]).encode()
+        self.assertIsNone(snippets_merge.merge(None, twice, f(b="2"), "laptop"))
+        self.assertIn("'a'", snippets_merge.problem(twice))
+        self.assertIsNone(snippets_merge.problem(f(a="1", b="2")))
+        self.assertIsNone(snippets_merge.problem(None))
+
 
 if __name__ == "__main__":
     unittest.main()

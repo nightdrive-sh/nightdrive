@@ -33,6 +33,9 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
   with the timer's sync;
 - flat: the collection's files are in its folder itself, and the folders under it are none of its business (Snippets'
   file among the desktop's own settings): the scan doesn't go into them;
+- refuses(path, data): why a file's content mustn't go to the Hub or come from it (Snippets': a file the app can't
+  read, which would leave every computer without its snippets), or None (the default): such a file is skipped and said
+  so in the status, this computer's own staying as it is;
 - private: its files may hold what others shouldn't read (Snippets'), so the sync writes them mode 600, here and in
   its own state folder.
 
@@ -51,6 +54,8 @@ import client as hubclient
 import nfc
 import settings
 import trouble
+
+ONLY_APPS = "NIGHTDRIVE_HUB_APPS"     # space-separated collections: the most this computer syncs (rules)
 
 
 def host():
@@ -107,6 +112,10 @@ class Rule:
 
     def locked(self):
         return contextlib.nullcontext()
+
+    def refuses(self, path, data):
+        """Why data mustn't be sent as path or written there from the Hub, or None. The default takes anything."""
+        return None
 
     def deletion_wins(self, path):
         """Whether path's deletion on one side wins over an edit of it on the other (the sync's rule is that an edit
@@ -227,4 +236,9 @@ def rules():
                      (deck_rule, "DeckRule"), (settings_rule, "SettingsRule")):
         if mod.wanted():
             found.append(getattr(mod, cls)())
+    # A copy that isn't a person's computer names the apps it syncs at most (the Hub's Ask: config/hub/ask/turn.py):
+    # Snippets, which every desktop has, would otherwise go to it too, and so would anything it wrote there
+    only = os.environ.get(ONLY_APPS)
+    if only is not None:
+        found = [r for r in found if r.name in only.split()]
     return {r.name: r for r in found}
