@@ -4,6 +4,7 @@ A KEY of the app's own names it; its first line starts a session in the folder g
 rules as the system prompt; later lines resume it there; it stays out of the sessions bar; new ends it, and the next
 line starts another. Claude Code is work_test.py's fake."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -47,6 +48,27 @@ class Chat(unittest.TestCase):
         self.ended(sid, 1)
         self.tasks("chat", "--json", "--dir", str(self.home), "--deny", rule, "say", KEY, "Again")
         self.assertIn(rule, self.calls(log, 2)[1]["argv"])         # a resumed turn too
+
+    def test_held_to_its_folder(self):
+        """--sandbox: its commands in Claude Code's sandbox, which they can't leave, the folder's own settings not read, and
+        an edit outside it asked, not auto mode's; without it none of that (#4901)"""
+        log = self.fakes()
+        sid = self.tasks("chat", "--json", "--dir", str(self.home), "--sandbox", "say", KEY, "Make it")["session"]
+        a = self.calls(log, 1)[0]["argv"]
+        settings = json.loads(a[a.index("--settings") + 1])["sandbox"]
+        self.assertEqual({k: settings[k] for k in ("enabled", "failIfUnavailable", "allowUnsandboxedCommands")},
+                         {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False})
+        self.assertEqual(settings["network"]["allowedDomains"], [])
+        self.assertEqual(a[a.index("--setting-sources") + 1], "user")
+        self.assertEqual(a[a.index("--permission-mode") + 1], "acceptEdits")
+        self.ended(sid, 1)
+        self.tasks("chat", "--json", "--dir", str(self.home), "--sandbox", "say", KEY, "Again")
+        self.assertIn("--settings", self.calls(log, 2)[1]["argv"])           # a resumed turn too
+        self.ended(sid, 2)
+        self.tasks("chat", "--json", "--dir", str(self.home), "say", "story:other", "Hi")
+        a = self.calls(log, 3)[2]["argv"]
+        self.assertNotIn("--settings", a)
+        self.assertEqual(a[a.index("--permission-mode") + 1], "auto")
 
     def test_none_until_written(self):
         shown = self.tasks("chat", "--json", "show", KEY)

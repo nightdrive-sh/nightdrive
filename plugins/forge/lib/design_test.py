@@ -169,6 +169,7 @@ class Chat(Library):
         for rule in ("Bash(nightforge print:*)", "Bash(nightforge stop:*)", "Bash(%s pause:*)" % design_chat.NIGHTFORGE):
             self.assertIn(rule, denied)
         self.assertLess(a.index("--deny"), a.index("say"))
+        self.assertLess(a.index("--sandbox"), a.index("say"))     # what holds when a rule misses (#4901)
 
     def test_its_command_quoted(self):
         with mock.patch.dict(os.environ, {"FORGE_LIBRARY": "/tmp/it's a library"}):
@@ -176,9 +177,29 @@ class Chat(Library):
         self.assertEqual(said[0], "FORGE_LIBRARY=/tmp/it's a library")
 
     def test_a_stop_that_doesnt_answer(self):
+        """No answer is fine once its turn has ended. One still running, or holding commands, keeps the template where it
+        is: it may still write there, and one asked for again would have its folder (#4901)"""
         name = design.new("clip")
+        shown = {"running": False, "background": []}
+
+        def run(argv, **_):
+            if "show" not in argv:
+                raise subprocess.TimeoutExpired("tasks", 30)
+            return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(shown))
+        with mock.patch.object(design_chat.subprocess, "run", side_effect=run):
+            design_chat.stop(name)
+            for still in ({"running": True}, {"background": ["a server"]}):
+                shown.update(still)
+                with self.subTest(still), mock.patch.object(design_chat, "STOP_WAIT", 0), \
+                        self.assertRaisesRegex(TemplateError, "hasn't ended"):
+                    design_chat.stop(name)
+                shown.update(running=False, background=[])
         with mock.patch.object(design_chat.subprocess, "run", side_effect=subprocess.TimeoutExpired("tasks", 30)):
-            design_chat.stop(name)                  # nothing to stop is fine, and so is no answer
+            design_chat.stop(name)                  # nothing to stop is fine, and so is no answer at all
+        with mock.patch.object(design_chat, "TASKS_CLI", "/nowhere/cli.py"), \
+                mock.patch.object(design_chat.subprocess, "run") as ran:
+            design_chat.stop(name)                  # without Tasks there is no conversation
+        ran.assert_not_called()
 
     def test_its_rules(self):
         name = design.new("clip")

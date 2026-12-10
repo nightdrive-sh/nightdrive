@@ -93,6 +93,20 @@ def take_queue(path):
     return "\n\n".join(texts)
 
 
+# An app's conversation held to its folder (chat.py --sandbox, #4901): its commands run in Claude Code's sandbox, with
+# no network and no socket (so no D-Bus, no keyring, no desktop) and writes only in its folder; none may leave it
+# (allowUnsandboxedCommands), and it doesn't start where there is none. A rule goes by how a command is spelled, the
+# sandbox by what it does
+SANDBOX = {"sandbox": {"enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True,
+                       "allowUnsandboxedCommands": False, "network": {"allowedDomains": []}}}
+
+
+def sandbox_args(spec):
+    """--settings with SANDBOX, and only the user's own settings: a project's in its folder, which the session may
+    write, could have hooks, and they run outside the sandbox"""
+    return ["--settings", json.dumps(SANDBOX), "--setting-sources", "user"] if spec.get("sandbox") else []
+
+
 def wants_extras(prompt):
     return bool(WANTS_EXTRAS.search(prompt or ""))
 
@@ -120,6 +134,7 @@ def argv(spec, resume, extras=False):
     else:
         a += ["--permission-mode", permission_mode(spec)]
     denied += spec.get("deny") or []        # an app's conversation's own (chat.py --deny, #4789)
+    a += sandbox_args(spec)
     if denied:
         a += ["--disallowedTools", *denied]
     if not extras:
@@ -212,7 +227,11 @@ class Claude:
 
 
 def permission_mode(spec):
-    return "default" if spec["mode"] == "ask" else "plan" if spec["mode"] == "plan" else plan_mode.do_mode(spec)
+    """One held to its folder (sandbox) edits there by itself, and an edit anywhere else is asked on the app's pane:
+    auto mode would let one through that a later command, outside the sandbox, runs (#4901)"""
+    if spec["mode"] in ("ask", "plan"):
+        return "default" if spec["mode"] == "ask" else "plan"
+    return "acceptEdits" if spec.get("sandbox") else plan_mode.do_mode(spec)
 
 
 def result_end(e):
@@ -457,11 +476,11 @@ def turn_began(spec):
 def started_as(spec, begun=None):
     """What Claude took from its command line and environment as it started, which a running one can't be told (its
     mode and model it can: handed): a message for a held process wanting other values needs a new one (runs._launch,
-    #4708). Its account (CLAUDE_CONFIG_DIR), effort, Ask's read-only tools or not, and the rules it may not run.
+    #4708). Its account (CLAUDE_CONFIG_DIR), effort, Ask's read-only tools or not, the rules it may not run and its sandbox.
     begun: the spec's values as Claude was started, where they have changed since"""
     s = {**spec, **(begun or {})}
     return {"config": (s.get("env") or {}).get("CLAUDE_CONFIG_DIR") or "", "effort": s.get("effort") or "",
-            "ask": s.get("mode") == "ask", "deny": sorted(s.get("deny") or [])}
+            "ask": s.get("mode") == "ask", "deny": sorted(s.get("deny") or []), "sandbox": bool(s.get("sandbox"))}
 
 
 def handed(claude, spec, spec_path):

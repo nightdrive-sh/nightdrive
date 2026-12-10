@@ -12,6 +12,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 
 import design
 import slicer
@@ -22,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TASKS_CLI = os.path.join(HERE, "..", "..", "tasks", "lib", "cli.py")
 NIGHTFORGE = os.path.join(os.path.dirname(HERE), "bin", "nightforge")
 STOP_WAIT = 30              # s
+STOP_LOOK = 0.5             # s: how often a stopped turn is looked at until it has ended
 ACTIONS = ("show", "say", "stop", "permit", "new")
 EXAMPLE = "hook"
 
@@ -47,7 +49,8 @@ No code and no file names: they see the model.
 a ready model from the web is better (Forge takes STL, 3MF, OBJ and STEP). What holds a person, a load overhead, mains \
 electricity, heat or food isn't safe printed like this: say so, and don't design what someone would be hurt by if it broke.
 7. Never print or touch the printer: no `nightforge print`, `pause`, `stop` or the rest (they are refused here). Only the user sees whether the bed is empty. \
-Change nothing outside {folder}, and template.scad and versions/ there only through the commands above.
+Change nothing outside {folder}, and template.scad and versions/ there only through the commands above. Your commands \
+run in a sandbox: no network, and they write only in {folder} and the temporary folder.
 
 How a template is written. Line 1 `// its name`, 2 `// what it is, in a sentence`, 3 `// Icon: a Lucide icon's name`, 4 \
 `// Print: what a print of it is called`, where {{field}} is a field's value. Optionally line 5 `// Brim: 5` (mm) when it always \
@@ -80,7 +83,8 @@ def key(folder):
 def denied():
     """--deny rules for tasks chat: the printer's commands (cli.DESIGN_CHAT_REFUSES, as rule 7 says) as the session could
     spell them. Denied on every turn, whatever auto mode would allow; cli.py refuses them too in a Forge conversation's
-    environment (NIGHTDRIVE_CHAT), however they are spelled (#4789)."""
+    environment (NIGHTDRIVE_CHAT), however they are spelled (#4789). Both only slow a template written to make Claude
+    print: the sandbox (argv's --sandbox) is what holds against it (#4901)."""
     from cli import DESIGN_CHAT_REFUSES
     cli = os.path.join(HERE, "cli.py")
     runs = {"nightforge", NIGHTFORGE, os.path.realpath(NIGHTFORGE), command(), cli, "python3 " + cli, "python3 -I " + cli}
@@ -128,7 +132,8 @@ def argv(name, action, rest):
     if action == "say":
         design.fresh(name)
         called = next(t["name"] for t in templates.own_templates() if t["id"] == name)
-        options = ["--dir", folder, "--name", called + " · Forge", "--system", system(name, fields), *denied(), *options]
+        # --sandbox: its commands can't reach the printer, however they are written (#4901)
+        options = ["--dir", folder, "--name", called + " · Forge", "--system", system(name, fields), *denied(), "--sandbox", *options]
     return [sys.executable, TASKS_CLI, "chat", *options, action, key(folder), "--", *words]
 
 
@@ -139,9 +144,29 @@ def run(name, action, rest):
 
 
 def stop(name):
-    """Its turn, if one runs: the template goes to the trash from under it. Nothing to stop is fine, and so is one that
-    doesn't answer: the trash shouldn't fail with a traceback and leave the template (#4789)."""
+    """Its turn, if one runs: the template goes to the trash from under it. Nothing to stop is fine, and no Tasks is
+    nothing to stop. One still running after STOP_WAIT is a TemplateError, the template left where it is: it may still
+    write there, and a template asked for again at once would have the same folder (#4789, #4901)."""
+    if not os.path.isfile(TASKS_CLI):
+        return
+    until = time.monotonic() + STOP_WAIT
     try:
         subprocess.run(argv(name, "stop", []), capture_output=True, stdin=subprocess.DEVNULL, timeout=STOP_WAIT)
     except subprocess.TimeoutExpired:
         pass
+    while busy(name):
+        if time.monotonic() >= until:
+            raise TemplateError("Claude's turn on it hasn't ended yet: try again in a moment")
+        time.sleep(STOP_LOOK)
+
+
+def busy(name):
+    """Whether its conversation still runs a turn, or holds commands between turns. One that can't be asked runs none:
+    tasks chat stop has said what it could"""
+    try:
+        r = subprocess.run(argv(name, "show", ["--json"]), capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                           timeout=STOP_WAIT)
+        shown = json.loads(r.stdout) if r.returncode == 0 else {}
+    except (subprocess.TimeoutExpired, ValueError):
+        return False
+    return bool(shown.get("running") or shown.get("background"))

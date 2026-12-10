@@ -198,6 +198,39 @@ class Apart(unittest.TestCase):
             self.make("function f(n) = n == 0 ? [1, 2, 3] : concat(f(n - 1), f(n - 1));\necho(len(f(40)));\ncube(1);\n", timeout=40)
 
 
+class InChat(unittest.TestCase):
+    """In a Forge conversation's sandbox, where bubblewrap can't make its rooms, OpenSCAD runs with its limits alone
+    (#4901); anywhere else bubblewrap or nothing."""
+    def sandbox(self, chat="forge:/x/clip#1", runtime="1", userns="0"):
+        env = {k: v for k, v in (("NIGHTDRIVE_CHAT", chat), ("SANDBOX_RUNTIME", runtime)) if v}
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "max_user_namespaces")
+        with open(path, "w", encoding="ascii") as f:
+            f.write(userns + "\n")
+        clean = {k: v for k, v in os.environ.items() if k not in ("NIGHTDRIVE_CHAT", "SANDBOX_RUNTIME")}
+        return mock.patch.dict(os.environ, {**clean, **env}, clear=True), mock.patch.object(scad, "USERNS", path)
+
+    def test_only_all_three(self):
+        for args, inside in (({}, True), ({"chat": "story:1"}, False), ({"chat": ""}, False), ({"runtime": ""}, False),
+                             ({"userns": "15000"}, False)):
+            env, userns = self.sandbox(**args)
+            with self.subTest(args), env, userns:
+                self.assertEqual(scad.in_chat_sandbox(), inside)
+
+    def test_its_limits_without_bubblewrap(self):
+        env, userns = self.sandbox()
+        ran = mock.Mock(side_effect=OSError(2, "not run"))
+        with env, userns, mock.patch.object(scad, "command", return_value="/usr/bin/openscad"), \
+                mock.patch.object(scad.subprocess, "run", ran), self.assertRaises(TemplateError):
+            scad.make("/tmp/t/draft.scad", {"width": 5}, "/tmp/t/model.stl", own=True)
+        argv = ran.call_args[0][0]
+        self.assertEqual(argv[:4], scad.limits())
+        self.assertNotIn("bwrap", " ".join(argv))
+        self.assertEqual(argv[argv.index("-o") + 1:], ["/tmp/t/model.stl", "-D", "width=5", "/tmp/t/draft.scad"])
+        self.assertIn("HOME=/tmp/t", argv)
+
+
 # The borrowed classes' own tests run where they are
 for _name in [n for n in dir(cli_test.Cli) if n.startswith("test_")]:
     setattr(Own, _name, None)

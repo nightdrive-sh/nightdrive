@@ -14,11 +14,15 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
 - **What it may not run** (--deny, a Claude Code permission rule such as "Bash(nightforge print:*)", once for each) is
   denied on every turn, auto mode or not (#4789), and its tools' environment has NIGHTDRIVE_CHAT=KEY, so a command
   can refuse what an app's conversation shouldn't do even when a rule misses its spelling.
+- **Held to its folder** (--sandbox, #4901): its commands run in Claude Code's sandbox (turn.SANDBOX), with no network
+  and no socket, writing only in its folder, and an edit outside it is asked on the pane. What the rules only slow
+  down (another spelling, an unset NIGHTDRIVE_CHAT, the printer's address with a key from the keyring) can't reach
+  anything there. Given with every line written, as the rules are.
 - **Its account** is the one it began on (account.of_session), else the caller's.
 - Not in the sessions bar (runs_bar lists a task's and a PM's runs): its app's window shows it.
 
     cli.py chat [--json] show KEY            its session, state and conversation ({session: ""} before one)
-    cli.py chat [--json] --dir DIR --name NAME [--system TEXT] [--deny RULE]... [--address A] [--replace OLD] say KEY TEXT
+    cli.py chat [--json] --dir DIR --name NAME [--system TEXT] [--deny RULE]... [--sandbox] [--address A] [--replace OLD] say KEY TEXT
                                              the user's line: kept while a turn runs, else a turn (a new session the
                                              first time)
     cli.py chat [--json] stop KEY            cli.py chat [--json] [--answer T]... [--say T] [--request ID] permit KEY allow|deny
@@ -109,13 +113,13 @@ def config(sid):
     return (account.env_value(kept) or "") if kept else None
 
 
-def start(key, text, folder, name, system="", deny=()):
+def start(key, text, folder, name, system="", deny=(), sandbox=False):
     """A turn with text; while one runs, text goes to it (already, delivered: runs.say)"""
     with starting(key):
-        return _start(key, text, folder, name, system, deny)
+        return _start(key, text, folder, name, system, deny, sandbox)
 
 
-def _start(key, text, folder, name, system, deny=()):
+def _start(key, text, folder, name, system, deny=(), sandbox=False):
     row = entry(key)
     sid = row.get("session", "")
     if one_run.alive(sid):
@@ -134,7 +138,7 @@ def _start(key, text, folder, name, system, deny=()):
     said = "\n\n".join(left + [text]) if left else text
     try:
         how = runs.launch(sid, 0, kept.get("name") or name, where, "do", said, kept.get("model", ""),
-                          kept.get("effort", ""), system=system, config=conf, deny=list(deny),
+                          kept.get("effort", ""), system=system, config=conf, deny=list(deny), sandbox=sandbox,
                           env={pm.COMPACT_VAR: pm.COMPACT_WINDOW, CHAT_VAR: key})
     except BaseException:
         runs.put_back(sid, left)        # its turn didn't come: they wait on
@@ -143,7 +147,7 @@ def _start(key, text, folder, name, system, deny=()):
     return out if how == "turn" else dict(out, already=True, delivered=how)
 
 
-def say(key, text, folder="", name="", system="", address="", replace="", deny=()):
+def say(key, text, folder="", name="", system="", address="", replace="", deny=(), sandbox=False):
     """The user's line: in a running turn's queue, typed into a terminal that shows the session, else a turn.
     replace: your queued message this one takes the place of (#4052)"""
     sid = session(key)
@@ -162,7 +166,7 @@ def say(key, text, folder="", name="", system="", address="", replace="", deny=(
         import control
         control.type_text(address, text, True)
         return dict(out, session=sid, typed=True, queued=False)
-    out = start(key, text, folder, name, system, deny)
+    out = start(key, text, folder, name, system, deny, sandbox)
     return dict(out, typed=False, replaced=False, **runs.went(out))
 
 
@@ -223,7 +227,7 @@ def cmd_chat(a):
     if not text and not a.replace:
         raise ValueError("Nothing to say.")
     out = say(a.key, text, a.dir or "", a.name or "", a.system or "", a.address or "", a.replace or "",
-              a.deny or [])
+              a.deny or [], a.sandbox)
     return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"]
                                else "Kept for the next turn." if out["queued"] else "Sent to the running turn." if out.get("sent")
                                else "A turn with it.")
@@ -235,6 +239,7 @@ def add_commands(command):
     c.add_argument("--name", help="say: the session's name")
     c.add_argument("--system", help="say: added to the system prompt on every turn")
     c.add_argument("--deny", action="append", metavar="RULE", help="say: a permission rule it may not run (#4789)")
+    c.add_argument("--sandbox", action="store_true", help="say: its commands in Claude Code's sandbox, held to its folder (#4901)")
     c.add_argument("--address")
     c.add_argument("--replace", help="say: your queued message to change into this one (#4052)")
     c.add_argument("--answer", dest="chosen", action="append")
