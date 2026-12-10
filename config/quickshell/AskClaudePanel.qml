@@ -57,6 +57,7 @@ Item {
     readonly property int threadFontSize: Theme.size.text + 2
     readonly property int fieldAbove: 10    // more room between the conversation and the field
     readonly property int startGap: 20      // and between the start's last line and the field
+    readonly property real captureDelay: 0.3  // s from closing the card to About this window's capture: a frame or two
     readonly property color fieldColor: Theme.sel   // your requests' bubbles: the theme's highlight, clear on the glass
     readonly property int fieldSide: 6      // and on its left and right, inside the card's pad (the keys keep in line)
     property color background: "transparent"   // the card's, for the conversation's fade
@@ -254,10 +255,17 @@ Item {
         selColor: p.fieldColor
         onBack: p.takeKeys()
         onTyped: text => field.begin(field.text + text)
-        onAsked: text => p.send(text)
+        // A suggestion goes alone: what was written and pasted for another request stays in the field for it (review)
+        onAsked: text => { if (!p.session.ask(text, false, [])) p.refuse() }
         onRefused: p.refuse()
-        // ⌘⌃C's capture, as the key does: it gathers from the window behind and comes back here as a piece
-        onCapture: Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/send-capture"])
+        // ⌘⌃C's capture, as the key does: it gathers from the window behind and comes back here as a piece. The card
+        // closes first and the capture waits for it to be gone, or its screenshot would have the card over the window,
+        // and the window has the keyboard back for a file manager's copy (review); `attach` opens the card again
+        onCapture: {
+            p.close()
+            Quickshell.execDetached(["bash", "-c", 'sleep "$1" && exec "$2"', "_", String(p.captureDelay),
+                                     Quickshell.env("HOME") + "/.config/hypr/scripts/send-capture"])
+        }
     }
 
     // No line between the conversation and the field (#3977): the field's own box sets it apart, as in Tasks

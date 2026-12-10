@@ -67,8 +67,8 @@ FocusScope {
         if (it.kind === "recent") {
             if (session.openAnywhere(it.c.id)) back()
             else refused()
-        } else if (it.t.capture) capture()
-        else asked(it.t.ask)
+        } else if (it.t.capture) { back(); capture() }   // the keys back to the field, for when the card opens again
+        else { back(); asked(it.t.ask) }
     }
 
     onVisibleChanged: if (visible) refresh()
