@@ -22,6 +22,7 @@ Item {
     signal refused()                            // Enter with nothing to send
     signal paged(int dir)                       // PgUp (-1) / PgDn (1): the conversation's, not the field's
     signal detach(string text)                  // ⌘O: the conversation into a window of its own (#4502)
+    signal settings()                           // ⌘,: Settings › Ask Claude, as an app's ⌘, opens its settings (#4945)
     property var session: AskClaudeSession      // whose busy, stop and card the keys act on (a window's own, #4502)
     // ⌘C / ⌃C with nothing selected here: the view copies what is selected in the conversation (#1904); true = it did
     property var copyElsewhere: () => false
@@ -122,6 +123,8 @@ Item {
                     f.detach(text); event.accepted = true
                 } else if (cmd && event.key === Qt.Key_H) {
                     f.history(); event.accepted = true
+                } else if (cmd && event.key === Qt.Key_Comma) {
+                    f.settings(); event.accepted = true
                 } else if (event.key === Qt.Key_Backspace && (event.modifiers & Qt.MetaModifier) && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
                     // ⌘⌫ to the line's start: keyd sends it as Meta+Backspace over a Nightdrive window (plugins/keyd/app.conf,
                     // #4806), which a TextEdit ignores

@@ -143,6 +143,8 @@ Item {
                 p.close()
             }
             onLeaving: p.close()
+            // In the launcher, which closes the toast as it opens (shell.qml); what was written waits in the field
+            onSettings: Quickshell.execDetached(["qs", "ipc", "call", "launcher", "openLevel", "askclaudeprefs"])
             onRefused: p.refuse()
             onPaged: dir => thread.page(dir)
             copyElsewhere: () => { if (!thread.copySelection()) return false; p.copied = true; copiedTimer.restart(); return true }
@@ -258,6 +260,7 @@ Item {
         // A suggestion goes alone: what was written and pasted for another request stays in the field for it (review)
         onAsked: text => { if (!p.session.ask(text, false, [])) p.refuse() }
         onRefused: p.refuse()
+        onSettings: field.settings()
         // ⌘⌃C's capture, as the key does: it gathers from the window behind and comes back here as a piece. The card
         // closes first and the capture waits for it to be gone, or its screenshot would have the card over the window,
         // and the window has the keyboard back for a file manager's copy (review); `attach` opens the card again

@@ -21,6 +21,7 @@ FocusScope {
     signal asked(string text)     // a suggestion to send
     signal capture()              // About this window: ⌘⌃C's
     signal refused()              // another conversation is running: there is one at a time
+    signal settings()             // ⌘,: Settings › Ask Claude, as the field's
 
     // --- Tunables ---
     readonly property int headSize: Theme.size.display   // the heading: big, as the card's own title
@@ -86,6 +87,7 @@ FocusScope {
         else if (k === Qt.Key_Down || k === Qt.Key_Right || k === Qt.Key_Tab) move(1)
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) activate(current)
         else if (k === Qt.Key_Escape) leave()
+        else if (k === Qt.Key_Comma && (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) settings()   // ⌘, as in the field
         else if (event.text !== "" && event.text >= " " && !(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
             current = -1
             typed(event.text)

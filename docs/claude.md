@@ -26,6 +26,7 @@ the bar is off.
 | ⌘O | Move the conversation into a window of its own |
 | ⌘H | The conversations of the last 7 days |
 | ↑ in the empty field | Pick from Try and Recent (Enter takes it, Esc goes back) |
+| ⌘, | Settings › Ask Claude |
 | PgUp, PgDn | Scroll a long answer; text dragged over with the mouse is copied with ⌘C |
 | Esc, or a click beside it | Close the toast, without stopping Claude |
 
