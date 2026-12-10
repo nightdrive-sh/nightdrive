@@ -7,17 +7,25 @@ held) may end while that one sleeps, and the phone would hear of it only once it
 So the printer's computer (awake.py) leaves a mark on the server as it begins one: forge/end.AT.ID.gcode, AT its Unix
 time then (dots, so that later.py takes it for no job of its own). The end goes from whichever computer takes the mark
 first: the watch as soon as it sees the end, the printer's computer only WAIT after, so that a starter that is awake
-always tells it itself. The watch takes it by deleting it. The printer's computer takes it by renaming it
-told.AT.ID.gcode, and only when its own Companion would push it now (a phone subscribed there, nobody at it, no Do not
-disturb): it pushes it itself, as the watch's signal would go (pushwatch.Outside), not through its bus, where the
-signal would be a second done for its rules. A relay that takes nothing puts the mark back. The watch, on waking,
-finds it told and marks its own done or failed told_by "printer", which Companion doesn't push again. A rename or a
-delete succeeds only once, so the phone hears of it once. A told mark that no watch comes for goes after KEEP.
+always tells it itself. A rename or a delete succeeds only once, so only one of them takes it.
+
+- The watch takes it by deleting it, and tells the phone as before.
+- The printer's computer takes it only when its own Companion would push it now (a phone subscribed there, nobody at it,
+  no Do not disturb), and pushes it itself, as the watch's signal would go (pushwatch.Outside), not through its bus,
+  where it would be a second done for its rules. It renames the mark telling.AT.ID.gcode first, and once a relay took
+  it, told.AT.ID.DEVICES.gcode: the devices it reached (Companion's ids, joined by _). Nothing reached, a failure or a
+  stop puts it back to end.
+- The watch that finds it told marks its done or failed told_by "printer", told_to the devices, and Companion pushes it
+  to its other devices only: a phone subscribed on one computer alone still hears. One that finds it telling waits for
+  it up to TELLING, then takes it: told twice rather than never.
+
+A mark that no watch comes for goes after KEEP, and an end that OctoPrint dates more than STALE ago isn't pushed.
 """
 import os
 import re
 import sys
 import tempfile
+import time
 
 import later
 import library
@@ -27,8 +35,11 @@ WAIT = 90                   # seconds the printer's computer leaves the end to t
 STARTING = 60               # a print begun this recently may not show as printing yet
 SAME = later.GRACE + 300    # a mark this near the watch's begin is of its print: a start may be late by GRACE, and the
                             # watch of one that ended in its sleep has the planned start; the two clocks differ too
-KEEP = 7 * 24 * 3600        # a told mark is deleted after this, when no watch came for it
-MARK = re.compile(r"(end|told)\.(\d+)\.(.+)\.gcode")
+TELLING = 60                # seconds the watch waits for a push under way on the printer's computer
+KEEP = 30 * 24 * 3600       # a mark is deleted after this, when no watch came for it
+STALE = 3600                # an end older than this isn't news for the phone any more
+NAME_MAX = 200              # characters of a told mark's name: the devices beyond are left out (and told twice)
+MARK = re.compile(r"(end|telling|told)\.(\d+)\.([a-z0-9-]+)(?:\.([A-Za-z0-9_-]+))?\.gcode")
 COMPANION = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "config", "companion", "lib")
 
 
@@ -45,14 +56,20 @@ def companion():
         return None
 
 
-def path(kind, at, id):
-    return "%s/%s.%d.%s.gcode" % (later.FOLDER, kind, at, id)
+def path(kind, at, id, devices=()):
+    """A mark's path on the server; a told one's name lists the devices (no _ in a device's id) as far as it fits."""
+    name, shown = "%s.%d.%s" % (kind, at, id), []
+    for d in devices:
+        if len(name) + len("_".join(shown + [d])) + len(".gcode") + 1 > NAME_MAX:
+            break
+        shown.append(d)
+    return "%s/%s%s.gcode" % (later.FOLDER, name, "." + "_".join(shown) if shown else "")
 
 
 def marks(driver):
-    """[(kind, at, id)] on the server."""
+    """[(kind, at, id, devices)] on the server."""
     found = [MARK.fullmatch(name) for name in driver.files(later.FOLDER)]
-    return [(m[1], int(m[2]), m[3]) for m in found if m]
+    return [(m[1], int(m[2]), m[3], tuple(m[4].split("_")) if m[4] else ()) for m in found if m]
 
 
 def mark(driver, id, at):
@@ -64,18 +81,21 @@ def mark(driver, id, at):
         driver.send(file, path("end", int(at), id))
 
 
-def told_elsewhere(driver, id, at):
-    """For the watch, as its print ends: whether the printer's computer has told the phone already. When it hasn't, the
+def told_elsewhere(driver, id, at, sleep=time.sleep):
+    """For the watch, as its print ends: the devices the printer's computer told already, None when it didn't. Then the
     watch takes the mark, so that it never will."""
-    for _ in range(2):                  # the printer's computer may rename it in between
+    for _ in range(TELLING // 2 + 2):
         mine = [m for m in marks(driver) if m[2] == id and abs(m[1] - at) <= SAME]
         if any(m[0] == "told" for m in mine):
             for m in mine:
                 driver.delete(path(*m))
-            return True
+            return sorted({d for m in mine if m[0] == "told" for d in m[3]})
+        if any(m[0] == "telling" for m in mine) and _ < TELLING // 2:
+            sleep(2)                    # a push under way there
+            continue
         if not mine or any([driver.delete(path(*m)) for m in mine]):
-            return False
-    return False
+            return None
+    return None                         # renamed each time: tell it here
 
 
 class Ends:
@@ -87,13 +107,21 @@ class Ends:
         self.ended = {}             # mark -> (when its print was first seen over, the printer's status then)
         self.left = set()           # marks left to the watch, as the phone couldn't be told from here
 
+    def pending(self):
+        """An end it may still tell: the computer stays awake for it."""
+        return any(m not in self.left for m in self.ended)
+
     def look(self, driver, s):
         now, open_ = self.wall(), set()
         for m in marks(driver):
-            kind, at, id = m
+            kind, at, id, _ = m
+            if now - at > KEEP:
+                driver.delete(path(*m))
+                continue
+            if kind == "telling":       # a stop in the middle of a push: it may not have gone
+                driver.move(path(*m), path("end", at, id))
+                continue
             if kind == "told":
-                if now - at > KEEP:
-                    driver.delete(path(*m))
                 continue
             open_.add(m)
             if (s["busy"] and s["file"] == id + ".gcode") or now - at < STARTING:
@@ -101,39 +129,46 @@ class Ends:
                 continue
             since, first = self.ended.setdefault(m, (now, s))
             if now - since >= WAIT and m not in self.left:
-                self.tell(driver, m, *about(driver, first, at, id))
+                self.tell(driver, m, now, *about(driver, first, at, id))
         self.ended = {m: v for m, v in self.ended.items() if m in open_}
         self.left &= open_
 
-    def tell(self, driver, m, topic, data):
+    def tell(self, driver, m, now, topic, data, ended):
         phone = self.phone()
         why = phone.why_not(topic, data) if phone else "no Companion here"
+        if not why and ended is not None and now - ended > STALE:
+            why = "it ended long ago"
+        self.left.add(m)                # tried once: else the watch tells it as it wakes, as before
         if why:
-            # Once: the watch tells it as it wakes, as before
             print("forge: the end of %s is left to the computer it was set on: %s" % (data["name"], why), flush=True)
-            self.left.add(m)
             return
-        told = path("told", *m[1:])
-        if not driver.move(path(*m), told):
+        kind, at, id, _ = m
+        telling, took = path("telling", at, id), []
+        if not driver.move(path(*m), telling):
             return                      # the watch took it meanwhile
-        if not phone.push(topic, data):
-            driver.move(told, path(*m))
-            self.left.add(m)
+        try:
+            phone.push(topic, data, took)
+        except Exception as e:          # noqa: BLE001  whatever it was, the mark goes back
+            print("forge: the end of %s didn't reach the phone: %s" % (data["name"], e), flush=True)
+        finally:
+            driver.move(telling, path("told", at, id, took) if took else path(*m))
 
 
 def about(driver, s, at, id):
-    """The topic and data of the watch's done or failed for it. `s` is the printer as it was first seen after the end."""
+    """The topic and data of the watch's done or failed for it, and when OctoPrint says it ended (None when it doesn't).
+    `s` is the printer as it was first seen after the end."""
     file = id + ".gcode"
     p = library.sent(file)          # the library is on the computer it was set on, unless that is this one
     out = {"id": id, "name": p.data["name"] if p else id.replace("-", " ").capitalize(),
            "copies": p.data.get("copies") if p else None, "material": p.data.get("material") if p else None}
-    if s["done"] and s["file"] == file:
-        return "forge.print.done", {**out, "seconds": s["elapsed"], "took": duration(s["elapsed"])}
     past = driver.outcome(file, at)
+    ended = past and past.get("date")
+    if s["done"] and s["file"] == file:
+        return "forge.print.done", {**out, "seconds": s["elapsed"], "took": duration(s["elapsed"])}, ended
     seconds = past and past["seconds"]
     if past and past["done"]:
-        return "forge.print.done", {**out, "seconds": seconds, "took": duration(seconds)}
+        return "forge.print.done", {**out, "seconds": seconds, "took": duration(seconds)}, ended
     if s["state"] in ("off", "error"):
         return "forge.print.failed", {**out, "reason": "printer", "message": s["message"] or "the printer went off",
-                                      "seconds": seconds}
-    return "forge.print.failed", {**out, "reason": "stopped", "message": "stopped", "seconds": seconds}
+                                      "seconds": seconds}, ended
+    return "forge.print.failed", {**out, "reason": "stopped", "message": "stopped", "seconds": seconds}, ended

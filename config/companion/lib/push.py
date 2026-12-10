@@ -155,21 +155,26 @@ class Pusher:
             return "someone is at the computer"
         return ""
 
-    def push(self, p):
-        """→ how many relays took it; 0 when it didn't go (why_not), with no key or no subscription"""
+    def push(self, p, took_by=None):
+        """→ how many relays took it; 0 when it didn't go (why_not), with no key or no subscription. p's `skip`: devices
+        told already (another computer pushed it, #4981); took_by, a list, gets the devices it reached"""
         if self.why_not(p):
             return 0
         subs = self.store.read()
         key = self.key() if subs else None
         if not key:
             return 0
-        data, gone, took = content(p), [], 0
-        for s in subs.values():
+        data, gone, took, skip = content(p), [], 0, set(p.get("skip") or ())
+        for device, s in subs.items():
+            if device in skip:
+                continue
             code = self.send(s, data, key, TTL)
             if code in (404, 410):
                 gone.append(s.get("endpoint"))
             elif 200 <= code < 300:
                 took += 1
+                if took_by is not None:
+                    took_by.append(device)
             else:
                 print(f"companion: push: the relay answered {code}", flush=True)
         if gone:

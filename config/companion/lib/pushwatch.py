@@ -18,7 +18,8 @@ read as the watch connects and kept as it changes.
 Forge's go from the one computer that follows the print (its watch service, where it was started), as its signals are on
 that computer's bus only: one notification per print, whichever computers have Companion (#4578). Except for one that the
 printer's computer began for it, later, whose end that one pushes itself (Outside) when the other sleeps through it; the
-other's done or failed then say told_by and don't go again (plugins/forge/lib/ends.py, #4981).
+other's done or failed then say told_by, and go only to the devices not in their told_to (plugins/forge/lib/ends.py,
+#4981).
 """
 import json
 import os
@@ -75,7 +76,13 @@ def payload(msg):
         # its id: the notification's Done and Later answer it (remindapi.py, #4498)
         return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind", "remind": str(d.get("id") or "")}
     if t in ("forge.print.done", "forge.print.failed"):
-        return None if d.get("told_by") else forge(t, d)
+        p = forge(t, d)
+        if p and d.get("told_by"):      # the printer's computer pushed it already: to its other devices only (#4981)
+            told = d.get("told_to")
+            if not isinstance(told, list):
+                return None
+            p["skip"] = [x for x in told if isinstance(x, str)]
+        return p
     return None
 
 
@@ -140,10 +147,10 @@ class Outside:
             return "not one the phone gets"
         return self.pusher.why_not(p) or ("" if self.pusher.store.read() else "no phone subscribed")
 
-    def push(self, t, d):
-        """→ how many relays took it"""
+    def push(self, t, d, took_by=None):
+        """→ how many relays took it; took_by, a list, gets the devices it reached"""
         p = payload({"t": t, "data": d})
-        return self.pusher.push(p) if p else 0
+        return self.pusher.push(p, took_by) if p else 0
 
 
 class Watch:

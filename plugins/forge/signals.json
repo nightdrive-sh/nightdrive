@@ -44,7 +44,8 @@
         "took": "the same in words: 2 h 4 min",
         "grams": "the filament it took",
         "picture": "the camera's picture of it, or the model's without a camera",
-        "told_by": "\"printer\" when the printer's computer began it at its time and told the phone its end, as this one slept: Companion doesn't again"
+        "told_by": "\"printer\" when the printer's computer began it at its time and told the phone its end, as this one slept",
+        "told_to": "then the Companion devices it reached, which this computer's Companion doesn't push it to again"
       },
       "examples": ["when the print is done, switch the printer off in 10 minutes", "send me the picture when it is ready"],
       "source": "plugins/forge/lib/watch.py (#4470)",
@@ -70,7 +71,8 @@
         "seconds": "how long it had printed",
         "reason": "stopped, printer or lost",
         "message": "what is known of it, in a line",
-        "told_by": "\"printer\" when the printer's computer began it at its time and told the phone its end, as this one slept: Companion doesn't again"
+        "told_by": "\"printer\" when the printer's computer began it at its time and told the phone its end, as this one slept",
+        "told_to": "then the Companion devices it reached, which this computer's Companion doesn't push it to again"
       },
       "examples": ["when a print fails, alarm me", "when the print ends in any way, turn the light off"],
       "source": "plugins/forge/lib/watch.py (#4470)",

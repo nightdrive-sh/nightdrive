@@ -127,7 +127,7 @@ class OctoPrint:
         last = prints.get("last") or {}
         if not isinstance(last.get("date"), (int, float)) or last["date"] < since:
             return None
-        return {"done": last.get("success") is True, "seconds": last.get("printTime")}
+        return {"done": last.get("success") is True, "seconds": last.get("printTime"), "date": last["date"]}
 
     def connect(self):
         """OctoPrint connects by itself only when it starts, so a printer switched on later waits for this (#4466)."""

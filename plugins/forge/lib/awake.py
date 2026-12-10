@@ -30,6 +30,7 @@ POLL = 10                   # seconds between two looks at a printer on this com
 IDLE = 60                   # and at the settings, when it is on another one or can't be asked
 LEASE = 15                  # minutes a hold lasts without being asked for again
 RENEW = 300                 # seconds after which it is
+TELLS = "Forge tells your phone that a print ended"
 
 
 def is_here(url):
@@ -103,6 +104,7 @@ class Keeper:
             return POLL if self.hold.why else IDLE
         if s["busy"]:
             self.hold.ask("Forge prints " + name(s["file"]))
+        idle = False                # nothing printing or waiting: the hold may go
         try:
             now = self.wall()
             job = later.claim(self.driver, now)
@@ -111,14 +113,17 @@ class Keeper:
                 self.hold.ask(waits(p.data["name"] if p else job.name, job.start))
             if job and later.attend(self.driver, job, s, now):  # held until the next look, which sees it print
                 ends.mark(self.driver, job.id, now)
-            elif not job and not s["busy"]:
-                self.hold.release()
+            idle = not job and not s["busy"]
         except printer.PrinterError as e:
             print("forge: the print that waits: %s" % e, flush=True)
         try:
             self.ends.look(self.driver, s)
         except printer.PrinterError as e:
             print("forge: the end of a print: %s" % e, flush=True)
+        if idle and self.ends.pending():
+            self.hold.ask(TELLS)    # a lid closed now would keep the end from the phone (ends.WAIT)
+        elif idle:
+            self.hold.release()
         return POLL
 
 

@@ -590,8 +590,8 @@ reminder (`remind`) goes to every subscribed device always, also with you at the
 disturb (the bus's `dnd`), reminders included. Forge's come from the computer that follows the print, whose bus has
 its signals: one per print (#4578). A print the printer's computer began at its time is the exception: when the computer it
 was set on hasn't told its end within 90 s, the printer's computer pushes it itself, as its own server would
-(`pushwatch.Outside`, only when it would go now), and the other's done or failed then carry `told_by` and don't go
-(plugins/forge/lib/ends.py, #4981). A permission's notification names the tool, never its command: the lock screen shows it.
+(`pushwatch.Outside`, only when it would go now), and the other's done or failed then carry `told_by` and `told_to`, the
+devices reached, and go only to its other devices (plugins/forge/lib/ends.py, #4981). A permission's notification names the tool, never its command: the lock screen shows it.
 
 ### A reminder's buttons
 

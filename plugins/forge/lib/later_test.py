@@ -26,14 +26,17 @@ class Phone:
     """Companion's push from outside its server (pushwatch.Outside), as the printer's computer has it."""
 
     def __init__(self):
-        self.got, self.why, self.took = [], "", 1
+        self.got, self.why, self.reached, self.fails = [], "", ["iPhone-1"], None
 
     def why_not(self, topic, data):
         return self.why
 
-    def push(self, topic, data):
+    def push(self, topic, data, took_by):
         self.got.append((topic, data))
-        return self.took
+        if self.fails:
+            raise self.fails
+        took_by.extend(self.reached)
+        return len(self.reached)
 
 
 class Later(unittest.TestCase):
@@ -306,6 +309,19 @@ class Later(unittest.TestCase):
     def watch(self, told):
         return watch.Watch(self.p, self.p.history()[0], lambda: self.op, told, lambda: self.now)
 
+    def told(self, at, devices="iPhone-1"):
+        return ["forge/told.%d.t-rex.%s.gcode" % (at, devices), "t-rex.gcode"]
+
+    def wakes(self):
+        """The computer it was set on wakes after the end: what its watch tells."""
+        self.now += 3 * HOURS
+        self.assertIsNone(self.laptop.step())
+        told = mock.Mock(away=lambda: False)
+        self.assertTrue(self.watch(told).step())
+        topic, data = told.signal.call_args.args
+        self.assertEqual(topic, "forge.print.done")
+        return data
+
     def test_the_printers_computer_tells_the_end_while_the_other_sleeps(self):
         at = self.begun_by_the_printers_computer()
         self.pc.step()
@@ -314,19 +330,16 @@ class Later(unittest.TestCase):
         self.now += ends.WAIT - 1
         self.pc.step()
         self.assertEqual(self.phone.got, [])                        # left to the other a while
+        self.assertEqual(self.holds["forge"], awake.TELLS)          # awake meanwhile
         self.now += 1
         self.pc.step()
         (topic, data), = self.phone.got
         self.assertEqual((topic, data["name"], data["copies"], data["took"]), ("forge.print.done", "T-rex", 2, "2 h 0 min"))
-        self.assertEqual(self.names(), ["forge/told.%d.t-rex.gcode" % at, "t-rex.gcode"])
+        self.assertEqual(self.names(), self.told(at))
         self.pc.step()
-        self.assertEqual(len(self.phone.got), 1)
-        self.now += 3 * HOURS                                       # the other wakes: its own doesn't go to the phone
-        self.assertIsNone(self.laptop.step())
-        told = mock.Mock(away=lambda: False)
-        self.assertTrue(self.watch(told).step())
-        topic, data = told.signal.call_args.args
-        self.assertEqual((topic, data["told_by"]), ("forge.print.done", "printer"))
+        self.assertEqual((len(self.phone.got), self.holds), (1, {}))
+        data = self.wakes()                                         # its own goes to its other devices only
+        self.assertEqual((data["told_by"], data["told_to"]), ("printer", ["iPhone-1"]))
         self.assertEqual(self.names(), ["t-rex.gcode"])
 
     def test_the_computer_it_was_set_on_tells_it_when_awake(self):
@@ -342,12 +355,13 @@ class Later(unittest.TestCase):
         self.assertEqual((topic, "told_by" in data), ("forge.print.done", False))
         self.now += ends.WAIT
         self.pc.step()
-        self.assertEqual((self.phone.got, self.names()), ([], ["t-rex.gcode"]))
+        self.assertEqual((self.phone.got, self.names(), self.holds), ([], ["t-rex.gcode"], {}))
 
     def test_a_failure_told_as_it_was_seen(self):
         self.begun_by_the_printers_computer()
         self.now += HOURS
         self.machine.breaks("Error: Thermal runaway")
+        self.machine.prints["t-rex.gcode"]["date"] = self.now
         self.pc.step()
         self.machine.state = "Operational"                          # reset at the printer meanwhile
         self.now += ends.WAIT
@@ -355,29 +369,72 @@ class Later(unittest.TestCase):
         (topic, data), = self.phone.got
         self.assertEqual((topic, data["reason"], data["message"]), ("forge.print.failed", "printer", "Error: Thermal runaway"))
 
-    def left_to_the_other(self):
+    def left_to_the_other(self, tried):
         at = self.begun_by_the_printers_computer()
         self.ready()
         self.pc.step()
         self.now += ends.WAIT
         self.pc.step()
         self.pc.step()
+        self.assertEqual((len(self.phone.got), self.holds), (tried, {}))     # tried once at most
         self.assertEqual(self.names(), ["forge/end.%d.t-rex.gcode" % at, "t-rex.gcode"])
-        self.assertIsNone(self.laptop.step())
-        told = mock.Mock(away=lambda: False)
-        self.assertTrue(self.watch(told).step())                    # it tells the phone itself, as before
-        self.assertNotIn("told_by", told.signal.call_args.args[1])
+        self.assertNotIn("told_by", self.wakes())                   # it tells the phone itself, as before
         self.assertEqual(self.names(), ["t-rex.gcode"])
 
     def test_nobody_to_tell_here(self):
         self.phone.why = "no phone subscribed"                      # or someone at it, Do not disturb, no Companion
-        self.left_to_the_other()
-        self.assertEqual(self.phone.got, [])
+        self.left_to_the_other(0)
 
     def test_a_relay_that_took_nothing(self):
-        self.phone.took = 0
-        self.left_to_the_other()
-        self.assertEqual(len(self.phone.got), 1)                    # tried once
+        self.phone.reached = []
+        self.left_to_the_other(1)
+
+    def test_a_push_that_failed(self):
+        self.phone.fails = ValueError("a broken key")
+        self.left_to_the_other(1)
+
+    def test_an_end_long_ago(self):
+        """After a restart of the printer's computer, an end that nobody told: old news."""
+        at = self.begun_by_the_printers_computer()
+        self.ready()
+        self.machine.prints["t-rex.gcode"]["date"] = self.now - ends.STALE - 1
+        self.pc.step()
+        self.now += ends.WAIT
+        self.pc.step()
+        self.assertEqual((self.phone.got, self.names()), ([], ["forge/end.%d.t-rex.gcode" % at, "t-rex.gcode"]))
+
+    def test_the_watch_waits_for_a_push_under_way(self):
+        at = self.begun_by_the_printers_computer()
+        self.ready()
+        telling, told = "forge/telling.%d.t-rex.gcode" % at, self.told(at, "iPhone-1_iPad-2")[0]
+        self.machine.files[telling] = self.machine.files.pop("forge/end.%d.t-rex.gcode" % at)
+        waited = []
+
+        def sleep(seconds):                                         # the push goes meanwhile
+            waited.append(seconds)
+            self.machine.files[told] = self.machine.files.pop(telling)
+        self.assertEqual(ends.told_elsewhere(self.op, "t-rex", at, sleep), ["iPad-2", "iPhone-1"])
+        self.assertEqual((waited, self.names()), ([2], ["t-rex.gcode"]))
+
+    def test_a_push_that_never_ended(self):
+        at = self.begun_by_the_printers_computer()
+        self.ready()
+        self.machine.files["forge/telling.%d.t-rex.gcode" % at] = self.machine.files.pop("forge/end.%d.t-rex.gcode" % at)
+        self.restart()
+        self.pc.step()                                              # the printer's computer stopped in the middle
+        self.assertEqual(self.names(), ["forge/end.%d.t-rex.gcode" % at, "t-rex.gcode"])
+        self.machine.files["forge/telling.%d.t-rex.gcode" % at] = self.machine.files.pop("forge/end.%d.t-rex.gcode" % at)
+        waited = []
+        self.assertIsNone(ends.told_elsewhere(self.op, "t-rex", at, waited.append))     # nor came back: told here
+        self.assertEqual((len(waited), self.names()), (ends.TELLING // 2, ["t-rex.gcode"]))
+
+    def test_devices_that_fit_in_its_name(self):
+        many = ["%08d-aaaa-bbbb-cccc-dddddddddddd" % n for n in range(9)]
+        path = ends.path("told", 1700000000, "t-rex", many)
+        self.assertLessEqual(len(path) - len(later.FOLDER) - 1, ends.NAME_MAX)
+        (kind, at, id, devices), = ends.marks(mock.Mock(files=lambda folder: [os.path.basename(path)]))
+        self.assertEqual((kind, at, id, devices), ("told", 1700000000, "t-rex", tuple(many[:len(devices)])))
+        self.assertGreater(len(devices), 3)
 
     def test_a_start_late_by_its_grace(self):
         self.schedule()
@@ -389,13 +446,9 @@ class Later(unittest.TestCase):
         self.now += ends.WAIT
         self.pc.step()
         self.assertEqual(len(self.phone.got), 1)
-        self.now += HOURS
-        self.assertIsNone(self.laptop.step())
-        told = mock.Mock(away=lambda: False)
-        self.assertTrue(self.watch(told).step())                    # the watch's begin is the planned start
-        self.assertEqual(told.signal.call_args.args[1]["told_by"], "printer")
+        self.assertEqual(self.wakes()["told_by"], "printer")        # the watch's begin is the planned start
 
-    def test_a_told_mark_nobody_came_for(self):
+    def test_a_mark_nobody_came_for(self):
         at = self.begun_by_the_printers_computer()
         self.ready()
         self.pc.step()
@@ -403,11 +456,10 @@ class Later(unittest.TestCase):
         self.pc.step()
         self.now = at + ends.KEEP
         self.pc.step()
-        self.assertEqual(len(self.names()), 2)
+        self.assertEqual(self.names(), self.told(at))
         self.now += 1
         self.pc.step()
         self.assertEqual(self.names(), ["t-rex.gcode"])
-
 
 if __name__ == "__main__":
     unittest.main()

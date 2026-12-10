@@ -320,6 +320,25 @@ class OnTheBus(unittest.TestCase):
         self.assertEqual(nobody.why_not("forge.print.done", done), "no phone subscribed")
         self.assertFalse(pushwatch.dnd_now(lambda: (_ for _ in ()).throw(OSError("no bus"))))
 
+    def test_only_the_devices_another_computer_didn_t_reach(self):
+        # the printer's computer pushed a print's end to these as this one slept (#4981): this one's goes to the rest
+        other = {**Phone().subscription(), "device": "iPad-2"}
+        self.assertEqual(push.api(self.store, "POST", other), (200, {"ok": True}))
+        reached = []
+        out = pushwatch.Outside(push.Pusher(self.store, away=lambda: True))
+        self.assertEqual(out.push("forge.print.done", {"name": "Clip", "took": "1 h"}, reached), 2)
+        self.assertEqual(sorted(reached), sorted(self.store.read()))
+        self.relay.wait(2)
+        done = {"name": "Clip", "took": "1 h", "told_by": "printer", "told_to": [d for d in reached if d != "iPad-2"]}
+        self.emit("forge.print.done", done)
+        got = self.relay.wait(3)
+        time.sleep(0.1)
+        self.assertEqual(len(got), 3)
+        self.emit("forge.print.done", {**done, "told_to": reached})          # both reached: nothing more
+        self.emit("forge.print.failed", {**done, "reason": "stopped", "told_to": None})     # none known: none
+        time.sleep(0.3)
+        self.assertEqual(len(self.relay.got), 3)
+
 
 @unittest.skipUnless(HAVE, "needs python3-cryptography")
 class Subscriptions(unittest.TestCase):
