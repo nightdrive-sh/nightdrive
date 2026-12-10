@@ -20,6 +20,7 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 | `Enter` | Open an artist or an album, play a song |
 | `l` | Open an artist, an album or a genre (never plays) |
 | `Esc` or ⌫ | Back |
+| Mouse back | Back to the view before, within a section |
 | `h` | Back; at a section's own list, to the sidebar, where `j` `k` move and `l` or `Enter` come back |
 | `Space` | Play or pause |
 | ← → | Previous or next track |

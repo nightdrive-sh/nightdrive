@@ -40,6 +40,8 @@ STEPS = r'''
             Timer { running: true; interval: 30000; onTriggered: { t.out.stuck = [t.steps.length, win.placePath, t.names(), scanner.error]; t.end() } }
             Component.onCompleted: { %s }
         }
+        // QtTest's mouse, for a real button press on the window (its own runs: none, when: false)
+        TestCase { id: tc; when: false; name: "window" }
 '''
 
 # scan.py with a delay for the commands in SLOW ({"cached NAME": seconds}), and each call noted
@@ -110,7 +112,7 @@ class Window(unittest.TestCase):
                 (app / f.name).symlink_to(f.resolve())
         # AppReload watches the files for a change: none comes here
         head, rest = (HERE / "shell.qml").read_text().replace("    AppReload {}\n", "").split(END)
-        (app / "shell.qml").write_text(head + STEPS % steps + END + rest)
+        (app / "shell.qml").write_text("import QtTest\n" + head + STEPS % steps + END + rest)
         run = subprocess.run(["qs", "-p", str(app)], env=self.env, capture_output=True, text=True, timeout=60)
         found = re.search(r"RESULT (\{.*\})", run.stdout + run.stderr)
         self.assertTrue(found, run.stdout + run.stderr)
@@ -211,6 +213,24 @@ class Window(unittest.TestCase):
                                "url": "k%E4.txt"})
         self.assertEqual(os.listdir(os.fsencode(self.tmp / "trashed")), [b"k\xe4.txt"])
 
+    def test_mouse_back_and_forward(self):
+        """The mouse's back button goes up a folder, forward down again into the one it came from (#4947); a press
+        of each, as the window gets it (QtTest), over the list"""
+        out = self.play('''
+            then(() => win.scan && !scanner.busy, () => win.openPlace(place("One")))
+            then(() => win.scan && !scanner.busy, () => {
+                win.enter(win.rows.findIndex(r => r.n === "inOne")); out.entered = win.here.n
+                const press = b => tc.mouseClick(folder, folder.width / 2, folder.height / 2, b)
+                press(Qt.BackButton); out.back = [win.trail.length, win.rows[win.current].n]
+                press(Qt.BackButton); out.top = win.trail.length
+                press(Qt.ForwardButton); out.forward = win.here.n
+                press(Qt.ForwardButton); out.end = win.here.n
+                press(Qt.BackButton); win.move(0); win.enter(win.current); win.up()
+                press(Qt.LeftButton); out.left = win.trail.length
+                cleanPanel.open(); press(Qt.ForwardButton); out.panel = win.trail.length; cleanPanel.close()
+                press(Qt.ForwardButton); out.after = win.here.n })''')
+        self.assertEqual(out, {"entered": "inOne", "back": [1, "inOne"], "top": 1, "forward": "inOne",
+                               "end": "inOne", "left": 1, "panel": 1, "after": "inOne"})
 
 if __name__ == "__main__":
     unittest.main()

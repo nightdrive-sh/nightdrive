@@ -37,6 +37,9 @@ ShellRoot {
         property var scan: null             // its scan (scan.py): { path, scanned, took, total, files, unreadable, disk, tree }
         readonly property var tree: scan ? scan.tree : null
         property var trail: []              // the folders from the place down to the one on show
+        // The folders below the one on show that you came up from, nearest first: forward (the mouse's forward button,
+        // #4947) goes down them again. Entering another folder, another place or a new scan forgets them.
+        property var ahead: []
         readonly property var here: trail.length ? trail[trail.length - 1] : null
         // The tree's folders change in place (a closer look's detail, an entry gone to the Trash): changed() tells the
         // bindings, which would otherwise see the same folder and not look again
@@ -98,7 +101,7 @@ ShellRoot {
             if (!p || p.path === placePath && scan) return
             scanner.cancel()
             place = p; placePath = p.path
-            scan = null; trail = []; current = 0
+            scan = null; trail = []; ahead = []; current = 0
             scanner.load(p.path)
         }
         function pickPlace(i) { if (i >= 0 && i < scanner.places.length) openPlace(scanner.places[i]) }
@@ -132,6 +135,7 @@ ShellRoot {
                 t.push(next)
             }
             trail = t
+            ahead = []
             current = Math.max(0, rows.findIndex(r => r.n === keep))
         }
 
@@ -167,6 +171,7 @@ ShellRoot {
             if (!r || r.k === "o") return
             if (r.k !== "d") { showInFiles(i); return }
             trail = trail.concat([r])
+            ahead = ahead[0] === r ? ahead.slice(1) : []
             current = 0; hot = -1
             const fold = (r.c || []).find(k => k.k === "o")
             if (fold && fold.i > 1 && fold.s >= r.s * closerShare && r.s >= closerMin && !r.looked && !scanner.busy) {
@@ -178,11 +183,19 @@ ShellRoot {
             if (d < 0 || d >= trail.length - 1) return
             if (scanner.graft) scanner.cancel()
             const child = trail[d + 1]
+            ahead = trail.slice(d + 1).concat(ahead)
             trail = trail.slice(0, d + 1)
             current = Math.max(0, rows.indexOf(child)); hot = -1
             folder.listView.positionViewAtIndex(current, ListView.Contain)
         }
         function up() { goTo(trail.length - 2) }
+        // Down again into the folder you came up from, as long as it is still in this one (not moved to the Trash)
+        function forward() {
+            const i = ahead.length ? rows.indexOf(ahead[0]) : -1
+            if (i < 0) { ahead = []; return }
+            enter(i)
+            folder.listView.positionViewAtIndex(current, ListView.Contain)
+        }
         // The row the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
         function move(d) {
             if (!rows.length) return
@@ -394,6 +407,13 @@ ShellRoot {
         }
 
         AppToast { id: toast; c: win.look; z: 10 }
+        // The mouse's back button goes up a folder as ← does, forward down again (#4947)
+        AppMouseNav {
+            id: mouseNav
+            enabled: content.enabled           // off while a panel or question is open over the window (behind: content)
+            onBack: win.up()
+            onForward: win.forward()
+        }
 
         KeySheet {
             id: sheet

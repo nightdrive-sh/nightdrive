@@ -519,4 +519,6 @@ FloatingWindow {
     }
     Launch { id: launch; app: win; c: win.look; behind: content }
     AppToast { id: toast; c: win.look }
+    // The mouse's back and forward buttons: the folders before and after, as ⌥← ⌥→ (#4947)
+    AppMouseNav { enabled: content.enabled; onBack: win.back(); onForward: win.forward() }
 }

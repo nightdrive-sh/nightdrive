@@ -19,6 +19,7 @@ found by a search for "files" or "nautilus" after Files.
 | ← ⌫ or `h` | Up a folder. At the top of a place, the folder a sidebar row is for (and /, the trash), `h` and ← go to the sidebar instead; ⌫ and ⌥↑ always go up |
 | `gg` `G`, Home End | First, last |
 | ⌥← ⌥→ (⌃⌘← ⌃⌘→) | Back, forward |
+| Mouse back, forward | Back, forward, as ⌥← ⌥→ |
 | `~` `gh` `gd` | Home, home, Downloads |
 | ⌘L | Go to a folder by its path |
 | Space | The big preview, over the whole screen Files is on: a picture (never larger than its own size; the wheel zooms in where the pointer is, a drag moves it, a double click fits it again), a PDF's first page, a video's frame or a text, and a sound plays at once (`p` pauses, ← → 5 s back or on, a click or drag on its bar goes there); ↑ ↓ go through the files, Space, Esc or a click beside it closes it, and the sound stops with it |

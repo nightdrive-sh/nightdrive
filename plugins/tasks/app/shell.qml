@@ -357,11 +357,8 @@ ShellRoot {
                         pmPane.letGo(point.scenePosition)
                     } else Qt.callLater(() => taskDrag.lost(reorder))       // after the row's own drop
                 }
-                // Back and forward: only those buttons, so nothing under it misses a click it takes
-                TapHandler {
-                    acceptedButtons: Qt.BackButton | Qt.ForwardButton
-                    onTapped: (point, button) => win.stepHistory(button === Qt.BackButton ? -1 : 1)
-                }
+                // The mouse's back and forward buttons: the history, as ⌥← ⌥→ (the kit's, #4947)
+                AppMouseNav { onBack: win.stepHistory(-1); onForward: win.stepHistory(1) }
             }
 
             Sidebar {

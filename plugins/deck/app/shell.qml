@@ -205,6 +205,9 @@ ShellRoot {
             anchors.fill: parent
         }
         AppToast { id: appToast; c: win.look }
+        // The mouse's back button: the view before, as Esc (#4947); only within a section, where Esc's last step
+        // (the sections, a search field's focus) isn't a view to go back from. Deck keeps no views ahead: no forward.
+        AppMouseNav { enabled: content.enabled; onBack: if (win.nav.stack.length > 1) win.nav.back() }
     }
     // Where the window is over a reload on save (#4178)
     DeckKeep { win: win }
