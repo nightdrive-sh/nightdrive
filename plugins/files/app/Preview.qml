@@ -5,12 +5,14 @@ import qs
 import qs.kit
 import "Format.js" as Format
 import "Printable.js" as Printable
+import "Video.js" as Video
 
 // The pane at the right: the picked file's picture, or the start of its text, then what it is (type, size, when it
 // changed, a picture's size, a folder's count, a link's target) and where it is. lib/peek.py reads it, a moment after
 // the pick stops moving, so j held down a long list doesn't start a read for every row. Several marked: their count
-// and size. A sound gets a player under its facts (AudioPlayer: a click plays it); it stops when another file is
-// picked, the pane hides or the big preview opens. i hides it, and a narrow window leaves it out. In the columns
+// and size. A sound gets a player under its facts (AudioPlayer: a click plays it), a video one in its picture's place
+// where Qt Multimedia is (VideoPlayer, #3430); either stops when another file is picked, the pane hides or the big
+// preview opens. i hides it, and a narrow window leaves it out. In the columns
 // (ColumnView) it is the last one, and the pane stays hidden.
 Rectangle {
     id: root
@@ -46,6 +48,9 @@ Rectangle {
         }
     }
     readonly property bool fresh: info && file && info.path === file.path
+    readonly property bool isVideo: fresh && info.video === true && Video.supported(root)
+    // Not while the big preview is open, which plays it itself
+    readonly property string playPath: fresh && visible && !app.quick.open ? info.file || info.path : ""
 
     Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: root.c.divider }
 
@@ -74,7 +79,7 @@ Rectangle {
             Image {
                 id: pic
                 autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
-                visible: source != "" && status !== Image.Error
+                visible: source != "" && status !== Image.Error && !root.isVideo
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? Math.min(root.height * 0.5, paintedHeight || 200) : 0
                 fillMode: Image.PreserveAspectFit
@@ -84,8 +89,18 @@ Rectangle {
                 source: !root.fresh ? "" : root.info.image === true ? Format.url(root.info.file || root.info.path) : root.info.picture ? Format.url(root.info.picture) : ""
                 sourceSize.width: 640
             }
+            VideoPlayer {
+                visible: root.isVideo
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? implicitHeight : 0
+                maxHeight: root.height * 0.5
+                c: root.c
+                path: visible ? root.playPath : ""
+                poster: visible && root.info.picture ? Format.url(root.info.picture) : ""
+                duration: visible && root.info.duration ? root.info.duration : 0
+            }
             Text {
-                visible: !pic.visible && root.file !== null
+                visible: !pic.visible && !root.isVideo && root.file !== null
                 text: Icons.g(root.file ? (root.file.dir ? "folder" : Format.glyph(root.file)) : "file")
                 font.family: Icons.family; font.pixelSize: 44
                 color: root.file && root.file.dir ? root.c.primary : root.c.faint
@@ -110,7 +125,7 @@ Rectangle {
                         out.push(i.items === 0 ? "Empty" : i.items + (i.items === 1 ? " item" : " items") + (i.hidden ? " and " + i.hidden + " hidden" : ""))
                     if (!f.dir) out.push(Format.size(f.size))
                     if (i && i.pixels) out.push(i.pixels[0] + " × " + i.pixels[1])
-                    if (i && i.duration && !i.audio) out.push(Format.length(i.duration))
+                    if (i && i.duration && !i.audio && !root.isVideo) out.push(Format.length(i.duration))   // the players show it
                     if (root.app.trashShown) {
                         out.push("From " + root.app.tilde(Format.parent(f.origin)))
                         out.push("Deleted " + Regional.format(f.modified, "medium") + " " + Regional.time(String(f.modified).slice(11, 16)))
@@ -135,13 +150,13 @@ Rectangle {
                 c: root.c; glyph: "printer"; label: "Print"; tip: "Print it"; keys: "⌘P"; tipAlign: "left"
                 onClicked: root.app.printing.ask()
             }
-            // A sound: play it here. Not while the big preview is open, which plays it itself
+            // A sound: play it here
             AudioPlayer {
                 visible: root.fresh && root.info.audio === true
                 Layout.fillWidth: true
                 Layout.topMargin: 4
                 c: root.c
-                path: visible && root.visible && !root.app.quick.open ? root.info.file || root.info.path : ""
+                path: visible ? root.playPath : ""
                 duration: visible && root.info.duration ? root.info.duration : 0
                 title: root.file ? root.file.name : ""
             }

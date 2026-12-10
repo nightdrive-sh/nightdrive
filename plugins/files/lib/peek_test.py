@@ -60,6 +60,7 @@ class Sounds(unittest.TestCase):
         ff("-f", "lavfi", "-i", "testsrc=size=64x64:duration=2", "-pix_fmt", "yuv420p", str(p))
         d = peek.peek(p)
         self.assertNotIn("audio", d)
+        self.assertIs(d["video"], True)       # the previews' VideoPlayer plays it (#3430)
         self.assertAlmostEqual(d["duration"], 2, delta=0.1)
 
 

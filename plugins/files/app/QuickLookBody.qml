@@ -2,26 +2,32 @@ import QtQuick
 import qs
 import qs.kit
 import "Format.js" as Format
+import "Video.js" as Video
 
 // What the big preview (QuickLook) shows of a file under its title: a picture (a PDF's first page, a video's frame) to
-// zoom into (QuickLookPicture), a sound to play (its cover and AudioPlayer, started at once), a text to scroll through,
-// else what it is, with what ⏎ does.
+// zoom into (QuickLookPicture), a sound or a video to play (a sound's cover and AudioPlayer; VideoPlayer where Qt
+// Multimedia is, else the video's frame as a picture; both started at once), a text to scroll through, else what it
+// is, with what ⏎ does.
 Item {
     id: root
     required property QtObject c
     required property var file
     required property var info
-    property bool active: false               // the big preview is open: a sound plays only then
+    property bool active: false               // the big preview is open: a sound or video plays only then
     clip: true
 
     readonly property bool isAudio: !!info && info.audio === true
-    readonly property string picture: !info || isAudio ? "" : info.image ? Format.url(info.file || info.path) : info.picture ? Format.url(info.picture) : ""
+    readonly property bool isVideo: !!info && info.video === true && Video.supported(root)
+    readonly property bool plays: isAudio || isVideo     // p, ← and → are its (QuickLook)
+    readonly property string picture: !info || isAudio || isVideo ? "" : info.image ? Format.url(info.file || info.path) : info.picture ? Format.url(info.picture) : ""
     readonly property bool isText: !!info && !picture && info.text !== undefined
     // A file in an archive (Archive) isn't on disk to open: c and p take it out
     readonly property string opens: file && file.member !== undefined ? "c, then p in a folder, takes it out" : "⏎ opens it"
     function page(d) { if (isText) textFlick.flick(0, -3000 * d) }
-    function toggleSound() { if (isAudio) player.toggle() }
-    function skipSound(d) { if (isAudio) player.skip(d) }
+    function toggle() { if (isAudio) player.toggle(); else if (isVideo) video.toggle() }
+    function skip(d) { if (isAudio) player.skip(d); else if (isVideo) video.skip(d) }
+    // Only while it is still the picked file: ↑ ↓ stop it at once, not when the next one has been read
+    readonly property string playPath: active && info && file && file.path === info.path ? info.file || info.path : ""
 
     QuickLookPicture {
         id: pictureView
@@ -75,8 +81,7 @@ Item {
             big: true
             autoplay: true
             c: root.c
-            // Only while it is still the picked file: ↑ ↓ stop it at once, not when the next one has been read
-            path: root.active && root.isAudio && root.file && root.file.path === root.info.path ? root.info.file || root.info.path : ""
+            path: root.isAudio ? root.playPath : ""
             duration: root.isAudio && root.info.duration ? root.info.duration : 0
             title: root.file ? root.file.name : ""
         }
@@ -86,8 +91,29 @@ Item {
             color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
     }
+    // A video: as large as it fits, its controls and keys under it
+    VideoPlayer {
+        id: video
+        visible: root.isVideo
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+        anchors.bottom: videoKeys.top; anchors.bottomMargin: 6
+        fill: true
+        big: true
+        autoplay: true
+        c: root.c
+        path: root.isVideo ? root.playPath : ""
+        poster: root.isVideo && root.info.picture ? Format.url(root.info.picture) : ""
+        duration: root.isVideo && root.info.duration ? root.info.duration : 0
+    }
+    Text {
+        id: videoKeys
+        visible: root.isVideo
+        anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
+        text: "p plays or pauses  ·  ← → 5 s  ·  " + root.opens
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
+    }
     Column {
-        visible: !!root.info && root.picture === "" && !root.isText && !root.isAudio
+        visible: !!root.info && root.picture === "" && !root.isText && !root.isAudio && !root.isVideo
         anchors.centerIn: parent
         spacing: 10
         Text {

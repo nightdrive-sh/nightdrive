@@ -218,6 +218,8 @@ def peek(path, long=False):
     elif t == "application/pdf" or p.suffix.lower() == ".pdf":
         out["picture"] = rendered(p, st, "pdf")
     elif t.startswith("video/") or p.suffix.lower() in VIDEOS:
+        # Played in the previews (VideoPlayer.qml, where Qt Multimedia is installed), its frame shown until it starts
+        out["video"] = True
         out["picture"] = rendered(p, st, "video")
         out["duration"] = duration(p)
     elif t.startswith("audio/") or p.suffix.lower() in AUDIO:
