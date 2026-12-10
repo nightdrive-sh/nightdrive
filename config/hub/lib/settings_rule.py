@@ -3,11 +3,15 @@ one file per machine (`<machine>.bundle`, docs/sync.md › How it works), in ~/.
 
 Each machine writes only its own bundle and reads the others', so two machines never write one file and the Hub needs
 nothing of its own for settings: the history and the merge are in each machine's repository (config/hypr/scripts/
-ndsync.py). The default Rule's caution fits as it is: a bundle that lost a race (only a machine name used twice) waits
-in the Hub's conflicts folder, one deleted elsewhere goes to its trash.
+ndsync.py). The default Rule's caution fits otherwise: a bundle that lost a race (only a machine name used twice) waits
+in the Hub's conflicts folder.
+
+A bundle gone here is never a deletion to send (sends_deletions False): no machine deletes another's, so the folder
+emptied or wiped (its state folder deleted, a join again) only fetches them again. Nor is the folder emptied held
+(holds_emptied False), as that would stop the fetch.
 
 It syncs once `nightdrive sync join` has named the machine (wanted); join itself syncs it before that, to see the
-names taken. The folder is the sync's own, so a bundle gone from it is a deletion like any (holds_emptied False).
+names taken.
 """
 import os
 from pathlib import Path
@@ -42,6 +46,7 @@ def wanted():
 class SettingsRule(apps.Rule):
     name = NAME
     holds_emptied = False
+    sends_deletions = False
 
     def root(self):
         bundles_dir().mkdir(parents=True, exist_ok=True)    # before the first bundle: a missing folder holds a sync

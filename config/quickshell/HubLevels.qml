@@ -34,6 +34,7 @@ Item {
     // here: [lines changed here since], warnings }
     property var sst: ({})
     property bool setSyncing: false
+    property string setMessage: ""  // what Sync settings said when it didn't go through (a lock, a git error)
 
     readonly property bool joined: st.joined === true
     // The Settings row's summary: the state at a glance, nothing while not joined
@@ -87,7 +88,7 @@ Item {
             return true
         }
         if (it.kind === "setsync") {
-            if (!setSyncing) { sel(); setSyncing = true; setSyncProc.running = true }
+            if (!setSyncing) { sel(); setMessage = ""; setSyncing = true; setSyncProc.running = true }
             return true
         }
         if (it.kind !== "hubsync") return false
@@ -154,7 +155,8 @@ Item {
             return r.concat([{ kind: "syncterm", name: "Choose between two values…", glyph: "git-merge", sub_cmd: "",
                                summary: "nightdrive sync",
                                sub: "Changed here and on another computer: " + (sst.conflicts || []).map(c => c.name).join(", ") }])
-        const sub = sst.state === "error" ? "The last sync failed: " + (sst.error || "unknown")
+        const sub = setMessage !== "" ? setMessage
+                  : sst.state === "error" ? "The last sync failed: " + (sst.error || "unknown")
                   : (sst.warnings || []).length ? sst.warnings.join(". ")
                   : (sst.here || []).length ? (sst.here.length === 1 ? "1 change" : sst.here.length + " changes") + " here to send" : ""
         return r.concat([Object.assign({ kind: "setsync", name: "Sync settings", glyph: "refresh-cw",
@@ -180,6 +182,8 @@ Item {
         onResult: text => {
             let j
             try { j = JSON.parse(text) } catch (e) { j = {} }
+            // A status that failed (state error with no time) keeps the joined rows: only "joined" false offers join
+            if (j.joined === undefined && s.sst.joined !== undefined) j = Object.assign({}, s.sst, { state: "error", error: "sync status didn't answer" })
             if (JSON.stringify(j) === JSON.stringify(s.sst)) return
             s.sel()
             s.sst = j
@@ -188,8 +192,18 @@ Item {
     Sh {
         id: setSyncProc
         script: "'" + s.bin + "' sync --json"
-        // Its status file has the outcome (a conflict too, then Choose… opens a terminal)
-        onResult: text => { s.sel(); s.setSyncing = false; s.now = new Date(); syncStatusProc.running = true }
+        // Its status file has the outcome (a conflict too, then Choose… opens a terminal); what stopped it before
+        // that (another sync, the Hub left) only its own answer
+        onResult: text => {
+            s.sel()
+            s.setSyncing = false
+            let j
+            try { j = JSON.parse(text) } catch (e) { j = null }
+            s.setMessage = !j ? (text.trim().split("\n").pop() || "The sync didn't run")
+                         : j.state === "error" ? (j.error || "The sync failed") : ""
+            s.now = new Date()
+            syncStatusProc.running = true
+        }
     }
     Sh {
         id: syncProc

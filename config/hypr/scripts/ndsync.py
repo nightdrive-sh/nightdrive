@@ -38,10 +38,13 @@ import settings_rule as rule  # noqa: E402
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
 # What applies a changed file on this machine (docs/sync.md › What syncs); the bar's modules are watched
 APPLY = {
-    "theme.json": [os.path.join(HERE, "theme"), "apply"],
-    "bar.json": [os.path.join(HERE, "bar-style"), "apply"],
+    # --changed: all that a change made here reloads (terminals, portal, the corners' shader, theme.changed), not
+    # only the files that login's apply writes
+    "theme.json": [os.path.join(HERE, "theme"), "apply", "--changed"],
+    "bar.json": [os.path.join(HERE, "bar-style"), "apply", "--changed"],
 }
 BUSY_WAIT = 60      # seconds to wait for the Hub's own sync to let go of its lock
+LOCK_WAIT = 30      # and for another settings sync, or a status's fetch
 
 
 class Stop(Exception):
@@ -68,14 +71,20 @@ def repo(name=None):
     return git.Repo(ndsettings.folder(), name or rule.machine())
 
 
-def lock():
+def lock(wait=LOCK_WAIT):
+    """One sync (or status's fetch) at a time; a sync waits a moment for `sync status`, which holds it briefly."""
     rule.sync_dir().mkdir(parents=True, exist_ok=True)
     f = open(rule.sync_dir() / "lock", "w")
-    try:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        raise Stop("A settings sync is running already.")
-    return f
+    deadline = time.time() + wait
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except BlockingIOError:
+            if time.time() >= deadline:
+                f.close()
+                raise Stop("A settings sync is running already.")
+            time.sleep(0.2)
 
 
 def hub_sync():
@@ -109,25 +118,33 @@ def others(r, me, warnings):
             continue
         try:
             heads[name] = r.fetch(str(d / f), name)
+            r.files(heads[name])        # only settings files: one that isn't is never merged
         except git.GitError as e:
+            heads.pop(name, None)
             warnings.append("%s's bundle can't be read (%s): left out" % (name, e))
     return heads
 
 
-def merge_two(r, cur, h, machine, pick):
-    """(the merge commit of cur and h, [(machine, conflict)]): cur's files are this machine's side."""
-    base = r.merge_base(cur, h)
-    bf, cf, hf = r.files(base), r.files(cur), r.files(h)
+def merge_two(r, cur, h, machine, pick, here):
+    """(the merge commit of cur and h, [(here, machine, conflict)]): cur's files are here's side (this machine's, or
+    in a join the first other machine's)."""
+    bases = [r.files(b) for b in r.merge_bases(cur, h)]
+    cf, hf = r.files(cur), r.files(h)
     out, conflicts = {}, []
-    for path in sorted(set(bf) | set(cf) | set(hf)):
-        b, c, t = bf.get(path), cf.get(path), hf.get(path)
+    for path in sorted(set(cf) | set(hf).union(*bases)):
+        c, t = cf.get(path), hf.get(path)
+        b = bases[0].get(path) if bases else None
+        if any(x.get(path) != b for x in bases):
+            # Bases that disagree (a criss-cross): one of their own, as bytes, never equal to a side's blob id
+            b = merge.virtual_base(path, [r.blob(x.get(path)) for x in bases])
         if c == t or b == t:
             v = c
         elif b == c:
             v = t
         else:
-            v, cs = merge.merge_file(path, r.blob(b), r.blob(c), r.blob(t), lambda x: pick(x, machine))
-            conflicts += [(machine, x) for x in cs]
+            base = b if isinstance(b, bytes) else r.blob(b)
+            v, cs = merge.merge_file(path, base, r.blob(c), r.blob(t), lambda x: pick(x, machine, here))
+            conflicts += [(here, machine, x) for x in cs]
         if v is not None:
             out[path] = v
     if conflicts:
@@ -135,7 +152,7 @@ def merge_two(r, cur, h, machine, pick):
     return r.commit(r.tree(out), [cur, h], "Merge %s's settings" % machine), []
 
 
-def merge_all(r, cur, heads, pick):
+def merge_all(r, cur, heads, pick, here):
     """(cur with every head merged in, conflicts): a head cur has already is skipped, one that has cur taken whole."""
     for machine, h in sorted(heads.items()):
         if r.is_ancestor(h, cur):
@@ -143,7 +160,7 @@ def merge_all(r, cur, heads, pick):
         if r.is_ancestor(cur, h):
             cur = h
             continue
-        cur, conflicts = merge_two(r, cur, h, machine, pick)
+        cur, conflicts = merge_two(r, cur, h, machine, pick, here)
         if conflicts:
             return None, conflicts
     return cur, []
@@ -240,18 +257,19 @@ def run(a, me, joining=False):
     for _ in range(3):
         head = r.head()
         mine = r.snapshot(head, "Settings changed on %s" % me if head else "%s's settings before joining" % me)
-        st["here"] = show.diff(r, head, mine)
+        # A join's own values are replaced by the Hub's, so none of them is sent
+        st["here"] = [] if joining and heads else show.diff(r, head, mine)
         if joining and heads:
             first = sorted(heads)[0]
-            theirs, conflicts = merge_all(r, heads[first], {m: h for m, h in heads.items() if m != first}, pick)
+            theirs, conflicts = merge_all(r, heads[first], {m: h for m, h in heads.items() if m != first}, pick, first)
             result = theirs and (theirs if r.is_ancestor(mine, theirs) else
                                  r.commit(r.text("rev-parse", theirs + "^{tree}"), [mine, theirs],
                                           "%s joins: the settings on the Hub" % me))
         else:
-            result, conflicts = merge_all(r, mine, heads, pick)
+            result, conflicts = merge_all(r, mine, heads, pick, me)
         st["would_change"] = show.diff(r, mine, result) if result else []
         if conflicts:
-            st.update(state="conflict", conflicts=[dict(c.as_json(), machine=m) for m, c in conflicts])
+            st.update(state="conflict", conflicts=[dict(c.as_json(), here_machine=h, machine=m) for h, m, c in conflicts])
             if not a.dry_run and mine != head:
                 r.set_head(mine, head)      # this machine's own changes committed: the next sync has them
             break
@@ -326,7 +344,7 @@ def cmd_status(a):
         head = r.head()
         st["here"] = here_now(r, head)
         try:
-            held = lock()
+            held = lock(wait=0)
         except Stop:
             st["syncing"] = True        # its fetches would race this one's: what changed elsewhere waits for it
             return show.status(a, st)
@@ -350,7 +368,12 @@ def main(argv=None):
     try:
         return {"join": cmd_join, "status": cmd_status}.get(a.what, cmd_sync)(a)
     except (Stop, git.GitError, ndsettings.SettingsError) as e:
-        print(e, file=sys.stderr)
+        if a.json:
+            # Settings › Hub reads it: a failure says so there instead of the last sync's time standing
+            print(json.dumps({"state": "error", "error": str(e), "joined": bool(rule.machine()),
+                              "machine": rule.machine()}))
+        else:
+            print(e, file=sys.stderr)
         return 1
 
 

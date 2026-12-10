@@ -24,7 +24,8 @@ Themes). Choices: theme.json in the shared settings (~/.config/nightdrive/settin
                        gtk-colors.css (imported by config/gtk-*/gtk.css), the look's files for the terminals and
                        Hyprland (look.lua), nightdrive-colors.css in the Firefox and Thunderbird profiles and Apostrophe,
                        aerc's default styleset (when aerc is installed) and the top bar's bar.json via bar-style
-                       (Hyprland autostart runs it before Quickshell)
+                       (Hyprland autostart runs it before Quickshell); --changed: a theme that changed
+                       (nightdrive sync's): the terminals, portal and polkit agent reloaded too, and theme.changed
 
 Shades are derived from the original violet: each role keeps its lightness and saturation, only the hue changes.
 So Violet produces exactly the original colours. The login screen (/etc/greetd) stays violet.
@@ -431,7 +432,12 @@ def changed(what):
 
 
 args = sys.argv[1:]
-if args[:1] == ["apply"]:
+if args[:1] == ["apply"] and args[1:] == ["--changed"]:
+    # `nightdrive sync` brought another machine's theme (#3359): all that a change made here reloads, and its signal
+    apply()
+    reload()
+    changed("sync")
+elif args[:1] == ["apply"]:
     apply()
     # Hyprland read look.lua when its config loaded: the one just written may be newer (or the first)
     subprocess.run(["hyprctl", "eval", f'dofile("{OUT}/look.lua")'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

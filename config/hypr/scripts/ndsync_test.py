@@ -219,6 +219,34 @@ class SyncTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.b.state, "machine")))
         self.assertEqual(self.b.get("theme")["color"], "blue")
 
+    def test_bundles_gone_here_come_back_and_stay_on_the_hub(self):
+        self.join_both()
+        bundles = os.path.join(self.b.state, "bundles")
+        for f in os.listdir(bundles):
+            os.unlink(os.path.join(bundles, f))
+        self.b.run("sync")          # the Hub's own sync (its timer): fetches them again, deletes nothing there
+        self.assertEqual(sorted(os.listdir(bundles)), ["a.bundle", "b.bundle"])
+        self.a.set("bar", opacity=50)
+        self.a.nsync()
+        self.b.nsync()
+        self.assertEqual(self.b.get("bar")["opacity"], 50)
+
+    def test_a_bundle_with_a_file_that_isnt_a_setting_is_left_out(self):
+        self.join_both()
+        evil = os.path.join(self.b.home, "evil")
+        subprocess.run(["git", "clone", "-q", self.a.settings, evil], check=True, env=self.a.env)
+        with open(os.path.join(evil, "run.sh"), "w") as f:
+            f.write("#!/bin/sh\n")
+        env = dict(self.a.env, GIT_AUTHOR_NAME="x", GIT_AUTHOR_EMAIL="x@x", GIT_COMMITTER_NAME="x",
+                   GIT_COMMITTER_EMAIL="x@x")
+        subprocess.run(["git", "-C", evil, "add", "-f", "run.sh"], check=True, env=env)
+        subprocess.run(["git", "-C", evil, "commit", "-qm", "evil"], check=True, env=env)
+        subprocess.run(["git", "-C", evil, "bundle", "create", "-q",
+                        os.path.join(self.b.state, "bundles", "a.bundle"), "main"], check=True, env=env)
+        r = self.b.nsync()
+        self.assertIn("a's bundle can't be read", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.b.settings, "run.sh")))
+
     def test_not_joined(self):
         self.assertIn("sync join", self.a.nsync(code=1).stderr)
         self.assertFalse(json.loads(self.a.nsync("status", "--json").stdout)["joined"])

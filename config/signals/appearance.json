@@ -6,7 +6,7 @@
       "area": "appearance",
       "summary": "You changed the theme: another theme, its colour, a setting of its look (Theme Editor) or the font. Nightdrive applying the theme at login is no change.",
       "data": {
-        "what": "what changed: theme, color, look or font",
+        "what": "what changed: theme, color, look or font; sync when nightdrive sync brought another machine's",
         "theme": "the theme's id (default, or one of yours)",
         "name": "the theme's name",
         "color": "the theme colour (violet, teal…)",

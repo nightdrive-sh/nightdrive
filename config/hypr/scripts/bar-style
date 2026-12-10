@@ -8,7 +8,8 @@
 #   bar-style icon-opacity [0-100] prints / sets the icon and text opacity (default 85; dimmed states are relative to this)
 #   bar-style show --json         all four as {opacity, icons, highlight, icon_opacity}
 #   bar-style set [--opacity N] [--icons X] [--highlight X] [--icon-opacity N] [--json]  several at once, applied once
-#   bar-style apply               writes the bar colours and the shader copy (the theme script runs it too)
+#   bar-style apply [--changed]   writes the bar colours and the shader copy (the theme script runs it too); --changed:
+#                                 the shader reloaded too, as after a change here (nightdrive sync's)
 # ~/.cache/nightdrive/bar.json: background + named colours (fg, dim, off, hlBg, hlFg, actBg, wsBg); the bar (quickshell/TopBar.qml)
 # watches the file, so changes show at once.
 # In the shader copy (~/.cache/hypr/corners-<value>.frag) the top corners under the bar are as transparent as the bar.
@@ -79,7 +80,7 @@ show() {
 }
 
 case ${1:-} in
-  apply) apply ;;
+  apply) apply; [[ ${2:-} == --changed ]] && refresh_shader; true ;;   # --changed: nightdrive sync's (#3359)
   show) show ;;
   set)
     # Every value is checked before any is written, so a wrong one changes nothing

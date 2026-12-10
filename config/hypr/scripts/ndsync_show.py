@@ -25,19 +25,24 @@ def diff(r, old, new):
 
 
 def asker(a, me):
-    """pick(conflict, machine): "here", "there" or None (stop)."""
+    """pick(conflict, machine, here): "here", "there" or None (stop). here: the machine whose value is "here", this one
+    but in a join, where two others disagree."""
     asked = {}
     tty = sys.stdin.isatty() and not a.json
 
-    def pick(c, machine):
+    def pick(c, machine, here):
         if a.keep:
             return a.keep
         if not tty:
             return None
         key = (machine, c.file, c.key, merge.show(c.here), merge.show(c.there))
         if key not in asked:
-            print("\n%s was changed here and on %s:" % (c.name(), machine))
-            print("  1  here (%s): %s" % (me, merge.show(c.here)))
+            if here == me:
+                print("\n%s was changed here and on %s:" % (c.name(), machine))
+                print("  1  here (%s): %s" % (me, merge.show(c.here)))
+            else:
+                print("\n%s differs on %s and %s:" % (c.name(), here, machine))
+                print("  1  %s: %s" % (here, merge.show(c.here)))
             print("  2  %s: %s" % (machine, merge.show(c.there)))
             answer = None
             while answer is None:
@@ -67,8 +72,8 @@ def report(a, st, joined=False):
     if st["state"] == "conflict":
         out.append("Stopped: the same setting changed here and on another machine. Nothing was written here.")
         for c in st["conflicts"]:
-            out.append("  %s\n    here (%s): %s\n    %s: %s" % (c["name"], st["machine"], c["here"], c["machine"],
-                                                                c["there"]))
+            mark = "here (%s)" % st["machine"] if c["here_machine"] == st["machine"] else c["here_machine"]
+            out.append("  %s\n    %s: %s\n    %s: %s" % (c["name"], mark, c["here"], c["machine"], c["there"]))
         out.append("Pick in a terminal (nightdrive sync), or keep one side for all: nightdrive sync --keep here|there")
         print("\n".join(out))
         return CONFLICT

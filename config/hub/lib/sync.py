@@ -349,6 +349,11 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
                         h = self.local_hash(new)
                         if h:
                             list(self.push_one(new, h))
+        if not self.rule.sends_deletions:
+            for path in gone:
+                with self.one_file(path):
+                    self.restore(path)
+            return
         many = len(gone) > DELETE_GUARD and len(gone) * 2 > len(self.man.live())
         if many and not self.allow_deletes:
             self.report.held_deletes = len(gone)
@@ -356,6 +361,18 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
         for path in gone:
             with self.one_file(path):
                 self.delete_one(path)
+
+    def restore(self, path):
+        """A file gone here that the rule never deletes on the Hub (Rule.sends_deletions False): the Hub's in its place
+        again, as agreed. One deleted on the Hub meanwhile came as a deletion with the pull."""
+        st = self.hub.get(self.name, path)
+        if st.deleted or st.version == 0 or st.damaged:
+            return
+        with self.rule.locked():
+            if self.local_hash(path) is None:
+                settings.write_atomic(self.rule.full(path), st.body)
+        self.agreed(path, st.version, st.hash, st.body)
+        self.report.fetched += 1
 
     def push_one(self, path, h):
         """Sends one file; yields the paths of any copies a conflict made."""

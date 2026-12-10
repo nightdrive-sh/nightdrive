@@ -9,6 +9,7 @@ or aliases would ask for a key or change what a sync does. The repository is mad
 sample hooks either. Each machine commits under its own name, which the history then shows.
 """
 import os
+import re
 import subprocess
 import tempfile
 
@@ -16,6 +17,9 @@ BRANCH = "refs/heads/main"
 # Only the settings' own files are tracked: a writer's temporary file (ndsettings' bar.json.tmp123, Qt's) never is.
 # Folders (mail/, machines/ …) get their line here when an area moves in (docs/sync.md › Folders).
 IGNORE = "/*\n!/*.json\n!/.gitignore\n"
+# The only files a commit may hold, as plain files: another machine's bundle comes through the Hub, and a tree with
+# "../x" or ".git/hooks/x" in it would otherwise be written outside the folder or into git's own (files())
+FILE_RE = re.compile(r"^(?:[A-Za-z0-9_-]+\.json|\.gitignore)$")
 
 
 class GitError(Exception):
@@ -63,14 +67,19 @@ class Repo:
         return out or None
 
     def files(self, commit):
-        """{path: blob id} of a commit's files ({} for None)."""
+        """{path: blob id} of a commit's files ({} for None). GitError on any other entry than FILE_RE's plain files: a
+        commit from another machine's bundle with one is never merged, nor written."""
         if not commit:
             return {}
         out = {}
-        for line in self.git("ls-tree", "-r", "-z", commit).split(b"\0"):
+        for line in self.git("ls-tree", "-z", commit).split(b"\0"):
             if line:
                 meta, path = line.split(b"\t", 1)
-                out[path.decode()] = meta.split()[2].decode()
+                mode, kind, oid = meta.decode().split()
+                path = path.decode(errors="replace")
+                if kind != "blob" or mode != "100644" or not FILE_RE.match(path):
+                    raise GitError("commit %s holds %r, which isn't a settings file" % (commit[:12], path))
+                out[path] = oid
         return out
 
     def blob(self, oid):
@@ -84,6 +93,11 @@ class Repo:
             if parent:
                 self.git("read-tree", parent, env=env)
             self.git("add", "-A", ".", env=env)
+            # A file IGNORE lets in that isn't a settings file ("my theme.json"): left out, else files() refuses it
+            odd = [p for p in self.git("ls-files", "-z", env=env).decode(errors="replace").split("\0")
+                   if p and not FILE_RE.match(p)]
+            if odd:
+                self.git("rm", "-q", "--cached", "--", *odd, env=env)
             tree = self.text("write-tree", env=env)
         if parent and tree == self.text("rev-parse", parent + "^{tree}"):
             return parent
@@ -106,8 +120,14 @@ class Repo:
             args += ["-p", p]
         return self.text(*args, data=message.encode())
 
+    def merge_bases(self, a, b):
+        """Every best common ancestor: more than one after a criss-cross (two machines that each merged the other's
+        before seeing its merge), [] for unrelated histories."""
+        return self.git("merge-base", "--all", a, b, ok=(0, 1)).decode().split()
+
     def merge_base(self, a, b):
-        return self.git("merge-base", a, b, ok=(0, 1)).decode().strip() or None
+        bases = self.merge_bases(a, b)
+        return bases[0] if bases else None
 
     def is_ancestor(self, a, b):
         r = subprocess.run(["git", "-C", self.path, "merge-base", "--is-ancestor", a, b], env=self.env(),
@@ -119,13 +139,15 @@ class Repo:
     def set_head(self, commit, old):
         """Moves the branch to commit, only from old (another sync moved it meanwhile: GitError), and the index with
         it, so `git status` there says nothing changed."""
+        self.files(commit)
         self.git("update-ref", BRANCH, commit, old or "0" * 40)
         self.git("read-tree", commit)
 
     def fetch(self, bundle, machine):
         """The other machine's branch from its bundle into refs/remotes/<machine>/main; its commit."""
         ref = "refs/remotes/%s/main" % machine
-        self.git("fetch", "-q", "--no-tags", "--no-write-fetch-head", bundle, "+%s:%s" % (BRANCH, ref))
+        self.git("-c", "fetch.fsckObjects=true", "fetch", "-q", "--no-tags", "--no-write-fetch-head", bundle,
+                 "+%s:%s" % (BRANCH, ref))
         return self.text("rev-parse", ref)
 
     def bundle(self, dest):
