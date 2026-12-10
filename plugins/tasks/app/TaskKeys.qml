@@ -54,7 +54,7 @@ QtObject {
             // to it; the marked ones that can be, else the picked one or the page's
             else if (k === Qt.Key_D && shift) {
                 if (!a.openTask && a.pane === "side") return false
-                if (!a.openTask && a.marks.count) a.marks.tasks.forEach(m => a.edits.acknowledge(m))
+                if (!a.openTask && a.marks.count) a.edits.acknowledge(a.marks.tasks)
                 else a.edits.acknowledge(task)
             }
             else if (k === Qt.Key_D) {

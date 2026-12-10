@@ -37,8 +37,10 @@ def mark(uid, last, at=None):
 
 
 @store.locked()
-def clear(uid):
-    """Its mark taken away (Seen's Undo, #4941): the reply is unread again, so back in Needs you"""
+def clear(uid, at=None):
+    """Its mark taken away (Seen's Undo, #4941): the reply is unread again, so back in Needs you. at: only the mark
+    Seen made then; one made since (the next reply read) is the user's newer reading, which an old Undo leaves"""
     data = every()
-    if data.pop(uid, None) is not None:
+    if uid in data and (at is None or data[uid].get("at") == at):
+        del data[uid]
         store.write(FILE, json.dumps(data, ensure_ascii=False, indent=1) + "\n")

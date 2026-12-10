@@ -93,20 +93,29 @@ QtObject {
         else toggleDone(t, after)
     }
     // Seen (#4941): a reply, or a turn that broke off, acknowledged without touching the task (it stays open, its due as
-    // it is): out of Needs you until the run's next turn, as its page opened does to a reply. Shown at once; its Undo
-    // (the toast's, ⌘Z) takes the mark away again (cli.py seen --clear), not a snapshot, as the task's file isn't changed
-    function acknowledge(t) {
-        if (!t) return
-        const st = (app.states || {})[t.id] || {}
-        if (!Status.seeable(t, st, app.now || "")) return
-        const shown = app.patchTasks({ [t.id]: { seen: { last: st.last || "", at: Date.now() } } })
-        cli.run(["seen", "--json", "--last=" + (st.last || ""), t.id], (d, err) => {
-            settled(shown, d)
-            if (!d) { toast.show(err, { danger: true }); return }
-            undos.push({ sid: "seen:" + t.id + ":" + Date.now(), id: t.id, list: "", args: ["seen", "--json", "--clear", t.id] },
-                       "Seen: " + num(t) + " is out of Needs you until its next reply")
+    // it is): out of Needs you until the run's next turn, as its page opened does to a reply. ts: a task or the marked
+    // ones (those Seen can take out), one batch and one step. Shown at once; its Undo (the toast's, ⌘Z) takes away the
+    // marks it made (cli.py seen --clear --at), not a snapshot, as the tasks' files aren't changed, nor a newer mark
+    function acknowledge(ts) {
+        ts = (Array.isArray(ts) ? ts : [ts]).filter(t => t && Status.seeable(t, (app.states || {})[t.id] || {}, app.now || ""))
+        if (!ts.length) return
+        const last = t => ((app.states || {})[t.id] || {}).last || ""
+        const to = {}
+        for (const t of ts) to[t.id] = { seen: { last: last(t), at: Date.now() } }
+        const shown = app.patchTasks(to)
+        cli.run(["batch", "--json"], (d, err) => {
+            const res = d && d.results || []
+            const marked = res.filter(r => r && r.id && r.seen)
+            const failed = !d ? err : (res.find(r => r && r.error) || {}).error || ""
+            settled(shown, !failed)
+            if (marked.length)
+                undos.push({ sid: "seen:" + marked.map(r => r.id).join(",") + ":" + Date.now(), id: "", list: "",
+                             batch: marked.map(r => ["seen", "--clear", "--at=" + r.seen.at, r.id]) },
+                           failed ? "" : "Seen: " + (marked.length === 1 ? num(marked[0]) + " is" : marked.length + " tasks are")
+                                         + " out of Needs you until the next reply")
+            if (failed) toast.show(failed, { danger: true })
             app.load()
-        })
+        }, JSON.stringify(ts.map(t => ["seen", "--last=" + last(t), t.id])))
     }
     function accept(t) {
         cli.run(["accept", "--json", t.id], (d, err) => done(d, err, () => "Plan accepted: " + num(t)))

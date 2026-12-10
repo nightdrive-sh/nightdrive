@@ -83,6 +83,21 @@ DRIVER = r"""
             wait(100)
             keyClick(Qt.Key_D, Qt.ControlModifier | Qt.ShiftModifier)
             out.keyLeft = until(() => !win.shown.some(t => t.title === "Checked upstream"))
+            // ⌘Z takes it back too, once the command's step has come (the row leaves before it)
+            until(() => undoSteps.steps.length === 1)
+            undoSteps.undo()
+            out.zBack = until(() => win.shown.length === 2)
+            // On the marked rows: one batch, one Undo for them all
+            win.marks.all(); wait(100)
+            keyClick(Qt.Key_D, Qt.ControlModifier | Qt.ShiftModifier)
+            out.marksLeft = until(() => win.shown.length === 0)
+            until(() => undoSteps.steps.length === 1)
+            out.marksToast = toast.text
+            toast.act()
+            out.marksBack = until(() => win.shown.length === 2)
+            win.marks.clear(); wait(100)
+            taskEdits.acknowledge(byTitle("Checked upstream"))
+            until(() => win.shown.length === 1)
             // The page's Seen, on a turn that broke off (opening a page reads only a reply)
             win.open(byTitle("Broke off"))
             until(() => win.openTask && win.openTask.title === "Broke off")
@@ -170,6 +185,12 @@ class Seen(unittest.TestCase):
 
     def test_the_key_takes_it_out(self):
         self.assertTrue(self.r.get("keyLeft"), self.r)
+        self.assertTrue(self.r.get("zBack"), self.r)
+
+    def test_the_marked_ones_at_once_with_one_undo(self):
+        self.assertTrue(self.r.get("marksLeft"), self.r)
+        self.assertIn("2 tasks", self.r.get("marksToast", ""))
+        self.assertTrue(self.r.get("marksBack"), self.r)
 
     def test_the_pages_seen_on_a_broken_turn(self):
         self.assertTrue(self.r.get("pageButton"), self.r)

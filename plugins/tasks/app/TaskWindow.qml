@@ -174,6 +174,7 @@ FloatingWindow {
             else if (k === Qt.Key_R) load()
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) taskEdits.trash(task)
             // Ctrl+D: as the Done button, which closes the window (#4097: ⌘D is the Drawer, x is to cut)
+            else if (k === Qt.Key_D && shift && task) taskEdits.acknowledge(task)     // Seen (#4941), as the page's button
             else if (k === Qt.Key_D && task) taskEdits.finish(task, () => { if (!task.done) tw.visible = false })
             else return false
             return true

@@ -282,6 +282,24 @@ class Seen(unittest.TestCase):
         self.assertIsNone(self.ok("seen", "--clear", str(t["number"]))["seen"])
         self.assertIsNone(self.ok("seen", "--clear", str(t["number"]))["seen"])
         self.assertNotIn(t["id"], json.loads((self.state / "nightdrive/tasks/seen.json").read_text()))
+        # An old Undo leaves a newer mark (the next reply read since): --at names the one Seen made
+        old = self.ok("seen", "--last=Done.", str(t["number"]))["seen"]["at"]
+        newer = self.ok("seen", "--last=Next.", str(t["number"]))["seen"]
+        if newer["at"] != old:
+            self.assertEqual(self.ok("seen", "--clear", f"--at={old}", str(t["number"]))["seen"], newer)
+        self.assertIsNone(self.ok("seen", "--clear", f"--at={newer['at']}", str(t["number"]))["seen"])
+
+    def test_seen_in_a_batch(self):
+        # Seen on the marked rows is one batch (#4941), its Undo another
+        ts = [self.ok("add", "--list", "Deck", f"T{n}") for n in range(2)]
+        p = subprocess.run([sys.executable, str(HERE / "cli.py"), "batch", "--json"], capture_output=True, text=True,
+                           env=self.env, timeout=30, input=json.dumps([["seen", "--last=Done.", t["id"]] for t in ts]))
+        res = json.loads(p.stdout)["results"]
+        self.assertEqual([r["seen"]["last"] for r in res], ["Done.", "Done."])
+        p = subprocess.run([sys.executable, str(HERE / "cli.py"), "batch", "--json"], capture_output=True, text=True,
+                           env=self.env, timeout=30,
+                           input=json.dumps([["seen", "--clear", f"--at={r['seen']['at']}", r["id"]] for r in res]))
+        self.assertEqual([r["seen"] for r in json.loads(p.stdout)["results"]], [None, None])
 
     def test_unknown_task(self):
         p = subprocess.run([sys.executable, str(HERE / "cli.py"), "seen", "999"], capture_output=True, text=True,

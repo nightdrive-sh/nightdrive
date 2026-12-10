@@ -17,7 +17,7 @@
     cli.py accept [--json] ID       a plan Claude said is ready accepted: the task stays open as an effort (plan.py)
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
     cli.py seen [--json] [--last TEXT] ID      its reply read: out of Needs you until the next turn (seen.py)
-    cli.py seen [--json] --clear ID            not read after all: Seen's Undo, back in Needs you (#4941)
+    cli.py seen [--json] --clear [--at MS] ID  not read after all: Seen's Undo, back in Needs you (#4941)
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID  among those due when it is (order.py)
     cli.py move [--json] --inside --to up|down|top|bottom ID     among the tasks inside the same task (inside.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
@@ -465,7 +465,7 @@ def cmd_seen(a):
     the task's own last line when not given"""
     lst, _, task = store.find(a.id)
     if a.clear:
-        seen.clear(task.get("UID"))
+        seen.clear(task.get("UID"), a.at)
     else:
         last = a.last if a.last is not None else (work.last_line(task) if task.get(work.SESSION) else "")
         seen.mark(task.get("UID"), last)
@@ -570,6 +570,7 @@ def parser():
     c = command("seen", cmd_seen)
     c.add_argument("--last")
     c.add_argument("--clear", action="store_true", help="the mark taken away: Seen undone (#4941)")
+    c.add_argument("--at", type=int, help="with --clear: only the mark made at this time (ms), not a newer one")
     c.add_argument("id")
     command("trash", cmd_trash).add_argument("id")
     command("restore", cmd_restore).add_argument("undo")

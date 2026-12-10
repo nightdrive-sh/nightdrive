@@ -17,7 +17,7 @@ import sys
 
 import store
 
-VERBS = ("edit", "done", "undone", "trash", "snooze", "restore")
+VERBS = ("edit", "done", "undone", "trash", "snooze", "restore", "seen")     # seen: Seen on many (#4941)
 
 
 def run(parser, items):
