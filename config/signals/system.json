@@ -148,7 +148,7 @@
       "name": "backup.stale",
       "kind": "event",
       "area": "nightdrive",
-      "summary": "No backup has gone through in 3 days, whether the daily timer runs or not: checked at the day's first unlock, at most once a day (weekly while you have the timer off), and not when the failed run has told already.",
+      "summary": "No backup has gone through in 3 days, whether the daily timer runs or not: checked at the day's first unlock, at most once a day (weekly while you have the timer off), and not while the timer runs and its failing run tells.",
       "data": {
         "summary": "the notification's title, \"No backup in 4 days\"",
         "message": "when the last one was, and why: the timer stopped or turned off, or the last try's error",
@@ -194,6 +194,12 @@
             "label": "Turn daily backup on",
             "if": "timer_stopped",
             "run": [
+              "nightdrive",
+              "terminal",
+              "--class",
+              "floating-tui",
+              "--wait",
+              "--",
               "nightdrive",
               "backup",
               "timer",

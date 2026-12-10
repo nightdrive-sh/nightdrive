@@ -38,9 +38,9 @@ an agent's approval (1Password's): give the host a key of its own without one (`
   days: then you get a notification. A folder to back up that isn't there (a typo in `path =`, a disk unplugged) is:
   the rest is backed up, and the notification names it, once a day until it is back.
 - **A watch apart from the timer**: at the day's first unlock (or login), if the last backup is 3 days old, a
-  notification says so, and whether the daily timer is running, at most once a day, and not when the failed run has
-  told already. With the timer turned off yourself (`timer off`, `setup --no-timer`), once a week.
-  `nightdrive rules mute default:backup.stale` turns it off.
+  notification says so, and whether the daily timer is running, at most once a day, and not while the timer runs
+  and its failing run tells you itself. With the timer turned off yourself (`timer off`, `setup --no-timer`), once a
+  week. `nightdrive rules mute default:backup.stale` turns it off.
 - **What it leaves out** is in `~/.config/nightdrive/backup-excludes.txt` (caches, the trash, Flatpak and Steam,
   Garage's VMs, Podman's images but not its volumes, downloaded speech and language models; yours to edit), and other
   disks and network mounts always. The file is written once: a later default doesn't change yours.

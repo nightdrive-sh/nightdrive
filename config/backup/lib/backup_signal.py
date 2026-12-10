@@ -17,13 +17,15 @@ def command():
 
 
 def emit(topic, data, or_notify=False):
-    """or_notify: with no bus, the signal's default notification shows anyway (backup.stale's, watch.py)."""
+    """or_notify: with no bus, the signal's default notification shows anyway (backup.stale's, watch.py). Returns
+    whether `signals emit` took it."""
     try:
-        subprocess.run([command(), "emit", topic, "--json", json.dumps(data, ensure_ascii=False), "--src", SRC, "-q"]
+        return subprocess.run([command(), "emit", topic, "--json", json.dumps(data, ensure_ascii=False), "--src", SRC, "-q"]
                        + (["--or-notify"] if or_notify else []),
-                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=5).returncode == 0
     except (OSError, subprocess.SubprocessError):
-        pass
+        return False
 
 
 def signal(st, failed):

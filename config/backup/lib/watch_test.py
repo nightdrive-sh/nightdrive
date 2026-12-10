@@ -61,8 +61,12 @@ class Watch(unittest.TestCase):
         argv = sent()[0]
         self.assertEqual(argv[:2], ["emit", "backup.stale"])
         self.assertIn("--or-notify", argv)      # shown even without the bus
-        # The next day it tells again
-        self.assertIsNotNone(watch.run(time.time() + 21 * 3600)[0])
+        # The next day it tells again, even at an earlier hour than today's (calendar days, not 24 hours)
+        today = time.mktime(time.strptime(time.strftime("%Y-%m-%d 18:00"), "%Y-%m-%d %H:%M"))
+        os.remove(watch.state_path())
+        self.assertIsNotNone(watch.run(today)[0])
+        self.assertEqual(watch.run(today + 3 * 3600)[1], "told already")      # 21:00, the same day
+        self.assertIsNotNone(watch.run(today + 14 * 3600)[0])                 # 08:00 the next morning
 
     def test_fresh_backup_or_none_set_up_is_quiet(self):
         conf.write_status({"setup": stamp(24 * 30), "last_ok": stamp(30), "state": "ok"})
@@ -72,21 +76,37 @@ class Watch(unittest.TestCase):
         self.assertEqual(sent(), [])
 
     def test_the_runs_own_notice_isnt_repeated(self):
-        # The timer runs, the stale run failed and unit-failed told today: no second notification
+        # The timer runs and its stale runs fail: unit-failed tells of them, now or at the next hourly run
         self.active = True
         conf.write_status({"setup": stamp(24 * 30), "last_ok": stamp(24 * 4), "state": "offline",
                            "error": "host down", "last_try": stamp(1)})
+        self.assertEqual(watch.run(), (None, "the timer's run tells"))
+        # Woken after days asleep: the last try is old, but the streak from before is in unit-failed's state
+        conf.write_status(dict(conf.read_status(), last_try=stamp(30)))
         with open(conf.STATE_DIR.parent / "unit-failed.json", "w") as f:
-            json.dump({watch.UNIT: {"count": 3, "notified": time.time() - 3600}}, f)
-        self.assertEqual(watch.run(), (None, "the run's own notice told"))
-        # With the timer stopped, that notice is old news or never comes: it tells
+            json.dump({watch.UNIT: {"count": 5, "last": time.time() - 20 * 3600,
+                                    "notified": time.time() - 30 * 3600}}, f)
+        self.assertEqual(watch.run(), (None, "the timer's run tells"))
+        # The timer on but not firing (no try, no failure for days): nothing else tells
+        with open(conf.STATE_DIR.parent / "unit-failed.json", "w") as f:
+            json.dump({watch.UNIT: {"count": 5, "last": time.time() - 30 * 3600}}, f)
+        self.assertIsNotNone(watch.run()[0])
+        # With the timer stopped, a streak is old news: it tells
+        os.remove(watch.state_path())
         self.active = False
+        conf.write_status(dict(conf.read_status(), last_try=stamp(1)))
         self.assertIsNotNone(watch.run()[0])
 
+    def test_not_told_until_sent(self):
+        os.environ["NIGHTDRIVE_SIGNALS"] = "/bin/false"
+        self.assertEqual(watch.run(), (None, "signals emit failed"))
+        self.assertFalse(os.path.exists(watch.state_path()))
+
     def test_running_timer_says_the_last_error(self):
+        # On, but its last try was 5 hours ago: it doesn't fire, and the message says what the try found
         self.active = True
         conf.write_status({"setup": stamp(24 * 30), "last_ok": stamp(24 * 5), "state": "offline",
-                           "error": "host down", "last_try": stamp(1)})
+                           "error": "host down", "last_try": stamp(5)})
         data, _ = watch.run()
         self.assertIn("host down", data["message"])
         self.assertFalse(data["timer_stopped"])
@@ -97,8 +117,8 @@ class Watch(unittest.TestCase):
         data, _ = watch.run()
         self.assertEqual(data["timer"], "off by you")
         self.assertIn("as you turned it off", data["message"])
-        self.assertEqual(watch.run(time.time() + 2 * 24 * 3600), (None, "told already"))
-        self.assertIsNotNone(watch.run(time.time() + 8 * 24 * 3600)[0])
+        self.assertEqual(watch.run(time.time() + 6 * 24 * 3600), (None, "told already"))
+        self.assertIsNotNone(watch.run(time.time() + 7 * 24 * 3600)[0])      # a week later by the calendar
         cli.timer(True)
         self.assertFalse(conf.timer_off())
 

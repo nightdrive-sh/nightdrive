@@ -5,22 +5,28 @@ never firing, nothing ran and nothing told. This runs instead on day.first_unloc
 config/signals/system.json): the session's start or the first unlock of the day, so after a wake too. It sends
 backup.stale, whose default rule is the notification, when
 - backup is set up and stale (cli.stale: no good backup in STALE_DAYS),
-- it hasn't sent one in AGAIN_HOURS (a day), or WEEK_HOURS when the person turned the timer off themselves
-  (`timer off`, `setup --no-timer`): they back up by hand, and a weekly reminder is enough,
-- and the run's own notice hasn't come in that day: with the timer running, a stale run fails and unit-failed tells.
+- it hasn't sent one today (calendar days: the first unlock comes at a different hour each day), or in WEEK_DAYS when
+  the person turned the timer off themselves (`timer off`, `setup --no-timer`): they back up by hand, and a weekly
+  reminder is enough,
+- and the timer isn't doing its work already: while it runs and fires, a stale run fails, and unit-failed's own notice
+  tells, once a day. So a running timer that tried within TRIED_HOURS, or whose run failed within a day (a streak in
+  unit-failed's state), is left to it: two notifications of one fault otherwise, one at the unlock and one at the
+  next hourly run.
 The notification says when the timer isn't running, with a button to turn it on.
 """
 import json
 import os
 import subprocess
+import datetime
 import time
 
 import backup_signal
 import cli
 import conf
 
-AGAIN_HOURS = 20        # once a day, a little early so a morning's unlock isn't skipped for an evening's
-WEEK_HOURS = 7 * 24     # the timer turned off by the person
+WEEK_DAYS = 7           # the timer turned off by the person: a reminder a week
+TRIED_HOURS = 2         # the hourly timer tried this recently: it fires
+STREAK_HOURS = 24       # its run failed this recently: unit-failed tells of it (its QUIET)
 UNIT = "nightdrive-backup.service"
 TOPIC = "backup.stale"
 
@@ -46,15 +52,20 @@ def timer_active():
     return True if state in ("active", "activating", "reloading") else False if state else None
 
 
-def unit_failed_notified(now):
-    """When unit-failed last told of the backup run failing (Unix seconds), or None (its state: unit_failed.py)."""
+def run_failing(now):
+    """Whether the backup run is in a streak of failures, its last within STREAK_HOURS (unit_failed.py's state)."""
     path = conf.STATE_DIR.parent / "unit-failed.json"
     try:
         entry = json.loads(path.read_text()).get(UNIT) or {}
     except (OSError, ValueError, AttributeError):
-        return None
-    t = entry.get("notified")
-    return t if isinstance(t, (int, float)) and t <= now else None
+        return False
+    last = entry.get("last")
+    return bool(entry.get("count")) and isinstance(last, (int, float)) and now - last < STREAK_HOURS * 3600
+
+
+def days_between(then, now):
+    """Calendar days from one Unix time to another, in local time."""
+    return (datetime.date.fromtimestamp(now) - datetime.date.fromtimestamp(then)).days
 
 
 def message(st, active, by_user, now):
@@ -88,11 +99,11 @@ def check(now=None):
     active = timer_active()
     by_user = conf.timer_off() and active is not True     # turned on again with systemctl: no longer off
     last = read_state().get("notified")
-    if isinstance(last, (int, float)) and now - last < (WEEK_HOURS if by_user else AGAIN_HOURS) * 3600:
+    if isinstance(last, (int, float)) and days_between(last, now) < (WEEK_DAYS if by_user else 1):
         return None, "told already"
-    told = unit_failed_notified(now)
-    if active and told is not None and now - told < AGAIN_HOURS * 3600:
-        return None, "the run's own notice told"
+    tried = conf.age_hours(st.get("last_try"), now)
+    if active and ((tried is not None and tried < TRIED_HOURS) or run_failing(now)):
+        return None, "the timer's run tells"
     summary, body = message(st, active, by_user, now)
     return {"summary": summary, "message": body, "last_ok": st.get("last_ok") or "",
             "timer": "off by you" if by_user else {True: "on", False: "stopped", None: "unknown"}[active],
@@ -104,8 +115,10 @@ def run(now=None):
     now = time.time() if now is None else now
     data, why = check(now)
     if data:
+        # Told only once it went: a bus that didn't answer tries again at the next unlock
+        if not backup_signal.emit(TOPIC, data, or_notify=True):
+            return None, "signals emit failed"
         conf.write_atomic(state_path(), json.dumps({"notified": now}) + "\n")
-        backup_signal.emit(TOPIC, data, or_notify=True)
     return data, why
 
 
