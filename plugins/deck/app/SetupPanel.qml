@@ -27,16 +27,19 @@ AppPanel {
             ? "Deck plays your Spotify as it is. Curated adds a list of albums you haven't heard, each with a reason why it is there for you, picked by Claude from your Last.fm listening history, or without it, from what you tell about your taste and play in Deck. Claude can set it up with you in a terminal, a step at a time."
             : "Deck plays your Spotify as it is. Two things make the rest work: your own Spotify app (free, a couple of minutes), for likes, search without Spotify's shared limits and Curated; and your taste, for Curated: a list of albums you haven't heard, each with a reason, picked by Claude from your Last.fm history or from what you tell it. Claude can set them up with you in a terminal, a step at a time. You sign in to Spotify only in your browser."
     }
-    Row {
-        spacing: 28
-        AppKeyAction {
-            c: root.c
-            keys: "⏎"; label: root.setup.setupStarted ? "Open Claude again" : "Set up with Claude"; color: c.primary; hoverColor: c.title
+    // The kit's large pill answers with their keys as caps, as Files' Print panel's (#4927, #4969); a Flow, so a narrow
+    // window's card puts Not now under the other
+    Flow {
+        width: parent.width
+        spacing: 8
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true; glyph: "sparkles"; cap: "⏎"
+            label: root.setup.setupStarted ? "Open Claude again" : "Set up with Claude"
             onClicked: root.setup.startSetup()
         }
-        AppKeyAction {
-            c: root.c
-            keys: "esc"; label: root.setup.setupStarted ? "Close" : "Not now"
+        AppButton {
+            c: root.c; large: true; quiet: true; panelAnswer: true; cap: "Esc"
+            label: root.setup.setupStarted ? "Close" : "Not now"
             onClicked: root.setup.dismissSetup()
         }
     }
