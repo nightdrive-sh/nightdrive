@@ -583,12 +583,15 @@ signal bus):
 | `remind.came` | "Reminder" / its text | remind, its id as `remind` |
 | `forge.print.done` | "NAME is ready" / "Printed in 2 h 4 min" | forge |
 | `forge.print.failed` (not `lost`: it may still be printing) | "NAME failed" / "The print ended: …", or "NAME stopped" | forge |
+| `forge.print.ended` (the printer's computer's, for a print whose starter slept) | as done or failed, by its `result` | forge |
 
 Nothing else (Mail, Calendar, the browser's: the phone has its own apps for those). Tasks', Claude's and Forge's go only while
 nobody is at the computer: its screen locked, or no input for a minute (logind's idle hint, as Ferry's idle). A
 reminder (`remind`) goes to every subscribed device always, also with you at the computer (#4497). Nothing in Do not
 disturb (the bus's `dnd`), reminders included. Forge's come from the computer that follows the print, whose bus has
-its signals: one per print (#4578). A permission's notification names the tool, never its command: the lock screen shows it.
+its signals: one per print (#4578). A print the printer's computer began at its time is the exception: when the computer it
+was set on hasn't told its end within 90 s, the printer's computer does (`forge.print.ended`), and the other's done or
+failed then carry `told_by` and don't go (plugins/forge/lib/ends.py, #4981). A permission's notification names the tool, never its command: the lock screen shows it.
 
 ### A reminder's buttons
 

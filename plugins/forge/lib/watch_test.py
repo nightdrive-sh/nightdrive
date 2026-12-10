@@ -291,8 +291,8 @@ class OnTheBus(Base):
                          ["forge.printer.state", "forge.print.started", "forge.printer.state", "forge.print.done"])
         self.assertEqual((got[2]["kind"], got[2]["data"]["busy"]), ("state", False))
         entries = {e["name"]: e for e in catalog.load()[0]}
-        for m in got:
-            self.assertEqual(set(m["data"]), set(entries[m["t"]]["data"]), m["t"])
+        for m in got:           # told_by only when the printer's computer told the end (#4981)
+            self.assertEqual(set(m["data"]), set(entries[m["t"]]["data"]) - {"told_by"}, m["t"])
 
     def test_the_catalogue_is_sound(self):
         self.assertEqual(catalog.check_file(os.path.join(HERE, "../signals.json")), [])

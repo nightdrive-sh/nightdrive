@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A print that begins later (#4584), against the fake OctoPrint: begun by the computer it was set on or by the printer's, cancelled, missed, and through a restart and a sleep of either: `.github/ci/check.py --test plugins/forge/lib/later_test.py`."""
+"""A print that begins later (#4584), against the fake OctoPrint: begun by the computer it was set on or by the printer's, cancelled, missed, and through a restart and a sleep of either; and which of them tells its end to the phone (ends.py, #4981): `.github/ci/check.py --test plugins/forge/lib/later_test.py`."""
 import os
 import sys
 import tempfile
@@ -9,6 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import awake  # noqa: E402
+import ends  # noqa: E402
 import fake_octoprint as fake  # noqa: E402
 import later  # noqa: E402
 import library  # noqa: E402
@@ -42,14 +43,15 @@ class Later(unittest.TestCase):
             f.write("G28\n")
         self.said = int(time.time())
         self.now = self.said                # the clock of both computers; the fake's own is the real one
-        self.missed, self.holds = [], {}
+        self.missed, self.holds, self.ended = [], {}, []
         self.restart()
 
     def restart(self):
         """Both computers' services begin again."""
         tell = mock.Mock(missed=lambda data: self.missed.append(data["reason"]))
         self.laptop = wait.Wait(lambda: self.op, tell, lambda: self.now, lambda url: False, self.keep)
-        self.pc = awake.Keeper(lambda: self.op, lambda url: True, self.keep, lambda: self.now)
+        told = mock.Mock(signal=lambda topic, data: self.ended.append((topic, data)))
+        self.pc = awake.Keeper(lambda: self.op, lambda url: True, self.keep, lambda: self.now, told)
 
     def keep(self, what, name, why=None, minutes=None):
         self.holds.pop(name, None)
@@ -270,6 +272,89 @@ class Later(unittest.TestCase):
         self.to_start()
         self.laptop.step()
         self.assertEqual((self.machine.state, self.machine.files), ("Printing", {"t-rex.gcode": b"G28\n"}))
+
+    # --- Which computer tells the end (ends.py, #4981) ---
+
+    def begun_by_the_printers_computer(self):
+        self.schedule()
+        self.pc.step()
+        self.to_start()
+        self.pc.step()
+        self.assertEqual(self.names(), ["forge/end.%d.t-rex.gcode" % self.now, "t-rex.gcode"])
+        return self.now
+
+    def ready(self):
+        """The print gets ready, two hours after it began."""
+        self.machine.started -= 3 * HOURS
+        self.machine.job()
+        self.machine.prints["t-rex.gcode"]["date"] = self.now + 2 * HOURS
+        self.now += 2 * HOURS + 10
+
+    def watch(self, told):
+        return watch.Watch(self.p, self.p.history()[0], lambda: self.op, told, lambda: self.now)
+
+    def test_the_printers_computer_tells_the_end_while_the_other_sleeps(self):
+        at = self.begun_by_the_printers_computer()
+        self.pc.step()
+        self.ready()
+        self.pc.step()
+        self.now += ends.WAIT - 1
+        self.pc.step()
+        self.assertEqual(self.ended, [])                            # left to the other a while
+        self.now += 1
+        self.pc.step()
+        (topic, data), = self.ended
+        self.assertEqual((topic, data["name"], data["copies"], data["result"], data["took"]),
+                         ("forge.print.ended", "T-rex", 2, "done", "2 h 0 min"))
+        self.assertEqual(self.names(), ["forge/told.%d.t-rex.gcode" % at, "t-rex.gcode"])
+        self.pc.step()
+        self.assertEqual(len(self.ended), 1)
+        self.now += 3 * HOURS                                       # the other wakes: its own doesn't go to the phone
+        self.assertIsNone(self.laptop.step())
+        told = mock.Mock(away=lambda: False)
+        self.assertTrue(self.watch(told).step())
+        topic, data = told.signal.call_args.args
+        self.assertEqual((topic, data["told_by"]), ("forge.print.done", "printer"))
+        self.assertEqual(self.names(), ["t-rex.gcode"])
+
+    def test_the_computer_it_was_set_on_tells_it_when_awake(self):
+        self.begun_by_the_printers_computer()
+        self.assertIsNone(self.laptop.step())
+        told = mock.Mock(away=lambda: False)
+        w = self.watch(told)
+        self.assertFalse(w.step())
+        self.ready()
+        self.pc.step()
+        self.assertTrue(w.step())
+        topic, data = told.signal.call_args.args
+        self.assertEqual((topic, "told_by" in data), ("forge.print.done", False))
+        self.now += ends.WAIT
+        self.pc.step()
+        self.assertEqual((self.ended, self.names()), ([], ["t-rex.gcode"]))
+
+    def test_a_failure_told_as_it_was_seen(self):
+        self.begun_by_the_printers_computer()
+        self.now += HOURS
+        self.machine.breaks("Error: Thermal runaway")
+        self.pc.step()
+        self.machine.state = "Operational"                          # reset at the printer meanwhile
+        self.now += ends.WAIT
+        self.pc.step()
+        (_, data), = self.ended
+        self.assertEqual((data["result"], data["reason"], data["message"]), ("failed", "printer", "Error: Thermal runaway"))
+
+    def test_a_told_mark_nobody_came_for(self):
+        at = self.begun_by_the_printers_computer()
+        self.ready()
+        self.pc.step()
+        self.now += ends.WAIT
+        self.pc.step()
+        self.now = at + ends.KEEP
+        self.pc.step()
+        self.assertEqual(len(self.names()), 2)
+        self.now += 1
+        self.pc.step()
+        self.assertEqual(self.names(), ["t-rex.gcode"])
 
 
 if __name__ == "__main__":

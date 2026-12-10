@@ -7,6 +7,9 @@ finished job, or remembers it (outcome) when the printer has been switched off s
 Every forge.print.started is followed by done or failed, whatever happens: `nightforge stop` and a cancel on the printer's
 own page end it as failed with the reason "stopped", a server out of reach for LOST as "lost". A lost print stays open in
 the history and is still asked after: its real end is told once the server answers.
+
+One that the printer's computer began for this one (later.py) may have had its end told to the phone by that computer
+while this one slept: then the end says told_by "printer" (ends.py, #4981).
 """
 import contextlib
 import fcntl
@@ -15,6 +18,7 @@ import signal
 import sys
 import time
 
+import ends
 import library
 import printer
 import tell
@@ -122,6 +126,8 @@ class Watch:
             self.project.ended(result, seconds, why)
         # Busy with another's print: this watch won't see that one end, so it can't leave a state that holds something on
         self.state("offline" if not s else "unknown" if s["busy"] else s["state"])
+        if self.told_elsewhere():
+            self.about["told_by"] = "printer"
         if result == "done":
             self.event("done", seconds=seconds, took=duration(seconds), grams=self.grams, picture=picture)
             if self.tell.away():
@@ -130,6 +136,15 @@ class Watch:
             self.event("failed", reason="stopped" if result == "stopped" else "printer", message=why or "stopped",
                        seconds=seconds)
         return True
+
+    def told_elsewhere(self):
+        """Whether the printer's computer told the phone of the end already. Out of the server's reach, no: told twice
+        rather than never."""
+        try:
+            self.driver = self.driver or self.make_driver()
+            return ends.told_elsewhere(self.driver, self.project.id, self.at)
+        except printer.PrinterError:
+            return False
 
     def picture(self):
         """The finished print on the bed, as the library's picture of it. Without a camera, or long after, the one there

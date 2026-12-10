@@ -2,7 +2,7 @@
 printer takes its G-code line by line over USB, so a sleep stops the print in the middle.
 
 It also takes over a print that begins later (later.py, #4584), whichever computer it was set on: keeps this one awake for
-it and begins it.
+it and begins it. And tells its end for the phone when that computer sleeps through it (ends.py, #4981).
 
 Apart from the watch (watch.py), which follows a print begun in Forge on this computer, wherever the printer is. This one
 is for the printer's server on this computer, whoever began the print: Forge on another one, or OctoPrint's own page.
@@ -20,9 +20,11 @@ import time
 import urllib.parse
 
 import clock
+import ends
 import later
 import library
 import printer
+import tell
 
 KEEP_AWAKE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "keep-awake", "bin", "keep-awake")
 POLL = 10                   # seconds between two looks at a printer on this computer
@@ -80,9 +82,10 @@ class Hold:
 class Keeper:
     """step() looks once and returns the seconds to the next look."""
 
-    def __init__(self, driver=printer.quiet_driver, here=is_here, keep=keep_awake, wall=time.time):
+    def __init__(self, driver=printer.quiet_driver, here=is_here, keep=keep_awake, wall=time.time, tell=tell):
         self.make_driver, self.here, self.wall = driver, here, wall
         self.hold = Hold("forge", keep, wall)
+        self.ends = ends.Ends(tell, wall)
         self.url = self.driver = None
 
     def step(self):
@@ -107,12 +110,16 @@ class Keeper:
             if job and not s["busy"]:
                 p = library.sent(job.id + ".gcode")             # not when it was set on another computer
                 self.hold.ask(waits(p.data["name"] if p else job.name, job.start))
-            if job:
-                later.attend(self.driver, job, s, now)      # held until the next look, which sees it print
-            elif not s["busy"]:
+            if job and later.attend(self.driver, job, s, now):  # held until the next look, which sees it print
+                ends.mark(self.driver, job.id, now)
+            elif not job and not s["busy"]:
                 self.hold.release()
         except printer.PrinterError as e:
             print("forge: the print that waits: %s" % e, flush=True)
+        try:
+            self.ends.look(self.driver, s)
+        except printer.PrinterError as e:
+            print("forge: the end of a print: %s" % e, flush=True)
         return POLL
 
 

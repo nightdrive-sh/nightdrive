@@ -10,13 +10,16 @@ Do not disturb is off: a reminder always, the rest only while nobody is at the c
   remind.came          a reminder came (remind_open.py; under the lock as it starts to wait)    → remind, its id
   forge.print.done     a 3D print is ready (plugins/forge/lib/watch.py)                         → forge
   forge.print.failed   a 3D print stopped or failed; not `lost`, which may still be printing     → forge
+  forge.print.ended    either of those, told by the printer's computer for one that sleeps        → forge
 
 Nothing else: no other topic is watched, and `payload` answers None for anything else. A permission's notification
 names the tool only, never its command: the phone's lock screen shows it. Do not disturb is the bus's `dnd` state,
 read as the watch connects and kept as it changes.
 
 Forge's go from the one computer that follows the print (its watch service, where it was started), as its signals are on
-that computer's bus only: one notification per print, whichever computers have Companion (#4578).
+that computer's bus only: one notification per print, whichever computers have Companion (#4578). Except for one that the
+printer's computer began for it, later, whose end that one tells when the other sleeps through it (forge.print.ended);
+the other's done or failed then say told_by and don't go again (plugins/forge/lib/ends.py, #4981).
 """
 import json
 import os
@@ -29,7 +32,7 @@ sys.path.append(os.path.realpath(os.path.join(HERE, "../../signals")))   # last:
 import wire  # noqa: E402  the bus's socket paths: through XDG_RUNTIME_DIR only (#3816)
 
 TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "forge.print.done",
-          "forge.print.failed", "dnd"]
+          "forge.print.failed", "forge.print.ended", "dnd"]
 RETRY = 5          # seconds before the watch tries the bus again
 
 
@@ -73,7 +76,9 @@ def payload(msg):
         # its id: the notification's Done and Later answer it (remindapi.py, #4498)
         return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind", "remind": str(d.get("id") or "")}
     if t in ("forge.print.done", "forge.print.failed"):
-        return forge(t, d)
+        return None if d.get("told_by") else forge(t, d)
+    if t == "forge.print.ended":
+        return forge("forge.print.done" if d.get("result") == "done" else "forge.print.failed", d)
     return None
 
 

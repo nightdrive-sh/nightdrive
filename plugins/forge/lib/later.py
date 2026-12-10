@@ -153,11 +153,11 @@ def claim(driver, now):
 
 
 def attend(driver, job, status, now):
-    """Begins it when it is time. One that can't begin is renamed for the reason."""
+    """Begins it when it is time; True when it did. One that can't begin is renamed for the reason."""
     if status["busy"]:
         why = "used"
     elif now < job.start:
-        return
+        return False
     elif now > job.start + GRACE:
         why = "late"
     else:
@@ -166,12 +166,13 @@ def attend(driver, job, status, now):
     if not why:
         driver.delete(plain)                    # an earlier print's: a rename doesn't replace it
         if not driver.move(path, plain):
-            return                              # cancelled, or the printer's computer has just taken it
+            return False                        # cancelled, or the printer's computer has just taken it
         path = plain
         if driver.run(plain):
-            return
+            return True
         why = "off"
     driver.move(path, job._replace(state=why).path)
+    return False
 
 
 def obstacle(driver, job, status):

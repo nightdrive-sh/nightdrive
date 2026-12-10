@@ -281,9 +281,13 @@ class OnTheBus(unittest.TestCase):
         self.emit("forge.print.done", done)
         self.emit("forge.print.failed", {**done, "reason": "lost", "message": "the printer's server doesn't answer"})
         self.emit("forge.print.failed", {**done, "copies": 2, "reason": "printer", "message": "Thermal runaway"})
-        got = self.relay.wait(2)
+        # #4981: the printer's computer told the next one's end, as this one slept; this one's own doesn't go again
+        self.emit("forge.print.ended", {**done, "name": "Clip", "result": "done"})
+        self.emit("forge.print.done", {**done, "name": "Clip", "told_by": "printer"})
+        got = self.relay.wait(3)
         time.sleep(0.1)
-        self.assertEqual(len(got), 2)
+        self.assertEqual(len(got), 3)
+        self.assertEqual(self.plain(2)["title"], "Clip is ready")
         self.assertEqual(self.plain(0), {"title": "Pipe hook is ready", "body": "Printed in 2 h 4 min", "app": "forge"})
         self.assertEqual(self.plain(1), {"title": "Pipe hook × 2 failed", "body": "The print ended: Thermal runaway",
                                          "app": "forge"})
@@ -379,6 +383,13 @@ class Plaintext(unittest.TestCase):
         self.assertEqual(self.p("forge.print.failed", name="", reason="printer", message="")["title"], "The print failed")
         self.assertIsNone(self.p("forge.print.failed", name="Pipe hook", reason="lost"))   # may still be printing
         self.assertIsNone(self.p("forge.print.started", name="Pipe hook"))
+        # the printer's computer told it for one that slept (#4981): its own then doesn't go again
+        self.assertEqual(self.p("forge.print.ended", name="Pipe hook", result="done", took="2 h 4 min")["title"],
+                         "Pipe hook is ready")
+        self.assertEqual(self.p("forge.print.ended", name="Pipe hook", result="failed", reason="printer",
+                                message="Error: Thermal runaway")["body"], "The print ended: Error: Thermal runaway")
+        self.assertIsNone(self.p("forge.print.done", name="Pipe hook", took="2 h", told_by="printer"))
+        self.assertIsNone(self.p("forge.print.failed", name="Pipe hook", reason="stopped", told_by="printer"))
 
     def test_remind_id_only_when_it_is_one(self):
         def plain(**p):
