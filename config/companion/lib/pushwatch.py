@@ -8,10 +8,15 @@ Do not disturb is off: a reminder always, the rest only while nobody is at the c
   session.done         a Claude session finished with ✅                                         → claude, its session
   askclaude.answered   an Ask Claude turn ended with its answer                                 → claude
   remind.came          a reminder came (remind_open.py; under the lock as it starts to wait)    → remind, its id
+  forge.print.done     a 3D print is ready (plugins/forge/lib/watch.py)                         → forge
+  forge.print.failed   a 3D print stopped or failed; not `lost`, which may still be printing     → forge
 
 Nothing else: no other topic is watched, and `payload` answers None for anything else. A permission's notification
 names the tool only, never its command: the phone's lock screen shows it. Do not disturb is the bus's `dnd` state,
 read as the watch connects and kept as it changes.
+
+Forge's go from the one computer that follows the print (its watch service, where it was started), as its signals are on
+that computer's bus only: one notification per print, whichever computers have Companion (#4578).
 """
 import json
 import os
@@ -23,7 +28,8 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.append(os.path.realpath(os.path.join(HERE, "../../signals")))   # last: none of its names hide ours
 import wire  # noqa: E402  the bus's socket paths: through XDG_RUNTIME_DIR only (#3816)
 
-TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "dnd"]
+TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "forge.print.done",
+          "forge.print.failed", "dnd"]
 RETRY = 5          # seconds before the watch tries the bus again
 
 
@@ -66,7 +72,26 @@ def payload(msg):
     if t == "remind.came":
         # its id: the notification's Done and Later answer it (remindapi.py, #4498)
         return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind", "remind": str(d.get("id") or "")}
+    if t in ("forge.print.done", "forge.print.failed"):
+        return forge(t, d)
     return None
+
+
+def forge(t, d):
+    """A print's end, as the desktop's banner says it (plugins/forge/signals.json); its tap opens Companion (#4578)"""
+    name = _name(d, "The print")
+    copies = d.get("copies") if isinstance(d.get("copies"), int) else 1
+    if copies > 1:
+        name += f" × {copies}"
+    if t == "forge.print.done":
+        took = str(d.get("took") or "").strip()
+        return {"title": f"{name} is ready", "body": f"Printed in {took}" if took else "Printed", "app": "forge"}
+    if d.get("reason") == "lost":       # its server is silent: it may still be printing, and its real end comes later
+        return None
+    if d.get("reason") == "stopped":
+        return {"title": f"{name} stopped", "body": "The print was stopped", "app": "forge"}
+    return {"title": f"{name} failed", "body": "The print ended: " + (str(d.get("message") or "").strip() or "failed"),
+            "app": "forge"}
 
 
 class Watch:

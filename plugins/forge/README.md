@@ -98,7 +98,7 @@ Your own run apart from the rest of the computer ([bubblewrap](https://github.co
 
 ## Signals
 
-On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`.
+On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`. With Companion's notifications on ([docs/companion.md](../../docs/companion.md)), a print that is ready, failed or was stopped also comes to the phone while nobody is at the computer.
 
 Homepage: https://octoprint.org
 Needs: a printer on OctoPrint; PrusaSlicer and OpenSCAD (its installer puts them in); Claude Code for designing your own models

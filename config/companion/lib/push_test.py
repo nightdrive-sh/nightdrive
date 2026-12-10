@@ -272,6 +272,22 @@ class OnTheBus(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertEqual(self.plain(0)["task"], 4360)
 
+    def test_a_print_that_ends_while_away_comes_once(self):
+        # #4578: the print's end, as Home Assistant's automation told it; with someone there it waits on the desktop
+        self.away = [False, True, True, True]
+        done = {"id": "pipe-hook", "name": "Pipe hook", "copies": 1, "material": "pla", "seconds": 7440,
+                "took": "2 h 4 min", "grams": 12, "picture": "/x.jpg"}
+        self.emit("forge.print.done", done)                               # someone at the computer: nothing
+        self.emit("forge.print.done", done)
+        self.emit("forge.print.failed", {**done, "reason": "lost", "message": "the printer's server doesn't answer"})
+        self.emit("forge.print.failed", {**done, "copies": 2, "reason": "printer", "message": "Thermal runaway"})
+        got = self.relay.wait(2)
+        time.sleep(0.1)
+        self.assertEqual(len(got), 2)
+        self.assertEqual(self.plain(0), {"title": "Pipe hook is ready", "body": "Printed in 2 h 4 min", "app": "forge"})
+        self.assertEqual(self.plain(1), {"title": "Pipe hook × 2 failed", "body": "The print ended: Thermal runaway",
+                                         "app": "forge"})
+
     def test_a_gone_address_drops_its_subscription(self):
         self.relay.code = 410
         self.asking()
@@ -354,6 +370,15 @@ class Plaintext(unittest.TestCase):
         # its id goes along, for the notification's Done and Later (#4498)
         self.assertEqual(self.p("remind.came", id="r1", text="Bins out"),
                          {"title": "Reminder", "body": "Bins out", "app": "remind", "remind": "r1"})
+
+    def test_forge(self):
+        self.assertEqual(self.p("forge.print.done", name="Pipe hook", copies=1, took="2 h 4 min"),
+                         {"title": "Pipe hook is ready", "body": "Printed in 2 h 4 min", "app": "forge"})
+        self.assertEqual(self.p("forge.print.failed", name="Pipe hook", copies=3, reason="stopped", message="stopped"),
+                         {"title": "Pipe hook × 3 stopped", "body": "The print was stopped", "app": "forge"})
+        self.assertEqual(self.p("forge.print.failed", name="", reason="printer", message="")["title"], "The print failed")
+        self.assertIsNone(self.p("forge.print.failed", name="Pipe hook", reason="lost"))   # may still be printing
+        self.assertIsNone(self.p("forge.print.started", name="Pipe hook"))
 
     def test_remind_id_only_when_it_is_one(self):
         def plain(**p):

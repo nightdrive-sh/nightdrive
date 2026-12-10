@@ -562,7 +562,7 @@ address to this computer's VAPID key, and subscribes here:
 - `DELETE /api/push/subscribe` (`X-Companion: 1`) `{device}` drops it; 200 also when there was none.
 
 A push is Web Push, aes128gcm (RFC 8291) with VAPID (RFC 8292, `sub` the project's address), TTL 4 hours, Urgency
-high. Its plaintext is JSON `{title, body, app, task?, open?, remind?}`: `app` is `tasks`, `claude` or `remind`, `task` a
+high. Its plaintext is JSON `{title, body, app, task?, open?, remind?}`: `app` is `tasks`, `claude`, `remind` or `forge`, `task` a
 task's number, `open` a session's id (or `ask`, `card`), `remind` a reminder's id. A relay's 404 or 410 drops the
 subscription. What goes (lib/pushwatch.py, from the
 signal bus):
@@ -576,11 +576,14 @@ signal bus):
 | `askclaude.answered` (done) | "Ask Claude" / "The answer is ready" | claude, `ask` |
 | a confirmation card taken (§ Cards; not a signal: lib/cards.py) | "Claude asks" / "TOOL: Allow or Deny" | claude, `card` |
 | `remind.came` | "Reminder" / its text | remind, its id as `remind` |
+| `forge.print.done` | "NAME is ready" / "Printed in 2 h 4 min" | forge |
+| `forge.print.failed` (not `lost`: it may still be printing) | "NAME failed" / "The print ended: …", or "NAME stopped" | forge |
 
-Nothing else (Mail, Calendar, the browser's: the phone has its own apps for those). Tasks' and Claude's go only while
+Nothing else (Mail, Calendar, the browser's: the phone has its own apps for those). Tasks', Claude's and Forge's go only while
 nobody is at the computer: its screen locked, or no input for a minute (logind's idle hint, as Ferry's idle). A
 reminder (`remind`) goes to every subscribed device always, also with you at the computer (#4497). Nothing in Do not
-disturb (the bus's `dnd`), reminders included. A permission's notification names the tool, never its command: the lock screen shows it.
+disturb (the bus's `dnd`), reminders included. Forge's come from the computer that follows the print, whose bus has
+its signals: one per print (#4578). A permission's notification names the tool, never its command: the lock screen shows it.
 
 ### A reminder's buttons
 

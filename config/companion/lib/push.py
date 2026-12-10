@@ -5,8 +5,8 @@ GET /api/push) and subscribes here: POST /api/push/subscribe {endpoint, p256dh, 
 per device (the same device again replaces its own), DELETE {device} to drop it. They are kept in
 ~/.local/state/nightdrive/companion-push.json, 0600: an address and its keys let anyone who has them notify the phone.
 
-What goes there is pushwatch.py's: only Nightdrive's own (Tasks, Claude, Remind), never another app's (Mail, the
-browser: the phone has its own apps for those), Tasks' and Claude's only while nobody is at the computer (away(): the
+What goes there is pushwatch.py's: only Nightdrive's own (Tasks, Claude, Remind, Forge), never another app's (Mail, the
+browser: the phone has its own apps for those), Tasks', Claude's and Forge's only while nobody is at the computer (away(): the
 screen locked, or no input for a minute, as Ferry's idle), Remind's always (ALWAYS), none in Do not disturb. A relay's 404 or 410 drops the subscription.
 """
 import json
@@ -19,9 +19,9 @@ import presence
 import remindapi
 import webpush
 
-APPS = ("tasks", "claude", "remind")       # the plaintext's `app`: whose notifications may go to the phone at all
-ALWAYS = ("remind",)                       # these go also with someone at the computer: a reminder is for you, wherever
-                                           # you are, and the phone may be all you have with you (#4497)
+APPS = ("tasks", "claude", "remind", "forge")  # the plaintext's `app`: whose notifications may go to the phone at all
+ALWAYS = ("remind",)                           # these go also with someone at the computer: a reminder is for you, wherever
+                                               # you are, and the phone may be all you have with you (#4497)
 IDLE_AFTER = 60                            # seconds without input before the computer counts as idle (Ferry's)
 TTL = 4 * 3600                             # seconds a relay keeps one for a phone that is off: later it's old news
 TITLE, BODY = 120, 300                     # characters: the relay takes ~2800 bytes encrypted (APNs' 4 KB as base64)
