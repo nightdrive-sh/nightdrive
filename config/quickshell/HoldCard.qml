@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.kit as Kit
 
 // A request a rule holds (config/signals/holds.py, Dashboard #3753): "before I put the computer to sleep, remind me to
 // put the phone on the charger". Sleep (or Lock, Shut down…) was pressed, a rule's hold stopped it, and this card on
@@ -16,6 +17,8 @@ Toast {
     readonly property string action: hold ? hold.topic.replace(/\.request$/, "") : ""
     readonly property var verbs: ({ sleep: "Sleep", lock: "Lock", logout: "Log out", restart: "Restart",
                                     shutdown: "Shut down" })
+    readonly property var glyphs: ({ sleep: "moon", lock: "lock", logout: "log-out", restart: "rotate-cw",
+                                     shutdown: "power" })
     readonly property var befores: ({ sleep: "Before the computer sleeps", lock: "Before locking",
                                       logout: "Before logging out", restart: "Before restarting",
                                       shutdown: "Before shutting down" })
@@ -25,6 +28,7 @@ Toast {
     takesKeys: shown
     clickable: shown
     border { width: 1; color: Theme.primary }
+    radius: 14      // the kit's card, as ClaudeConfirm's (#4917)
 
     function show(h) {
         hold = h
@@ -98,45 +102,32 @@ Toast {
             elide: Text.ElideRight
             font { family: Theme.font; pixelSize: Theme.size.lead }
         }
+        // Answered as ClaudeConfirm is: the kit's buttons with their keys as caps (Esc and Enter worked before, unseen,
+        // #4975), the countdown between them
         Item {
             width: parent.width
-            height: 30
-            Text {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                text: (card.verbs[card.action] || "Goes on") + " in " + card.secondsLeft + " s"
-                color: Theme.dim
-                font { family: Theme.font; pixelSize: Theme.size.caption }
+            height: go.height
+            Kit.AppLook { id: look }
+            Kit.AppButton {
+                id: cancel
+                c: look; large: true
+                glyph: "x"; label: "Cancel"; cap: "Esc"
+                onClicked: card.answer("cancel")
             }
-            Row {
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                spacing: 8
-                Repeater {
-                    model: [{ label: "Cancel", answer: "cancel", main: false },
-                            { label: card.verbs[card.action] || "Continue", answer: "go", main: true }]
-                    Rectangle {
-                        id: btn
-                        required property var modelData
-                        width: label.implicitWidth + 28
-                        height: 30
-                        radius: 15
-                        color: modelData.main || area.containsMouse ? Theme.sel : "transparent"
-                        border { width: 1; color: modelData.main || area.containsMouse ? Theme.primary : Theme.border }
-                        Text {
-                            id: label
-                            anchors.centerIn: parent
-                            text: btn.modelData.label
-                            color: Theme.accent
-                            font { family: Theme.font; pixelSize: Theme.size.small }
-                        }
-                        MouseArea {
-                            id: area
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: card.answer(btn.modelData.answer)
-                        }
-                    }
-                }
+            Text {
+                anchors { left: cancel.right; leftMargin: 12; right: go.left; rightMargin: 12; verticalCenter: cancel.verticalCenter }
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: (card.verbs[card.action] || "Goes on") + " in " + card.secondsLeft + " s"
+                color: card.secondsLeft <= 10 ? Theme.warning : Theme.dim
+                font { family: Theme.font; pixelSize: Theme.size.small }
+            }
+            Kit.AppButton {
+                id: go
+                anchors.right: parent.right
+                c: look; large: true; strong: true
+                glyph: card.glyphs[card.action] || "check"; label: card.verbs[card.action] || "Continue"; cap: "⏎"
+                onClicked: card.answer("go")
             }
         }
     }

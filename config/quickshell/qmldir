@@ -123,7 +123,6 @@ RemindRow 1.0 RemindRow.qml
 RemindToast 1.0 RemindToast.qml
 HoldCard 1.0 HoldCard.qml
 AlarmCard 1.0 AlarmCard.qml
-AlarmButton 1.0 AlarmButton.qml
 SignalSocket 1.0 SignalSocket.qml
 ScheduleLevels 1.0 ScheduleLevels.qml
 RulesLevels 1.0 RulesLevels.qml

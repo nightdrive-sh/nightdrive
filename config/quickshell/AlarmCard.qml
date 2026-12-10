@@ -18,6 +18,11 @@ Toast {
     shown: alarms.length > 0
     clickable: true
     border { width: 2; color: Theme.danger }
+    radius: 14      // the kit's card, as ClaudeConfirm's (#4917)
+
+    // The apps' look, for the buttons and the lines between alarms: the kit's AppButton, as the other cards (#4975).
+    // No caps on them: the card takes no keyboard, so no key answers it
+    AppLook { id: look }
 
     function add(a) {
         alarms = alarms.filter(x => x.id !== a.id).concat([a])
@@ -74,7 +79,7 @@ Toast {
                     visible: row.index > 0
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18; topMargin: 0 }
                     height: 1
-                    color: Theme.border
+                    color: look.divider
                 }
                 Text {
                     id: ico
@@ -120,10 +125,11 @@ Toast {
                         font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                 }
-                AlarmButton {
+                AppButton {
                     id: btn
                     anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-                    label: "Acknowledge"
+                    c: look; large: true; strong: true
+                    glyph: "check"; label: "Acknowledge"
                     onClicked: card.ack(row.modelData.id)
                 }
             }
@@ -131,10 +137,11 @@ Toast {
         Item {
             visible: card.alarms.length > 1
             width: card.width
-            height: 44
-            AlarmButton {
+            height: 52
+            AppButton {
                 anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-                label: "Acknowledge all"
+                c: look; large: true
+                glyph: "check-check"; label: "Acknowledge all"
                 onClicked: card.ack("all")
             }
         }

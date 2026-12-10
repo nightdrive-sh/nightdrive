@@ -25,6 +25,7 @@ Toast {
     shown: rows.length > 0
     // Its own look among the toasts: the theme's colour round it, so it reads as an alarm and not as a volume change
     border { width: 1; color: Theme.primary }
+    radius: 14      // the kit's card, as ClaudeConfirm's (#4917)
     function drop(id) { rows = rows.filter(r => r.id !== id) }
     // The row goes at once; the script keeps the record. A Later whose timer doesn't start leaves it open, so its row
     // comes back (a Done or closed that fails had nothing open to act on: gone is right)

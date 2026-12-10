@@ -1,9 +1,12 @@
 import QtQuick
+import qs.kit as Kit
 
 // One reminder in RemindToast's card (#4269): its icon, message and note, and Done and Later. Later opens a small menu
 // of three in the row's own place (15 min, 1 h, Tomorrow 9:00, and ‹ back; and Make a task with Tasks on, #4273): the toast surface takes clicks only on the
 // card (ToastStack's mask), so a popup beside it couldn't be clicked. The row only says what was picked; RemindToast
-// runs `remind` and takes it away.
+// runs `remind` and takes it away. Its buttons are the kit's (#4975): Done the strong one, Later's three times one
+// AppSegments with none picked, so they read as one choice. No caps: the card takes no keyboard. No tips either, as the
+// toast clips what goes past its card.
 Item {
     id: row
     required property var modelData
@@ -49,53 +52,26 @@ Item {
         }
     }
 
+    Kit.AppLook { id: look }
     Row {
         id: buttons
         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
         spacing: 6
-        Pill { visible: !row.choosing; text: "Later"; onClicked: row.choosing = true }
-        Pill { visible: !row.choosing; text: "Done"; strong: true; onClicked: row.done() }
-        Pill { visible: row.choosing; icon: "chevron-left"; onClicked: row.choosing = false }
-        Pill { visible: row.choosing; text: "15 min"; onClicked: row.later("15") }
-        Pill { visible: row.choosing; text: "1 h"; onClicked: row.later("60") }
-        Pill { visible: row.choosing; text: "Tomorrow 9:00"; onClicked: row.later("tomorrow") }
-        Pill { visible: row.choosing && RemindOpen.tasksOn; text: "Make a task"; onClicked: row.makeTask() }
-    }
-
-    // A round button as Dismiss was; strong: the theme's colour round it (Done, the one meant)
-    component Pill: Rectangle {
-        id: pill
-        property string text: ""
-        property string icon: ""
-        property bool strong: false
-        signal clicked()
-        width: (icon ? glyph.implicitWidth : label.implicitWidth) + (icon ? 18 : 24)
-        height: 28
-        radius: 14
-        color: area.containsMouse ? Theme.sel : "transparent"
-        border { width: 1; color: area.containsMouse || strong ? Theme.primary : Theme.border }
-        Text {
-            id: label
-            visible: !pill.icon
-            anchors.centerIn: parent
-            text: pill.text
-            color: Theme.accent
-            font { family: Theme.font; pixelSize: Theme.size.small }
+        Kit.AppButton { visible: !row.choosing; c: look; glyph: "clock"; label: "Later"; onClicked: row.choosing = true }
+        Kit.AppButton { visible: !row.choosing; c: look; strong: true; glyph: "check"; label: "Done"; onClicked: row.done() }
+        Kit.AppButton { visible: row.choosing; c: look; quiet: true; glyph: "chevron-left"; label: ""; onClicked: row.choosing = false }
+        Kit.AppSegments {
+            visible: row.choosing
+            c: look
+            current: -1                  // none picked: a click acts at once
+            radius: height / 2           // a pill, as the buttons beside it (small, it is rounded 7)
+            options: [{ label: "15 min" }, { label: "1 h" }, { label: "Tomorrow 9:00" }]
+            onPicked: i => row.later(["15", "60", "tomorrow"][i])
         }
-        Text {
-            id: glyph
-            visible: pill.icon !== ""
-            anchors.centerIn: parent
-            text: pill.icon ? Icons.g(pill.icon) : ""
-            color: Theme.accent
-            font { family: Icons.family; pixelSize: 14 }
-        }
-        MouseArea {
-            id: area
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: pill.clicked()
+        Kit.AppButton {
+            visible: row.choosing && RemindOpen.tasksOn
+            c: look; glyph: "list-plus"; label: "Make a task"
+            onClicked: row.makeTask()
         }
     }
 }
