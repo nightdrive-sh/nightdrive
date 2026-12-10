@@ -76,6 +76,7 @@ class TileTest(unittest.TestCase):
         self.assertNotIn("session", taskruns.permission_of(dict(bash, input={}, big=True)))
         hidden = taskruns.permission_of(dict(bash, session="Bash: rm\u202e x"))["session"]
         self.assertEqual(hidden, "Bash: rm⟨U+202E⟩ x")
+        self.assertEqual(taskruns.permission_of(dict(bash, session="Bash: a\u2028b  c"))["session"], "Bash: a⟨U+2028⟩b c")
         long = taskruns.permission_of(dict(bash, session="Bash: " + "y" * 500))["session"]
         self.assertEqual((len(long), long[-1]), (taskruns.SHOWN, "…"))
 

@@ -93,7 +93,7 @@ def permission_of(ask):
              and len(cmd) <= SHOWN and not big)
     # session: what Allow for this session would let through for the rest of it (Tasks' ask names it, #4956, #4980),
     # only where Allow is offered; written as permission.visible shows it, so nothing in it hides
-    kind = permission.visible(" ".join(str(ask.get("session") or "").split()))[0] if not big else ""
+    kind = " ".join(permission.visible(str(ask.get("session") or ""))[0].split()) if not big else ""   # visible first: a U+2028 isn't a space
     kind = kind if len(kind) <= SHOWN else kind[:SHOWN - 1] + "…"
     return {"tool": tool, "what": _what(tool, given), "request": ask["id"], "allow": not big,
             "review": not big and not quick, **({"session": kind} if kind else {})}
