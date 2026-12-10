@@ -1,28 +1,36 @@
 #!/usr/bin/python3 -I
 """Nightdrive's shared settings (#3358, docs/sync.md): one home, ~/.config/nightdrive/settings/, a JSON file per area
-(theme.json, bar.json), and one way to read and write them, so that `nightdrive sync` can later carry the folder as it is.
+(theme.json, bar.json, app-keys.json …), and one way to read and write them, which `nightdrive sync` carries as it is.
 
 - A file is written the same way every time (keys sorted, two-space indent, a newline at the end), so a change is one
   readable line in sync's history. QML writes the same text (quickshell/NdSettings.qml's canonical()).
 - A change is read-modify-write under a lock and lands with a rename, so a reader (Quickshell's FileView, Hyprland's
-  corners.lua) never sees half a file and two of these writers never lose each other's key. QML can't take the lock: it
-  reads the file again just before its write, which leaves a window of a few milliseconds (NdSettings.qml).
-- An area's files from before (~/.local/state/theme-color …: LEGACY) are moved in the first time the area is read,
-  and by `nightdrive update` (`migrate`). Repeatable: a key the new file already has wins, unless the old file is newer
-  than it (the code before this wrote it since: the stable channel until the release that brings this), and the old
-  file goes.
+  Lua) never sees half a file and two of these writers never lose each other's key. QML can't take the lock: it reads
+  the file again just before its write, which leaves a window of a few milliseconds (NdSettings.qml).
+- This machine's own values (#3360): machines/<machine>/<area>.json, synced with the rest but read only here, wins
+  over the shared file key by key (top-level keys; null there: not set on this machine). A write goes to it for a
+  key it has, else to the shared file; `override` and `share` make and take back one. <machine> is sync's name for
+  this machine, or its hostname before it joined (sync join renames the folder when it takes another name).
+- An area's files from before (ndsettings_legacy.py) are moved in the first time the area is read, and by `nightdrive
+  update` (`migrate`). Repeatable: a key the new file already has wins, unless the old file is newer than it (the
+  code before this wrote it since: the stable channel until the release that brings this), and the old file goes.
 - A key that isn't set reads as missing: each program keeps its own defaults and checks the values it reads.
-- Pilot: only the theme and the top bar live here so far; the rest of docs/sync.md's table follows. The folder is a
-  git repository that `nightdrive sync` carries (ndsync.py, #3359). The per-machine overlay (machines/<machine>/)
-  is still to come: it goes inside read() and update(), so their callers stay as they are.
 
-Imported by the scripts beside it (theme; sys.path gets this folder) and config/mcp/status.py; the shell scripts and
-QML run it as a command:
+Imported by the scripts beside it (theme; sys.path gets this folder) and config/mcp/status.py; the shell scripts, Lua
+and QML run it as a command:
 
-  ndsettings.py path [AREA]              the folder, or an area's file
+  ndsettings.py path [AREA] [--here]     the folder, an area's file, or this machine's own file of it
+  ndsettings.py file NAME                a file in the folder that isn't an area (themes, claude/write.txt): its path,
+                                         moved in from where it was before
   ndsettings.py get AREA [KEY]           the area as JSON ({} when empty), or a key's value (a string as it is, else
                                          JSON; nothing and exit 1 when it isn't set)
   ndsettings.py set AREA KEY=VALUE…      VALUE as JSON when it is that (80, true, ["a"]), else a string; KEY= unsets
+  ndsettings.py override AREA KEY[=VALUE]…
+                                         KEY's value on this machine only (without =VALUE: the one it has now; KEY=:
+                                         not set here), then applies the area
+  ndsettings.py share AREA KEY…          back to the shared value, then applies the area
+  ndsettings.py overrides [--json]       this machine's own values
+  ndsettings.py machine                  this machine's name (its folder in machines/)
   ndsettings.py migrate [AREA…]          moves the files from before into the folder (all areas without one); prints
                                          each it moved
 """
@@ -32,27 +40,16 @@ import fcntl
 import json
 import os
 import re
+import shutil
+import socket
 import sys
 
-AREA_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))     # -I leaves the script's folder out
+import ndsettings_legacy as legacy  # noqa: E402
 
-# The files each area had before (#3358), under ~/.local/state: KEY -> (file, kind). kind: "text" (a line), "int",
-# "json" (the whole file is the value) or "keys" (a JSON object whose keys are the area's: bar-items.json's hidden and
-# order). Paths are HOME's, as the scripts that wrote them had them.
-LEGACY = {
-    "theme": {
-        "color": ("theme-color", "text"),
-        "look": ("nightdrive/theme-look.json", "json"),
-        "name": ("nightdrive/theme-name", "text"),
-    },
-    "bar": {
-        "opacity": ("bar-opacity", "int"),
-        "icons": ("bar-icons", "text"),
-        "highlight": ("bar-highlight", "text"),
-        "icon_opacity": ("bar-icon-opacity", "int"),
-        "hidden order": ("nightdrive/bar-items.json", "keys"),
-    },
-}
+AREA_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")     # a machine's name, as sync takes it
+KEEP = object()     # override(): the value the key has now
 
 
 class SettingsError(Exception):
@@ -74,6 +71,29 @@ def path(area):
     return os.path.join(folder(), f"{area}.json")
 
 
+def host_name():
+    """The hostname as a machine's name: what sync join takes by default (hub's apps.host())."""
+    h = os.environ.get("NIGHTDRIVE_HOST") or socket.gethostname().split(".")[0]
+    h = re.sub(r"[^A-Za-z0-9_-]", "-", h).strip("-_")[:32]
+    return h if NAME_RE.match(h) else "this-machine"
+
+
+def machine():
+    """This machine's name: sync's (hub/lib/settings_rule.machine()), else the hostname."""
+    state = os.environ.get("XDG_STATE_HOME") or os.path.join(home(), ".local/state")
+    try:
+        with open(os.path.join(state, "nightdrive/sync/machine")) as f:
+            name = f.read().strip()
+    except OSError:
+        name = ""
+    return name if NAME_RE.match(name) else host_name()
+
+
+def here_path(area):
+    path(area)      # the name's check
+    return os.path.join(folder(), "machines", machine(), f"{area}.json")
+
+
 def dumps(values):
     """The text a file holds: the same for the same values, whoever writes it."""
     return json.dumps(values, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
@@ -81,7 +101,7 @@ def dumps(values):
 
 @contextlib.contextmanager
 def _locked():
-    # Outside the folder, which becomes a git repository that syncs: the lock is this machine's own
+    # Outside the folder, which is a git repository that syncs: the lock is this machine's own
     lock = os.path.join(home(), ".local/state/nightdrive/settings.lock")
     os.makedirs(os.path.dirname(lock), exist_ok=True)
     with open(lock, "a") as f:
@@ -89,17 +109,16 @@ def _locked():
         yield
 
 
-def _load(area):
+def _load(p):
     try:
-        with open(path(area)) as f:
+        with open(p) as f:
             v = json.load(f)
     except (OSError, ValueError):
         return {}
     return v if isinstance(v, dict) else {}
 
 
-def _write(area, values):
-    p = path(area)
+def _write(p, values):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     tmp = f"{p}.tmp{os.getpid()}"
     with open(tmp, "w") as f:
@@ -107,75 +126,137 @@ def _write(area, values):
     os.replace(tmp, p)
 
 
-def _legacy_files(area):
-    return [os.path.join(home(), ".local/state", f) for f, _ in LEGACY.get(area, {}).values()]
+def merged(shared, here):
+    """The values this machine uses: here's keys over shared's, a null there taking the key away."""
+    out = dict(shared)
+    for k, v in here.items():
+        if v is None:
+            out.pop(k, None)
+        else:
+            out[k] = v
+    return out
 
 
-def _old_value(file, kind):
-    """(found, value) from a file from before; a broken one reads as not found (its readers took it as unset too)."""
+def _old(area):
+    return [(os.path.join(home(), f), convert) for f, convert in legacy.LEGACY.get(area, [])]
+
+
+def _old_values(file, convert):
+    """The keys of a file from before ({} when it is broken: its readers took it as unset too)."""
     try:
         with open(file) as f:
-            text = f.read()
-    except OSError:
-        return False, None
+            v = convert(f.read())
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+    return v if isinstance(v, dict) else {}
+
+
+def _plugins_seed():
+    """The plugins turned off here before #3360 (the marker folder), when the setting has no file yet."""
+    if os.path.exists(path("plugins")) or os.path.exists(here_path("plugins")):
+        return {}
+    d = os.path.join(home(), legacy.PLUGINS_OFF)
     try:
-        if kind == "text":
-            return bool(text.strip()), text.strip()
-        if kind == "int":
-            return True, int(text.strip())
-        v = json.loads(text)
-        return isinstance(v, dict), v
-    except ValueError:
-        return False, None
+        return {n: "off" for n in sorted(os.listdir(d)) if AREA_RE.match(n)}
+    except OSError:
+        return {}
 
 
 def _migrate(area):
     """Moves an area's files from before into its file; the caller holds the lock. Returns the files moved."""
-    old = [(keys, os.path.join(home(), ".local/state", f), kind) for keys, (f, kind) in LEGACY.get(area, {}).items()]
-    old = [o for o in old if os.path.lexists(o[1])]
+    if area == "plugins":
+        seed = _plugins_seed()
+        if seed:
+            # This machine's own: off was per machine, and joining sync mustn't turn another machine's plugins off
+            _write(here_path(area), seed)
+            return [os.path.join(home(), legacy.PLUGINS_OFF)]
+        return []
+    old = [(file, convert) for file, convert in _old(area) if os.path.lexists(file)]
     if not old:
         return []
-    values = _load(area)
+    values = _load(path(area))
     try:
         since = os.path.getmtime(path(area))
     except OSError:
         since = None
-    for keys, file, kind in old:
-        found, v = _old_value(file, kind)
-        if not found:
-            continue
+    for file, convert in old:
         # Written after the area's file: by the code before this one (a switch to the stable channel and back), so
         # it is the user's latest choice
         newer = since is not None and os.path.getmtime(file) > since
-        if kind == "keys":
-            for k in keys.split():
-                if k in v and (newer or k not in values):
-                    values[k] = v[k]
-        elif newer or keys not in values:
-            values[keys] = v
-    _write(area, values)
+        for k, v in _old_values(file, convert).items():
+            if newer or k not in values:
+                values[k] = v
+    _write(path(area), values)
     # Only once the new file holds them: a failed write above leaves the old files where they were
-    for _, file, _ in old:
+    for file, _ in old:
         os.remove(file)
-    return [file for _, file, _ in old]
+    return [file for file, _ in old]
 
 
-def migrate(areas=None):
-    """Moves the files from before of the areas given (default: all) into the folder, which it makes too (QML's
-    FileView can't). Returns the files moved."""
-    os.makedirs(folder(), exist_ok=True)
+def _move(src, dst):
+    """One file from before to its place in the folder: the folder's wins unless the old one is newer."""
+    if os.path.exists(dst) and os.path.getmtime(src) <= os.path.getmtime(dst):
+        os.remove(src)
+        return False
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.move(src, dst)
+    return True
+
+
+def _move_files(only=None):
+    """MOVES: the files and folders that move whole (your themes, Claude's instructions). Returns the old paths moved."""
     moved = []
-    with _locked():
-        for area in areas or LEGACY:
-            moved += _migrate(area)
+    for old, new in legacy.MOVES:
+        if only and new != only:
+            continue
+        src, dst = os.path.join(home(), old), os.path.join(folder(), new)
+        if os.path.isdir(src) and not os.path.islink(src):
+            for name in sorted(os.listdir(src)):
+                if os.path.isfile(os.path.join(src, name)) and _move(os.path.join(src, name), os.path.join(dst, name)):
+                    moved.append(os.path.join(src, name))
+            with contextlib.suppress(OSError):
+                os.rmdir(src)
+        elif os.path.isfile(src) and _move(src, dst):
+            moved.append(src)
     return moved
 
 
+def migrate(areas=None):
+    """Moves the files from before of the areas given (default: all, and the files moved whole) into the folder, which
+    it makes too (QML's FileView can't). Returns the files moved."""
+    os.makedirs(folder(), exist_ok=True)
+    moved = []
+    with _locked():
+        for area in areas or list(legacy.LEGACY) + ["plugins"]:
+            moved += _migrate(area)
+        if not areas:
+            moved += _move_files()
+    return moved
+
+
+def file(name):
+    """A file in the folder that isn't an area's (themes, claude/write.txt), moved in first when it is still where it
+    was."""
+    if name not in {new for _, new in legacy.MOVES}:
+        raise SettingsError(f"not a settings file: {name!r}")
+    if os.path.lexists(os.path.join(home(), dict((n, o) for o, n in legacy.MOVES)[name])):
+        os.makedirs(folder(), exist_ok=True)
+        with _locked():
+            _move_files(name)
+    return os.path.join(folder(), name)
+
+
+def _pending(area):
+    if area == "plugins":
+        return bool(_plugins_seed())
+    return any(os.path.lexists(f) for f, _ in _old(area))
+
+
 def read(area):
-    """The area's values as a dict ({} when it has none yet or its file is broken)."""
-    if any(os.path.lexists(f) for f in _legacy_files(area)):
+    """The area's values on this machine as a dict ({} when it has none yet or its file is broken)."""
+    if _pending(area):
         migrate([area])
-    return _load(area)
+    return merged(_load(path(area)), _load(here_path(area)))
 
 
 def get(area, key, default=None):
@@ -183,24 +264,69 @@ def get(area, key, default=None):
 
 
 def update(area, changes):
-    """Sets the keys of changes in the area's file, None unsetting one; the other keys stay as they are, a newer
-    Nightdrive's among them. changes may be a function of the values now that returns them, for a change that depends
-    on what is there (theme set's one key of the look), read under the same lock. Written only when something changed.
-    Returns the values now."""
+    """Sets the keys of changes, None unsetting one; the other keys stay as they are, a newer Nightdrive's among them.
+    A key this machine has its own value of is written there, the rest to the shared file. changes may be a function
+    of the values now that returns them, for a change that depends on what is there (theme set's one key of the look),
+    read under the same lock. Written only when something changed. Returns the values now."""
     with _locked():
         _migrate(area)
-        values = _load(area)
+        shared, here = _load(path(area)), _load(here_path(area))
+        values = merged(shared, here)
         if callable(changes):
             changes = changes(copy.deepcopy(values))   # a copy: values must stay as read, to tell a change
-        new = dict(values)
+        s2, h2 = dict(shared), dict(here)
         for k, v in changes.items():
-            if v is None:
-                new.pop(k, None)
+            if k in here:
+                h2[k] = v           # None: not set on this machine
+            elif v is None:
+                s2.pop(k, None)
             else:
-                new[k] = v
-        if new != values or not os.path.exists(path(area)):
-            _write(area, new)
-    return new
+                s2[k] = v
+        if s2 != shared or not os.path.exists(path(area)):
+            _write(path(area), s2)
+        if h2 != here:
+            _write(here_path(area), h2)
+    return merged(s2, h2)
+
+
+def override(area, changes):
+    """This machine's own values of the keys: {key: value, None (not set here) or KEEP (the value it has now)}."""
+    with _locked():
+        _migrate(area)
+        shared, here = _load(path(area)), _load(here_path(area))
+        now = merged(shared, here)
+        h2 = dict(here)
+        for k, v in changes.items():
+            h2[k] = now.get(k) if v is KEEP else v
+        if h2 != here or not os.path.exists(here_path(area)):
+            _write(here_path(area), h2)
+    return merged(shared, h2)
+
+
+def share(area, keys):
+    """The keys back to the shared values on this machine. Returns those it had its own values of."""
+    with _locked():
+        here = _load(here_path(area))
+        gone = [k for k in keys if k in here]
+        for k in gone:
+            del here[k]
+        if gone and here:
+            _write(here_path(area), here)
+        elif gone:
+            os.remove(here_path(area))
+    return gone
+
+
+def overrides():
+    """{area: {key: value}} of this machine's own values."""
+    d = os.path.dirname(here_path("x"))
+    out = {}
+    for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if name.endswith(".json") and AREA_RE.match(name[:-5]):
+            v = _load(os.path.join(d, name))
+            if v:
+                out[name[:-5]] = v
+    return out
 
 
 def _parse(value):
@@ -210,29 +336,72 @@ def _parse(value):
         return value
 
 
+def _show(v):
+    return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+
+
+def _apply(area):
+    """What a change of the area does on this machine (theme apply, hyprctl reload …), as a sync's would."""
+    import ndsettings_apply
+    out = []
+    ndsettings_apply.run([f"{area}.json"], out)
+    for line in out:
+        print(line, file=sys.stderr)
+
+
 def main(args):
-    if args[:1] == ["path"] and len(args) <= 2:
-        print(path(args[1]) if len(args) == 2 else folder())
+    if args[:1] == ["path"] and len(args) <= 3:
+        rest = [a for a in args[1:] if a != "--here"]
+        if len(rest) > 1 or ("--here" in args and not rest):
+            raise SettingsError("path [AREA] [--here]")
+        print((here_path if "--here" in args else path)(rest[0]) if rest else folder())
+    elif args[:1] == ["file"] and len(args) == 2:
+        print(file(args[1]))
+    elif args[:1] == ["machine"] and len(args) == 1:
+        print(machine())
     elif args[:1] == ["get"] and len(args) in (2, 3):
         values = read(args[1])
         if len(args) == 2:
             print(dumps(values), end="")
         elif args[2] in values:
-            v = values[args[2]]
-            print(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))
+            print(_show(values[args[2]]))
         else:
             return 1
-    elif args[:1] == ["set"] and len(args) >= 3:
+    elif args[:1] in (["set"], ["override"]) and len(args) >= 3:
         changes = {}
         for a in args[2:]:
             k, eq, v = a.partition("=")
-            if not eq or not k:
+            if not k or (not eq and args[0] == "set"):
                 raise SettingsError(f"KEY=VALUE, not {a!r}")
-            changes[k] = _parse(v) if v else None
-        update(args[1], changes)
+            changes[k] = KEEP if not eq else _parse(v) if v else None
+        if args[0] == "set":
+            update(args[1], changes)
+        else:
+            values = override(args[1], changes)
+            for k in changes:
+                print(f"{args[1]} › {k}: {_show(values[k]) if k in values else '(not set)'} on {machine()} only")
+            _apply(args[1])
+    elif args[:1] == ["share"] and len(args) >= 3:
+        gone = share(args[1], args[2:])
+        values = read(args[1])
+        for k in args[2:]:
+            now = _show(values[k]) if k in values else "(not set)"
+            print(f"{args[1]} › {k}: shared again, {now}" if k in gone else f"{args[1]} › {k}: shared already")
+        if gone:
+            _apply(args[1])
+    elif args[:1] == ["overrides"] and len(args) <= 2:
+        o = overrides()
+        if args[1:] == ["--json"]:
+            print(json.dumps({"machine": machine(), "overrides": o}, ensure_ascii=False))
+        elif not o:
+            print(f"{machine()} has no values of its own: every setting is the shared one.")
+        else:
+            for area, values in o.items():
+                for k, v in sorted(values.items()):
+                    print(f"{area} › {k}: {'(not set)' if v is None else _show(v)}")
     elif args[:1] == ["migrate"]:
-        for file in migrate(args[1:] or None):
-            print(f"moved {file.replace(home(), '~', 1)}")
+        for f in migrate(args[1:] or None):
+            print(f"moved {f.replace(home(), '~', 1)}")
     else:
         print(__doc__.split("\n\n")[-1], file=sys.stderr, end="")
         return 2

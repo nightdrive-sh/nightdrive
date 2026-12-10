@@ -19,7 +19,6 @@ import fcntl
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 
@@ -27,6 +26,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(1, os.path.normpath(os.path.join(HERE, "../../hub/lib")))
 import ndsettings  # noqa: E402
+import ndsettings_apply  # noqa: E402
 import ndsync_git as git  # noqa: E402
 import ndsync_merge as merge  # noqa: E402
 import ndsync_show as show  # noqa: E402
@@ -36,13 +36,6 @@ import settings as hubsettings  # noqa: E402
 import settings_rule as rule  # noqa: E402
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
-# What applies a changed file on this machine (docs/sync.md › What syncs); the bar's modules are watched
-APPLY = {
-    # --changed: all that a change made here reloads (terminals, portal, the corners' shader, theme.changed), not
-    # only the files that login's apply writes
-    "theme.json": [os.path.join(HERE, "theme"), "apply", "--changed"],
-    "bar.json": [os.path.join(HERE, "bar-style"), "apply", "--changed"],
-}
 BUSY_WAIT = 60      # seconds to wait for the Hub's own sync to let go of its lock
 LOCK_WAIT = 30      # and for another settings sync, or a status's fetch
 
@@ -201,20 +194,8 @@ def write_files(r, mine, result):
 
 
 def apply(paths, out):
-    """Runs each changed file's command (APPLY), once each; a failure is said, not fatal."""
-    log = os.environ.get("NIGHTDRIVE_SYNC_APPLY_LOG")      # the tests' record instead of the desktop's commands
-    for p in sorted(set(paths)):
-        cmd = APPLY.get(p)
-        if not cmd:
-            continue
-        if log:
-            with open(log, "a") as f:
-                f.write(p + "\n")
-            continue
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode:
-            last = ((res.stderr or res.stdout).strip().splitlines() or ["exit %d" % res.returncode])[-1]
-            out.append("%s failed: %s" % (" ".join([os.path.basename(cmd[0])] + cmd[1:]), last))
+    """Runs each changed file's command (ndsettings_apply.APPLY), once each; a failure is said, not fatal."""
+    ndsettings_apply.run(paths, out, rule.machine())
     journal().unlink(missing_ok=True)
 
 
@@ -248,6 +229,26 @@ def send_bundle(r, me, hub):
     return hub_sync() if hub == "ok" else (hub, None)
 
 
+def joined(r, me, mine, theirs):
+    """A join's result: the settings on the Hub, with this machine's own values (machines/<me>/) kept."""
+    own = "machines/%s/" % me
+    files = {p: o for p, o in r.files(theirs).items() if not p.startswith(own)}
+    files.update({p: o for p, o in r.files(mine).items() if p.startswith(own)})
+    tree = r.tree(files)
+    if tree == r.text("rev-parse", theirs + "^{tree}") and r.is_ancestor(mine, theirs):
+        return theirs
+    return r.commit(tree, [mine, theirs], "%s joins: the settings on the Hub" % me)
+
+
+def rename_own(me):
+    """Before joining, this machine's own values are under its hostname: they move to the name it joins as."""
+    base = os.path.join(ndsettings.folder(), "machines")
+    old, new = os.path.join(base, ndsettings.machine()), os.path.join(base, me)
+    with ndsettings._locked():
+        if old != new and os.path.isdir(old) and not os.path.exists(new):
+            os.rename(old, new)
+
+
 def run(a, me, joining=False):
     """One sync (join's too): returns the status it wrote."""
     st = hubsettings.read_json(status_file(), {}) or {}
@@ -258,6 +259,8 @@ def run(a, me, joining=False):
     r = repo(me)
     if not r.exists():
         r.init()
+    elif not a.dry_run:
+        r.ensure_ignore()       # an older one leaves the folders out
     hub, why = hub_sync()
     if joining and hub != "ok":
         raise Stop("The Hub can't be reached (%s): joining needs it, to see the names taken and take the settings "
@@ -278,9 +281,7 @@ def run(a, me, joining=False):
         if joining and heads:
             first = sorted(heads)[0]
             theirs, conflicts = merge_all(r, heads[first], {m: h for m, h in heads.items() if m != first}, pick, first)
-            result = theirs and (theirs if r.is_ancestor(mine, theirs) else
-                                 r.commit(r.text("rev-parse", theirs + "^{tree}"), [mine, theirs],
-                                          "%s joins: the settings on the Hub" % me))
+            result = theirs and joined(r, me, mine, theirs)
         else:
             result, conflicts = merge_all(r, mine, heads, pick, me)
         st["would_change"] = show.diff(r, mine, result) if result else []
@@ -324,6 +325,8 @@ def cmd_join(a):
     if not NAME_RE.match(me):
         raise Stop("%r can't be a machine's name: letters, digits, - and _, at most 32 (--name NAME)" % me)
     ndsettings.migrate()        # the files from before, into the folder that is committed
+    if not a.dry_run:
+        rename_own(me)
     with lock():
         st = run(a, me, joining=True)
     return show.report(a, st, joined=True)
@@ -342,11 +345,14 @@ def here_now(r, head):
     """What changed in the files since the branch's commit, read without committing (status runs often)."""
     hf = r.files(head)
     folder = ndsettings.folder()
-    names = set(hf) | {f for f in (os.listdir(folder) if os.path.isdir(folder) else []) if f.endswith(".json")}
+    names = set(hf)
+    for d, dirs, files in os.walk(folder):
+        dirs[:] = [x for x in dirs if x != ".git"]
+        names |= {p for p in (os.path.relpath(os.path.join(d, f), folder) for f in files) if git.FILE_RE.fullmatch(p)}
     out = []
     for p in sorted(names):
         old, new = r.blob(hf.get(p)), read_file(p)
-        if old != new and p.endswith(".json"):
+        if old != new and p != ".gitignore":
             out += merge.changes(p, old, new)
     return out
 

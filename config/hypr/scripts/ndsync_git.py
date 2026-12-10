@@ -15,11 +15,18 @@ import tempfile
 
 BRANCH = "refs/heads/main"
 # Only the settings' own files are tracked: a writer's temporary file (ndsettings' bar.json.tmp123, Qt's) never is.
-# Folders (mail/, machines/ …) get their line here when an area moves in (docs/sync.md › Folders).
-IGNORE = "/*\n!/*.json\n!/.gitignore\n"
+# A folder gets its lines here when an area moves in (docs/sync.md › Folders).
+IGNORE = ("/*\n!/*.json\n!/.gitignore\n"
+          "!/machines/\n/machines/*/*\n!/machines/*/*.json\n"
+          "!/themes/\n/themes/*\n!/themes/*.json\n"
+          "!/claude/\n/claude/*\n!/claude/write.txt\n")
+OLD_IGNORES = ("/*\n!/*.json\n!/.gitignore\n",)    # before #3360: written anew by ensure_ignore()
 # The only files a commit may hold, as plain files: another machine's bundle comes through the Hub, and a tree with
-# "../x" or ".git/hooks/x" in it would otherwise be written outside the folder or into git's own (files())
-FILE_RE = re.compile(r"^(?:[A-Za-z0-9_-]+\.json|\.gitignore)$")
+# "../x" or ".git/hooks/x" in it would otherwise be written outside the folder or into git's own (files()). Each name
+# starts with a letter or digit, so none is "." or "..".
+FILE_RE = re.compile(r"^(?:[A-Za-z0-9_-]+\.json|\.gitignore"
+                     r"|machines/[A-Za-z0-9][A-Za-z0-9_-]{0,31}/[a-z][a-z0-9-]*\.json"
+                     r"|themes/[A-Za-z0-9][A-Za-z0-9_-]*\.json|claude/write\.txt)$")
 
 
 class GitError(Exception):
@@ -61,6 +68,20 @@ class Repo:
             with open(gi, "w") as f:
                 f.write(IGNORE)
 
+    def ensure_ignore(self):
+        """The .gitignore of a repository made before the folders synced, as init() writes it now. One changed by
+        hand stays: it is the person's own."""
+        gi = os.path.join(self.path, ".gitignore")
+        try:
+            with open(gi) as f:
+                old = f.read()
+        except OSError:
+            old = None
+        if old is None or old in OLD_IGNORES:
+            with open(gi + ".tmp", "w") as f:
+                f.write(IGNORE)
+            os.replace(gi + ".tmp", gi)
+
     def head(self):
         """The branch's commit, or None before the first."""
         out = self.git("rev-parse", "-q", "--verify", BRANCH + "^{commit}", ok=(0, 1)).decode().strip()
@@ -72,7 +93,7 @@ class Repo:
         if not commit:
             return {}
         out = {}
-        for line in self.git("ls-tree", "-z", commit).split(b"\0"):
+        for line in self.git("ls-tree", "-r", "-z", commit).split(b"\0"):
             if line:
                 meta, path = line.split(b"\t", 1)
                 mode, kind, oid = meta.decode().split()

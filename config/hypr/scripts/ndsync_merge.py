@@ -22,6 +22,7 @@ import tempfile
 # Lists merged as sets, by file and key path (docs/sync.md: "a list of things that has no order")
 SETS = {
     "bar.json": {("hidden",)},
+    "home.json": {("favorites",)},      # Home's pinned devices: a new one goes last on each machine anyway
 }
 MISSING = object()      # a key, or a file, that one side hasn't got
 # A value the bases of a criss-cross couldn't agree on (pick's "unknown", ndsync.merge_two's virtual base): equal to
