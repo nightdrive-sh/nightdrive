@@ -1,6 +1,7 @@
 """The side panel beside every page of an iPad (web/sidepanel.js, #4991): its button in the top bar in an app's view
 too, the view narrowed to its left edge while it is open; open at the computer and closed away by default, the button's
-choice kept for each of the two and brought back as Away turns, a reload too. A phone keeps its drawer, closed at first
+choice kept for each of the two and brought back as Away turns, a reload too; Inbox's Back as the panel turns it to
+one pane with a message open. A phone keeps its drawer, closed at first
 and untouched by Away. The demo's server in a headless Chromium driven through its DevTools protocol.
 
     .github/ci/check.py --test config/companion/lib/websidepanel_test.py
@@ -81,6 +82,23 @@ out.awayAgain = await seen();
 await setAway(false);
 await load();
 out.reloaded = await seen();
+// Inbox's Back after the panel turns the view to one pane with a message open (a landscape iPad, away: side by side)
+await setAway(true);
+if ((await seen()).side) await button();  // away's choice above was open
+await ev(`document.querySelector('[data-app="inbox"]').click()`);
+await until(`!!document.querySelector('.irow')`);
+await ev(`document.querySelector('.irow').click()`);
+await until(`!!document.querySelector('.inbox.reading')`);
+await sleep(300);
+await button();
+await ev(`history.back()`); await sleep(400);
+out.backToList = await ev(`!!document.querySelector('body > .inbox') && !document.querySelector('.inbox.reading')`);
+await ev(`document.querySelector('.irow').click()`);
+await until(`!!document.querySelector('.inbox.reading')`);
+await sleep(300);
+await button(); await sleep(300);       // side by side again: the message's step gone with it
+out.stepGone = await ev(`!history.state?.msg && !!history.state?.inbox`);
+await setAway(false);
 await ev(`localStorage.clear()`);
 console.log(JSON.stringify(out));
 process.exit(0);
@@ -149,6 +167,8 @@ class SidePanelTest(unittest.TestCase):
     def test_ipad_landscape(self):
         s = self.check_ipad(1180, 820)
         self.assertFalse(s["away"]["onePane"])             # the whole width: the list and the message side by side
+        self.assertTrue(s["backToList"])                   # Back to the list, not out of the Inbox
+        self.assertTrue(s["stepGone"])
 
     def test_ipad_portrait(self):
         self.check_ipad(820, 1180)

@@ -31,7 +31,7 @@ import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { data, load as loadList, mark, onInbox, readMessage, senderLabel, senderShort, shownRows } from "./inboxdata.js";
 import { buttonClick, buttonsHTML } from "./inboxbuttons.js";
 import { openPictures, viewerPop } from "./lightbox.js";
-import { viewsWide } from "./sidepanel.js";
+import { onPanes, viewsWide } from "./sidepanel.js";
 
 const NARROW_PX = 1100;  // the frame narrower than this: the sidebar a drawer (the list and the message beside it need the rest)
 const DAY_MS = 864e5;
@@ -144,6 +144,13 @@ addEventListener("popstate", () => {
   if (!history.state.msg && !wide() && view.msg) { view.msg = null; renderList(); renderMsg(); }
 });
 if (history.state?.inbox) history.replaceState(null, "");    // a reload opens the page, not the view
+// Side by side no more (the side panel opened, Away, the screen turned) with a message open: the step Back takes to
+// the list by, as one opened there has; side by side again, that step goes, so Back leaves the view at once as there
+onPanes(wide => {
+  if (!view?.msg) return;
+  if (!wide && !history.state?.msg) history.pushState({ inbox: true, msg: view.msg.id }, "");
+  else if (wide && history.state?.msg) history.back();
+});
 
 // Out of the view for something else to open (a task in Tasks): resolves once it is gone and its steps are undone
 function closeView() {

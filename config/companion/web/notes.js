@@ -14,7 +14,7 @@ import { clock } from "./region.js";
 import { data, hasTag, load, onNotes, search, under, when } from "./notedata.js";
 import { busy, current, initNotePage, leave, newNote, openNote, render as renderNote, reread } from "./notepage.js";
 import { edgeSwipe } from "./swipe.js";
-import { viewsWide } from "./sidepanel.js";
+import { onPanes, viewsWide } from "./sidepanel.js";
 
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
 const SEARCH_MS = 250;
@@ -74,6 +74,13 @@ addEventListener("popstate", () => {
   if (!history.state.note && !wide() && current()) closeNote({ step: false });
 });
 if (history.state?.notes) history.replaceState(null, "");    // a reload opens the page, not the view
+// Side by side no more (the side panel opened, Away, the screen turned) with a note open: the step Back closes it by,
+// as one opened there has; side by side again, that step goes, so Back leaves the view at once as there
+onPanes(wide => {
+  if (!view || !current()) return;
+  if (!wide && !history.state?.note) history.pushState({ notes: true, note: current().id || "" }, "");
+  else if (wide && history.state?.note) history.back();
+});
 
 async function shut() {
   if (!view) return;

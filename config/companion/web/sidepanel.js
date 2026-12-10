@@ -6,7 +6,7 @@
 // (localStorage): Away changing brings back that state's. On a phone (PHONE) it slides in over the page from the right
 // and starts closed each time, since one left open would cover the page at the next opening. A tap beside it (the
 // scrim) or Escape closes it there.
-import { subscribe } from "./api.js";
+import { store, subscribe } from "./api.js";
 import { away } from "./presence.js";
 
 const KEEP = { here: "companion.side.here", away: "companion.side.away" };   // localStorage: "shown" or "hidden"
@@ -39,7 +39,8 @@ function kept(m) {
 let shown = kept(mode());
 let lastMode = mode();
 let over = false;   // the phone's drawer open
-const listeners = [];
+const listeners = [], paneListeners = [];
+let wasWide = null;
 
 export const sideShown = () => phone.matches ? over : shown;
 export function onSide(fn) { listeners.push(fn); }
@@ -47,6 +48,8 @@ export function onSide(fn) { listeners.push(fn); }
 const beside = () => !phone.matches && shown;
 // Notes' and Inbox's list and what is open side by side
 export const viewsWide = () => wideScreen.matches && !beside();
+// Told when that changes (the panel, Away or the screen turning): an open message's history step follows (notes.js)
+export function onPanes(fn) { paneListeners.push(fn); }
 
 function apply() {
   document.body.classList.toggle("side-hidden", !shown);
@@ -54,13 +57,19 @@ function apply() {
   document.body.classList.toggle("one-pane", !viewsWide());
   document.body.classList.toggle("side-over", over);
   for (const fn of listeners) fn(sideShown());
+  const wide = viewsWide();
+  if (wasWide !== null && wide !== wasWide) for (const fn of paneListeners) fn(wide);
+  wasWide = wide;
 }
 
 export function toggleSide() {
   if (phone.matches) over = !over;
   else {
     shown = !shown;
-    try { localStorage.setItem(KEEP[mode()], shown ? "shown" : "hidden"); } catch { /* not kept */ }
+    // kept only once the state says where you are: before it, "here" could be a guess the first state undoes
+    if (store.state?.presence) {
+      try { localStorage.setItem(KEEP[mode()], shown ? "shown" : "hidden"); } catch { /* not kept */ }
+    }
   }
   apply();
 }
