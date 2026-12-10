@@ -261,13 +261,14 @@ Item {
         onAsked: text => { if (!p.session.ask(text, false, [])) p.refuse() }
         onRefused: p.refuse()
         onSettings: field.settings()
-        // ⌘⌃C's capture, as the key does: it gathers from the window behind and comes back here as a piece. The card
+        // ⌘⌃C's capture with the window's screenshot as its piece (--shot): it gathers from the window behind and comes
+        // back here as a piece. The card
         // closes first and the capture waits for it to be gone, or its screenshot would have the card over the window,
         // and the window has the keyboard back for a file manager's copy (review); `attach` opens the card again
         onCapture: {
             p.close()
-            Quickshell.execDetached(["bash", "-c", 'sleep "$1" && exec "$2"', "_", String(p.captureDelay),
-                                     Quickshell.env("HOME") + "/.config/hypr/scripts/send-capture"])
+            Quickshell.execDetached(["bash", "-c", 'sleep "$1" && exec "$2" "$3"', "_", String(p.captureDelay),
+                                     Quickshell.env("HOME") + "/.config/hypr/scripts/send-capture", "--shot"])
         }
     }
 

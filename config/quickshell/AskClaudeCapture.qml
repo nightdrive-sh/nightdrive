@@ -8,7 +8,8 @@ import qs.kit as Kit
 // The part that goes by default: the files selected in a file manager, else text selected in the last minute in that
 // window (PrimaryWatch.qml), else the clipboard's picture, else its text. Never on its own: a selection older than
 // that, a screenshot, or clipboard text that looks like a password, a code or a card number (send-capture marks it); a
-// password manager's copy isn't read at all. The rest is in the piece's menu (its ▾, or a right click: Instead), and
+// password manager's copy isn't read at all. With meta's prefer "screenshot" (send-capture --shot: the start's About
+// this window, #4945) the screenshot goes instead, when there is one. The rest is in the piece's menu (its ▾, or a right click: Instead), and
 // when nothing goes by default that menu opens by itself over the field, Esc leaving the card without a piece.
 // A part's kind is draft.py capture's: files | selection | clipboard | image | screenshot.
 Item {
@@ -48,7 +49,8 @@ Item {
         sources = [files.length ? "files" : "", fresh ? "selection" : "", meta.clip === "image" ? "image" : "",
                    clipText ? "clipboard" : "", !fresh && primary ? "oldselection" : "",
                    meta.clip === "secret" ? "secret" : "", meta.shot ? "screenshot" : ""].filter(x => x !== "")
-        source = sources.find(x => x !== "oldselection" && x !== "secret" && x !== "screenshot") || ""
+        source = meta.prefer === "screenshot" && meta.shot ? "screenshot"
+               : sources.find(x => x !== "oldselection" && x !== "secret" && x !== "screenshot") || ""
     }
 
     // The capture in dir as a piece: "ok", or "nothing" when it gathered nothing at all

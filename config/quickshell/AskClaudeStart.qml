@@ -31,6 +31,7 @@ FocusScope {
     readonly property int chipH: 30
     readonly property int chipGap: 8
     readonly property int rowH: 32
+    readonly property int rowPad: 10          // a row's icon and age from its highlight's edges
     readonly property int recentMax: 3
 
     readonly property var tries: AskClaudePrefs.showTry ? Try.list(id => Plugins.has(id)) : []
@@ -110,6 +111,7 @@ FocusScope {
             spacing: 10
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: -2   // the glyph sits low beside the heading's capitals (Jari 10.12.)
                 text: Icons.g("bot")
                 font.family: Icons.familyMedium
                 font.pixelSize: st.headIcon
@@ -185,13 +187,16 @@ FocusScope {
                 required property var modelData
                 required property int index
                 readonly property bool sel: st.picking && st.current === st.tries.length + index
-                width: col.width
+                // Out by its padding on both sides, so its icon lines up with the caption and the heading, its age with
+                // the field's edge, and only the highlight reaches past them (Jari 10.12.)
+                x: -st.rowPad
+                width: col.width + 2 * st.rowPad
                 height: st.rowH
                 radius: 6
                 color: sel ? st.selColor : rowHover.hovered ? Theme.hover : "transparent"
                 Text {
                     id: rowIcon
-                    x: 10
+                    x: st.rowPad
                     anchors.verticalCenter: parent.verticalCenter
                     text: Icons.g("history")
                     font.family: Icons.familyLight
@@ -207,7 +212,7 @@ FocusScope {
                 }
                 Text {
                     id: age
-                    anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: st.rowPad; verticalCenter: parent.verticalCenter }
                     text: Hist.when(row.modelData, "", false)
                     color: Theme.dim
                     font { family: Theme.font; pixelSize: Theme.size.caption }

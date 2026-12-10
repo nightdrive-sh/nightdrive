@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A new Ask Claude conversation's start (#4945): `.github/ci/check.py --test config/quickshell/askclaude_start_test.py`.
 Try's suggestions (AskClaudeTry.js) are only what this desktop can do: one whose plugin isn't installed is left out,
-About this window (⌘⌃C) is always there, and there are never more than MAX. The keys under the field
+About this window (a screenshot, send-capture --shot) is always there, and there are never more than MAX. The keys under the field
 (AskClaudeKeys.js) say what ↑ reaches in the start while the field is empty, and while the keys are in it, how to
 choose and go back.
 

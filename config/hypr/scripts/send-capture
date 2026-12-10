@@ -4,6 +4,8 @@
 # DIR: AskClaudeCapture.qml picks the part, ask-claude.d/draft.py keeps it till Enter sends it). Nothing here knows the
 # target: another one (Mail, Ferry…) could reuse it as it is.
 #   send-capture   gather and open the card (an older binding's argument, the launcher level sendclaude, is ignored)
+#   send-capture --shot   the same, with the window's screenshot as the part that goes (meta's prefer): Ask Claude's
+#                  About this window (AskClaudeTry.js, #4945), whose name promises the window, not the clipboard
 # What is gathered, in DIR ($XDG_RUNTIME_DIR/nightdrive/send, only you can read it), each only when there is one:
 #   files          the files selected in a file manager (Files: its own ⌘C, read from the clipboard, which gets its old
 #                  content back), one path per line
@@ -13,12 +15,13 @@
 #                  never read; text that looks like a password, a code or a card number is marked so (meta's clip
 #                  "secret"), and the card takes it only when chosen
 #   window.png     a screenshot of the window
-#   meta.json      { addr, class, title, window: {x, y, w, h}, files, primary, clip, clipChars, shot }
+#   meta.json      { addr, class, title, window: {x, y, w, h}, files, primary, clip, clipChars, shot, prefer }
 # The same apps are left out as in Claude writes: password managers, keyrings, private browser windows (claude-write
 # always) and your own (launcher › Settings › Claude writes › Not in these apps): claude-write blocked decides.
 set -uo pipefail
 
 readonly WORK="${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/send"
+prefer=""; [[ ${1:-} == --shot ]] && prefer=screenshot
 readonly WRITE="$HOME/.config/hypr/scripts/claude-write"
 # File managers whose ⌘C (Ctrl+C) copies the selected files as a text/uri-list (window class, a regex)
 readonly FILE_MANAGERS='^(org\.gnome\.Nautilus|nautilus|thunar|nemo|pcmanfm(-qt)?|org\.kde\.dolphin|caja)$'
@@ -140,8 +143,10 @@ rm -f "$WORK/.saved"
 primary=0; [[ -f $WORK/primary.txt ]] && primary=$(wc -m <"$WORK/primary.txt")
 jq -n --arg addr "$addr" --arg class "$class" --arg title "$title" --argjson win "$win" --argjson files "$files" \
       --argjson primary "$primary" --arg clip "$clip" --argjson clipchars "$clipchars" --argjson shot "$shot" \
+      --arg prefer "$prefer" \
       '{ addr: ($addr | sub("^0x"; "")), class: $class, title: $title,
          window: { x: $win.at[0], y: $win.at[1], w: $win.size[0], h: $win.size[1] },
-         files: $files, primary: $primary, clip: $clip, clipChars: $clipchars, shot: $shot }' >"$WORK/meta.json"
+         files: $files, primary: $primary, clip: $clip, clipChars: $clipchars, shot: $shot,
+         prefer: $prefer }' >"$WORK/meta.json"
 # "nothing": none of the parts goes by default and there's nothing else either; the card is open all the same
 qs ipc call askClaude attach "$WORK" >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."

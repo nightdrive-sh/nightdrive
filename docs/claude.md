@@ -31,9 +31,10 @@ the bar is off.
 | Esc, or a click beside it | Close the toast, without stopping Claude |
 
 - **A new conversation** starts with *Try*, a few things Claude can do here (as the apps you have allow: today's calendar,
-  tasks due, unread mail, *About this window* as ⌘⌃C), and *Recent*, your last three requests: a click sends the
-  suggestion or brings the conversation back. **Settings › Ask Claude** turns either off, and the button's name in the
-  bottom bar (the speech bubble alone then).
+  tasks due, unread mail, *About this window*: a screenshot of the window behind, its selection and clipboard in the
+  piece's ▾), and *Recent*, your last three requests: a click sends the suggestion or brings the conversation back.
+  **Settings › Ask Claude** (⌘, in the card) turns either off, and the button's name in the bottom bar (the speech
+  bubble alone then).
 - **With the toast closed**, the speech bubble says Claude is working, and turns red once it has answered. A click on it
   opens the toast again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
   the bubble is in the top bar.

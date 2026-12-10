@@ -2,13 +2,14 @@
 
 // Ask Claude's Try suggestions (AskClaudeStart.qml, #4945): what a new conversation offers above its field, so it
 // isn't an empty box and what Claude can do here is on view. Each needs the plugin whose tools it uses (Plugins.has);
-// "capture" is ⌘⌃C's (hypr/scripts/send-capture: the window behind, the selection, the clipboard), on every desktop.
+// "capture" is About this window: a screenshot of the window behind (hypr/scripts/send-capture --shot, its selection
+// and clipboard in the piece's menu; ⌘⌃C's own default is the selection or the clipboard), on every desktop.
 // label: the chip's words; ask: what is sent (the label alone often says too little); keys: a key that does the same.
 
 var MAX = 4
 
 var ALL = [
-    { glyph: "scan-text", label: "About this window", capture: true, keys: ["Cmd", "Ctrl", "C"] },
+    { glyph: "scan-text", label: "About this window", capture: true },   // not ⌘⌃C's keys: that one takes the clipboard
     { glyph: "calendar", label: "What's on today?", ask: "What's on my calendar today?", needs: "calendar" },
     { glyph: "list-checks", label: "What's due today?", ask: "Which of my tasks are due today?", needs: "tasks" },
     { glyph: "mail", label: "Unread mail from today", ask: "What unread mail did I get today?", needs: "mail" },
