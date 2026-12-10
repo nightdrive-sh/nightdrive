@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A row's state in the kit's lists (AppRow, #4949): a marked (checked) row has the theme's bar, and while rows are
-marked the keys' row that isn't one is only outlined, never filled as if marked. In Files a range was marked with
+marked the keys' row that isn't one is only outlined while the keys are in use (#4957), never filled as if marked. In Files a range was marked with
 shift-click, then Ctrl-click unmarked its first row and moved the cursor there: its sel fill looked like a mark.
 With nothing marked the cursor keeps its plain fill. The marks count in and out as rows are made and let go.
 
@@ -52,7 +52,12 @@ ShellRoot {
                 out.markedRow = win.row(1); out.markedCursor = win.row(3)
                 // Ctrl-click unmarks 0 and puts the cursor there
                 win.marks = { 1: true, 2: true, 3: true }; win.cur = 0
-                out.unmarked = win.row(0); out.afterCount = look.checkedRows
+                out.afterCount = look.checkedRows
+                // With the mouse (keyboard off) it has no outline at all, as :focus-visible (#4957); the keys bring it
+                out.unmarkedMouse = win.row(0)
+                look.keyboard = true
+                out.unmarked = win.row(0)
+                look.keyboard = false
                 // The keys in the list: their 2 px frame wins over the line
                 look.keyboard = true
                 const r = list.itemAtIndex(0); r.active = true
@@ -107,6 +112,11 @@ class RowState(unittest.TestCase):
         self.assertTrue(u["cursorOnly"])
         self.assertNotIn(u["fill"], (self.r["sel"], self.r["checked"], self.r["picked"]))
         self.assertEqual(u["line"], self.r["cursorLine"])
+
+    def test_unmarked_cursor_has_no_outline_with_the_mouse(self):
+        m = self.r["unmarkedMouse"]
+        self.assertEqual(m["line"], "")
+        self.assertNotIn(m["fill"], (self.r["sel"], self.r["checked"], self.r["picked"]))
 
     def test_keys_frame_wins(self):
         self.assertEqual(self.r["keysWidth"], 2)

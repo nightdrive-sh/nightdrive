@@ -22,7 +22,9 @@ QtObject {
     // The picked one of them: stronger, as the plain selection colour (sel) looked fainter than its checked neighbours
     readonly property color checkedPicked: Qt.rgba(primary.r, primary.g, primary.b, 0.45)
     // While some rows are marked, the keys' row that isn't (one a Ctrl-click just unmarked) is only outlined in this:
-    // filled with sel it read as marked beside them (#4949). A frame, as the keys' row already has one, not a fill
+    // filled with sel it read as marked beside them (#4949). A frame, as the keys' row already has one, not a fill.
+    // Only while the keys are in use (keyboard), as the web's :focus-visible: after marking with the mouse and a click
+    // elsewhere, an outlined row with nothing filled read as one more mark, or a stray one (#4957)
     readonly property color cursorLine: Qt.rgba(primary.r, primary.g, primary.b, 0.6)
     // How many checked AppRows are made just now (each counts itself in and out): over 0, the window is marking rows.
     // One count for the window, not per list: an app marks in one list at a time, and a row the list hasn't made (far
@@ -41,10 +43,17 @@ QtObject {
     function rowFramed(selected, active) { return selected && active && keyboard }
     function rowLine(isChecked, selected, marked, active) {
         if (rowFramed(selected, active)) return frame
-        return (selected || marked) && !isChecked && marking ? cursorLine : "transparent"
+        return (selected || marked) && !isChecked && marking && keyboard ? cursorLine : "transparent"
     }
-    // The picked row where the keys are (active), framed only while the keys are in use (AppPointer.qml)
+    // The keys are in use: the picked row's frame and the cursor's outline show (AppPointer.qml). A key that moves
+    // (moved) turns it on; the pointer moving (track) or pressed anywhere in the window (pressed) turns it off
     property bool keyboard: false
+    // A press of the pointer in the window (AppPointer's), even one that didn't move it: a click after j on the row
+    // under a resting mouse is the mouse's use as much as a move is (#4957)
+    function pressed() {
+        keyboard = false
+        pointerAway = false
+    }
     // Any key but a lone modifier puts the pointer's hover colour away (AppRow), as a Mac does, till the mouse moves
     // (AppPointer.qml). Not only the arrows: d or a in Mail moves the list under a resting pointer as well, and a list of
     // such keys per app would never be whole. ⌘ alone stays out, as ⌘ + a click is still the pointer's.

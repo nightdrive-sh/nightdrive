@@ -73,7 +73,17 @@ AppSidebar {
         model: root.places.otherRows
         delegate: PlaceRow { required property int index; globalIndex: root.othersAt + index; c: root.c; app: root.app; drop: dropper }
     }
-    Item { Layout.fillHeight: true }
+    // The free space under the places: a plain click there lets go of the marks, as one beside the list's rows does
+    // (AppBlankTap, #4957); a place's row, the title's gear and a drag are their own and keep them
+    Item {
+        Layout.fillHeight: true
+        Layout.fillWidth: true
+        TapHandler {
+            acceptedButtons: Qt.LeftButton
+            acceptedModifiers: Qt.NoModifier
+            onTapped: root.app.marks = ({})
+        }
+    }
 
     // Over the rows, the gaps between them and the free space under them, but not the title
     SidebarDrop {
