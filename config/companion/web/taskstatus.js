@@ -103,7 +103,8 @@ export function needsRows(m) {
 }
 
 // Today's rows as the desktop's view has them (Status.shown: due today or late, by due; a task inside one of them goes
-// under it, folded): the home's Tasks tile on Today (#4987). Its top rows only, so their count is the sidebar's (ownRows)
+// under it, folded): the home's Tasks tile on Today (#4987). Its top rows only: the
+// switch's count is what the window shows folded (the sidebar's ownRows may count a deeper one too)
 export function todayRows(m) {
   const view = { kind: "today", name: "Today" };
   const rs = Status.shown(view, m.rows, m.states, m.today, m.now, m.lists);

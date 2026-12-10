@@ -63,7 +63,12 @@ function tap(e) {
     mode = seg.dataset.view;
     try { localStorage.setItem(KEEP, mode); } catch { /* this page alone has it */ }
     const tile = seg.closest(".tile");
-    if (tile) tasksTile.render(tile);
+    if (tile) {
+      tasksTile.render(tile);
+      // the render drew the switch anew: a keyboard's focus goes to the half just picked, not off the page
+      if (document.activeElement === document.body || !tile.contains(document.activeElement))
+        tile.querySelector(`.nt-segs [data-view="${mode}"]`)?.focus({ preventScroll: true });
+    }
     return true;
   }
   const r = e.target.closest(".tk-row");
