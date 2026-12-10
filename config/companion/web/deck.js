@@ -160,10 +160,12 @@ function render(scrollTop = false) {
   const head = pageHead(p);
   setHead(el, esc(head.title), esc(head.sub || ""));
   if (head.acts !== shown.head.acts) el.querySelector(".dk-acts").innerHTML = head.acts;
-  // the search field keeps its text and focus: drawn again only when the page changes
+  // the search field keeps its text and focus: drawn again only when the page changes. Its mark is data-drawn, not
+  // data-page: a tap inside the field's box (its button, the click Enter makes on it) would be taken as a section's
+  // link (click's [data-page]) and open a page with no rows, named Shelf (#4983)
   const fb = el.querySelector(".dk-findbox");
   const key = String(view.stack.length) + p.kind;
-  if (fb.dataset.page !== key) { fb.innerHTML = head.find; fb.dataset.page = key; }
+  if (fb.dataset.drawn !== key) { fb.innerHTML = head.find; fb.dataset.drawn = key; }
   const rows = p.kind === "now" ? nowPage() : PAGES[p.kind](p);
   const box = el.querySelector(".dk-rows");
   if (rows !== shown.rows && !busy()) box.innerHTML = rows;
