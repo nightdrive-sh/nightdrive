@@ -92,7 +92,7 @@ AppPanel {
             spacing: 4
             Repeater {
                 model: root.shownGlyphs
-                // The kit's picked look (AppIconButton's on, #4970) rather than a frame of its own
+                // The kit's picked look (AppIconButton's picked, #4970) rather than a frame of its own
                 delegate: AppIconButton {
                     id: pick
                     required property string modelData
@@ -101,7 +101,7 @@ AppPanel {
                     glyph: modelData
                     glyphSize: 16
                     // None picked: the mode's own shows as picked, which ask.py gives it
-                    on: (root.glyph || root.modeGlyphs[root.mode]) === modelData
+                    picked: (root.glyph || root.modeGlyphs[root.mode]) === modelData
                     onClicked: root.glyph = modelData
                 }
             }

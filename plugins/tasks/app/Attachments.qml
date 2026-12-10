@@ -154,7 +154,7 @@ Column {
                     c: box.c
                     glyph: "x"; glyphSize: 12
                     color: hovered ? box.c.danger : Qt.rgba(0, 0, 0, 0.55)
-                    glyphColor: "white"
+                    glyphColor: "white"; hoverGlyphColor: "white"
                     tip: "Move to Tasks' trash"; tipAlign: "right"
                     // A MouseArea, which takes the click, so the thumbnail's own tap doesn't open it as well
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: box.detach(item.modelData.name) }
