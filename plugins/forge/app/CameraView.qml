@@ -12,7 +12,7 @@ Rectangle {
     readonly property bool photo: seen || /\/thumb\.jpg$/.test(picture)    // a camera's: the finished print on the bed
     // The height its width asks for: the camera's own shape, so no bars beside its picture
     readonly property real ratio: photo && image.implicitWidth > 0 ? image.implicitHeight / image.implicitWidth : 0.5625
-    radius: 10
+    radius: c.radius                            // the kit's card corners (AppLook)
     color: photo ? "black" : c.raised
     clip: true
 
@@ -34,7 +34,7 @@ Rectangle {
     Rectangle {
         visible: view.seen
         x: 10; anchors.bottom: parent.bottom; anchors.bottomMargin: 10
-        width: mark.width + 16; height: 24; radius: 7
+        width: mark.width + 16; height: 24; radius: height / 2     // a pill, as the kit's caps and buttons
         color: Qt.rgba(0, 0, 0, 0.6)
         Row {
             id: mark

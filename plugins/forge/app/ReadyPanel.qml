@@ -69,19 +69,30 @@ AppPanel {
     }
     AppCheck { id: bed; c: panel.c; label: time.ready ? "The bed is empty, and stays so until then" : "The bed is empty"; on: true; onAccepted: panel.go() }
     AppCheck { id: filament; c: panel.c; label: panel.material + " is loaded"; on: true; onAccepted: panel.go() }
-    Text {
+    // What holds it: a word to the user, not a failure, so caution rather than danger (as Files' Print panel's printer)
+    AppNote {
         visible: !bed.on || !filament.on
-        width: parent.width; wrapMode: Text.Wrap
+        width: parent.width
+        c: panel.c
+        tone: Theme.caution
+        glyph: "circle-alert"
+        closable: false
         text: !bed.on ? "Take the last print off the bed first." : "Load " + panel.material + ", or press f to print with another filament."
-        font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.danger
     }
+    // The kit's answers, as Files' Print panel's (#4927): large pills with their keys as caps
     Flow {
         width: parent.width
         spacing: 8
-        AppPanelButton { c: panel.c; label: panel.pressed ? "Working out the time…" : time.ready ? "Start at " + panel.store.when(time.start) : "Print"; strong: true; keys: ["Enter"]; opacity: panel.ok ? 1 : 0.4; onClicked: panel.go() }
-        AppPanelButton { c: panel.c; visible: time.ready > 0 && time.mode !== "at"; label: "Print now"; keys: ["n"]; opacity: panel.ok ? 1 : 0.4; onClicked: panel.now() }
-        AppPanelButton { c: panel.c; visible: time.known && time.mode !== "at"; label: "Choose when it is ready"; keys: ["t"]; onClicked: time.choose() }
-        AppPanelButton { c: panel.c; visible: panel.store.materials.length > 1 && time.mode !== "at"; label: "Change the filament"; keys: ["f"]; onClicked: panel.actions.nextMaterial() }
-        AppPanelButton { c: panel.c; label: time.mode === "at" ? "Back" : "Not now"; keys: ["Esc"]; onClicked: panel.leave() }
+        AppButton {
+            c: panel.c; large: true; strong: true; panelAnswer: true; cap: "⏎"
+            glyph: time.ready ? "clock" : "printer"
+            label: panel.pressed ? "Working out the time…" : time.ready ? "Start at " + panel.store.when(time.start) : "Print"
+            opacity: panel.ok ? 1 : 0.4
+            onClicked: panel.go()
+        }
+        AppButton { c: panel.c; large: true; panelAnswer: true; visible: time.ready > 0 && time.mode !== "at"; glyph: "printer"; label: "Print now"; cap: "n"; opacity: panel.ok ? 1 : 0.4; onClicked: panel.now() }
+        AppButton { c: panel.c; large: true; panelAnswer: true; visible: time.known && time.mode !== "at"; glyph: "clock"; label: "Choose when it is ready"; cap: "t"; onClicked: time.choose() }
+        AppButton { c: panel.c; large: true; panelAnswer: true; visible: panel.store.materials.length > 1 && time.mode !== "at"; glyph: "repeat"; label: "Change the filament"; cap: "f"; onClicked: panel.actions.nextMaterial() }
+        AppButton { c: panel.c; large: true; quiet: true; panelAnswer: true; glyph: time.mode === "at" ? "arrow-left" : ""; label: time.mode === "at" ? "Back" : "Not now"; cap: "Esc"; onClicked: panel.leave() }
     }
 }

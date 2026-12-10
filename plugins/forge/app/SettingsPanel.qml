@@ -86,15 +86,17 @@ AppPanel {
         label: "Quiet hours"; hint: "a print that would finish then is offered for after them; empty: none"
         onAccepted: p.save(); onEscaped: p.close()
     }
-    Text {
-        visible: p.problem !== ""
-        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
+    // The printer's or the command's answer; the next save clears it, ✕ sooner
+    AppNote {
+        width: parent.width
+        c: p.c
         text: p.problem
-        color: p.c.danger; font.family: p.c.font; font.pixelSize: Theme.size.small
+        onDismissed: p.problem = ""
     }
+    // The kit's answers, as Files' Print panel's (#4927): large pills with their keys as caps
     Row {
         spacing: 8
-        AppPanelButton { c: p.c; label: p.saving ? "Asking the printer…" : "Save"; strong: true; keys: ["Enter"]; onClicked: p.save() }
-        AppPanelButton { c: p.c; label: "Cancel"; keys: ["Esc"]; onClicked: p.close() }
+        AppButton { c: p.c; large: true; strong: true; panelAnswer: true; glyph: "check"; label: p.saving ? "Asking the printer…" : "Save"; cap: "⏎"; onClicked: p.save() }
+        AppButton { c: p.c; large: true; quiet: true; panelAnswer: true; label: "Cancel"; cap: "Esc"; onClicked: p.close() }
     }
 }

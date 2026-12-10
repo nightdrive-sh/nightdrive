@@ -167,6 +167,7 @@ ShellRoot {
                     leftOver: together.leftOver && together.leftOver.id === draft.printId ? together.leftOver.text : ""
                     preview: preview
                     onBack: win.closePage()
+                    onLeave: win.toList()
                     onChange: win.changeFields(store.find(draft.printId))
                 }
                 TemplatesView {

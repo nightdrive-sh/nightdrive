@@ -14,6 +14,7 @@ Item {
     property string leftOver: ""                // of a plate just made: the models that had no room on it
     property var preview: null                  // Preview: the model alone, full screen (f)
     signal back()
+    signal leave()                              // the copies field is done: the keys back to the window
     signal change()                             // the fields of one made from a template
     readonly property bool several: item !== null && !!item.parts && item.parts.length > 0      // a plate of them (#4585)
     readonly property var item: draft.item
@@ -127,7 +128,29 @@ Item {
                 Row {
                     visible: !page.several
                     spacing: 12
-                    Stepper { c: page.c; value: page.draft.copies; to: page.draft.most; onChanged: n => page.draft.setCopies(n) }
+                    // The kit's stepper (#4927): typed, ↑ ↓ in it, or − +; a number in the range is taken as it is typed,
+                    // and + - on the page (WindowKeys) change it from there. ⏎ and Esc give the keys back to the window.
+                    AppStepper {
+                        id: copiesField
+                        c: page.c
+                        width: 120
+                        to: page.draft.most
+                        text: page.draft.copies
+                        onValueChanged: if (ok && value !== page.draft.copies) page.draft.setCopies(value)
+                        // Left with a number out of the range or none, it would show what isn't printed: held to the
+                        // range and taken, or the count put back
+                        function settle() {
+                            if (/^\d+$/.test(text.trim())) { set(read); if (value !== page.draft.copies) page.draft.setCopies(value) }
+                            else text = page.draft.copies
+                        }
+                        input.onActiveFocusChanged: if (!input.activeFocus) settle()
+                        onAccepted: { settle(); page.leave() }
+                        onEscaped: { text = page.draft.copies; page.leave() }
+                        Connections {
+                            target: page.draft
+                            function onCopiesChanged() { if (copiesField.value !== page.draft.copies) copiesField.text = page.draft.copies }
+                        }
+                    }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: page.item ? (page.draft.most === 1 ? "only one fits" : "up to " + page.draft.most) : ""

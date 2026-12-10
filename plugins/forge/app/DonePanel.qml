@@ -69,11 +69,12 @@ AppPanel {
         onAccepted: panel.keep(false)
         onEscaped: answer.forceActiveFocus()
     }
+    // The kit's answers, as Files' Print panel's (#4927): large pills with their keys as caps
     Flow {
         width: parent.width
         spacing: 8
-        AppPanelButton { c: panel.c; label: "Done"; strong: true; keys: ["Enter"]; onClicked: panel.keep(false) }
-        AppPanelButton { c: panel.c; label: "Print again"; keys: ["p"]; onClicked: panel.keep(true) }
-        AppPanelButton { c: panel.c; label: "Not now"; keys: ["Esc"]; onClicked: panel.later() }
+        AppButton { c: panel.c; large: true; strong: true; panelAnswer: true; glyph: "check"; label: "Done"; cap: "⏎"; onClicked: panel.keep(false) }
+        AppButton { c: panel.c; large: true; panelAnswer: true; glyph: "printer"; label: "Print again"; cap: "p"; onClicked: panel.keep(true) }
+        AppButton { c: panel.c; large: true; quiet: true; panelAnswer: true; label: "Not now"; cap: "Esc"; onClicked: panel.later() }
     }
 }
