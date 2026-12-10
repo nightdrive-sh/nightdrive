@@ -11,8 +11,11 @@ What the page gets:
   mail, a note), and the answer's pieces as it is written come together, so a long turn is a few kilobytes.
 - GET /api/ask/results?id=ID: the conversation's result cards (results.json, config/mcp/results.py), and
   /api/ask/files/NAME?id=ID a card's file (a sound, a picture), only one a card names.
-- POST /api/ask {text, dictated?, fresh?}: a request. It goes on with the latest conversation, unless `fresh` (New on
-  the page) or that one has been idle for FRESH_AFTER, as on the desktop (AskClaudeSession.qml stale()).
+- POST /api/ask {text, dictated?, fresh?, attach?}: a request. It goes on with the latest conversation, unless `fresh`
+  (New on the page) or that one has been idle for FRESH_AFTER, as on the desktop (AskClaudeSession.qml stale()).
+  attach: the paths of pictures the page sent first (POST /api/pictures {to: "ask"}, pictures.py, #4793), only
+  Companion's own, which go as the toast's pieces do (`ask-claude --attach`, copied into the conversation) and are
+  removed here once they are there.
 - POST /api/ask/cancel: stops the running turn.
 """
 import json
@@ -32,6 +35,7 @@ PROMPT_SHOWN = 80           # characters of the last request the tile shows
 INPUT_MAX = 200             # characters of a tool's argument the page gets (AskClaudeTools.js shows 60)
 NAME_MAX = 40               # the conversation's name (claude -n): the request's first line, as the toast names it
 START_WAIT = 20             # seconds ask-claude --start may take
+ATTACH_MOST = 10            # pictures with one request (msgpics.js's MOST)
 ID = re.compile(r"[0-9a-f-]{36}")
 FILE = re.compile(r"[^/\\\x00]{1,255}")
 
@@ -114,6 +118,7 @@ class Ask:
         self.dir = state_dir
         self.seen = {}      # id → [bytes read, last request's start, last end's status, its end's time (ms), running]
         self.asked = 0      # when ask-claude --current was last asked about a turn that may be stuck
+        self.pictures = None    # pictures.Pictures (state.py): the page's pictures a request may attach
         self.fixing = None  # the thread that asks it
 
     def conv_dir(self, cid):
@@ -233,9 +238,12 @@ class Ask:
             raise AskError(400, "Nothing to ask")
         if len(text) > TEXT_MAX:
             raise AskError(413, "Too long")
+        files = self._attached(body.get("attach"))
         cid, look = self.current(), self.state()
         stale = not look or (not look["running"] and time.time() * 1000 - look["at"] > FRESH_AFTER * 1000)
         args = ["--start"] + (["--dictated"] if body.get("dictated") is True else [])
+        for f in files:
+            args += ["--attach", f]
         if body.get("fresh") is True or stale or not cid:
             line = text.split("\n")[0]
             name = line if len(line) <= NAME_MAX else re.sub(r"\s+\S*$", "", line[:NAME_MAX]) + "…"
@@ -248,6 +256,8 @@ class Ask:
         except ValueError:
             got = {}
         if code == 0 and isinstance(got.get("id"), str):
+            for f in files:         # the conversation has its copy now (ask-claude.d/unit.sh start_turn)
+                self.pictures.drop(f)
             return {"id": got["id"]}
         error = got.get("error") if isinstance(got, dict) else None
         if code == 4 or error == "busy":
@@ -255,6 +265,17 @@ class Ask:
         if code == 3 or error == "notools":
             raise AskError(503, "Claude Code or Nightdrive's tools aren't set up on the computer")
         raise AskError(500, str(error or "Ask Claude didn't start"))
+
+    def _attached(self, paths):
+        """The request's pictures as paths ask-claude may copy: Companion's own only (pictures.Pictures.own)"""
+        if paths in (None, []):
+            return []
+        if not isinstance(paths, list) or len(paths) > ATTACH_MOST or not self.pictures:
+            raise AskError(400, "Those pictures can't go with a request")
+        try:
+            return [self.pictures.own(p) for p in paths]
+        except ValueError as e:
+            raise AskError(400, str(e))
 
     def cancel(self):
         self._run(["--cancel"])

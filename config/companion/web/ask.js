@@ -16,6 +16,7 @@ import { markdown } from "./markdown.js";
 import { holdToTalk, Recognition } from "./speech.js";
 import { edgeSwipe } from "./swipe.js";
 import { writeBar } from "./writebar.js";
+import { filesHTML } from "./msgpics.js";
 import { onViewport } from "./keyboard.js";
 import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
@@ -40,7 +41,9 @@ export function openAsk() {
   const box = el.querySelector(".log");
   box.addEventListener("scroll", () => { if (view) view.following = atEnd(box); }, { passive: true });
   view.bar = writeBar(el, "", { atEnd: () => atEnd(box), toEnd: () => { box.scrollTop = box.scrollHeight; },
-                                to: words => askClaude(words), label: "Write to Claude" });
+                                to: (words, files) => askClaude(words, false, files.map(f => f.path)),
+                                // pictures go with a request on the computer, not to the Hub's (#4793)
+                                pictures: () => onHub() ? null : "ask", label: "Write to Claude" });
   el.addEventListener("click", e => {
     if (e.target.closest(".dhead [data-back]")) return close();
     const b = e.target.closest("button[data-ask]");
@@ -73,7 +76,7 @@ const atEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < AT_EN
 // One entry of the conversation (askdata.js) as HTML
 function entry(e, i, list) {
   if (e.kind === "you") {
-    return `<div class="msg you">${e.heard ? '<span class="heard-tag">Heard</span>' : ""}${esc(e.text)}</div>`;
+    return `<div class="msg you">${e.heard ? '<span class="heard-tag">Heard</span>' : ""}${esc(e.text)}${filesHTML(e.files)}</div>`;
   }
   if (e.kind === "step") {
     const mark = e.state === "error" ? icon("x", 14) : e.state === "run" ? `<span class="spin">${icon("loader", 14)}</span>` : "";

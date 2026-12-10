@@ -124,12 +124,15 @@ async function loadCards() {
 }
 
 // A request: the server starts the turn (ask-claude --start), and the state brings its events. False when it didn't go
-export async function askClaude(text, dictated = false) {
+// attach: the paths of pictures sent first (POST /api/pictures, msgpics.js, #4793), which ask-claude --attach takes
+export async function askClaude(text, dictated = false, attach = []) {
   const words = String(text || "").trim();
+  if (!words && attach.length) toast("Say what to ask about the picture");
   if (!words) return false;
   try {
     const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" },
-                                       body: JSON.stringify({ text: words, dictated, fresh: conv.fresh }) });
+                                       body: JSON.stringify({ text: words, dictated, fresh: conv.fresh,
+                                                            ...(attach.length ? { attach } : {}) }) });
     const got = await r.json().catch(() => ({}));
     if (!r.ok) { toast(got.error || `It didn't work (${r.status})`, true); return false; }
     if (got.id && got.id !== conv.id) reset(got.id);

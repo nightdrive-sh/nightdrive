@@ -1,7 +1,7 @@
 // A task's conversation on its page in the Tasks view (#4199), as the desktop page's Thread: its session's lines
 // (GET /api/tasks/N/thread, `tasks thread`), the steps kept quiet as in a session's view (steps.js), and a field to
 // message Claude under them (POST /api/tasks/N/say, `tasks say`: the next turn, or the running one's next step, #4308; with no session
-// yet it starts one). The conversation is the computer's alone: the app's copy through the Hub hasn't it. So the last
+// yet it starts one), with pictures as the desktop's field takes them (msgpics.js: kept as the task's attachments, #4793). The conversation is the computer's alone: the app's copy through the Hub hasn't it. So the last
 // one read of each task is kept on this device (KEEP), and with the computer off the page shows that, read only, with
 // when it was read; a task never opened here while the computer was on says it is on the computer.
 import { esc, toast } from "./api.js";
@@ -9,6 +9,8 @@ import { glyph } from "./glyph.js";
 import { inApp } from "./off.js";
 import { clock } from "./region.js";
 import { logHTML } from "./steps.js";
+import { icon } from "./icons.js";
+import { messageHTML, messagePictures, withPictures } from "./msgpics.js";
 import { line } from "./threadline.js";
 
 const KEEP = "nightdrive.tasks.threads";   // localStorage: { number: { at, lines } }, the last KEPT tasks read
@@ -33,10 +35,13 @@ function keep(n, lines) {
 export function threadView(el) {
   el.innerHTML = `<div class="tt-log"></div>
     <div class="tt-off" hidden></div>
-    <div class="tt-write"><textarea rows="1" enterkeyhint="enter" aria-label="Message Claude"></textarea>
+    <div class="tt-write"><button class="tt-pic" aria-label="Picture">${icon("image-plus", 19)}</button>
+      <textarea rows="1" enterkeyhint="enter" aria-label="Message Claude"></textarea>
       <button class="tt-go" aria-label="Send">${glyph("send-horizontal")}</button></div>`;
   const log = el.querySelector(".tt-log"), off = el.querySelector(".tt-off"), write = el.querySelector(".tt-write");
   const area = el.querySelector("textarea");
+  const pics = messagePictures(write, el.querySelector(".tt-pic"), area, { to: () => `task:${t?.number}` });
+  let uploading = false;
   let t = null, st = {}, lines = null, readAt = 0, from = "", sig = "", lastLook = 0, looking = false;
   // Whether the thread's own request was last answered. Not GET /api/tasks/live's, which a computer may not answer
   // (a Companion without Tasks' lib beside it) while it answers this. In the app a computer that is off gets its 503
@@ -59,7 +64,7 @@ export function threadView(el) {
   function draw(force = false) {
     if (!t) return;
     const live = st.kind === "working" || st.kind === "permission";
-    const mine = sent.map(w => `<div class="msg you sending">${esc(w)}</div>`).join("");
+    const mine = sent.map(w => `<div class="msg you sending">${messageHTML(w)}</div>`).join("");
     let html = lines?.length ? logHTML(lines, { live, open, text: line }) : "";
     if (!html) {
       const [a, b] = empty();
@@ -107,8 +112,22 @@ export function threadView(el) {
   }
 
   async function send() {
-    const text = area.value.trim();
-    if (!text || !t?.number) return;
+    const words = area.value.trim();
+    if ((!words && !pics.count()) || !t?.number || uploading) return;
+    if (pics.busy()) return toast("A picture is still being made ready");
+    // The pictures first: the message names them by the paths the computer kept them at
+    let text = words;
+    if (pics.count()) {
+      uploading = true;
+      try {
+        text = withPictures(words, await pics.send());
+      } catch (e) {
+        return toast(e.message || "The picture didn't go", true);
+      } finally {
+        uploading = false;
+      }
+    }
+    pics.clear();
     area.value = "";
     fit();
     sent.push(text);
@@ -123,7 +142,7 @@ export function threadView(el) {
       setTimeout(look, 1200);
     } catch (e) {
       sent.splice(sent.indexOf(text), 1);
-      if (!area.value) area.value = text;       // back in the field, to send again
+      if (!area.value) area.value = text;       // back in the field, to send again (its pictures as their lines)
       fit();
       draw();
       toast(e.message || "It didn't go", true);
@@ -150,6 +169,7 @@ export function threadView(el) {
       t = task; st = state || {};
       if (other) {
         lines = null; sig = ""; from = ""; open.clear(); sent.length = 0; area.value = ""; fit(); lastLook = 0;
+        pics.clear();
         const k = kept()[t.number];
         if (k) { lines = k.lines; readAt = k.at; from = "kept"; }
       }

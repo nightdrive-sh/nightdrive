@@ -68,7 +68,11 @@ class Demo(ask.Ask):
         text = args[-1]
         if "--name" in args:
             self.cid = str(uuid.uuid4())
-        self._write([{"type": "nightdrive_turn", "prompt": text, "at": 0, **({"dictated": True} if "--dictated" in args else {})},
+        # --attach's pictures as ask-claude's start_turn lists them (#4793): the demo keeps no copy
+        files = [{"name": os.path.basename(args[i + 1]), "size": os.path.getsize(args[i + 1]), "type": "image"}
+                 for i, a in enumerate(args[:-1]) if a == "--attach" and os.path.isfile(args[i + 1])]
+        self._write([{"type": "nightdrive_turn", "prompt": text, "at": 0, **({"dictated": True} if "--dictated" in args else {}),
+                      **({"attachments": files} if files else {})},
                      FIRST[1], FIRST[2]], fresh="--name" in args)
         if "mail" in text.lower() and self.card:
             # the card confirm.py would show before sending: on the page as the phone gets it (cards.py)

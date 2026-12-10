@@ -5,25 +5,34 @@
 // It is an element of its own beside the footer, which frame() redraws with every state: the words being written
 // survive that. Send goes the way every other way of sending into a session goes (compose.js send: your words show
 // at once at the end of the conversation, faded, pending.js); words that don't get there come back into the field.
+// Its Picture button sends pictures with the words (msgpics.js, #4793): a session names them in its message, kept
+// where the desktop keeps a pasted one; Ask Claude attaches them.
 import { icon } from "./icons.js";
 import { send } from "./compose.js";
+import { toast } from "./api.js";
+import { messagePictures, withPictures } from "./msgpics.js";
 
 const MAX_LINES = 8;       // then it scrolls inside: the conversation keeps most of a phone's screen
 
 // The bar inside the view's element el, for session id. atEnd() and toEnd() keep the conversation's end in sight
-// as the field opens, grows and shrinks; to: where the words go instead of the session (Ask Claude's view, ask.js),
-// true once they got there. Returns { open, put(words), shown(visible) }.
-export function writeBar(el, id, { atEnd, toEnd, to = words => send(id, words), label = "Write to the session" }) {
+// as the field opens, grows and shrinks; to(words, pictures): where the words go instead of the session (Ask Claude's
+// view, ask.js), true once they got there; pictures(): where a picture goes (msgpics.js's to), null while none can.
+// Returns { open, put(words), shown(visible) }.
+export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id, withPictures(words, files)),
+                                   pictures = () => `session:${id}`, label = "Write to the session" }) {
   const bar = document.createElement("div");
   bar.className = "wbar";
   bar.hidden = true;
   // One row in place of the view's buttons, as a chat's: × back to them, the words, Send at the words' last line
   bar.innerHTML = `<button class="close" aria-label="Close the field">${icon("x", 18)}</button>
+    <button class="pic" aria-label="Picture">${icon("image-plus", 19)}</button>
     <textarea rows="1" placeholder="Write it" enterkeyhint="enter" aria-label="${label}"></textarea>
     <button class="go" aria-label="Send">${icon("send", 18)}</button>`;
   el.querySelector(".dfoot").before(bar);
   const area = bar.querySelector("textarea");
-  let opened = false, allowed = true;
+  let opened = false, allowed = true, uploading = false;
+  const picBtn = bar.querySelector(".pic");
+  const pics = messagePictures(bar, picBtn, area, { to: pictures, changed: () => { if (atEnd()) toEnd(); } });
 
   // As tall as its words, up to MAX_LINES; the conversation keeps its end in sight while it grows
   const fit = () => {
@@ -39,6 +48,7 @@ export function writeBar(el, id, { atEnd, toEnd, to = words => send(id, words), 
   const show = () => {
     const end = atEnd();
     bar.hidden = !(opened && allowed);
+    picBtn.hidden = !pictures();
     el.classList.toggle("writing", !bar.hidden);
     if (end) toEnd();
   };
@@ -55,12 +65,30 @@ export function writeBar(el, id, { atEnd, toEnd, to = words => send(id, words), 
   };
   const go = async () => {
     const words = area.value.trim();
-    if (!words) return area.focus();
+    const withPics = pics.count() > 0 && !!pictures();
+    if (!words && !withPics) return area.focus();
+    if (uploading) return;
+    if (pics.busy()) return toast("A picture is still being made ready");
+    // The pictures first: the message names them by the paths the computer kept them at. One that didn't go keeps
+    // the words and the pictures in the field
+    let files = [];
+    if (withPics) {
+      uploading = true;
+      try {
+        files = await pics.send();
+      } catch (e) {
+        return toast(e.message || "The picture didn't go", true);
+      } finally {
+        uploading = false;
+      }
+    }
     area.value = "";
     fit();
     area.focus();          // the keyboard stays up for the next words
-    // Not there: back in the field, unless something new was written meanwhile (Send again is at the end too)
-    if (!await to(words) && !area.value.trim()) { area.value = words; fit(); }
+    // Not there: back in the field, unless something new was written meanwhile (Send again is at the end too); the
+    // pictures stay for it, sent already
+    if (await to(words, files)) pics.clear();
+    else if (!area.value.trim()) { area.value = words; fit(); }
   };
 
   area.addEventListener("input", fit);

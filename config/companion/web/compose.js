@@ -6,7 +6,9 @@
 // a field of its own, writebar.js).
 // Sent, the box goes at once, without a word; when the words don't get there (post's toast says why), it opens again
 // with them in it.
+// Written into a session, Picture sends pictures with the words (msgpics.js, #4793), as the session view's field does.
 import { esc, post, sheet, store, toast } from "./api.js";
+import { messagePictures, withPictures } from "./msgpics.js";
 import { icon } from "./icons.js";
 import { holdToTalk, Recognition } from "./speech.js";
 import { track } from "./pending.js";
@@ -50,7 +52,8 @@ export function compose(target = "window", { title: own, words: give, write: typ
     <div class="hint said" aria-live="polite"></div>
     <div class="writing" hidden>
       <textarea placeholder="Write it"></textarea>
-      <div class="row"><span class="spacer"></span><button class="pill main go">${icon("send", 16)}Send</button></div>
+      <div class="row cm-send"><button class="pill pic" hidden>${icon("image-plus", 16)}Picture</button><span class="spacer"></span>
+        <button class="pill main go">${icon("send", 16)}Send</button></div>
     </div>
     <div class="row"><button class="pill write">${icon("keyboard", 16)}Write</button></div>`);
   const said = s.el.querySelector(".said");
@@ -69,10 +72,26 @@ export function compose(target = "window", { title: own, words: give, write: typ
   area.value = text;
   s.el.querySelector(".close").onclick = s.close;
   s.el.querySelector(".write").onclick = write;
-  s.el.querySelector(".go").onclick = () => {
+  // Pictures only into a session of its own (not the window with the keyboard, a new one or a question's answer)
+  const picBtn = s.el.querySelector(".pic");
+  const pics = !give && t !== "window" && t !== "new"
+    ? messagePictures(s.el.querySelector(".cm-send"), picBtn, area, { to: () => `session:${t}` }) : null;
+  picBtn.hidden = !pics;
+  let uploading = false;
+  s.el.querySelector(".go").onclick = async () => {
     const words = area.value.trim();
-    if (!words) return area.focus();
-    go(words);
+    if (!words && !pics?.count()) return area.focus();
+    if (!pics?.count()) return go(words);
+    if (uploading) return;
+    if (pics.busy()) return toast("A picture is still being made ready");
+    uploading = true;
+    try {
+      go(withPictures(words, await pics.send()));
+    } catch (e) {
+      toast(e.message || "The picture didn't go", true);
+    } finally {
+      uploading = false;
+    }
   };
   const mic = s.el.querySelector(".mic");
   // Write asked for, or no speech recognition here (the keyboard's own microphone key dictates into the box)

@@ -293,6 +293,19 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .wbar .go { width: 44px; height: 44px; border-radius: 22px; flex: none; background: var(--primary); color: var(--bg);
             display: flex; align-items: center; justify-content: center; }
 .wbar .go:active { filter: brightness(1.2); }
+/* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own above the field's row, the Picture
+   button beside the words, and in your line after, each a chip by its name */
+.wbar, .tt-write, .cm-send { flex-wrap: wrap; }
+.wbar textarea, .tt-write textarea { flex: 1 1 0; }
+.mp-pics { flex: 1 0 100%; order: -1; }
+.wbar .pic, .tt-pic { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center;
+                      background: none; color: var(--muted); }
+.wbar .pic[hidden] { display: none; }
+.mp-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mp-files:first-child { margin-top: 0; }
+.mp-file { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border-radius: 8px;
+           background: var(--hover); font-size: var(--fs-caption); }
+.mp-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The view in the part of the screen that shows (keyboard.js): with the keyboard up, its bottom on the keyboard */
 .detail { top: var(--vtop, 0); bottom: auto; height: var(--vh, 100%); }
 html.kb .detail { padding-bottom: 8px; }

@@ -130,8 +130,10 @@ tool's `text` is named to read: `Dashboard: log add` for `mcp__claude_ai_Dashboa
 | `POST /api/sessions/ID/close` | | Closes its window (⌘W): the session ends, its conversation kept |
 | `POST /api/sessions/new` | `{ "text": "…" }` | A new session in ~/Projects, the text as its first prompt |
 | `POST /api/send` | `{ "text": "…", "submit": false }` | Types the text in the window that has the keyboard; `"submit": "session"` presses Enter only when that window is a session's |
+| `POST /api/pictures` | `{ to, name, data }` | `{ name, path, image }`: a picture to go with a message (#4793; `data` its bytes in base64, at most 8 MB; `name`'s suffix a picture's), kept where the desktop keeps one pasted into its field: `to` `"task:N"` or `"session:ID"` of task N's run into the task's attachments, a project manager's run into Tasks' pasted folder for its project (both `tasks paste`), a terminal's session and `"ask"` into Companion's own folder (`~/.local/state/nightdrive/companion/pictures/`, yours alone, kept 30 days). The message then names each by its path on a line of its own, `[Image: /…/IMG_1234.jpg]`, as the desktop's does, and Claude reads it there; Ask Claude's request takes the paths as `attach` instead. The page sends each before the words, a photo scaled as a new task's (`web/msgpics.js`) |
 
-`ID` must be a session's window from the state: no other window is typed into.
+`ID` must be a session's window from the state: no other window is typed into. A Tasks run's `send` keeps its
+pictures' `[Image: …]` lines as lines; a terminal gets the message on one line, as dictation's.
 
 A Tasks run (`"run": true`, `lib/taskruns.py`, #3919) comes from the same list as the bottom bar's (claude-sessions,
 which adds `tasks runs --sessions --json`), and every request on it goes through the `tasks` command: `send` is `tasks
@@ -415,7 +417,7 @@ new events:
 | `GET /api/ask?id=ID&from=N` | `{ id, lines, next, more }`: the events from byte N, slimmed; ask again from `next` while `more` |
 | `GET /api/ask/results?id=ID` | `{ cards }`: what Claude found (`results.json`, `config/mcp/results.py`) |
 | `GET /api/ask/files/NAME?id=ID` | a card's file (a sound, a picture: ranges, `?as=m4a` as Inbox's), only one a card names |
-| `POST /api/ask` | `{ text, dictated?, fresh? }` → `{ id }`: a request (`ask-claude --start`) |
+| `POST /api/ask` | `{ text, dictated?, fresh?, attach? }` → `{ id }`: a request (`ask-claude --start`); `attach`, at most 10 paths of pictures `POST /api/pictures` kept for `"ask"` (no other file), goes as `--attach` and Companion's copies are removed once the conversation has its own |
 | `POST /api/ask/cancel` | stops the running turn |
 
 The lines are the desktop's own events (Claude Code's stream-json and Nightdrive's `nightdrive_turn`/`nightdrive_end`),

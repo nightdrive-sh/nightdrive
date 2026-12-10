@@ -7,6 +7,7 @@ import json
 import os
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 
@@ -23,6 +24,7 @@ import inbox
 import mic
 import noteview
 import noteview_demo
+import pictures
 import presence
 import push
 import regional
@@ -89,6 +91,10 @@ class State:
         self.cards = cards.Demo(self.wake.set) if demo else cards.Cards(self.presence.look, self._reachable, self.wake.set)
         if demo:
             self.ask.card = self.cards.offer
+        # A message's pictures (pictures.py, #4793): the demo's in a folder of its own, never Tasks'
+        self.pictures = (pictures.Pictures(self.sessions, tempfile.mkdtemp(prefix="companion-pictures-"), tasks="")
+                         if demo else pictures.Pictures(self.sessions))
+        self.ask.pictures = self.pictures
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0

@@ -174,6 +174,25 @@ class Start(Base):
         os.environ.update(CODE="3", OUT='{"error": "notools"}')
         self.assertEqual(self.ask.post([], {"text": "Hi"})[0], 503)
 
+    def test_pictures_go_attached_and_are_removed_after(self):
+        # The page's pictures (#4793): only Companion's own go, each as --attach, and its copy goes once the
+        # conversation has one; another file of the user's is refused, and nothing starts
+        import pictures
+        folder = os.path.join(self.dir, "pictures")
+        self.ask.pictures = pictures.Pictures(None, folder, tasks="")
+        a = self.ask.pictures.keep({"to": "ask", "name": "a.png", "data": "iVBORw0KGgo="})["path"]
+        b = self.ask.pictures.keep({"to": "ask", "name": "a.png", "data": "iVBORw0KGgo="})["path"]
+        self.assertEqual(self.ask.post([], {"text": "What is this?", "attach": [a, b]}), (200, {"id": CID}))
+        self.assertEqual(self.args(), ["--start", "--attach", a, "--attach", b, "--name", "What is this?", "--",
+                                       "What is this?"])
+        self.assertFalse(os.path.exists(a) or os.path.exists(b))
+        os.remove(self.log)
+        mine = os.path.join(self.dir, "secret.png")
+        open(mine, "wb").close()
+        for attach in ([mine], [a], "x", [folder + "/../secret.png"], [a] * (ask.ATTACH_MOST + 1)):
+            self.assertEqual(self.ask.post([], {"text": "Hi", "attach": attach})[0], 400, attach)
+        self.assertEqual(self.args(), [])
+
     def test_cancel(self):
         self.assertEqual(self.ask.post(["cancel"], None), (200, {"ok": True}))
         self.assertEqual(self.args(), ["--cancel"])
