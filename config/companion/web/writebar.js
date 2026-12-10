@@ -65,21 +65,25 @@ export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id,
   };
   const go = async () => {
     const words = area.value.trim();
-    const withPics = pics.count() > 0 && !!pictures();
+    const withPics = pics.count() > 0;
     if (!words && !withPics) return area.focus();
     if (uploading) return;
     if (pics.busy()) return toast("A picture is still being made ready");
+    // Ask Claude went to the Hub's since they were picked (the computer went off): they can't go with it there
+    if (withPics && !pictures()) return toast("Pictures go only with the computer on: take them out to send the words", true);
     // The pictures first: the message names them by the paths the computer kept them at. One that didn't go keeps
     // the words and the pictures in the field
     let files = [];
     if (withPics) {
       uploading = true;
+      area.readOnly = true;     // words typed during the upload would be lost
       try {
         files = await pics.send();
       } catch (e) {
         return toast(e.message || "The picture didn't go", true);
       } finally {
         uploading = false;
+        area.readOnly = false;
       }
     }
     area.value = "";

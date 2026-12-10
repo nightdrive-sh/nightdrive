@@ -40,12 +40,13 @@ def with_marks(text, clean):
     marks = MARK.findall(text)
     if not marks:
         return clean(text)
-    return "\n\n".join([w for w in [clean(MARK.sub(" ", text))] if w] + marks)
+    return "\n\n".join([w for w in [clean(MARK.sub(" ", text))] if w] + [clean(m) for m in marks])
 
 
 def clean_name(name):
-    """A name Tasks' attach.clean_name would keep: NFC, no slash, control character or leading dot, ≤200 bytes"""
-    name = unicodedata.normalize("NFC", str(name or ""))
+    """A name Tasks' attach.clean_name would keep: NFC, no slash, control character or leading dot, ≤200 bytes; and
+    brackets as parentheses, as the message's "[Image: path]" ends at the first "]" (kit/ClaudePasted.js)"""
+    name = unicodedata.normalize("NFC", str(name or "")).replace("[", "(").replace("]", ")")
     name = "".join(ch for ch in name if ch >= " " and ch not in "/\\\x7f").strip().lstrip(".")
     while len(name.encode("utf-8")) > 200:
         stem, ext = Path(name).stem, Path(name).suffix

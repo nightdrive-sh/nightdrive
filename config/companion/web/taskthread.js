@@ -115,17 +115,23 @@ export function threadView(el) {
     const words = area.value.trim();
     if ((!words && !pics.count()) || !t?.number || uploading) return;
     if (pics.busy()) return toast("A picture is still being made ready");
-    // The pictures first: the message names them by the paths the computer kept them at
+    // The pictures first: the message names them by the paths the computer kept them at. The field waits meanwhile
+    // (words typed then would be lost), and the message goes to the task it was written for, or not at all: another
+    // task opened during the upload has a session of its own (#4793's review)
+    const n = t.number, uid = t.uid;
     let text = words;
     if (pics.count()) {
       uploading = true;
+      area.readOnly = true;
       try {
         text = withPictures(words, await pics.send());
       } catch (e) {
         return toast(e.message || "The picture didn't go", true);
       } finally {
         uploading = false;
+        area.readOnly = false;
       }
+      if (t?.uid !== uid) return toast(`Not sent: another task opened before #${n}'s picture was on the computer`, true);
     }
     pics.clear();
     area.value = "";
@@ -134,7 +140,7 @@ export function threadView(el) {
     draw();
     log.scrollTop = log.scrollHeight;
     try {
-      const r = await fetch(`/api/tasks/${t.number}/say`, { method: "POST", body: JSON.stringify({ text }),
+      const r = await fetch(`/api/tasks/${n}/say`, { method: "POST", body: JSON.stringify({ text }),
         headers: { "Content-Type": "application/json", "X-Companion": "1" } });
       const got = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(got.error || `It didn't go (${r.status})`);

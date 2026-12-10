@@ -78,20 +78,26 @@ export function compose(target = "window", { title: own, words: give, write: typ
     ? messagePictures(s.el.querySelector(".cm-send"), picBtn, area, { to: () => `session:${t}` }) : null;
   picBtn.hidden = !pics;
   let uploading = false;
-  s.el.querySelector(".go").onclick = async () => {
-    const words = area.value.trim();
-    if (!words && !pics?.count()) return area.focus();
+  // Written or dictated, the words go with the pictures picked
+  const goWith = async words => {
     if (!pics?.count()) return go(words);
     if (uploading) return;
     if (pics.busy()) return toast("A picture is still being made ready");
     uploading = true;
+    area.readOnly = true;
     try {
       go(withPictures(words, await pics.send()));
     } catch (e) {
       toast(e.message || "The picture didn't go", true);
     } finally {
       uploading = false;
+      area.readOnly = false;
     }
+  };
+  s.el.querySelector(".go").onclick = () => {
+    const words = area.value.trim();
+    if (!words && !pics?.count()) return area.focus();
+    goWith(words);
   };
   const mic = s.el.querySelector(".mic");
   // Write asked for, or no speech recognition here (the keyboard's own microphone key dictates into the box)
@@ -104,7 +110,7 @@ export function compose(target = "window", { title: own, words: give, write: typ
     heard: words => { said.textContent = `“${words}”`; },
     done: words => {
       said.textContent = words ? `“${words}”` : "";
-      if (words) go(words);
+      if (words) goWith(words);
     },
   });
 }

@@ -33,7 +33,9 @@ const base64 = blob => new Promise((resolve, reject) => {
 
 // A name Tasks keeps, with the suffix of what is sent: "IMG_1234.HEIC" scaled is "IMG_1234.jpg", a pasted one "Picture.png"
 function nameFor(file, ext) {
-  const stem = (file.name || "").replace(/\.[^.]*$/, "").replace(/[\/\\]/g, "").replace(/^\.+/, "").trim();
+  // no "[" or "]": a message names a picture as "[Image: path]" (msgpics.js, #4793)
+  const stem = (file.name || "").replace(/\.[^.]*$/, "").replace(/[\/\\]/g, "").replace(/\[/g, "(").replace(/\]/g, ")")
+    .replace(/^\.+/, "").trim();
   return (stem && stem !== "image" ? stem : "Picture") + ext;
 }
 

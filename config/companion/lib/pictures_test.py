@@ -103,6 +103,8 @@ class Where(Base):
     def test_a_name_kept_clean(self):
         got = self.pics.keep({"to": "ask", "name": "../../.x \x07evil.png", "data": PNG})
         self.assertEqual(got["name"], "x evil.png")
+        # a bracket would end the message's "[Image: path]" early
+        self.assertEqual(self.pics.keep({"to": "ask", "name": "shot [2].png", "data": PNG})["name"], "shot (2).png")
         self.assertEqual(os.path.dirname(got["path"]), self.folder)
         self.assertNotIn("/", got["name"])
         self.assertFalse(got["name"].startswith("."))
@@ -138,6 +140,7 @@ class Marks(unittest.TestCase):
         self.assertEqual(pictures.with_marks(text, control.clean), "Look at this one\n\n[Image: /k/a b.png]\n\n[Image: /k/c.jpg]")
         self.assertEqual(pictures.with_marks("[Image: /k/a.png]", control.clean), "[Image: /k/a.png]")
         self.assertEqual(pictures.with_marks("plain\nwords", control.clean), "plain words")
+        self.assertEqual(pictures.with_marks("see [Image: /k/a\x00b.png]", control.clean), "see\n\n[Image: /k/ab.png]")
 
 
 if __name__ == "__main__":
