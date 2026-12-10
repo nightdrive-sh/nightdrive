@@ -479,23 +479,6 @@ Rectangle {
         TapHandler {
             onTapped: if (!field.activeFocus) { field.forceActiveFocus(); field.cursorPosition = field.length }
         }
-        // Files dropped on the field go with the message, any kind (#4172): kept as the paste is (ClaudePaste), so a
-        // task's also become its attachments. Dropped elsewhere on a task's page they are only attached. Without a
-        // place to keep them (pasteCli, pasteWhere: Story's, a task page being left) the drop isn't the field's
-        DropArea {
-            id: fileDrop
-            anchors.fill: parent
-            keys: ["text/uri-list"]
-            onEntered: d => {
-                if (!thread.pasteCli || !thread.pasteWhere.length || !d.urls.some(u => u.toString().startsWith("file:///")))
-                    d.accepted = false
-            }
-            onDropped: d => {
-                const paths = d.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")))
-                                    .filter(p => p.startsWith("/"))
-                if (thread.takeFiles(paths)) d.acceptProposedAction()
-            }
-        }
         // Text dropped on the field goes in where the cursor is, as a terminal pastes it: a mail dragged from Mail's
         // list is the line Claude reads it by (Mail's refs.js, #3611), so it can be asked about here too (#4274)
         DropArea {
@@ -601,6 +584,9 @@ Rectangle {
         }
         ClaudeDropHint { anchors.fill: parent; anchors.margins: 2; c: thread.c; visible: fileDrop.containsDrag }
     }
+    // Files dropped anywhere on the pane go with the message (#4172, #4954); over everything else, so a page's own
+    // drop under the thread doesn't take them
+    ClaudeFileDrop { id: fileDrop; anchors.fill: parent; thread: thread; c: thread.c }
     // A right click on a link: Open Link, Copy URL (#4085); on an app's own ref, a copy of it (#4148)
     AppLinkMenu { id: linkMenu; c: thread.c; onCopied: what => { if (thread.toast) thread.toast.show(what ? "Copied " + what : "Copied") } }
     // The kit's reply, when the app gives none of its own

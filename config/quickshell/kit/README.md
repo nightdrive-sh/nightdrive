@@ -75,6 +75,7 @@ font chosen in Settings › Theme › Font gets a scale and a weight shift with 
 | `ClaudeWorking` | "Working" with Tasks' turning mark |
 | `ClaudeDrafts` | ClaudeThread's field and pictures kept per `where` (a task, a project): another thread opened keeps them and brings its own; `allDrafts` / `keepDrafts` over a reload |
 | `ClaudePaste` | Pictures pasted (⌘V) and files dropped into the field, as thumbnails and file chips under it until sent, then lines Claude reads (`ClaudePasted.js`); kept through Tasks' `paste` (`cli`, `where`) |
+| `ClaudeFileDrop` | Files dropped anywhere on a thread's pane go with the message (`takeFiles`), the pane framed while held; above a page's own drop under it |
 | `AppFileRefs` | The pictures a text names (a reply's `/tmp/…png`), as thumbnails under it; a click shows them big (`AppImagePreview`: over the screen, ← → through them, Esc). Files given with `image: false` show as `AppFileChip`s |
 | `AppFileChip` | A file by its glyph and name, a click opens it in its own app (a file dropped into a message) |
 | `Markdown.js` | Markdown as HTML for a rich-text `Text` in the theme's colours: `html(md, c)` (headings, lists and task boxes as `box:N` links, quotes, code, rules, pipe tables in `MarkdownTable.js`, bold, italic, links, #tags as `tag:NAME` links); HTML in it shows as text, and only web and mail links are links (and `ref:`, `ClaudeReply`'s). `mark(html, words, c)` marks a search's words; `refLinks(md, refs)` makes an app's own names `ref:` links. Notes' reading view, Inbox's messages; tests in `markdown_test.py` |

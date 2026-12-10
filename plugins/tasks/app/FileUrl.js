@@ -22,3 +22,10 @@ function toPath(url) {
 function paths(urls) {
     return Array.from(urls || []).map(u => toPath(u.toString())).filter(p => p.length > 0)
 }
+
+// A drop's URLs. A drag from within the app (a QML Drag) carries none, as its mimeData is only for a drag to another
+// program: an item that drags files there gives them as its dropUrls (page_drop_test.py's carrier, #4954)
+function dropped(d) {
+    const urls = Array.from(d.urls || [])
+    return urls.length ? urls : Array.from((d.source && d.source.dropUrls) || [])
+}
