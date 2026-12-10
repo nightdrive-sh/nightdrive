@@ -2,7 +2,12 @@
 
 Idle counts when the last request ended, how many are going on, and whether a dictation is recording (a hold, from
 `dictate start`): the server shuts down after IDLE_SECS of none of them. It starts held: what starts it is a dictation
-that has just begun."""
+that has just begun.
+
+Holds, releases and transcriptions may carry when they happened (`dictate`'s key time, whisper-cli's start, which is
+when the recording ended): during the first load there is no socket yet, so `dictate` sends them once there is, and a
+second dictation's hold may then come after the first one's transcription (#4847). By their times, a hold made after a
+recording ended is the next one's and stays, and one whose key was already let go is dropped."""
 
 import contextlib
 import sys
@@ -20,25 +25,38 @@ class Idle:
         self.clock = clock
         self.lock = threading.Lock()
         self.busy = 0
-        self.last = self.held_at = clock()
+        self.last = clock()
+        # The start's own hold is the dictation that started it, whose key went down before any time it sends
+        self.held_at = self.released_at = float("-inf")
         self.held_until = self.last + HOLD_SECS
 
-    def hold(self):
-        with self.lock:
-            self.held_at = self.clock()
-            self.held_until = self.held_at + HOLD_SECS
+    def _at(self, at):
+        now = self.clock()
+        return now if at is None else min(at, now)
 
-    def release(self):
+    def hold(self, at=None):
         with self.lock:
-            self.held_until = min(self.held_until, self.clock())
+            at = self._at(at)
+            if at <= self.released_at or at < self.held_at:
+                return   # its key is up already, or a later key's hold came first
+            self.held_at = at
+            self.held_until = at + HOLD_SECS
+
+    def release(self, at=None):
+        with self.lock:
+            at = self._at(at)
+            self.released_at = max(self.released_at, at)
+            if at >= self.held_at:   # else an earlier key's, come late: the hold is a newer one's
+                self.held_until = min(self.held_until, at)
 
     @contextlib.contextmanager
-    def request(self):
-        """A transcription: its recording has ended, so the hold made before it is over too. A hold made while it
-        runs is the next recording's, and stays (#4810): ending it unloaded the server under a recording over 30 s."""
+    def request(self, ended=None):
+        """A transcription: its recording has ended (at ended, else now), so the hold made before it is over too. A
+        hold made after is the next recording's, and stays (#4810): ending it unloaded the server under a recording
+        over 30 s."""
         with self.lock:
             self.busy += 1
-            started = self.clock()
+            started = self._at(ended)
         try:
             yield
         finally:
@@ -52,6 +70,15 @@ class Idle:
         with self.lock:
             now = self.clock()
             return 0 if self.busy or now < self.held_until else now - max(self.last, self.held_until)
+
+    def from_wall(self, stamp, wall=time.time):
+        """A sender's wall-clock time (seconds since the epoch, bash's $EPOCHREALTIME, whose point may be the
+        locale's comma) on this clock; None when there is none or it can't be read."""
+        try:
+            t = float(str(stamp).strip().replace(",", "."))
+        except ValueError:
+            return None
+        return self.clock() - (wall() - t)
 
     def watch(self, server, unloading=lambda: None):
         while self.idle_for() < IDLE_SECS:

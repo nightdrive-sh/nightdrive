@@ -116,12 +116,21 @@ remote_text() {
 # Accurate Dictation (#3817), when the running daemon uses it: its server keeps its models in memory only around
 # dictation. hold: the key is down, start it (the models load while you speak) and keep it up while recording;
 # release: the key is up. In the background, never holding the key's own work up. The mark is what lets its unit
-# start: the session starts it at login too, and there it loads nothing (#4810).
+# start: the session starts it at login too, and there it loads nothing (#4810). While it loads there is no socket yet:
+# the call waits for it (ACCURATE_WAIT) and says when the key moved, so the server still knows a second dictation's
+# hold from the first one's, also when it comes after the first one's transcription (lib/idle.py, #4847).
+ACCURATE_WAIT=30   # seconds: the models load in ~1 s, from a cold disk a few more, and whisper-server's wait is 5
 accurate() {
   grep -q '^mode = "cli"' "$run/voxtype-config.toml" 2>/dev/null || return 0
+  local at=$EPOCHREALTIME sock=$run/nightdrive/dictation.sock
   ( [[ $1 == hold ]] && mkdir -p "$run/nightdrive" && : >"$run/nightdrive/dictation-wanted" \
       && systemctl --user start --no-block nightdrive-accurate-dictation.service
-    curl -s --max-time 2 --unix-socket "$run/nightdrive/dictation.sock" -X POST "http://localhost/$1"
+    # Only while the mark is there: without it no server is coming (a release after it unloaded)
+    for ((i = 0; i < ACCURATE_WAIT * 10; i++)); do
+      [[ -S $sock || ! -e $run/nightdrive/dictation-wanted ]] && break
+      sleep 0.1
+    done
+    curl -s --max-time 2 --unix-socket "$sock" -H "X-At: $at" -X POST "http://localhost/$1"
   ) </dev/null >/dev/null 2>&1 &
 }
 # What plays while you dictate (dictate-media, #3812): hold when recording starts, release when the key is let go. In

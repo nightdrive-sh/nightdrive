@@ -6,6 +6,8 @@ whisper-cli for each dictation, which sends the recording here over a unix socke
                      no text is fit to type, and whisper-cli then falls back to Voxtype's int8 Parakeet.
   POST /hold         a dictation has started (`dictate start`): no idle shutdown while it is recording.
   POST /release      its key is up (`dictate stop`): the idle time counts from now, even if Voxtype sends nothing.
+                     Both say when their key moved (X-At), and /transcribe when its recording ended (X-Ended): seconds
+                     since the epoch (idle.py).
   GET /status        {"parakeet": true, "whisper": bool}: whether whisper-server answers.
 
 Parakeet and Whisper hear the dictation side by side, so a Finnish one takes about Whisper's own time (~1.3 s) and an
@@ -68,12 +70,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path in ("/hold", "/release"):
+            at = self.idle.from_wall(self.headers.get("X-At"))
             if self.path == "/hold":
-                self.idle.hold()
+                self.idle.hold(at)
             else:
-                self.idle.release()
+                self.idle.release(at)
             return self._send(200, {"ok": True})
-        with self.idle.request():
+        with self.idle.request(self.idle.from_wall(self.headers.get("X-Ended"))):
             self._post()
 
     def _post(self):
@@ -161,11 +164,12 @@ def main():
           file=sys.stderr, flush=True)
     if os.path.exists(path):
         os.unlink(path)
+    # Counted from now: loading isn't idle time. Before the socket opens, as holds that waited for it come at once
+    Handler.idle = Idle()
     old = os.umask(0o077)   # the socket is the user's own
     server = Server(path, Handler)
     os.umask(old)
     print(f"listening on {path}", file=sys.stderr, flush=True)
-    Handler.idle = Idle()   # counted from now: loading isn't idle time
     threading.Thread(target=Handler.idle.watch, args=(server, unwanted), daemon=True).start()
     try:
         server.serve_forever()
