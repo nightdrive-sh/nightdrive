@@ -210,6 +210,17 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
          display: flex; align-items: center; justify-content: center; }
 .log { flex: 1; min-height: 0; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
        padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; -webkit-user-select: text; user-select: text; }
+/* The round ↓ over a conversation's end while you read back (toend.js, #4952; the desktop's kit/ClaudeToEnd.qml): the
+   box takes the log's place in the view and holds it whole; the ↓ in the page's own colour with the line's edge, so
+   it reads over a reply's text and a bubble */
+.te-box { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tk-page:not(.wide) .te-box { min-height: 240px; }
+.te-go { position: absolute; left: 50%; bottom: 14px; width: 40px; height: 40px; margin-left: -20px; border-radius: 20px;
+         display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--text);
+         border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0, 0, 0, .35); opacity: 0; visibility: hidden;
+         transform: translateY(6px); transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s .18s; }
+.te-go.on { opacity: .94; visibility: visible; transform: none; transition: opacity .18s ease-out, transform .18s ease-out; }
+.te-go.on:hover, .te-go.on:active { opacity: 1; background: var(--hover); color: var(--title); }
 .msg { font-size: var(--fs-body); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 .msg.you { align-self: flex-end; max-width: 80%; background: var(--sel); color: var(--accent); border-radius: 12px; padding: 10px 14px; }
 /* Your words on their way (pendingview.js): faded until the log has them; not there, in red with Send again */

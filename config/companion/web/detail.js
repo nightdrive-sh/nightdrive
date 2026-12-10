@@ -13,6 +13,7 @@ import { act, ASKS } from "./act.js";
 import { send } from "./compose.js";
 import { holdToTalk, Recognition } from "./speech.js";
 import { line } from "./threadline.js";
+import { toEnd } from "./toend.js";
 import { logHTML } from "./steps.js";
 import { keepScroll, questionClick, questionHTML } from "./question.js";
 import { edgeSwipe } from "./swipe.js";
@@ -40,6 +41,7 @@ export function openDetail(id) {
   view = { id, el, timer: setInterval(load, REFRESH_MS), log: [], logSig: "", headSig: "", footSig: "", holding: false,
            open: new Set() };
   const box = el.querySelector(".log");
+  toEnd(box);        // the round ↓ while you read back (#4952)
   // following along (at the end) as of the last scroll: a keyboard that comes up makes the log shorter without one
   view.following = true;
   box.addEventListener("scroll", () => { if (view) view.following = atEnd(box); }, { passive: true });

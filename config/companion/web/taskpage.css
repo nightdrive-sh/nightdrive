@@ -29,6 +29,9 @@ body.app-tasks.tk-paged .left { flex: 1; min-height: 0; }
 .tk-page:not(.wide) .tp-left { flex: none; overflow: visible; padding-bottom: 12px; }
 .tk-page:not(.wide)[data-pane="1"] .tp-side { display: none; }
 .tk-page:not(.wide)[data-pane="0"] .tp-right { display: none; }
+/* Claude's pane takes the room under the head and no more: its log scrolls inside it, over the field, as wide; with
+   min-height auto it grew to the whole thread, the page scrolled instead and the field went below its end (#4952) */
+.tk-page:not(.wide) .tp-right { min-height: 0; }
 .tk-page:not(.wide)[data-pane="0"] .tp-cols { overflow-y: auto; }
 .tk-page:not(.wide)[data-pane="0"] .tp-left { flex: 1; }
 .tk-page.wide .tp-segs { display: none; }

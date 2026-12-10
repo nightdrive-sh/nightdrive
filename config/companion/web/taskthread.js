@@ -12,6 +12,7 @@ import { logHTML } from "./steps.js";
 import { icon } from "./icons.js";
 import { messageHTML, messagePictures, withPictures } from "./msgpics.js";
 import { line } from "./threadline.js";
+import { toEnd } from "./toend.js";
 
 const KEEP = "nightdrive.tasks.threads";   // localStorage: { number: { at, lines } }, the last KEPT tasks read
 const KEPT = 12;
@@ -40,6 +41,7 @@ export function threadView(el) {
       <button class="tt-go" aria-label="Send">${glyph("send-horizontal")}</button></div>`;
   const log = el.querySelector(".tt-log"), off = el.querySelector(".tt-off"), write = el.querySelector(".tt-write");
   const area = el.querySelector("textarea");
+  toEnd(log);        // the round ↓ while you read back (#4952)
   const pics = messagePictures(write, el.querySelector(".tt-pic"), area, { to: () => `task:${t?.number}` });
   let uploading = false;
   let t = null, st = {}, lines = null, readAt = 0, from = "", sig = "", lastLook = 0, looking = false;
