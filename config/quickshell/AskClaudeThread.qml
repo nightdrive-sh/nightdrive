@@ -169,9 +169,29 @@ Item {
             const end = Math.max(0, contentHeight - height), a = answerTop()
             return a >= 0 ? Math.min(end, Math.max(0, a - 4)) : end
         }
-        function toEnd() { contentY = target() }
-        onContentYChanged: pinned = Math.abs(contentY - target()) <= 4
-        onContentHeightChanged: if (pinned) toEnd()
+        // Its own moves don't let go, nor the Flickable's: as the content grows it rounds contentY to a whole pixel
+        // before the new height reaches us, against the grown target, which left the view unpinned and the ↓ shown
+        // when a request and its answer came at once (#4953). Only you scrolling away from where it put the view does.
+        property bool placing: false
+        property real placedY: 0
+        function toEnd() { placing = true; contentY = placedY = target(); placing = false }
+        // The ↓ button's way back (#4953): a glide rather than a jump, from at most two screens above so a long way
+        // back doesn't take long; pinned again once there, and the end taken again in case the thread grew meanwhile
+        function glideToEnd() {
+            const to = target(), from = contentY
+            if (Math.abs(to - from) < 2) { toEnd(); return }
+            contentY = Math.abs(to - from) > height * 2 ? to + (from < to ? -1 : 1) * height * 2 : from
+            glide.to = to
+            pinned = true   // the button fades at once, as the kit's does
+            glide.restart()
+        }
+        NumberAnimation {
+            id: glide
+            target: view; property: "contentY"; duration: 260; easing.type: Easing.OutCubic
+            onFinished: { view.toEnd(); view.pinned = true }
+        }
+        onContentYChanged: if (!glide.running && !placing && !(pinned && Math.abs(contentY - placedY) < 1)) pinned = Math.abs(contentY - target()) <= 4
+        onContentHeightChanged: if (pinned && !glide.running) toEnd()
         onHeightChanged: if (pinned) toEnd()
         TouchScroll { view: view; step: t.stepHeight }
         // Flickable's own wheel scrolling needs interactive: three steps a notch
@@ -326,5 +346,26 @@ Item {
             GradientStop { position: 0; color: Qt.rgba(t.fadeColor.r, t.fadeColor.g, t.fadeColor.b, 0) }
             GradientStop { position: 1; color: t.fadeColor }
         }
+    }
+    // The round ↓ of the kit's threads (ClaudeToEnd, #4948), with this thread's own follow state: shown while you read
+    // back (not pinned), a click glides back to where the view follows, the answer's first line or the end (#4953)
+    QtObject {
+        id: followView
+        readonly property bool pinned: view.pinned
+        readonly property int count: t.session.entries.length
+        readonly property real contentHeight: view.contentHeight
+        readonly property real height: view.height
+    }
+    Kit.ClaudeToEnd {
+        c: look
+        // ClaudeFollow's shape: on, and a view with count, contentHeight and height (a Flickable has no count). The
+        // names are kept apart from the Flickable's id, which the follow's own `view` would hide
+        follow: QtObject {
+            readonly property bool on: followView.pinned
+            readonly property QtObject view: followView
+        }
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 10
+        onClicked: view.glideToEnd()
     }
 }
