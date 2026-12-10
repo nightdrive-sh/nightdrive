@@ -4,7 +4,8 @@ leaves Needs you once its page has been opened after that turn, and comes back w
 
 Kept on this computer, in Tasks' state folder (seen.json: {task UID: {"last": its session's last line then, "at": when,
 ms}}), not in the task's file: reading isn't a change to the task, and the calendar files sync to other apps. The window
-marks it as the page opens (cli.py seen); a notification or Companion can mark it the same way.
+marks it as the page opens (cli.py seen); a notification or Companion can mark it the same way. Seen, the Needs you row's
+and the page's button (#4941), marks it too, a turn that broke off as well; its Undo clears the mark (cli.py seen --clear).
 """
 
 import json
@@ -33,3 +34,11 @@ def mark(uid, last, at=None):
         data = dict(sorted(data.items(), key=lambda kv: kv[1].get("at", 0))[-KEEP:])
     store.write(FILE, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     return data[uid]
+
+
+@store.locked()
+def clear(uid):
+    """Its mark taken away (Seen's Undo, #4941): the reply is unread again, so back in Needs you"""
+    data = every()
+    if data.pop(uid, None) is not None:
+        store.write(FILE, json.dumps(data, ensure_ascii=False, indent=1) + "\n")

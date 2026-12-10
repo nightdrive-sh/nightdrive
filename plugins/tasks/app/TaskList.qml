@@ -28,6 +28,7 @@ Item {
     property string query: ""
     // The clock for a working row's duration (Status.duration, #3899): a minute's step shows within 10 s
     property real now: Date.now()
+    property string nowText: ""      // cli.py's "YYYY-MM-DDTHH:MM": Seen's button asks it of a due ahead (#4941)
     Timer { interval: 10000; repeat: true; running: page.visible; onTriggered: page.now = Date.now() }
     readonly property alias listView: list
     readonly property alias searchBar: search
@@ -66,6 +67,7 @@ Item {
     signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
     signal openNumber(int n)          // a row's Waiting for #N (#4369): that task's page
     signal markDone(var task)         // a ready row's Done (#4054)
+    signal seen(var task)             // a Needs you row's Seen (#4941)
     signal tryIt(var task, Item anchor)   // a row's Try and Land, while its branch waits to land (#4066)
     signal land(var task, string repo)
     signal toggleInner(var task)      // a row's count (0/8): its inner tasks open or closed under it (#4120)
@@ -308,6 +310,8 @@ Item {
             onCopyNumber: page.copyNumber(modelData)
             onOpenNumber: n => page.openNumber(n)
             onMarkDone: page.markDone(modelData)
+            seeable: page.view.kind === "needs" && Status.seeable(modelData, st, page.nowText)
+            onSeen: page.seen(modelData)
             onTryIt: anchor => page.tryIt(modelData, anchor)
             onLand: repo => page.land(modelData, repo)
             depth: modelData.depth || 0

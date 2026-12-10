@@ -419,6 +419,8 @@ ShellRoot {
                 onCopyNumber: t => taskEdits.copyNumber(t)
                 onOpenNumber: n => win.openNumber(n)
                 onMarkDone: t => taskEdits.finish(t)
+                onSeen: t => taskEdits.acknowledge(t)            // Seen (#4941)
+                nowText: win.now
                 onTryIt: (t, anchor) => taskRuns.tryIt(t, anchor)    // Try and Land while it waits to land (#4066)
                 onLand: (t, repo) => taskRuns.land(t, repo)
                 onToggleInner: t => innerFold.toggle(t)
@@ -501,6 +503,8 @@ ShellRoot {
                 onAsk: win.askAbout(win.openTask)
                 onPermit: (allow, chosen, request) => talk.permit(allow, chosen, "", request)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
+                onSeen: taskEdits.acknowledge(win.openTask)
+                now: win.now
                 onToggleDone: { const t = win.openTask; taskEdits.finish(t, () => { if (t && !t.done) win.openId = "" }) }
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onTickStep: (k, on) => taskEdits.tickStep(win.openTask, k, on)

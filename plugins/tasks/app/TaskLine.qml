@@ -38,6 +38,8 @@ Item {
     signal markDone()                 // the ready row's Done (#4054), and a click on its mark (#4275)
     signal tryIt(Item anchor)         // the Try of a row whose branch waits to land (#4066), its menu under anchor
     signal land(string repo)          // and its Land: repo "" or the one its button names (#4212)
+    property bool seeable: false      // Needs you's row of a reply or a broken turn: Seen takes it out (#4941)
+    signal seen()
     property bool landing: false      // its Land runs: the button turns
     property int depth: 0             // under its task (Status.nest, #4120): indented
     property int nested: 0            // its open tasks inside: its count is a chip that opens or closes them
@@ -157,10 +159,11 @@ Item {
     // soft ground of the theme colour, as the row's chips and its Ready: the plain pill's grey ground and edge looked
     // foreign in the row (#4064). Try and Land for one whose branch waits to land (#4066): the run ended without asking,
     // and these wait here for as long as it takes; Land (its word, "Vie deviin") lands it and leaves it Ready. A plan
-    // ready (#4121) has Accept plan in Done's place: the task stays open as an effort, out of Needs you
+    // ready (#4121) has Accept plan in Done's place: the task stays open as an effort, out of Needs you. Seen (#4941) for
+    // a reply or a turn that broke off in Needs you: out of it until the next turn, the task left as it is
     Row {
         id: actions
-        visible: !line.task.done && (line.st.kind === "ready" || line.st.kind === "land" || line.st.kind === "plan")
+        visible: !line.task.done && (line.st.kind === "ready" || line.st.kind === "land" || line.st.kind === "plan" || line.seeable)
         anchors.right: parent.right; anchors.rightMargin: 40
         anchors.verticalCenter: parent.verticalCenter
         spacing: 8
@@ -197,6 +200,16 @@ Item {
                 keys: index === 0 ? "Ctrl L" : ""
                 onClicked: line.land(modelData.repo || "")
             }
+        }
+        AppButton {
+            visible: line.seeable
+            c: line.c
+            tinted: true
+            glyph: "eye"
+            label: line.tight ? "" : "Seen"
+            tip: (line.tight ? "Seen: " : "") + "Out of Needs you until its next reply; the task stays open"
+            keys: "Ctrl ⇧D"
+            onClicked: line.seen()
         }
         AppButton {
             visible: line.st.kind === "ready"

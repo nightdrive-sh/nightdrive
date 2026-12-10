@@ -42,6 +42,8 @@ Item {
     signal ask()           // Ask's questions to Claude about it (a, AskMenu)
     signal permit(bool allow, var chosen, string request)   // Allow or Deny what the turn waits for, or a question's answers
     signal toggleDone()
+    signal seen()                  // Seen (#4941): a reply or a broken turn out of Needs you, the task as it is
+    property string now: ""        // cli.py's "YYYY-MM-DDTHH:MM", for Seen's button (Status.seeable)
     signal toggleBox(int k)
     signal tickStep(int k, bool on)    // a step of the user's own ticked or opened again (UserSteps, #4205)
     signal runStep(int k)              // its command run, ticked on success (UserSteps, #4492)

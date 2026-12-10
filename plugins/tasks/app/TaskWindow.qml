@@ -69,6 +69,7 @@ FloatingWindow {
     // What the helpers read of their `app` (TaskTalk, TaskRuns, TaskEdits, UndoSteps, AskMenu, KindMenu, DuePanel)
     readonly property var tasks: main.tasks
     readonly property var states: main.states
+    readonly property string now: main.now        // Seen asks whether the task is in Needs you (Status.seeable, #4941)
     readonly property var sessions: main.sessions
     readonly property var looks: main.looks
     readonly property string today: main.today
@@ -270,6 +271,8 @@ FloatingWindow {
             onAsk: askMenu.open(taskPage.askItem, tw.openTask ? [tw.openTask] : [])
             onPermit: (allow, chosen) => talk.permit(allow, chosen)
             // Done closes the window, the task finished with (as the main window's page goes back to its list)
+            onSeen: taskEdits.acknowledge(tw.openTask)
+            now: tw.now
             onToggleDone: { const t = tw.openTask; taskEdits.finish(t, () => { if (t && !t.done) tw.visible = false }) }
             onToggleBox: k => taskEdits.toggleBox(tw.openTask, k)
             onTickStep: (k, on) => taskEdits.tickStep(tw.openTask, k, on)

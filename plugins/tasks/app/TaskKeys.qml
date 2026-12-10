@@ -50,6 +50,13 @@ QtObject {
             // Ctrl+D: done, or open again (#4097: x is to cut, as in Files; ⌘D is the desktop's Drawer, so the key is Ctrl).
             // On a page as the Done button, which closes it; in the list the marked ones, else the picked one. A plan
             // ready is accepted instead, as its button (#4121)
+            // Ctrl+⇧D: Seen (#4941), a reply or a broken turn out of Needs you with the task left open, as Done's next
+            // to it; the marked ones that can be, else the picked one or the page's
+            else if (k === Qt.Key_D && shift) {
+                if (!a.openTask && a.pane === "side") return false
+                if (!a.openTask && a.marks.count) a.marks.tasks.forEach(m => a.edits.acknowledge(m))
+                else a.edits.acknowledge(task)
+            }
             else if (k === Qt.Key_D) {
                 if (a.openTask) a.edits.finish(task, () => { if (!task.done) a.openId = "" })
                 else if (a.pane === "side") return false
@@ -251,7 +258,7 @@ QtObject {
                                   ["t", "Try its change from its worktree (an app's window, a terminal)"],
                                   ["Ctrl L", "Land its branch (Vie deviin) once it waits to land: it is in Review then"]] },
         { title: "Changing", keys: [Shared.line("new", "New task in this project (on a page: the task's)"), ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
-                                    ["Ctrl D", "Done, or open again"],
+                                    ["Ctrl D", "Done, or open again"], ["Ctrl ⇧D", "Seen: a reply out of Needs you, the task left open"],
                                     Shared.line("copy", "Copy the number (#42)"), ["⇧C", "Copy the note (Markdown)"], Shared.line("rename"),
                                     Shared.like("delete", "d  ⌘⌫", "To the trash (Undo in the message)"), Shared.line("undo", "Undo the last change, and the one before")] },
         { title: "Note, due", keys: [["e", "Write the note (Markdown; ⌘S saves, Esc leaves)"], ["Space {on a page}", "A long note whole, or its first lines again"],

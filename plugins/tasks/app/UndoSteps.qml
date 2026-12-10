@@ -9,7 +9,8 @@ QtObject {
     required property var app           // the window: load(), keepList()
     required property var cli
     required property var toast
-    property var steps: []              // [{ sid, sids (several tasks' at once, Marks), id (the task's), list (a list's id, for ListEdits) }]
+    property var steps: []              // [{ sid, sids (several tasks' at once, Marks), id (the task's), list (a list's id, for ListEdits),
+                                        //    args (instead of a snapshot: the cli.py command that undoes it, Seen's, #4941) }]
     readonly property int depth: 20
 
     // A step to keep; said: the toast's words, with its Undo (none: a move, which the rows show by themselves)
@@ -32,6 +33,11 @@ QtObject {
         const step = which || steps[steps.length - 1]
         if (!step) { toast.show("Nothing to undo"); return }
         steps = steps.filter(s => s.sid !== step.sid)
+        // A change that isn't a task's file (Seen, #4941) says the command that takes it back
+        if (step.args) {
+            cli.run(step.args, (d, err) => { app.load(); toast.show(d ? "Undone" : err, d ? {} : { danger: true }) })
+            return
+        }
         // A change to several marked tasks (#3928) is one step: each snapshot restored, the newest first, in one `cli.py
         // batch` (#4940), the toast once
         const sids = step.sids || [step.sid]

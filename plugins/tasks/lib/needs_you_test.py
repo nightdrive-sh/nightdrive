@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Needs you is what needs the user now (#3920): `.github/ci/check.py --test plugins/tasks/lib/needs_you_test.py`.
 A question always shows; a reply leaves once read (`tasks seen`, seen.py) and comes back with the next turn; a task
-moved later (Later, a due ahead) stays out until then unless it asks, a Ready or waiting one too (#4487). The window's rules are app/Status.js,
+moved later (Later, a due ahead) stays out until then unless it asks, a Ready or waiting one too (#4487); Seen takes
+a reply or a broken turn out without changing the task, `seen --clear` its Undo (#4941). The window's rules are app/Status.js,
 run here under Node; `tasks seen` and the rows' seen are cli.py's."""
 
 import json
@@ -213,6 +214,31 @@ class Rules(unittest.TestCase):
         # Nothing known
         self.assertEqual(status([["entered", task(), {"kind": "asking"}, NOW]]), [0])
 
+    def test_seen_takes_a_reply_or_a_broken_turn_out(self):
+        # Seen (#4941): the row's and page's button, for what a mark clears; the task itself is left as it is
+        marked = task(seen={"last": "Done.", "at": 2000})
+        for kind in ("replied", "done", "failed"):
+            st = {"kind": kind, "last": "Done.", "ended": 1000}
+            got = status([["seeable", task(), st, NOW], ["needsYou", marked, st, NOW], ["seeable", marked, st, NOW],
+                          ["needsYou", marked, dict(st, ended=3000), NOW]])
+            self.assertEqual(got, [True, False, False, True], kind)     # the next turn brings it back
+
+    def test_seen_only_where_it_clears(self):
+        st = {"kind": "replied", "last": "Done.", "ended": 1000}
+        cases = [[task(waiting="Commit?"), st], [task(done=True), st], [task(due="2026-12-06"), st]] + \
+                [[task(), {"kind": k}] for k in ("asking", "permission", "ready", "land", "plan", "uncommitted", "working",
+                                               "effort", "waits", "")]
+        self.assertEqual(status([["seeable", t, s, NOW] for t, s in cases]), [False] * len(cases))
+
+    def test_a_run_ending_with_a_due_ahead_waits_for_it(self):
+        # #4941: a run that checked upstream and moved its task's due on, ending with nothing for the user, isn't in
+        # Needs you until that day, whichever way it ended; then it is, with Seen
+        for kind in ("replied", "done", "failed"):
+            st = {"kind": kind, "last": "Moved the due to 4.1.2027.", "ended": 1000}
+            t = task(due="2027-01-04")
+            self.assertEqual(status([["needsYou", t, st, NOW], ["needsYou", t, st, "2027-01-04T08:00"],
+                                     ["seeable", t, st, "2027-01-04T08:00"]]), [False, True, True], kind)
+
     def test_unread(self):
         st = {"kind": "replied", "last": "Done.", "ended": 1000}
         self.assertEqual(status([["unread", task(), st], ["unread", task(seen={"last": "", "at": 1000}), st],
@@ -248,6 +274,14 @@ class Seen(unittest.TestCase):
         # In the state folder, not the task's file, which other apps sync
         self.assertTrue((self.state / "nightdrive/tasks/seen.json").is_file())
         self.assertNotIn("dash", "".join(p.read_text() for p in (Path(self.tmp.name) / "tasks").rglob("*.ics")))
+
+    def test_clear_undoes_seen(self):
+        # Seen's Undo (#4941): the mark taken away, the reply unread again; a task without one stays without
+        t = self.ok("add", "--list", "Deck", "Read me")
+        self.ok("seen", "--last=Done.", str(t["number"]))
+        self.assertIsNone(self.ok("seen", "--clear", str(t["number"]))["seen"])
+        self.assertIsNone(self.ok("seen", "--clear", str(t["number"]))["seen"])
+        self.assertNotIn(t["id"], json.loads((self.state / "nightdrive/tasks/seen.json").read_text()))
 
     def test_unknown_task(self):
         p = subprocess.run([sys.executable, str(HERE / "cli.py"), "seen", "999"], capture_output=True, text=True,

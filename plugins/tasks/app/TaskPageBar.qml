@@ -178,6 +178,20 @@ Item {
                 onClicked: page.land(modelData.repo || "")
             }
         }
+        // Seen (#4941): beside Done, for a reply or a turn that broke off still in Needs you (a reply opened with the
+        // window in front is read at once; a failed turn waits for this): out of it until the next turn, still open
+        AppButton {
+            large: true
+            compact: bar.crowded
+            visible: Status.seeable(page.task, page.st, page.now)
+            c: page.c
+            quiet: true
+            glyph: "eye"
+            label: page.narrow ? "" : "Seen"
+            tip: (page.narrow ? "Seen: " : "") + "Out of Needs you until its next reply; the task stays open"
+            keys: "Ctrl ⇧D"
+            onClicked: page.seen()
+        }
         AppButton {
             large: true
             compact: bar.crowded

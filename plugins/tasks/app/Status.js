@@ -158,8 +158,9 @@ function labelWith(st, kind) {
 
 // Needs you is what needs the user now (#3920): a question (asking, permission) always; a task a session said waits for
 // them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended
-// its turn (replied, done) or broke off (failed), until its reply is read (seen). A task moved later (Later, or a due
-// ahead) stays out until then, unless it asks; one that waits or is ready too (held, #4487), till its due comes. A plan ready (#4121) stays until Accept plan, and an effort
+// its turn (replied, done) or broke off (failed), until its reply is read (seen, or Seen). A task moved later (Later, or a due
+// ahead) stays out until then, unless it asks; one that waits or is ready too (held, #4487), till its due comes. A
+// failed turn leaves with Seen too (#4941), never by its page opening: a turn that broke off is worth a look first. A plan ready (#4121) stays until Accept plan, and an effort
 // (accepted, or a run ended with open tasks inside, #4932) is out, as it waits for its tasks inside. A ready one (Claude said it's done, #4054) stays, read or not,
 // until your Done, and one whose branch waits to land (#4066) until it has landed: only you mark a task done. A done task's session that still asks too (#3904: done before
 // its run asked about another task's commit): its question waits all the same. now: cli.py's "YYYY-MM-DDTHH:MM"
@@ -169,8 +170,17 @@ function needsYou(task, st, now) {
     if (held(task, st, now)) return false
     if (task.waiting || st.kind === "ready" || st.kind === "land" || st.kind === "plan" || st.kind === "uncommitted") return true
     if (later(task, now)) return false
-    if (st.kind === "replied" || st.kind === "done") return !seen(task, st)
-    return st.kind === "failed"
+    if (SEEABLE.indexOf(st.kind) >= 0) return !seen(task, st)
+    return false
+}
+
+// What Seen takes out of Needs you without touching the task (#4941: a run that only checked upstream and left its
+// task open on purpose sat there as Your turn, Done its only way out): a reply or a turn that broke off, until the
+// next one. A plan, Ready, a branch to land, a question or a session's waiting stay: those want an answer. now as
+// needsYou's; without it a due ahead isn't asked about
+const SEEABLE = ["replied", "done", "failed"]
+function seeable(task, st, now) {
+    return !!task && !!st && !task.done && !task.waiting && SEEABLE.indexOf(st.kind) >= 0 && !seen(task, st) && !later(task, now)
 }
 
 // When it came to Needs you (ms), for the list's order (#4083: the oldest first, so a new question or Ready comes last):
@@ -190,7 +200,7 @@ function entered(task, st, now) {
         // Uncommitted: since Claude said it was ready, or as its ✅ turn ended
         if (st.kind === "uncommitted") at.push(stampMs(task.ready_at) || st.ended)
         if (st.kind === "plan") at.push(stampMs(task.plan_at))
-        if (st.kind === "failed" || ((st.kind === "replied" || st.kind === "done") && !seen(task, st)))
+        if (SEEABLE.indexOf(st.kind) >= 0 && !seen(task, st))
             if (!later(task, now)) at.push(st.ended)
     }
     // What waited out its due ahead (held, #4487) came as the due did: a reason older than its due arrived then

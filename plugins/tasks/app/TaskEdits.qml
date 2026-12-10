@@ -92,6 +92,22 @@ QtObject {
         if (t && t.plan_ready && !t.done) accept(t)
         else toggleDone(t, after)
     }
+    // Seen (#4941): a reply, or a turn that broke off, acknowledged without touching the task (it stays open, its due as
+    // it is): out of Needs you until the run's next turn, as its page opened does to a reply. Shown at once; its Undo
+    // (the toast's, ⌘Z) takes the mark away again (cli.py seen --clear), not a snapshot, as the task's file isn't changed
+    function acknowledge(t) {
+        if (!t) return
+        const st = (app.states || {})[t.id] || {}
+        if (!Status.seeable(t, st, app.now || "")) return
+        const shown = app.patchTasks({ [t.id]: { seen: { last: st.last || "", at: Date.now() } } })
+        cli.run(["seen", "--json", "--last=" + (st.last || ""), t.id], (d, err) => {
+            settled(shown, d)
+            if (!d) { toast.show(err, { danger: true }); return }
+            undos.push({ sid: "seen:" + t.id + ":" + Date.now(), id: t.id, list: "", args: ["seen", "--json", "--clear", t.id] },
+                       "Seen: " + num(t) + " is out of Needs you until its next reply")
+            app.load()
+        })
+    }
     function accept(t) {
         cli.run(["accept", "--json", t.id], (d, err) => done(d, err, () => "Plan accepted: " + num(t)))
     }

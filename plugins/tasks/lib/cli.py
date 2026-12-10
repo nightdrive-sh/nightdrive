@@ -17,6 +17,7 @@
     cli.py accept [--json] ID       a plan Claude said is ready accepted: the task stays open as an effort (plan.py)
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
     cli.py seen [--json] [--last TEXT] ID      its reply read: out of Needs you until the next turn (seen.py)
+    cli.py seen [--json] --clear ID            not read after all: Seen's Undo, back in Needs you (#4941)
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID  among those due when it is (order.py)
     cli.py move [--json] --inside --to up|down|top|bottom ID     among the tasks inside the same task (inside.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
@@ -463,10 +464,13 @@ def cmd_seen(a):
     """Its reply read (seen.py): the window's page as it opens; --last is the session's last line the reader saw,
     the task's own last line when not given"""
     lst, _, task = store.find(a.id)
-    last = a.last if a.last is not None else (work.last_line(task) if task.get(work.SESSION) else "")
-    seen.mark(task.get("UID"), last)
+    if a.clear:
+        seen.clear(task.get("UID"))
+    else:
+        last = a.last if a.last is not None else (work.last_line(task) if task.get(work.SESSION) else "")
+        seen.mark(task.get("UID"), last)
     r = row(lst, task, datetime.now().replace(second=0, microsecond=0))
-    return r if a.json else f"Read: {text_row(r)}"
+    return r if a.json else f"{'Unread' if a.clear else 'Read'}: {text_row(r)}"
 
 
 def cmd_trash(a):
@@ -565,6 +569,7 @@ def parser():
     c.add_argument("id")
     c = command("seen", cmd_seen)
     c.add_argument("--last")
+    c.add_argument("--clear", action="store_true", help="the mark taken away: Seen undone (#4941)")
     c.add_argument("id")
     command("trash", cmd_trash).add_argument("id")
     command("restore", cmd_restore).add_argument("undo")
