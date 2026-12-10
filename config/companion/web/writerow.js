@@ -20,11 +20,12 @@ const MAX_LINES = 8;       // then it scrolls inside: the conversation keeps mos
 export function writeRow({ send, pictures, begin = () => null, changed = () => {}, label = "Message Claude", escape = null }) {
   const el = document.createElement("div");
   el.className = "wrow";
-  // Every button inside the field's box (Jari 10.12.: beside it they took a phone's row from the words): the view's
-  // own (tools(), a session's End and Stop) and Picture at its left, the microphone or Send at its right
-  el.innerHTML = `<div class="wr-field"><span class="wr-tools"></span>
+  // Every button inside the field's box (Jari 10.12.: beside it they took a phone's row from the words), all at its
+  // right so the words always start at its left edge: the view's own (tools(), a session's End and Stop), Picture,
+  // then the microphone or Send
+  el.innerHTML = `<div class="wr-field"><textarea rows="1" enterkeyhint="enter" aria-label="${label}"></textarea>
+      <span class="wr-tools"></span>
       <button class="wr-pic" aria-label="Picture">${icon("image-plus", 19)}</button>
-      <textarea rows="1" enterkeyhint="enter" aria-label="${label}"></textarea>
       <button class="wr-mic" aria-label="Dictate">${icon("mic", 19)}</button>
       <button class="wr-go" aria-label="Send">${icon("send", 17)}</button></div>`;
   const area = el.querySelector("textarea"), picBtn = el.querySelector(".wr-pic");
@@ -116,7 +117,7 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     typing: () => document.activeElement === area,
     placeholder(text) { area.placeholder = text; },
     refresh: swap,          // pictures() may say otherwise now (the computer came or went)
-    // the view's buttons at the box's left (a session's End and Stop away, detail.js); "" for none
+    // the view's buttons in the box, before Picture (a session's End and Stop away, detail.js); "" for none
     tools(html) {
       const t = el.querySelector(".wr-tools");
       if (t.innerHTML !== html) t.innerHTML = html;

@@ -136,7 +136,7 @@ function label(s) {
 // End first, apart from the rest: it ends the session (its request is close, protocol.md)
 const END = `<button class="pill quiet danger" data-act="close">${icon("x", 16)}End</button>`;
 const END_SMALL = `<button class="danger" data-act="close" aria-label="End">${icon("x", 17)}</button>`;
-// End and Stop inside the docked field's box, at its left (writerow.js tools)
+// End and Stop inside the docked field's box, at its right before Picture (writerow.js tools)
 const tools = s => `${s.run ? "" : END_SMALL}${s.state === "working"
   ? `<button data-act="stop" aria-label="Stop">${icon("square", 14, 2.2)}</button>` : ""}`;
 
