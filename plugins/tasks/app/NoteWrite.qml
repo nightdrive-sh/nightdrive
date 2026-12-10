@@ -8,8 +8,9 @@ import qs.kit
 // through `tasks note write` (lib/note_write.py). A session's note_append or another window's change while it is
 // written in is merged in by lines when it is saved (the editor's merges); only lines both changed are a conflict,
 // held for Keep mine or Keep theirs. Nothing is saved for a note only looked at, so its text stays as it was, byte for
-// byte. What is Tasks' own is here: which task's note it is, the window's read of it (outside()), and a conflict's
-// text kept with its task when the page moves on (draft()) instead of being lost.
+// byte. What is Tasks' own is here: which task's note it is, the window's read of it (outside()), a conflict's
+// text kept with its task when the page moves on (draft()) instead of being lost, and the files named in what was
+// written, told once the keys leave the note (leftNote(), `tasks note given`) rather than at each save while typing.
 //
 // The editor is as tall as its text (fit), in NoteView's column with the steps and the tasks inside: caretMoved
 // tells the view where the cursor is, to keep it in sight.
@@ -17,11 +18,13 @@ Item {
     id: root
     required property var c
     property var task: ({})
+    property var tasks: []                      // the window's: a task's #number in the messages
     signal done()                               // Esc in the text: the keys back to the page
     signal message(string text, bool danger)    // for the window's toast
     signal written(string id, string text)      // saved: the window shows it until its next read (Reads.patch)
     signal openNumber(int n)                    // ⌘ and a click on a #number
     signal caretMoved(real top, real bottom)    // in this item's coordinates
+    signal leftNote(string id, string before, string text)     // written in and left: the note then and now
 
     readonly property string taskId: task.id || ""
     // The note as the window read it, with \n line ends as the editor gives them back (else it reads as changed)
@@ -42,13 +45,30 @@ Item {
     implicitHeight: ed.implicitHeight
 
     property string shown: ""                   // the task whose note is in the editor
-    // The editor's file: the task's #number, which its messages name ("Not saved in #42: …"), and which `tasks note`
-    // finds as it finds an id
-    function fileOf(t) { return t.number ? "#" + t.number : (t.id || "") }
+    // The editor's file: the task's id, as a number may change (a sync renumbers one of two that got the same, and
+    // the save would go to the other task); the messages name its #number
+    function fileOf(t) { return t.id || "" }
+    function numberOf(id) {
+        const t = id === taskId ? task : tasks.find(x => x.id === id)
+        return t && t.number ? "#" + t.number : "a task"
+    }
+
+    // The note when the keys came into it, for leftNote(): what files the user named in it is told once they leave
+    property bool begun: false
+    property string began: ""
+    onFocusedChanged: {
+        if (focused && !begun) { begun = true; began = ed.text }
+        else if (!focused) settle()
+    }
+    function settle() {
+        if (begun && ed.open && ed.text !== began) leftNote(shown, began, ed.text)
+        begun = false
+    }
 
     // Another task on the page: what is written saves (a save not yet answered goes on in the background), and the new
     // one's note is read in; draft: its text left with a conflict before ({ text, base }), written in again
     function show(t, draft) {
+        settle()
         if (shown && ed.open) ed.flush()
         shown = t.id || ""
         if (!shown) { ed.clear(true); return }
@@ -69,7 +89,9 @@ Item {
     }
     // What is written saved now (the window hidden or closing). close: the window goes, so a conflict's text is kept
     // in a task of its own inside this one (`tasks note create`), as no one is left to settle it
-    function flush(close) { if (ed.open) ed.flush(close) }
+    function flush(close) { settle(); if (ed.open) ed.flush(close) }
+    // Other tasks' conflicts left with them (TaskPage.noteDrafts) as the window goes: each in a task inside its own
+    function keepAside(id, text) { ed.keepAside(id, text) }
     function keepMine() { ed.keepMine() }
     function keepTheirs() { ed.keepTheirs(note) }
 
@@ -89,7 +111,8 @@ Item {
         fit: true
         merges: true
         numberLinks: true
-        asideTitle: (id, text) => "Note of " + id
+        asideTitle: (id, text) => "Note of " + root.numberOf(id)
+        fileName: id => root.numberOf(id)
         asideArgs: id => ["--parent", id]
         onDone: root.done()
         onMessage: (text, danger) => root.message(text, danger)

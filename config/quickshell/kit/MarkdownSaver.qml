@@ -10,6 +10,7 @@ import Quickshell.Io
 // withBase (Tasks' note, #5003): a save sends the text it started from too, stdin then JSON {"text", "base"} and the
 // arguments --with-base: the command merges in what changed in the file meanwhile, by lines, and answers with the
 // file's text as written ("text") when that isn't the one sent; lines both changed are still a conflict (exit 3).
+// save()'s keep (Keep mine) adds --keep-mine: the same merge, the text's lines where they clash.
 // keepAside runs `COMMAND create --json --md5 MD5 [ARGS] TITLE`, the text on stdin, discard `COMMAND discard --json --expect MD5
 // ID`: an app that uses neither needn't have them.
 Item {
@@ -34,7 +35,9 @@ Item {
 
     property var queue: []                   // the jobs waiting, in turn
     property var current: null               // the process of the one running
-    function save(id, text, base) { ask({ kind: "save", id: id, text: text, base: base, expect: base === null ? null : Qt.md5(base) }) }
+    function save(id, text, base, keep) {
+        ask({ kind: "save", id: id, text: text, base: base, expect: base === null ? null : Qt.md5(base), keep: !!keep })
+    }
 
     // Text that can't go into its file (changed elsewhere, and the window is closing or shows another file): a new file
     // of its own, so nothing written is lost. create names it after the title and puts the title on top. args: the app's own for create (Notes: the note's folder).
@@ -65,6 +68,7 @@ Item {
             if (i >= 0) {
                 // Keep mine was waiting: the text after it goes over the other's as well
                 if (queue[i].expect === null) job.expect = null
+                if (queue[i].keep) job.keep = true
                 queue.splice(i, 1)
             }
         }
@@ -79,7 +83,7 @@ Item {
         const args = job.kind === "discard" ? ["discard", "--json", "--expect", job.expect, job.id]
             : job.kind === "aside" ? ["create", "--json", "--md5", Qt.md5(job.text)].concat(job.args, [job.title])
             : ["write", "--json", "--md5", Qt.md5(job.text)]
-                .concat(job.expect === null ? [] : ["--expect", job.expect], merging(job) ? ["--with-base"] : [], [job.id])
+                .concat(job.expect === null ? [] : ["--expect", job.expect], merging(job) ? ["--with-base"].concat(job.keep ? ["--keep-mine"] : []) : [], [job.id])
         current = runner.createObject(root, { job: job, command: job.command.concat(args) })
         limit.restart()
         current.running = true

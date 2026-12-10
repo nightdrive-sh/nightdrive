@@ -66,14 +66,31 @@ def hunks(base, new, side):
     return [(i1, i2, side, new[j1:j2]) for op, i1, i2, j1, j2 in ops if op != "equal"]
 
 
-def merge(base, mine, theirs):
+def merge(base, mine, theirs, exact=False, prefer_mine=False):
     """(note, clash): mine with what changed from base to theirs. Both adding at the same place (the end) keeps both,
-    mine first. clash: lines both changed, each in the note in both versions"""
+    mine first. clash: lines both changed, each in the note in both versions. exact (the window's editor, #5003): the
+    note's start and mine's end stay as they are rather than stripped, so an indented first line or a newline just
+    typed isn't changed by a merge. prefer_mine (Keep mine): where lines clash, mine alone, and no clash"""
+    if exact:
+        base, mine, theirs = (plain(x) for x in (base, mine, theirs))
+        if theirs in (base, mine):
+            return mine, False
+        if mine == base:
+            return theirs, False
+        # Their end as a note_append leaves it (track.append_note strips it first): compared without the ends
+        out, clash = lines(base.rstrip(), mine.rstrip(), theirs.rstrip(), prefer_mine)
+        return out.rstrip() + mine[len(mine.rstrip()):], clash
     base, mine, theirs = (plain(x).strip() for x in (base, mine, theirs))
     if theirs in (base, mine):
         return mine, False
     if mine == base:
         return theirs, False
+    out, clash = lines(base, mine, theirs, prefer_mine)
+    return out.strip(), clash
+
+
+def lines(base, mine, theirs, prefer_mine):
+    """merge's work, by lines, on the texts as they are given"""
     b, m, t = (x.split("\n") if x else [] for x in (base, mine, theirs))
     # theirs with lines only added at its end is told as such: a diff may pair the added lines with equal ones above
     added = [(len(b), len(b), 1, t[len(b):])] if t[:len(b)] == b else hunks(b, t, 1)
@@ -94,10 +111,10 @@ def merge(base, mine, theirs):
             continue
         ours, other = (version(b, lo, hi, [h for h in hs if h[2] == side]) for side in (0, 1))
         out += ours
-        if ours != other:
+        if ours != other and not (prefer_mine and lo != hi):
             out += other if lo == hi else [x for x in other if x not in ours]
             clash = clash or lo != hi
-    return "\n".join(out + b[pos:]).strip(), clash
+    return "\n".join(out + b[pos:]), clash
 
 
 def version(b, lo, hi, hs):

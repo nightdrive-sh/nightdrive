@@ -65,6 +65,7 @@ Item {
     signal pickKind(Item anchor)       // the type's (KindMenu, #3898)
     signal later()                 // as the notification's Later
     signal noteWritten(string id, string text)     // the note saved: shown so until the window's next read
+    signal noteLeft(string id, string before, string text)     // written in and left: the files named in it (#5003)
 
     // The note is written in where it shows (NoteView's NoteWrite, #5003), saving by itself. writing: the keys are in
     // it, so the window's own keys wait
@@ -167,6 +168,13 @@ Item {
     }
     property string shownId: ""
     property var noteDrafts: ({})           // task id => { text, base }: other tasks' notes left with a conflict
+    // The window going (a task's own window closed): the open note saved, and the conflicts left with other tasks each
+    // kept in a task inside theirs, as no one is left to settle them
+    function closeNotes() {
+        noteWrite.flush(true)
+        for (const id in noteDrafts) noteWrite.keepAside(id, noteDrafts[id].text)
+        noteDrafts = ({})
+    }
 
     // Back (or the logo) and the buttons
     TaskPageBar {
@@ -384,6 +392,7 @@ Item {
         onMoveInside: (t, where, failed) => page.moveInside(t, where, failed)
         onLeaveNote: page.leaveField()
         onNoteWritten: (id, text) => page.noteWritten(id, text)
+        onNoteLeft: (id, before, text) => page.noteLeft(id, before, text)
         onTickStep: (k, on) => page.tickStep(k, on)
         onRunStep: k => page.runStep(k)
     }

@@ -35,7 +35,7 @@ FloatingWindow {
     // window, or a Land, was killed on its way, and the main window never heard of it
     property bool ended: false
     readonly property bool busy: cli.busy || taskPage.attaching || taskPage.noteWrite.busy   // the note's save too
-    function end() { if (!ended) { ended = true; taskPage.noteWrite.flush(true); visible = false; ending() } leave() }
+    function end() { if (!ended) { ended = true; taskPage.closeNotes(); visible = false; ending() } leave() }
     function leave() { if (ended && !busy) destroy() }
     onBusyChanged: Qt.callLater(leave)      // after the command's own then(), which may start another
     signal ending()                         // TaskWindows lets go of it
@@ -300,6 +300,7 @@ FloatingWindow {
             onPickKind: anchor => kindMenu.pick(anchor, tw.openTask ? [tw.openTask] : [])
             onLater: taskEdits.later(tw.openTask)
             onNoteWritten: (id, text) => taskEdits.noteWritten(id, text)
+            onNoteLeft: (id, before, text) => taskEdits.noteGiven(id, before, text)
         }
         TaskRuns { id: taskRuns; c: tw.look; app: tw; cli: cli; toast: toast; page: taskPage }
         DuePanel { id: duePanel; c: tw.look; app: tw; edits: taskEdits; onVisibleChanged: if (!visible) tw.keysBack() }

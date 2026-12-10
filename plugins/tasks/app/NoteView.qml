@@ -31,6 +31,7 @@ Flickable {
     signal moveInside(var task, var where, var failed)
     signal leaveNote()                  // Esc in the note: the keys back to the page
     signal noteWritten(string id, string text)
+    signal noteLeft(string id, string before, string text)
     signal tickStep(int k, bool on)     // a step of the user's own ticked or opened again (UserSteps, #4205)
     signal runStep(int k)               // its command run in a terminal (#4492)
 
@@ -133,6 +134,8 @@ Flickable {
                     width: parent.width
                     c: view.c
                     task: view.task
+                    tasks: view.tasks
+                    onLeftNote: (id, before, text) => view.noteLeft(id, before, text)
                     onFocusedChanged: if (focused) view.toggleMore(true)       // written in: open whole
                     onDone: view.leaveNote()
                     onMessage: (text, danger) => { if (view.toast) view.toast.show(text, { danger: danger }) }

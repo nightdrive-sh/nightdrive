@@ -59,6 +59,17 @@ class Merge(unittest.TestCase):
     def test_different_lines(self):
         self.same("- [ ] a\nx\n- [ ] b", "- [ ] a\nx\n- [ ] bb", "- [x] a\nx\n- [ ] b", "- [x] a\nx\n- [ ] bb")
 
+    def test_exact_keeps_the_ends(self):
+        """The window's editor (#5003): an indented first line and a newline typed at the end aren't stripped"""
+        self.assertEqual(note_edit.merge("    code\nfoo", "    code\nbar", "    code\nfoo\n\nlog", exact=True),
+                         ("    code\nbar\n\nlog", False))
+        self.assertEqual(note_edit.merge("a\nb", "a\nb\n", "a\nb\n\nlog", exact=True), ("a\nb\n\nlog\n", False))
+        self.assertEqual(note_edit.merge("a", "a\n", "a", exact=True), ("a\n", False))
+
+    def test_keep_mine_takes_mine_where_lines_clash_only(self):
+        self.assertEqual(note_edit.merge("one\ntwo", "mine\ntwo", "theirs\ntwo\n\nlog", exact=True, prefer_mine=True),
+                         ("mine\ntwo\n\nlog", False))
+
     def test_the_same_line_is_a_clash_with_both(self):
         self.same("x\na\ny", "x\nmine\ny", "x\ntheirs\ny", "x\nmine\ntheirs\ny", True)
         self.same("x\na\ny", "x\ny", "x\ntheirs\ny", "x\ntheirs\ny", True)      # removed here, changed there
@@ -133,6 +144,8 @@ DRIVER = r"""
             settle()
             until(() => ed().conflicted)
             out.again = [ed().conflicted, ed().text]
+            real(["edit", "--json", "--note-append", "late", ids.note])
+            wait(500)
             ed().keepMine()
             settle()
             out.mine = kept(ids.note).note
@@ -183,16 +196,29 @@ class InTasks(unittest.TestCase):
         self.write(i, "x", "--expect", md5("old"), code=3)
         self.cli("edit", "--note-append", "log", i)
         both = json.dumps({"text": "ONE\ntwo\n", "base": "one\ntwo\n"})
-        self.assertEqual(self.write(i, both, "--with-base")["text"], "ONE\ntwo\n\nlog")
-        clash = json.dumps({"text": "mine\ntwo\n\nlog", "base": "one\ntwo\n\nlog"})
+        self.assertEqual(self.write(i, both, "--with-base")["text"], "ONE\ntwo\n\nlog\n")    # its newline kept
+        clash = json.dumps({"text": "mine\ntwo\n\nlog", "base": "one\ntwo\n\nlog\n"})
         self.write(i, clash, "--with-base", code=3)
-        self.assertEqual(self.cli("show", i)["note"], "ONE\ntwo\n\nlog")
+        self.assertEqual(self.cli("show", i)["note"], "ONE\ntwo\n\nlog\n")
         # A conflict's text kept: a task inside, the text its note
         r = subprocess.run([sys.executable, str(HERE / "cli.py"), "note", "--json", "create", "--parent", i, "Note of #1"],
                            env=self.env, input="mine", capture_output=True, text=True, check=True)
         made = json.loads(r.stdout)
+        dash = subprocess.run([sys.executable, str(HERE / "cli.py"), "note", "--json", "create", "--parent", i, "x"],
+                              env=self.env, input="---\nfoo", capture_output=True, text=True)
+        self.assertEqual(dash.returncode, 0, dash.stderr)
         self.assertEqual((made["id"], made["title"], made["parent"]), ("#2", "Note of #1", self.cli("show", i)["id"]))
         self.assertEqual(self.cli("show", "2")["note"], "mine")
+        self.assertEqual(self.cli("show", "3")["note"], "---\nfoo")
+        mine = json.dumps({"text": "mine\ntwo\n\nlog", "base": "ONE\ntwo\n\nlog\n"})
+        self.cli("edit", "--note", "theirs\ntwo\n\nlog\n\nlate", i)
+        self.assertEqual(self.write(i, mine, "--with-base", "--keep-mine")["text"], "mine\ntwo\n\nlog\n\nlate")
+        # The files named once the note is left: a file named in it, and not before, kept as the user's given (#4624)
+        f = self.tmp / "given.txt"
+        f.write_text("x")
+        self.cli("note", "given", i, stdin=json.dumps({"before": "a", "text": f"a\n[File: {f}]"}))
+        given = json.loads((self.tmp / "state/nightdrive/tasks/files-given.json").read_text())
+        self.assertIn(str(f), [p for ps in given.values() for p in ps])
 
     @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
     def test_window(self):
@@ -209,9 +235,9 @@ class InTasks(unittest.TestCase):
         self.assertTrue(found, "The window didn't run:\n" + log[-4000:])
         self.assertEqual(json.loads(found[1]), {
             "untouched": ["x\n\n- [ ] a  \n\n", True], "steps": ["second done", "third"], "newline": "one\ntwo\n",
-            "added": "ONE\ntwo\n\nlog", "shown": "ONE\ntwo\n\nlog",
-            "clash": [True, "theirs\ntwo"], "draft": True, "again": [True, "mine\ntwo\n\nlog"],
-            "mine": "mine\ntwo\n\nlog"}, log[-1500:])
+            "added": "ONE\ntwo\n\nlog\n", "shown": "ONE\ntwo\n\nlog\n",
+            "clash": [True, "theirs\ntwo"], "draft": True, "again": [True, "mine\ntwo\n\nlog\n"],
+            "mine": "mine\ntwo\n\nlate\n"}, log[-1500:])
 
 
 if __name__ == "__main__":

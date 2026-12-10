@@ -541,6 +541,7 @@ ShellRoot {
                 onPickKind: anchor => kindMenu.pick(anchor, win.openTask ? [win.openTask] : [])
                 onLater: taskEdits.later(win.openTask)
                 onNoteWritten: (id, text) => taskEdits.noteWritten(id, text)
+                onNoteLeft: (id, before, text) => taskEdits.noteGiven(id, before, text)
             }
             DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
             // The due and the priority from their own places on a task's page (#3881)

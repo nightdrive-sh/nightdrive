@@ -277,6 +277,11 @@ QtObject {
     // The note saved by its editor (NoteWrite, `tasks note write`, #5003): shown so at once, as a read begun before the
     // save would put the old note back in the editor
     function noteWritten(id, text) { app.settled(app.patchTasks({ [id]: { note: text } }), true) }
+    // Written in and left: the files named in it that weren't before are the user's given (`tasks note given`, #4624)
+    function noteGiven(id, before, text) {
+        cli.run(["note", "--json", "given", id], (d, err) => { if (!d) toast.show(err, { danger: true }) },
+                JSON.stringify({ before: before, text: text }))
+    }
 
     // DuePanel's fields that were changed, as the old window's editor sent them (cli.py edit --stdin): day and time as
     // typed, which lib/when.py reads; priority high, normal or low

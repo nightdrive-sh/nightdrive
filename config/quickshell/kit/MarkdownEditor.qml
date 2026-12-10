@@ -53,6 +53,7 @@ Item {
     // one open, nor the app's own idea of it be about this one
     property var asideTitle: (id, text) => id.replace(/^.*\//, "").replace(/\.md$/, "")
     property var asideArgs: id => []            // create's own arguments for that file (Notes: the folder the note is in)
+    property var fileName: id => id             // a file as the messages name it (Tasks: the task's #number)
     property var words: []                      // a search's words, lower case, marked in the text (Notes' search)
     // A line that is only an HTML comment shown as an empty line but with the cursor on it (Story's draft markers,
     // which its overlay marks instead, #4208)
@@ -182,8 +183,9 @@ Item {
     function aside() { keepAside(fileId, text) }
     function keepAside(id, text) { saver.keepAside(id, asideTitle(id, text), text, asideArgs(id)) }
 
-    // The conflict's two ways out: theirs is the file's text as it is now
-    function keepMine() { conflicted = false; saver.save(fileId, text, null) }
+    // The conflict's two ways out: theirs is the file's text as it is now. merges: mine merged with what changed
+    // elsewhere, mine where lines clash, so a line added meanwhile elsewhere in the file isn't written over
+    function keepMine() { conflicted = false; saver.save(fileId, text, merges ? base : null, merges) }
     function keepTheirs(theirs) { conflicted = false; take(theirs) }
 
     // The text in the field replaced (a change from elsewhere), the cursor kept where it was as far as it can be: by
@@ -254,7 +256,7 @@ Item {
             root.conflicted = true
             if (root.closing) root.aside()
         }
-        onSetAside: (id, answer) => root.message("Not saved in " + id + ": what you wrote is in " + answer.id, false)
+        onSetAside: (id, answer) => root.message("Not saved in " + root.fileName(id) + ": what you wrote is in " + answer.id, false)
         onFailed: (id, message, text) => {
             root.message(message, true)
             // Nowhere else by now (the file gone, say): tried once in a file of its own
