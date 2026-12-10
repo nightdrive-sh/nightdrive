@@ -3,8 +3,10 @@
 // conversation and field are a task page's (taskthread.js) on the PM's source: `tasks pm show LIST` and `tasks pm say
 // LIST` (GET /api/pm/LIST/thread, POST /api/pm/LIST/say), so a message here is the one written in the desktop's pane,
 // and the first one starts the PM in the project's folder. Over it, what the PM does now (the sessions' state, its
-// run "run-<session>"), with Stop while it works and Answer while it asks (the session's view, detail.js).
-import { esc, post, store } from "./api.js";
+// run "run-<session>"), with Stop while it works and Answer while it asks (the session's view, detail.js). A run's
+// question comes as its row's question (sessions.py: a run's asks is always ""); while one question waits, a line
+// written in the field is its answer, as PmPane.send does it, not a message kept for a later turn.
+import { esc, post, store, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { threadView, PM } from "./taskthread.js";
 import { openDetail } from "./detail.js";
@@ -24,6 +26,19 @@ export function pmPage(box, on) {
     pm.name = g.name || pm.name;
     pm.session = g.session || "";
     render();
+  }, answer: () => {
+    const s = run(), q = s?.question;
+    if (!q) return null;
+    return async text => {
+      if ((q.questions || []).length !== 1) {
+        toast("It asks several things: answer them with Answer", true);
+        return false;
+      }
+      const ok = await post(`/api/sessions/${encodeURIComponent(s.id)}/reply`,
+                            { request: q.request, answers: { [q.questions[0].question]: text } });
+      if (ok) toast("Answered");
+      return ok;
+    };
   } });
 
   // Its run in the sessions' state, while it is there: what it does, for the status, Stop and Answer
@@ -35,7 +50,7 @@ export function pmPage(box, on) {
   function state(s) {
     if (!s) return { kind: "" };
     if (s.state === "permission") return { kind: "permission", words: "Asks to be allowed" };
-    if (s.asks) return { kind: "asking", words: "Asks you something" };
+    if (s.question || s.asks) return { kind: "asking", words: "Asks you something" };
     if (s.state === "working") return { kind: "working", words: "Working" };
     return { kind: "" };
   }

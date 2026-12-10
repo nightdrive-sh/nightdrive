@@ -158,6 +158,15 @@ export function threadView(el, src = TASK) {
       }
       if (t?.uid !== uid) return toast(`Not sent: another page opened before ${src.label(n)}'s picture was on the computer`, true);
     }
+    // While it waits on a question, what is written answers it, as the desktop's PmPane.send (taskpm.js's answer)
+    const answer = src.answer?.(t);
+    if (answer) {
+      if (!await answer(text)) return;
+      pics.clear();
+      area.value = "";
+      fit();
+      return setTimeout(look, 1200);
+    }
     pics.clear();
     area.value = "";
     fit();

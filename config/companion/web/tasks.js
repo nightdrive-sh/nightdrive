@@ -216,6 +216,7 @@ function openPage(t) {
   const m = model();
   if (!m) return;
   const name = view.kind === "list" ? m.lists.find(l => l.id === view.id)?.name : sources(m, fold).find(s => s.kind === view.kind)?.name;
+  pm.close();          // a run's tile opens its task over the PM's page: one page at a time
   page.open(t.uid, name || "Tasks", m);
 }
 

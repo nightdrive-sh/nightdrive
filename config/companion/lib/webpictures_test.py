@@ -113,6 +113,17 @@ await soon();
 waiting.shift()();
 await soon();
 out.pmCalls = calls.map(c => [c[0], c[1]?.to || c[1]?.text || null]);
+// While it asks, the line written is its answer (taskpm.js's answer), not a message for a later turn
+const answered = [];
+const askBox = new El();
+const askView = threadView(askBox, { ...PM, answer: () => async text => { answered.push(text); return true; } });
+askView.show({ uid: "pm:nightdrive", list: "nightdrive", name: "Nightdrive PM", session: "s" }, {});
+await soon();
+calls.length = 0;
+askBox.parts["textarea"].value = "the first";
+askBox.parts[".tt-go"].fire("click");
+await soon();
+out.pmAnswered = [answered, calls.filter(c => c[0].endsWith("/say")).length, askBox.parts["textarea"].value];
 
 // A session's field: it waits during the upload, and Ask Claude on the Hub keeps the pictures picked
 const { writeBar } = await import(dir + "/writebar.js");
@@ -181,6 +192,9 @@ class MessagePictures(unittest.TestCase):
     def test_a_project_managers_page_talks_to_its_pm(self):
         self.assertEqual(self.got["pmCalls"], [["/api/pm/cold-start-74/thread", None], ["/api/pictures", "pm:cold-start-74"],
                                                ["/api/pm/cold-start-74/say", "where are we\n\n[Image: /kept/p.jpg]"]])
+
+    def test_a_project_managers_question_is_answered_by_the_field(self):
+        self.assertEqual(self.got["pmAnswered"], [["the first"], 0, ""])
 
     def test_a_sessions_field_waits_during_the_upload(self):
         self.assertTrue(self.got["barWaits"])
