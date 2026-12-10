@@ -5,7 +5,7 @@ import qs.kit
 // m: the open note into another folder (#2016). The folders under a field: typing narrows them to those whose path has
 // the text, ↑ ↓ pick one, ⏎ moves the note there; a name no folder has is offered as a new folder, made as the note
 // goes in (`notes move` makes it). Esc or a click outside: nothing moves. ask(note, then): then gets the folder's path,
-// "" for the top.
+// "" for the top. Move (⏎) and Cancel (Esc) under the list are the same answers for the pointer.
 AppPanel {
     id: root
     required property QtObject store
@@ -104,6 +104,21 @@ AppPanel {
                 font.family: root.c.font; font.pixelSize: Theme.size.body
                 color: row.selected ? root.c.title : root.c.text
             }
+        }
+    }
+
+    Row {
+        spacing: 8
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: "folder-input"; label: "Move"; cap: "⏎"
+            opacity: root.options.length ? 1 : 0.4
+            onClicked: if (root.options.length) root.answer(root.options[root.current].path)
+        }
+        AppButton {
+            c: root.c; large: true; quiet: true; panelAnswer: true
+            label: "Cancel"; cap: "Esc"
+            onClicked: root.answer(null)
         }
     }
 }

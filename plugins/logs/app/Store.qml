@@ -122,6 +122,7 @@ Item {
         if (!got.length) return
         loading = false
         for (const e of got) { e.n = ++seq; all.push(e) }
+        allChanged()                            // push() alone doesn't tell: the empty list's "Nothing matches" read 0
         if (all.length > cap + 500) {           // trimmed in steps, so the list is rebuilt seldom
             all = all.slice(all.length - cap)
             if (markCount) {                    // marks on the entries that went, gone too

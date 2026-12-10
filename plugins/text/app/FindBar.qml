@@ -48,12 +48,27 @@ Rectangle {
             }
         }
     }
-    Text {
+    // The keys as caps while it finds; in their place "Not found" once nothing does
+    Item {
         id: note
         anchors.right: parent.right; anchors.rightMargin: 24
         anchors.verticalCenter: parent.verticalCenter
-        text: root.missing ? "Not found" : "⏎ next  ⇧⏎ previous"
-        color: root.missing ? root.c.danger : root.c.faint
-        font.family: root.c.font; font.pixelSize: Theme.size.small
+        width: root.missing ? notFound.implicitWidth : caps.implicitWidth
+        height: caps.implicitHeight
+        KeyCap {
+            id: caps
+            visible: !root.missing
+            anchors.verticalCenter: parent.verticalCenter
+            c: root.c
+            keys: "⏎ {next}  ⇧⏎ {previous}"
+        }
+        Text {
+            id: notFound
+            visible: root.missing
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Not found"
+            color: root.c.danger
+            font.family: root.c.font; font.pixelSize: Theme.size.small
+        }
     }
 }

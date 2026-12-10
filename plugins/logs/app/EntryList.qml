@@ -144,8 +144,15 @@ Item {
         danger: root.store.error !== ""
         title: root.store.error ? "Can't read it" : root.store.all.length ? "Nothing matches the filter" : "Nothing here yet"
         text: root.store.error ? root.store.error
-            : root.store.all.length ? "Esc clears the words; e shows another level."
+            : root.store.all.length ? ""        // the keys as caps, under it
             : root.store.current && root.store.current.missing ? "The file isn't there (yet): it shows once it is written."
             : "What comes is shown as it comes."
+        // Nothing matches the filter: what lets the entries back in
+        KeyCap {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: !root.store.error && root.store.all.length > 0
+            c: root.c
+            keys: "Esc {clears the words}  e {shows another level}"
+        }
     }
 }
