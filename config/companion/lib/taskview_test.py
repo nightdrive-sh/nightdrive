@@ -66,11 +66,19 @@ class Read(unittest.TestCase):
         a = by["a"]
         self.assertEqual((a["title"], a["note"], a["due"], a["number"], a["kind"], a["priority"], a["list"]),
                          ("Pay, now", "Line one\nline two", "2026-12-03", 12, "bug", "high", "home"))
+        self.assertEqual((a["rank"], by["b"]["rank"]), (0, 1))     # high first in its due group (#4896)
         self.assertEqual(a["inner"], {"open": 1, "done": 1})       # the old done one counts, though not sent
         self.assertEqual((by["b"]["parent"], by["b"]["due"], by["b"]["number"]), ("a", "2026-12-02T14:30", None))
         self.assertTrue(by["d"]["done"])                             # done within DONE_DAYS: still sent
         self.assertNotIn("c", by)                                    # done a month ago: not
         self.assertEqual(len(by), 3)                                 # the broken file is skipped
+
+    def test_rank_where_a_move_put_it(self):
+        """#4896: a low one the desktop moved among the high ones (X-NIGHTDRIVE-PLACED) ranks with them"""
+        write(self.root / "home/l.ics", "SUMMARY:Low", "PRIORITY:9", uid="l")
+        write(self.root / "home/p.ics", "SUMMARY:Placed", "PRIORITY:9", "X-NIGHTDRIVE-PLACED:high", uid="p")
+        by = {t["uid"]: t for t in self.files.read(now=self.now)["tasks"]}
+        self.assertEqual((by["l"]["rank"], by["p"]["rank"], by["p"]["priority"]), (2, 0, "low"))
 
     def test_done_with_an_open_one_inside_counts_open(self):
         """#4403: a done task with an open one deeper inside counts as open in its parent's count, as the page shows"""

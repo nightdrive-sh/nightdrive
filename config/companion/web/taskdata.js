@@ -113,9 +113,14 @@ export const dueLabel = due => due ? dayLabel(due) + (due.length > 10 ? " " + hh
 
 // MARK: Views
 
-// The soonest due first, those without one last; the same due in the user's order (Tasks' by_due)
-const byDue = (a, b) => (!a.due - !b.due) || (a.due || "").localeCompare(b.due || "") || (a.order - b.order) ||
-  (a.created || "").localeCompare(b.created || "") || a.uid.localeCompare(b.uid);
+// The soonest due first, those without one last; the same due by priority, then in the user's order, a tie by number
+// (Tasks' by_due, #4871). A copy from an app without rank (#4896) ranks by its priority, as no move placed it. Inside a
+// task (ranked false) the order is a plan's steps' alone, as on the desktop
+const rank = t => t.rank ?? (t.priority === "high" ? 0 : t.priority === "low" ? 2 : 1);
+const byDue = (a, b, ranked = true) => (!a.due - !b.due) || (a.due || "").localeCompare(b.due || "") ||
+  (ranked ? rank(a) - rank(b) : 0) ||
+  (a.order - b.order) || ((a.number || 0) - (b.number || 0)) || (a.created || "").localeCompare(b.created || "") ||
+  a.uid.localeCompare(b.uid);
 
 const shownIn = t => !t.done || ticked.has(t.uid);
 
@@ -141,7 +146,8 @@ export function rows(view, open) {
   const under = (t, depth) => {
     out.push({ task: t, depth });
     if (!open.has(t.uid) || depth > 4) return;
-    for (const c of data.tasks.filter(c => c.parent === t.uid && shownIn(c)).sort(byDue)) under(c, depth + 1);
+    const inside = data.tasks.filter(c => c.parent === t.uid && shownIn(c));
+    for (const c of inside.sort((a, b) => byDue(a, b, false))) under(c, depth + 1);
   };
   for (const t of top) under(t, 0);
   return out;

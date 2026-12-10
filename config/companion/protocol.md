@@ -183,11 +183,13 @@ its own). The JSON is the same both ways.
   `color`, `pinned`, `place` and `archived` files: Tasks' look.py, pin.py, archive.py; `""`, 0 and false when it has
   none). `pinned` is its place among the pinned, `place` among the rest (0: by name, after those placed).
 - `tasks`: the open ones and those done in the last 2 days, each `{ uid, list, title, note, due, done, completed,
-  kind, number, parent, priority, order, created, inner, session, waiting, waiting_at, waiting_by, ready_at, plan_at,
+  kind, number, parent, priority, order, rank, created, inner, session, waiting, waiting_at, waiting_by, ready_at, plan_at,
   accepted, steps, waits_for }`: `due` and `completed` local, `YYYY-MM-DD` or
   `YYYY-MM-DDTHH:MM` (null for none); `kind` bug, feature, idea or ""; `number` null until a computer numbers it (a
   task added in the app, #4072); `parent` the UID of the task it is in; `priority` high, low or ""; `order` its place
-  (X-APPLE-SORT-ORDER, else the seconds from 2001 to its creation); `inner` `{ open, done }`, the count of the tasks
+  (X-APPLE-SORT-ORDER, else the seconds from 2001 to its creation); `rank` 0 high, 1 normal, 2 low, or the tier a
+  move on the desktop put it in (X-NIGHTDRIVE-PLACED, Tasks' order.rank, #4871), which comes before `order` among
+  those due together (an app's copy without it: by `priority`); `inner` `{ open, done }`, the count of the tasks
   inside it, done ones of any age too. What Needs you reads in the task's file (#4198): `session` its Claude
   session's id (`X-NIGHTDRIVE-SESSION`), `waiting` why it waits for you and `waiting_at` since when, `waiting_by` the
   number of the task whose session asks it (0), `ready_at` when Claude said it is done, `plan_at` when its plan is

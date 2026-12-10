@@ -83,7 +83,8 @@ def task_json(list_id, task):
             "due": ics.as_text(task.time("DUE")), "done": store.is_done(task),
             "completed": ics.as_text(task.time("COMPLETED")), "kind": kind.of(task),
             "number": numbering.number(task), "parent": parent(task), "priority": priority(task),
-            "order": order.key(task), "created": ics.as_text(task.time("CREATED")), **needs(task)}
+            "order": order.key(task), "rank": order.rank(task),     # before the order in a due group (#4871)
+            "created": ics.as_text(task.time("CREATED")), **needs(task)}
 
 
 def needs(task):
