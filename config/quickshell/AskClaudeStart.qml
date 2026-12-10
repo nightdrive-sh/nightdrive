@@ -107,21 +107,42 @@ FocusScope {
         width: parent.width
         spacing: 0
 
-        Row {
-            spacing: 10
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: -2   // the glyph sits low beside the heading's capitals (Jari 10.12.)
-                text: Icons.g("bot")
-                font.family: Icons.familyMedium
-                font.pixelSize: st.headIcon
-                color: Theme.primary
+        Item {
+            width: col.width
+            height: headRow.height
+            Row {
+                id: headRow
+                spacing: 10
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: -2   // the glyph sits low beside the heading's capitals (Jari 10.12.)
+                    text: Icons.g("bot")
+                    font.family: Icons.familyMedium
+                    font.pixelSize: st.headIcon
+                    color: Theme.primary
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "What can I do for you?"
+                    color: Theme.title
+                    font { family: Theme.font; pixelSize: st.headSize; weight: Theme.weight.demibold }
+                }
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "What can I do for you?"
-                color: Theme.title
-                font { family: Theme.font; pixelSize: st.headSize; weight: Theme.weight.demibold }
+            // Settings › Ask Claude, as ⌘, does (Jari 10.12.): in the card's top right corner. Only at a start: in a
+            // conversation that corner is your messages'
+            Rectangle {
+                anchors { right: parent.right; rightMargin: -6; verticalCenter: parent.verticalCenter }
+                width: 30; height: 30; radius: 6
+                color: gearHover.hovered ? Theme.hover : "transparent"
+                Text {
+                    anchors.centerIn: parent
+                    text: Icons.g("settings")
+                    font.family: Icons.familyLight
+                    font.pixelSize: 18
+                    color: gearHover.hovered ? Theme.accent : Theme.dim
+                }
+                HoverHandler { id: gearHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: st.settings() }
             }
         }
 
