@@ -6,7 +6,7 @@ import "FileUrl.js" as FileUrl
 import "Kinds.js" as Kinds
 
 // A task's own page (PLAN.md › The window): back to the list, the buttons, its title, number (a click copies it) and
-// what its session is doing; under them the note and the tasks inside it (NoteView) beside Claude's conversation
+// what its session is doing; under them the user's steps, the note and the tasks inside it (NoteView) beside Claude's conversation
 // (Thread). Do task (Continue, Go to session), Ask (Create plan and the questions, AskMenu) and Done are shell.qml's.
 Item {
     id: page
@@ -354,15 +354,6 @@ Item {
                 TapHandler { onTapped: page.stopWaiting() }
             }
         }
-        // What the user does themselves before its Done (lib/steps.py, #4205): commands to copy, boxes to tick
-        UserSteps {
-            width: parent.width
-            c: page.c
-            steps: page.task.steps || []
-            done: !!page.task.done
-            onTick: (k, on) => page.tickStep(k, on)
-            onRun: k => page.runStep(k)
-        }
         // Note/Claude's line when the number's has no room for it (panes, below)
         Item {
             id: panesLine
@@ -405,6 +396,8 @@ Item {
         onDoInner: t => page.doInner(t)
         onMoveInside: (t, where, failed) => page.moveInside(t, where, failed)
         onEditNote: page.editNote()
+        onTickStep: (k, on) => page.tickStep(k, on)
+        onRunStep: k => page.runStep(k)
     }
     NoteEdit {
         id: noteEdit

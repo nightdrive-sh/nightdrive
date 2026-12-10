@@ -5,11 +5,13 @@ import qs.kit
 import "kit/Markdown.js" as Markdown
 import "Status.js" as Status
 
-// The left side of a task's page: its note as Markdown (the kit's Markdown.js), whose checkboxes tick with a click and
+// The left side of a task's page: the steps the user does themselves (UserSteps), then its note as Markdown (the kit's Markdown.js), whose checkboxes tick with a click and
 // whose #numbers open that task (a right click copies one), then the tasks inside it (InnerList), each a row to open and drag, and a line to add one, then its
 // attachments (Attachments, #3894). A long note shows its first lines only, fading out, so the tasks inside stay on the
 // screen (#4086): Show more (a click on the fade, or Space) opens it whole, Show less closes it; each task's choice is
 // kept for the session. A right click on a web or email link opens the kit's link menu (Open Link, Copy URL, #4101).
+// The steps scroll with the note in this one column (Jari, #4944): under the page's heading they were a part of their
+// own that never scrolled, so many steps or long commands left the note a strip under them.
 Flickable {
     id: view
     required property var c
@@ -29,6 +31,8 @@ Flickable {
     readonly property bool dragging: innerList.dragging     // a task inside is dragged: the reads wait (Reads.held)
     signal moveInside(var task, var where, var failed)
     signal editNote()
+    signal tickStep(int k, bool on)     // a step of the user's own ticked or opened again (UserSteps, #4205)
+    signal runStep(int k)               // its command run in a terminal (#4492)
 
     // Lines a long note shows before Show more: about half a 1400×900 window, so what is under it stays in sight
     readonly property int foldLines: 18
@@ -67,6 +71,18 @@ Flickable {
         id: col
         width: view.width
         spacing: 28
+
+        // What the user does themselves before its Done (lib/steps.py, #4205): commands to copy, boxes to tick. First,
+        // so a long note doesn't push them out of sight; hidden when there are none
+        UserSteps {
+            width: parent.width
+            c: view.c
+            headGap: 0
+            steps: view.task.steps || []
+            done: !!view.task.done
+            onTick: (k, on) => view.tickStep(k, on)
+            onRun: k => view.runStep(k)
+        }
 
         Column {
             width: parent.width
