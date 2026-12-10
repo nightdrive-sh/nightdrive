@@ -21,7 +21,6 @@ const KEEP_LINES = 300;      // the newest lines of each kept, their texts cut t
 const KEEP_TEXT = 3000;
 const LIVE_MS = 3000;        // how often an open page reads it again while its session works or asks
 const IDLE_MS = 12000;       // and otherwise
-const AT_END_PX = 40;
 
 // Where a thread comes from: a task's by its number (TASK), a project manager's by its list's id (PM). key: what it is
 // kept and checked by ("" for none yet); base: its requests' path; to: msgpics.js's place for its pictures
@@ -61,7 +60,8 @@ export function threadView(el, src = TASK) {
   el.innerHTML = `<div class="tt-log"></div>
     <div class="tt-off" hidden></div>`;
   const log = el.querySelector(".tt-log"), off = el.querySelector(".tt-off");
-  toEnd(log);        // the round ↓ while you read back (#4952)
+  // the round ↓ while you read back (#4952), and the following: at the end, it stays there (#4992)
+  const te = toEnd(log);
   let t = null, st = {}, lines = null, readAt = 0, from = "", sig = "", lastLook = 0, looking = false;
   // Whether the thread's own request was last answered. Not GET /api/tasks/live's, which a computer may not answer
   // (a Companion without Tasks' lib beside it) while it answers this. In the app a computer that is off gets its 503
@@ -70,7 +70,6 @@ export function threadView(el, src = TASK) {
   const computerOn = () => reached;
   const open = new Set();          // the steps' folds opened
   const sent = [];                 // your words on their way, until the thread has them
-  const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < AT_END_PX;
   // The field (writerow.js, #4990): what is written goes to the thread it was written for, or not at all
   const row = writeRow({ send: (words, files, ctx) => send(words, files, ctx), pictures: () => src.to(src.key(t)),
                          begin: () => ({ n: src.key(t), uid: t?.uid }) });
@@ -100,10 +99,10 @@ export function threadView(el, src = TASK) {
     write.hidden = !on;
     row.placeholder(src.placeholder(t));
     if (html === sig && !force) return;
-    const end = !sig || atEnd();
+    const first = !sig;
     sig = html;
     log.innerHTML = html;
-    if (end) log.scrollTop = log.scrollHeight;
+    if (first) te.follow(); else te.pin();
   }
 
   async function look() {
@@ -153,7 +152,7 @@ export function threadView(el, src = TASK) {
     }
     sent.push(text);
     draw();
-    log.scrollTop = log.scrollHeight;
+    te.follow();       // your own words: always to the end, and kept there as their picture's chip comes
     try {
       const r = await fetch(`${src.base(ctx.n)}/say`, { method: "POST", body: JSON.stringify({ text }),
         headers: { "Content-Type": "application/json", "X-Companion": "1" } });
@@ -178,6 +177,7 @@ export function threadView(el, src = TASK) {
     open.has(k) ? open.delete(k) : open.add(k);
     draw(true);
     log.scrollTop = top;
+    te.moved();
   });
 
   return {

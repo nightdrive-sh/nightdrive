@@ -28,7 +28,6 @@ import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
 
 const REFRESH_MS = 2000;
-const AT_END_PX = 40;      // this close to the bottom still counts as following along
 let view = null;           // { id, el, timer, log, logSig, headSig, footSig, holding, open: runs of steps opened, bar }
 
 export function openDetail(id) {
@@ -43,11 +42,10 @@ export function openDetail(id) {
   view = { id, el, timer: setInterval(load, REFRESH_MS), log: [], logSig: "", headSig: "", footSig: "", holding: false,
            open: new Set() };
   const box = el.querySelector(".log");
-  toEnd(box);        // the round ↓ while you read back (#4952)
-  // following along (at the end) as of the last scroll: a keyboard that comes up makes the log shorter without one
-  view.following = true;
-  box.addEventListener("scroll", () => { if (view) view.following = atEnd(box); }, { passive: true });
-  view.bar = writeBar(el, id, { atEnd: () => atEnd(box), toEnd: () => { box.scrollTop = box.scrollHeight; } });
+  // the round ↓ while you read back (#4952), and the following: at the end, the log stays there through lines,
+  // pictures, folds and a keyboard, and lets go only when scrolled up (#4992)
+  const te = view.te = toEnd(box);
+  view.bar = writeBar(el, id, { atEnd: te.following, toEnd: te.pin });
   el.addEventListener("click", e => {
     if (e.target.closest(".dhead [data-back]")) return close();
     if (questionClick(e)) return;
@@ -109,16 +107,13 @@ function live() {
   return s?.state === "working" || s?.state === "permission";
 }
 
-const atEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < AT_END_PX;
-
 function draw(first) {
   const box = view.el.querySelector(".log");
-  const end = first || atEnd(box);
   view.live = live();
   const sent = pendingHTML(view.id);       // your words on their way, after all the log has
   box.innerHTML = (logHTML(view.log, { live: view.live, open: view.open, text: line }) + sent)
     || '<div class="msg tool">Nothing said yet</div>';
-  if (end) box.scrollTop = box.scrollHeight;
+  if (first) view.te.follow(); else view.te.pin();
 }
 
 // A tap on a run's line opens its steps, another closes them; the log stays where it was scrolled
@@ -127,6 +122,7 @@ function toggle(k) {
   const box = view.el.querySelector(".log"), top = box.scrollTop;
   draw(false);
   box.scrollTop = top;
+  view.te.moved();
 }
 
 function label(s) {
@@ -235,7 +231,4 @@ subscribe(frame);
 // Words sent show at once at the end, following them down, as your own words do
 onPending(id => { if (view?.id === id && view.logSig) draw(true); });
 // The keyboard came or went (keyboard.js): the conversation's end stays in sight when it was
-onViewport(() => {
-  const box = view?.el.querySelector(".log");
-  if (box && view.following) box.scrollTop = box.scrollHeight;
-});
+onViewport(() => view?.te.pin());

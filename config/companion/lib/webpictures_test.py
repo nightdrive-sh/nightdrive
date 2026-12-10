@@ -30,7 +30,7 @@ export const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     "region.js": "export const clock = () => '';",
     "steps.js": "export const logHTML = () => '';",
     "threadline.js": "export const line = () => '';",
-    "toend.js": "export const toEnd = () => ({ check() {} });",
+    "toend.js": "export const toEnd = () => ({ check() {}, follow() {}, pin() {}, moved() {}, following: () => true });",
     "speech.js": "export const Recognition = undefined; export const lang = () => 'en';",
     "package.json": '{"type": "module"}',
 }
