@@ -325,6 +325,8 @@ Item {
             cursorDelegate: Rectangle { width: 2; color: root.c.primary; visible: area.cursorVisible }
             onCursorRectangleChanged: flick.follow(cursorRectangle)
             onCursorPositionChanged: doc.cursorMoved()
+            // A selection gone with the cursor where it was (a click on its end): the cursor's line drawn as it is now
+            onSelectedTextChanged: if (selectedText === "") doc.selectionEnded()
             onWidthChanged: rewidth.restart()
             // A change the field made itself (an input method's text), taken into the Markdown once it is done
             onTextChanged: if (!doc.rendering) Qt.callLater(doc.native)

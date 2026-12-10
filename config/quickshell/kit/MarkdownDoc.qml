@@ -45,7 +45,9 @@ QtObject {
     property bool rendering: false
     property bool moving: false                 // the cursor is being put somewhere by this, not the user
     property string shown: ""                   // the TextEdit's plain text as last drawn, for a change made in it (native)
-    property int cursorLine: -1                 // the line the cursor was on as last drawn: a blank line shows there
+    // The line the cursor was on as last drawn: a blank line shows there. Not moved while text is selected, so lines
+    // don't open and close under a selection dragged back and forth over them (#5004)
+    property int cursorLine: -1
 
     property var undos: []                      // each { text, anchor, cursor } as it was before a step
     property var redos: []
@@ -75,7 +77,7 @@ QtObject {
     // The TextEdit drawn again from the Markdown, the selection put back
     function render(a, cur) {
         rendering = true
-        cursorLine = lineOf(cur)
+        if (a === cur || cursorLine < 0 || cursorLine >= text.split("\n").length) cursorLine = lineOf(cur)
         let r = Live.render(text, c, { raw: raw, pending: pending, lineHeight: lineHeight, cursorLine: cursorLine,
                                          words: words, tags: tags, hideComments: hideComments,
                                          image: imageUrl ? { url: imageUrl, size: imageSize } : null })
@@ -159,8 +161,14 @@ QtObject {
         const p = area.cursorPosition
         if (pending && p !== pending.at) dropPending()
         settleCursor()
-        // A blank line or a code fence takes room only with the cursor on it, and a hidden comment shows only there:
-        // drawn again as the cursor comes or goes
+        showLine()
+    }
+    // A blank line or a code fence takes room only with the cursor on it, and a hidden comment shows only there: drawn
+    // again as the cursor comes or goes, but not while text is selected: the drawn lines stay as they are until the
+    // selection ends (#5004)
+    function selectionEnded() { if (!rendering && !moving) showLine() }
+    function showLine() {
+        if (area.selectionStart !== area.selectionEnd) return
         const line = lineOf(area.cursorPosition)
         if (line !== cursorLine && (bare(line) || bare(cursorLine))) render(anchor(), area.cursorPosition)
     }
@@ -220,7 +228,7 @@ QtObject {
         const sel = area.selectionStart !== area.selectionEnd
         if ((k === Qt.Key_Left || k === Qt.Key_Right) && !ctrl && !alt) {
             const p = area.cursorPosition
-            if (sel && !shift) { const q = k === Qt.Key_Left ? area.selectionStart : area.selectionEnd; moving = true; area.cursorPosition = q; moving = false; return true }
+            if (sel && !shift) { const q = k === Qt.Key_Left ? area.selectionStart : area.selectionEnd; moving = true; area.cursorPosition = q; moving = false; showLine(); return true }
             const q = k === Qt.Key_Left ? Marks.left(marks, text, p) : Marks.right(marks, text, p)
             moving = true
             if (shift) area.moveCursorSelection(q, TextEdit.SelectCharacters)
