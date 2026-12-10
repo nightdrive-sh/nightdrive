@@ -58,7 +58,7 @@ const askBase = card("ask", "message-circle-more", "Ask Claude", askState, {
 export const askCard = { ...askBase, render: el => { el.classList.toggle("needs-computer", !onHub()); askBase.render(el); } };
 // The computer's screen (#4363): the iOS app's own view (RoyalVNC), from bridge 5 on; a browser has no such view, so
 // no card there. It needs the computer on, as Sessions does.
-const desktopState = () => `<span>${store.state?.cached ? "" : "Its screen, here"}</span>`;
+const desktopState = () => `<span>${store.state?.cached ? "" : "View your computer's screen"}</span>`;
 export const desktopCard = card("desktop", "monitor", "Desktop", desktopState, {
   computer: true, when: () => !!window.nightdrive?.desktop, open: () => window.nightdrive.desktop(),
 });
