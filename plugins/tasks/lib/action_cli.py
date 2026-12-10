@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""`tasks action` (#5012): a project's actions listed, run, added, changed and removed. Claude's tools run it too
+(../mcp.json): --card, --asks and --undo are theirs."""
+
+import json
+import os
+
+import action_gate
+import action_state
+import action_store
+import build
+import folders
+import own_list
+import remote
+import store
+
+RUNS = "Runs"           # the card's rows: what allowing it would do
+TELLS = "Tells Claude"
+WHERE = "In"
+
+
+def project(a):
+    if a.project:
+        return store.find_list(a.project)
+    mine = own_list.of_caller()
+    if not mine:
+        raise ValueError("Which project? tasks action PROJECT …")
+    return store.find_list(mine)
+
+
+# Listing
+
+def listing(a):
+    loaded = store.load()
+    if a.project:
+        lst = store.find_list(a.project)
+        rows = [action_state.row(x, lst, loaded) for x in action_state.of_project(lst, loaded)]
+        return {"project": lst["name"], "actions": rows} if a.json else text(rows) or \
+            f"{lst['name']} has no actions: tasks action {lst['name']!r} --add NAME --cmd CMD."
+    lists = {l["id"]: l for l in store.lists()}
+    rows = [action_state.row(x, lists.get(x["list"]), loaded) for x in action_store.load()
+            if x["kind"] == action_store.BUILD or x["list"] in lists]
+    return {"actions": rows} if a.json else text(rows, True) or "No actions: tasks action PROJECT --add NAME --cmd CMD."
+
+
+def said(r):
+    """How one stands, in a few words"""
+    new = f"{len(r['new'])} new" if r.get("new") else ""
+    last = r["last"]
+    at = build.shown(last["at"]) if last and last["at"] else ""
+    if r["running"]:
+        how = "waits for your answer" if r.get("asks") else f"running since {build.shown(r['running']['at'])[11:]}"
+        how += f" (#{r['number']})" if r.get("number") else ""
+    elif not last:
+        how = "" if new else "not run yet"
+    elif last.get("lost"):
+        how = f"cut off {at}"
+    elif last["ok"] is None:
+        how = f"#{r['number']}, {at}"
+    else:
+        how = f"ok {at}" if last["ok"] else f"failed {at} (exit {last['code']})" + (f": {r['log']}" if r["log"] else "")
+    return ", ".join(x for x in (new, how) if x)
+
+
+def text(rows, projects=False):
+    out, head = [], None
+    for r in sorted(rows, key=lambda r: ((r["project"] or r.get("repo", "")).lower() if projects else "",
+                                         r["group"].lower())):
+        under = " · ".join(x for x in ((r["project"] or r.get("repo", "")) if projects else "", r["group"]) if x)
+        if under != head and (under or head):
+            out += ([""] if out else []) + ([under] if under else [])
+        head = under
+        marks = [r["kind"]] * (r["kind"] != action_store.COMMAND) + ["asks first"] * r["confirm"]
+        out.append("  " + r["name"] + (f" ({', '.join(marks)})" if marks else "") + f"  {said(r)}")
+    return "\n".join(out)
+
+
+# Changes
+
+def given(a, was, lst):
+    """The action the options make of was (a new one's defaults, or the one changed)"""
+    new = dict(was)
+    if a.cmd is not None and a.ask is not None:
+        raise ValueError("An action is either a command (--cmd) or Claude's instruction (--ask).")
+    if a.ask is not None:
+        if was["kind"] == action_store.BUILD:
+            raise ValueError("A build runs its command.")
+        new.update(kind=action_store.CLAUDE, instruction=a.ask, terminal=False)
+    if a.cmd is not None:
+        new.update(command=a.cmd, kind=was["kind"] if was["kind"] == action_store.BUILD else action_store.COMMAND)
+    for k in ("group", "icon", "confirm", "terminal"):
+        if getattr(a, k) is not None:
+            new[k] = getattr(a, k)
+    if a.name is not None:
+        new["name"] = a.name
+    if a.dir is not None:
+        if was["kind"] == action_store.BUILD:
+            raise ValueError("A build runs in its repo's checkout.")
+        new["dir"] = action_store.folder(a.dir, folders.folder(lst))
+        if remote.parse(new["dir"]) and new["kind"] != action_store.CLAUDE:
+            raise ValueError("A command runs on this computer: give a folder here, and use ssh in the command.")
+    new = action_store.checked(new)
+    # A name kept isn't asked about: two repos' builds may be called alike (TestFlight), and each is changed by its id
+    for x in action_state.of_project(lst) if a.add is not None or new["name"] != was["name"] else []:
+        if x["id"] != new["id"] and x["name"].lower() == new["name"].lower():
+            raise ValueError(f"{lst['name']} has an action called {x['name']} already: --edit changes it.")
+    return new
+
+
+def named(a, lst):
+    """(was, name) for --add (None), --edit, or --set: the one so called, else a new one"""
+    if a.add is not None:
+        return None, a.add
+    ref = a.edit if a.edit is not None else a.set
+    try:
+        return action_state.find(lst, ref), ref
+    except ValueError:
+        if a.edit is not None or any(x["name"].lower() == ref.lower() for x in action_state.of_project(lst)):
+            raise
+        return None, ref
+
+
+def wanted(a, lst):
+    """(was, new) of --add, --edit or --set"""
+    was, name = named(a, lst)
+    base = was or action_store.whole({"kind": action_store.COMMAND, "id": action_store.new_id(), "list": lst["id"], "name": name})
+    return was, given(a, base, lst)
+
+
+def change(a, lst):
+    was, new = wanted(a, lst)
+    if was:
+        action_gate.keep(was, new)
+    new, token = action_store.put(new, was)
+    r = action_state.row(new, lst, store.load())
+    return dict(r, undo=token, made=was is None) if a.json else f"{'Changed' if was else 'Added'}: {new['name']}"
+
+
+def remove(a, lst):
+    action = action_state.find(lst, a.remove)
+    action_gate.keep(action, None)
+    if action_state.row(action, lst, store.load())["running"]:
+        raise ValueError(f"{action['name']} runs now: remove it once it has ended.")
+    token = action_store.remove(action)
+    action_state.forget(action)
+    return {"removed": action["name"], "project": lst["name"], "undo": token} if a.json else f"Removed: {action['name']}"
+
+
+def run(a, lst):
+    action = action_state.find(lst, a.run)
+    as_shown(action, lst)
+    action_gate.ask(action, a.yes, a.json)
+    action_state.start(action, lst)
+    r = action_state.row(action, lst, store.load())
+    if a.json:
+        return r
+    return f"{action['name']} started" + (f": #{r['number']}" if r.get("number") else
+                                          f", its output in {r['log']}" if r["log"] else "")
+
+
+# Claude's card
+
+def facts(action, lst):
+    out = {TELLS: action["instruction"]} if action["kind"] == action_store.CLAUDE else {RUNS: action["command"]}
+    return {**out, WHERE: action_state.folder(action, lst) or "(the project has no folder here)"}
+
+
+def as_shown(action, lst):
+    """The run Claude's card allowed is the one that starts: refused when the action was changed under the card"""
+    try:
+        shown = json.loads(os.environ.get("NIGHTDRIVE_MCP_CARD") or "{}")
+    except ValueError:
+        shown = {}
+    now = facts(action, lst)
+    if isinstance(shown, dict) and any(k in (RUNS, TELLS, WHERE) and now.get(k) != v for k, v in shown.items()):
+        raise ValueError(f"{action['name']} was changed while the user was asked: it wasn't run.")
+
+
+def card(a, lst):
+    """What the card of a run, a change or a removal shows besides the call's own arguments"""
+    if a.run is not None:
+        action = action_state.find(lst, a.run)
+        out = {"Project": lst["name"], "Action": action["name"], **facts(action, lst)}
+        if action["kind"] == action_store.BUILD:
+            new = build.status(action["checkout"], action)["new"]
+            out["Takes in"] = ", ".join(f"#{t['number']}" for t in new) or "nothing new"
+        return out
+    if a.remove is not None:
+        action = action_state.find(lst, a.remove)
+        return {"Project": lst["name"], "Action": action["name"], **facts(action, lst)}
+    was, new = wanted(a, lst)
+    out = {"Project": lst["name"], "Change": f"{was['name']} changed" if was else "A new action", **facts(new, lst)}
+    if was and facts(was, lst) != facts(new, lst):
+        out["Was"] = was["command"] or was["instruction"]
+    if was and was["confirm"] and not new["confirm"]:
+        out["Asks first"] = "no longer"
+    return out
+
+
+def asks(a, lst):
+    """Claude's change asks on screen when it changes what a click on the action would do, or drops its question"""
+    was, new = wanted(a, lst)
+    quiet = was and all(was[k] == new[k] for k in was if k not in ("group", "icon", "confirm")) \
+        and not (was["confirm"] and not new["confirm"])
+    return "no" if quiet else "yes"
+
+
+def log(a, lst):
+    r = action_state.row(action_state.find(lst, a.log), lst, store.load())
+    if not r["log"]:
+        raise ValueError(f"{r['name']} keeps no log" + (f": tasks thread {r['number']}." if r.get("number") else "."))
+    if a.json:
+        return {"log": r["log"]}
+    try:
+        with open(r["log"], encoding="utf-8", errors="replace") as f:
+            return f.read().rstrip("\n")
+    except FileNotFoundError:
+        raise ValueError(f"{r['name']} hasn't been run yet.") from None
+
+
+def cmd_action(a):
+    if a.undo is not None:
+        was, now, _ = action_store.read_token(a.undo)
+        if now:
+            action_gate.keep(now, was)
+        out = action_store.undo(a.undo)
+        return {"restored": out["name"]} if a.json else f"Put back as it was: {out['name']}"
+    changes = [x for x in (a.add, a.edit, a.set) if x is not None]
+    if len(changes) + sum(x is not None for x in (a.run, a.remove, a.log)) > 1:
+        raise ValueError("One thing at a time: --add, --edit, --run, --remove or --log.")
+    if changes or a.run is not None or a.remove is not None:
+        lst = project(a)
+        if a.card:
+            return card(a, lst)
+        if a.asks:
+            return asks(a, lst)
+        return change(a, lst) if changes else run(a, lst) if a.run is not None else remove(a, lst)
+    if a.log is not None:
+        return log(a, project(a))
+    if any(getattr(a, k) is not None for k in ("name", "cmd", "ask", "dir", "group", "icon", "confirm", "terminal")):
+        raise ValueError("Which action? --add NAME makes one, --edit NAME changes one.")
+    return listing(a)
+
+
+def add_commands(command):
+    import argparse
+    c = command("action", cmd_action)
+    c.add_argument("--add", metavar="NAME", help="a new action: --cmd or --ask, and the rest")
+    c.add_argument("--edit", metavar="NAME", help="change one: what is given of --name, --cmd, --ask and the rest")
+    c.add_argument("--set", metavar="NAME", help="--edit the one so called, else --add it")
+    c.add_argument("--run", metavar="NAME", help="run it, in the background")
+    c.add_argument("--remove", metavar="NAME")
+    c.add_argument("--log", metavar="NAME", help="its last run's output")
+    c.add_argument("--name", help="with --edit: its new name")
+    c.add_argument("--cmd", help="its command, run with bash")
+    c.add_argument("--ask", metavar="TEXT", help="Claude's instruction, in a command's place: a session carries it out")
+    c.add_argument("--dir", help="the folder it runs in (default, and with \"\": the project's)")
+    c.add_argument("--group", help="the menu's section it goes under")
+    c.add_argument("--icon", help="a Lucide icon's name")
+    yes_no = argparse.BooleanOptionalAction
+    c.add_argument("--confirm", action=yes_no, default=None, help="ask before every run")
+    c.add_argument("--terminal", action=yes_no, default=None, help="run it in a terminal window")
+    c.add_argument("--yes", action="store_true", help="with --run: one that asks first, without asking")
+    c.add_argument("--card", action="store_true", help=argparse.SUPPRESS)
+    c.add_argument("--asks", action="store_true", help=argparse.SUPPRESS)
+    c.add_argument("--undo", help=argparse.SUPPRESS)
+    c.add_argument("project", nargs="?", default="")

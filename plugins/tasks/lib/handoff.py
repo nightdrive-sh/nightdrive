@@ -190,5 +190,8 @@ def access_key(project):
 
 def asks(ref):
     """Access's key for tasks_run and tasks_message (asks_if): the task's project, and the computer that asks"""
-    lst, _, _ = store.find(ref)
+    import action_claude    # here: it imports this file
+    lst, _, task = store.find(ref)
+    if action_claude.asks_first(task.get("UID")):
+        return "yes"        # a deploy to production, run once, isn't run again on the project's once-only Allow
     return access_key(lst["name"])

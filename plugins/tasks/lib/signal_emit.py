@@ -1,6 +1,6 @@
 """Tasks on the signal bus (docs/signals.md, signals.json, Dashboard #3770): task.added, task.done, task.snoozed and
 task.trashed from cli.py's changes (the window and Claude's tools both run it), task.due from the minute timer,
-task.asking from a run's permit.py.
+task.asking from a run's permit.py, tasks.action.ended from a project's actions.
 
 Sending never waits: one datagram to the bus's emit socket, and with no bus nothing is sent and nothing fails, so a
 change never depends on the bus. Kept to the standard library: Tasks works without the rest of Nightdrive.
@@ -95,6 +95,11 @@ def asking(number, name, sid, tool, given):
     return send("task.asking", {"number": number or 0, "name": (name or "")[:FIELD_MAX], "sid": sid,
                                 "reason": "question" if tool == "AskUserQuestion" else "permission",
                                 "tool": tool[:FIELD_MAX], "what": question}, key=sid)
+
+
+def action_ended(data):
+    """A project's action or build that ended (action_end.py, #5012); its id is the key, so a rule can follow one"""
+    return send("tasks.action.ended", data, key=data["id"])
 
 
 def muted(topic):

@@ -7,40 +7,33 @@ what its end leaves.
 Good (exit 0): the build is the last one (its start's time and commit, the number it printed), each task it took in
 gets a note line ("TestFlight build 142, 8ba4dd5c1") and its steps that send such a build ticked, and the count starts
 again. Failed: the last good build stays, so its tasks are still new, and the failure is kept with the log's tail.
-Either way a notification says so (NIGHTDRIVE_BUILD_NO_NOTIFY=1: none, the tests').
+Either way the signal tasks.action.ended says so, and its rule's notification (action_end.py).
 """
 
-import fcntl
 import os
 import re
 import subprocess
 import sys
-import time
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import action_end  # noqa: E402
 import build      # noqa: E402
+import file_lock  # noqa: E402
 import ics        # noqa: E402
 import steps      # noqa: E402
 import store      # noqa: E402
 import track      # noqa: E402
 
-TAIL = 8            # the log's last lines a failure's notification and state keep
 # The build's number as a build script prints it ("==> build number: 142", "Build 142"): the last one printed
 NUMBER = re.compile(r"build[ _-]?(?:number)?\s*[:#=]?\s*(\d+)\b", re.IGNORECASE)
-ICON = "lucide:list-checks"
 HOLD_S = 5          # how long its lock may be had by another before it counts as another build
 
 
 def number_in(out):
     found = NUMBER.findall(out)
     return found[-1] if found else ""
-
-
-def tail(out):
-    lines = [x for x in out.rstrip().splitlines() if x.strip()]
-    return "\n".join(lines[-TAIL:])
 
 
 def sends(step, name, command):
@@ -66,32 +59,12 @@ def note_tasks(numbers, name, command, line):
             store.save(path, task)
 
 
-def notify(summary, body):
-    if os.environ.get("NIGHTDRIVE_BUILD_NO_NOTIFY"):
-        return
-    try:
-        subprocess.run(["notify-send", "-a", "Tasks", "-i", ICON, "--", summary, body], timeout=10,
-                       stdin=subprocess.DEVNULL, capture_output=True)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-
-
 def hold(top):
-    """build.alive's sign that this build runs: its lock, held until the process ends (its fd closed by the kernel,
-    whatever the end). Not passed on to the build's own command, which may leave a daemon behind"""
-    path = build.lock_path(top)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
-    until = time.monotonic() + HOLD_S
-    while True:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return fd
-        except BlockingIOError:
-            # A status's probe holds it for an instant (build.alive): only a build that lasts is another's
-            if time.monotonic() >= until:
-                sys.exit(f"A build for {top} is running already.")
-            time.sleep(0.05)
+    """build.alive's sign that this build runs: its lock, held until the process ends"""
+    try:
+        return file_lock.take(build.lock_path(top), HOLD_S)
+    except file_lock.Busy:
+        sys.exit(f"A build for {top} is running already.")
 
 
 def run(top):
@@ -126,15 +99,17 @@ def run(top):
             state["last"] = {"at": running["at"], "commit": commit, "number": n, "tasks": tasks}
             state.pop("failed", None)
         else:
-            state["failed"] = {"at": running["at"], "code": code, "tail": tail(out)}
+            state["failed"] = {"at": running["at"], "code": code, "tail": action_end.tail(out)}
         build.save_state(top, state)
     if code == 0:
         line = f"{name} build {n}, {commit[:9]}" if n else f"{name} build, {commit[:9]}"
         note_tasks(tasks, name, cfg["command"], line)
-        notify(f"{name} {n} done" if n else f"{name} done",
-               (", ".join(f"#{x}" for x in tasks) or "No new tasks") + f" · {build.repo_name(top)}")
+        action_end.tell(cfg["id"], name, build.repo_name(top), 0, f"{name} {n} done" if n else f"{name} done",
+                        (", ".join(f"#{x}" for x in tasks) or "No new tasks") + f" · {build.repo_name(top)}", log,
+                        "build", running.get("by"))
     else:
-        notify(f"{name} failed", tail(out) or f"exit {code}: {log}")
+        action_end.tell(cfg["id"], name, build.repo_name(top), code, f"{name} failed (exit {code})",
+                        action_end.tail(out), log, "build", running.get("by"))
     return code
 
 

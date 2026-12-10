@@ -381,7 +381,8 @@ def _terminal(ref, kind, text, model, effort, given, background, acct):
     else:
         argv += ["--session-id", sid, "--", first(n, task, text, kind, where, lst)]
     # terminal-or-claude takes the account from CLAUDE_CONFIG_DIR, the default without it
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+    # NIGHTDRIVE_MCP*: the tool call's that opens it (tasks_run terminal), which its own commands aren't (action_gate)
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR" and not k.startswith("NIGHTDRIVE_MCP")}
     if account.env_value(conf):
         env["CLAUDE_CONFIG_DIR"] = account.env_value(conf)
     connectors.apply(env, mcp_servers.env(lst, conf, folder(lst)))

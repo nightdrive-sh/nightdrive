@@ -31,7 +31,7 @@ class _Held:
 
 def _flock(path, until, busy):
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
     while True:
         try:
             # Asked again and again, not waited for: LOCK_EX alone has no time limit
@@ -45,6 +45,13 @@ def _flock(path, until, busy):
         except BaseException:
             os.close(fd)
             raise
+
+
+def take(path, wait):
+    """path's lock for as long as this process lives (a build or an action running: held_elsewhere tells the others),
+    or Busy after wait seconds: another's probe has it for an instant. Its fd isn't passed on to a child, which may
+    leave a daemon behind"""
+    return _flock(path, time.monotonic() + wait, f"{path.name} is held by another process.")
 
 
 def held_elsewhere(path):

@@ -171,6 +171,30 @@
       },
       "examples": ["when I clear a quick task"],
       "source": "Tasks' quick tasks, quick.py (#4488)"
+    },
+    {
+      "name": "tasks.action.ended",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A project's action (a command run from Tasks: a deploy, a publish) or build ended, well or badly. A Claude action ends as its task's run does (task.ready).",
+      "data": {
+        "id": "the action's id",
+        "name": "its name",
+        "project": "its project (a build: its repo)",
+        "kind": "command or build",
+        "result": "ok or failed",
+        "code": "its command's exit code, 0 for ok",
+        "title": "the notification's title: how it went",
+        "text": "its text: the project, or a failure's last lines (a build: the tasks it took in)",
+        "log": "the file its output is in, \"\" for one run in a terminal",
+        "by": "who started it: user, or claude"
+      },
+      "examples": ["when the production deploy fails, alarm me", "when a TestFlight build is done, tell my phone"],
+      "source": "a project's actions, lib/action_end.py (#5012)",
+      "notify": {"title": "{title}", "body": "{text}", "app": "Tasks", "icon": "lucide:list-checks",
+                 "tag": "tasks-action-{id}",
+                 "actions": [{"label": "Open the log", "run": ["xdg-open", "{log}"], "click": true, "if": "log"}]}
     }
   ]
 }

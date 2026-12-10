@@ -131,7 +131,17 @@ at your screen's scale, with the menu or launcher level the change is in open, a
 (`tasks try ID [app:NAME|terminal|sandbox]`, `--list`; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher`,
 `sandbox:desktop` pick what opens). A branch that changes only documentation (`*.md`, `docs/`) has no Try, only Land.
 
-**A build** (TestFlight, say) collects what landed in a repo into one build, for a repo built often by hand: set
+**Actions** are what a project needs run by hand (publish the website to staging, deploy to production), set on this
+computer alone: `tasks action PROJECT --add "Website to staging" --cmd ./publish.sh --group Website` adds one, `--run
+NAME` runs it in the project's folder (`--dir` another) in the background, and a notification says how it went; `tasks
+action PROJECT` shows each one's last run (`--json`), `--log NAME` its output. `--confirm` makes it ask before every run
+(a script gives `--yes`), `--terminal` runs it in a terminal window, `--edit NAME` changes it and `--remove NAME` takes
+it away. `--ask "Publish to staging and check the page"` in place of `--cmd` makes it Claude's: running it starts a
+session in the project's own folder on a task of its own, where its report comes; while that task is open, it is run
+again there. Claude runs one when you ask for it and adds them (`tasks_action_run`, `tasks_action_set`), asking you on
+screen.
+
+**A build** (TestFlight, say) is an action that collects what landed in a repo into one build, for a repo built often by hand: set
 one with `tasks build REPO_PATH --set --name TestFlight --cmd 'tools/mac.sh ./build.sh'` (run with bash in the checkout;
 `--log FILE` for its output, else `~/.local/state/nightdrive/tasks/builds/REPO.log`), this computer's alone. The ⋯ menu
 of each project whose tasks land there then starts with *Build TestFlight · 2 new: #4380, #4382*, the tasks landed since
@@ -312,7 +322,8 @@ in `~/.config/nightdrive/tasks`; `NIGHTDRIVE_TASKS_CONFIG` names another.
 
 Tasks sends `task.added`, `task.done` (yours), `task.ready` (Claude says it is done), `task.snoozed` and `task.trashed` (with `by`: `user` or `claude`) and
 `task.due` when a task's time comes, each with the task's `id`, `title`, `list` and `due`, and `quick.added` and
-`quick.done` for quick tasks (`kind`, `title`, `app`, `by`), for rules ([Signals](../../docs/signals.md)):
+`quick.done` for quick tasks (`kind`, `title`, `app`, `by`), and `tasks.action.ended` when a project's action or build
+ends (`name`, `project`, `result`: `ok` or `failed`), for rules ([Signals](../../docs/signals.md)):
 "when a task in the Home list comes due, turn on the hall light". `nightdrive signals watch 'task.*'` shows them.
 
 ## Where they are

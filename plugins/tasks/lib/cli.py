@@ -30,6 +30,7 @@
     cli.py chat ACTION KEY [TEXT]   another app's own Claude conversation: Story's (chat.py)
     cli.py ask (--question KEY | --text T) ID...   Ask's question, a read-only turn (ask.py)
     cli.py attach | attachments | detach    a task's files, kept beside it (attach.py)
+    cli.py action [PROJECT] [--run NAME]   a project's actions (action_store.py, action_cli.py)
     cli.py build [REPO] [--start]   a repo's Build button: the tasks landed since its last build (build.py)
     cli.py paste | unpaste          a picture pasted or dropped into a message field (paste.py)
     cli.py batch --json             many edit/done/undone/trash/snooze/restore at once, their arguments as JSON on stdin (batch.py)
@@ -54,6 +55,7 @@ import json
 import sys
 from datetime import datetime
 
+import action_cli
 import added
 import archive
 import ask
@@ -593,6 +595,7 @@ def parser():
     note_write.add_commands(command)
     quick.add_commands(command)
     build.add_commands(command)
+    action_cli.add_commands(command)
     batch.add_commands(command, parser)
     return p
 

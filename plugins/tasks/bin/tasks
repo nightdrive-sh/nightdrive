@@ -114,6 +114,8 @@ Usage: tasks [command]
   try ID [TARGET]   its worktree's change tried: an app's window from it, or a terminal there (--list: what there is)
   build [REPO]   a repo's build (TestFlight): the tasks landed since the last one (--json; --start runs it;
                  --set --name NAME --cmd CMD [--log FILE] in the repo gives it one, --remove, --mark-built)
+  action [PROJECT]   its actions (--json): --run NAME [--yes], --log NAME, --remove NAME; --add or --edit NAME with
+                 --cmd CMD or --ask "what Claude does", --dir, --group, --icon, --confirm, --terminal, --name
   worktrees      the tasks' worktrees (--tidy: removes those of done tasks whose branch has landed)
   list-new NAME          a new list
   list-rename LIST NAME  give a list another name (LIST: its name or id)
@@ -187,7 +189,7 @@ case ${1:-open} in
   # Every command of cli.py's is in one of these two lines (commands_test.py holds it, mcp.json's and the README's
   # too): one missing fell to the usage, as unland did, Claude's tasks_unland and tasks_land's undo with it (#4692)
   lists|list|when|show|thread|runs|asks|try|attachments|chat|card) cli "$@" ;;
-  add|edit|done|step|box|note|quick|undone|accept|snooze|move|trash|restore|batch|list-new|list-rename|list-remove|list-look|list-pin|list-archive|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|unland|worktrees|attach|detach|paste|unpaste|seen|build) change "$@" ;;
+  add|edit|done|step|box|note|quick|undone|accept|snooze|move|trash|restore|batch|list-new|list-rename|list-remove|list-look|list-pin|list-archive|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|unland|worktrees|attach|detach|paste|unpaste|seen|build|action) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

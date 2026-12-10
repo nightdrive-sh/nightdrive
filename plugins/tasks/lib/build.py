@@ -7,32 +7,33 @@ sent again and again for tasks that landed one after another. So a repo can have
 them: the tasks landed in it since the last good build (landing.py's record, by time: a landing before the build's
 start was in its tree), and one press builds them all. A personal thing, not every user's: no config, no button.
 
-    builds.json (~/.config/nightdrive/tasks): {checkout: {name, command, log}}, this computer's like the folders.
-        name: the button's word ("TestFlight"); command: run with bash in the checkout; log: the file its output goes
-        to ("" for the state folder's builds/<repo>.log)
+A build is one of the project's actions (action_store.py, #5012), of kind build: name is the button's word ("TestFlight"),
+command is run with bash in the checkout, log is the file its output goes to ("" for the state folder's
+builds/<repo>.log). How it stands:
+
     builds.json (~/.local/state/nightdrive/tasks): {checkout: {last, failed, running, since}}
         last: the last good build {at, commit, number, tasks}; failed: the last failure after it {at, code, tail};
         running: {at, pid, commit, tasks} while one runs; since: where counting begins before any build (--mark-built)
     builds/.<repo>-<hash>.lock (the state folder): its runner holds it while it runs (#4699): a pid alone was
         another process's after a restart, and the button said "already running" for a build long dead
 
-The press starts `build.py run CHECKOUT` in a unit of its own (build_run.py), so the build goes on when Tasks closes.
+The press starts build_run.py in a unit of its own (background.py), so the build goes on when Tasks closes.
 """
 
 import hashlib
 import json
 import os
-import subprocess
-import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import action_store
+import background
 import file_lock
 import landing
 import numbering
+import signal_emit
 import store
 
-CONFIG = store.CONFIG / "builds.json"
 STATE = store.STATE / "builds.json"
 LOGS = store.STATE / "builds"
 NAME_MAX = 30           # the button's word
@@ -42,11 +43,8 @@ START_GRACE = 60        # seconds a started build may take to write its pid befo
 # The config
 
 def configs():
-    try:
-        got = json.loads(CONFIG.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return {k: v for k, v in got.items() if isinstance(v, dict) and v.get("command")} if isinstance(got, dict) else {}
+    """{checkout: {name, command, log, confirm}} of the builds set"""
+    return action_store.builds()
 
 
 def repo_name(checkout):
@@ -75,18 +73,12 @@ def set_config(path, name, command, log=""):
         raise ValueError(f"A build needs a name, at most {NAME_MAX} characters (--name TestFlight).")
     if not command:
         raise ValueError("A build needs its command (--cmd 'tools/mac.sh ./build.sh'), run in the checkout.")
-    with store.locked():
-        every = store.read_json(CONFIG)     # one that can't be read isn't written over (#4699)
-        every[top] = {"name": name, "command": command, "log": os.path.expanduser(log) if log else ""}
-        store.write(CONFIG, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+    action_store.put_build(top, name, command, os.path.expanduser(log) if log else "")
     return top
 
 
-@store.locked()
 def remove_config(top):
-    every = store.read_json(CONFIG)
-    every.pop(top, None)
-    store.write(CONFIG, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+    action_store.remove(configs()[top])
 
 
 def log_path(top, cfg=None):
@@ -140,8 +132,13 @@ def lock_path(top):
 
 
 def alive(running, top):
-    """Whether the build recorded as running still is: its runner holds its lock (lock_path), or it was started a
-    moment ago and its runner hasn't taken it yet (its pid 0 until then)"""
+    """Whether the build recorded as running still is"""
+    return live(running, lock_path(top))
+
+
+def live(running, lock):
+    """Whether what is recorded as running (a build, an action: action_state.py) still is: its runner holds its lock,
+    or it was started a moment ago and its runner hasn't taken it yet (its pid 0 until then)"""
     if not running:
         return False
     if not running.get("pid"):
@@ -149,7 +146,7 @@ def alive(running, top):
             return datetime.now(timezone.utc) - instant(running["at"]) < timedelta(seconds=START_GRACE)
         except (KeyError, TypeError):
             return False
-    return file_lock.held_elsewhere(lock_path(top))
+    return file_lock.held_elsewhere(lock)
 
 
 # What is new since the last build
@@ -241,30 +238,10 @@ def start(top):
         if alive(state.get("running"), top):
             raise ValueError(f"{cfg['name']} is already running for {repo_name(top)}.")
         tasks = [n for n, _ in landings(top, since(state))]
-        state["running"] = {"at": now(), "pid": 0, "commit": commit, "tasks": tasks}
+        state["running"] = {"at": now(), "pid": 0, "commit": commit, "tasks": tasks, "by": signal_emit.by()}
         save_state(top, state)
-    spawn(top)
+    background.start(background.script("build_run.py", top))
     return status(top, cfg)
-
-
-def spawn(top):
-    """As due.py's: a systemd unit of its own, so it outlives Tasks' window; else a process of its own"""
-    import shutil
-    run = [sys.executable, str(Path(__file__).resolve().parent / "build_run.py"), top]
-    quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    carry = ("NIGHTDRIVE_TASKS_DIR", "NIGHTDRIVE_TASKS_CONFIG", "XDG_STATE_HOME", "XDG_DATA_HOME",
-             "NIGHTDRIVE_TASKS_NO_SIGNALS", "NIGHTDRIVE_BUILD_NO_NOTIFY")
-    if shutil.which("systemd-run") and not os.environ.get("NIGHTDRIVE_BUILD_NO_UNIT"):
-        env = [f"--setenv={k}={os.environ[k]}" for k in carry if k in os.environ]
-        try:
-            if subprocess.run(["systemd-run", "--user", "--collect", "--quiet", *env, "--"] + run, timeout=20,
-                              **quiet).returncode == 0:
-                return
-        except subprocess.TimeoutExpired:
-            return
-        except OSError:
-            pass
-    subprocess.Popen(run, start_new_session=True, **quiet)
 
 
 # The command
@@ -301,7 +278,9 @@ def cmd_build(a):
         return "\n\n".join(text(s) for s in every) or "No builds: tasks build REPO --set --name NAME --cmd CMD."
     else:
         top = find(a.repo)
+        import action_gate      # here: only a start and a removal ask
         if a.remove:
+            action_gate.keep(configs()[top], None)
             remove_config(top)
             return {"removed": repo_name(top)} if a.json else f"No build for {repo_name(top)} any more."
         if a.mark_built:
@@ -311,6 +290,8 @@ def cmd_build(a):
                 state.pop("last", None)
                 state.pop("failed", None)
                 save_state(top, state)
+        if a.start:
+            action_gate.ask(configs()[top], a.yes, a.json)
         out = start(top) if a.start else status(top)
     return out if a.json else text(out)
 
@@ -318,6 +299,7 @@ def cmd_build(a):
 def add_commands(command):
     c = command("build", cmd_build)
     c.add_argument("--start", action="store_true", help="run the build now, in the background")
+    c.add_argument("--yes", action="store_true", help="with --start: one that asks before it runs, without asking")
     c.add_argument("--set", action="store_true", help="give the repo (a path) a build: --name, --cmd, --log")
     c.add_argument("--name", help="the button's word: TestFlight")
     c.add_argument("--cmd", help="the command, run with bash in the checkout")

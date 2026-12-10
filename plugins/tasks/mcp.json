@@ -552,6 +552,95 @@
       "timeout": 60,
       "class": "act",
       "area": "tasks"
+    },
+    {
+      "name": "tasks_actions",
+      "title": "A project's actions",
+      "description": "The actions of a project in Nightdrive Tasks: what it needs run by hand, set on this computer (publish the website to staging, deploy to production, a TestFlight build). Each has its name, kind (command: run with bash; claude: an instruction a session of its own carries out, on a task, number; build: takes in the tasks landed since the last one, new), what it runs and where (dir), group, whether it asks before each run (confirm), whether it runs now (running) and how its last run ended (last: {ok, code, at, tail}; a claude action's ok is null: its task says), and the file its output is in (log). Without project, every project's.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "title": "Project", "description": "The project's list name, as tasks_list gives the lists; empty: every project"}
+        },
+        "additionalProperties": false
+      },
+      "command": ["tasks", "action", "--json", ["--", "{project}"]],
+      "mask": ["actions.command", "actions.instruction", "actions.last.tail", "actions.new.title"],
+      "class": "read",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_action_run",
+      "title": "Run a project's action",
+      "description": "Runs one of a project's actions (tasks_actions lists them), when the user asks for what it does: \"publish the website to staging\". A command or a build goes on in the background, and this answers at once: a notification tells the user how it ended, and tasks_actions says it (last) and where its output is (log). A claude action starts its session, on a task of its own (number). One that runs already is refused. The user allows each run on screen.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "title": "Project", "description": "The project's list name", "minLength": 1},
+          "action": {"type": "string", "title": "Action", "description": "The action's name", "minLength": 1}
+        },
+        "required": ["project", "action"],
+        "additionalProperties": false
+      },
+      "card": ["tasks", "action", "--json", "--card", "--run", "{action}", "--", "{project}"],
+      "command": ["tasks", "action", "--json", "--yes", "--run", "{action}", "--", "{project}"],
+      "mask": ["command", "instruction", "last.tail", "new.title"],
+      "timeout": 60,
+      "class": "act",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_action_set",
+      "title": "Add or change a project's action",
+      "description": "Adds an action to a project in Nightdrive Tasks, or changes the one so called (only what you give): a button in the project's Actions menu for what it needs run by hand. Either a command (a script that needs no thinking: fast, no tokens, a notification at the end; test it first when that is harmless) or an instruction for a Claude session (when errors need judgement, or something is checked after), never both. Give confirm for what is hard to take back (production). It runs in the project's folder unless folder says otherwise, this computer's alone. The user sees what it will run and allows it on screen. Agree on it with the user first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "title": "Project", "description": "The project's list name", "minLength": 1},
+          "action": {"type": "string", "title": "Action", "description": "Its name, short, as the menu shows it: Website to staging. One the project has is changed", "minLength": 1},
+          "command": {"type": "string", "title": "Runs", "description": "The command, run with bash -c", "minLength": 1},
+          "instruction": {"type": "string", "title": "Tells Claude", "description": "What the session does, in place of a command: whole, as it knows nothing of this conversation", "minLength": 1},
+          "folder": {"type": "string", "title": "In the folder", "description": "Where it runs, if not the project's folder; empty: back to that"},
+          "group": {"type": "string", "title": "Group", "description": "The menu's section: Website. Empty: none"},
+          "icon": {"type": "string", "title": "Icon", "description": "A Lucide icon's name: rocket, globe, cloud-upload. Empty: the default"},
+          "confirm": {"type": "string", "enum": ["confirm", "no-confirm"], "title": "Asks first", "description": "confirm: it asks the user before every run"},
+          "terminal": {"type": "string", "enum": ["terminal", "no-terminal"], "title": "In a terminal", "description": "terminal: a command that asks something runs in a terminal window"},
+          "new_name": {"type": "string", "title": "New name", "description": "Another name for an action the project has", "minLength": 1}
+        },
+        "required": ["project", "action"],
+        "additionalProperties": false
+      },
+      "asks_if": ["tasks", "action", "--asks", ["--cmd", "{command}"], ["--ask", "{instruction}"], ["--dir", "{folder}"], ["--group", "{group}"], ["--icon", "{icon}"], ["--{confirm}"], ["--{terminal}"], ["--name", "{new_name}"], "--set", "{action}", "--", "{project}"],
+      "card": ["tasks", "action", "--json", "--card", ["--cmd", "{command}"], ["--ask", "{instruction}"], ["--dir", "{folder}"], ["--group", "{group}"], ["--icon", "{icon}"], ["--{confirm}"], ["--{terminal}"], ["--name", "{new_name}"], "--set", "{action}", "--", "{project}"],
+      "command": ["tasks", "action", "--json", ["--cmd", "{command}"], ["--ask", "{instruction}"], ["--dir", "{folder}"], ["--group", "{group}"], ["--icon", "{icon}"], ["--{confirm}"], ["--{terminal}"], ["--name", "{new_name}"], "--set", "{action}", "--", "{project}"],
+      "undo": ["tasks", "action", "--json", "--undo", "{undo}"],
+      "notice": "Saved the action {name} in {project}",
+      "notify": false,
+      "reply": ["id", "name", "kind", "project", "group", "dir", "confirm", "terminal", "made"],
+      "class": "change",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_action_remove",
+      "title": "Remove a project's action",
+      "description": "Removes an action from a project's Actions menu in Nightdrive Tasks (tasks_actions lists them), when the user asks for it. A build's count of new tasks stays, should it be set again. The user can undo it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "title": "Project", "description": "The project's list name", "minLength": 1},
+          "action": {"type": "string", "title": "Action", "description": "The action's name", "minLength": 1}
+        },
+        "required": ["project", "action"],
+        "additionalProperties": false
+      },
+      "card": ["tasks", "action", "--json", "--card", "--remove", "{action}", "--", "{project}"],
+      "command": ["tasks", "action", "--json", "--remove", "{action}", "--", "{project}"],
+      "undo": ["tasks", "action", "--json", "--undo", "{undo}"],
+      "notice": "Removed the action {removed} from {project}",
+      "reply": ["removed", "project"],
+      "class": "change",
+      "deletes": true,
+      "area": "tasks"
     }
   ]
 }

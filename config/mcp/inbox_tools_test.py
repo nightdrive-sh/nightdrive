@@ -129,7 +129,7 @@ class NotifyTest(unittest.TestCase):
         found, problems = registry.read_file(HERE.parents[1] / "plugins/tasks/mcp.json", HERE, None)
         self.assertEqual(problems, [])
         loud = {t.name for t in found if t.cls == "change" and t.spec.get("notify", True)}
-        self.assertEqual(loud, {"tasks_trash", "tasks_list_remove"})
+        self.assertEqual(loud, {"tasks_trash", "tasks_list_remove", "tasks_action_remove"})
         # Each one's own arguments, and an output with what its undo template names, so it is logged as undoable
         out = {"number": "7", "full": "a" * 40, "base": "dev", "title": "T", "undo": "u"}
         for name, arguments in (("tasks_land", {"number": "7"}), ("tasks_add", {"title": "T"}),

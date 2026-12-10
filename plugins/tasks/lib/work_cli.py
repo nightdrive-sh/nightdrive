@@ -52,6 +52,7 @@ import os
 from datetime import datetime, timezone
 
 import account
+import action_claude
 import apart
 import ask
 import connectors
@@ -103,6 +104,7 @@ def cmd_show(a):
 
 
 def cmd_start(a):
+    action_claude.guard(a.id)
     kind, extra = "plan" if a.plan else "do", ""
     if a.question:
         r = ask.row(a.question)
@@ -116,6 +118,7 @@ def cmd_start(a):
 
 
 def cmd_say(a):
+    action_claude.guard(a.id)
     text = " ".join(a.text).strip()
     if not text and not a.replace:       # with --replace, none takes the queued message away (#4052)
         raise ValueError("Nothing to say.")
@@ -142,6 +145,7 @@ def cmd_terminal(a):
 
 
 def cmd_run(a):
+    action_claude.guard(a.id)
     out = handoff.run(a.id, a.message, a.plan, a.model or "", a.effort or "", a.dir or "", a.terminal, a.account or "")
     if a.json:
         return out
@@ -150,6 +154,7 @@ def cmd_run(a):
 
 
 def cmd_message(a):
+    action_claude.guard(a.id)
     text = " ".join(a.text).strip()
     if not text:
         raise ValueError("Nothing to say.")
