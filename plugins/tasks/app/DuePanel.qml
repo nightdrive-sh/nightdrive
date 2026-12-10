@@ -86,7 +86,7 @@ AppPanel {
         width: parent.width
         elide: Text.ElideRight
         text: root.task ? "#" + (root.task.number || "") + "  " + root.task.title : ""
-        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.demibold
     }
     // A Flow, so in a narrow window the reading goes under the fields rather than being cut to nothing
     Flow {
@@ -142,21 +142,31 @@ AppPanel {
         c: root.c
         width: parent.width
         label: "Priority"
+        segmented: true                 // one setting of three, as New task's Due (#4970)
         options: [{ id: "high", name: "High" }, { id: "normal", name: "Normal" }, { id: "low", name: "Low" }]
         onAccepted: root.save()
         onEscaped: root.close()
     }
-    Text {
-        textFormat: Text.PlainText
+    // Why a save failed, as the kit says trouble in a panel (AppNote, #4970); it goes with the next try
+    AppNote {
         visible: root.error !== ""
-        width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
+        width: parent.width
+        c: root.c
+        closable: false
         text: root.error
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
+    // The answers as PrintPanel's (#4927, #4970): the kit's large pills with their keys as caps
     Row {
-        anchors.right: parent.right
-        spacing: 10
-        AppPanelButton { c: root.c; keys: ["Esc"]; label: "Cancel"; onClicked: root.close() }
-        AppPanelButton { c: root.c; keys: ["Ctrl", "Enter"]; label: root.busy ? "Saving…" : "Save"; strong: true; onClicked: root.save() }
+        spacing: 8
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: "check"; label: root.busy ? "Saving…" : "Save"; cap: "Ctrl⏎"
+            onClicked: root.save()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.close()
+        }
     }
 }

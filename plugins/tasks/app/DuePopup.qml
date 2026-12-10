@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import qs
 import qs.kit
 
@@ -7,8 +6,8 @@ import qs.kit
 // AppMonthGrid) under it, with the time under the month. A click on a day saves that day with the time in the field (a
 // due's own time is kept); No due takes the date away. The keys start on the month: ← → a day, ↑ ↓ a week, PgUp PgDn a
 // month, ⏎ saves the day they are on, Tab goes to the time (⏎ there saves both, Tab back). Esc or a click outside
-// closes it. It floats as AppMenu does: no scrim, a soft shadow, moved up to the window's content item so
-// nothing on the page covers it. The whole panel (w: DuePanel) still has the words (fri, +3d), Later and priority.
+// closes it. It floats as AppMenu does, on the kit's AppFloatCard: no scrim, a soft shadow, moved up to the window's
+// content item so nothing on the page covers it. Save shows what ⏎ does, beside No due (#4970). The whole panel (w: DuePanel) still has the words (fri, +3d), Later and priority.
 // The list's marked tasks (#4098) come as an array: the day goes to them all, and the time when one is typed, else
 // each keeps its own; the time field starts empty and no day is shown picked.
 Item {
@@ -111,19 +110,11 @@ Item {
                 e.accepted = true
             }
         }
-        RectangularShadow {
-            x: card.x; y: card.y; width: card.width; height: card.height
-            radius: card.radius
-            blur: 36
-            offset.y: 10
-            color: Qt.rgba(0, 0, 0, 0.75)
-        }
-        Rectangle {
+        AppFloatCard {
             id: card
+            c: root.c
             width: grid.implicitWidth
             height: column.height + 10
-            radius: 10
-            color: root.c.solid
             MouseArea { anchors.fill: parent }        // a click between its parts stays in it
             Column {
                 id: column
@@ -138,24 +129,35 @@ Item {
                     onClicked: d => root.save(d)
                     onMonthMoved: n => root.month(n)
                 }
-                Row {
+                // The time on a line of its own, its answers under it: ⏎'s Save and No due beside the field were too
+                // wide for the month
+                Column {
                     x: 10
-                    spacing: 8
+                    width: parent.width - 20
+                    spacing: 10
                     AppField {
                         id: time
                         c: root.c
-                        width: 96
+                        width: parent.width
                         label: "Time"; hint: Regional.h24 ? "930" : "2pm"
                         keyFilter: e => { if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { keys.forceActiveFocus(); e.accepted = true } }
                         onAccepted: root.save("")
                         onEscaped: root.close()
                     }
-                    AppButton {
-                        large: true
-                        anchors.bottom: time.bottom
-                        visible: root.tasks.length ? root.tasks.some(x => x.due) : !!root.task && !!root.task.due
-                        c: root.c; quiet: true; glyph: "x"; label: "No due"
-                        onClicked: root.clear()
+                    Flow {
+                        width: parent.width
+                        spacing: 8
+                        AppButton {
+                            c: root.c; large: true; strong: true
+                            glyph: "check"; label: "Save"; cap: "⏎"
+                            onClicked: root.save("")
+                        }
+                        AppButton {
+                            large: true
+                            visible: root.tasks.length ? root.tasks.some(x => x.due) : !!root.task && !!root.task.due
+                            c: root.c; quiet: true; glyph: "x"; label: "No due"
+                            onClicked: root.clear()
+                        }
                     }
                 }
             }

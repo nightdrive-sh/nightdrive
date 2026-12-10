@@ -150,11 +150,18 @@ AppPanel {
         onEscaped: root.close()
         onUp: root.forceActiveFocus()
     }
-    Flow {
-        width: parent.width
-        spacing: 10
-        layoutDirection: Qt.RightToLeft
-        AppPanelButton { c: root.c; keys: ["Esc"]; label: "Cancel"; onClicked: root.close() }
-        AppPanelButton { c: root.c; keys: ["Enter"]; label: root.busy ? "Saving…" : "Save"; strong: true; onClicked: root.save() }
+    // The answers as PrintPanel's (#4927, #4970): the kit's large pills with their keys as caps, the one it leads to first
+    Row {
+        spacing: 8
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: "check"; label: root.busy ? "Saving…" : "Save"; cap: "⏎"
+            onClicked: root.save()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.close()
+        }
     }
 }

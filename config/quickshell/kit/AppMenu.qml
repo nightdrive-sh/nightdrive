@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import qs
 
@@ -127,24 +126,15 @@ Item {
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: root.close() }
         PressGuard {}
 
-        // It floats over rows of the same colour with no scrim: a shadow under it keeps it apart, as a menu on a Mac (it
-        // had a 2 px edge in the theme's colour, which drew the eye more than the rows did, #3875)
-        RectangularShadow {
-            x: card.x; y: card.y; width: card.width; height: card.height
-            radius: card.radius
-            blur: 36
-            offset.y: 10
-            color: Qt.rgba(0, 0, 0, 0.75)
-        }
-        Rectangle {
+        // It floats over rows of the same colour with no scrim: the kit's floating card, its shadow keeping it apart (#3875)
+        AppFloatCard {
             id: card
+            c: root.c
             x: root.cardX; y: root.cardY
             width: Math.min(root.menuWidth, (root.over ? root.over.width : root.menuWidth) - 2 * root.edge)
             // Without the search line its place is at opacity 0, which Column passes over with no spacing after it, so
             // the rows start at the inset as they end (taking a spacing off as well left 4 px at the top, #4296)
             height: column.height + 2 * root.inset
-            radius: 10
-            color: root.c.solid
             MouseArea { anchors.fill: parent }            // a click between the rows stays in the menu
 
             Column {

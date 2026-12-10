@@ -59,7 +59,7 @@ AppPanel {
         e.accepted = true
     }
 
-    Text { text: root.isNew ? "New row" : "Edit row"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
+    Text { text: root.isNew ? "New row" : "Edit row"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
     AppField {
         id: titleField
         width: parent.width
@@ -89,29 +89,20 @@ AppPanel {
         Text { text: "Icon"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
         Flow {
             width: parent.width
-            spacing: 2
+            spacing: 4
             Repeater {
                 model: root.shownGlyphs
-                delegate: Item {
+                // The kit's picked look (AppIconButton's on, #4970) rather than a frame of its own
+                delegate: AppIconButton {
                     id: pick
                     required property string modelData
+                    width: 30; height: 30
+                    c: root.c
+                    glyph: modelData
+                    glyphSize: 16
                     // None picked: the mode's own shows as picked, which ask.py gives it
-                    readonly property bool picked: (root.glyph || root.modeGlyphs[root.mode]) === modelData
-                    width: btn.width + 4; height: btn.height + 4
-                    Rectangle {
-                        anchors.fill: parent; radius: 7
-                        color: pick.picked ? root.c.sel : "transparent"
-                        border.color: pick.picked ? root.c.primary : "transparent"
-                    }
-                    AppIconButton {
-                        id: btn
-                        anchors.centerIn: parent
-                        c: root.c
-                        glyph: pick.modelData
-                        glyphSize: 16
-                        glyphColor: pick.picked ? root.c.text : root.c.dim
-                        onClicked: root.glyph = pick.modelData
-                    }
+                    on: (root.glyph || root.modeGlyphs[root.mode]) === modelData
+                    onClicked: root.glyph = modelData
                 }
             }
         }
@@ -133,10 +124,18 @@ AppPanel {
                 + " prompt comes first, with the task's number, title and note; this follows it. Left empty, it is that alone."
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
+    // The answers as PrintPanel's (#4927, #4970): the kit's large pills with their keys as caps, the one it leads to first
     Row {
-        anchors.right: parent.right
-        spacing: 10
-        AppPanelButton { c: root.c; keys: ["Esc"]; label: "Cancel"; onClicked: root.close() }
-        AppPanelButton { c: root.c; keys: ["Ctrl", "Enter"]; label: "Save"; strong: true; onClicked: root.save() }
+        spacing: 8
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: "check"; label: "Save"; cap: "Ctrl⏎"
+            onClicked: root.save()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.close()
+        }
     }
 }

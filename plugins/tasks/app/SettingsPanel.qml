@@ -24,18 +24,20 @@ AppPanel {
         e.accepted = true
     }
 
-    Row {
-        width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Settings"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-        KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
-    }
+    Text { width: parent.width; text: "Settings"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
     Text {
         width: parent.width; wrapMode: Text.Wrap
         text: "Nothing to set here yet. The Ask menu's rows (Create plan and the questions) are edited from Edit… at its foot."
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     AppButton {
-        c: root.c; quiet: true; glyph: "pencil"; label: "Edit the Ask menu"; tipAlign: "left"
+        c: root.c; large: true; quiet: true; glyph: "pencil"; label: "Edit the Ask menu"; tipAlign: "left"
         onClicked: { root.visible = false; root.editAsk() }
+    }
+    // Close as the kit's answers are (#4970), its Esc a cap, rather than an esc cap alone in the header
+    AppButton {
+        c: root.c; large: true; panelAnswer: true
+        glyph: "x"; label: "Close"; cap: "Esc"
+        onClicked: root.close()
     }
 }

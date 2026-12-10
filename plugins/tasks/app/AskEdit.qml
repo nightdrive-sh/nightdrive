@@ -118,11 +118,7 @@ AppPanel {
         e.accepted = true
     }
 
-    Row {
-        width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Ask menu"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-        KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
-    }
+    Text { width: parent.width; text: "Ask menu"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
     Text {
         width: parent.width; wrapMode: Text.Wrap
         text: "The rows of Ask on a task (a), in this order. A question only reads; Plan starts as Create plan does, Work as Do task. Claude's tasks_ask asks the questions by their keys."
@@ -190,12 +186,25 @@ AppPanel {
         }
     }
 
-    Row {
-        spacing: 8
-        AppButton { c: root.c; glyph: "plus"; label: "Add row"; tip: "A row of your own, after the picked one"; keys: "n"; tipAlign: "left"; onClicked: root.add() }
+    // The answers in the kit's style (#4970): Add row's n and Close's Esc as caps, as PrintPanel's (#4927); Close at
+    // the right where a panel's answers are, the edits at the left. The panel keeps them in sight as it scrolls
+    Item {
+        width: parent.width
+        height: closeButton.height
+        Row {
+            spacing: 8
+            AppButton { c: root.c; large: true; glyph: "plus"; label: "Add row"; cap: "n"; tip: "A row of your own, after the picked one"; tipAlign: "left"; onClicked: root.add() }
+            AppButton {
+                c: root.c; large: true; quiet: true; glyph: "rotate-ccw"; label: "Reset"; tip: "The rows Tasks came with (Undo in the message)"; tipAlign: "left"
+                onClicked: root.reset()
+            }
+        }
         AppButton {
-            c: root.c; quiet: true; glyph: "rotate-ccw"; label: "Reset"; tip: "The rows Tasks came with (Undo in the message)"; tipAlign: "left"
-            onClicked: root.reset()
+            id: closeButton
+            anchors.right: parent.right
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Close"; cap: "Esc"
+            onClicked: root.close()
         }
     }
 }

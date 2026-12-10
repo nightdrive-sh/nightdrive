@@ -144,22 +144,20 @@ Column {
                         } else Qt.openUrlExternally(FileUrl.fromPath(item.modelData.path))
                     }
                 }
-                // Remove: to Tasks' trash, under the pointer only
-                Rectangle {
+                // Remove: to Tasks' trash, under the pointer only. The kit's AppIconButton with its tip (#4970), on a dark
+                // ground of its own so the × reads over a picture, red under the pointer
+                AppIconButton {
                     visible: hover.hovered
                     anchors.right: parent.right; anchors.top: parent.top
                     anchors.margins: item.pic ? 8 : 7
-                    width: 22; height: 22; radius: 11
-                    color: xHover.hovered ? box.c.danger : Qt.rgba(0, 0, 0, 0.55)
-                    Text {
-                        anchors.centerIn: parent
-                        text: Icons.g("x")
-                        font.family: Icons.family; font.pixelSize: 12
-                        color: "white"
-                    }
-                    HoverHandler { id: xHover; cursorShape: Qt.PointingHandCursor }
+                    width: 22; height: 22
+                    c: box.c
+                    glyph: "x"; glyphSize: 12
+                    color: hovered ? box.c.danger : Qt.rgba(0, 0, 0, 0.55)
+                    glyphColor: "white"
+                    tip: "Move to Tasks' trash"; tipAlign: "right"
                     // A MouseArea, which takes the click, so the thumbnail's own tap doesn't open it as well
-                    MouseArea { anchors.fill: parent; onClicked: box.detach(item.modelData.name) }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: box.detach(item.modelData.name) }
                 }
             }
         }
