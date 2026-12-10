@@ -1,0 +1,26 @@
+/* A message's pictures over the whole screen (lightbox.js, #4993): black, the picture as large as it fits */
+.lbox { position: fixed; inset: 0; z-index: 60; overflow: hidden; touch-action: none; overscroll-behavior: contain;
+        background: rgba(0, 0, 0, var(--lb-fade, 1)); -webkit-user-select: none; user-select: none; }
+.lb-track { display: flex; height: 100%; will-change: transform; }
+.lb-slide { flex: none; width: 100vw; height: 100%; box-sizing: border-box; display: flex; align-items: center;
+            justify-content: center; padding: calc(env(safe-area-inset-top) + 56px) calc(env(safe-area-inset-right) + 12px)
+            calc(env(safe-area-inset-bottom) + 56px) calc(env(safe-area-inset-left) + 12px); }
+.lb-slide img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center;
+                -webkit-touch-callout: none; }
+.lbox.zoomed .lb-slide img { cursor: grab; }
+.lb-close, .lb-step { position: absolute; display: flex; align-items: center; justify-content: center; border: 0;
+                      border-radius: 50%; background: rgba(40, 32, 48, 0.72); color: #fff; padding: 0; cursor: pointer;
+                      transition: opacity 0.2s; }
+.lb-close { top: calc(env(safe-area-inset-top) + 10px); right: calc(env(safe-area-inset-right) + 12px); width: 44px; height: 44px; }
+.lb-step { top: 50%; width: 48px; height: 48px; margin-top: -24px; }
+.lb-prev { left: calc(env(safe-area-inset-left) + 12px); }
+.lb-next { right: calc(env(safe-area-inset-right) + 12px); }
+.lb-foot { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 14px); display: flex;
+           justify-content: center; gap: 14px; padding: 0 70px; font-size: var(--fs-body); color: #ddd; transition: opacity 0.2s;
+           pointer-events: none; }
+.lb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-n { color: #999; flex: none; }
+/* One tap hides them (iOS Photos'), a phone's arrows are the swipe; while zoomed the arrows would cover the picture */
+.lbox.bare .lb-close, .lbox.bare .lb-step, .lbox.bare .lb-foot { opacity: 0; pointer-events: none; }
+.lbox.zoomed .lb-step { opacity: 0; pointer-events: none; }
+@media (max-width: 600px) { .lb-step { display: none; } }

@@ -14,6 +14,8 @@
 // On a phone (#4411) the search floats at the list's foot, in the thumb's reach as iOS's own apps have it now, on the
 // keyboard while it is up (keyboard.js), and the head's line under the name keeps only what needs a look (offline,
 // waiting to send, no Hub): the unread count is in the title's menu, by Inbox and Unread.
+// A picture in a message opens over the whole screen with a tap (lightbox.js, #4993): pinch zooms, a swipe goes to the
+// message's other pictures, and closing it leaves the message where it was.
 // The view and an open message are steps in the browser's history, so Back and the edge swipe (swipe.js) go back one.
 // The list is looked at again every few seconds while the view is open, and when the state's inbox.stamp changes.
 import { esc, store, subscribe, toast } from "./api.js";
@@ -28,6 +30,7 @@ import { frame, frameHtml, setHead } from "./appframe.js";
 import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { data, load as loadList, mark, onInbox, readMessage, senderLabel, senderShort, shownRows } from "./inboxdata.js";
 import { buttonClick, buttonsHTML } from "./inboxbuttons.js";
+import { openPictures } from "./lightbox.js";
 
 const WIDE = "(min-width: 900px) and (orientation: landscape)";
 const NARROW_PX = 1100;  // the frame narrower than this: the sidebar a drawer (the list and the message beside it need the rest)
@@ -219,8 +222,10 @@ function files(list) {
   const pics = list.filter(f => f.type.startsWith("image/"));
   const media = list.filter(isMedia);     // sound and video play here (media.js); what can't is a link
   const rest = list.filter(f => !f.type.startsWith("image/") && !isMedia(f));
-  return (pics.length ? `<div class="ipics">${pics.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener">
-      <img src="${esc(f.url)}" alt="${esc(f.name)}" loading="lazy"></a>`).join("")}</div>` : "") + players(media) +
+  // a tap opens the pictures over the screen (lightbox.js); a link opened nothing in the iOS app (#4993)
+  return (pics.length ? `<div class="ipics">${pics.map((f, i) => `<button class="ipic" data-pic="${i}"
+      aria-label="${esc(f.name)}, larger"><img src="${esc(f.url)}" alt="${esc(f.name)}" loading="lazy"></button>`).join("")}
+    </div>` : "") + players(media) +
     (rest.length ? `<div class="iattach">${rest.map(f => `<a class="pill quiet" href="${esc(f.url)}" target="_blank"
       rel="noopener">${icon("paperclip", 15)}<span>${esc(f.name)}</span></a>`).join("")}</div>` : "");
 }
@@ -310,6 +315,11 @@ function click(e) {
   if (e.target.closest(".af-head [data-back]")) return history.state?.msg ? history.go(-2) : back();
   const row = e.target.closest(".irow");
   if (row) return open(row.dataset.id);
+  const pic = e.target.closest(".ipic");
+  if (pic && view.msg) {
+    const list = (view.msg.attachments || []).filter(f => f.type.startsWith("image/"));
+    return openPictures(list.map(f => ({ url: f.url, name: f.name })), Number(pic.dataset.pic));
+  }
   if (taskDoneClick(e, () => view?.msg && renderMsg(false))) return;
   if (view.msg && buttonClick(e, view.msg, closeView)) return;
   const b = e.target.closest("button[data-do]");

@@ -27,7 +27,9 @@
 .ibody .md table { border-collapse: collapse; display: block; overflow-x: auto; }
 .ibody .md th, .ibody .md td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
 .ibody .md blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--sel); color: var(--muted); }
-.ipics { display: flex; flex-direction: column; gap: 12px; }
+.ipics { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+/* a picture is a button: a tap opens it over the screen (lightbox.js) */
+.ipic { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; max-width: 100%; }
 .ipics img { display: block; max-width: 100%; max-height: 70vh; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
 .imedia { display: flex; flex-direction: column; gap: 12px; }
 .imedia figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }

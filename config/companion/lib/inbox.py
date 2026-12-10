@@ -186,7 +186,7 @@ DEMO = [
                  {"kind": "run", "label": "Run the tests", "argv": ["python3", "-m", "unittest", "-q"],
                   "dir": "/home/demo/dotfiles"},
                  {"kind": "task", "label": "#3187", "task": 3187}],
-     "files": [("icon.png", "image/png")]},
+     "files": [("icon.png", "image/png"), ("logo.svg", "image/svg+xml")]},     # two: the viewer's swipe (#4993)
     {"id": "20261120-091000-0c2d", "title": "Deck: the night's backup finished", "at": "2026-11-20T09:10:00+02:00",
      "body": "4 812 songs, 0 errors.", "from": {"kind": "app", "app": "Deck"}, "files": []},
     {"id": "20261119-213000-7e88", "title": "Cold Start: new menus to try", "at": "2026-11-19T21:30:00+02:00",
