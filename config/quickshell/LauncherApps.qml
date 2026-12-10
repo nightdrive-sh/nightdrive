@@ -93,8 +93,8 @@ Item {
         onResult: text => { root.runningClasses = text.split("\n").filter(l => l !== "" && !l.startsWith("__")).map(l => l.toLowerCase()) }
     }
     Timer { interval: 1500; repeat: true; running: root.launcher.open; onTriggered: bgProc.running = true }
-    // ⌃Enter on an app: the choice goes to ~/.local/state/nightdrive/apps.json ({"shown": [ids], "hidden": [ids]}), then sync-apps
-    // updates the overrides (fuzzel/sync-apps) and the list follows
+    // ⌃Enter on an app: the choice goes to the shared settings' apps.json ({id: "shown" or "hidden"}, hypr/scripts/ndsettings.py),
+    // then sync-apps updates the overrides (fuzzel/sync-apps) and the list follows
     function appId(item) {
         const id = item.entry ? item.entry.id : item.path.split("/").pop()
         return id.endsWith(".desktop") ? id : id + ".desktop"
@@ -106,7 +106,8 @@ Item {
         n[appId(item)] = Object.assign({}, item, { shown: !item.shown })
         pinPending = n
         // queued: a second ⌃Enter while one is written waits its turn (#4755)
-        pinProc.run(["bash", "-c", pinScript], null, { "ID": appId(item), "TO": item.shown ? "hidden" : "shown" })
+        pinProc.run(["bash", "-c", pinScript], null, { "ID": appId(item), "TO": item.shown ? "hidden" : "shown",
+                                                       "ND": launcher.scripts + "/ndsettings.py" })
     }
     // A pending app is done once its new place is in the sources (and its old place is gone); the timer is a fallback
     function prunePins() {
@@ -122,10 +123,8 @@ Item {
     onAppsChanged: prunePins()
     onSyncHiddenChanged: prunePins()
     Timer { id: pinSettle; interval: 5000; onTriggered: root.pinPending = ({}) }
-    // The id moves to one list and out of the other; other keys in the file are kept (room for more settings later)
-    readonly property string pinScript: 'f="$HOME/.local/state/nightdrive/apps.json"; mkdir -p "${f%/*}"; [ -s "$f" ] || echo "{}" > "$f"
-jq --arg id "$ID" --arg to "$TO" \'.shown = ((.shown // []) - [$id]) | .hidden = ((.hidden // []) - [$id]) | .[$to] += [$id]\' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
-"$HOME/.config/fuzzel/sync-apps" >/dev/null'
+    // The app's own key: other apps' keys are kept, and a pin on another machine merges with this one (docs/sync.md)
+    readonly property string pinScript: 'python3 -I "$ND" set apps "$ID=$TO" && "$HOME/.config/fuzzel/sync-apps" >/dev/null'
     ShQueue {
         id: pinProc
         onDone: { hiddenProc.reread(); pinSettle.restart() }   // (prunePins runs when the lists change)

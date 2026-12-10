@@ -11,11 +11,10 @@ return function(BAR_HEIGHT, session)
     -- Top bar opacity (Settings › Top bar opacity, hypr/scripts/bar-style): below 100 % we use a copy of the shader written by
     -- the script, in which the top corners are as transparent as the bar. The change is applied with NightdriveShaderRefresh below.
     local function corner_shader_path()
-        -- bar.json in the shared settings (hypr/scripts/ndsettings.py writes it, one key a line): a pattern, as Lua here
-        -- has no JSON parser. The leading quote keeps "icon_opacity" out
-        local f = io.open(HOME .. "/.config/nightdrive/settings/bar.json")
-        local m = f and (f:read("a") or ""):match('"opacity"%s*:%s*(%d+)')
-        local v = m and tonumber(m)
+        -- bar.json in the shared settings, as this machine has it (hypr/scripts/ndsettings.py: its own value over the
+        -- shared one, #3360)
+        local f = io.popen and io.popen("python3 -I " .. HOME .. "/.config/hypr/scripts/ndsettings.py get bar opacity 2>/dev/null")
+        local v = f and tonumber((f:read("a") or ""):match("^%s*(%d+)"))
         if f then f:close() end
         if v and v < 100 then
             local p = HOME .. "/.cache/hypr/corners-" .. v .. ".frag"

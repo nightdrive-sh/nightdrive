@@ -64,7 +64,7 @@ usage() {
   row "bar-style COMMAND"        "The top bar's look: opacity, icons, highlight, icon-opacity"
   row "nightlight [on|off]"      "Night light's warm tint: status, on, off, toggle (--json)"
   row "appearance"               "Wallpaper, theme, night light and the top bar's look now, as JSON"
-  row "settings COMMAND"         "The shared settings (~/.config/nightdrive/settings): get AREA [KEY], set AREA KEY=VALUE…, path [AREA], migrate"
+  row "settings COMMAND"         "The shared settings (~/.config/nightdrive/settings): get AREA [KEY], set AREA KEY=VALUE…, override AREA KEY[=VALUE]… (this machine's own), share AREA KEY…, overrides, path [AREA], migrate"
   row "sync [join|status]"       "The shared settings the same on every machine, through the Hub: join, sync (--dry-run, --keep here|there), status (--json)"
   row "notifications [COMMAND]"  "The latest notifications (--json), dnd [on|off], send SUMMARY [BODY], remove TAG"
   row "windows [COMMAND]"        "The open windows (--json); focus WINDOW, shot WINDOW, open APP|URL, close ADDRESS"
@@ -109,7 +109,8 @@ usage() {
   section "Plugins"
   row "plugins [list]"           "Optional parts, and which are installed, on or off"
   row "plugins install NAME"     "Install one, e.g. nightdrive plugins install home-assistant"
-  row "plugins off|on NAME"      "Hide an installed one from the desktop and stop its services, or bring it back"
+  row "plugins off|on NAME [--here]" "Hide an installed one from the desktop and stop its services, or bring it back; on every machine that syncs, or --here on this one only"
+  row "plugins apply"            "Turn plugins off and on to match the setting (a sync does it)"
   row "plugins add GIT-URL [ID]" "Add one from elsewhere (an external plugin; asks first, --yes; install it afterwards)"
   row "plugins remove NAME"      "Turn an external one off and delete its folder"
   row "plugins installed"        "The installed ones' ids (those that are on)"
@@ -147,7 +148,8 @@ case ${1:-} in
              installed) plugins_installed ;;
              packages) plugin_packages ;;
              install) plugin_install "${3:-}" ;;
-             off|on) plugin_switch "$2" "${3:-}" ;;
+             off|on) plugin_switch "$2" "${3:-}" "${4:-}" ;;
+             apply) plugins_apply ;;
              add) plugin_add "${@:3}" ;;
              remove) plugin_remove "${@:3}" ;;
              bump) exec "$scripts/plugin-version" bump "${@:3}" ;;      # plugins/README.md › Versions
@@ -156,7 +158,7 @@ case ${1:-} in
   apps) case ${2:-list} in
           list) if [[ -t 1 ]]; then plugins_table app; else plugins | awk -F'\t' '$8 == "app"'; fi ;;
           install) app_only "${3:-}"; plugin_install "$3" ;;
-          off|on) app_only "${3:-}"; plugin_switch "$2" "$3" ;;
+          off|on) app_only "${3:-}"; plugin_switch "$2" "$3" "${4:-}" ;;
           *) usage >&2; exit 1 ;;
         esac ;;
   plugin) case ${2:-} in

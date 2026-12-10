@@ -23,11 +23,15 @@
 # and no saved session, so the worst a selection that tries to steer it can do is write the wrong text, which the
 # preview shows before anything is written. Settings: ~/.local/state/nightdrive/claude-write.json { "model": "sonnet", "terminals": false, "blocked":
 # [window classes you left out] }. Your own
-# instructions, sent with every request: ~/.config/nightdrive/claude-write.txt (launcher › Settings › Claude writes).
+# instructions, sent with every request: claude/write.txt in the shared settings, which sync carries to your other
+# machines (ndsettings.py file; launcher › Settings › Claude writes).
 set -uo pipefail
 
 readonly SETTINGS="$HOME/.local/state/nightdrive/claude-write.json"
-readonly INSTRUCTIONS="$HOME/.config/nightdrive/claude-write.txt"
+# Moved in from ~/.config/nightdrive/claude-write.txt the first time (#3360)
+INSTRUCTIONS=$(python3 -I "$(dirname "$(realpath "$0")")/ndsettings.py" file claude/write.txt) \
+  || INSTRUCTIONS="$HOME/.config/nightdrive/settings/claude/write.txt"
+readonly INSTRUCTIONS
 readonly WORK="${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/claude-write"
 readonly TIMEOUT=90           # seconds Claude may take
 readonly RESTORE_DELAY=0.8    # seconds before the clipboard gets its old content back: the app reads it when it pastes

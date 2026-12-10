@@ -22,16 +22,52 @@ unit_instances() {
   done
 }
 
-# plugins off|on NAME. Off: the desktop treats it as not installed (no bar module, menu, launcher rows, keys or shortcut
-# lines: plugins_installed leaves it out) and its folder's units are stopped. They stay enabled, so its installed test
-# (often `is-enabled`) still holds; a drop-in keeps them from starting at login while it's off. On: the drop-in goes and
-# the units that ran when it was turned off (listed in its file in $off) or are enabled start again. A plugins.txt line
-# has no units of its own here: only its rows and keys go. Needs nothing from the desktop, so it works from a terminal
-# when the bar is stuck.
+# plugins off|on NAME [--here]. The choice is the shared settings' plugins.json (ndsettings.py, #3360): {id: "off"}, the
+# same on every machine through sync, or with --here this machine's own value ("off" or "on") over the shared one. A
+# plugin this machine has its own value for keeps it here without --here too (ndsettings' update()). Then this machine
+# is made to match (plugin_toggle); `plugins apply` does the same after a sync.
 plugin_switch() {
-  local id name dir u units=() run=() was=() stopped=""
+  local id name dir
   IFS=$'\t' read -r id name dir < <(plugin_find "${2:-}")
   [[ -n ${id:-} ]] || { echo "Unknown plugin: ${2:-} (see: nightdrive plugins)" >&2; return 1; }
+  case ${3:-} in
+    --here) python3 -I "$scripts/ndsettings.py" override --no-apply plugins "$id=$1" >/dev/null || return 1 ;;
+    "") if [[ $1 == off ]]; then python3 -I "$scripts/ndsettings.py" set plugins "$id=off" || return 1
+        else python3 -I "$scripts/ndsettings.py" set plugins "$id=" || return 1; fi ;;
+    *) echo "usage: nightdrive plugins $1 NAME [--here]" >&2; return 2 ;;
+  esac
+  plugin_toggle "$1" "$id" "$name" "$dir"
+}
+
+# The plugins whose setting is off on this machine (its own values over the shared ones): ndsettings writes a key a
+# line, two spaces in, so a pattern reads them
+plugins_wanted_off() {
+  python3 -I "$scripts/ndsettings.py" get plugins 2>/dev/null | sed -n 's/^  "\([a-z0-9-]*\)": "off",\{0,1\}$/\1/p'
+}
+
+# plugins apply: this machine made to match the setting, after a sync brought another machine's change (ndsettings_apply)
+plugins_apply() {
+  local want id name dir
+  want=$(plugins_wanted_off)
+  while IFS=$'\t' read -r id name dir; do
+    [[ -n $id ]] || continue
+    if grep -qxF "$id" <<<"$want"; then
+      [[ -e $off/$id ]] || plugin_toggle off "$id" "$name" "$dir"
+    elif [[ -e $off/$id ]]; then
+      plugin_toggle on "$id" "$name" "$dir"
+    fi
+  done < <(plugin_rows | awk -F'\x1f' '{ print $1 "\t" $2 "\t" $9 }')
+}
+
+# Off: the desktop treats it as not installed (no bar module, menu, launcher rows, keys or shortcut lines:
+# plugins_installed leaves it out) and its folder's units are stopped. They stay enabled, so its installed test (often
+# `is-enabled`) still holds; a drop-in keeps them from starting at login while it's off. On: the drop-in goes and the
+# units that ran when it was turned off (listed in its file in $off) or are enabled start again. A plugins.txt line has
+# no units of its own here: only its rows and keys go. Needs nothing from the desktop, so it works from a terminal when
+# the bar is stuck. $off's files are this machine's state, written from the setting: the units' drop-ins and the
+# scripts read them.
+plugin_toggle() {
+  local id=$2 name=$3 dir=$4 u units=() run=() was=() stopped=""
   [[ $dir == - ]] || mapfile -t units < <(plugin_units "$dir")
   (( ${#units[@]} )) && mapfile -t run < <(unit_instances "${units[@]}")
   if [[ $1 == off ]]; then

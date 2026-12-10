@@ -43,7 +43,7 @@ Config: ~/.config/nightdrive/home-assistant (KEY=value, mode 600):
           http address only on a home network: ~/.config/nightdrive/home-assistant-networks (lib/network.py, #1748)
   HA_TOKEN=…               a long-lived access token (HA › Profile › Security), or
   HA_TOKEN_CMD="op read op://Private/Home Assistant/token"   a command that prints it
-Pinned devices: ~/.local/state/nightdrive/home-favorites, one entity id per line.
+Pinned devices: home.json's favorites in the shared settings (ndsettings.py), which sync carries to your other machines.
 
 Claude's calls (NIGHTDRIVE_MCP=1, from Nightdrive's MCP server) keep to Settings › Claude › Access › Home Assistant,
 which the server gives in NIGHTDRIVE_MCP_OPTIONS (#1830): unlock (unlock locks, open covers, run a scene, script or
@@ -64,7 +64,9 @@ import client, network  # noqa: E402,E401
 from client import Client, die, load_config, request  # noqa: E402
 
 HOME = os.environ["HOME"]
-FAVS = f"{HOME}/.local/state/nightdrive/home-favorites"
+# The shared settings (config/hypr/scripts/ndsettings.py), from the repo this plugin is in
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/hypr/scripts"))
+import ndsettings  # noqa: E402
 WEBAPP = "home-assistant"   # webapp-add's slug: ~/.local/share/applications/webapp-home-assistant.desktop
 
 # What the launcher can control, in this order (its sections). Sensors and the like are left out: nothing to press.
@@ -133,10 +135,8 @@ def opening(eid, attrs):
 
 
 def favorites():
-    try:
-        return [l.strip() for l in open(FAVS) if l.strip()]
-    except FileNotFoundError:
-        return []
+    favs = ndsettings.get("home", "favorites", [])
+    return [f for f in favs if isinstance(f, str) and f] if isinstance(favs, list) else []
 
 
 # Area names in one request (the REST API's states don't have them); empty if the template fails
@@ -381,9 +381,7 @@ def set_fav(eid, on):
     if on is None:
         on = eid not in favs
     favs = [f for f in favs if f != eid] + ([eid] if on else [])
-    os.makedirs(os.path.dirname(FAVS), exist_ok=True)
-    with open(FAVS, "w") as f:
-        f.write("".join(x + "\n" for x in favs))
+    ndsettings.update("home", {"favorites": favs})
     print("on" if on else "off")
 
 

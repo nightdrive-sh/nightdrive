@@ -42,9 +42,11 @@ update() {
     (( PIPESTATUS[0] == 0 )) || missed+=("Links ($(basename "$r")): $r/link.sh")
   done < <(echo "$repo"; repos | sort -u | grep -vxF "$repo" | grep -vF "$external/")   # not an external plugin's own script
 
-  # The settings' files from before into the shared settings folder (~/.config/nightdrive/settings, #3358): the theme's
-  # and the top bar's so far. Repeatable: what is already there wins, and the old file goes. The scripts and the bar
-  # move an area's files themselves when they find them, so a pull by hand loses nothing either
+  # The settings' files from before into the shared settings folder (~/.config/nightdrive/settings, #3358, #3360): the
+  # theme, the top bar, app keys, the launcher's apps, notifications and sounds, the screensaver, Home's favorites, your
+  # themes and Claude's instructions; the plugins turned off become this machine's own value. Repeatable: what is
+  # already there wins, and the old file goes. The scripts and the bar move an area's files themselves when they find
+  # them, so a pull by hand loses nothing either (ndsettings_legacy.py)
   echo "==> Settings"
   local moved; moved=$(python3 -I "$scripts/ndsettings.py" migrate) || missed+=("Settings: nightdrive settings migrate")
   if [[ -n $moved ]]; then sed 's/^/    /' <<<"$moved"; else echo "    up to date"; fi

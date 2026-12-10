@@ -13,13 +13,13 @@ local defaults = {}         -- KEY -> the default's bindings, to take away when 
 local own = {}              -- KEY -> OWN's text
 local loading_own = false
 
--- Where scripts/app-keys writes them: XDG_STATE_HOME when set (and not empty)
-local state = os.getenv("XDG_STATE_HOME")
-if not state or state == "" then state = HOME .. "/.local/state" end
-local f = io.open(state .. "/nightdrive/app-keys")
+-- The shared settings' app-keys.json, as this machine has it (ndsettings.py: its own values over the shared ones, the
+-- files from before moved in). Its output is one key a line, as ndsettings writes it: a pattern, as Lua here has no
+-- JSON parser
+local f = io.popen and io.popen("python3 -I " .. HOME .. "/.config/hypr/scripts/ndsettings.py get app-keys 2>/dev/null")
 if f then
     for line in f:lines() do
-        local key, app = line:match("^(%w)\t([%w%._-]+)$")
+        local key, app = line:match('^%s*"(%w)":%s*"([%w%._-]+)",?$')
         if key then M.chosen[key:upper()] = app end
     end
     f:close()

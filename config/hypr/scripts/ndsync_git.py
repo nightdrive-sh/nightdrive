@@ -26,7 +26,7 @@ OLD_IGNORES = ("/*\n!/*.json\n!/.gitignore\n",)    # before #3360: written anew 
 # starts with a letter or digit, so none is "." or "..".
 FILE_RE = re.compile(r"^(?:[A-Za-z0-9_-]+\.json|\.gitignore"
                      r"|machines/[A-Za-z0-9][A-Za-z0-9_-]{0,31}/[a-z][a-z0-9-]*\.json"
-                     r"|themes/[A-Za-z0-9][A-Za-z0-9_-]*\.json|claude/write\.txt)$")
+                     r"|themes/\w[\w-]*\.json|claude/write\.txt)$")    # a theme's id: theme's slug(), any language's
 
 
 class GitError(Exception):

@@ -38,20 +38,12 @@ import "NotifSame.js" as Same
 Singleton {
     id: s
 
-    // ms a popup stays (hover keeps it): launcher › Settings › Notifications › Show for, in
-    // ~/.local/state/nightdrive/notifications.json ({ "seconds": N }; missing = the default)
+    // ms a popup stays (hover keeps it): launcher › Settings › Notifications › Show for, in the shared settings'
+    // notifications.json ({ "seconds": N }; missing = the default), which sync carries to the other machines
     readonly property int defaultTimeout: 5000
-    readonly property string prefsFile: Quickshell.env("HOME") + "/.local/state/nightdrive/notifications.json"
-    property int timeout: defaultTimeout
-    FileView {
-        path: s.prefsFile; watchChanges: true; onFileChanged: reload(); printErrors: false
-        onLoaded: {
-            let v = {}
-            try { v = JSON.parse(text()) || {} } catch (e) {}
-            s.timeout = v.seconds > 0 ? v.seconds * 1000 : s.defaultTimeout
-        }
-        onLoadFailed: s.timeout = s.defaultTimeout
-    }
+    NdSettings { id: prefs; area: "notifications" }
+    readonly property int timeout: prefs.values.seconds > 0 ? prefs.values.seconds * 1000 : defaultTimeout
+    function setSeconds(sec) { prefs.set({ seconds: sec }) }
     readonly property int maxHistory: 50
     readonly property int maxPopups: 6        // on screen: pinned ones and stacks
     readonly property int maxStack: 5         // cards in a stack; the older ones are in the history

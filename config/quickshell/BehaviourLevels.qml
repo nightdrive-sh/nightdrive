@@ -145,12 +145,9 @@ Item {
     property string netWatch: ""              // "No internet" / "Back online" (hypr/scripts/net-watch): on | off, "" = not read yet (shown on)
     property string fumon: ""                 // uwsm's failed unit monitor (hypr/scripts/fumon): on | off | none, "" = not read yet
     function soundName(which, v) { return v === "none" ? "none" : (soundChoices[which].find(t => t[0] === v) || [])[1] }
-    // Settings › Notifications › Show for: how long a popup stays (Notifs.timeout, read from its file)
+    // Settings › Notifications › Show for: how long a popup stays (Notifs.timeout, its notifications.json)
     readonly property var notifTimes: [2, 3, 4, 5, 7, 10, 15, 20, 30]
-    function setNotifTime(sec) {
-        Quickshell.execDetached(["bash", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s\\n" "$1" > "$2.tmp" && mv "$2.tmp" "$2"',
-                                 "_", JSON.stringify({ seconds: sec }), Notifs.prefsFile])
-    }
+    function setNotifTime(sec) { Notifs.setSeconds(sec) }
     // Settings › Notifications: how long they show, and the two choices with their current sound
     function soundsItems() {
         return [

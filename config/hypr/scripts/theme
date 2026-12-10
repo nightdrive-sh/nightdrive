@@ -8,7 +8,7 @@ Themes). Choices: theme.json in the shared settings (~/.config/nightdrive/settin
   theme look           the look's settings (LOOK below): "key<TAB>value<TAB>changed?"
   theme set KEY VALUE  sets one of them and applies it (VALUE default: back to the Default theme's)
   theme themes         "id<TAB>name<TAB>main colour hex<TAB>background<TAB>own?<TAB>current | changed?": Nightdrive's
-                       themes (config/hypr/themes), then yours (~/.config/nightdrive/themes)
+                       themes (config/hypr/themes), then yours (themes/ in the shared settings)
   theme themes --json  the same as JSON: {colors: [key…], themes: [{id, name, color, own}]}
   theme use ID         the theme's colour and look
   theme state          the theme now as JSON: {theme (its id), name, color, changed (from the saved theme), look}
@@ -48,7 +48,8 @@ FONT_FIT = {"JetBrains Mono": (0.95, 0)}
 # Nightdrive's: the repo's config/hypr/themes, found from this script (linked to ~/.config/hypr/themes too), so a
 # checkout that link.sh hasn't linked (CI, a worktree) reads its own
 OWN_THEMES = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "themes")
-MY_THEMES = f"{HOME}/.config/nightdrive/themes"                  # yours, saved from Theme Editor
+# Yours, saved from Theme Editor: in the shared settings, so they sync (moved from ~/.config/nightdrive/themes, #3360)
+MY_THEMES = ndsettings.file("themes")
 OUT = f"{HOME}/.cache/nightdrive"
 APOSTROPHE = f"{HOME}/.var/app/org.gnome.gitlab.somas.Apostrophe/config/gtk-4.0"   # a Flatpak: can't read ~/.cache
 # aerc looks here before /usr/share, so a "default" here replaces its own (bright blue selection, white text) for
@@ -509,7 +510,7 @@ elif args[:1] == ["save"] and len(args) == 2 and args[1].strip():
     if os.path.exists(f"{OWN_THEMES}/{tid}.json"):
         sys.exit(f"{name}: Nightdrive's own theme has that name")
     os.makedirs(MY_THEMES, exist_ok=True)
-    write(f"{MY_THEMES}/{tid}.json", json.dumps({"name": name, "color": current(), "look": look()}, indent=1) + "\n")
+    write(f"{MY_THEMES}/{tid}.json", ndsettings.dumps({"name": name, "color": current(), "look": look()}))
     ndsettings.update(AREA, {"name": tid})
     print(tid)
 elif args[:1] == ["delete"] and len(args) == 2:

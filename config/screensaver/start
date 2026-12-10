@@ -10,7 +10,7 @@ pgrep --ns $$ --nslist pid -f '^qs -p .*/screensaver/(synthwave|rain|clock)$' >/
 # shows the same faces itself after the same idle time (greeter/LockSaver.qml)
 pgrep --ns $$ --nslist pid -u "$UID" -f '[q]s -p .*/greeter/lock\.qml' >/dev/null && exit 0
 dir=$(dirname "$(readlink -f "$0")")
-choice=${1:-$(awk '$1 == "style" { print $2 }' ~/.local/state/nightdrive/idle 2>/dev/null)}
+choice=${1:-$(python3 -I ~/.config/hypr/scripts/ndsettings.py get idle style 2>/dev/null)}
 case $choice in
   saver|rain|clock) name=$choice ;;
   *) name=$(shuf -n1 -e saver rain clock) ;;

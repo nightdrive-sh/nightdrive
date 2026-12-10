@@ -49,17 +49,20 @@ ShellRoot {
         saverStyle = saverStyles.includes(saverChoice) ? saverChoice
                    : saverStyles[Math.floor(Math.random() * saverStyles.length)]
     }
-    FileView {
-        path: Quickshell.env("HOME") + "/.local/state/nightdrive/idle"
-        printErrors: false                      // none until the times are first changed
-        onLoaded: {
-            const m = text().match(/^saver (\d+)$/m)
-            if (m) root.saverMinutes = parseInt(m[1])
-            const st = text().match(/^style (\w+)$/m)
-            if (st) root.saverChoice = st[1]
-            root.settingRead()
+    // The shared settings' idle.json, as this machine has it (hypr/scripts/ndsettings.py: its own values over the
+    // shared ones); none yet or none readable: the defaults
+    Process {
+        running: true
+        command: ["python3", "-I", Quickshell.env("HOME") + "/.config/hypr/scripts/ndsettings.py", "get", "idle"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let v = {}
+                try { v = JSON.parse(text) || {} } catch (e) {}
+                if (Number.isInteger(v.saver) && v.saver >= 0) root.saverMinutes = v.saver
+                if (typeof v.style === "string") root.saverChoice = v.style
+                root.settingRead()
+            }
         }
-        onLoadFailed: root.settingRead()        // none yet: the defaults
     }
     property bool saving: savingEnv !== "" && savingEnv !== "0"
     // Not while the password is being checked: the prompt would vanish under its own answer

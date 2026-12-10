@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tidies the Fuzzel menu: shows only the apps in apps-allow.txt (plus a private overlay's apps-allow.local.txt),
 and the user's own choices from the launcher
-(⌃Enter in Apps: ~/.local/state/nightdrive/apps.json, {"shown": [ids], "hidden": [ids]}, on top of the lists).
+(⌃Enter in Apps: the shared settings' apps.json, {id: "shown" or "hidden"}, on top of the lists; ndsettings.py).
 
 Hiding is done with overrides in ~/.local/share/applications/<id>.desktop (a copy of the original), so
 system files are never touched and no apps are removed. Overrides are marked with a comment, and the script removes
@@ -18,7 +18,6 @@ SYS_DIRS = ["/usr/share/applications", "/usr/local/share/applications"]   # late
 SYS_DIRS = os.environ.get("SYNC_APPS_SYS_DIRS", ":".join(SYS_DIRS)).split(":")   # a test's own (sync_apps_test.py)
 MARK = "# managed by fuzzel/sync-apps"
 HIDE_KEY = "X-Nightdrive-Hidden"   # own files (webapp-*) hidden from the launcher: NoDisplay is added and removed with this
-CHOICES = HOME + "/.local/state/nightdrive/apps.json"
 # A system app given another name while one of Nightdrive's own takes its place (#3317): Nautilus is "Files (Nautilus)"
 # beside Nightdrive's Files, out of the Apps list unless pinned there with ⌃Enter (search still finds it, after Files,
 # which matches "files" whole). Only while ours is installed: without it, Nautilus is the Files again. id -> (name, ours)
@@ -75,11 +74,12 @@ def read_list(name):
 
 
 allow = set(read_list("apps-allow"))
-try: choices = json.load(open(CHOICES, encoding="utf-8"))
-except (OSError, ValueError): choices = {}
-pinned = set(choices.get("shown", []))
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, "../hypr/scripts")))
+import ndsettings  # noqa: E402
+choices = ndsettings.read("apps")
+pinned = {i for i, v in choices.items() if v == "shown"}
 allow |= pinned
-unpinned = set(choices.get("hidden", []))
+unpinned = {i for i, v in choices.items() if v == "hidden"}
 allow -= unpinned
 
 sysdefs = {}

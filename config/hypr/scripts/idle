@@ -1,5 +1,7 @@
 #!/usr/bin/python3 -I
-"""Idle times (launcher Settings › Screensaver). Choice: ~/.local/state/nightdrive/idle, minutes, 0 = never.
+"""Idle times (launcher Settings › Screensaver). Choice: the shared settings' idle.json (ndsettings.py beside this):
+saver and off in minutes, 0 = never, and style. Synced to your other machines; one may keep its own (ndsettings.py
+override idle off=60).
 
   idle saver [MIN]   prints / sets when the screensaver starts
   idle off [MIN]     prints / sets when the session locks and the screen turns off (30 s later)
@@ -22,7 +24,9 @@ the sandbox has no user manager).
 import fcntl, os, re, signal, subprocess, sys, time
 
 HOME = os.environ["HOME"]
-STATE = f"{HOME}/.local/state/nightdrive/idle"
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import ndsettings  # noqa: E402
+AREA = "idle"
 TEMPLATE = f"{HOME}/.config/hypr/hypridle.conf"
 OUT = f"{HOME}/.cache/nightdrive/hypridle.conf"
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
@@ -43,14 +47,9 @@ START_WAIT = 5        # seconds `restart` waits for a supervisor it started thro
 
 def load():
     vals = dict(DEFAULTS)
-    try:
-        for line in open(STATE):
-            k, _, v = line.partition(" ")
-            v = v.strip()
-            if k == "style" and v in STYLES: vals[k] = v
-            elif k in vals and v.isdigit(): vals[k] = int(v)
-    except FileNotFoundError:
-        pass
+    for k, v in ndsettings.read(AREA).items():
+        if k == "style" and v in STYLES: vals[k] = v
+        elif k in ("saver", "off") and isinstance(v, int) and not isinstance(v, bool) and v >= 0: vals[k] = v
     return vals
 
 
@@ -198,10 +197,8 @@ def restart():
     sys.exit("idle: hypridle's supervisor didn't start (is Hyprland running?); the hypridle running stays as it was")
 
 
-def save(vals):
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    with open(STATE, "w") as f:
-        f.write("".join(f"{k} {v}\n" for k, v in vals.items()))
+def save(key, value):
+    ndsettings.update(AREA, {key: value})
 
 
 def main(args):
@@ -214,11 +211,9 @@ def main(args):
         if len(args) == 1:
             print(vals[args[0]])
         elif args[0] == "style" and args[1] in STYLES:
-            vals["style"] = args[1]
-            save(vals)
+            save("style", args[1])
         elif args[0] != "style" and args[1].isdigit():
-            vals[args[0]] = int(args[1])
-            save(vals)
+            save(args[0], int(args[1]))
             restart()
         else:
             sys.exit("usage: idle saver|off [minutes], idle style [random|saver|rain|clock]")

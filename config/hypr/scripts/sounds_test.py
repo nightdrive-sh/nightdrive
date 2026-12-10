@@ -3,6 +3,7 @@ role, at the level chosen in Settings › Notifications.
 
 pw-play and pactl are stand-ins on PATH: they log how they were called, so nothing is heard.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -70,6 +71,19 @@ class Sounds(unittest.TestCase):
         with open(os.path.join(self.tmp, ".local/state/nightdrive/sounds"), "w") as f:
             f.write("level 900\n")
         self.assertEqual(self.sounds("level").stdout, "100\n")
+
+    def test_choices_from_before_move_into_the_shared_settings(self):
+        os.makedirs(os.path.join(self.tmp, ".local/state/nightdrive"))
+        with open(os.path.join(self.tmp, ".local/state/nightdrive/sounds"), "w") as f:
+            f.write("regular none\nlevel 40\nsystem off\n")
+        self.assertEqual(self.sounds("level").stdout, "40\n")
+        self.assertEqual(self.sounds("regular").stdout, "none\n")
+        self.assertEqual(self.sounds("system").stdout, "off\n")
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, ".local/state/nightdrive/sounds")))
+        self.sounds("urgent", "none")
+        with open(os.path.join(self.tmp, ".config/nightdrive/settings/notifications.json")) as f:
+            self.assertEqual(json.load(f), {"sound_level": 40, "sound_regular": "none", "sound_system": "off",
+                                            "sound_urgent": "none"})
 
 
 if __name__ == "__main__":

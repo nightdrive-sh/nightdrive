@@ -62,6 +62,8 @@ class Pins(unittest.TestCase):
             for name, body in ((home / ".config/fuzzel/sync-apps", SLOW_SYNC), (scripts / "autostart", SLOW_AUTOSTART)):
                 name.write_text(body)
                 name.chmod(0o755)
+            for f in ("ndsettings.py", "ndsettings_legacy.py"):
+                (scripts / f).symlink_to(HERE.parent / "hypr/scripts" / f)
             for f in ("LauncherApps.qml", "ShQueue.qml", "Sh.qml"):
                 shutil.copy(HERE / f, shell / f)
             (shell / "shell.qml").write_text(RUNNER % {"scripts": scripts})
@@ -69,13 +71,13 @@ class Pins(unittest.TestCase):
             run = subprocess.run(["qs", "-p", str(shell / "shell.qml")], env=env, capture_output=True, text=True, timeout=60)
             if not re.search(r"RESULT", run.stdout + run.stderr):
                 raise AssertionError("LauncherApps didn't run:\n" + run.stdout + run.stderr)
-            state = home / ".local/state/nightdrive/apps.json"
+            state = home / ".config/nightdrive/settings/apps.json"
             cls.apps = json.loads(state.read_text()) if state.exists() else {}
             log = home / "autostart.log"
             cls.autostart = log.read_text().split() if log.exists() else []
 
     def test_three_pins_kept(self):
-        self.assertEqual(self.apps.get("shown"), ["a.desktop", "b.desktop", "c.desktop"])   # hidden ones shown
+        self.assertEqual(self.apps, {"a.desktop": "shown", "b.desktop": "shown", "c.desktop": "shown"})   # hidden ones shown
 
     def test_three_login_apps_in_order(self):
         self.assertEqual(self.autostart, ["a.desktop", "b.desktop", "c.desktop"])

@@ -11,7 +11,8 @@
   app-keys filter                   SHORTCUTS text on stdin with your keys in it and the defaults they replace left out
                                     (hypr/scripts/shortcuts: the key list in ⌘⇧K and launcher › Keybindings)
 
-The choices are in $XDG_STATE_HOME (~/.local/state)/nightdrive/app-keys, a KEY<TAB>APP.desktop (or -) line each. bindings.lua reads it
+The choices are the shared settings' app-keys.json ({"KEY": "APP.desktop" or "-"}; ndsettings.py), which sync carries to
+your other machines and a machine may override a key of (ndsettings.py override app-keys KEY). hyper-keys.lua reads it
 and leaves out every other Hyper + KEY binding, so a plugin's key is only a default: yours wins. The defaults are read
 from the key list (SHORTCUTS.md, the plugins' and SHORTCUTS.local.md), where every Hyper key has its line. A key bound in
 your own config (local.lua, local.d) replaces Nightdrive's and the plugins': hyper-keys.lua writes those keys in
@@ -22,8 +23,6 @@ from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 
 HOME = os.path.expanduser("~")
-# The same path as hyper-keys.lua and webapp-remove read: XDG_STATE_HOME when set (and not empty)
-STATE = (os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state") + "/nightdrive/app-keys"
 OWN = HOME + "/.cache/nightdrive/own-keys"   # hyper-keys.lua: KEY<TAB>description, or - for a default you unbound
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 KEYS = string.ascii_uppercase + string.digits
@@ -37,27 +36,22 @@ sys.dont_write_bytecode = True
 _loader = SourceFileLoader("default_apps", SCRIPTS + "/default-apps")
 da = module_from_spec(spec_from_loader("default_apps", _loader))
 _loader.exec_module(da)
+sys.path.insert(0, SCRIPTS)
+import ndsettings  # noqa: E402
+# The shared settings' area (ndsettings.py): {KEY: APP.desktop or -}, a key each so two machines' choices merge
+AREA = "app-keys"
 
 LINE = re.compile(r"^ {2}(\S.*?) {2,}(\S.*)$")   # a key line: two spaces, the keys, two or more spaces, the description
 
 
 def read_choices():
-    out = {}
-    try:
-        for line in open(STATE, encoding="utf-8"):
-            m = re.match(r"^([A-Z0-9])\t(\S+)$", line.rstrip("\n"))
-            if m: out[m.group(1)] = m.group(2)
-    except FileNotFoundError:
-        pass
-    return out
+    return {k: v for k, v in ndsettings.read(AREA).items() if re.match(r"^[A-Z0-9]$", k) and isinstance(v, str)}
 
 
 def write_choices(choices):
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    tmp = STATE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.writelines(f"{k}\t{v}\n" for k, v in sorted(choices.items()))
-    os.replace(tmp, STATE)
+    # Only the keys that changed: a key with this machine's own value (ndsettings override) is written there
+    old = read_choices()
+    ndsettings.update(AREA, {k: choices.get(k) for k in set(old) | set(choices) if old.get(k) != choices.get(k)})
 
 
 def hyper_key(alt):

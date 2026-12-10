@@ -41,12 +41,10 @@ rm -rf "$profile"
 # Login apps and Hyper keys that pointed to it
 autostart=$HOME/.local/state/nightdrive/autostart
 [[ -f $autostart ]] && sed -i "/^webapp-$slug\.desktop\$/d" "$autostart"
-keys=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/app-keys   # as app-keys writes it
-if [[ -f $keys ]]; then
-  for k in $(awk -F'\t' -v id="webapp-$slug.desktop" '$2 == id { print $1 }' "$keys"); do
-    "$scripts/app-keys" set "$k" default
-  done
-fi
+for k in $(python3 -I "$scripts/ndsettings.py" get app-keys | jq -r --arg id "webapp-$slug.desktop" \
+             'to_entries[] | select(.value == $id) | .key' 2>/dev/null); do
+  "$scripts/app-keys" set "$k" default
+done
 
 update-desktop-database "$apps" 2>/dev/null || true
 "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true

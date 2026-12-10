@@ -11,7 +11,7 @@ import "kit/Words.js" as Words
 // at the root level Esc closes. Up/down arrows or Ctrl+N/P/J/K move the selection; it opens with none (noSel, #4077).
 // Apps: with an empty query, the allow-listed apps; when searching, also those hidden by sync-apps (hidden-apps.sh). See fuzzel/sync-apps, apps-allow.txt.
 // ⌃Enter shows the selected app in Apps or hides it from there; a hidden app is still found by searching, and nothing is
-// uninstalled (your choice, ~/.local/state/nightdrive/apps.json).
+// uninstalled (your choice, the shared settings' apps.json).
 // Keybindings: read from ~/.config/hypr/SHORTCUTS.md (the same file as the ⌘⇧K cheat sheet).
 // Install › Software: Fedora's packages and Flathub's apps in one search (hypr/scripts/pkg-search): apps first, one row per
 // app (Fedora's if both have it), then command-line tools. That search is its own level (Software › Search, level

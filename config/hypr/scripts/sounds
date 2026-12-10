@@ -1,8 +1,8 @@
 #!/bin/bash
 # Notification sounds (launcher Settings › Notifications; quickshell/Notifs.qml plays them). The files are in
 # ~/.local/share/nightdrive/sounds/<kind>/<name>.wav (the repo's sounds/, made by sounds/generate.py).
-# Choice: ~/.local/state/nightdrive/sounds, lines "<kind> <name>"; "none" = no sound; "system off", "volume off",
-# "level 60" (how loud they all play, 100 when not there).
+# Choice: the shared settings' notifications.json (ndsettings.py), keys sound_<kind>: "sound_regular": "plip", "none" = no
+# sound; "sound_system": "off", "sound_volume": "off", "sound_level": 60 (how loud they all play, 100 when not there).
 #
 #   sounds regular|urgent [NAME]       prints / sets the sound for regular or urgent (critical) notifications
 #   sounds play regular|urgent [NAME]  plays the chosen sound, or NAME (the launcher's preview)
@@ -26,12 +26,20 @@
 # A machine with none of these (no Asahi speakers) plays them on the current output.
 set -euo pipefail
 dir="$HOME/.local/share/nightdrive/sounds"
-state="$HOME/.local/state/nightdrive/sounds"
+nd="$(dirname "$(realpath "$0")")/ndsettings.py"
+# The choices as "<kind> <value>" lines, read once: ndsettings writes a key a line, two spaces in, so a pattern does
+state=""
+load() {
+  [[ -n $state ]] && return
+  state=$(python3 -I "$nd" get notifications 2>/dev/null | sed -n 's/^  "sound_\([a-z]*\)": "\{0,1\}\([^",]*\)"\{0,1\},\{0,1\}$/\1 \2/p')
+  state=${state:--}
+}
+setting() { load; awk -v k="$1" '$1 == k { print $2 }' <<<"$state" | tail -n1; }
 declare -A default=([regular]=plip [urgent]=double-plip)
 
 get() {
   local v
-  v=$( { awk -v k="$1" '$1 == k { print $2 }' "$state" 2>/dev/null || true; } | tail -n1)
+  v=$(setting "$1")
   [[ $v == none || -f $dir/$1/$v.wav ]] || v=${default[$1]}
   echo "$v"
 }
@@ -60,7 +68,7 @@ for want in ("bluetooth", "wired", "speakers"):
 }
 level() {
   local v
-  v=$( { awk '$1 == "level" { print $2 }' "$state" 2>/dev/null || true; } | tail -n1)
+  v=$(setting level)
   [[ $v =~ ^([1-9][0-9]?|100)$ ]] || v=100
   echo "$v"
 }
@@ -86,11 +94,8 @@ play_volume() {
   [[ $(pactl get-default-sink 2>/dev/null) == raop_sink.* ]] && exit 0
   play "$dir/system/volume.wav"
 }
-switch() { [[ $( { awk -v k="$1" '$1 == k { print $2 }' "$state" 2>/dev/null || true; } | tail -n1) != off ]]; }
-save() {
-  mkdir -p "${state%/*}"
-  { grep -v "^$1 " "$state" 2>/dev/null || true; echo "$1 $2"; } > "$state.tmp" && mv "$state.tmp" "$state"
-}
+switch() { [[ $(setting "$1") != off ]]; }
+save() { python3 -I "$nd" set notifications "sound_$1=$2"; }
 kind() { [[ -n ${default[${1:-}]+x} ]] || { echo "usage: sounds regular|urgent [NAME] | play regular|urgent [NAME]" >&2; exit 2; }; }
 
 if [[ ${1:-} == play ]]; then

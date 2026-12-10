@@ -5,7 +5,7 @@ import Quickshell.Wayland
 // The launcher's Settings › Claude writes (⌘⇧C, ClaudeWrite.qml): the model, whether it works in terminals, your own
 // instructions, sent with every request, and apps of your own that it leaves out (Not in these apps: an open app is
 // added with Enter, ⌘⌫ twice lets one back in; password managers and the like are always left out). Instructions are
-// lines of ~/.config/nightdrive/claude-write.txt: type one and Enter adds it, an example is turned on with Enter, ⌘⌫
+// lines of claude/write.txt in the shared settings: type one and Enter adds it, an example is turned on with Enter, ⌘⌫
 // twice turns one off; the file opens in the text editor too.
 // hypr/scripts/claude-write reads and writes them all (set, instructions, add, remove, edit, block, unblock, always).
 // The Claude menu's Claude writes settings… button opens this level.

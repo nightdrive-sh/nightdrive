@@ -25,10 +25,11 @@ and QML run it as a command:
   ndsettings.py get AREA [KEY]           the area as JSON ({} when empty), or a key's value (a string as it is, else
                                          JSON; nothing and exit 1 when it isn't set)
   ndsettings.py set AREA KEY=VALUE…      VALUE as JSON when it is that (80, true, ["a"]), else a string; KEY= unsets
-  ndsettings.py override AREA KEY[=VALUE]…
+  ndsettings.py override [--no-apply] AREA KEY[=VALUE]…
                                          KEY's value on this machine only (without =VALUE: the one it has now; KEY=:
-                                         not set here), then applies the area
-  ndsettings.py share AREA KEY…          back to the shared value, then applies the area
+                                         not set here), then applies the area (as a sync would)
+  ndsettings.py share [--no-apply] AREA KEY…
+                                         back to the shared value, then applies the area
   ndsettings.py overrides [--json]       this machine's own values
   ndsettings.py machine                  this machine's name (its folder in machines/)
   ndsettings.py migrate [AREA…]          moves the files from before into the folder (all areas without one); prints
@@ -350,6 +351,9 @@ def _apply(area):
 
 
 def main(args):
+    apply = "--no-apply" not in args[1:2]       # a caller that applies the change itself (nightdrive plugins off --here)
+    if args[:1] in (["override"], ["share"]) and not apply:
+        args = args[:1] + args[2:]
     if args[:1] == ["path"] and len(args) <= 3:
         rest = [a for a in args[1:] if a != "--here"]
         if len(rest) > 1 or ("--here" in args and not rest):
@@ -380,14 +384,15 @@ def main(args):
             values = override(args[1], changes)
             for k in changes:
                 print(f"{args[1]} › {k}: {_show(values[k]) if k in values else '(not set)'} on {machine()} only")
-            _apply(args[1])
+            if apply:
+                _apply(args[1])
     elif args[:1] == ["share"] and len(args) >= 3:
         gone = share(args[1], args[2:])
         values = read(args[1])
         for k in args[2:]:
             now = _show(values[k]) if k in values else "(not set)"
             print(f"{args[1]} › {k}: shared again, {now}" if k in gone else f"{args[1]} › {k}: shared already")
-        if gone:
+        if gone and apply:
             _apply(args[1])
     elif args[:1] == ["overrides"] and len(args) <= 2:
         o = overrides()
