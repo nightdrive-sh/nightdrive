@@ -40,7 +40,7 @@ class Bases:
     def put(self, path, data):
         if self.wanted(path):
             try:
-                settings.write_atomic(self.file(path), data)
+                settings.write_atomic(self.file(path), data, private=self.rule.private)
             except OSError:
                 pass        # a folder of the name from before, a full disk: no base, so a conflict keeps both sides
 

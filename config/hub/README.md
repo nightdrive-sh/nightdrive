@@ -1,7 +1,7 @@
 # Nightdrive Hub: the client
 
 Nightdrive's side of [Nightdrive Hub](https://github.com/nightdrive-sh/nightdrive-hub), a small server that carries
-apps' files between one person's computers (Tasks, and Notes, Inbox, Recorder and Deck where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
+apps' files between one person's computers (Tasks and Snippets, and Notes, Inbox, Recorder and Deck where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
 each what changed and keeps every version. Its rules are the Hub's `docs/protocol.md`.
 
 ```sh
@@ -67,6 +67,13 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   without an agreed version too (`Rule.merges_without_base`, an empty BASE), so two shelves from before joining become
   one. It syncs only once Deck has made the folder (`wanted`): a Hub-made folder would look already moved to a newer
   Deck, which would leave the older data behind.
+- Snippets (`lib/snippets_rule.py`, its merge in `config/hypr/scripts/snippets_merge.py`): `snippets.json` alone
+  in `~/.config/nightdrive`, among the desktop's own settings, so the scan doesn't go into its folders (`Rule.flat`) and
+  the live watch is on that folder only. Merged by trigger from the agreed version, and without one too
+  (`merges_without_base`): what either side added, changed or removed; a trigger changed on both keeps the Hub's text
+  and this computer's as `TRIGGER (host)`. Written mode 600 (`Rule.private`: the file, its agreed copy, a conflict's
+  copy), under the `snippets` command's own lock (`snippets.json.lock`). The daemon reads it again when its time
+  changes and the launcher at each opening, so a sync's change needs no restart.
 - Settings (`lib/settings_rule.py`): `nightdrive sync`'s git bundles, `<machine>.bundle` in
   `~/.local/state/nightdrive/sync/bundles`, once the machine joined it (#3359). Each machine writes only its own, so the
   default rule's caution is all it needs; the merge is in the settings' own repository (`config/hypr/scripts/ndsync.py`).

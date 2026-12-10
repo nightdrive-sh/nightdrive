@@ -110,11 +110,12 @@ class Files(dict):
             path = path.rpartition("/")[0]
 
 
-def scan(root, accept, collection=None):
+def scan(root, accept, collection=None, flat=False):
     """Files ({path: hash}) of the files under root that the collection's rule accepts. Hidden files and folders are left out:
     an app's half-written temporary (`.x.tmp`), an editor's swap file, `.DS_Store`; the protocol refuses such names
     anyway. Links are left out too: a link to a file outside the folder would send that file. With `collection`, big
-    files' hashes come from its Hashes when they haven't changed. One that can't be read is in the answer's `blocked`."""
+    files' hashes come from its Hashes when they haven't changed. One that can't be read is in the answer's `blocked`.
+    flat: the root's own files only (Rule.flat), its folders not looked into."""
     root = Path(root)
     cache = Hashes(collection) if collection else None
     out = Files()
@@ -128,7 +129,7 @@ def scan(root, accept, collection=None):
             out.blocked[rel_of(e.filename)] = trouble.why(e)
 
     for d, dirs, files in os.walk(root, onerror=unlisted):
-        seen = sorted(x for x in dirs if not x.startswith("."))
+        seen = [] if flat else sorted(x for x in dirs if not x.startswith("."))
         dirs[:] = [x for x in seen if not os.path.islink(os.path.join(d, x))]
         out.aside.update((rel_of(os.path.join(d, x)), trouble.LINK) for x in seen if x not in dirs)
         for name in sorted(files):

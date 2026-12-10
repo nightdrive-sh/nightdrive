@@ -30,7 +30,11 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
   the app itself empties (Tasks' last list deleted); item(path): what the person sees as one, for that count (the
   last one deleted is never held): a file by default, a recording with its transcript in Recorder;
 - watcher(): an inotify watch on the app's folder for `nightdrive hub live` (live.py), or None: then its changes go
-  with the timer's sync.
+  with the timer's sync;
+- flat: the collection's files are in its folder itself, and the folders under it are none of its business (Snippets'
+  file among the desktop's own settings): the scan doesn't go into them;
+- private: its files may hold what others shouldn't read (Snippets'), so the sync writes them mode 600, here and in
+  its own state folder.
 
 Rule is the cautious default every app starts from: the other side of a conflict and a deleted file go to the state
 folder (settings.kept_dir), where they wait for a person. An app with a better answer overrides it (tasks_rule.py).
@@ -79,6 +83,8 @@ class Rule:
     merges_without_base = False
     holds_emptied = True
     sends_deletions = True
+    flat = False
+    private = False
 
     def root(self):
         raise NotImplementedError
@@ -152,7 +158,7 @@ class Rule:
         send, the Hub's side is the one in its place."""
         stamp = time.strftime("%Y%m%d-%H%M%S")
         dest = settings.kept_dir("conflicts", self.name) / ("%s (%s %s)" % (path, host(), stamp))
-        settings.write_atomic(free_path(str(dest)), data)
+        settings.write_atomic(free_path(str(dest)), data, private=self.private)
         return None
 
     def ours(self, path):
@@ -206,15 +212,17 @@ def plugin_module(lib, name):
 
 
 def rules():
-    """{collection: rule} of the apps this computer has: Tasks always (#3395), Notes (#3399), Inbox (#3513), Recorder
-    (#3400) and Deck (#3412) where they are on, and the settings' bundles once `nightdrive sync join` ran (#3359)."""
+    """{collection: rule} of the apps this computer has: Tasks (#3395) and Snippets (#4575) always, Notes (#3399), Inbox
+    (#3513), Recorder (#3400) and Deck (#3412) where they are on, and the settings' bundles once `nightdrive sync join`
+    ran (#3359)."""
     import deck_rule
     import inbox_rule
     import notes_rule
     import recorder_rule
     import settings_rule
+    import snippets_rule
     import tasks_rule
-    found = [tasks_rule.TasksRule()]
+    found = [tasks_rule.TasksRule(), snippets_rule.SnippetsRule()]
     for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule"),
                      (deck_rule, "DeckRule"), (settings_rule, "SettingsRule")):
         if mod.wanted():

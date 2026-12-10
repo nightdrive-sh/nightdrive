@@ -180,7 +180,7 @@ class Watch:
             try:
                 if not os.path.isdir(rule.root()):
                     continue        # the folder isn't there (yet): nothing to send, and the sync guards a lost one
-                changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept, name))
+                changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept, name, rule.flat))
             except Exception as e:
                 log("%s: %s" % (name, trouble.why(e)))
                 return True         # perhaps: the sync finds out, and its status says what is wrong

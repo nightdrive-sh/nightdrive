@@ -151,7 +151,7 @@ def pending():
     out = {}
     for name, rule in apps.rules().items():
         try:
-            changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept, name))
+            changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept, name, rule.flat))
         except OSError:
             changed, gone = [], []      # the sync meets the same and says why
         out[name] = {"changed": len(changed), "deleted": len(gone)}
@@ -214,7 +214,7 @@ def cmd_join(a):
     # the person's choice, so another's machine is only warned of here; join without one never offers it (find.pick)
     own = find.owner_of(url)
     if own and not own["mine"] and a.url:
-        print("Warning: %s is %s. Everything Tasks, Notes, Inbox and Recorder hold here goes to it." %
+        print("Warning: %s is %s. Everything Tasks, Notes, Inbox, Recorder and Snippets hold here goes to it." %
               (own["host"], find.describe(own)), file=sys.stderr)
     old = settings.load_config()
     if old and old["url"] == url and old.get("server") and old["server"] != info["server"] and not a.yes:

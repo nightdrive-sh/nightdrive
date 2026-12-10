@@ -1,7 +1,7 @@
 # Hub
 
 Nightdrive Hub keeps your apps' data the same on all your computers, through a small server of your own instead of a
-paid cloud. It syncs Tasks, and Notes, Inbox, Recorder and Deck where their plugins are on. Every computer
+paid cloud. It syncs Tasks and the launcher's Snippets, and Notes, Inbox, Recorder and Deck where their plugins are on. Every computer
 keeps a full copy and works on it, online or not: the Hub only carries the changes between them and keeps every
 version. It carries the settings too, for [`nightdrive sync`](sync.md). A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it. With [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
 when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
@@ -164,6 +164,17 @@ what it is playing now stay on each computer.
   `~/.config/deck` and `~/.local/state/deck`): update Deck on each computer. Where Deck can't merge a file, this
   computer's side waits in the Hub's conflicts folder.
 - Deck works the same without a Hub: it only reads and writes its files, and an open Deck shows what a sync brought.
+
+## Snippets
+
+The launcher's snippets (`~/.config/nightdrive/snippets.json`, Launcher › Tools › Snippets) are the same on every
+computer: one added, changed or removed on one is there on the others a moment later, and expands there as soon as it
+arrives where auto-expand is on.
+
+- Merged snippet by snippet, by trigger: changes on two computers both stay. A trigger given two different texts keeps
+  both: the Hub's under the trigger, the other as `TRIGGER (computer)`; remove the one you don't want.
+- The first sync keeps the snippets every computer had before joining.
+- Auto-expand (`nightdrive snippets enable`) stays each computer's own choice. The file stays readable by you alone.
 
 ## Task numbers
 

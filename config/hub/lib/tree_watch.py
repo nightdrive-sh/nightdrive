@@ -27,3 +27,18 @@ class Watcher(watch.Watcher):
             if d not in known:
                 self.add(d)
         return True
+
+
+class FolderWatcher(watch.Watcher):
+    """The root alone, none of the folders in it: a collection whose files sit among another program's (Rule.flat,
+    Snippets' in ~/.config/nightdrive), whose folders' changes are nothing to it."""
+
+    def setup(self):
+        if not os.path.isdir(self.root):
+            return super().setup()
+        for wd, path in list(self.dirs.items()):
+            if path != self.root:
+                watch.libc.inotify_rm_watch(self.fd, wd)
+                del self.dirs[wd]
+        self.add(self.root)
+        return True

@@ -22,7 +22,8 @@ rates refresh daily. Settings › Launcher › *Decimal comma in results* answer
 ## Tools
 
 - **Snippets**: Enter pastes one. With auto-expand on, typing a snippet's trigger anywhere replaces it with the text. A
-  snippet can have several lines (Shift+Enter), like an email signature.
+  snippet can have several lines (Shift+Enter), like an email signature. With a [Hub](hub.md#snippets), they are the
+  same on all your computers.
 - **Remind** and **Schedule**: something to tell you, or to run, later ([Reminders](reminders.md)).
 - **Rules**: what the desktop does when something happens ([Signals](signals.md#rules)).
 - **Screenshot**, **Emoji** and **Color Picker**.

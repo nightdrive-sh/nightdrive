@@ -126,7 +126,7 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
             now = self.local_hash(path)
             if now is not None and now != expect and now != mf.data_hash(data):
                 data, _ = self.settle(path, self.read(path), data)
-            settings.write_atomic(self.rule.full(path), data)
+            settings.write_atomic(self.rule.full(path), data, private=self.rule.private)
         self.report.fetched += 1
 
     def keep_both(self, path, mine):
@@ -159,7 +159,7 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
         """Paths new here since the last agreement (made, or renamed to): where a rename here may have gone. Read once
         per sync, before the push agrees on them."""
         if self._made_here is None:
-            self._made_here = [p for p, h in mf.scan(self.rule.root(), self.rule.accept, self.name).items()
+            self._made_here = [p for p, h in mf.scan(self.rule.root(), self.rule.accept, self.name, self.rule.flat).items()
                                if not (self.man.get(p) or {}).get("h")]
         return self._made_here
 
@@ -327,11 +327,11 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
             self.report.skip(path, trouble.why(e))
 
     def push(self):
-        local = mf.scan(self.rule.root(), self.rule.accept, self.name)
+        local = mf.scan(self.rule.root(), self.rule.accept, self.name, self.rule.flat)
         self.report.respelled = nfc.settle(self.rule, list(local))
         if self.report.respelled:
             # The files' names changed, and the texts that name them
-            local, self._made_here = mf.scan(self.rule.root(), self.rule.accept, self.name), None
+            local, self._made_here = mf.scan(self.rule.root(), self.rule.accept, self.name, self.rule.flat), None
         if self._made_here is None:
             self._made_here = [p for p, h in local.items() if not (self.man.get(p) or {}).get("h")]
         self.bases.fill(self.man, local, self.read)
@@ -370,7 +370,7 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
             return
         with self.rule.locked():
             if self.local_hash(path) is None:
-                settings.write_atomic(self.rule.full(path), st.body)
+                settings.write_atomic(self.rule.full(path), st.body, private=self.rule.private)
         self.agreed(path, st.version, st.hash, st.body)
         self.report.fetched += 1
 

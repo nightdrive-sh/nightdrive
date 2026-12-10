@@ -151,7 +151,6 @@ key, else to the shared file. A write takes a lock and lands with a rename, so n
 | Browser | `~/.config/nightdrive/firefox` | `firefox.json` | `firefox-prefs apply` |
 | Places | `~/.config/nightdrive/places.json` | `places.json` | – |
 | Machines to wake | `~/.config/nightdrive/wake.json` | `wake.json` | – |
-| Snippets | `~/.config/nightdrive/snippets.json` | through the Hub's own sync instead (planned) | – |
 | Text from a screenshot | `~/.config/nightdrive/ocr-languages` | `screenshot.json` | – |
 | Translate | `~/.config/nightdrive/translate/` | `translate/` | – |
 | Files | `~/.config/nightdrive/files/` | `files/` | – (when it starts) |

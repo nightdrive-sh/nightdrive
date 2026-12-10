@@ -47,14 +47,18 @@ def temp_beside(path):
     return path.with_name(".%s-%d-%d.hub-tmp" % (mark, os.getpid(), threading.get_native_id()))
 
 
-def write_atomic(path, data):
+def write_atomic(path, data, private=False):
     """Write bytes or text through a hidden temporary file and a rename, so a reader (the Tasks window, a sync on
-    another device reading this one's files) never sees half a file, and the sync's own scan skips the temporary."""
+    another device reading this one's files) never sees half a file, and the sync's own scan skips the temporary.
+    private: mode 600 from the start (Rule.private), never readable by others even for a moment."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = temp_beside(path)
     try:
-        with open(tmp, "wb") as f:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600 if private else 0o666)
+        if private:
+            os.fchmod(fd, 0o600)        # a temporary left by a crash keeps its mode through O_TRUNC
+        with open(fd, "wb") as f:
             f.write(data.encode("utf-8") if isinstance(data, str) else data)
             f.flush()
             os.fsync(f.fileno())
