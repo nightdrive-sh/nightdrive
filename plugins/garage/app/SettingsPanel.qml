@@ -6,7 +6,8 @@ import qs.kit
 // it on focus, and deleting it. They change while it is stopped (garage-ctl set, one call each for what changed), but for
 // the user, which only ssh's config reads, and the clipboard, which the overlay asks about each time (lib/clip.sh); while it runs the rest show, and a click on what would change them says why it can't. The disk only grows, and the guest then sees the new space unpartitioned: the line under the fields says so.
 // The display has no setting: SDL gives the guest its window's size, and its scale is the guest's own (Nightdrive's:
-// Settings › Display, hypr/vm-display.lua).
+// Settings › Display, hypr/vm-display.lua). Kit parts in today's style, as Files' Print panel (#4927, #4972): the sizes
+// AppSteppers, the problem an AppNote, the answers AppButtons with their keys as caps.
 AppPanel {
     id: root
     required property QtObject ctl
@@ -46,6 +47,10 @@ AppPanel {
         const whole = t => /^[0-9]+$/.test(t.trim())
         if (!whole(mem.text) || !whole(cpus.text) || !whole(disk.text)) { problem = "Memory, CPUs and disk are whole numbers"; return }
         if (+disk.text < vm.disk) { problem = "The disk only grows: " + vm.disk + " GB or more"; return }
+        // Only the bottoms, as the steppers' from and to are for counting: the memory's top is the host's (garage-ctl
+        // says it), and a disk whose size can't be read (0) mustn't stop the other changes
+        if (+mem.text < 1) { problem = "Memory: at least 1 GB"; return }
+        if (!cpus.ok) { problem = "CPUs: 1 to " + cpus.to; return }
         const name = vm.name, changes = []
         if (+mem.text !== vm.mem / 1024) changes.push(["mem", mem.text.trim()])
         if (+cpus.text !== vm.cpus) changes.push(["cpus", cpus.text.trim()])
@@ -66,9 +71,10 @@ AppPanel {
         id: sizes
         spacing: 16
         readonly property real fieldWidth: Math.min(130, (parent.width - 2 * spacing) / 3)
-        AppField { id: mem; c: root.c; width: sizes.fieldWidth; label: "Memory"; hint: "GB"; input.readOnly: !root.stopped; onRefused: root.whenStopped("change these"); onAccepted: root.save(); onEscaped: root.done() }
-        AppField { id: cpus; c: root.c; width: sizes.fieldWidth; label: "CPUs"; hint: "1 to 8"; input.readOnly: !root.stopped; onRefused: root.whenStopped("change these"); onAccepted: root.save(); onEscaped: root.done() }
-        AppField { id: disk; c: root.c; width: sizes.fieldWidth; label: "Disk"; hint: "GB"; input.readOnly: !root.stopped; onRefused: root.whenStopped("change these"); onAccepted: root.save(); onEscaped: root.done() }
+        // Read-only while it runs: − + and ↑ ↓ refuse then, as typing does. The disk counts down only to its size now
+        AppStepper { id: mem; c: root.c; width: sizes.fieldWidth; label: "Memory"; hint: "GB"; from: 1; to: 1024; input.readOnly: !root.stopped; onRefused: root.whenStopped("change these"); onAccepted: root.save(); onEscaped: root.done() }
+        AppStepper { id: cpus; c: root.c; width: sizes.fieldWidth; label: "CPUs"; hint: "1 to 8"; from: 1; to: 8; input.readOnly: !root.stopped; onRefused: root.whenStopped("change these"); onAccepted: root.save(); onEscaped: root.done() }
+        AppStepper { id: disk; c: root.c; width: sizes.fieldWidth; label: "Disk"; hint: "GB"; from: root.vm ? Math.max(1, root.vm.disk) : 1; to: 65536; input.readOnly: !root.stopped; onRefused: root.whenStopped("change these"); onAccepted: root.save(); onEscaped: root.done() }
     }
     Text {
         width: parent.width
@@ -124,12 +130,12 @@ AppPanel {
         onAccepted: root.save()
     }
 
-    Text {
+    AppNote {
         visible: root.problem !== ""
         width: parent.width
-        wrapMode: Text.Wrap
+        c: root.c
+        closable: false
         text: root.problem
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 
     // Save and Cancel on the left, deleting the machine on the right
@@ -139,13 +145,25 @@ AppPanel {
         Row {
             id: answers
             spacing: 8
-            AppPanelButton { c: root.c; label: "Save"; strong: true; keys: ["Enter"]; onClicked: root.save() }
-            AppPanelButton { c: root.c; label: "Cancel"; keys: ["Esc"]; onClicked: root.done() }
+            AppButton {
+                c: root.c; large: true; strong: true; panelAnswer: true
+                glyph: "check"; label: "Save"; cap: "⏎"
+                onClicked: root.save()
+            }
+            AppButton {
+                c: root.c; large: true; panelAnswer: true
+                glyph: "x"; label: "Cancel"; cap: "Esc"
+                onClicked: root.done()
+            }
         }
+        // Its glyph and cap alone where the label wouldn't leave room beside the answers (the card in a 720 window):
+        // compact, not an empty label, as fullWidth counts the label either way and so doesn't loop back
         AppButton {
+            id: del
+            readonly property bool tight: root.narrow || answers.width + fullWidth + 16 > parent.width
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            c: root.c; glyph: "trash-2"; label: root.narrow ? "" : "Delete machine…"; keys: "⌘⌫"
-            tip: root.narrow ? "Delete machine…" : ""
+            c: root.c; large: true; quiet: true; glyph: "trash-2"; label: "Delete machine…"; compact: tight; cap: "⌘⌫"
+            tip: tight ? "Delete machine" : ""
             onClicked: if (root.whenStopped("delete it")) root.deleteVm()
         }
     }

@@ -7,7 +7,9 @@ import qs.kit
 // installer: it is ready at its first boot with the user asked for here (garage-ctl create-image), and an image not yet
 // downloaded is fetched first, the VM waiting in the sidebar meanwhile (Images.qml). From an ISO it gets an empty
 // disk and boots the installer (garage-ctl create); the ISO field starts with the newest .iso in ~/Downloads (garage-ctl isos).
-// What is wrong with what was typed shows under the fields, and the panel stays open.
+// What is wrong with what was typed shows under the fields, and the panel stays open. Kit parts in today's style, as
+// Files' Print panel (#4927, #4972): the source an AppSegments, the sizes AppSteppers (↑ ↓ count them), the problem
+// lines AppNotes, the answers AppButtons with their keys as caps.
 AppPanel {
     id: root
     required property QtObject ctl
@@ -47,6 +49,10 @@ AppPanel {
         if (fromImage && pass.text === "") return "A password for " + user.text + " (sudo asks for it)"
         if (!fromImage && iso.text.trim() === "") return "An ISO: Choose… one"
         if (!whole(mem.text) || !whole(cpus.text) || !whole(disk.text)) return "Memory, CPUs and disk are whole numbers"
+        // Only the bottoms: the memory's top is the host's, which garage-ctl says (sizes)
+        if (+mem.text < 1) return "Memory: at least 1 GB"
+        if (!cpus.ok) return "CPUs: 1 to " + cpus.to
+        if (+disk.text < 1) return "Disk: at least 1 GB"
         if (fromImage && +disk.text < image.minDisk) return "Disk: at least " + image.minDisk + " GB for " + image.name
         return ""
     }
@@ -66,32 +72,26 @@ AppPanel {
 
     Text { text: "New machine"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
 
-    // Where it comes from: each ready-made image, or an ISO. The picked one has the picked row's ground, as AppButton's
-    // on lights only its glyph. A Flow, so a narrow card puts them on two lines rather than past its edge
-    Flow {
-        width: parent.width
-        spacing: 8
-        Repeater {
-            model: root.images.list
-            delegate: AppButton {
-                required property var modelData
-                c: root.c; glyph: "hard-drive"; label: modelData.name
-                on: root.source === modelData.id
-                color: on ? root.c.sel : hovered ? root.c.hover : "transparent"
-                onClicked: root.pick(modelData.id)
-            }
-        }
-        AppButton { c: root.c; glyph: "disc"; label: "ISO file"; on: root.source === "iso"
-            color: on ? root.c.sel : hovered ? root.c.hover : "transparent"; onClicked: root.pick("iso") }
+    // Where it comes from: each ready-made image, or an ISO, as one switch. Its parts are the ids in this order, "iso"
+    // last; a narrow card shows their glyphs alone, the tip naming them
+    AppSegments {
+        id: sources
+        readonly property var ids: root.images.list.map(i => i.id).concat(["iso"])
+        c: root.c
+        compact: root.narrow
+        options: root.images.list.map(i => ({ label: i.name, glyph: "hard-drive", tip: root.narrow ? i.name : "" }))
+            .concat([{ label: "ISO file", glyph: "disc", tip: root.narrow ? "ISO file" : "" }])
+        current: Math.max(0, ids.indexOf(root.source))
+        onPicked: i => root.pick(ids[i])
     }
     // Only a failed download says anything here: one to come shows in the button (Download and create), one under way in
     // the sidebar
-    Text {
+    AppNote {
         visible: root.fromImage && root.image.state === "failed"
         width: parent.width
-        wrapMode: Text.Wrap
+        c: root.c
+        closable: false
         text: visible ? "The last download failed: " + root.image.error : ""
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 
     AppField { id: name; c: root.c; width: parent.width; label: "Name"; hint: "letters, digits, - . _"; onAccepted: root.create(); onEscaped: root.done() }
@@ -135,31 +135,38 @@ AppPanel {
             onClicked: picker.pick(iso.text, p => iso.text = p)
         }
     }
+    // The sizes: typed, or counted with − + and ↑ ↓. The memory's top is the host's (garage-ctl says it), so the
+    // steppers only keep the numbers whole and above 0; the disk an image's own at least (check)
     Row {
         id: sizes
         spacing: 16
-        readonly property real fieldWidth: Math.min(120, (parent.width - 2 * spacing) / 3)
-        AppField { id: mem; c: root.c; width: sizes.fieldWidth; label: "Memory"; hint: "GB"; onAccepted: root.create(); onEscaped: root.done() }
-        AppField { id: cpus; c: root.c; width: sizes.fieldWidth; label: "CPUs"; hint: "1 to 8"; onAccepted: root.create(); onEscaped: root.done() }
-        AppField { id: disk; c: root.c; width: sizes.fieldWidth; label: "Disk"; hint: "GB"; onAccepted: root.create(); onEscaped: root.done() }
+        readonly property real fieldWidth: Math.min(130, (parent.width - 2 * spacing) / 3)
+        AppStepper { id: mem; c: root.c; width: sizes.fieldWidth; label: "Memory"; hint: "GB"; from: 1; to: 1024; onAccepted: root.create(); onEscaped: root.done() }
+        AppStepper { id: cpus; c: root.c; width: sizes.fieldWidth; label: "CPUs"; hint: "1 to 8"; from: 1; to: 8; onAccepted: root.create(); onEscaped: root.done() }
+        AppStepper { id: disk; c: root.c; width: sizes.fieldWidth; label: "Disk"; hint: "GB"; from: 1; to: 65536; onAccepted: root.create(); onEscaped: root.done() }
     }
 
-    Text {
+    AppNote {
         visible: root.problem !== ""
         width: parent.width
-        wrapMode: Text.Wrap
+        c: root.c
+        closable: false
         text: root.problem
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     // A Flow, so in a narrow card Cancel goes under Download and create rather than out of it
     Flow {
         width: parent.width
         spacing: 8
-        AppPanelButton {
-            c: root.c; strong: true; keys: ["Ctrl", "Enter"]
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: root.fromImage && root.image.state !== "ready" ? "download" : "play"; cap: "Ctrl⏎"
             label: root.fromImage && root.image.state !== "ready" ? "Download and create" : "Create and start"
             onClicked: root.create()
         }
-        AppPanelButton { c: root.c; label: "Cancel"; keys: ["Esc"]; onClicked: root.done() }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.done()
+        }
     }
 }
