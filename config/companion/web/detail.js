@@ -1,9 +1,10 @@
 // A session's own view, over the whole screen: what it said and did lately (GET /api/sessions/ID/log: your prompts,
 // Claude's texts, its tool calls), read again every REFRESH_MS while it is open, and the session's buttons below it.
 // A tap on a tile opens it; ← in its head or Esc goes back. It stays at the end as new lines come, unless you scrolled up to read.
-// A question with choices shows whole above the buttons, to answer there (question.js). Answer is held to talk, as
-// on a tile (let go and it is sent), and Write beside it, or a tap on Answer, opens a field under the conversation
-// to type in, which scrolls while you write (writebar.js; keyboard.js keeps it above an on-screen keyboard).
+// A question with choices shows whole above the buttons, to answer there (question.js). At the computer Answer is held
+// to talk, as on a tile (let go and it is sent), and Write beside it, or a tap on Answer, opens a field under the
+// conversation to type in, which scrolls while you write (writebar.js; keyboard.js keeps it above an on-screen
+// keyboard). Away from it (presence.js) the field is always there instead, its microphone inside it (#4990).
 // Its steps (tool calls) are kept quiet: a turn's work up to its newest text is one line that a tap opens (steps.js).
 // The view is a step in the browser's history, so Back (Android's, Safari's edge gesture in a tab) closes it; in the
 // app on the home screen a swipe from the left edge does (swipe.js).
@@ -21,6 +22,7 @@ import { pendingHTML, pendingClick } from "./pendingview.js";
 import { onPending, reconcile } from "./pending.js";
 import { writeBar } from "./writebar.js";
 import { onViewport } from "./keyboard.js";
+import { away } from "./presence.js";
 import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
@@ -36,7 +38,7 @@ export function openDetail(id) {
   const el = document.createElement("div");
   el.className = "detail";
   el.setAttribute("role", "dialog");
-  el.innerHTML = '<header class="dhead af-head"></header><div class="log"></div><footer class="dfoot"></footer>';
+  el.innerHTML = '<header class="dhead af-head"></header><div class="log"></div><div class="dbottom"><footer class="dfoot"></footer></div>';
   document.body.append(el);
   view = { id, el, timer: setInterval(load, REFRESH_MS), log: [], logSig: "", headSig: "", footSig: "", holding: false,
            open: new Set() };
@@ -137,8 +139,9 @@ function label(s) {
 
 // End first, apart from the rest: it ends the session (its request is close, protocol.md)
 const END = `<button class="pill quiet danger" data-act="close">${icon("x", 16)}End</button>`;
+const END_SMALL = `<button class="pill quiet danger small" data-act="close" aria-label="End">${icon("x", 16)}</button>`;
 
-function buttons(s) {
+function buttons(s, docked) {
   const CLOSE = s.run ? "" : END;     // a Tasks run has no window to close (#3919)
   if (s.state === "permission") {
     const p = s.permission;
@@ -150,6 +153,12 @@ function buttons(s) {
         : p.allow ? `<button class="pill main" data-act="allow" data-request="${esc(p.request)}">${icon("check", 16, 2.2)}Allow</button>` : ""}`;
   }
   if (s.question) return `${questionHTML(s)}${CLOSE}`;    // its own answers in place of Answer: the terminal waits on it
+  // Away, the field is always there with its microphone (writebar.js docked, #4990): End and Stop as their icons
+  // beside it, no Write or Answer
+  if (docked) {
+    return `${s.asks ? `<span class="meta">${ASKS}</span>` : ""}${s.run ? "" : END_SMALL}
+      ${s.state === "working" ? `<button class="pill quiet small" data-act="stop" aria-label="Stop">${icon("square", 14, 2.2)}</button>` : ""}`;
+  }
   // At work it still takes words, as its terminal does mid-turn: Stop beside Write and Answer. Four on a phone's row:
   // Stop and Write give up their words there (.squeeze, app.css)
   if (s.state === "working") {
@@ -176,9 +185,15 @@ function frame(state) {
   const head = `${backButton()}<div class="af-names"><h2 class="af-name">${esc(s ? s.name || s.project : "The session has ended")}</h2>
     <div class="af-count">${s?.name ? `${esc(s.project)} · ${what}` : what}</div></div>
     ${s?.run ? taskButtonHTML(s.task, "dtask") : ""}${linkMark()}`;
-  const foot = s ? buttons(s) : "";
+  // Away from the computer (presence.js) the field is always there, at the computer behind Write (#4990); the change
+  // comes as the switch does, the words written kept
+  const docked = away();
+  const foot = s ? buttons(s, docked) : "";
   // the field for writing while the session takes words: not while a question or a permission waits on its answer
-  view.bar.shown(!!s && !s.question && s.state !== "permission");
+  const free = !!s && !s.question && s.state !== "permission";
+  view.bar.shown(free);
+  view.bar.dock(docked);
+  view.el.classList.toggle("dock-row", docked && free);
   if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
   if (view.logSig && live() !== view.live) draw(false);     // done now: its newest step goes into its run
   // the buttons stay as they are under a held Answer (not taken from under the finger), and when nothing changed

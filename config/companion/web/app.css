@@ -292,26 +292,25 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .md blockquote { border-left: 3px solid var(--border); padding-left: 12px; color: var(--muted); }
 .md a { color: var(--primary); }
 .md hr { border: none; border-top: 1px solid var(--line); margin: 12px 0; }
-/* The field for writing under the conversation (writebar.js), in place of the buttons: × , the words growing with
-   them, Send at their last line */
+/* The field for writing in a session's view and Ask Claude's (writebar.js): the row (writerow.css) with × before it,
+   at the computer in place of the buttons; docked (away, #4990) always there, the session's End and Stop before it */
 .wbar { display: flex; gap: 10px; align-items: flex-end; flex: none; }
 .wbar[hidden], .detail.writing .dfoot { display: none; }
-.wbar textarea { flex: 1; min-width: 0; box-sizing: border-box; min-height: 44px; resize: none; background: var(--card);
-                 border: 1px solid var(--border); border-radius: 22px; padding: 10px 16px; font-size: 16px; line-height: 1.4;
-                 outline: none; overflow-y: auto; }
-.wbar textarea:focus { border-color: var(--primary); }
 .wbar .close { background: none; }
-.wbar .go { width: 44px; height: 44px; border-radius: 22px; flex: none; background: var(--primary); color: var(--bg);
-            display: flex; align-items: center; justify-content: center; }
-.wbar .go:active { filter: brightness(1.2); }
-/* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own above the field's row, the Picture
-   button beside the words, and in your line after, each a chip by its name */
-.wbar, .tt-write, .cm-send { flex-wrap: wrap; }
-.wbar textarea, .tt-write textarea { flex: 1 1 0; }
+.wbar .wrow { flex: 1; min-width: 0; }
+.detail.docked .wbar .close { display: none; }
+.dbottom { display: flex; flex-direction: column; gap: 10px; flex: none; }
+.detail.dock-row .dbottom { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.detail.dock-row .dfoot { display: contents; }
+.detail.dock-row .dfoot .meta { flex-basis: 100%; order: -1; }
+.detail.dock-row .wbar { flex: 1 1 0; min-width: 0; order: 1; }
+.dfoot .pill.small { width: 46px; height: 46px; padding: 0; flex: none; }
+/* On a phone End gives the words its room while there are some (Stop stays: it is what a working session wants) */
+@media (max-width: 600px) { .detail.dock-row:has(.wrow.has-words) .dfoot [data-act="close"] { display: none; } }
+/* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own above the field's row, and in your
+   line after, each a chip by its name */
+.cm-send { flex-wrap: wrap; }
 .mp-pics { flex: 1 0 100%; order: -1; }
-.wbar .pic, .tt-pic { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center;
-                      background: none; color: var(--muted); }
-.wbar .pic[hidden] { display: none; }
 .mp-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .mp-files:first-child { margin-top: 0; }
 .mp-file { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border-radius: 8px;

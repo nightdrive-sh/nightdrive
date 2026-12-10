@@ -113,12 +113,7 @@ button.tp-pick:active { background: var(--hover); }
             font-size: var(--fs-body); }
 .tt-empty b { color: var(--muted); font-weight: 500; font-size: var(--fs-text); }
 .tt-off { display: flex; align-items: center; gap: 8px; font-size: var(--fs-caption); color: var(--dim); }
-.tt-off[hidden], .tt-write[hidden] { display: none; }
-.tt-write { display: flex; gap: 10px; align-items: flex-end; flex: none; }
-.tt-write textarea { flex: 1; min-height: 46px; max-height: 200px; resize: none; background: var(--card); border: 1px solid var(--border);
-                     border-radius: 12px; padding: 11px 14px; font-size: 16px; line-height: 1.4; color: var(--text); }
-.tt-go { flex: none; width: 46px; height: 46px; border-radius: 23px; background: var(--sel); color: var(--accent); font-size: 19px;
-         display: inline-flex; align-items: center; justify-content: center; }
+.tt-off[hidden], .tt-log ~ .wrow[hidden] { display: none; }
 
 .tk-app.narrow .tk-page { padding-left: 0; }
 .tk-app.narrow .tp-btns .pill { width: 44px; padding: 0; justify-content: center; }

@@ -1,6 +1,6 @@
 // A task's conversation on its page in the Tasks view (#4199), as the desktop page's Thread: its session's lines
 // (GET /api/tasks/N/thread, `tasks thread`), the steps kept quiet as in a session's view (steps.js), and a field to
-// message Claude under them (POST /api/tasks/N/say, `tasks say`: the next turn, or the running one's next step, #4308; with no session
+// message Claude under them (writerow.js) (POST /api/tasks/N/say, `tasks say`: the next turn, or the running one's next step, #4308; with no session
 // yet it starts one), with pictures as the desktop's field takes them (msgpics.js: kept as the task's attachments, #4793). The conversation is the computer's alone: the app's copy through the Hub hasn't it. So the last
 // one read of each task is kept on this device (KEEP), and with the computer off the page shows that, read only, with
 // when it was read; a task never opened here while the computer was on says it is on the computer.
@@ -10,8 +10,8 @@ import { glyph } from "./glyph.js";
 import { inApp } from "./off.js";
 import { clock } from "./region.js";
 import { logHTML } from "./steps.js";
-import { icon } from "./icons.js";
-import { messageHTML, messagePictures, withPictures } from "./msgpics.js";
+import { messageHTML, withPictures } from "./msgpics.js";
+import { writeRow } from "./writerow.js";
 import { line } from "./threadline.js";
 import { toEnd } from "./toend.js";
 
@@ -59,15 +59,9 @@ function keep(n, lines) {
 // The thread inside el (an element of the page's), for the task t ({number, session, done, …}) and its state st
 export function threadView(el, src = TASK) {
   el.innerHTML = `<div class="tt-log"></div>
-    <div class="tt-off" hidden></div>
-    <div class="tt-write"><button class="tt-pic" aria-label="Picture">${icon("image-plus", 19)}</button>
-      <textarea rows="1" enterkeyhint="enter" aria-label="Message Claude"></textarea>
-      <button class="tt-go" aria-label="Send">${glyph("send-horizontal")}</button></div>`;
-  const log = el.querySelector(".tt-log"), off = el.querySelector(".tt-off"), write = el.querySelector(".tt-write");
-  const area = el.querySelector("textarea");
+    <div class="tt-off" hidden></div>`;
+  const log = el.querySelector(".tt-log"), off = el.querySelector(".tt-off");
   toEnd(log);        // the round ↓ while you read back (#4952)
-  const pics = messagePictures(write, el.querySelector(".tt-pic"), area, { to: () => src.to(src.key(t)) });
-  let uploading = false;
   let t = null, st = {}, lines = null, readAt = 0, from = "", sig = "", lastLook = 0, looking = false;
   // Whether the thread's own request was last answered. Not GET /api/tasks/live's, which a computer may not answer
   // (a Companion without Tasks' lib beside it) while it answers this. In the app a computer that is off gets its 503
@@ -77,6 +71,11 @@ export function threadView(el, src = TASK) {
   const open = new Set();          // the steps' folds opened
   const sent = [];                 // your words on their way, until the thread has them
   const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < AT_END_PX;
+  // The field (writerow.js, #4990): what is written goes to the thread it was written for, or not at all
+  const row = writeRow({ send: (words, files, ctx) => send(words, files, ctx), pictures: () => src.to(src.key(t)),
+                         begin: () => ({ n: src.key(t), uid: t?.uid }) });
+  const write = row.el;
+  el.append(write);
 
   function empty() {
     if (!src.key(t)) return src.empty(t);
@@ -99,7 +98,7 @@ export function threadView(el, src = TASK) {
     off.hidden = on || !lines;
     off.innerHTML = from === "kept" ? `${glyph("cloud-off")}<span>The computer is off · as read ${esc(when(readAt))}</span>` : "";
     write.hidden = !on;
-    area.placeholder = src.placeholder(t);
+    row.placeholder(src.placeholder(t));
     if (html === sig && !force) return;
     const end = !sig || atEnd();
     sig = html;
@@ -136,63 +135,41 @@ export function threadView(el, src = TASK) {
     draw();
   }
 
-  async function send() {
-    const words = area.value.trim();
-    if ((!words && !pics.count()) || !src.key(t) || uploading) return;
-    if (pics.busy()) return toast("A picture is still being made ready");
-    // The pictures first: the message names them by the paths the computer kept them at. The field waits meanwhile
-    // (words typed then would be lost), and the message goes to the task it was written for, or not at all: another
-    // task opened during the upload has a session of its own (#4793's review)
-    const n = src.key(t), uid = t.uid;
-    let text = words;
-    if (pics.count()) {
-      uploading = true;
-      area.readOnly = true;
-      try {
-        text = withPictures(words, await pics.send());
-      } catch (e) {
-        return toast(e.message || "The picture didn't go", true);
-      } finally {
-        uploading = false;
-        area.readOnly = false;
-      }
-      if (t?.uid !== uid) return toast(`Not sent: another page opened before ${src.label(n)}'s picture was on the computer`, true);
+  // ctx: the thread the words were written for (begin() above). Another one opened while its pictures went has a
+  // session of its own: nothing goes then (#4793's review)
+  async function send(words, files, ctx) {
+    if (!ctx.n) return false;
+    if (t?.uid !== ctx.uid) {
+      toast(`Not sent: another page opened before ${src.label(ctx.n)}'s picture was on the computer`, true);
+      return true;      // the field is another thread's now: nothing comes back into it
     }
+    const text = withPictures(words, files);
     // While it waits on a question, what is written answers it, as the desktop's PmPane.send (taskpm.js's answer)
     const answer = src.answer?.(t);
     if (answer) {
-      if (!await answer(text)) return;
-      pics.clear();
-      area.value = "";
-      fit();
-      return setTimeout(look, 1200);
+      if (!await answer(text)) return false;
+      setTimeout(look, 1200);
+      return true;
     }
-    pics.clear();
-    area.value = "";
-    fit();
     sent.push(text);
     draw();
     log.scrollTop = log.scrollHeight;
     try {
-      const r = await fetch(`${src.base(n)}/say`, { method: "POST", body: JSON.stringify({ text }),
+      const r = await fetch(`${src.base(ctx.n)}/say`, { method: "POST", body: JSON.stringify({ text }),
         headers: { "Content-Type": "application/json", "X-Companion": "1" } });
       const got = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(got.error || `It didn't go (${r.status})`);
       if (got.queued) toast("Kept for the next turn");
       setTimeout(look, 1200);
+      return true;
     } catch (e) {
       sent.splice(sent.indexOf(text), 1);
-      if (!area.value) area.value = text;       // back in the field, to send again (its pictures as their lines)
-      fit();
       draw();
       toast(e.message || "It didn't go", true);
+      return false;     // back in the field, to send again (its pictures stay, sent already)
     }
   }
 
-  // As tall as its words, up to about eight lines
-  const fit = () => { area.style.height = "0px"; area.style.height = `${Math.min(area.scrollHeight + 2, 200)}px`; };
-  area.addEventListener("input", fit);
-  el.querySelector(".tt-go").addEventListener("click", send);
   el.addEventListener("click", e => {
     const b = e.target.closest("button[data-steps]");
     if (!b) return;
@@ -208,8 +185,7 @@ export function threadView(el, src = TASK) {
       const other = task.uid !== t?.uid;
       t = task; st = state || {};
       if (other) {
-        lines = null; sig = ""; from = ""; open.clear(); sent.length = 0; area.value = ""; fit(); lastLook = 0;
-        pics.clear();
+        lines = null; sig = ""; from = ""; open.clear(); sent.length = 0; row.clear(); lastLook = 0;
         const k = kept()[src.key(t)];
         if (k) { lines = k.lines; readAt = k.at; from = "kept"; }
       }
@@ -217,9 +193,9 @@ export function threadView(el, src = TASK) {
       const every = ["working", "asking", "permission"].includes(st.kind) ? LIVE_MS : IDLE_MS;
       if (Date.now() - lastLook >= every) look();
     },
-    focus() { area.focus(); },
+    focus: row.focus,
     on: () => computerOn(),       // the page's buttons that are the computer's dim while it is off
-    typing: () => document.activeElement === area,
+    typing: row.typing,
   };
 }
 

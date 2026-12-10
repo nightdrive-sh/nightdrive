@@ -1,7 +1,7 @@
 """A message's pictures on the page (web/msgpics.js, #4793): the message names each on a line of its own and the threads
 show them as chips; a task's conversation sends its words to the task they were written for or not at all when
 another task opens during the upload; a session's field waits during the upload (words typed then would be lost) and
-keeps its pictures when they can't go (Ask Claude on the Hub). A project manager's page (#4982) sends to its PM. The page's modules run in node with api.js, the
+keeps its pictures when they can't go (Ask Claude on the Hub). A project manager's page (#4982) sends to its PM. All of them through the one row (writerow.js, #4990). The page's modules run in node with api.js, the
 picture's preparing and the DOM made up; POST /api/pictures waits until the test lets it answer.
 
     .github/ci/check.py --test config/companion/lib/webpictures_test.py
@@ -31,6 +31,7 @@ export const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     "steps.js": "export const logHTML = () => '';",
     "threadline.js": "export const line = () => '';",
     "toend.js": "export const toEnd = () => ({ check() {} });",
+    "speech.js": "export const Recognition = undefined; export const lang = () => 'en';",
     "package.json": '{"type": "module"}',
 }
 
@@ -76,11 +77,14 @@ const choose = async (...names) => { const input = made.filter(e => e.on.change)
 const { threadView } = await import(dir + "/taskthread.js");
 const box = new El();
 const view = threadView(box);
+// the row's element (writerow.js): the last one made with a Send
+const rowOf = () => made.filter(e => e.parts[".wr-go"]).pop();
+const taskRow = rowOf();
 view.show({ uid: "u1", number: 1 }, {});
 await choose("shot.jpg");
-const area = box.parts["textarea"];
+const area = taskRow.parts["textarea"];
 area.value = "for one";
-box.parts[".tt-go"].fire("click");
+taskRow.parts[".wr-go"].fire("click");
 await soon();
 out.taskWaits = area.readOnly;
 view.show({ uid: "u2", number: 2 }, {});
@@ -93,7 +97,7 @@ out.taskToast = A.toasts.pop();
 view.show({ uid: "u3", number: 3 }, {});
 await choose("shot.jpg");
 area.value = "for three";
-box.parts[".tt-go"].fire("click");
+taskRow.parts[".wr-go"].fire("click");
 await soon();
 waiting.shift()();
 await soon();
@@ -103,12 +107,13 @@ out.taskSaid = calls.filter(c => c[0].endsWith("/say")).map(c => [c[0], c[1].tex
 const { PM } = await import(dir + "/taskthread.js");
 const pmBox = new El();
 const pmView = threadView(pmBox, { ...PM, got: g => { out.pmGot = g.name; } });
+const pmRow = rowOf();
 calls.length = 0;
 pmView.show({ uid: "pm:cold-start-74", list: "cold-start-74", name: "Cold start PM", session: "" }, {});
 await soon();
 await choose("shot.jpg");
-pmBox.parts["textarea"].value = "where are we";
-pmBox.parts[".tt-go"].fire("click");
+pmRow.parts["textarea"].value = "where are we";
+pmRow.parts[".wr-go"].fire("click");
 await soon();
 waiting.shift()();
 await soon();
@@ -117,13 +122,14 @@ out.pmCalls = calls.map(c => [c[0], c[1]?.to || c[1]?.text || null]);
 const answered = [];
 const askBox = new El();
 const askView = threadView(askBox, { ...PM, answer: () => async text => { answered.push(text); return true; } });
+const askRow = rowOf();
 askView.show({ uid: "pm:nightdrive", list: "nightdrive", name: "Nightdrive PM", session: "s" }, {});
 await soon();
 calls.length = 0;
-askBox.parts["textarea"].value = "the first";
-askBox.parts[".tt-go"].fire("click");
+askRow.parts["textarea"].value = "the first";
+askRow.parts[".wr-go"].fire("click");
 await soon();
-out.pmAnswered = [answered, calls.filter(c => c[0].endsWith("/say")).length, askBox.parts["textarea"].value];
+out.pmAnswered = [answered, calls.filter(c => c[0].endsWith("/say")).length, askRow.parts["textarea"].value];
 
 // A session's field: it waits during the upload, and Ask Claude on the Hub keeps the pictures picked
 const { writeBar } = await import(dir + "/writebar.js");
@@ -132,11 +138,11 @@ let where = "ask";
 const el = new El();
 const bar = writeBar(el, "s", { atEnd: () => true, toEnd() {}, to: async (w, f) => { sent.push([w, f]); return true; },
                                 pictures: () => where });
-const wb = made.find(e => e.parts["textarea"] && e.parts[".go"]);
+const wb = rowOf();
 bar.open();
 await choose("a.jpg");
 wb.parts["textarea"].value = "what is it";
-wb.parts[".go"].fire("click");
+wb.parts[".wr-go"].fire("click");
 await soon();
 out.barWaits = wb.parts["textarea"].readOnly;
 waiting.shift()();
@@ -146,7 +152,7 @@ out.barFree = wb.parts["textarea"].readOnly;
 await choose("b.jpg");
 where = null;
 wb.parts["textarea"].value = "and this";
-wb.parts[".go"].fire("click");
+wb.parts[".wr-go"].fire("click");
 await soon();
 out.hubSent = sent.splice(0);
 out.hubToast = A.toasts.pop();
@@ -160,7 +166,7 @@ class MessagePictures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as d:
-            for name in ("msgpics.js", "taskthread.js", "writebar.js"):
+            for name in ("msgpics.js", "taskthread.js", "writebar.js", "writerow.js", "fieldmic.js"):
                 shutil.copy(os.path.join(WEB, name), d)
             for name, text in STUBS.items():
                 with open(os.path.join(d, name), "w") as f:

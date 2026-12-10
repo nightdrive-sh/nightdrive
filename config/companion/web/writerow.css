@@ -1,0 +1,21 @@
+/* The row for writing to Claude (writerow.js, #4990), under every thread: a task's and a project manager's, a
+   session's and Ask Claude's. The Picture button, then the field as Tasks' PM has it (#4982), and inside it at its right
+   edge, on its last line, the microphone while it is empty or Send once it has words */
+.wrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; flex: none; }
+.wrow[hidden] { display: none; }
+.wr-pic { width: 46px; height: 46px; flex: none; display: flex; align-items: center; justify-content: center;
+          background: none; color: var(--muted); }
+.wr-pic[hidden], .wr-mic[hidden], .wr-go[hidden] { display: none; }
+.wr-field { flex: 1 1 0; min-width: 0; position: relative; display: flex; }
+.wr-field textarea { flex: 1; min-width: 0; box-sizing: border-box; min-height: 46px; resize: none; background: var(--card);
+                     border: 1px solid var(--border); border-radius: 12px; padding: 11px 50px 11px 14px; font-size: 16px;
+                     line-height: 1.4; color: var(--text); outline: none; overflow-y: auto; }
+.wr-field textarea:focus { border-color: var(--primary); }
+.wr-mic, .wr-go { position: absolute; right: 5px; bottom: 5px; width: 36px; height: 36px; border-radius: 18px;
+                  display: inline-flex; align-items: center; justify-content: center; }
+.wr-mic { background: none; color: var(--muted); }
+/* listening: lit, a tap stops it (fieldmic.js) */
+.wr-mic.on { background: var(--primary); color: var(--bg); animation: wr-listen 1.4s ease-in-out infinite; }
+@keyframes wr-listen { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 25%, transparent); } }
+.wr-go { background: var(--sel); color: var(--accent); }
+.wr-mic:active, .wr-go:active { filter: brightness(1.25); }
