@@ -98,6 +98,10 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
   line in the commit message; exceptions are its `EXEMPT` list.
 - Colours come from `Theme.*` in QML, and the bar's from `TopBar.c()` (bar-style; source: `THEMES` in `hypr/scripts/theme`).
 - Machine-specific values are named constants at the top of each file.
+- A setting users would want the same on every machine (docs/sync.md's table) lives in the shared settings,
+  `~/.config/nightdrive/settings/<area>.json`, read and written only through `config/hypr/scripts/ndsettings.py`
+  (Python imports it, shell runs it, QML uses `NdSettings.qml`), not a file of its own in `~/.local/state`. Moving an
+  old one in: its entry in `LEGACY` there (#3358).
 - Nothing personal goes in the repo. Private additions use the git-ignored *local* slots (docs/make-it-yours.md).
 
 **Documentation**

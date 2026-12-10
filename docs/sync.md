@@ -1,6 +1,8 @@
 # Settings on several machines (plan)
 
-**Not built yet.** This page is the plan for `nightdrive sync`; it becomes the guide once sync works.
+**Not built yet.** This page is the plan for `nightdrive sync`; it becomes the guide once sync works. Built so far: the
+folder and its one reader and writer, with the theme and the top bar in it (`theme.json`, `bar.json`; [Where settings
+are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below is still in its old place.
 
 `nightdrive sync` makes most settings the same on every machine you use: the theme, the top bar, keys, the launcher,
 your mail and calendar accounts. What belongs to the hardware stays with each machine: displays, mice, keyboards and
@@ -35,9 +37,10 @@ audio devices. It runs when you run it; nothing syncs in the background.
 ```
 
 A file in `machines/<machine>/` wins over the shared file of the same name, only on that machine: a JSON file key by
-key (only the keys it has), any other file whole. Programs read settings through one helper per language (Python, shell,
-QML) that does this overlay, and a change is written to the override when this machine has one for that key, else to
-the shared file.
+key (only the keys it has), any other file whole. Programs read settings through one helper (`config/hypr/scripts/
+ndsettings.py`: Python imports it, shell runs it as `nightdrive settings`, QML has `NdSettings.qml`), which is to do this
+overlay once sync names the machine, and a change is written to the override when this machine has one for that key,
+else to the shared file. A write takes a lock and lands with a rename, so no reader sees half a file.
 
 ## File format
 
@@ -54,10 +57,10 @@ the shared file.
 
 | Setting | Now | In `settings/` | Applied with |
 |---|---|---|---|
-| Theme | `~/.local/state/theme-color`, `nightdrive/theme-look.json`, `theme-name` | `theme.json` | `theme apply` |
+| Theme | in `settings/` (from `~/.local/state/theme-color`, `nightdrive/theme-look.json`, `theme-name`) | `theme.json` | `theme apply` |
 | Your themes | `~/.config/nightdrive/themes/` | `themes/` | – |
-| Top bar look | `~/.local/state/bar-opacity`, `bar-icons`, `bar-highlight`, `bar-icon-opacity` | `bar.json` | `bar-style apply` |
-| Top bar modules | `bar-items.json` | `bar.json` | – (watched) |
+| Top bar look | in `settings/` (from `~/.local/state/bar-opacity`, `bar-icons`, `bar-highlight`, `bar-icon-opacity`) | `bar.json` | `bar-style apply` |
+| Top bar modules | in `settings/` (from `bar-items.json`) | `bar.json` | – (watched) |
 | Clock | `clock-mode`, `date-style` | `clock.json` | – (read at each update) |
 | Wallpaper | `~/.local/state/wallpaper/current` (a link) | `wallpaper.json` (the image's name) | `wallpaper restore` |
 | Launcher | `launcher.json` | `launcher.json` | – (watched) |

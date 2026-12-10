@@ -15,10 +15,11 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "config/hypr/scripts"))
+import ndsettings   # noqa: E402  the shared settings (#3358): theme.json's name, the theme picked in Settings › Theme
 NIGHTDRIVE = REPO / "bin/nightdrive"
 STATE = Path.home() / ".local/state"
 WALLPAPER = STATE / "wallpaper/current"         # a link to the image (scripts/wallpaper)
-THEME_NAME = STATE / "nightdrive/theme-name"    # the theme picked in Settings › Theme › Themes (scripts/theme)
 TIMEOUT = 10
 
 
@@ -102,10 +103,7 @@ def nightdrive_status(args):
     add("System", fedora())
     add("Desktop", "Hyprland" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else None)
     theme = run(NIGHTDRIVE, "theme", "color")
-    try:
-        name = THEME_NAME.read_text().strip()
-    except OSError:
-        name = ""
+    name = ndsettings.get("theme", "name") or ""
     add("Theme", theme and (f"{name}, colour {theme}" if name else f"colour {theme}"))
     add("Wallpaper", WALLPAPER.is_symlink() and os.path.basename(os.readlink(WALLPAPER)))
     add("Region", region())

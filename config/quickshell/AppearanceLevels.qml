@@ -188,7 +188,8 @@ Item {
     // Top bar: opacity, icons, highlight; select the current one
     Sh {
         id: barProc
-        script: 's="$HOME/.config/hypr/scripts/bar-style"; "$s" opacity; "$s" icons; "$s" icon-opacity; "$s" highlight; ~/.config/topbar/scripts/clock style'
+        // show: the four from one read of the settings, not four (each getter would start Python)
+        script: '~/.config/hypr/scripts/bar-style show | jq -r ".opacity, .icons, .icon_opacity, .highlight"; ~/.config/topbar/scripts/clock style'
         onResult: text => {
             const f = text.trim().split("\n")
             a.barOpacity = parseInt(f[0], 10)

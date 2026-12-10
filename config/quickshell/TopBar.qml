@@ -9,8 +9,9 @@ import Quickshell.Io
 //   ~/.local/state/nightdrive/plugins.d/bar.json             the installed plugin folders' modules, menus and icon sizes
 //                                                             (hypr/scripts/plugin-parts)
 //   ~/.cache/nightdrive/bar.json                              colours (hypr/scripts/bar-style)
-//   ~/.local/state/nightdrive/bar-items.json                  {hidden, order}: modules turned off and their order
-//                                                             (launcher › Settings › Top bar › Items, ⌘+drag in the bar)
+//   ~/.config/nightdrive/settings/bar.json                    hidden, order: modules turned off and their order (the
+//                                                             shared settings, NdSettings; launcher › Settings › Top bar ›
+//                                                             Items, ⌘+drag in the bar)
 // A module's state comes from its status command (one line of JSON {icon, text, class}); icons are SVGs from
 // topbar/scripts/icon, cached here by name.
 Singleton {
@@ -80,25 +81,21 @@ Singleton {
     readonly property var modules: allModules.filter(m => hidden.indexOf(m.name) < 0)
     readonly property var hidden: items.hidden
     property var items: ({ hidden: [], order: [] })
-    readonly property string itemsFile: Quickshell.env("HOME") + "/.local/state/nightdrive/bar-items.json"
-    FileView {
-        id: itemsView
-        path: tb.itemsFile; watchChanges: true; onFileChanged: reload(); printErrors: false
-        atomicWrites: true
-        // Only a real change: the same lists again would rebuild the launcher's list and lose its selection
-        onLoaded: {
-            let v = {}
-            try { v = JSON.parse(text()) || {} } catch (e) {}
-            const n = { hidden: v.hidden || [], order: v.order || [] }
+    NdSettings {
+        id: barSettings
+        area: "bar"
+        // Only a real change: the same lists again would rebuild the launcher's list and lose its selection (bar.json
+        // changes with the bar's look too, bar-style's keys)
+        onValuesChanged: {
+            const n = { hidden: values.hidden || [], order: values.order || [] }
             if (JSON.stringify(n) !== JSON.stringify(tb.items)) tb.items = n
         }
-        onLoadFailed: tb.items = ({ hidden: [], order: [] })
     }
     // Shown at once here, then saved (the file watch brings the same lists back). Written in-process, in order: a bash
     // per save shared one .tmp, and with Ctrl+arrow held an older write could land last and the watch bring it back (#4762)
     function saveItems(n) {
         items = n
-        itemsView.setText(JSON.stringify(n) + "\n")
+        barSettings.set({ hidden: n.hidden, order: n.order })
     }
     function setHidden(name, off) {
         saveItems({ hidden: items.hidden.filter(n => n !== name).concat(off ? [name] : []), order: items.order })

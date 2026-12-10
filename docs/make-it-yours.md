@@ -21,6 +21,19 @@ Turn up the app's own scale or zoom in its settings.
 Steam gets the main display's scale by itself. It reads it as it starts, and a new scale reaches the Launcher's Steam at
 the next login. `STEAM_SCALE = 1.5` in `local.lua` picks another, `STEAM_SCALE = false` leaves it to you.
 
+## Where settings are kept
+
+The settings you'd want the same on every machine get one home, `~/.config/nightdrive/settings/`, a JSON file per area,
+which `nightdrive sync` is to carry ([Settings on several machines](sync.md)). So far the theme and the top bar are there:
+
+- `theme.json`: `color`, `look` (only what differs from the Default theme) and `name` (the theme picked or saved)
+- `bar.json`: `opacity`, `icons`, `highlight`, `icon_opacity`, and the modules' `hidden` and `order`
+
+`nightdrive settings get bar` prints one, `nightdrive settings set bar opacity=80` changes a key (`opacity=` unsets it);
+`nightdrive theme apply` or `nightdrive bar-style apply` then shows a change made that way. A file is written with its keys sorted,
+so a change is one line. `nightdrive update` moves the older files (`~/.local/state/theme-color`, `bar-opacity` …) in,
+and the theme and the bar move them themselves when they find one.
+
 ## Keybindings
 
 They are in [`config/hypr/bindings.lua`](../config/hypr/bindings.lua), a plugin's in its own folder. Apps open with Hyper

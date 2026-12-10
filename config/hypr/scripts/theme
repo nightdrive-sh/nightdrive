@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Colour theme (launcher Settings › Theme › Color) and the look (Theme Editor), together a theme (Settings › Theme ›
-Themes). Choices: ~/.local/state/theme-color, ~/.local/state/nightdrive/theme-look.json, theme-name.
+Themes). Choices: theme.json in the shared settings (~/.config/nightdrive/settings, ndsettings.py beside this):
+{color, look: only the settings changed from LOOK, name: the theme last chosen or saved (its id)}.
 
   theme color [name]   prints / sets the theme colour and applies it
   theme list           "key<TAB>name<TAB>main colour hex<TAB>current?" for the launcher
@@ -30,10 +31,11 @@ So Violet produces exactly the original colours. The login screen (/etc/greetd) 
 """
 import colorsys, glob, json, os, shutil, subprocess, sys
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import ndsettings   # noqa: E402
+
 HOME = os.environ["HOME"]
-STATE = f"{HOME}/.local/state/theme-color"
-LOOK_STATE = f"{HOME}/.local/state/nightdrive/theme-look.json"   # only the settings changed from LOOK
-NAME_STATE = f"{HOME}/.local/state/nightdrive/theme-name"        # the theme last chosen or saved (its id)
+AREA = "theme"      # the shared settings' theme.json: color, look, name (#3358)
 FONT_STATE = f"{HOME}/.local/state/nightdrive/font"              # the UI font's family; none = Theme.qml's default
 # The fonts on trial for the UI (#1839), Inter (the default, #3977) first. Others work too with `theme font FAMILY`.
 FONTS = ["Inter Variable", "JetBrains Mono", "Geist", "Atkinson Hyperlegible Next", "DM Sans", "Rubik", "Mulish",
@@ -123,19 +125,19 @@ def palette(name):
 
 
 def current():
-    try:
-        v = open(STATE).read().strip()
-    except OSError:
-        v = ""
+    v = ndsettings.get(AREA, "color")
     return v if v in THEMES else "violet"
 
 
+def mine():
+    """The look's settings changed from LOOK, as theme.json keeps them."""
+    v = ndsettings.get(AREA, "look")
+    return v if isinstance(v, dict) else {}
+
+
 def look():
-    try:
-        mine = json.load(open(LOOK_STATE))
-    except (OSError, ValueError):
-        mine = {}
-    return {k: mine.get(k, v) for k, v in LOOK.items()}
+    m = mine()
+    return {k: m.get(k, v) for k, v in LOOK.items()}
 
 
 def themes():
@@ -170,29 +172,25 @@ def installed_fonts():
 
 
 def theme_name():
-    try:
-        return open(NAME_STATE).read().strip()
-    except OSError:
-        return "default"
+    v = ndsettings.get(AREA, "name")
+    return v if isinstance(v, str) and v else "default"
 
 
 def slug(name):
     return "-".join("".join(c if c.isalnum() else " " for c in name.lower()).split())
 
 
-def save_look(values):
-    """The look as differences from Default (what LOOK_STATE holds)."""
-    os.makedirs(os.path.dirname(LOOK_STATE), exist_ok=True)
-    write(LOOK_STATE, json.dumps({k: v for k, v in values.items() if k in LOOK and v != LOOK[k]}, indent=1) + "\n")
+def diff(values):
+    """The look as differences from Default (what theme.json's look holds)."""
+    return {k: v for k, v in values.items() if k in LOOK and v != LOOK[k]}
 
 
 def use(tid):
     t = themes()[tid][0]
-    save_look(dict(LOOK, **t.get("look", {})))
     color = t.get("color", "violet")
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    write(STATE, (color if color in THEMES else "violet") + "\n")
-    write(NAME_STATE, tid + "\n")
+    # One write: a reader never sees the new colour with the old look
+    ndsettings.update(AREA, {"look": diff(dict(LOOK, **t.get("look", {}))),
+                             "color": color if color in THEMES else "violet", "name": tid})
     apply()
     reload()
 
@@ -448,15 +446,11 @@ elif args[:1] == ["look"]:
         print(f"{k}\t{v}\t{'' if v == LOOK[k] else 'changed'}")
 elif args[:1] == ["set"] and len(args) == 3:
     value = check(args[1], args[2])
-    try:
-        mine = json.load(open(LOOK_STATE))
-    except (OSError, ValueError):
-        mine = {}
-    mine.pop(args[1], None)
+    m = mine()
+    m.pop(args[1], None)
     if value != LOOK[args[1]]:
-        mine[args[1]] = value
-    os.makedirs(os.path.dirname(LOOK_STATE), exist_ok=True)
-    write(LOOK_STATE, json.dumps(mine, indent=1) + "\n")
+        m[args[1]] = value
+    ndsettings.update(AREA, {"look": m})
     apply()
     reload_look()
     changed("look")
@@ -479,10 +473,8 @@ elif args[:1] == ["restore"] and len(args) == 4:
         values = None
     if not isinstance(values, dict):
         sys.exit("LOOK-JSON: an object, as theme state prints it")
-    save_look(dict(LOOK, **{k: v for k, v in values.items() if k in LOOK}))
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    write(STATE, args[1] + "\n")
-    write(NAME_STATE, args[3] + "\n")
+    ndsettings.update(AREA, {"look": diff(dict(LOOK, **{k: v for k, v in values.items() if k in LOOK})),
+                             "color": args[1], "name": args[3]})
     apply()
     reload()
     changed("theme")
@@ -507,15 +499,14 @@ elif args[:1] == ["save"] and len(args) == 2 and args[1].strip():
         sys.exit(f"{name}: Nightdrive's own theme has that name")
     os.makedirs(MY_THEMES, exist_ok=True)
     write(f"{MY_THEMES}/{tid}.json", json.dumps({"name": name, "color": current(), "look": look()}, indent=1) + "\n")
-    os.makedirs(os.path.dirname(NAME_STATE), exist_ok=True)
-    write(NAME_STATE, tid + "\n")
+    ndsettings.update(AREA, {"name": tid})
     print(tid)
 elif args[:1] == ["delete"] and len(args) == 2:
     if not os.path.exists(f"{MY_THEMES}/{args[1]}.json"):
         sys.exit(f"no theme of yours: {args[1]}")
     os.remove(f"{MY_THEMES}/{args[1]}.json")
     if theme_name() == args[1]:
-        os.remove(NAME_STATE)       # the values stay: they just aren't a saved theme any more
+        ndsettings.update(AREA, {"name": None})   # the values stay: they just aren't a saved theme any more
 elif args[:1] == ["reset"]:
     use("default")
     changed("theme")
@@ -542,8 +533,7 @@ elif args[:1] == ["color"]:
     if len(args) == 1:
         print(current())
     elif args[1] in THEMES:
-        os.makedirs(os.path.dirname(STATE), exist_ok=True)
-        write(STATE, args[1] + "\n")
+        ndsettings.update(AREA, {"color": args[1]})
         apply()
         reload()
         changed("color")

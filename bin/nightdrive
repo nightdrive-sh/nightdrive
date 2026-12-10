@@ -64,6 +64,7 @@ usage() {
   row "bar-style COMMAND"        "The top bar's look: opacity, icons, highlight, icon-opacity"
   row "nightlight [on|off]"      "Night light's warm tint: status, on, off, toggle (--json)"
   row "appearance"               "Wallpaper, theme, night light and the top bar's look now, as JSON"
+  row "settings COMMAND"         "The shared settings (~/.config/nightdrive/settings): get AREA [KEY], set AREA KEY=VALUE…, path [AREA], migrate"
   row "notifications [COMMAND]"  "The latest notifications (--json), dnd [on|off], send SUMMARY [BODY], remove TAG"
   row "windows [COMMAND]"        "The open windows (--json); focus WINDOW, shot WINDOW, open APP|URL, close ADDRESS"
   row "files COMMAND"            "Newest in Downloads, Pictures, Documents: recent (--json); open PATH, trash PATH…, restore NAME…"
@@ -177,6 +178,7 @@ case ${1:-} in
   platform|software-catalog|snippets) exec "$scripts/$1" "${@:2}" ;;
   unit-failed) exec "$scripts/unit-failed" "${@:2}" ;;                # its list, and the notice's Show the log (#4426)
   theme|display|wallpaper|bar-style|notifications|arrange) exec "$scripts/$1" "${@:2}" ;;   # the desktop's own scripts (hypr/scripts)
+  settings) exec python3 -I "$scripts/ndsettings.py" "${@:2}" ;;   # the shared settings' one reader and writer (#3358)
   windows|files) exec "$scripts/$1" "${@:2}" ;;                       # also Claude's apps and files tools
   nightlight|appearance) exec "$scripts/$1" "${@:2}" ;;                # Claude's appearance tools use them too
   screenshot) exec "$scripts/screenshot" "${@:2}" ;;                  # launcher › Tools › Screenshot, ⌘⇧S…
