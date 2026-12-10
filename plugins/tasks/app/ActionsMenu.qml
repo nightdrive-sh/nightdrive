@@ -30,13 +30,13 @@ Item {
         actions.load()
         menu.open(anchor, actions.rows(listId, c))
     }
-    // An action that begins, ends or comes while the menu is open shows there; the keys stay on their row
+    // An action that begins or ends while the menu is open shows there. The same rows in the same places all the same:
+    // a log's row come or gone would put another action under the pointer, or the keys
     function refresh() {
         if (!menu.shown) return
-        const on = menu.shownItems[menu.current], items = actions.rows(listId, c)
-        menu.items = items
-        const at = on ? menu.shownItems.findIndex(r => r.act === on.act && r.id === on.id) : -1
-        if (at >= 0) menu.current = at
+        const at = menu.current, now = actions.rows(listId, c)
+        menu.items = menu.items.map(r => now.find(n => n.act === r.act && n.id === r.id) || r)
+        menu.current = at
     }
     Connections {
         target: root.actions
@@ -89,10 +89,15 @@ Item {
             glyph: "pencil", detail: a.kind === "command" ? "" : a.kind === "claude" ? "Claude" : "build" })))
     }
     // A change kept, with its undo: the token is the actions' own (lib/action_store.py), not a task's for ⌘Z
+    property bool changing: false
     function change(args, said) {
+        if (changing) return
+        changing = true
         cli.run(["action", "--json"].concat(args), (d, err) => {
+            changing = false
             actions.load()
             if (!d) { toast.show(err, { danger: true }); return }
+            form.close()
             toast.show(said, { action: "Undo", run: () => cli.run(["action", "--json", "--undo=" + d.undo], (u, e) => {
                 actions.load()
                 toast.show(u ? "Undone" : e, { danger: !u })

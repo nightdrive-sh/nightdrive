@@ -42,12 +42,13 @@ Item {
             all = d.actions || []
         })
     }
-    // asked: the user said yes to its question. The command refuses one that asks without it, whatever is shown here
+    // asked: the user said yes to its question. The command refuses one that asks without it, whatever is shown
+    // here, and one changed since it was read: what runs is what the question showed
     // noFolder(): its project has none here to run in
     function run(a, listId, asked, noFolder) {
         if (starting[a.id] || stand(a).running) return
         mark(a.id, "run")
-        cli.run(["action", "--json", "--run", a.id].concat(asked ? ["--yes"] : [], ["--", listId]), (d, err) => {
+        cli.run(["action", "--json", "--run", a.id, "--shown=" + Rows.shown(a)].concat(asked ? ["--yes"] : [], ["--", listId]), (d, err) => {
             mark(a.id, d ? "read" : "")
             load()
             if (d) {

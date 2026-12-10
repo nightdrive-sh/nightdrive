@@ -4,7 +4,8 @@ import qs.kit
 import "ActionRows.js" as Rows
 
 // An action changed or removed (#5013): its name, what it runs, its group, folder and whether it asks first. A new one
-// is planned with Claude instead (ActionsMenu's New action…). ⌘⏎ saves, or ⏎ in a one-line field, Esc doesn't.
+// is planned with Claude instead (ActionsMenu's New action…). It stays until the
+// change is kept, so one refused (a folder that isn't there) doesn't lose what was written. ⌘⏎ saves, or ⏎ in a one-line field, Esc doesn't.
 AppPanel {
     id: root
     property var action: null
@@ -38,11 +39,10 @@ AppPanel {
         else form.command = said
         if (kind !== "build") form.own_dir = dirField.text.trim()
         if (kind === "command") form.terminal = terminal.on
-        const a = action, changes = Rows.edits(a, form)
-        close()
-        if (changes.length) saved(a, changes)
+        const changes = Rows.edits(action, form)
+        if (changes.length) saved(action, changes)
+        else close()
     }
-    function remove() { const a = action; close(); removed(a) }
 
     onOutsideTapped: close()
     Keys.onPressed: e => {
@@ -98,7 +98,7 @@ AppPanel {
         width: parent.width
         spacing: 8
         AppButton { c: root.c; large: true; strong: true; panelAnswer: true; glyph: "check"; label: "Save"; cap: "Ctrl⏎"; onClicked: root.save() }
-        AppButton { c: root.c; large: true; panelAnswer: true; glyph: "trash-2"; label: "Remove"; onClicked: root.remove() }
+        AppButton { c: root.c; large: true; panelAnswer: true; glyph: "trash-2"; label: "Remove"; onClicked: root.removed(root.action) }
         AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; label: "Cancel"; cap: "Esc"; onClicked: root.close() }
     }
 }

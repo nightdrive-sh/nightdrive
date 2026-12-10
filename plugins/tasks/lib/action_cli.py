@@ -149,7 +149,7 @@ def remove(a, lst):
 
 def run(a, lst):
     action = action_state.find(lst, a.run)
-    as_shown(action, lst)
+    as_shown(action, lst, a.shown)
     action_gate.ask(action, a.yes, a.json)
     action_state.start(action, lst)
     r = action_state.row(action, lst, store.load())
@@ -166,15 +166,16 @@ def facts(action, lst):
     return {**out, WHERE: action_state.folder(action, lst) or "(the project has no folder here)"}
 
 
-def as_shown(action, lst):
-    """The run Claude's card allowed is the one that starts: refused when the action was changed under the card"""
+def as_shown(action, lst, window=None):
+    """The run Claude's card allowed, or the window's question showed (--shown), is the one that starts: refused when
+    the action was changed under it"""
     try:
-        shown = json.loads(os.environ.get("NIGHTDRIVE_MCP_CARD") or "{}")
+        shown = json.loads(os.environ.get("NIGHTDRIVE_MCP_CARD") or window or "{}")
     except ValueError:
         shown = {}
     now = facts(action, lst)
     if isinstance(shown, dict) and any(k in (RUNS, TELLS, WHERE) and now.get(k) != v for k, v in shown.items()):
-        raise ValueError(f"{action['name']} was changed while the user was asked: it wasn't run.")
+        raise ValueError(f"{action['name']} was changed meanwhile: it wasn't run.")
 
 
 def card(a, lst):
@@ -267,6 +268,7 @@ def add_commands(command):
     c.add_argument("--terminal", action=yes_no, default=None, help="run it in a terminal window")
     c.add_argument("--yes", action="store_true", help="with --run: one that asks first, without asking")
     c.add_argument("--card", action="store_true", help=argparse.SUPPRESS)
+    c.add_argument("--shown", help=argparse.SUPPRESS)
     c.add_argument("--asks", action="store_true", help=argparse.SUPPRESS)
     c.add_argument("--undo", help=argparse.SUPPRESS)
     c.add_argument("project", nargs="?", default="")

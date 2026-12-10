@@ -218,6 +218,13 @@ class Cli(unittest.TestCase):
         self.ok("action", "website", "--run", "Production", "--yes")
         self.assertTrue(self.ended("Production")["last"]["ok"])
 
+    def test_one_changed_under_the_windows_question(self):
+        self.ok("action", "Website", "--add", "Deploy", "--cmd", "echo staging")
+        shown = json.dumps({"Runs": "echo staging", "In": str(self.site)})
+        self.ok("action", "Website", "--run", "Deploy", "--shown=" + shown)
+        self.ok("action", "Website", "--edit", "Deploy", "--cmd", "echo production")
+        self.refused("changed meanwhile", "action", "Website", "--run", "Deploy", "--yes", "--shown=" + shown)
+
     def test_the_terminal_is_asked(self):
         self.add("Production", "--cmd", "echo out", "--confirm")
         for answer, code in ((b"\n", 1), (b"n\n", 1), (b"y\n", 0)):
@@ -238,7 +245,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(card, {"Project": "Website", "Action": "Production", "Runs": "echo out", "In": str(self.site)})
         # Changed under the card: what was allowed isn't what would run
         self.ok("action", "website", "--edit", "Production", "--cmd", "echo else")
-        self.refused("changed while", *run, NIGHTDRIVE_MCP_CARD=json.dumps(card), **mcp)
+        self.refused("changed meanwhile", *run, NIGHTDRIVE_MCP_CARD=json.dumps(card), **mcp)
         card = self.ok("action", "website", "--card", "--run", "production", **mcp)
         self.ok(*run, NIGHTDRIVE_MCP_CARD=json.dumps(card), **mcp)
         self.ended("Production")
@@ -393,6 +400,11 @@ class Claude(unittest.TestCase):
         first = self.calls(log, 1)[0]
         self.assertIn("tasks_action_set tool (project: Nightdrive)", first["argv"][-1])
         self.assertIn(f"You work in {first['cwd']}, the project's", first["argv"][-1])
+        # On another computer, whose ssh isn't asked here: the folder written as it is kept
+        far = self.tasks("list-new", "--json", "Far")["id"]
+        kept = Path(str(self.env["NIGHTDRIVE_TASKS_DIR"]) + "-config") / "folders.json"
+        kept.write_text(json.dumps({**json.loads(kept.read_text()), far: "host:/srv/app"}))
+        self.assertIn("another computer", self.tasks("action", "Far", "--new", ok=False).stderr)
         # One without a folder: no task is left behind
         self.tasks("list-new", "Loose")
         self.assertIn("has no folder", self.tasks("action", "Loose", "--new", ok=False).stderr)

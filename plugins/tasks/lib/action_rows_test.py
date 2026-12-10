@@ -83,6 +83,10 @@ class ActionRows(unittest.TestCase):
         self.assertEqual(js("edits(a, f)", a=a, f={**same, "command": "-x", "group": "", "confirm": False, "terminal": True}),
                          ["--cmd=-x", "--group=", "--no-confirm", "--terminal"])
 
+    def test_what_is_shown_of_a_run(self):
+        self.assertEqual(js("JSON.parse(shown(a))", a=action("A", command="x", dir="/d")), {"Runs": "x", "In": "/d"})
+        self.assertEqual(js("JSON.parse(shown(a))", a=action("A", "claude", instruction="y", dir="")), {"Tells Claude": "y"})
+
 
 if __name__ == "__main__":
     unittest.main()

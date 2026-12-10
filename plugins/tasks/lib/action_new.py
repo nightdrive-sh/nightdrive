@@ -3,9 +3,12 @@
 (its card shows what will run). The conversation is a task's, as a Claude action's run is (action_claude.py), in the
 project's own folder and no worktree: the script an action runs must be there, where the action runs it."""
 
+import re
+
 import action_claude
 import folders
 import handoff
+import remote
 import work
 
 NAME = "New action"
@@ -24,6 +27,8 @@ the app, publish the site to staging, deploy to production), one press in that m
   own folder and no worktree, which others may be working in too: change nothing else, and commit only with the user's
   yes. Don't run the action itself unless the user asks.
 - Once it is added, say so in a line, and mark this task done (tasks_done)."""
+# As it shows in the thread: a line a point, not this file's line breaks
+FIRST = re.sub(r"(?<!\n)\n(?![\n-])\s*", " ", FIRST)
 
 
 def start(lst):
@@ -32,6 +37,9 @@ def start(lst):
     where = folders.folder(lst)
     if not where:
         raise ValueError(f"{lst['name']} has no folder on this computer: tasks folder {lst['name']!r} PATH sets one.")
+    if remote.parse(where):     # Claude there has no tool to add it with, and a command runs only here
+        raise ValueError(f"{lst['name']}'s folder is on another computer, and its actions run on this one: add one with "
+                         f"tasks action {lst['name']!r} --add NAME --cmd CMD --dir FOLDER.")
     task = action_claude.make({"name": NAME, "instruction": NOTE.format(project=lst["name"])}, lst)
     try:
         r = work.start(str(task["number"]), "do", None, handoff.MODEL, handoff.EFFORT, where,

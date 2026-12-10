@@ -54,6 +54,14 @@ function rows(actions, of, known, colors) {
     return out
 }
 
+// What a run of it is, for `tasks action --run --shown` to check it still is so (action_cli.facts' names). The folder
+// only when it has one: without, the user is asked for it and the run goes on
+function shown(a) {
+    const out = a.kind === "claude" ? { "Tells Claude": a.instruction } : { Runs: a.command }
+    if (a.dir) out.In = a.dir
+    return JSON.stringify(out)
+}
+
 // The options `tasks action --edit` takes for what the form changed: only that, so what Claude or another window
 // changed meanwhile isn't put back. "=": a value that starts with "-" is no option to argparse
 function edits(a, form) {
