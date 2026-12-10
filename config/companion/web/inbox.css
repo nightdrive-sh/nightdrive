@@ -46,13 +46,12 @@
 .ifoot .pill.main { flex: 0 1 200px; border: none; }
 .ifoot .pill span { white-space: nowrap; }
 
-@media (max-width: 899px), (orientation: portrait) {
-  .iback { display: flex; }
-  .ihead { padding: 12px 14px 10px; }
-  .ibody { padding: 14px 16px; }
-  .ifoot .pill { flex: 1 1 auto; padding: 0 14px; }
-  .ifoot .spacer { display: none; }
-}
+/* One at a time (body.one-pane, sidepanel.js: upright, narrow, or the side panel beside it) */
+:where(body.one-pane) .iback { display: flex; }
+:where(body.one-pane) .ihead { padding: 12px 14px 10px; }
+:where(body.one-pane) .ibody { padding: 14px 16px; }
+:where(body.one-pane) .ifoot .pill { flex: 1 1 auto; padding: 0 14px; }
+:where(body.one-pane) .ifoot .spacer { display: none; }
 
 /* A phone's row with a task's Done too (#3975): Mark read gives up its words, as a tile's Stop does */
 @media (max-width: 600px) {

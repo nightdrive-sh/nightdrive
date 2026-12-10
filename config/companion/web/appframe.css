@@ -101,11 +101,10 @@
 .af-split > section > .af-list { padding-top: 0; }
 .af-pane { min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--card); border: 1px solid var(--line);
            border-radius: 14px; }
-@media (max-width: 899px), (orientation: portrait) {
-  .af-split { grid-template-columns: minmax(0, 1fr); }
-  .detail.reading .af-head, .detail.reading .af-split > section, .detail:not(.reading) .af-pane { display: none; }
-  .detail.reading .af-pane { background: none; border: none; border-radius: 0; }
-}
+/* body.one-pane (sidepanel.js): an upright or narrow screen, or the side panel beside the view (#4991) */
+:where(body.one-pane) .af-split { grid-template-columns: minmax(0, 1fr); }
+:where(body.one-pane) :is(.detail.reading .af-head, .detail.reading .af-split > section, .detail:not(.reading) .af-pane) { display: none; }
+:where(body.one-pane) .detail.reading .af-pane { background: none; border: none; border-radius: 0; }
 
 /* A phone (#4378): no sidebar button; the view's name is the button, a small chevron after it, and the sidebar's rows
    open as a menu over the screen under the head (appframe.js sets its top there), on the page's ground, turning the

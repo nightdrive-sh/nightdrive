@@ -46,11 +46,10 @@
 .nstate:empty { display: none; }
 .nstate.bad { color: var(--danger, #f7768e); }
 
-@media (max-width: 899px), (orientation: portrait) {
-  .nback { display: flex; }
-  .nhead { padding: 10px 12px 8px; }
-  .nbody { padding: 14px 16px; }
-  .ntext { padding: 14px 16px; }
-  .nnote:empty { display: none; }
-}
+/* One at a time (body.one-pane, sidepanel.js: upright, narrow, or the side panel beside it) */
+:where(body.one-pane) .nback { display: flex; }
+:where(body.one-pane) .nhead { padding: 10px 12px 8px; }
+:where(body.one-pane) .nbody { padding: 14px 16px; }
+:where(body.one-pane) .ntext { padding: 14px 16px; }
+:where(body.one-pane) .nnote:empty { display: none; }
 .nnote:empty::after { content: "Pick a note, or write a new one"; margin: auto; color: var(--dim); }

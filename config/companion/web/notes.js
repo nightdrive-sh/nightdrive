@@ -14,15 +14,16 @@ import { clock } from "./region.js";
 import { data, hasTag, load, onNotes, search, under, when } from "./notedata.js";
 import { busy, current, initNotePage, leave, newNote, openNote, render as renderNote, reread } from "./notepage.js";
 import { edgeSwipe } from "./swipe.js";
+import { viewsWide } from "./sidepanel.js";
 
-const WIDE = "(min-width: 900px) and (orientation: landscape)";
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
 const SEARCH_MS = 250;
 const NARROW_PX = 1100;         // the frame narrower than this: the folders a drawer (the list and the note need the rest)
 let view = null;    // { el, scope: { kind: all|folder|tag, value }, query, found, drawer: open(on) }
 let lastLook = 0, searchTimer = 0;
 
-const wide = () => matchMedia(WIDE).matches;
+// The list and what is open side by side: a landscape iPad with the side panel closed (sidepanel.js)
+const wide = viewsWide;
 
 export function openNotes() {
   if (view) return;

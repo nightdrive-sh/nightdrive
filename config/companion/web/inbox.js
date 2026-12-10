@@ -31,8 +31,8 @@ import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { data, load as loadList, mark, onInbox, readMessage, senderLabel, senderShort, shownRows } from "./inboxdata.js";
 import { buttonClick, buttonsHTML } from "./inboxbuttons.js";
 import { openPictures, viewerPop } from "./lightbox.js";
+import { viewsWide } from "./sidepanel.js";
 
-const WIDE = "(min-width: 900px) and (orientation: landscape)";
 const NARROW_PX = 1100;  // the frame narrower than this: the sidebar a drawer (the list and the message beside it need the rest)
 const DAY_MS = 864e5;
 const LOOK_MS = 5000;   // the list looked at again this often while the view is open (a ?since= look: small)
@@ -46,7 +46,8 @@ const VIEWS = [
 let view = null;        // { el, msg: the one open, whole, or null, scope: inbox|unread|archive, drawer: open(on) }
 let lastLook = 0, searchTimer = 0;
 
-const wide = () => matchMedia(WIDE).matches;
+// The list and what is open side by side: a landscape iPad with the side panel closed (sidepanel.js)
+const wide = viewsWide;
 
 // "13:31" today, "Yesterday", "Thu" this week, else "19 Nov"
 function when(iso) {
