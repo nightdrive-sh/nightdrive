@@ -16,6 +16,9 @@ FocusScope {
     property string picked: ""          // the id
     property string placeholder: "Choose"
     property int searchFrom: 8          // more options than this: the menu has its search line
+    // true: ⏎ and Esc go on to what holds it instead of out as accepted and escaped, for a select inside a form with
+    // keys of its own (Contacts' line label, #4967: Esc leaves the editor, ⌘⏎ saves, ⏎ opens the menu there)
+    property bool passesKeys: false
     readonly property var pickedOption: options.find(o => o.id === picked) || null
     readonly property bool isOpen: menu.shown
     signal accepted()
@@ -40,6 +43,7 @@ FocusScope {
         if (e.key === Qt.Key_Left || (letter && e.key === Qt.Key_H)) step(-1)
         else if (e.key === Qt.Key_Right || (letter && e.key === Qt.Key_L)) step(1)
         else if (e.key === Qt.Key_Down || e.key === Qt.Key_Space) open()
+        else if (passesKeys) return
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) accepted() }
         else if (e.key === Qt.Key_Escape) escaped()
         else return
@@ -103,6 +107,7 @@ FocusScope {
         placeholder: root.label || "Search"
         menuWidth: Math.max(box.width, 240)
         offsetX: 0
+        glyphs: root.options.some(o => !!o.glyph)      // none of the options has one: no window glyph stands in for it
         onPicked: item => root.picked = item.id
         // Back to the field, whose keys go on (⏎ prints in a panel)
         onClosed: root.forceActiveFocus()

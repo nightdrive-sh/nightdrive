@@ -29,6 +29,11 @@ Item {
     property int rowHeight: 34
     property int offsetX: 24              // the card's left past the anchor's: 0 lines it up with a field (AppSelect)
     property int maxRows: 9               // more scroll
+    // function(e): sees each key before the menu, as AppField's; e.accepted = true takes it. A menu without search may
+    // move and pick with the app's own letters too (Contacts' Send email: j k, Space, w closes, #4967)
+    property var keyFilter: null
+    // false: the rows are words alone, with no glyph before them (AppSelect over options without glyphs: Contacts' labels)
+    property bool glyphs: true
     // A soft shadow lifts it off the window, no edge (#3875): the rows a little roomier, their rounding smaller
     readonly property int inset: 8        // the card's padding around the rows
     readonly property int rowRadius: 5
@@ -177,6 +182,7 @@ Item {
                             text: root.placeholder; color: root.c.faint; font: field.font
                         }
                         Keys.onPressed: e => {
+                            if (root.keyFilter) { e.accepted = false; root.keyFilter(e); if (e.accepted) return }
                             if (TextKeys.key(e, field)) return
                             const k = e.key
                             if (k === Qt.Key_Down || k === Qt.Key_Tab) root.move(1)
@@ -244,7 +250,7 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 x: 8; anchors.verticalCenter: parent.verticalCenter
-                                visible: !icon.visible
+                                visible: !icon.visible && root.glyphs
                                 text: Icons.g(entry.modelData.glyph || "app-window"); font.family: Icons.family; font.pixelSize: 16
                                 color: entry.modelData.tint || root.c.dim
                             }
@@ -282,7 +288,7 @@ Item {
                                 }
                             }
                             Column {
-                                x: 36; anchors.verticalCenter: parent.verticalCenter
+                                x: root.glyphs ? 36 : 10; anchors.verticalCenter: parent.verticalCenter
                                 width: row.side.x - x - 8
                                 spacing: 1
                                 Text {

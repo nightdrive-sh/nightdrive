@@ -204,11 +204,13 @@ ShellRoot {
         // Without an account yet, Contacts offers to set one up (setupPanel), and looks again now and then, so the
         // contacts show once the setup's first sync has fetched them
         readonly property bool needsAccount: loaded && accounts.length === 0
-        onNeedsAccountChanged: if (needsAccount) setupPanel.forceActiveFocus(); else list.forceActiveFocus()
+        property bool setupDismissed: false     // Not now: for this run; Settings' Add an account offers it again
+        readonly property bool offerSetup: needsAccount && !setupDismissed
+        onOfferSetupChanged: if (offerSetup) setupPanel.forceActiveFocus(); else list.forceActiveFocus()
         Timer { interval: 15000; running: win.needsAccount; repeat: true; onTriggered: win.load() }
         property bool setupStarted: false
         Process { id: setupRun; command: [win.command, "setup"] }
-        function startSetup() { setupStarted = true; setupRun.running = true }
+        function startSetup() { setupStarted = true; setupDismissed = false; setupRun.running = true }
 
         // Editing (ContactEditor, saved by Store): ⌘E or e edits the open contact, n or ⌘N makes a new one, d or Delete deletes it
         property bool editing: false
@@ -247,7 +249,7 @@ ShellRoot {
             const names = cards.map(x => store.accountName(x.account))
             confirm.ask("Delete " + contact.name + "?",
                         "From " + names.join(" and ") + ", and from the phones and computers that share " + (names.length > 1 ? "them." : "it."),
-                        "Delete", () => {
+                        "Delete", "trash-2", () => {
                             // The list stays where it was: on the next one (or the one before, at the end)
                             const next = win.shown[win.current + 1] || win.shown[win.current - 1]
                             win.keepNext = next ? next.id : ""
@@ -444,9 +446,10 @@ ShellRoot {
                                 }
                             }
                             Text {
-                                visible: win.loaded && win.shown.length === 0 && !win.needsAccount
+                                visible: win.loaded && win.shown.length === 0 && !win.offerSetup
                                 anchors.centerIn: parent
-                                text: searchField.text ? "No one found" : "No contacts here"
+                                // Set up put aside with Not now: where it is still
+                                text: win.needsAccount ? "No account yet: Settings (⌘,) adds one" : searchField.text ? "No one found" : "No contacts here"
                                 color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                             }
                         }
@@ -476,33 +479,12 @@ ShellRoot {
             }
         }
 
-        // Contacts' first start, before an account: Enter (or the button) opens Claude Code in a terminal, which sets
-        // one up with you by README.md (`contacts setup`)
-        AppPanel {
-            behind: content
+        // Contacts' first start, before an account (SetupPanel): ⏎ opens Claude in a terminal, Esc puts it aside
+        SetupPanel {
             id: setupPanel
-            visible: win.needsAccount
+            behind: content
+            app: win
             c: win.look
-            Keys.onPressed: e => {
-                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) win.startSetup()
-                e.accepted = true
-            }
-            Text { text: "Set up your contacts"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-            Text {
-                width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
-                text: win.setupStarted
-                    ? "Claude opens in a terminal and goes through it with you. When it's done, your contacts show here."
-                    : "Contacts keeps your iCloud or Google contacts on this computer, fetched from the account. Claude can set it up with you in a terminal, a step at a time. Your password goes only into the login keyring, never to Claude."
-            }
-            AppKeyAction {
-                c: win.look
-                keys: "⏎"; label: win.setupStarted ? "Open Claude again" : "Set up with Claude"; color: c.primary; hoverColor: c.title
-                onClicked: win.startSetup()
-            }
-            Text {
-                width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
-                text: "To do it yourself: Launcher › System › Set up Nightdrive shows the steps one at a time."
-            }
         }
 
         // Settings (⌘,): the accounts, Sync now, Add an account (SettingsPanel)
@@ -517,11 +499,26 @@ ShellRoot {
         }
 
         Store { id: store; app: win }
-        ConfirmPanel {
+        // A question before what can't be undone (deleting a contact, leaving the editor without saving): the kit's
+        // AppConfirm, ⏎ does it, Esc or a click outside doesn't. ask() shows it; the keys go back to the editor or list
+        AppConfirm {
             behind: content
             id: confirm
             c: win.look
-            onClosed: if (win.editing) editor.forceActiveFocus(); else list.forceActiveFocus()
+            visible: false
+            property var onYes: null
+            function ask(question, detail, action, glyph, yes) {
+                confirm.question = question; confirm.detail = detail; confirm.action = action; confirm.glyph = glyph
+                onYes = yes
+                visible = true
+            }
+            onAnswered: ok => {
+                visible = false
+                const f = onYes
+                onYes = null
+                if (win.editing) editor.forceActiveFocus(); else list.forceActiveFocus()
+                if (ok && f) f()
+            }
         }
 
         property alias cheats: sheet.shown

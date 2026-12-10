@@ -88,20 +88,27 @@ Flickable {
         tip: "A new email to them"; keys: "w"
         onClicked: app.write()
     }
-    // A click away from the menu closes it
-    MouseArea {
-        visible: emailMenu.open
-        x: 0; y: card.contentY; z: 2
-        width: card.width; height: card.height
-        onClicked: emailMenu.close()
-    }
-    EmailMenu {
+    // Send email's addresses when the contact has more than one (as the Mac's Contacts asks), in the kit's AppMenu under
+    // the button (#4967): each address with its label; ↑ ↓ j k or the pointer pick, ⏎ Space or a click sends to it, Esc
+    // w or a click away leaves it, and the keys go back where they were
+    AppMenu {
         id: emailMenu
-        anchors.right: sendButton.right; y: sendButton.y + sendButton.height + 4; z: 3
         c: card.c
-        onChosen: address => card.app.use("write", address)
+        search: false
+        menuWidth: 320
+        offsetX: sendButton.width - menuWidth          // its right edge at the button's
+        keyFilter: e => {
+            if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
+            if (e.key === Qt.Key_J) emailMenu.move(1)
+            else if (e.key === Qt.Key_K) emailMenu.move(-1)
+            else if (e.key === Qt.Key_Space) { if (!e.isAutoRepeat) emailMenu.pick(emailMenu.current, 0) }
+            else if (e.key === Qt.Key_W) emailMenu.close()
+            else return
+            e.accepted = true
+        }
+        onPicked: item => card.app.use("write", item.id)
     }
-    function chooseEmail() { emailMenu.show(card.p.emails) }
+    function chooseEmail() { emailMenu.open(sendButton, card.p.emails.map(m => ({ id: m.value, text: m.value, glyph: "mail", detail: m.label || "email" }))) }
     // A new contact at the window's top right, as Tasks' New task and Calendar's New (Jari, #3977); with one pane the
     // list's search keeps its glyph for it instead
     AppButton {

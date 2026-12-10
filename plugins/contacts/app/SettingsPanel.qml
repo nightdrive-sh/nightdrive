@@ -79,7 +79,7 @@ AppPanel {
 
     Row {
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Settings"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
+        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Settings"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
         KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
     }
 
@@ -120,10 +120,13 @@ AppPanel {
         }
     }
 
-    Row {
-        spacing: 22
-        AppKeyAction { c: root.c; keys: "S"; label: "Sync now"; color: c.primary; hoverColor: c.title; onClicked: root.syncNow() }
-        AppKeyAction { c: root.c; keys: "A"; label: "Add an account with Claude"; onClicked: root.addAccount() }
+    // The kit's large pill answers with their keys as caps (as Files' Print panel, #4927); Sync now turns while it runs.
+    // A Flow: a narrow window's card puts the second under the first
+    Flow {
+        width: parent.width
+        spacing: 8
+        AppButton { c: root.c; large: true; strong: true; panelAnswer: true; glyph: "refresh-cw"; busy: root.syncing; label: "Sync now"; cap: "S"; onClicked: root.syncNow() }
+        AppButton { c: root.c; large: true; panelAnswer: true; glyph: "sparkles"; label: "Add an account with Claude"; cap: "A"; onClicked: root.addAccount() }
     }
 
     Text {

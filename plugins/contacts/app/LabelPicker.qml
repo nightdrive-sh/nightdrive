@@ -2,112 +2,76 @@ import QtQuick
 import qs
 import qs.kit
 
-// A line's label in the editor (mobile, home, work…): a click, or Space, Return or ↓ on it, opens the labels to pick from,
-// and Custom… lets one be typed (Apple's own, "Cottage"). It edits target.label in place, as EditField does.
+// A line's label in the editor (mobile, home, work…): the kit's AppSelect (#4967). A click, or Space, Return or ↓ on it,
+// opens the labels to pick from (← → step through them in place, as every AppSelect's), and Custom… turns it into an
+// AppField to type one in (Apple's own, "Cottage"): Return or Esc there keeps what was typed. It edits target.label in
+// place, as EditField does. Esc and ⌘⏎ on it are the editor's (leave, save), so the select passes them on.
 FocusScope {
     id: root
     required property QtObject c
     property var target: ({})
     property var options: []
-    property bool open: false
-    property int pick: 0
+    readonly property bool open: select.isOpen
     property bool typing: false         // Custom…: the label is a field to type in
     // What it shows: target.label is a plain JS value, which tells no binding when it changes
     property string label: ""
     onTargetChanged: label = target ? target.label || "" : ""
     Component.onCompleted: label = target ? target.label || "" : ""
-    implicitWidth: 96; implicitHeight: 28
-    activeFocusOnTab: true
-    z: open ? 10 : 0
+    onLabelChanged: select.picked = label
+    implicitWidth: 96; implicitHeight: select.implicitHeight
+    readonly property string customId: "\u0001custom"      // no label's name: Custom… itself
 
-    function show() { pick = Math.max(0, options.indexOf(label)); open = true }
-    function choose(i) {
-        open = false
-        if (i >= options.length) { typing = true; custom.text = label; custom.forceActiveFocus(); custom.selectAll(); return }
-        target.label = label = options[i]
-        root.forceActiveFocus()
+    function startTyping() {
+        typing = true
+        custom.text = label
+        custom.input.forceActiveFocus()
+        custom.input.selectAll()
     }
+    function stopTyping() {
+        if (!typing) return
+        typing = false
+        select.picked = label
+        select.forceActiveFocus()
+    }
+    // ⏎ opens the menu, as before the kit's select; with ⌘ or Ctrl it goes on to the editor (save)
     Keys.onPressed: e => {
-        const k = e.key
-        if (!open && (k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Down)) show()
-        else if (open && k === Qt.Key_Down) pick = Math.min(options.length, pick + 1)
-        else if (open && k === Qt.Key_Up) pick = Math.max(0, pick - 1)
-        else if (open && (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)) choose(pick)
-        else if (open && k === Qt.Key_Escape) open = false
-        else return
+        if (root.typing || (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter)) return
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
+        if (!e.isAutoRepeat) select.open()
         e.accepted = true
     }
-    onActiveFocusChanged: if (!activeFocus && !custom.activeFocus) open = false
 
-    Rectangle {
-        anchors.fill: parent
+    AppSelect {
+        id: select
         visible: !root.typing
-        radius: 6
-        color: hover.hovered || root.open ? root.c.hover : "transparent"
-        border.color: root.activeFocus ? root.c.primary : "transparent"
-        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: { root.forceActiveFocus(); root.open ? root.open = false : root.show() } }
-        Text {
-            textFormat: Text.PlainText
-            anchors.left: parent.left; anchors.leftMargin: 8
-            anchors.right: chevron.left; anchors.rightMargin: 4
-            anchors.verticalCenter: parent.verticalCenter
-            elide: Text.ElideRight
-            text: root.label || "label"
-            color: root.label ? root.c.dim : root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
+        focus: true
+        width: root.width
+        c: root.c
+        passesKeys: true
+        placeholder: "label"
+        searchFrom: 99                  // a short list of words: ↑ ↓ and ⏎, as before, no search line
+        // A label of the card's own that isn't among the usual ones is one too, so the select can show it
+        options: {
+            const names = root.label && root.options.indexOf(root.label) < 0 ? root.options.concat([root.label]) : root.options
+            return names.map(n => ({ id: n, name: n })).concat([{ id: root.customId, name: "Custom…" }])
         }
-        Text {
-            id: chevron
-            anchors.right: parent.right; anchors.rightMargin: 6
-            anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g("chevron-down"); font.family: Icons.family; font.pixelSize: 11; color: root.c.faint
+        onPickedChanged: {
+            if (picked === root.customId) root.startTyping()
+            else if (picked !== root.label) root.target.label = root.label = picked
         }
     }
-    // Custom…: typed in place of the button, kept when the field is left
-    TextInput {
+    AppField {
         id: custom
         visible: root.typing
-        anchors.left: parent.left; anchors.leftMargin: 8; anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
-        selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; clip: true
-        onTextEdited: root.target.label = root.label = text
-        onActiveFocusChanged: if (!activeFocus) root.typing = false
-        Keys.onPressed: e => TextKeys.key(e, custom)
-        Keys.onReturnPressed: root.forceActiveFocus()
-        Keys.onEscapePressed: root.forceActiveFocus()
-    }
-
-    // The labels, under the button
-    Rectangle {
-        visible: root.open
-        y: parent.height + 4
-        width: 150
-        height: menu.implicitHeight + 8
-        radius: 8
-        color: root.c.solid
-        border.color: root.c.line
-        Column {
-            id: menu
-            x: 4; y: 4
-            width: parent.width - 8
-            Repeater {
-                model: root.options.concat(["Custom…"])
-                delegate: Rectangle {
-                    required property string modelData
-                    required property int index
-                    width: menu.width; height: 26; radius: 5
-                    color: index === root.pick ? root.c.sel : rowHover.hovered ? root.c.hover : "transparent"
-                    HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.choose(parent.index) }
-                    Text {
-                        textFormat: Text.PlainText
-                        x: 8; anchors.verticalCenter: parent.verticalCenter
-                        text: parent.modelData
-                        color: parent.index === root.pick ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
-                    }
-                }
-            }
+        width: root.width
+        c: root.c
+        onTextChanged: if (root.typing) root.target.label = root.label = text
+        onAccepted: root.stopTyping()
+        onEscaped: root.stopTyping()
+        // Kept when the field is left by Tab or a click
+        Connections {
+            target: custom.input
+            function onActiveFocusChanged() { if (!custom.input.activeFocus && root.typing) { root.typing = false; select.picked = root.label } }
         }
     }
 }

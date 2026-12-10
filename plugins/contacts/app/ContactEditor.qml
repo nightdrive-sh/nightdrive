@@ -143,7 +143,7 @@ FocusScope {
     }
     function cancel() {
         if (!dirty()) { done(""); return }
-        app.confirm.ask("Leave without saving?", "What you changed here is lost.", "Leave", () => ed.done(""))
+        app.confirm.ask("Leave without saving?", "What you changed here is lost.", "Leave", "log-out", () => ed.done(""))
     }
 
     Keys.onPressed: e => {
