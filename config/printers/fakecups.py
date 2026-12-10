@@ -9,6 +9,9 @@ import shutil
 import stat
 import sys
 import tempfile
+from unittest import mock
+
+import urf
 
 COMMANDS = ("lpstat", "ipptool", "lp", "cancel", "lpoptions", "soffice", "magick")
 
@@ -109,6 +112,10 @@ class Fake:
         os.environ["PATH"] = self.bin + os.pathsep + self.old_path
         os.environ["FAKECUPS"] = self.dir
         self.save()
+        # The queues' PPDs come from CUPS over HTTP (urf.py), not a command: none, so this machine's CUPS doesn't
+        # decide for the fake's printers, which are asked over IPP as temporary queues
+        self.ppd = mock.patch.object(urf, "queue_ppd", return_value=None)
+        self.ppd.start()
 
     def save(self):
         with open(os.path.join(self.dir, "rules.json"), "w") as f:
@@ -137,5 +144,6 @@ class Fake:
         self.answer("ipptool", HP_IPP, when=[HP_URI, "printer.test"])  # added last, so it comes first
 
     def close(self):
+        self.ppd.stop()
         os.environ["PATH"] = self.old_path
         shutil.rmtree(self.dir, ignore_errors=True)

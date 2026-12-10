@@ -28,6 +28,21 @@ SAMSUNG_IPP = [
      "media-default": "iso_a4_210x297mm", "print-color-mode-default": "color"},
 ]
 SAMSUNG_ATTRS = SAMSUNG_IPP[1]
+# The driverless PPD CUPS made for it (lpadmin -m everywhere, trimmed) and a maker's driver PPD
+SAMSUNG_PPD = """*PPD-Adobe: "4.3"
+*cupsFilter2: "image/urf image/urf 100 -"
+*cupsUrfSupported: "CP255,IFU0,IS1,MT1-4,OB10,PQ4,RS300,SRGB24,V1.4"
+*DefaultPageSize: A4
+*PageSize A4: "<</PageSize[595.275590551181 841.889763779528]>>setpagedevice"
+*PageSize Letter: "<</PageSize[612 792]>>setpagedevice"
+*DefaultColorModel: RGB
+"""
+DRIVER_PPD = """*PPD-Adobe: "4.3"
+*cupsFilter2: "application/vnd.cups-raster application/vnd.samsung-qpdl 0 rastertospl"
+*DefaultPageSize: Letter
+*PageSize Letter/US Letter: "<</PageSize[612 792]>>setpagedevice"
+*DefaultDuplex: DuplexNoTumble
+"""
 GS = shutil.which("gs") and os.path.exists(os.path.join(urf.FILTER_DIR, "texttopdf"))
 
 
@@ -73,14 +88,37 @@ class Pure(unittest.TestCase):
         self.assertEqual(urf.picked("4,1,1,2-3", 5), [1, 2, 3, 4])  # in order, each once: gs's PageList
         self.assertEqual(urf.picked("2-9", 4), [2, 3, 4])
         self.assertEqual(urf.picked("7", 4), [])
+        self.assertEqual(urf.picked("0-2", 4), [1, 2])  # no page 0 for gs's PageList
+
+    def test_from_a_driverless_ppd(self):
+        got = urf.from_ppd(SAMSUNG_PPD)
+        self.assertTrue(urf.needed(got))
+        self.assertEqual(urf.page_size(got["media-default"]), (595.28, 841.89))
+        self.assertEqual(urf.raster(got), (300, urf.SRGB))
+        self.assertEqual(got["sides-default"], "one-sided")
+
+    def test_a_makers_driver_is_left_to_it(self):
+        got = urf.from_ppd(DRIVER_PPD)
+        self.assertFalse(urf.needed(got))
+        self.assertEqual(urf.page_size(got["media-default"]), (612, 792))
+        self.assertEqual(got["sides-default"], "two-sided-long-edge")
+
+    def test_a_queue_with_a_ppd_isnt_asked_over_ipp(self):
+        # The printer may be asleep: the local PPD decides, without ipptool's wait
+        with mock.patch.object(urf, "queue_ppd", return_value=SAMSUNG_PPD), \
+                mock.patch.object(urf.cups, "ipp") as ipp:
+            self.assertTrue(urf.needed(urf.attributes(SAMSUNG)))
+        ipp.assert_not_called()
 
     def test_a_dnssd_or_local_queue(self):
         dests = [{"name": "Q", "uri": "dnssd://P._ipp._tcp.local/?uuid=1"}]
-        with mock.patch.object(urf.cups, "destinations", return_value=dests), \
+        with mock.patch.object(urf, "queue_ppd", return_value=None), \
+                mock.patch.object(urf.cups, "destinations", return_value=dests), \
                 mock.patch.object(urf.cups, "ipp", return_value=SAMSUNG_IPP[1:]) as ipp:
             self.assertEqual(urf.attributes("Q"), SAMSUNG_ATTRS)
             self.assertEqual(ipp.call_args[0][0], "ipp://P._ipp._tcp.local/")  # ipptool refuses dnssd://
-        with mock.patch.object(urf.cups, "destinations", return_value=[{"name": "Q", "uri": "usb://Samsung/C43x"}]):
+        with mock.patch.object(urf, "queue_ppd", return_value=None), \
+                mock.patch.object(urf.cups, "destinations", return_value=[{"name": "Q", "uri": "usb://Samsung/C43x"}]):
             self.assertIsNone(urf.attributes("Q"))
 
 
@@ -105,6 +143,13 @@ class Render(unittest.TestCase):
         self.assertEqual(header(urf.prepare(pdf, "application/pdf", self.tmp, SAMSUNG_ATTRS, "2-3,5"))[0], 3)
         with self.assertRaisesRegex(CupsError, "Pages 7: the document has 5"):
             urf.prepare(pdf, "application/pdf", self.tmp, SAMSUNG_ATTRS, "7")
+
+    def test_the_printers_default_sides_without_duplex(self):
+        pdf = os.path.join(self.tmp, "two.pdf")
+        make_pdf(pdf, 2)
+        attrs = dict(SAMSUNG_ATTRS, **{"sides-default": "two-sided-long-edge"})
+        with open(urf.prepare(pdf, "application/pdf", self.tmp, attrs), "rb") as f:
+            self.assertEqual(f.read(15)[14], 3)  # the page header's duplex: long edge (1 is one-sided)
 
     def test_text_through_cups_filters(self):
         txt = os.path.join(self.tmp, "a (1).txt")  # ( ) in a name gs reads as a PostScript string

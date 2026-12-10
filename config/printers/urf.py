@@ -10,11 +10,16 @@ picked are rendered here, so lp isn't given -P."""
 import os
 import re
 import subprocess
+import urllib.error
+import urllib.parse
+import urllib.request
 
 import cups
 from cups import CupsError
 
 FORMAT_TEST = "format.test"       # ipptool request for the attributes below
+PPD_URL = "http://localhost:631/printers/{}.ppd"  # CUPS serves each queue's PPD (its file is root's)
+PPD_TIMEOUT = 5                   # seconds for the local scheduler
 FILTER_DIR = "/usr/lib/cups/filter"  # cups-filters' filters (CUPS's ServerBin on Fedora, any architecture)
 RENDER_TIMEOUT = 300              # seconds Ghostscript may take for one document
 COUNT_TIMEOUT = 60                # seconds to count a PDF's pages
@@ -27,14 +32,51 @@ FILTERS = {"text/": "texttopdf", "image/png": "imagetopdf", "image/jpeg": "image
 
 
 def attributes(dest):
-    """The printer's formats and defaults (document-format-supported, urf-supported, media-default,
-    print-color-mode-default) asked of the printer itself, or None when it doesn't answer or isn't a network one."""
+    """What decides the rendering, in IPP's words (document-format-supported, urf-supported, media-default,
+    print-color-mode-default, sides-default). A queue added for good has them in its PPD, read from the local CUPS
+    without the printer (asleep, it would answer too late); a temporary one (dnssd://, no PPD yet) is asked over IPP.
+    None when neither answers: CUPS prints it as before."""
+    ppd = queue_ppd(dest)
+    if ppd is not None:
+        return from_ppd(ppd)
     uri = next((d["uri"] for d in cups.destinations() if d["name"] == dest), None)
     uri = cups.ipp_uri(uri)
-    if not uri or not uri.startswith(("ipp://", "ipps://")) or "://localhost" in uri:
+    if not uri or not uri.startswith(("ipp://", "ipps://")):
         return None
     groups = cups.ipp(uri, FORMAT_TEST)
     return groups[0] if groups else None
+
+
+def queue_ppd(dest):
+    """The queue's PPD as text, or None (a temporary queue, CUPS not answering)."""
+    try:
+        with urllib.request.urlopen(PPD_URL.format(urllib.parse.quote(dest, safe="")), timeout=PPD_TIMEOUT) as r:
+            return r.read().decode("utf-8", "replace")
+    except (OSError, ValueError, urllib.error.URLError):
+        return None
+
+
+def from_ppd(ppd):
+    """A PPD's answers as attributes(): URF only when it passes image/urf to the printer as it is (CUPS's driverless
+    PPD for a URF-only printer) and neither PDF nor PWG Raster; a maker's driver PPD has its own filter and is left
+    to it."""
+    passed = set(re.findall(r'^\*cupsFilter2:\s*"(\S+) \1 \d+ -"', ppd, re.M))
+    formats = ["image/urf"] if "image/urf" in passed else []
+    formats += [f for f in ("application/pdf", "image/pwg-raster") if f in passed]
+    urf_ = re.search(r'^\*cupsUrfSupported:\s*"([^"]*)"', ppd, re.M)
+    attrs = {"document-format-supported": formats, "urf-supported": urf_.group(1).split(",") if urf_ else []}
+    size = re.search(r"^\*DefaultPageSize:\s*(\S+)", ppd, re.M)
+    dims = size and re.search(rf"^\*PageSize {re.escape(size.group(1))}[/:].*?PageSize\s*\[\s*([\d.]+)\s+([\d.]+)",
+                              ppd, re.M)
+    if dims:  # points as a PWG size in mm, which page_size() reads
+        w, h = (float(v) * 25.4 / 72 for v in dims.groups())
+        attrs["media-default"] = f"custom_{w:.2f}x{h:.2f}mm"
+    color = re.search(r"^\*DefaultColorModel:\s*(\S+)", ppd, re.M)
+    attrs["print-color-mode-default"] = "monochrome" if color and color.group(1) == "Gray" else "color"
+    duplex = re.search(r"^\*DefaultDuplex:\s*(\S+)", ppd, re.M)
+    attrs["sides-default"] = {"DuplexNoTumble": "two-sided-long-edge", "DuplexTumble": "two-sided-short-edge"}.get(
+        duplex.group(1) if duplex else "", "one-sided")
+    return attrs
 
 
 def needed(attrs):
@@ -71,7 +113,7 @@ def picked(spec, total):
     for part in spec.split(","):
         first, _, last = part.partition("-")
         end = int(last) if last else total if "-" in part else int(first)
-        out.update(range(int(first), min(end, total) + 1))
+        out.update(range(max(int(first), 1), min(end, total) + 1))  # lp -P has no page 0
     return sorted(out)
 
 
@@ -147,6 +189,8 @@ def render(pdf, out, attrs, pages=None, duplex=None):
             f"-sOutputFile={out}"]
     if pages:
         args.append("-sPageList=" + ",".join(map(str, chosen)))
+    if duplex is None:  # the printer's default, as CUPS takes it from the PPD
+        duplex = {"two-sided-long-edge": "long", "two-sided-short-edge": "short"}.get(attrs.get("sides-default"))
     if duplex in ("long", "short"):
         args += ["-dDuplex=true"] + (["-dTumble=true"] if duplex == "short" else [])
     run(args + [pdf], "Ghostscript couldn't render the document for the printer")

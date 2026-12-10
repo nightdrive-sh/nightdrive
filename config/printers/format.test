@@ -6,5 +6,5 @@
 	ATTR charset attributes-charset utf-8
 	ATTR naturalLanguage attributes-natural-language en
 	ATTR uri printer-uri $uri
-	ATTR keyword requested-attributes document-format-supported,urf-supported,media-default,print-color-mode-default
+	ATTR keyword requested-attributes document-format-supported,urf-supported,media-default,print-color-mode-default,sides-default
 }
