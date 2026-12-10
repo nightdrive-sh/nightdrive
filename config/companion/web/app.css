@@ -320,6 +320,9 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 /* The view in the part of the screen that shows (keyboard.js): with the keyboard up, its bottom on the keyboard */
 .detail { top: var(--vtop, 0); bottom: auto; height: var(--vh, 100%); }
 html.kb .detail { padding-bottom: 8px; }
+/* Under it to the screen's bottom, its own ground: iPad's floating shortcut bar (a hardware keyboard, #4986) covers
+   only its middle, and the page behind showed there (the sessions' tiles, Show, Stop and Answer twice under the field) */
+.detail::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bg); }
 .dfoot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dfoot .pill.main { flex: 0 1 220px; }
 .dfoot .meta { font-size: var(--fs-body); color: var(--muted); }   /* a state in brackets, as a tile's words: nothing to do here */
