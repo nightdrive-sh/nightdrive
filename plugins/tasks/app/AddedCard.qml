@@ -8,7 +8,7 @@ import qs.kit
 // One task: its #N chip and title, and Open, Do task (while it is open with no session yet: a running one's Do task
 // would stop it) and Undo. Several: "15 tasks added · #4466–#4480" and Undo, which takes them all back; folded to that
 // line, as many runs report in a thread, a click opens the list, each row opening its task and having its own Do task.
-// A task no longer there (undone, thrown away) is struck through, and Undo goes once none is left.
+// A task no longer there (undone, thrown away) or done is struck through (#4985), and Undo goes once none is left.
 Rectangle {
     id: card
     required property var c
@@ -25,6 +25,7 @@ Rectangle {
     readonly property bool many: added.length > 1
     function live(n) { return tasks.find(t => t.number === n) || null }
     function canDo(n) { const t = live(n); return !!t && !t.done && !t.session }
+    function struck(n) { const t = live(n); return !t || !!t.done }
     // Newest first, as each was a change of its own: those still there
     readonly property var sids: added.filter(a => a.undo && live(a.number)).map(a => a.undo).reverse()
 
@@ -96,7 +97,7 @@ Rectangle {
             text: card.many ? card.range : card.added.length ? card.added[0].title : ""
             font.family: card.many ? card.c.mono : card.c.font
             font.pixelSize: card.many ? Theme.size.caption : Theme.size.body
-            font.strikeout: !card.many && card.added.length > 0 && !card.live(card.added[0].number)
+            font.strikeout: !card.many && card.added.length > 0 && card.struck(card.added[0].number)
             color: card.many ? card.c.faint : card.c.text
             elide: Text.ElideRight
         }
@@ -177,7 +178,7 @@ Rectangle {
                     text: row.modelData.title || ""
                     elide: Text.ElideRight
                     font.family: card.c.font; font.pixelSize: Theme.size.body
-                    font.strikeout: !row.here
+                    font.strikeout: !row.here || card.struck(row.modelData.number)
                     color: row.here ? card.c.text : card.c.faint
                 }
                 AppButton {

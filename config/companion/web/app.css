@@ -409,7 +409,7 @@ html.kb .detail { padding-bottom: 8px; }
 .msg.added .ad-fold { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 0 1 auto; }
 .msg.added .ad-range { font-family: var(--mono); font-size: var(--fs-caption); color: var(--muted); opacity: 0.7; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .msg.added .ad-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: var(--fs-body); }
-.msg.added .gone .ad-title, .msg.added .ad-title.gone { text-decoration: line-through; color: var(--dim); }
+.msg.added .gone .ad-title, .msg.added .done .ad-title, .msg.added .ad-title.gone { text-decoration: line-through; color: var(--dim); }
 .msg.added .ad-acts { display: flex; gap: 2px; margin-left: auto; flex: none; }
 .msg.added .ad-btn { height: 32px; padding: 0 10px; gap: 6px; font-size: var(--fs-body); border: none; color: var(--text); }
 .msg.added .ad-btn .g { font-size: 15px; color: var(--dim); }

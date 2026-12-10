@@ -4,8 +4,10 @@
 // One task: its #N chip and title, and Open, Do task (while it is open with no session yet: a running one's Do task
 // would stop it) and Undo. Several: "15 tasks added · #4466–#4480" and Undo, which takes them all back; folded to that
 // line, a tap opens the list, each row opening its task and having its own Do task. A task no longer there (undone,
-// thrown away) is struck through, and Undo goes once none is left. Which are there is the Tasks view's data
-// (taskdata.js); before it has loaded each counts as there, and the computer says no to what can't be done.
+// thrown away) or done is struck through, and Undo goes once none is left. Which are there is the Tasks view's data
+// (taskdata.js); before it has loaded each counts as there, and the computer says no to what can't be done. A number
+// past the newest that data knows counts as there for a while too (unseen below): the card comes in the thread at once, the data only with its
+// next look (a minute behind on another view, or the Hub's sync in the app), and a just added task showed struck (#4985).
 import { esc, post, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { data, load, onTasks } from "./taskdata.js";
@@ -15,8 +17,34 @@ const opened = new Set();    // the keys of the cards of several opened: the vie
 let asked = false;           // the Tasks view's data asked for once, for a card drawn before that view was opened
 
 const keyOf = e => "a" + String(e.from.tasks?.[0]?.id || e.text || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60);
-const live = n => !data.loaded ? { number: n } : data.tasks.find(t => Number(t.number) === Number(n)) || null;
+// A number not in the data yet, past the newest it has: the data is asked for again, up to ASKS times FETCH_MS apart,
+// and the task counts as there meanwhile. Gone after that, or at once once it was seen, or undone from here
+const FETCH_MS = 3000, ASKS = 5;
+const asks = new Map();      // number → the times its card asked for the data
+const seen = new Set();      // numbers the data has had
+const undone = new Set();    // numbers taken back with this card's Undo
+let fetching = false;
+function unseen(n) {
+  n = Number(n);
+  if (seen.has(n) || undone.has(n) || data.tasks.some(t => Number(t.number) >= n)) return false;
+  const k = asks.get(n) || 0;
+  if (k >= ASKS) return false;
+  if (!fetching) {
+    fetching = true;
+    asks.set(n, k + 1);
+    setTimeout(() => { fetching = false; load(); }, k ? FETCH_MS : 0);
+  }
+  return true;
+}
+function here(n) {
+  const t = data.tasks.find(x => Number(x.number) === Number(n));
+  if (t) seen.add(Number(n));
+  return t;
+}
+const live = n => !data.loaded ? { number: n }
+  : here(n) || (unseen(n) ? { number: n } : null);
 const canDo = n => { const t = live(n); return !!t && !t.done && !t.session; };
+const struck = n => { const t = live(n); return !t || !!t.done; };
 
 // "#4466–#4480" for a run of numbers, else them all (Tasks' added.numbers)
 function range(items) {
@@ -43,7 +71,7 @@ export function addedHTML(e) {
     + `<span class="ad-range">${esc(range(items))}</span></span>`;
   else head += `<b>Task added</b>`
     + (one.number ? `<span class="chip">#${one.number}</span>` : "")
-    + `<span class="ad-title${oneHere ? "" : " gone"}">${esc(one.title || "")}</span>`;
+    + `<span class="ad-title${struck(one.number) ? " gone" : ""}">${esc(one.title || "")}</span>`;
   let acts = "";
   if (oneHere) acts += button("open", "arrow-right", "Open", one.number, "Open the task");
   if (!many && one.number && canDo(one.number)) acts += button("do", "play", "Do task", one.number, "Start its run");
@@ -52,7 +80,7 @@ export function addedHTML(e) {
   if (many) head += `<span class="fold">${glyph("chevron-down")}</span>`;
   const list = open ? `<div class="ad-list">${items.map(a => {
     const here = !!live(a.number);
-    return `<div class="ad-row${here ? "" : " gone"}" data-n="${a.number || 0}">`
+    return `<div class="ad-row${here ? "" : " gone"}${here && struck(a.number) ? " done" : ""}" data-n="${a.number || 0}">`
       + (a.number ? `<span class="chip">#${a.number}</span>` : "") + `<span class="ad-title">${esc(a.title || "")}</span>`
       + (canDo(a.number) ? button("do", "play", "Do task", a.number, "Start its run") : "") + `</div>`;
   }).join("")}</div>` : "";
@@ -81,8 +109,12 @@ async function press(act, n, e) {
     if (await post(`/api/tasks/${n}/do`)) toast(`#${n}: its run started`);
   } else if (act === "undo") {
     // Newest first, as each was a change of its own (the desktop's Undo)
-    const sids = (e.from.tasks || []).filter(a => a.undo && live(a.number)).map(a => a.undo).reverse();
-    if (sids.length && await post("/api/tasks/undo", { sids })) toast(sids.length > 1 ? `${sids.length} tasks undone` : "Undone");
+    const back = (e.from.tasks || []).filter(a => a.undo && live(a.number)).reverse();
+    const sids = back.map(a => a.undo);
+    if (sids.length && await post("/api/tasks/undo", { sids })) {
+      for (const a of back) undone.add(Number(a.number));     // struck now, not counted as just added
+      toast(sids.length > 1 ? `${sids.length} tasks undone` : "Undone");
+    }
   }
   await load();
 }
