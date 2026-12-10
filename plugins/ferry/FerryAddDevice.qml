@@ -2,11 +2,13 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs
+import qs.kit as Kit
 
 // Ferry's menu › Add Device: in the middle of the screen, over everything, in a window of its own that goes with the
 // menu. The page's QR code (dark modules on white: the iPhone camera reads it from the screen), what to do with it,
 // and the address (a click copies it). A click outside, × or Esc closes it and the menu. The menu makes the code
-// (`ferry qr --svg`) and says when this shows (adding).
+// (`ferry qr --svg`) and says when this shows (adding). Its × and the address are the apps' kit's buttons, as Claude's
+// confirm card (#4917, #4978).
 PanelWindow {
     id: addDialog
     required property var menu
@@ -17,6 +19,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     onVisibleChanged: if (visible) addKeys.forceActiveFocus()
     MouseArea { anchors.fill: parent; onClicked: addDialog.menu.close() }
+    Kit.AppLook { id: look }
     Item {
         id: addKeys
         focus: true
@@ -26,7 +29,7 @@ PanelWindow {
         anchors.centerIn: parent
         width: 720
         height: Math.max(qrBox.height, addText.height) + 56
-        radius: 18
+        radius: 14
         color: Theme.bg
         border { width: 1; color: Theme.border }
         MouseArea { anchors.fill: parent }   // a click on the card doesn't close it
@@ -76,33 +79,14 @@ PanelWindow {
                 }
             }
             Item { width: 1; height: 4 }
-            // The address: a click copies it
-            Rectangle {
-                width: parent.width
-                height: 44; radius: 10
-                color: urlArea.containsMouse ? Theme.hover : Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.07)
-                Text {
-                    id: urlIcon
-                    anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                    text: Icons.g(addDialog.menu.flash === "url" ? "check" : "copy")
-                    color: Theme.dim
-                    font { family: Icons.family; pixelSize: 17 }
-                }
-                Text {
-                    anchors { left: urlIcon.right; leftMargin: 12; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    elide: Text.ElideRight
-                    text: addDialog.menu.flash === "url" ? "Copied"
-                        : addDialog.menu.st ? addDialog.menu.st.url.replace(/^https:\/\//, "").replace(/\/$/, "") : ""
-                    color: Theme.text
-                    font { family: Theme.font; pixelSize: Theme.size.text }
-                }
-                MouseArea {
-                    id: urlArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { Quickshell.execDetached(["wl-copy", addDialog.menu.st.url]); addDialog.menu.flashOn("url") }
-                }
+            // The address: a click copies it ("Copied" for a moment)
+            Kit.AppButton {
+                c: look; large: true
+                maxWidth: parent.width
+                glyph: addDialog.menu.flash === "url" ? "check" : "copy"
+                label: addDialog.menu.flash === "url" ? "Copied"
+                    : addDialog.menu.st ? addDialog.menu.st.url.replace(/^https:\/\//, "").replace(/\/$/, "") : ""
+                onClicked: { Quickshell.execDetached(["wl-copy", addDialog.menu.st.url]); addDialog.menu.flashOn("url") }
             }
             Text {
                 width: parent.width
@@ -112,16 +96,15 @@ PanelWindow {
                 font { family: Theme.font; pixelSize: Theme.size.body }
             }
         }
-        Text {
-            anchors { right: parent.right; rightMargin: 18; top: parent.top; topMargin: 18 }
-            text: Icons.g("x")
-            color: closeArea.containsMouse ? Theme.accent : Theme.dim
-            font { family: Icons.family; pixelSize: 16 }
-            MouseArea {
-                id: closeArea
-                anchors { fill: parent; margins: -8 }
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+        // ×, its key beside it as a cap
+        Row {
+            anchors { right: parent.right; rightMargin: 14; top: parent.top; topMargin: 14 }
+            spacing: 6
+            Kit.KeyCap { anchors.verticalCenter: parent.verticalCenter; c: look; keys: "Esc" }
+            Kit.AppIconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                c: look; glyph: "x"; glyphSize: 16
+                tip: "Close"; tipAlign: "right"
                 onClicked: addDialog.menu.close()
             }
         }
