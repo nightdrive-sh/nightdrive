@@ -29,6 +29,9 @@ USB printer that does IPP over USB works the same way.
   cancel it.
 - **Files** prints with ⌘P (or Print in its preview): the printer, from those here with the default picked, copies,
   pages and two-sided where the printer can. PDFs, pictures, texts, and Office documents when LibreOffice is installed.
+- **A printer that takes only Apple Raster (URF)**, no PDF, such as Samsung's C43x: Files, `printers print` and Claude
+  render the job for it themselves (Ghostscript, on the printer's default paper), as CUPS's own filter leaves the page
+  count out and such a printer then fails with "URF Decoding fail". Other apps' print dialogs still go through CUPS.
 - **Printers that need a driver** (older ones, and models that only take their maker's own format) aren't set up by
   Nightdrive, and the makers' drivers (HPLIP, Brother's) are often for x86 only.
 - `nightdrive printers` lists the printers found, with their state and toner or ink, `printers jobs` the jobs

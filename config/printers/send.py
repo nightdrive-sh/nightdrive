@@ -12,6 +12,7 @@ import tempfile
 import choose
 import cups
 import network
+import urf
 from cups import CupsError
 
 # CUPS's own test page: a banner that cups-filters' bannertopdf fills in with the printer's name, model and options
@@ -100,8 +101,9 @@ def to_pdf(path, outdir):
     return pdf
 
 
-def to_png(path, outdir):
-    """The picture as a PNG in outdir, by ImageMagick: its first frame (a GIF's), turned as its camera says (a HEIC's)."""
+def to_png(path, outdir, magick_coder=None):
+    """The picture as a PNG in outdir, by ImageMagick: its first frame (a GIF's), turned as its camera says (a HEIC's).
+    magick_coder: ImageMagick's coder when it isn't coder(path)'s (an SVG for a URF-only printer)."""
     if not shutil.which("magick"):
         raise CupsError(f"Printing {os.path.basename(path)} needs ImageMagick to turn it into a PNG, and it isn't "
                         "installed (sudo dnf install ImageMagick). PNG, JPEG, TIFF and SVG print without it.")
@@ -110,8 +112,8 @@ def to_png(path, outdir):
     png, src = os.path.join(outdir, "print.png"), os.path.join(outdir, "picture")
     os.symlink(os.path.abspath(path), src)
     try:
-        r = subprocess.run(["magick", f"{coder(path)}:{src}[0]", "-auto-orient", png], capture_output=True, text=True,
-                           timeout=CONVERT_IMAGE_TIMEOUT, stdin=subprocess.DEVNULL)
+        r = subprocess.run(["magick", f"{magick_coder or coder(path)}:{src}[0]", "-auto-orient", png],
+                           capture_output=True, text=True, timeout=CONVERT_IMAGE_TIMEOUT, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         raise CupsError(f"ImageMagick didn't turn {os.path.basename(path)} into a PNG in {CONVERT_IMAGE_TIMEOUT} s")
     if r.returncode or not os.path.isfile(png):
@@ -160,8 +162,7 @@ def print_file(path, printer=None, copies=1, duplex=None, pages=None):
     options = ["-n", str(copies)]
     if duplex:
         options += ["-o", f"sides={SIDES[duplex]}"]
-    if pages:
-        options += ["-P", pages.replace(" ", "")]
+    pages = pages.replace(" ", "") if pages else None
     # IPP's names are UTF-8: a name that isn't (Latin-1 from an old USB stick, sent by Files with --wire) goes to CUPS
     # as a job title with U+FFFD for the byte, and through a link so named, as lp names the document after its file
     # (#4895). The file itself is printed as it is.
@@ -177,7 +178,16 @@ def print_file(path, printer=None, copies=1, duplex=None, pages=None):
             src = to_pdf(src, tmp)
         elif what == "image":
             src = to_png(src, tmp)
-        job = lp(dest, src, title, options)
+        attrs = urf.attributes(dest)
+        if urf.needed(attrs):
+            # Rendered here with the page count CUPS leaves out (urf.py): the pages are in it, so no -P
+            mime = mime_type(src) or ""
+            ready = urf.prepare(src, mime, tmp, attrs, pages, duplex)
+            if ready is None:  # an SVG or PNM: a PNG first, which cups-filters makes a PDF of
+                png = to_png(src, tmp, "svg" if "svg" in mime else "pnm")
+                ready = urf.prepare(png, "image/png", tmp, attrs, pages, duplex)
+            src, pages = ready, None
+        job = lp(dest, src, title, options + (["-P", pages] if pages else []))
     return {"job": job, "printer": dest, "file": path, "converted": what != "direct"}
 
 
@@ -185,7 +195,12 @@ def testpage(printer=None):
     """CUPS's test page on the printer: {job, printer}."""
     dest = destination(printer)
     page = TESTPAGE if os.path.isfile(TESTPAGE) else TESTPAGE_PDF
-    return {"job": lp(dest, page, "Test page"), "printer": dest}
+    attrs = urf.attributes(dest)
+    if not urf.needed(attrs):
+        return {"job": lp(dest, page, "Test page"), "printer": dest}
+    with tempfile.TemporaryDirectory(prefix="nightdrive-print-") as tmp:
+        mime = "application/vnd.cups-banner" if page == TESTPAGE else "application/pdf"
+        return {"job": lp(dest, urf.prepare(page, mime, tmp, attrs), "Test page"), "printer": dest}
 
 
 def cancel(job=None, everything=False, printer=None):
