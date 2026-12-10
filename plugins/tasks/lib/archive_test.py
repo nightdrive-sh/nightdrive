@@ -114,8 +114,8 @@ class Window(unittest.TestCase):
                  {"id": "b", "list_id": "p1", "done": False, "due": "2026-11-30"},
                  {"id": "c", "list_id": "p6", "done": False, "due": None}]
         rows = status([["sources", tasks, self.LISTS, {}, "2026-11-30", "2026-11-30T09:30", None],
-                       ["shown", {"kind": "today"}, tasks, {}, "2026-11-30", None, "2026-11-30T09:30", self.LISTS],
-                       ["shown", {"kind": "list", "id": "p6"}, tasks[2:], {}, "2026-11-30", None, "2026-11-30T09:30",
+                       ["shown", {"kind": "today"}, tasks, {}, "2026-11-30", "2026-11-30T09:30", self.LISTS],
+                       ["shown", {"kind": "list", "id": "p6"}, tasks[2:], {}, "2026-11-30", "2026-11-30T09:30",
                         self.LISTS]])
         self.assertEqual(next(r["count"] for r in rows[0] if r["kind"] == "today"), 1)
         self.assertEqual([t["id"] for t in rows[1]], ["b"])

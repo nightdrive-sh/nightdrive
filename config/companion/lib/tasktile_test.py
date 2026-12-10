@@ -44,11 +44,11 @@ function desktop(live) {
   });
   const counts = S.innerCounts(rows), states = {};
   for (const t of rows) states[t.id] = S.state(t, live.sessions, live.runs, counts);
-  const needs = S.shown({ kind: "needs", name: "Needs you" }, rows, states, input.cli.now.slice(0, 10), d => d,
+  const needs = S.shown({ kind: "needs", name: "Needs you" }, rows, states, input.cli.now.slice(0, 10),
                         input.cli.now, input.cli.lists).map(t => [t.number, S.labelWith(states[t.id])]);
   // Upcoming's top rows, as its window shows them with nothing opened: what the tile has with Needs you empty
   const up = { kind: "upcoming", name: "Upcoming" };
-  const next = S.nest(S.shown(up, rows, states, input.cli.now.slice(0, 10), d => d, input.cli.now, input.cli.lists),
+  const next = S.nest(S.shown(up, rows, states, input.cli.now.slice(0, 10), input.cli.now, input.cli.lists),
                       up, rows, {}).filter(t => !t.depth).map(t => t.number);
   return { needs, next };
 }

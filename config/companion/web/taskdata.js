@@ -104,7 +104,8 @@ export function dayLabel(day) {
   if (n === 1) return "Tomorrow";
   if (n === -1) return "Yesterday";
   const d = dayOf(day);
-  if (n > 1 && n < 7) return d.toLocaleDateString([], { weekday: "short" });
+  // In English as the rest of the page, not the locale's "su" (#4989); the dates below keep the region's order
+  if (n > 1 && n < 7) return d.toLocaleDateString("en", { weekday: "short" });
   const opts = { day: "numeric", month: "short" };
   if (d.getFullYear() !== dayOf(today()).getFullYear()) opts.year = "numeric";
   return d.toLocaleDateString([], opts);

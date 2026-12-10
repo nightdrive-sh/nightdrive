@@ -56,7 +56,7 @@ class NewTask(unittest.TestCase):
 
     def shown_today(self):
         d = self.cli("list", "--json")
-        return self.js("shown({ kind: 'today' }, tasks, {}, today, x => x, now).map(t => t.title)",
+        return self.js("shown({ kind: 'today' }, tasks, {}, today, now).map(t => t.title)",
                        tasks=d["tasks"], today=d["now"][:10], now=d["now"])
 
     def test_due_today_from_every_view(self):

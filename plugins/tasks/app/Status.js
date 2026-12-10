@@ -456,11 +456,14 @@ function sources(tasks, lists, states, today, now, fold, quickCount) {
 
 // Upcoming's days by name, Today included (as the old window's); what comes after is under Later
 const UPCOMING_DAYS = 7
+// The headings' weekdays in English, as the rest of the UI: not the locale's (Companion's page showed Finnish "ke")
+// nor the abbreviation with a date the desktop had ("Wed 16.12."): within a week the name alone says the day (#4989)
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
 // A view's tasks. A project shows its top level (tasks inside another are in that one's page), the others every
 // task that belongs, inner ones too. Upcoming's rows are copies with their heading in `section` (Overdue, a day by
-// dayLabel(day), Later), which the list's sections need side by side
-function shown(view, tasks, states, today, dayLabel, now, lists) {
+// dayHeading, Later), which the list's sections need side by side
+function shown(view, tasks, states, today, now, lists) {
     if (!view || view.kind === "quick") return []        // QuickList's rows, not tasks
     if (view.kind === "done")
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
@@ -470,14 +473,14 @@ function shown(view, tasks, states, today, dayLabel, now, lists) {
     if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
             .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))
     if (view.kind === "today") return current(tasks, lists).filter(t => t.due && t.due.slice(0, 10) <= today).sort(byDue)
-    if (view.kind === "upcoming") return byDay(current(tasks, lists).filter(t => t.due), today, dayLabel)
+    if (view.kind === "upcoming") return byDay(current(tasks, lists).filter(t => t.due), today)
     if (view.kind === "search") return found(tasks, view.query)
     // Only an open parent takes a task into its page: one inside a done task is a row of the project's own (#4767)
     const ids = {}
     for (const t of open) ids[t.id] = true
     // A project under the same headings as Upcoming (Jari, #3881), and those without a due last, in the user's order
     const mine = open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent]))
-    return byDay(mine.filter(t => t.due), today, dayLabel)
+    return byDay(mine.filter(t => t.due), today)
         .concat(mine.filter(t => !t.due).sort(byDue).map(t => Object.assign({}, t, { section: "No due" })))
 }
 
@@ -532,10 +535,16 @@ function nest(rows, view, tasks, open) {
 }
 
 // Upcoming's headings, for a project's tasks too: Overdue, the next days by name, then Later (section)
-function byDay(dated, today, dayLabel) {
+function byDay(dated, today) {
     return lateFirst(dated.sort(byDue)).map(t => Object.assign({}, t, {
-        section: t.overdue ? "Overdue" : days(today, t.due.slice(0, 10)) < UPCOMING_DAYS ? dayLabel(t.due.slice(0, 10)) : "Later"
+        section: t.overdue ? "Overdue" : days(today, t.due.slice(0, 10)) < UPCOMING_DAYS ? dayHeading(today, t.due.slice(0, 10)) : "Later"
     }))
+}
+
+// A day's heading within the week ahead: Today, Tomorrow, then the weekday's whole name (Saturday)
+function dayHeading(today, day) {
+    const n = days(today, day)
+    return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : WEEKDAYS[new Date(day + "T12:00").getDay()]
 }
 
 // A project's tasks, and Today's: the soonest due first (an overdue one before them all). Jari 29.11.: a due says what

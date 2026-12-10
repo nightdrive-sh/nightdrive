@@ -111,7 +111,7 @@ ShellRoot {
         // Land was. kept: the ids as last shown, and the view they were shown in; another view lets them go
         property var kept: ({ key: "", ids: [] })
         readonly property var viewRows: {
-            const rows = Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now, lists)
+            const rows = Status.shown(view, tasks, states, today, now, lists)
             return view.kind === "needs" && kept.key === viewKey ? Status.keepPlaces(rows, kept.ids) : rows
         }
         // After the change, not in it: set there, viewRows would be worked out again inside its own change (a binding

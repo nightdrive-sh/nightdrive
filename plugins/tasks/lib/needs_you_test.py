@@ -166,7 +166,7 @@ class Rules(unittest.TestCase):
         st = {"kind": "replied", "last": "Done.", "ended": 1000}
         states = {t["id"]: st for t in tasks}
         rows, shown = status([["sources", tasks, [], states, "2026-11-30", NOW],
-                              ["shown", {"kind": "needs"}, tasks, states, "2026-11-30", None, NOW]])
+                              ["shown", {"kind": "needs"}, tasks, states, "2026-11-30", NOW]])
         self.assertEqual(rows[0]["count"], 1)
         self.assertEqual([t["id"] for t in shown], ["a"])
 
@@ -186,8 +186,8 @@ class Rules(unittest.TestCase):
                   "ready": {"kind": "ready"}, "wait": {"kind": ""},
                   "reply": {"kind": "replied", "last": "Done.", "ended": ms + 20 * 60000},
                   "land": {"kind": "land"}, "unknown": {"kind": "done", "last": "✅", "ended": 0}}
-        view = ["shown", {"kind": "needs"}, tasks, states, "2025-11-24", None, NOW]
-        again = ["shown", {"kind": "needs"}, list(reversed(tasks)), states, "2025-11-24", None, NOW]
+        view = ["shown", {"kind": "needs"}, tasks, states, "2025-11-24", NOW]
+        again = ["shown", {"kind": "needs"}, list(reversed(tasks)), states, "2025-11-24", NOW]
         order = ["unknown", "land", "wait", "reply", "ready", "ask"]
         self.assertEqual([[t["id"] for t in r] for r in status([view, again])], [order, order])
 

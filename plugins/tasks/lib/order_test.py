@@ -232,7 +232,7 @@ class Window(unittest.TestCase):
     def shown(self, view, rows):
         src = (HERE.parent / "app/Status.js").read_text(encoding="utf-8").replace(".pragma library", "")
         prog = src + f"\nprocess.stdout.write(JSON.stringify(shown({json.dumps(view)}, {json.dumps(rows)}, {{}}, " \
-            + "'2026-11-30', d => d, 0).map(t => t.title)))\n"
+            + "'2026-11-30', 0).map(t => t.title)))\n"
         p = subprocess.run([NODE, "-"], input=prog, capture_output=True, text=True, timeout=30)
         self.assertEqual(p.returncode, 0, p.stderr)
         return json.loads(p.stdout)
@@ -254,6 +254,19 @@ class Window(unittest.TestCase):
                 self.row("hi", "2026-11-30", 30, 3, "high", 0), self.row("t", "2026-11-30T09:00", 0, 4, "low", 2),
                 self.row("x", None, 5, 5, "high", 0)]
         self.assertEqual(self.shown({"kind": "list", "id": "home"}, rows), ["hi", "n", "lo", "t", "x"])
+
+    def test_day_headings_are_english_weekdays(self):
+        """#4989: Upcoming's headings are Today, Tomorrow and the weekday's whole English name, whatever the locale
+        (Companion's page showed the Finnish "ke"), Later past the week. 2026-11-30 is a Monday"""
+        rows = [self.row(d, d, 0, i) for i, d in enumerate(
+            ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-05", "2026-12-06", "2026-12-07"])]
+        src = (HERE.parent / "app/Status.js").read_text(encoding="utf-8").replace(".pragma library", "")
+        prog = src + f"\nprocess.stdout.write(JSON.stringify(shown({{kind: 'upcoming'}}, {json.dumps(rows)}, {{}}, " \
+            + "'2026-11-30', 0).map(t => t.section)))\n"
+        env = dict(os.environ, LANG="fi_FI.UTF-8", LC_ALL="fi_FI.UTF-8", TZ="Europe/Helsinki")
+        p = subprocess.run([NODE, "-"], input=prog, capture_output=True, text=True, timeout=30, env=env)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), ["Today", "Tomorrow", "Wednesday", "Saturday", "Sunday", "Later"])
 
 
 class TwoComputers(unittest.TestCase):

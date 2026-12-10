@@ -4,7 +4,7 @@
 // become rows as Tasks' `list --json` has them, with what only the computer knows (GET /api/tasks/live: its sessions,
 // runs, replies read, branches to land, lib/tasklive.py) when it answers. With the computer off a task's own file
 // still says why it waits, that Claude said it's ready, or that its plan is: Needs you has those.
-import { data, dayLabel, dueLabel, isoDay, overdue, ticked } from "./taskdata.js";
+import { data, dueLabel, isoDay, overdue, ticked } from "./taskdata.js";
 
 export const Status = await import("./shared/Status.js").catch(() => null);
 export const Kinds = await import("./shared/Kinds.js").catch(() => null);
@@ -92,20 +92,20 @@ export function quickRows() {
 // A view's rows, in its order and with its headings (section); a task's open tasks inside under it when opened
 // (open: {id: true}). Needs you's keep their places while the view stays open (Status.keepPlaces, order: the ids)
 export function shown(m, view, open, order) {
-  let rs = Status.shown(view, m.rows, m.states, m.today, dayLabel, m.now, m.lists);
+  let rs = Status.shown(view, m.rows, m.states, m.today, m.now, m.lists);
   if (view.kind === "needs") rs = Status.keepPlaces(rs, order);
   return Status.nest(rs, view, m.rows, open);
 }
 
 // Needs you's rows as the desktop's view opens on them (Status.shown: needsYou, byArrival; the home's Tasks tile, #4283)
 export function needsRows(m) {
-  return Status.shown({ kind: "needs", name: "Needs you" }, m.rows, m.states, m.today, dayLabel, m.now, m.lists);
+  return Status.shown({ kind: "needs", name: "Needs you" }, m.rows, m.states, m.today, m.now, m.lists);
 }
 
 // What comes next when nothing needs you (the home's Tasks tile, #4418): Upcoming's rows as the desktop's view has
 // them (Status.shown: late ones first, then by day; a task inside one of them goes under it, folded), its top rows only
 export function nextRows(m) {
   const view = { kind: "upcoming", name: "Upcoming" };
-  const rs = Status.shown(view, m.rows, m.states, m.today, dayLabel, m.now, m.lists);
+  const rs = Status.shown(view, m.rows, m.states, m.today, m.now, m.lists);
   return Status.nest(rs, view, m.rows, {}).filter(r => !r.depth);
 }
