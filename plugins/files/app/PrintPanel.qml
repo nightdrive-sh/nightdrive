@@ -133,7 +133,8 @@ AppPanel {
     // The picked one's trouble, said before printing rather than after: out of paper, stopped, not answering
     AppNote {
         readonly property var p: root.printer
-        visible: picker.visible && p !== null && (p.state !== "idle" && p.state !== "printing" || p.reasons.some(r => r.severity !== "report"))
+        // text too: a state with no words of its own ("unknown", no reasons) would be an empty box
+        visible: picker.visible && p !== null && text !== "" && (p.state !== "idle" && p.state !== "printing" || p.reasons.some(r => r.severity !== "report"))
         width: parent.width
         c: root.c
         tone: Theme.caution

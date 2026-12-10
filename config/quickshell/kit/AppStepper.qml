@@ -8,7 +8,7 @@ AppField {
     id: root
     property int from: 1
     property int to: 99
-    readonly property int read: parseInt(text, 10)
+    readonly property real read: parseInt(text, 10)    // real: an int would wrap a long number into the range
     readonly property bool ok: /^\d+$/.test(text.trim()) && read >= from && read <= to
     readonly property int value: ok ? read : from
     endRoom: 52
