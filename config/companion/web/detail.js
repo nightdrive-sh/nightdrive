@@ -59,6 +59,7 @@ export function openDetail(id) {
     if (b) act(view.id, b.dataset.act, b).then(ok => { if (ok && b.dataset.act === "close") close(); });
   });
   edgeSwipe(el, close);
+  el.addEventListener("leave", close);     // the top bar's ← (viewbar.js, #4984)
   frame(store.state);
   load();
   // a Tasks run's task: Done in its head, once the computer says whether it is done already (#3975)

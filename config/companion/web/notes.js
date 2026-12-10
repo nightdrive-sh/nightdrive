@@ -54,12 +54,18 @@ export function openNotes() {
     tag: name => pick({ kind: "tag", value: name }),
   });
   edgeSwipe(el, back);
+  el.addEventListener("leave", out);     // the top bar's ← (viewbar.js, #4984)
   render();
   look();
 }
 
 function back() {
   if (history.state?.notes) history.back(); else shut();
+}
+
+// Out of the view, the note open saved first: ← in its head, the top bar's
+function out() {
+  return leave().then(() => history.state?.note ? history.go(-2) : back());
 }
 addEventListener("popstate", () => {
   if (!view) return;
@@ -205,7 +211,7 @@ async function startNew() {
 
 function click(e) {
   if (!view) return;
-  if (e.target.closest(".af-head [data-back]")) return leave().then(() => history.state?.note ? history.go(-2) : back());
+  if (e.target.closest(".af-head [data-back]")) return out();
   if (e.target.closest(".af-menu, .af-scrim")) return;     // the drawer's (appframe.js)
   if (e.target.closest(".nnew")) return startNew();
   if (e.target.closest(".af-count.tappable")) return window.nightdrive.settings();

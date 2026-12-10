@@ -1,0 +1,14 @@
+/* The top bar over every view (viewbar.js, #4984): wider than a phone a view over the whole screen (.detail: Deck,
+   Notes, Inbox, Ask Claude, a session's) starts under the bar, as Tasks does, the same gap between them as the page's
+   (.app's), its drawer from there down. The bar's ← leaves it, so the view's own ← that did is hidden; Deck's shows
+   again on a page deeper than a section's (.deep), where it is a step back. The dictation's panel the bar's button
+   opens is under the view, so that button waits until the view is closed.
+   On a phone the bar shows on the home only (viewhead.css, #4220) and a view keeps the whole screen with its own ←. */
+@media (min-width: 601px) {
+  .detail { top: calc(var(--vtop, 0px) + var(--bar, 0px)); height: calc(var(--vh, 100%) - var(--bar, 0px)); padding-top: 13px; }
+  .detail .af-app.narrow .af-side, .detail .af-app.narrow .af-scrim { top: -13px; }
+  .detail .af-head > .af-back[data-back] { display: none; }
+  .detail .af-app.deep .af-head > .af-back[data-back] { display: inline-flex; }
+  body.in-view .home-btn { visibility: visible; }
+  body.in-view .side-btn { visibility: hidden; }
+}

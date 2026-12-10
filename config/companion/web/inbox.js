@@ -93,6 +93,7 @@ export function openInbox() {
   });
   playerFallback(el.querySelector(".imsg"));
   edgeSwipe(el, back);
+  el.addEventListener("leave", () => closeView());     // the top bar's ← (viewbar.js, #4984)
   renderSide();
   load({ archived: false, query: "" });
 }

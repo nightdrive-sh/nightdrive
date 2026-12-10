@@ -55,6 +55,7 @@ export function openDeck() {
   }, true);
   bindInputs(el);
   edgeSwipe(el, back);
+  el.addEventListener("leave", out);     // the top bar's ← (viewbar.js, #4984)
   shown = { rows: "", bar: "", side: "", head: {} };
   offline(document.body.classList.contains("machine-off"));
   render();
@@ -71,6 +72,11 @@ function shut() {
 // ← in the page, the edge swipe and Back: one step, then the view closes
 function back() {
   if (history.state?.deck) history.back(); else shut();
+}
+// Out of the view whatever page it is on (the top bar's ←): all its steps at once
+function out() {
+  const steps = history.state?.deck;
+  if (steps) history.go(-steps); else shut();
 }
 addEventListener("popstate", () => {
   if (!view) return;
@@ -173,6 +179,8 @@ function render(scrollTop = false) {
   const bar = p.kind === "now" ? "" : barHtml();
   if (bar !== shown.bar) el.querySelector(".dv-player").innerHTML = bar;
   el.classList.toggle("at-now", p.kind === "now");
+  // its own ← shows beside the top bar's only where it is a step back, not out (viewbar.css)
+  el.querySelector(".af-app").classList.toggle("deep", view.stack.length > 1);
   el.querySelector(".dk-sheetbox")?.remove();
   if (view.sheet) el.insertAdjacentHTML("beforeend", `<div class="dk-sheetbox scrim">${speakersSheet()}</div>`);
   shown = { rows, bar, side, head };

@@ -54,6 +54,7 @@ export function openAsk() {
     if (b.dataset.ask === "talk" && !Recognition) return view.bar.open();
   });
   edgeSwipe(el, close);
+  el.addEventListener("leave", close);     // the top bar's ← (viewbar.js, #4984)
   draw(true);
 }
 

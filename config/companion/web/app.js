@@ -10,12 +10,13 @@ import "./actions.js";
 import "./mic.js";
 import "./tasks.js";
 import "./card.js";
-import { goHome, needCount } from "./home.js";
+import { needCount } from "./home.js";
 import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";
 import { onSide, sideShown, toggleSide } from "./sidepanel.js";
 import { presenceButton, togglePresence } from "./presence.js";
 import "./viewhead.js";
+import { barBack } from "./viewbar.js";
 import { appInfo, keptState } from "./off.js";
 import { setRegion } from "./region.js";
 import { beforeReload } from "./notepage.js";
@@ -27,7 +28,7 @@ const top = document.querySelector(".top");
 let loadedWeb = (await appInfo())?.web || null;
 let computerWeb = null;               // the computer's, from the last state
 top.addEventListener("click", e => {
-  if (e.target.closest(".home-btn")) goHome();
+  if (e.target.closest(".home-btn")) barBack();      // out of the view on top, else home (viewbar.js)
   if (e.target.closest(".usage-btn")) openUsage();
   if (e.target.closest(".side-btn")) toggleSide();
   // In Nightdrive's iOS app (bridge 3), the computer's name opens the app's computers and Hub (protocol.md › The app)
