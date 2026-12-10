@@ -16,9 +16,11 @@ def command():
     return os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.expanduser("~/.config/hypr/scripts/signals")
 
 
-def emit(topic, data):
+def emit(topic, data, or_notify=False):
+    """or_notify: with no bus, the signal's default notification shows anyway (backup.stale's, watch.py)."""
     try:
-        subprocess.run([command(), "emit", topic, "--json", json.dumps(data, ensure_ascii=False), "--src", SRC, "-q"],
+        subprocess.run([command(), "emit", topic, "--json", json.dumps(data, ensure_ascii=False), "--src", SRC, "-q"]
+                       + (["--or-notify"] if or_notify else []),
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
     except (OSError, subprocess.SubprocessError):
         pass

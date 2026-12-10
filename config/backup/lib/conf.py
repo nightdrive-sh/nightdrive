@@ -27,6 +27,9 @@ EXCLUDES = CONFIG_DIR / "backup-excludes.txt"
 EXCLUDES_DEFAULT = Path(__file__).resolve().parent.parent / "excludes.txt"
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "nightdrive" / "backup"
 STATUS = STATE_DIR / "status.json"
+# There while the person has the timer off (`timer off`, `setup --no-timer`): a file of its own, as a run rewrites
+# status.json from what it read at its start
+TIMER_OFF = STATE_DIR / "timer-off"
 
 # The keyring entry's attributes: one password per repository
 KEYRING_SERVICE = "nightdrive-backup"
@@ -119,6 +122,15 @@ def read_status():
 
 def write_status(status):
     write_atomic(STATUS, json.dumps(status, indent=1) + "\n")
+
+
+def timer_off(off=None):
+    """Whether the person turned the timer off; with off, records it (True) or forgets it (False)."""
+    if off:
+        write_atomic(TIMER_OFF, now() + "\n")
+    elif off is False:
+        TIMER_OFF.unlink(missing_ok=True)
+    return TIMER_OFF.exists()
 
 
 def write_atomic(path, text):

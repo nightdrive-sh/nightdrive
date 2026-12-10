@@ -145,6 +145,65 @@
       "source": "nightdrive backup run (config/backup/lib/backup_signal.py, #3773)"
     },
     {
+      "name": "backup.stale",
+      "kind": "event",
+      "area": "nightdrive",
+      "summary": "No backup has gone through in 3 days, whether the daily timer runs or not: checked at the day's first unlock, at most once a day (weekly while you have the timer off), and not when the failed run has told already.",
+      "data": {
+        "summary": "the notification's title, \"No backup in 4 days\"",
+        "message": "when the last one was, and why: the timer stopped or turned off, or the last try's error",
+        "last_ok": "the last good backup (ISO time), or empty for none yet",
+        "timer": "on, stopped, off by you, or unknown",
+        "timer_stopped": "true when the daily backup's timer isn't running"
+      },
+      "examples": [
+        "if my backup is getting old",
+        "when there has been no backup for days"
+      ],
+      "source": "nightdrive backup watch (config/backup/lib/watch.py), run on day.first_unlock (#4828)",
+      "sent_on": {
+        "on": "day.first_unlock",
+        "run": [
+          "nightdrive",
+          "backup",
+          "watch"
+        ]
+      },
+      "notify": {
+        "title": "{summary}",
+        "body": "{message}",
+        "icon": "lucide:archive",
+        "app": "Nightdrive",
+        "tag": "backup-stale",
+        "actions": [
+          {
+            "label": "Back up now",
+            "run": [
+              "nightdrive",
+              "terminal",
+              "--class",
+              "floating-tui",
+              "--wait",
+              "--",
+              "nightdrive",
+              "backup",
+              "run"
+            ]
+          },
+          {
+            "label": "Turn daily backup on",
+            "if": "timer_stopped",
+            "run": [
+              "nightdrive",
+              "backup",
+              "timer",
+              "on"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "update.available",
       "kind": "event",
       "area": "software",

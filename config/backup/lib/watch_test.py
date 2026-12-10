@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""watch.py: the warning of a stale backup that doesn't depend on the timer (#4828)."""
+import json
+import os
+import stat
+import sys
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import testenv  # noqa: E402
+# A home of its own before conf.py reads it: no real backup, keyring or bus
+TMP = testenv.isolate("backup-watch-test-")
+import cli  # noqa: E402
+import conf  # noqa: E402
+import watch  # noqa: E402
+
+SENT = os.path.join(TMP, "sent.jsonl")
+# A `signals` of the test's: each emit's argv a line
+RECORDER = """#!/usr/bin/env python3
+import json, sys
+with open(%r, "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+""" % SENT
+
+
+def stamp(hours_ago):
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(time.time() - hours_ago * 3600))
+
+
+def sent():
+    try:
+        with open(SENT) as f:
+            return [json.loads(line) for line in f]
+    except FileNotFoundError:
+        return []
+
+
+class Watch(unittest.TestCase):
+    def setUp(self):
+        tool = os.path.join(TMP, "signals")
+        with open(tool, "w") as f:
+            f.write(RECORDER)
+        os.chmod(tool, stat.S_IRWXU)
+        os.environ["NIGHTDRIVE_SIGNALS"] = tool
+        for p in (SENT, watch.state_path(), conf.TIMER_OFF, conf.STATE_DIR.parent / "unit-failed.json"):
+            if os.path.exists(p):
+                os.remove(p)
+        conf.save(conf.render("/nonexistent/repo", None))
+        conf.write_status({"setup": stamp(24 * 30), "last_ok": stamp(24 * 4), "state": "ok"})
+        self.active = False
+        watch.timer_active = lambda: self.active
+
+    def test_old_backup_and_stopped_timer_warn_once(self):
+        data, _ = watch.run()
+        self.assertEqual(data["summary"], "No backup in 4 days")
+        self.assertIn("timer isn't running", data["message"])
+        self.assertTrue(data["timer_stopped"])
+        self.assertEqual(watch.run(), (None, "told already"))
+        self.assertEqual(len(sent()), 1)
+        argv = sent()[0]
+        self.assertEqual(argv[:2], ["emit", "backup.stale"])
+        self.assertIn("--or-notify", argv)      # shown even without the bus
+        # The next day it tells again
+        self.assertIsNotNone(watch.run(time.time() + 21 * 3600)[0])
+
+    def test_fresh_backup_or_none_set_up_is_quiet(self):
+        conf.write_status({"setup": stamp(24 * 30), "last_ok": stamp(30), "state": "ok"})
+        self.assertEqual(watch.run(), (None, "not stale"))
+        os.remove(conf.CONF)
+        self.assertEqual(watch.run(), (None, "not set up"))
+        self.assertEqual(sent(), [])
+
+    def test_the_runs_own_notice_isnt_repeated(self):
+        # The timer runs, the stale run failed and unit-failed told today: no second notification
+        self.active = True
+        conf.write_status({"setup": stamp(24 * 30), "last_ok": stamp(24 * 4), "state": "offline",
+                           "error": "host down", "last_try": stamp(1)})
+        with open(conf.STATE_DIR.parent / "unit-failed.json", "w") as f:
+            json.dump({watch.UNIT: {"count": 3, "notified": time.time() - 3600}}, f)
+        self.assertEqual(watch.run(), (None, "the run's own notice told"))
+        # With the timer stopped, that notice is old news or never comes: it tells
+        self.active = False
+        self.assertIsNotNone(watch.run()[0])
+
+    def test_running_timer_says_the_last_error(self):
+        self.active = True
+        conf.write_status({"setup": stamp(24 * 30), "last_ok": stamp(24 * 5), "state": "offline",
+                           "error": "host down", "last_try": stamp(1)})
+        data, _ = watch.run()
+        self.assertIn("host down", data["message"])
+        self.assertFalse(data["timer_stopped"])
+
+    def test_timer_off_by_the_person_weekly(self):
+        cli.timer(False)        # `nightdrive backup timer off` (systemctl left alone in the tests)
+        self.assertTrue(conf.timer_off())
+        data, _ = watch.run()
+        self.assertEqual(data["timer"], "off by you")
+        self.assertIn("as you turned it off", data["message"])
+        self.assertEqual(watch.run(time.time() + 2 * 24 * 3600), (None, "told already"))
+        self.assertIsNotNone(watch.run(time.time() + 8 * 24 * 3600)[0])
+        cli.timer(True)
+        self.assertFalse(conf.timer_off())
+
+    def test_never_backed_up(self):
+        conf.write_status({"setup": stamp(24 * 4)})
+        data, _ = watch.run()
+        self.assertEqual(data["summary"], "No backup yet")
+        self.assertEqual(data["last_ok"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()

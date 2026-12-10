@@ -37,6 +37,10 @@ an agent's approval (1Password's): give the host a key of its own without one (`
 - **Out of reach isn't an error** (a laptop on a train, a disk not plugged in) until no backup has gone through in 3
   days: then you get a notification. A folder to back up that isn't there (a typo in `path =`, a disk unplugged) is:
   the rest is backed up, and the notification names it, once a day until it is back.
+- **A watch apart from the timer**: at the day's first unlock (or login), if the last backup is 3 days old, a
+  notification says so, and whether the daily timer is running, at most once a day, and not when the failed run has
+  told already. With the timer turned off yourself (`timer off`, `setup --no-timer`), once a week.
+  `nightdrive rules mute default:backup.stale` turns it off.
 - **What it leaves out** is in `~/.config/nightdrive/backup-excludes.txt` (caches, the trash, Flatpak and Steam,
   Garage's VMs, Podman's images but not its volumes, downloaded speech and language models; yours to edit), and other
   disks and network mounts always. The file is written once: a later default doesn't change yours.
@@ -45,7 +49,7 @@ an agent's approval (1Password's): give the host a key of its own without one (`
   name) never prune each other's. Monthly, 5 % of the data is read back to check it.
 - **The Hub's machine** backs up `~/nightdrive-hub-backup`, the Hub's own nightly copy, rather than its live data
   ([Hub](hub.md) › Backup and restore).
-- **On the signal bus**: `backup.done` and `backup.failed` ([Signals](signals.md)), so a rule can act on them ("after the
+- **On the signal bus**: `backup.done`, `backup.failed` and `backup.stale` ([Signals](signals.md)), so a rule can act on them ("after the
   backup, put the computer to sleep").
 
 ## Commands
@@ -58,6 +62,7 @@ nightdrive backup restore TARGET            # this computer's latest backup into
 nightdrive backup restore TARGET --include ~/Documents/Taxes
 nightdrive backup check [--read-data 100%]  # read back and verify the data
 nightdrive backup timer on|off
+nightdrive backup watch [--json]            # the watch's check now: warns if the last backup is 3 days old
 nightdrive backup restic mount ~/mnt        # restic itself on this repository: browse every snapshot as folders
 ```
 

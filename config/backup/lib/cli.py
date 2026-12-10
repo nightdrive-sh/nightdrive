@@ -8,6 +8,7 @@
     nightdrive backup check [--read-data 5%]
     nightdrive backup restore [SNAPSHOT] TARGET [--include PATH]…
     nightdrive backup timer on|off
+    nightdrive backup watch [--json]        warn when the last backup is STALE_DAYS old, timer or not (watch.py)
     nightdrive backup restic ARGS…          restic itself, on this repository (mount, find, diff…)
 
 The timer starts `run --due --quiet` every hour, and a backup runs when the last good one is DUE_HOURS old: a laptop
@@ -66,13 +67,17 @@ class Lock:
 
 
 def timer(on):
-    """The systemd user timer on or off. NIGHTDRIVE_BACKUP_NO_TIMER leaves it alone, for tests with a throwaway home."""
+    """The systemd user timer on or off. NIGHTDRIVE_BACKUP_NO_TIMER leaves it alone, for tests with a throwaway home.
+    Off is remembered as the person's choice (conf.TIMER_OFF), which watch.py reminds of only weekly."""
+    if not os.environ.get("NIGHTDRIVE_BACKUP_NO_TIMER"):
+        cmd = ["systemctl", "--user", "enable" if on else "disable", "--now",
+               os.path.normpath(TIMER_SRC) if on else TIMER]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError("systemctl: " + (r.stderr.strip() or "failed"))
+    conf.timer_off(not on)
     if os.environ.get("NIGHTDRIVE_BACKUP_NO_TIMER"):
         return "left alone (NIGHTDRIVE_BACKUP_NO_TIMER)"
-    cmd = ["systemctl", "--user", "enable" if on else "disable", "--now", os.path.normpath(TIMER_SRC) if on else TIMER]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError("systemctl: " + (r.stderr.strip() or "failed"))
     return "on" if on else "off"
 
 
@@ -290,6 +295,8 @@ def cmd_setup(a):
     if not old or old["repository"] != a.repository:
         st = {"setup": conf.now(), "repository": a.repository}
         conf.write_status(st)
+    if a.no_timer:
+        conf.timer_off(True)        # backing up by hand: watch.py reminds weekly, not daily
     if generated:
         print("\nIts password, also in this computer's keyring. Save it in your password manager now: without it\n"
               "nothing in the backup can be read, on this computer or another.\n\n    %s\n" % generated)
@@ -361,6 +368,11 @@ def cmd_timer(a):
     return 0
 
 
+def cmd_watch(a):
+    import watch        # here: watch.py imports this file
+    return watch.main(a.json)
+
+
 def need_cfg():
     cfg = conf.load()
     if not cfg:
@@ -402,6 +414,9 @@ def main(argv=None):
     t = sub.add_parser("timer", help="the daily backup on or off")
     t.add_argument("state", choices=["on", "off"])
     t.set_defaults(fn=cmd_timer)
+    w = sub.add_parser("watch", help="warn when the last backup is %d days old (on the day's first unlock)" % STALE_DAYS)
+    w.add_argument("--json", action="store_true")
+    w.set_defaults(fn=cmd_watch)
     x = sub.add_parser("restic", help="restic itself on this repository")
     x.add_argument("args", nargs=argparse.REMAINDER)
     x.set_defaults(fn=cmd_restic)
