@@ -90,6 +90,17 @@ class IdleTime(unittest.TestCase):
         self.wait(IDLE_SECS)
         self.assertEqual(self.idle.idle_for(), IDLE_SECS + 2)
 
+    def test_a_hold_made_as_whisper_cli_starts_stays(self):
+        t = self.clock.now
+        self.wait(10)
+        self.idle.hold(t + 1)
+        self.idle.release(t + 4)
+        self.idle.hold(t + 4.1)       # the next key, before Voxtype has started whisper-cli
+        with self.idle.request(ended=t + 4.3):
+            self.wait(1)
+        self.wait(45)
+        self.assertEqual(self.idle.idle_for(), 0)
+
     def test_wall_clock_times(self):
         self.assertEqual(self.idle.from_wall("1700000010.5", wall=lambda: 1700000012.0), self.clock.now - 1.5)
         self.assertEqual(self.idle.from_wall("1700000010,5", wall=lambda: 1700000012.0), self.clock.now - 1.5)

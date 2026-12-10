@@ -69,25 +69,31 @@ fetch() {
   exit 1
 }
 
-# get MODEL DIR FILE=SHA256…: fetches the model, then checks every file against its sum. One that differs is removed,
-# so the next install fetches it again, and this stops: dictation must not run on it.
+# get MODEL DIR KEEP FILE=SHA256…: fetches the model, then checks every file against its sum, and stops when one
+# differs: dictation must not run on it. Whisper's (KEEP no) is the plugin's own and is removed, so the next install
+# fetches it again. Parakeet's are Voxtype's, plain dictation's own models too: left as they are, with the way out.
 get() {
-  local model=$1 dir=$2 pair f names=() bad=()
-  shift 2
+  local model=$1 dir=$2 keep=$3 pair f names=() bad=()
+  shift 3
   for pair; do names+=("$dir${pair%%=*}"); done
   fetch "$model" "${names[@]}"
   for pair; do
     f=${pair%%=*}
     [[ $(sha256sum <"$MODELS/$dir$f") == "${TEST_SHA256:-${pair#*=}}  -" ]] && continue
-    rm -f "$MODELS/$dir$f"
-    bad+=("$dir$f")
+    [[ $keep == yes ]] || rm -f "$MODELS/$dir$f"
+    bad+=("$MODELS/$dir$f")
   done
   ((${#bad[@]} == 0)) && return
-  echo "Not the files expected (their checksum differs), removed: ${bad[*]}. Install Accurate Dictation again." >&2
+  if [[ $keep == yes ]]; then
+    echo "Not the files Accurate Dictation was tested with (their checksum differs): ${bad[*]}. Left as they are, as" \
+      "plain dictation uses them. Damaged? Remove them and install Accurate Dictation again to fetch them anew." >&2
+  else
+    echo "Not the file expected (its checksum differs), removed: ${bad[*]}. Install Accurate Dictation again." >&2
+  fi
   exit 1
 }
 
-get $P $P/ "${PARAKEET[@]}"
-get large-v3-turbo "" "${WHISPER[@]}"
+get $P $P/ yes "${PARAKEET[@]}"
+get large-v3-turbo "" no "${WHISPER[@]}"
 # The fallback (whisper-cli, when the server is down) is the int8 model the daemon has always used
-get $P-int8 $P-int8/ "${PARAKEET_INT8[@]}"
+get $P-int8 $P-int8/ yes "${PARAKEET_INT8[@]}"

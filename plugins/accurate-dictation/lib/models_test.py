@@ -142,7 +142,8 @@ class Models(unittest.TestCase):
                     self.assertEqual(r.returncode, 1)
                     self.assertIn("checksum differs", r.stderr)
                     self.assertIn(name, r.stderr)
-                    self.assertFalse(self.path(model, name).exists())
+                    # Whisper's is the plugin's own; Parakeet's are plain dictation's too, and stay
+                    self.assertEqual(self.path(model, name).exists(), model.startswith("parakeet"))
 
     def test_the_pinned_sums_are_the_ones_used(self):
         # Without the tests' own sum, the file must match the pinned one: "new" doesn't

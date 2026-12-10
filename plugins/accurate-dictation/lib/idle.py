@@ -18,6 +18,9 @@ import time
 # load the models again, and the memory is free soon after
 IDLE_SECS = 30
 HOLD_SECS = 65     # a recording's longest: Voxtype's max_duration_secs (60) and a margin
+# whisper-cli's time is when Voxtype starts it, a moment after the key went up (the WAV written): a hold made in that
+# moment is already the next recording's, so a transcription ends only holds made before it
+SPAWN_SECS = 1
 
 
 class Idle:
@@ -63,7 +66,7 @@ class Idle:
             with self.lock:
                 self.busy -= 1
                 self.last = self.clock()
-                if self.held_at <= started:
+                if self.held_at < started - SPAWN_SECS:
                     self.held_until = min(self.held_until, self.last)
 
     def idle_for(self):
