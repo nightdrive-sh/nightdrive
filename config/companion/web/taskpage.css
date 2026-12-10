@@ -5,8 +5,20 @@
 .tk-app.pmed .af-head, .tk-app.pmed .af-list { display: none; }
 .tk-app.pmed .tk-pm { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 0 4px 0 22px; }
 .tk-app.narrow .tk-pm { padding-left: 0; }
-.tk-pm .tt-log { min-height: 200px; }
-.tk-pm .tp-title .g { color: var(--accent); }
+/* Its thread scrolls in its own box, the bar and the field always in sight (#4982, Jari 10.12.: the page itself
+   scrolled, and the thread jumped as one wrote) */
+.tk-pm .pm-thread { flex: 1; min-height: 0; padding-bottom: 8px; }
+.tk-pm .te-box, .tk-pm .tt-log { min-height: 0; }
+/* With the keyboard up (keyboard.js), the page in the part of the screen that shows, as a session's view (app.css
+   .detail): iOS lays the keyboard over the page, and its scroll to the field took the bar away. Its left and width
+   are where it was (taskpm.js) */
+.tk-app.pmed .tk-pm.pm-kb { position: fixed; top: var(--vtop, 0); height: var(--vh, 100%); z-index: 5;
+                            background: var(--bg); padding-top: 8px; box-sizing: border-box; }
+/* Its title the size of a list's name (appframe.css .af-name), not a task's */
+.tk-pm .tp-title { margin: 0; font-size: 26px; line-height: 1.2; display: flex; align-items: center; gap: 10px; }
+.tk-app.narrow .tk-pm .tp-title { font-size: 21px; }
+.tk-pm .tp-title .g { color: var(--accent); font-size: 22px; }
+.tk-app.narrow .tk-pm .tp-title .g { font-size: 19px; }
 .tk-pmbtn { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 20px; }
 .tk-app.paged .af-head, .tk-app.paged .af-list { display: none; }
 .tk-app.paged .tk-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 0 4px 0 22px; }
