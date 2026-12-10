@@ -8,6 +8,7 @@ import json
 import sys
 
 import ndsync_merge as merge
+import ndsync_programs
 
 CONFLICT = 3
 
@@ -19,7 +20,9 @@ def diff(r, old, new):
     of, nf = r.files(old), r.files(new)
     out = []
     for p in sorted(set(of) | set(nf)):
-        if of.get(p) != nf.get(p) and p.endswith(".json"):
+        if of.get(p) != nf.get(p) and p == "programs.json":     # a program added or removed, by its name
+            out += ndsync_programs.changes(r.blob(of.get(p)), r.blob(nf.get(p)))
+        elif of.get(p) != nf.get(p) and p.endswith(".json"):
             out += merge.changes(p, r.blob(of.get(p)), r.blob(nf.get(p)))
     return out
 
@@ -114,6 +117,10 @@ def status(a, st):
         out.append("The last sync stopped on a conflict: run nightdrive sync in a terminal.")
     elif st.get("state") == "error":
         out.append("The last sync failed: %s" % st.get("error"))
+    missing = (st.get("programs") or {}).get("missing") or []
+    if missing:
+        out.append("%d program%s from the other machines to install here: nightdrive sync programs install"
+                   % (len(missing), "" if len(missing) == 1 else "s"))
     lines("Changed here since:", st.get("here"), out)
     for m, items in sorted((st.get("elsewhere") or {}).items()):
         lines("Changed on %s (as last fetched):" % m, items, out)

@@ -195,9 +195,14 @@ PanelWindow {
     function term(script, arg) {
         return [scripts + "/terminal", "--class", "floating-tui", "--wait", "--", "bash", "-c", script, "_", arg || ""]
     }
-    // Install › Software's rows and a details card's Tab (the other source)
+    // Install › Software's rows and a details card's Tab (the other source). Once installed, it goes on sync's list
+    // of programs (docs/sync.md › Programs), which never fails the install
     function installCmd(src, id) {
-        return src === "flatpak" ? term('flatpak install --user flathub "$1"', id) : term('sudo dnf install "$1"', id)
+        return term((src === "flatpak" ? 'flatpak install --user flathub "$1"' : 'sudo dnf install "$1"') + programsNote("add", src), id)
+    }
+    // sync's list of programs after a terminal's install or removal (ndsync_programs.py), when it succeeded
+    function programsNote(what, src) {
+        return ' && { python3 -I "$HOME/.config/hypr/scripts/ndsync_programs.py" ' + what + " " + src + ' "$1" >/dev/null 2>&1 || true; }'
     }
 
     // Rows that can't be selected: section headers, and notes (kind "note": a line of help in small text, e.g. Settings ›

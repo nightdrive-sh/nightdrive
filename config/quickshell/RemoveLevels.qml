@@ -77,6 +77,7 @@ Item {
               + 'paste <(rpm -qf --qf "%{NAME}\\n" $f) <(for d in $f; do printf "%s\\t%s\\n" "$(sed -n "s/^Icon=//p" "$d" | head -1)" "$(sed -n "s/^Name=//p" "$d" | head -1)"; done)'
         onResult: text => {
             const term = r.launcher.term
+            const note = src => r.launcher.programsNote("forget", src)     // off sync's list once removed
             const [dnf, rest] = text.split("--flatpak--\n")
             const [fp, desk] = (rest || "").split("--apps--\n")
             const apps = (fp || "").split("\n").map(l => l.split("\t")).filter(f => f[1])
@@ -90,11 +91,11 @@ Item {
                 const a = appOf[p.name]
                 return { kind: "action", name: a ? a.name : p.name, summary: a && a.name.toLowerCase() !== p.name ? p.summary + "  ·  " + p.name : p.summary,
                          iconFile: a && a.icon ? a.icon : undefined, glyph: a && a.icon ? undefined : "package-minus", app: !!a,
-                         src: "dnf", id: p.name, remove: true, cmd: term('sudo dnf remove "$1"', p.name),
-                         yesCmd: term('sudo dnf remove -y "$1"', p.name) }
+                         src: "dnf", id: p.name, remove: true, cmd: term('sudo dnf remove "$1"' + note("dnf"), p.name),
+                         yesCmd: term('sudo dnf remove -y "$1"' + note("dnf"), p.name) }
             }).concat(apps.map(([id, name, desc]) => ({ kind: "action", name: name, summary: (desc || "") + "  ·  Flatpak", iconFile: id, app: true,
-                                                        src: "flatpak", id: id, remove: true, cmd: term('flatpak uninstall --user "$1"', id),
-                                                        yesCmd: term('flatpak uninstall --user -y "$1"', id) })))
+                                                        src: "flatpak", id: id, remove: true, cmd: term('flatpak uninstall --user "$1"' + note("flatpak"), id),
+                                                        yesCmd: term('flatpak uninstall --user -y "$1"' + note("flatpak"), id) })))
                 .sort((a, b) => a.name.localeCompare(b.name))
             r.removeLoaded = true
         }

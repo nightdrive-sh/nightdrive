@@ -66,6 +66,7 @@ usage() {
   row "appearance"               "Wallpaper, theme, night light and the top bar's look now, as JSON"
   row "settings COMMAND"         "The shared settings (~/.config/nightdrive/settings): get AREA [KEY], set AREA KEY=VALUE…, override AREA KEY[=VALUE]… (this machine's own), share AREA KEY…, overrides, path [AREA], migrate"
   row "sync [join|status]"       "The shared settings the same on every machine, through the Hub: join, sync (--dry-run, --keep here|there), status (--json)"
+  row "sync programs [install]"  "The programs installed on your other machines: the list, install the missing ones (asks first); skip|unskip SRC ID: never on this one"
   row "notifications [COMMAND]"  "The latest notifications (--json), dnd [on|off], send SUMMARY [BODY], remove TAG"
   row "windows [COMMAND]"        "The open windows (--json); focus WINDOW, shot WINDOW, open APP|URL, close ADDRESS"
   row "files COMMAND"            "Newest in Downloads, Pictures, Documents: recent (--json); open PATH, trash PATH…, restore NAME…"

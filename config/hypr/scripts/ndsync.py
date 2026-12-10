@@ -7,6 +7,7 @@
                                        commits this machine's changes, fetches the others' bundles through the Hub,
                                        merges them, writes and applies what changed, sends its own bundle
   nightdrive sync status [--json]      what changed here since the last sync, and elsewhere (the bundles last fetched)
+  nightdrive sync programs …           the programs installed where they are missing (ndsync_programs.py, #3361)
 
 The folder is a git repository (ndsync_git.py); the Hub carries one git bundle per machine (`<machine>.bundle`,
 config/hub/lib/settings_rule.py), so no two machines write one file. A merge is made key by key (ndsync_merge.py).
@@ -29,6 +30,7 @@ import ndsettings  # noqa: E402
 import ndsettings_apply  # noqa: E402
 import ndsync_git as git  # noqa: E402
 import ndsync_merge as merge  # noqa: E402
+import ndsync_programs as programs  # noqa: E402
 import ndsync_show as show  # noqa: E402
 import apps  # noqa: E402
 import cli as hubcli  # noqa: E402
@@ -292,6 +294,12 @@ def run(a, me, joining=False):
             if joining and result:
                 result = joined(r, me, host, mine, result)      # the first machine: its own values under its name
         st["would_change"] = show.diff(r, mine, result) if result else []
+        if result:
+            # Taken off the list elsewhere (a join's own list is replaced, not removed); a dry run's list as it would be
+            st["programs_removed"] = [] if joining else programs.removed(*(
+                r.blob(r.files(c).get(programs.AREA + ".json")) for c in (mine, result)))
+            if a.dry_run:
+                st["_programs_view"] = programs_view(r, result, me)
         if conflicts:
             st.update(state="conflict", conflicts=[dict(c.as_json(), here_machine=h, machine=m) for h, m, c in conflicts])
             if not a.dry_run and mine != head:
@@ -321,6 +329,53 @@ def run(a, me, joining=False):
     return st
 
 
+def programs_view(r, commit, me):
+    """The program list in a commit as this machine would use it (its own values over the shared ones)."""
+    files = r.files(commit)
+
+    def load(path):
+        try:
+            v = json.loads(r.blob(files.get(path)) or b"{}")
+        except ValueError:
+            return {}
+        return v if isinstance(v, dict) else {}
+    return ndsettings.merged(load("programs.json"), load("machines/%s/programs.json" % me))
+
+
+def seed(st_warnings):
+    """What was installed here before the program list kept track goes on it, once (ndsync_programs.seed)."""
+    try:
+        return programs.seed()
+    except Exception as e:      # noqa: BLE001 — the programs never stop the settings' sync
+        st_warnings.append("The programs installed here couldn't be read (%s): read again with the next sync" % e)
+        return []
+
+
+def with_programs(a, st, joined=False):
+    """The report, with the programs this machine lacks: in a terminal they are offered at once (asked first), else
+    named with the command that installs them. A failed install is said, and the sync's own exit status stays."""
+    view = st.pop("_programs_view", None)
+    p = None
+    if st.get("state") in ("ok", "dry_run") and not a.no_programs:
+        try:
+            p, system = programs.after_sync(st, view if view is not None else programs.view())
+        except Exception as e:      # noqa: BLE001 — as above
+            st.setdefault("warnings", []).append("The programs couldn't be checked: %s" % e)
+    rc = show.report(a, st, joined=joined)
+    if p is None or a.json:
+        return rc
+    offer = p["missing"] and not a.dry_run and sys.stdin.isatty()
+    for line in programs.report_lines(st, a.dry_run, offer):
+        print(line)
+    if offer:
+        print()
+        try:
+            programs.install(p, system, tty=True)
+        except programs.Stop as e:
+            print(e)
+    return rc
+
+
 def cmd_join(a):
     me = rule.machine()
     if me:
@@ -334,18 +389,27 @@ def cmd_join(a):
     ndsettings.migrate()        # the files from before, into the folder that is committed
     with lock():
         st = run(a, me, joining=True)
-    return show.report(a, st, joined=True)
+        # After the join, whose settings are the Hub's: this machine's programs are added to them and sent at once
+        if st["state"] == "ok" and not a.dry_run and seed(st["warnings"]):
+            again = run(a, me)
+            st.update(state=again["state"], error=again.get("error"), sent=again.get("sent"),
+                      programs_removed=again.get("programs_removed"), conflicts=again.get("conflicts"),
+                      here=st.get("here", []) + again.get("here", []))
+    return with_programs(a, st, joined=True)
 
 
 def cmd_sync(a):
     me = rule.machine()
     if not me:
         raise Stop("This machine hasn't joined the settings sync: nightdrive sync join")
+    warnings = []
     if not a.dry_run:
         ndsettings.migrate()    # files from before (a pull without nightdrive update): in before another's come
+        seed(warnings)
     with lock():
         st = run(a, me)
-    return show.report(a, st)
+    st["warnings"] = warnings + st.get("warnings", [])
+    return with_programs(a, st)
 
 
 def here_now(r, head):
@@ -359,7 +423,9 @@ def here_now(r, head):
     out = []
     for p in sorted(names):
         old, new = r.blob(hf.get(p)), read_file(p)
-        if old != new and p != ".gitignore":
+        if old != new and p == "programs.json":
+            out += programs.changes(old, new)
+        elif old != new and p != ".gitignore":
             out += merge.changes(p, old, new)
     return out
 
@@ -387,11 +453,15 @@ def cmd_status(a):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["programs"]:
+        return programs.main(argv[1:])
     p = argparse.ArgumentParser(prog="nightdrive sync", description=__doc__.split("\n\n")[0])
     p.add_argument("what", nargs="?", choices=("join", "status"), help="join this machine, or show the status")
     p.add_argument("--name", help="join: this machine's name in sync (default: its hostname)")
     p.add_argument("--dry-run", action="store_true", help="say what a sync would change, and change nothing")
     p.add_argument("--keep", choices=("here", "there"), help="a conflict's side to keep, for every conflict")
+    p.add_argument("--no-programs", action="store_true", help="don't check or offer the programs missing here")
     p.add_argument("--json", action="store_true")
     a = p.parse_args(argv)
     try:

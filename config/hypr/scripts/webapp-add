@@ -109,4 +109,7 @@ DESK
 
 "$(dirname "$0")/webapp-links" setup >/dev/null
 update-desktop-database "$apps" 2>/dev/null || true
+# On sync's list of programs (docs/sync.md › Programs); a ready-made one's plugin and sync's own install say 0
+[[ ${NIGHTDRIVE_PROGRAMS:-} == 0 ]] || python3 -I "$(dirname "$0")/ndsync_programs.py" add webapp "$slug" "$name" "$url" \
+  >/dev/null 2>&1 || true
 echo "Added: $name ($apps/webapp-$slug.desktop)"

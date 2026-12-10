@@ -2,7 +2,8 @@
 
 `nightdrive sync` works for the settings already in the shared folder: the theme, the top bar, app keys, the launcher's
 apps, notifications and their sounds, the screensaver, Home's favorites, the plugins turned off, your themes and
-Claude's write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table
+Claude's write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)), and it installs the
+programs you installed on another machine ([Programs](#programs)). The rest of the table
 below is still in its old place and moves in area by area; until then this page is also the plan for them.
 
 `nightdrive sync` makes most settings the same on every machine you use: the theme, the top bar, keys, the launcher,
@@ -67,13 +68,42 @@ them back, but only that machine uses them. A change to a key this machine has i
 other change goes to every machine. Before `sync join` the folder has the hostname as its name; joining under another
 name moves it.
 
+## Programs
+
+What you install yourself goes on a list, `programs.json`, and a sync installs on each machine what it is missing: dnf
+packages, Flatpak apps, Nightdrive's plugins (one from elsewhere from its address) and web apps. It only adds: a sync
+never removes anything.
+
+```sh
+nightdrive sync programs                          # the list, and each one's state here: installed, missing, not here
+nightdrive sync programs install                  # installs the missing ones, after saying what comes (--yes)
+nightdrive sync programs skip flatpak org.gimp.GIMP   # never on this machine (unskip: again)
+nightdrive sync programs add dnf htop             # one installed before the list kept track (forget takes it off)
+```
+
+- **The list follows you**: what you install or remove from the launcher (Install, Remove, Webapp), with
+  `nightdrive software`, Claude's tools or `nightdrive plugins install|remove` goes on it or off it. What a machine
+  had before is read once, at its first sync: your own Flatpak apps and web apps, and the plugins you installed that
+  don't come by default. dnf packages from before aren't, as Fedora's and Nightdrive's own would come along, nor is
+  one installed with `sudo dnf install` in a terminal: add those with `sync programs add dnf NAME`.
+- **Asked first**: in a terminal a sync lists what comes and asks. Elsewhere (Settings › Hub's *Sync settings*, a
+  script) it only says what is missing, and Settings › Hub has *Install programs from your other computers…*, which
+  opens a terminal: dnf asks for your password there, and a plugin's installer may ask its own questions.
+- **Not for this machine**: a package that isn't in this machine's repositories (another architecture's, Asahi's ARM
+  or a PC's x86, or a repository only the other machine has) and a Flatpak that Flathub hasn't got for it are skipped
+  and named. A failed install is named too; the rest go on, and it is offered again with the next sync.
+- **Not here**: `skip` keeps one off this machine and on the list for the others: it is this machine's own value
+  (`machines/<machine>/programs.json`, the program's key set to `null`).
+- **Removed elsewhere**: a program removed on another machine leaves the list. A sync here says it is still installed,
+  and you remove it here yourself if you want to.
+
 ## Folders
 
 ```
 ~/.config/nightdrive/settings/    the git repository that syncs
   theme.json  bar.json  …         one file per area (the tables below)
   mail/  calendar/  claude/  …    an app's own files in a folder of its own
-  programs/                       what to install: dnf.txt, flatpak.txt, plugins.txt
+  programs.json                   the programs to install where they are missing (Programs, above)
   machines/<machine>/             one machine's own values over the shared ones
 ~/.local/state/nightdrive/sync/   this machine's name, the last sync, the bundles downloaded
 ```
@@ -93,8 +123,9 @@ key, else to the shared file. A write takes a lock and lands with a rename, so n
   machines merge by themselves, even keys next to each other, and objects merge the same way inside. A list is one
   value, except a list of things that has no order (startup apps, hidden bar modules), which merges as a set: what
   either machine added or removed. The same key changed to two values is a conflict.
-- **Other text files** (the accounts' `.conf` files, Claude's write instructions) merge line by line, as git does. The
-  program lists have an id a line, sorted, and merge as sets.
+- **Other text files** (the accounts' `.conf` files, Claude's write instructions) merge line by line, as git does.
+- **The program list** has a key per program (`"dnf:htop": {}`, `"flatpak:org.gimp.GIMP": {}`, a web app's
+  `"webapp:clockify": {"name": …, "url": …}`), so it merges as a set: what any machine added or removed.
 
 ## What syncs
 
@@ -132,7 +163,7 @@ key, else to the shared file. A write takes a lock and lands with a rename, so n
 | Calendar | `~/.config/calendar/calendars.conf`, `colors.json` | `calendar/` | – (its next sync) |
 | Recorder | `~/.config/recorder/settings.json`, but the mic | `recorder/` | – |
 | Deck | `~/.config/deck/config.toml` (`bitrate`, `lastfm_user`) | `deck.json` | written to `config.toml` (Deck knows nothing of Nightdrive) |
-| Programs | – | `programs/` | the missing ones installed |
+| Programs | in `settings/` (from now on, and what each machine had before: read once) | `programs.json` | the missing ones installed, asked first |
 
 Without a folder, the files are in `~/.local/state/nightdrive/`. Region, Browser and Deck keep writing the files other
 programs read (`locale.conf`, Firefox's profile, Deck's `config.toml`): those are written from the setting, not synced
@@ -167,10 +198,10 @@ themselves.
 
 ## Decisions
 
-- **Plugins**: which are installed is a program list (`programs/plugins.txt`): a missing one is installed, unless it
-  doesn't fit the machine (its `plugin.conf`). Off is shared; a plugin useless on one machine is turned off there only
+- **Plugins**: which are installed is part of the program list: a missing one is installed, unless this machine
+  skips it. Off is shared; a plugin useless on one machine is turned off there only
   (`nightdrive plugins off NAME --here`). The ones turned off before this became each machine's own value.
-- **Programs**: only added, never removed by sync; a package for another architecture is skipped.
+- **Programs**: only added, never removed by sync; a package for another architecture is skipped and named.
 - **Startup apps** are shared; an app not installed is skipped.
 - **Wallpaper** is shared by name: Nightdrive's own images work everywhere, one of yours (`~/Pictures/Wallpapers`) only
   where it is; elsewhere the wallpaper stays as it was.

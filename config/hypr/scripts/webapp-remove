@@ -27,6 +27,7 @@ if [[ ! $slug =~ ^[a-z0-9-]+$ || ! -f $apps/webapp-$slug.desktop ]]; then
 fi
 desktop=$apps/webapp-$slug.desktop
 profile=$profiles/$slug
+url=$(sed -nE 's/^Exec=.*--app=([^ ]+).*/\1/p' "$desktop" | head -1 | sed 's/%%/%/g')   # for sync's list, below
 
 # Its windows first: Chromium writes into the profile while it runs
 if pkill -f -- "--user-data-dir=$profile( |$)"; then
@@ -50,4 +51,6 @@ update-desktop-database "$apps" 2>/dev/null || true
 "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
 # A ready-made one is a plugins.txt part: the list of installed parts (and the keys bound for them) follows
 "$HOME/.local/bin/nightdrive" plugins installed >/dev/null 2>&1 || true
+# Off sync's list of programs (docs/sync.md › Programs), a ready-made one's plugin of the same address with it
+python3 -I "$scripts/ndsync_programs.py" forget webapp "$slug" "$url" >/dev/null 2>&1 || true
 echo "Removed: $slug"

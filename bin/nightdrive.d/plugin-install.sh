@@ -28,7 +28,7 @@ plugin_install() {
       flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       flatpak install --user -y --noninteractive flathub ${inst#flatpak } && { "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true; } ;;
     "webapp "*)
-      "$scripts/webapp-add" "$name" "${inst#webapp }" && { "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true; } ;;
+      NIGHTDRIVE_PROGRAMS=0 "$scripts/webapp-add" "$name" "${inst#webapp }" && { "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true; } ;;
     *)
       [[ -f $dir/${inst%% *} && ${inst%% *} != */* ]] && inst="./$inst"      # a plugin folder's script (install.sh)
       (cd "$dir" && bash -c "$inst") ;;
@@ -40,6 +40,8 @@ plugin_install() {
     pk=$(installed_names $(conf_value "$dir/plugin.conf" packages))
     [[ -z $pk ]] || sudo dnf mark user -y -- $pk >/dev/null || true
   fi
+  # On sync's list of programs (docs/sync.md › Programs), unless install.sh or update installs it: those come everywhere
+  (( rc == 0 )) && [[ -z ${NIGHTDRIVE_INSTALL:-} ]] && programs_note add plugin "$id"
   plugins_installed >/dev/null
   bus_reload      # an external one's signals.json joins the catalogue only now, with $fresh gone (catalog.files)
   qs ipc call bar refresh >/dev/null 2>&1 || true
@@ -47,6 +49,10 @@ plugin_install() {
     "source=$([[ $dir == "$external/"* ]] && echo external || echo nightdrive)"
   return $rc
 }
+
+# Puts a program on sync's list or takes it off (ndsync_programs.py add|forget): quietly, and never a failure of
+# the install or removal it follows
+programs_note() { python3 -I "$scripts/ndsync_programs.py" "$@" >/dev/null 2>&1 || true; }
 
 # Links a plugin folder's commands (bin/), user units (systemd/) and Files extensions (nautilus-python/) as link.sh does. A name that something else already
 # has is left alone, with a note. For an external plugin that means anywhere: ~/.local/bin comes first in PATH, so its
@@ -151,6 +157,7 @@ plugin_remove() {
     [[ -L $l && $(readlink "$l") == "$dir/"* ]] && rm -f "$l"
   done
   rm -rf "${dir:?}" && rm -f "$off/$id" "$fresh/$id"
+  programs_note forget plugin "$id"
   systemctl --user daemon-reload 2>/dev/null
   plugins_installed >/dev/null
   bus_reload

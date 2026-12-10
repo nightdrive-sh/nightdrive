@@ -30,6 +30,19 @@ class Machine(devices.Device):
         self.state = os.path.join(self.home, ".local/state/nightdrive/sync")
         self.env["NIGHTDRIVE_SYNC_APPLY_LOG"] = os.path.join(self.home, "applied")
         self.env["GIT_CONFIG_NOSYSTEM"] = "1"
+        # The programs' side (#3361) asks a machine of its own: nothing installed, nothing to read from this one's
+        self.fake = os.path.join(self.home, "programs-fake.json")
+        self.machine({})
+        self.env["NIGHTDRIVE_PROGRAMS_FAKE"] = self.fake
+
+    def machine(self, d):
+        """What ndsync_system.Fake says this machine has."""
+        with open(self.fake, "w") as f:
+            json.dump(d, f)
+
+    def has(self):
+        with open(self.fake) as f:
+            return json.load(f)
 
     def nsync(self, *args, code=0):
         r = subprocess.run([sys.executable, "-I", TOOL] + list(args), env=self.env, capture_output=True, text=True,

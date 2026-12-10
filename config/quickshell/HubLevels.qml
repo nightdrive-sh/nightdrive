@@ -149,7 +149,7 @@ Item {
         const r = [{ kind: "header", name: "Settings" }]
         if (sst.joined !== true) return r.concat([
             { kind: "syncterm", name: "Sync settings…", glyph: "folder-sync", sub_cmd: "join", summary: "nightdrive sync join" },
-            { kind: "note", name: "The theme and the top bar the same on every computer that joins (docs: Settings on several machines)" }
+            { kind: "note", name: "Your settings, and the programs you install, on every computer that joins (docs: Settings on several machines)" }
         ])
         if (sst.state === "conflict")
             return r.concat([{ kind: "syncterm", name: "Choose between two values…", glyph: "git-merge", sub_cmd: "",
@@ -159,9 +159,17 @@ Item {
                   : sst.state === "error" ? "The last sync failed: " + (sst.error || "unknown")
                   : (sst.warnings || []).length ? sst.warnings.join(". ")
                   : (sst.here || []).length ? (sst.here.length === 1 ? "1 change" : sst.here.length + " changes") + " here to send" : ""
-        return r.concat([Object.assign({ kind: "setsync", name: "Sync settings", glyph: "refresh-cw",
-                                         summary: setSyncing ? "syncing…" : sst.last_ok ? ago(sst.last_ok) : "never" },
-                                       sub !== "" ? { sub: sub } : {})])
+        r.push(Object.assign({ kind: "setsync", name: "Sync settings", glyph: "refresh-cw",
+                               summary: setSyncing ? "syncing…" : sst.last_ok ? ago(sst.last_ok) : "never" },
+                             sub !== "" ? { sub: sub } : {}))
+        // What the other computers have installed and this one hasn't (#3361): installed in a terminal, which asks
+        // first (sudo, a plugin's installer)
+        const missing = (sst.programs || {}).missing || []
+        if (missing.length)
+            r.push({ kind: "syncterm", name: "Install programs from your other computers…", glyph: "package-plus",
+                     sub_cmd: "programs install", summary: missing.length + "",
+                     sub: missing.map(m => m.name).join(", ") })
+        return r
     }
 
     Timer { interval: 5000; repeat: true; running: s.shown; onTriggered: { s.now = new Date(); statusProc.running = true } }
