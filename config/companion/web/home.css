@@ -35,6 +35,21 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
 /* Tasks' rows (tiletasks.js, #4283): the Tasks view's own (taskrow.js, tasks.css), closer to the tile's edge, no lines
    between them nor under the head; as many as fit, the head's chip saying how many there are */
 .tile[data-tile="tasks"] .tile-head { border-bottom: none; padding-bottom: 4px; }
+/* The switch at its head's right (#4987): Needs you | Today, each with its count, the one shown lit as the chip was */
+.nt-segs { display: flex; flex: none; gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg); }
+.nt-segs:empty { display: none; }
+.nt-segs button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 7px;
+                  color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
+.nt-segs button b { font-weight: 600; color: var(--dim); }
+.nt-segs button.on { background: var(--sel); color: var(--accent); }
+.nt-segs button.on b { color: var(--accent); }
+.nt-segs button:focus-visible { outline: 2px solid var(--primary); }
+/* A narrow tile (an iPad upright): the switch has the head to itself, its halves sharing it; the views' names say Tasks */
+@container (max-width: 300px) {
+  .tile[data-tile="tasks"] .tile-head > :not(.nt-segs) { display: none; }
+  .nt-segs { flex: 1; min-width: 0; }
+  .nt-segs button { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 0 6px; min-width: 0; }
+}
 .nt-rows { display: flex; flex-direction: column; }
 .nt-rows .tk-row { margin: 0 -8px; padding: 10px 8px 10px 0; }
 .nt-rows .tk-row[hidden] { display: none; }

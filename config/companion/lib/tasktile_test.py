@@ -2,8 +2,8 @@
 demo's tasks. The desktop's side is Tasks' own `list --json` over the demo's files with its window's Status.js
 (shell.qml: innerCounts, state, shown on Needs you); the page's is web/taskstatus.js's needsRows over the demo's
 /api/tasks answer (taskview_demo) and its computer's part (tasklive.Demo), as the tile draws it. With the computer off
-(no live part) the tile still has what the files say: waiting for you, Ready, a plan. With Needs you empty it lists
-Upcoming's top rows instead (#4418), the same as the window's.
+(no live part) the tile still has what the files say: waiting for you, Ready, a plan. Its Today lists Today's top
+rows (#4987), the same as the window's.
 
     .github/ci/check.py --test config/companion/lib/tasktile_test.py
 """
@@ -46,11 +46,11 @@ function desktop(live) {
   for (const t of rows) states[t.id] = S.state(t, live.sessions, live.runs, counts);
   const needs = S.shown({ kind: "needs", name: "Needs you" }, rows, states, input.cli.now.slice(0, 10),
                         input.cli.now, input.cli.lists).map(t => [t.number, S.labelWith(states[t.id])]);
-  // Upcoming's top rows, as its window shows them with nothing opened: what the tile has with Needs you empty
-  const up = { kind: "upcoming", name: "Upcoming" };
-  const next = S.nest(S.shown(up, rows, states, input.cli.now.slice(0, 10), input.cli.now, input.cli.lists),
-                      up, rows, {}).filter(t => !t.depth).map(t => t.number);
-  return { needs, next };
+  // Today's top rows, as its window shows them with nothing opened: what the tile has on Today (#4987)
+  const td = { kind: "today", name: "Today" };
+  const today = S.nest(S.shown(td, rows, states, input.cli.now.slice(0, 10), input.cli.now, input.cli.lists),
+                       td, rows, {}).filter(t => !t.depth).map(t => t.number);
+  return { needs, today };
 }
 
 // The page's: the tile's rows from the view's data, with the computer's part fetched as the page does
@@ -59,7 +59,7 @@ async function page(live) {
   globalThis.fetch = async () => live ? { ok: true, json: async () => live } : { ok: false, status: 502 };
   await P.loadLive();
   const m = P.model();
-  return { needs: P.needsRows(m).map(t => [t.number, S.labelWith(m.states[t.id])]), next: P.nextRows(m).map(t => t.number) };
+  return { needs: P.needsRows(m).map(t => [t.number, S.labelWith(m.states[t.id])]), today: P.todayRows(m).map(t => t.number) };
 }
 
 const none = { sessions: [], runs: {}, seen: {}, last: {}, last_before: {}, lands: {} };
@@ -132,12 +132,12 @@ class TileMatchesNeedsYou(unittest.TestCase):
         self.assertEqual(set(off), {4108, 4104, 4111, 4107})
         self.assertEqual(dict(map(tuple, self.got["pageOff"]["needs"])), {4108: "", 4104: "Review", 4111: "Review", 4107: "Plan ready"})
 
-    def test_up_next(self):
-        # With Needs you empty the tile lists Upcoming's top rows (#4418): the window's, in its order, live or not
-        desk = self.got["desktop"]["next"]
-        self.assertTrue(desk, "the demo has tasks with a due")
-        self.assertEqual(self.got["page"]["next"], desk)
-        self.assertEqual(self.got["pageOff"]["next"], self.got["desktopOff"]["next"])
+    def test_today(self):
+        # The tile's Today (#4987) lists Today's top rows: the window's, in its order, live or not
+        desk = self.got["desktop"]["today"]
+        self.assertTrue(desk, "the demo has tasks due today")
+        self.assertEqual(self.got["page"]["today"], desk)
+        self.assertEqual(self.got["pageOff"]["today"], self.got["desktopOff"]["today"])
 
 
 if __name__ == "__main__":
