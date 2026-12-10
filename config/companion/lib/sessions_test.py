@@ -123,6 +123,12 @@ class PermissionTest(unittest.TestCase):
         with open(os.path.join(self.state, "0xa1.answer")) as f:
             self.assertEqual(f.read(), "allow aB3dE9\n")
 
+    def test_a_window_has_no_allow_for_this_session(self):
+        """Only a Tasks run's ask offers it (#4980): a terminal's hook knows allow and deny alone"""
+        with self.assertRaises(ValueError):
+            sessions.Sessions().answer("0xa1", "session", "aB3dE9")
+        self.assertFalse(os.path.exists(os.path.join(self.state, "0xa1.answer")))
+
     def test_answer_without_a_good_id_is_refused(self):
         for bad in ("", "a b", "x\nallow y"):
             with self.assertRaises(ValueError):

@@ -30,7 +30,7 @@ export const ask = async () => true;
 """,
     "icons.js": "export const icon = () => '';",
     "compose.js": "export const compose = () => {};",
-    "permission.js": "export const openPermission = () => {};",
+    "permission.js": "export const openPermission = () => {}; export const KIND_SAID = '';",
     "package.json": '{"type": "module"}',
 }
 
@@ -56,7 +56,7 @@ const tap = what => up[0].on.click({ target: { closest: () => ({ disabled: false
 
 // A tile drawn with request A, the state at B
 A.store.state = { sessions: [{ id: "s", permission: { request: "B", review: true } }] };
-for (const what of ["allow", "deny"]) act("s", what, { dataset: { request: "A" } });
+for (const what of ["allow", "session", "deny"]) act("s", what, { dataset: { request: "A" } });
 out.tile = A.posts.splice(0).map(p => [p.path, p.body]);
 
 // The state without card A comes before the answer's own reply
@@ -101,6 +101,7 @@ class AnswersWhatItShowed(unittest.TestCase):
 
     def test_a_tile_sends_the_request_it_was_drawn_with(self):
         self.assertEqual(self.got["tile"], [["/api/sessions/s/allow", {"request": "A"}],
+                                            ["/api/sessions/s/session", {"request": "A"}],   # Allow for this session (#4980)
                                             ["/api/sessions/s/deny", {"request": "A"}]])
 
     def test_buttons_carry_their_request(self):
@@ -110,6 +111,8 @@ class AnswersWhatItShowed(unittest.TestCase):
             self.assertEqual(len(buttons), 2, name)
             for b in buttons:
                 self.assertIn('data-request="${esc(p.request)}"', b.split("</button>")[0], name)
+        with open(os.path.join(WEB, "detail.js")) as f:
+            self.assertIn("sessionButton(p)", f.read())     # act.js's, with its request (#4980)
 
     def test_an_answer_closes_its_own_card_only(self):
         self.assertEqual((self.got["first"], self.got["next"], self.got["after"]), (["A"], ["B"], ["B"]))

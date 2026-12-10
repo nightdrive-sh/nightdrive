@@ -7,7 +7,7 @@
 import { esc, subscribe } from "./api.js";
 import { icon } from "./icons.js";
 import { compose } from "./compose.js";
-import { act, ASKS } from "./act.js";
+import { act, ASKS, sessionReview } from "./act.js";
 import { holdToTalk, Recognition } from "./speech.js";
 import { send } from "./compose.js";
 import { openDetail } from "./detail.js";
@@ -64,6 +64,7 @@ function permission(s) {
     <div class="row">
       ${SHOW(s)}
       <button class="pill" data-act="deny" data-id="${esc(s.id)}" data-request="${esc(p.request)}">Deny</button>
+      ${p.allow && !p.review ? sessionReview(p, s.id) : ""}
       ${p.review ? `<button class="pill main" data-act="review" data-id="${esc(s.id)}">${icon("shield", 16)}Review</button>`
         : p.allow ? `<button class="pill main" data-act="allow" data-id="${esc(s.id)}" data-request="${esc(p.request)}">${icon("check", 16, 2.2)}Allow</button>` : ""}
     </div></article>`;

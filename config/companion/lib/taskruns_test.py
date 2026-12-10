@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import server  # noqa: E402  (at the top: imported inside a test, its ask module came half-initialised)
 import sessions  # noqa: E402
 import taskruns  # noqa: E402
 
@@ -65,6 +66,19 @@ class TileTest(unittest.TestCase):
         whole = {"id": "b3", "tool": "Write", "input": {"content": "x" * (taskruns.MAX_INPUT + 1)}}
         self.assertFalse(taskruns.permission_of(whole)["allow"])
 
+    def test_allow_for_this_session_where_the_ask_names_it(self):
+        """Tasks' ask carries what Allow for this session would allow (#4956): the permission says it, cut and with
+        nothing hidden in it, and only where Allow is offered (#4980)"""
+        bash = {"id": "b1", "tool": "Bash", "input": {"command": "tasks edit 4980 --note-append x"},
+                "session": "Bash: ~/.local/bin/tasks edit …"}
+        self.assertEqual(taskruns.permission_of(bash)["session"], "Bash: ~/.local/bin/tasks edit …")
+        self.assertNotIn("session", taskruns.permission_of(dict(bash, session="")))
+        self.assertNotIn("session", taskruns.permission_of(dict(bash, input={}, big=True)))
+        hidden = taskruns.permission_of(dict(bash, session="Bash: rm\u202e x"))["session"]
+        self.assertEqual(hidden, "Bash: rm⟨U+202E⟩ x")
+        long = taskruns.permission_of(dict(bash, session="Bash: " + "y" * 500))["session"]
+        self.assertEqual((len(long), long[-1]), (taskruns.SHOWN, "…"))
+
     def test_review_fields_only_for_that_request(self):
         self.assertEqual([f["key"] for f in taskruns.fields(EDIT, "a1b2c3d4e5f6")], ["file_path", "old_string",
                                                                                       "new_string"])
@@ -94,6 +108,10 @@ class CommandTest(unittest.TestCase):
                            "allow"]])
         self.assertEqual(self.calls(taskruns.permit, pm, False, "a1b2c3d4e5f6"),
                          [["/bin/tasks", "pm", "permit", "--json", "--request=a1b2c3d4e5f6", "Nightdrive", "deny"]])
+        self.assertEqual(self.calls(taskruns.permit, task, taskruns.SESSION, "a1b2c3d4e5f6"),
+                         [["/bin/tasks", "permit", "--json", "--request=a1b2c3d4e5f6", "3929", "session"]])
+        self.assertEqual(self.calls(taskruns.permit, pm, taskruns.SESSION, "a1b2c3d4e5f6"),
+                         [["/bin/tasks", "pm", "permit", "--json", "--request=a1b2c3d4e5f6", "Nightdrive", "session"]])
         for none in (None, "", "a b"):              # an answer that names no request answers nothing
             with self.assertRaises(ValueError):
                 self.calls(taskruns.permit, task, True, none)
@@ -106,10 +124,28 @@ class CommandTest(unittest.TestCase):
         s.runs[addr] = taskruns.Run(row())
         self.assertEqual(self.calls(s.answer, addr, "allow", EDIT["id"]),
                          [["/bin/tasks", "permit", "--json", "--request=a1b2c3d4e5f6", "3929", "allow"]])
+        self.assertEqual(self.calls(s.answer, addr, "session", EDIT["id"]),
+                         [["/bin/tasks", "permit", "--json", "--request=a1b2c3d4e5f6", "3929", "session"]])
         with mock.patch.object(taskruns, "fresh_ask", return_value=QUESTION):
             self.assertEqual(self.calls(s.reply, addr, QUESTION["id"], {"Land it?": "Try", "Tell the PM?": "Yes"}),
                              [["/bin/tasks", "permit", "--json", "--request=22ba95276a81", "--answer=Try",
                                "--answer=Yes", "3929", "allow"]])
+
+    def test_the_page_allows_for_the_session_only_where_it_is_offered(self):
+        """POST /api/sessions/ID/session (#4980): refused when the ask names no kind, or doesn't show all it allows"""
+        answered = []
+        perm = {"tool": "Bash", "what": "tasks edit 1", "request": "a1b2c3d4e5f6", "allow": True, "review": False,
+                "session": "Bash: tasks edit …"}
+        ses = mock.Mock(window=lambda sid: sid, answer=lambda *a: answered.append(a))
+        handler = mock.Mock(state=mock.Mock(demo=False, sessions=ses))
+        route = lambda what, p: (setattr(ses, "permission", lambda addr: p),
+                                 server.Handler._route(handler, ["sessions", "run-x", what], {"request": p["request"]}))
+        route("session", perm)
+        self.assertEqual(answered, [("run-x", "session", "a1b2c3d4e5f6")])
+        for p in ({k: v for k, v in perm.items() if k != "session"}, dict(perm, allow=False)):
+            with self.assertRaises(ValueError):
+                route("session", p)
+        self.assertEqual(len(answered), 1)
 
     def test_thread_read_again_only_when_changed(self):
         with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as t:

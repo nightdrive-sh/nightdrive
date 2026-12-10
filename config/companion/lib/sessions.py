@@ -247,8 +247,12 @@ class Sessions:
         return whole_request(_permission(addr), lambda req: permission.read(STATE, addr, req))
 
     def answer(self, addr, decision, request):
+        """decision allow, deny, or session: Allow for this session, which only a Tasks run's ask offers (#4980)"""
         if self.run(addr):
-            return taskruns.permit(self.runs[addr], decision == "allow", request)
+            allow = taskruns.SESSION if decision == "session" else decision == "allow"
+            return taskruns.permit(self.runs[addr], allow, request)
+        if decision not in ("allow", "deny"):
+            raise ValueError("Answer it in its terminal")
         if not REQUEST.fullmatch(request):
             raise ValueError("Answer it in its terminal")
         tmp = os.path.join(STATE, f".{addr}.answer")

@@ -2,9 +2,13 @@
 // every key of what Claude Code would run (the file, the text it takes out and puts in, an MCP tool's input), in full
 // and nothing cut, from GET /api/sessions/ID/permission. A character that wouldn't show comes written out as ⟨U+XXXX⟩
 // (lib/permission.py). Allow there answers that request and no other: it names the request it showed, and the box
-// closes when the session no longer asks it (answered on the computer, or it asks something else).
+// closes when the session no longer asks it (answered on the computer, or it asks something else). A Tasks run's ask
+// that names a kind has Allow for this session too, between them, and says what it lets through (#4980).
 import { esc, get, post, sheet, store, subscribe, toast } from "./api.js";
 import { icon } from "./icons.js";
+
+// What Allow for this session lets through, said as the desktop's card says it (kit/ClaudePermit.qml)
+export const KIND_SAID = "Without asking for the rest of this session: ";
 
 function session(id) {
   return store.state?.sessions?.find(x => x.id === id);
@@ -32,8 +36,10 @@ export async function openPermission(id) {
       <button class="close" aria-label="Close">${icon("x", 18)}</button></div>
     <div class="ptool">${esc(p.tool)}${s.project ? ` <span>· ${esc(s.project)}</span>` : ""}</div>
     ${body(p)}
+    ${p.session ? `<div class="pkind">${esc(KIND_SAID + p.session)}</div>` : ""}
     <div class="row"><span class="spacer"></span>
       <button class="pill" data-answer="deny">Deny</button>
+      ${p.session ? `<button class="pill" data-answer="session">${icon("check-check", 16, 2.2)}Allow for this session</button>` : ""}
       <button class="pill main" data-answer="allow">${icon("check", 16, 2.2)}Allow</button></div>`,
     { cls: "permission", onClose: () => stop() });
   box.el.querySelector(".close").onclick = box.close;

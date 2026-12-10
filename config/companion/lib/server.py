@@ -389,15 +389,18 @@ class Handler(BaseHTTPRequestHandler):
         match parts:
             case ["sessions", "new"]:
                 demo or control.new_session(body.get("text", ""))
-            case ["sessions", sid, ("allow" | "deny") as what]:
+            case ["sessions", sid, ("allow" | "session" | "deny") as what]:
                 perm = ses.permission(ses.window(sid))
                 if not perm:
                     raise ValueError("It no longer asks")
                 # the request the page showed: the state is up to POLL old, and a newer one may be waiting
                 if perm["request"] != body.get("request"):
                     raise ValueError("It asks something else now: read it again")
-                if what == "allow" and not perm["allow"]:
+                if what != "deny" and not perm["allow"]:
                     raise ValueError("This one is answered in its terminal: it doesn't show all it allows")
+                # Allow for this session: only where the ask names the kind it lets through (a Tasks run's, #4980)
+                if what == "session" and not perm.get("session"):
+                    raise ValueError("This one can't be allowed for the session: allow it once, or deny it")
                 ses.answer(sid, what, perm["request"])
                 ses.seen(sid)
             case ["sessions", sid, "reply"]:

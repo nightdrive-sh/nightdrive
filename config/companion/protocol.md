@@ -60,7 +60,8 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
     },
     "permission": {              // only while state is permission
       "tool": "Bash", "what": "nightdrive sandbox check", "request": "Xa81Qz", "allow": true,
-      "review": false            // true: Allow only after GET …/permission has shown it whole (below)
+      "review": false,           // true: Allow only after GET …/permission has shown it whole (below)
+      "session": "Bash: tasks edit …"   // a Tasks run's only, where its ask has Allow for this session: what it lets through
     }
   }],
   // A Tasks run (Do task, tasks_run, a project's PM in Tasks) has no window: its id is "run-<session id>", with
@@ -122,6 +123,7 @@ tool's `text` is named to read: `Dashboard: log add` for `mcp__claude_ai_Dashboa
 | Request | Body | Does |
 | --- | --- | --- |
 | `POST /api/sessions/ID/allow` | `{ "request": "…" }` | Answers its permission request Allow (refused when `allow` is false; with `review`, the page sends it only from the request shown whole) |
+| `POST /api/sessions/ID/session` | `{ "request": "…" }` | Answers it Allow for this session (a Tasks run's, refused without `session` or when `allow` is false) |
 | `POST /api/sessions/ID/deny` | `{ "request": "…" }` | Answers it Deny |
 | `POST /api/sessions/ID/reply` | `{ "request": "…", "answers": { "Which order?": "Newest reply" } }` | Answers its `question`: every question, by its text |
 | `POST /api/sessions/ID/send` | `{ "text": "…", "submit": true }` | Types the text in its prompt; `submit` presses Enter, refused (an error, nothing typed) when its input line has a draft of the user's that Enter would send too (read in kitty only) |
@@ -138,7 +140,8 @@ pictures' `[Image: …]` lines as lines; a terminal gets the message on one line
 A Tasks run (`"run": true`, `lib/taskruns.py`, #3919) comes from the same list as the bottom bar's (claude-sessions,
 which adds `tasks runs --sessions --json`), and every request on it goes through the `tasks` command: `send` is `tasks
 say N` (the next turn, kept while one runs; `submit` doesn't matter), `stop` `tasks stop N`, Allow, Deny and a
-question's answers `tasks permit --request ASK N allow|deny [--answer …]`, its log `tasks thread N` (the whole conversation), and
+question's answers `tasks permit --request ASK N allow|session|deny [--answer …]` (`session`: Allow for this session, where
+the ask names its kind: the permission's `session`), its log `tasks thread N` (the whole conversation), and
 `focus` opens the task in Tasks (`tasks task N`); a PM's the same with `tasks pm ACTION LIST`. `close` is refused: there
 is no window. Its `permission` and `question` come from what the turn waits for (Tasks' `ask`), its `request` that
 ask's id, checked afresh before an answer and again by Tasks as it answers (`--request`). Sending and stopping go through the
