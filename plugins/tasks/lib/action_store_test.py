@@ -384,6 +384,20 @@ class Claude(unittest.TestCase):
         self.tasks("done", "--anyway", str(n))
         self.assertNotEqual(self.tasks("action", "--json", "Nightdrive", "--run", "To staging")["number"], n)
 
+    def test_a_new_one_is_planned_on_a_task(self):
+        self.project()
+        log = self.fakes()
+        r = self.tasks("action", "--json", "Nightdrive", "--new")
+        task = self.tasks("show", "--json", str(r["number"]))
+        self.assertEqual((task["title"], task["list"], task["session"]), ("New action", "Nightdrive", r["session"]))
+        first = self.calls(log, 1)[0]
+        self.assertIn("tasks_action_set tool (project: Nightdrive)", first["argv"][-1])
+        self.assertIn(f"You work in {first['cwd']}, the project's", first["argv"][-1])
+        # One without a folder: no task is left behind
+        self.tasks("list-new", "Loose")
+        self.assertIn("has no folder", self.tasks("action", "Loose", "--new", ok=False).stderr)
+        self.assertEqual(self.tasks("list", "--json", "--list", "Loose")["tasks"], [])
+
     def test_a_start_that_fails_leaves_no_task(self):
         self.project()
         self.fakes()

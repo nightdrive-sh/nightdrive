@@ -53,11 +53,13 @@ ShellRoot {
         readonly property var dropper: textDrop        // TasksIpc's dropText
         // A new task from an Inbox message (#3955): the message read, and its #N given back
         InboxDraft { id: inboxDraft; toast: toast }
-        // The repos' builds (#4393, their rows in ⋯): read again with the tasks, so a landing counts at once
-        // Read when the tasks change, once: load() leaves it to this (#4769). Hidden, not polled (Builds.active)
-        Builds { id: builds; cli: buildCli; toast: toast; active: win.reading }
-        Cli { id: buildCli }
-        onTasksChanged: if (reading) builds.load()
+        // The projects' actions, their builds too (#4393): read again with the tasks, so a landing counts at once
+        // Read when the tasks change, once: load() leaves it to this (#4769). Hidden, not polled (Actions.active)
+        Actions { id: actions; app: win; cli: actionCli; toast: toast; active: win.reading }
+        Cli { id: actionCli }
+        onTasksChanged: if (reading) readActions()
+        function readActions() { actions.load() }
+        function openActions() { if (view.kind === "list" && !openTask) taskList.openActions() }
         readonly property var inbox: inboxDraft
         readonly property var pinner: projectPins
         readonly property var projects: projectMenu
@@ -65,6 +67,7 @@ ShellRoot {
         // A menu, panel or question over the window: the keys are its, and dictation leaves the fields alone
         readonly property bool overlaid: ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown
             || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || projectMenu.shown || projectLook.visible
+            || actionsMenu.shown
         // Dictation with no field in use (#4221): the open task's Claude when it has a session, else the project's manager
         // on show. Its words are typed into the field and wait there: Enter sends them
         AppDictation {
@@ -232,7 +235,7 @@ ShellRoot {
         // A row, a project or a task inside is dragged, here or in a task's own window: what is read waits (Reads.held)
         readonly property bool dragging: taskDrag.held || reorder.dragging || side.dragging || taskPage.dragging
                                          || taskWindows.windows.some(w => w.dragging)
-        function load() { reads.load() }        // the builds are read as the tasks change (onTasksChanged)
+        function load() { reads.load() }        // the actions are read as the tasks change (onTasksChanged)
         function patchTasks(to) { return reads.patch(to) }   // shown before its command returns (#4219)
         function settled(shown, ok) { reads.settle(shown, ok) }
         function readThread() { reads.readThread() }
@@ -409,7 +412,8 @@ ShellRoot {
                 view: win.view
                 loading: !win.opened && !win.loadFailed     // #4379: no empty state before the first read
                 pmOn: win.pmShown
-                builds: win.view.kind === "list" ? builds.forList(win.view.id) : []
+                actions: win.view.kind === "list" ? actions.forList(win.view.id).map(actions.stand) : []
+                onActionsMenu: anchor => actionsMenu.open(anchor)
                 onTogglePm: win.togglePm()
                 tasks: win.shown
                 quick: quickData
@@ -577,12 +581,12 @@ ShellRoot {
             ProjectMenu {
                 id: projectMenu
                 c: win.look; app: win; cli: cli; toast: toast; ask: ask; listEdits: listEdits; projectLook: projectLook
-                builds: builds
                 onAccountSet: listId => {
                     if (listId === pmPane.listId) pmPane.accountSet()
                     if (win.openTask && win.openTask.list_id === listId) taskRuns.readAccount()
                 }
             }
+            ActionsMenu { id: actionsMenu; c: win.look; app: win; cli: actionCli; toast: toast; actions: actions; onClosed: win.keysBack() }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
             // The keys come back to the window once a question closes
             // A title or a folder asked for: the kit's question, whose look came from here (#3885). open() as the old Ask's:

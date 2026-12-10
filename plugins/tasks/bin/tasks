@@ -114,7 +114,7 @@ Usage: tasks [command]
   try ID [TARGET]   its worktree's change tried: an app's window from it, or a terminal there (--list: what there is)
   build [REPO]   a repo's build (TestFlight): the tasks landed since the last one (--json; --start runs it;
                  --set --name NAME --cmd CMD [--log FILE] in the repo gives it one, --remove, --mark-built)
-  action [PROJECT]   its actions (--json): --run NAME [--yes], --log NAME, --remove NAME; --add or --edit NAME with
+  action [PROJECT]   its actions (--json): --new plans one with Claude; --run NAME [--yes], --log NAME, --remove NAME; --add or --edit NAME with
                  --cmd CMD or --ask "what Claude does", --dir, --group, --icon, --confirm, --terminal, --name
   worktrees      the tasks' worktrees (--tidy: removes those of done tasks whose branch has landed)
   list-new NAME          a new list

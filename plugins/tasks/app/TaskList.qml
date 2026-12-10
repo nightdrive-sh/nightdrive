@@ -5,7 +5,7 @@ import "Status.js" as Status
 import "Kinds.js" as Kinds
 
 // A view of the sidebar: its name big, a line under it (how many, and a project's folder), New task at the right (and
-// a project's menu: Rename, Delete, its folder, a repo's build; the Project Manager's toggle at the end), then the
+// a project's Actions and its menu: Rename, Delete, its folder; the Project Manager's toggle at the end), then the
 // tasks as thick rows (TaskLine), the type filter at the first heading's right end. ↑ ↓ or j k move, ⏎ opens
 // (shell.qml's keys). The search shows its field (SearchBar) in the heading's place.
 Item {
@@ -89,9 +89,12 @@ Item {
     readonly property real listTop: list.y + 13
     // Narrow, the manager in the list's place (#4402): the header alone stays above it, so its toggle is always there
     property bool headOnly: false
-    property var builds: []           // Builds.forList: this project's builds (#4393), whose rows are in its ⋯ menu
-    // Something new to build, a build that runs or one that failed: a dot on ⋯ (#4402), the menu's row says which
-    readonly property bool buildNews: builds.some(b => !!b.running || !!b.failed || (b.new || []).length > 0)
+    // This project's actions (#5013), how each stands (ActionRows.stand), and their menu under the button
+    property var actions: []
+    readonly property bool actionRuns: actions.some(a => a.running)
+    readonly property bool actionFailed: actions.some(a => a.failed)
+    signal actionsMenu(Item anchor)
+    function openActions() { actionsMenu(actionsButton) }
     signal searchEdited(string text)
     signal searchToList()
     signal searchClosed()
@@ -147,14 +150,6 @@ Item {
             width: Math.max(implicitWidth, pmButton.implicitWidth)
             // No tip (Jari, #3881): the menu it opens says what is in it
             onClicked: page.projectMenu(more)
-            // A repo's build (TestFlight, #4393) is a row in the menu (Jari, #4402: as a button it took over the head);
-            // this dot says there is something to see there: the theme's colour, a failure's in red
-            Rectangle {
-                visible: page.buildNews && !page.searching
-                x: parent.width / 2 + 5; y: parent.height / 2 - 9
-                width: 7; height: 7; radius: 3.5
-                color: page.builds.some(b => !!b.failed) ? page.c.danger : page.c.primary
-            }
         }
         // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do
         AppButton {
@@ -171,6 +166,37 @@ Item {
             keys: page.kindFilter ? "" : "F"
             onClicked: page.pickFilter()
         }
+        // What the project needs run by hand (#5013): a build, a deploy. Turns while one runs
+        AppButton {
+            id: actionsButton
+            large: true
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            visible: page.view.kind === "list"
+            compact: page.width < 640          // the name and New task need the room
+            glyph: page.actionRuns ? "loader-circle" : "zap"
+            glyphRotation: page.actionRuns ? Spin.angle : 0
+            on: page.actionRuns
+            label: "Actions"
+            tip: labelShown ? "" : "Actions"
+            keys: "⇧A"
+            onClicked: page.openActions()
+            // The shared turn's clock (Spin) runs only while a mark shown turns
+            readonly property bool turns: visible && page.visible && page.actionRuns
+            property bool counted: false
+            function count(on) { if (on !== counted) { counted = on; Spin.users += on ? 1 : -1 } }
+            onTurnsChanged: count(turns)
+            Component.onCompleted: count(turns)
+            Component.onDestruction: count(false)
+            // Something to see in the menu: one that asks or has new tasks to build in the theme's colour, a failure's in red
+            Rectangle {
+                visible: page.actionFailed || page.actions.some(a => a.news || a.asks)
+                anchors.right: parent.right; anchors.rightMargin: 4
+                y: 3
+                width: 7; height: 7; radius: 3.5
+                color: page.actionFailed ? page.c.danger : page.c.primary
+            }
+        }
         AppButton {
             large: true
             id: add
@@ -178,6 +204,9 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             glyph: "plus"
             label: "New task"
+            compact: page.width < 480 && page.view.kind === "list"     // beside Actions: the name keeps some room
+            tip: labelShown ? "" : "New task"
+            keys: labelShown ? "" : "n"
             // In Needs you, Today and Upcoming too (Jari, #3881): there it asks for the project first (shell.qml pickProject)
             visible: page.view.kind !== "done" && !page.searching
             onClicked: page.newTask()

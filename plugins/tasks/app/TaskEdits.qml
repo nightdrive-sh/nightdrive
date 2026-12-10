@@ -240,12 +240,16 @@ QtObject {
     // The page of a task just added: the window has it only once its tasks are read again (took's load), and a
     // TaskWindow with an openId it doesn't know closes, so it opens when it is there
     property string adding: ""
-    function openAdded(t) { adding = t.id; openAdding() }
+    property var opened: null           // then() of the one asked for: its page is open
+    function openAdded(t, then) { adding = t.id; opened = then || null; openAdding() }
     function openAdding() {
         const t = adding ? app.tasks.find(x => x.id === adding) : null
         if (!t) return
+        const then = opened
         adding = ""
+        opened = null
         app.open(t)
+        if (then) then()
     }
     readonly property Connections reread: Connections {
         target: edits.app

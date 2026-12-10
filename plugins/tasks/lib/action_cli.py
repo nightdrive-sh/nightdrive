@@ -6,6 +6,7 @@ import json
 import os
 
 import action_gate
+import action_new
 import action_state
 import action_store
 import build
@@ -226,8 +227,11 @@ def cmd_action(a):
         out = action_store.undo(a.undo)
         return {"restored": out["name"]} if a.json else f"Put back as it was: {out['name']}"
     changes = [x for x in (a.add, a.edit, a.set) if x is not None]
-    if len(changes) + sum(x is not None for x in (a.run, a.remove, a.log)) > 1:
-        raise ValueError("One thing at a time: --add, --edit, --run, --remove or --log.")
+    if len(changes) + sum(x is not None for x in (a.run, a.remove, a.log)) + a.new > 1:
+        raise ValueError("One thing at a time: --new, --add, --edit, --run, --remove or --log.")
+    if a.new:
+        r = action_new.start(project(a))
+        return r if a.json else f"Claude plans it with you: #{r['number']}"
     if changes or a.run is not None or a.remove is not None:
         lst = project(a)
         if a.card:
@@ -245,6 +249,7 @@ def cmd_action(a):
 def add_commands(command):
     import argparse
     c = command("action", cmd_action)
+    c.add_argument("--new", action="store_true", help="a new action planned with Claude, on a task of its own")
     c.add_argument("--add", metavar="NAME", help="a new action: --cmd or --ask, and the rest")
     c.add_argument("--edit", metavar="NAME", help="change one: what is given of --name, --cmd, --ask and the rest")
     c.add_argument("--set", metavar="NAME", help="--edit the one so called, else --add it")

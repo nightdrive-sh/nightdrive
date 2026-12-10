@@ -1,0 +1,64 @@
+.pragma library
+
+// The rows of a project's Actions menu (#5013), from its actions as `tasks action --json` gives them. Pure, so
+// lib/action_rows_test.py runs it in node.
+
+// How one stands: { running, asks, failed, news, text }. A Claude action runs as a session on a task does, which the
+// window follows by itself: live ({running, asks}) is that task's state, null without one. starting: just picked.
+// when(stamp): a time in the user's words
+function stand(a, live, starting, when) {
+    const claude = a.kind === "claude", last = a.last
+    const asks = claude && !!(live && live.asks)
+    const running = !asks && (!!starting || (claude ? !!(live && live.running) : !!a.running))
+    const at = last ? when(last.ended || last.at || "") : ""
+    const failed = !running && !asks && !claude && !!last && last.ok === false
+    const fresh = running || failed ? [] : a.new || []
+    const on = claude && a.number ? "#" + a.number : ""
+    const text = asks ? "asks you, " + on
+               : running ? [on, "running" + (a.running && !claude ? " since " + when(a.running.at) : "")].filter(x => x).join(", ")
+               : failed ? (last.lost ? "cut off" : "failed (exit " + last.code + ")") + (at ? ", " + at : "")
+               : fresh.length ? fresh.length + " new" + (fresh.length <= 3 ? ": " + fresh.map(t => "#" + t.number).join(", ") : "")
+               : !last ? (a.confirm ? "asks first" : "")
+               : claude ? [on, at].filter(x => x).join(", ")
+               : at ? "ok, " + at : "ok"
+    return { running: running, asks: asks, failed: failed, news: fresh.length > 0, text: text }
+}
+
+// In the menu's order: those of no group first (under a heading they would look like its own), then each group as a
+// section where its first action is
+function ordered(actions) {
+    const groups = [""]
+    for (const a of actions) if (groups.indexOf(a.group || "") < 0) groups.push(a.group)
+    return groups.reduce((out, g) => out.concat(actions.filter(a => (a.group || "") === g)), [])
+}
+
+const GLYPHS = { command: "play", claude: "bot", build: "rocket" }
+
+// of(a): stand() of it; known(icon): whether the font has it; colors: {danger, primary}. After the actions: New action…,
+// always there, so the menu is never empty
+function rows(actions, of, known, colors) {
+    const out = []
+    for (const a of ordered(actions)) {
+        const s = of(a)
+        out.push({ text: a.name, act: "run", id: a.id, action: a, detail: s.text, section: a.group || "",
+                   busy: s.running, glyph: s.failed ? "triangle-alert" : s.asks ? "message-circle-question"
+                                         : a.icon && known(a.icon) ? a.icon : GLYPHS[a.kind] || "play",
+                   tint: s.failed ? colors.danger : s.running || s.asks || s.news ? colors.primary : "" })
+        if ((s.running || s.failed) && a.log)
+            out.push({ text: a.name + ": log", act: "log", id: a.id, action: a, section: a.group || "", glyph: "file-text" })
+    }
+    // A section of a blank name: a gap under the actions, so these don't look like the last group's
+    const gap = out.length ? " " : ""
+    out.push({ text: "New action…", act: "new", id: "", section: gap, glyph: "plus", note: "Plan it with Claude: a build, a deploy, a script" })
+    if (gap) out.push({ text: "Edit or remove…", act: "edit", id: "", section: gap, glyph: "pencil" })
+    return out
+}
+
+// The options `tasks action --edit` takes for what the form changed: only that, so what Claude or another window
+// changed meanwhile isn't put back. "=": a value that starts with "-" is no option to argparse
+function edits(a, form) {
+    const out = [], word = { name: "--name=", command: "--cmd=", instruction: "--ask=", group: "--group=", own_dir: "--dir=" }
+    for (const k in word) if (form[k] !== undefined && form[k] !== (a[k] || "")) out.push(word[k] + form[k])
+    for (const k of ["confirm", "terminal"]) if (form[k] !== undefined && form[k] !== !!a[k]) out.push((form[k] ? "--" : "--no-") + k)
+    return out
+}

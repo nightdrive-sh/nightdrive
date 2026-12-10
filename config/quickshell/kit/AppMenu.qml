@@ -7,13 +7,13 @@ import qs
 // no room below), inside the window's edges; typing narrows the rows, ↑ ↓ move, ⏎ or a click picks, Esc or a click
 // outside closes. picked(item, modifiers) gives the app the row and the keys held with it (⌘⏎: Ctrl or Meta), closed()
 // comes out either way and the keys go back where they were.
-// items: [{ text, detail, keys, icon, glyph, tint, dot, section, checked, note }]: detail is quiet text at the row's right ("default"),
+// items: [{ text, detail, keys, icon, glyph, tint, dot, section, checked, note, busy }]: detail is quiet text at the row's right ("default"),
 // keys the row's shortcut there instead, as caps (KeyCap: "⌘C", "⇧R"; Mail's thread menu, #4296), icon a theme
 // icon's name or a file's path (a row without one, or whose icon can't be found, shows glyph, an Icons name, else
 // a window's, in tint's colour if given: a project's, as in the sidebar; dot a colour's dot in its place, a calendar's), section a heading shown
 // above the first row of it that is left after the search. A setting's row (Tasks' project menu, #3946) names the
 // setting, not what a click would do: checked (true or false) draws a switch at its right in that state, and note a quiet
-// second line under the text that says what the setting means as it stands. The menu knows nothing of what the rows are: the app does.
+// second line under the text that says what the setting means as it stands. busy turns a spinner in the glyph's place (Tasks' action that runs, #5013). The menu knows nothing of what the rows are: the app does.
 // Like Tip and AppDatePicker's grid, what shows moves up to the window's content item, so a pane that comes later in
 // the tree or a parent that clips can't cover or cut it. Part of the apps' kit (README.md).
 Item {
@@ -257,9 +257,14 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 x: 8; anchors.verticalCenter: parent.verticalCenter
-                                visible: !icon.visible && !dot.visible && root.glyphs
+                                visible: !icon.visible && !dot.visible && root.glyphs && !entry.modelData.busy
                                 text: Icons.g(entry.modelData.glyph || "app-window"); font.family: Icons.family; font.pixelSize: 16
                                 color: entry.modelData.tint || root.c.dim
+                            }
+                            Spinner {
+                                x: 5; anchors.verticalCenter: parent.verticalCenter      // its 22 px over the glyph's place
+                                c: root.c; glyphSize: 16; glyphColor: entry.modelData.tint || root.c.dim
+                                running: !!entry.modelData.busy; minimum: 0
                             }
                             readonly property bool keyed: !!entry.modelData.keys
                             // What stands at the row's right: the text's room ends before it

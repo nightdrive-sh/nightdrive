@@ -132,7 +132,10 @@ at your screen's scale, with the menu or launcher level the change is in open, a
 `sandbox:desktop` pick what opens). A branch that changes only documentation (`*.md`, `docs/`) has no Try, only Land.
 
 **Actions** are what a project needs run by hand (publish the website to staging, deploy to production), set on this
-computer alone: `tasks action PROJECT --add "Website to staging" --cmd ./publish.sh --group Website` adds one, `--run
+computer alone. The **Actions** button left of New task (`⇧A`) opens their menu, in groups, with how each last went, the
+log of one that runs or failed, and **Edit or remove…**; the button turns while one runs and has a red dot after a
+failure. **New action…** opens a conversation with Claude, which plans the action with you and adds it. In a terminal,
+`tasks action PROJECT --new` does the same, `--add "Website to staging" --cmd ./publish.sh --group Website` adds one, `--run
 NAME` runs it in the project's folder (`--dir` another) in the background, and a notification says how it went; `tasks
 action PROJECT` shows each one's last run (`--json`), `--log NAME` its output. `--confirm` makes it ask before every run
 (a script gives `--yes`), `--terminal` runs it in a terminal window, `--edit NAME` changes it and `--remove NAME` takes
@@ -143,15 +146,14 @@ screen.
 
 **A build** (TestFlight, say) is an action that collects what landed in a repo into one build, for a repo built often by hand: set
 one with `tasks build REPO_PATH --set --name TestFlight --cmd 'tools/mac.sh ./build.sh'` (run with bash in the checkout;
-`--log FILE` for its output, else `~/.local/state/nightdrive/tasks/builds/REPO.log`), this computer's alone. The ⋯ menu
-of each project whose tasks land there then starts with *Build TestFlight · 2 new: #4380, #4382*, the tasks landed since
-the last good build, and ⋯ has a dot while there are any (red after a failure). Picking it runs the build in the
+`--log FILE` for its output, else `~/.local/state/nightdrive/tasks/builds/REPO.log`), this computer's alone. The Actions
+menu of each project whose tasks land there then has *TestFlight · 2 new: #4380, #4382*, the tasks landed since the last
+good build, and the button a dot while there are any. Picking it runs the build in the
 background; a notification says how it went. Done, each task it took in gets a line in its note (*TestFlight build 142,
 8ba4dd5c1*: the number the command printed as `build number: 142`, and the commit) and its steps for that build ticked,
 and the count starts again; failed, the tasks stay new, and the notification shows the log's tail and the menu a row
 that opens the log. Runs aren't told to add a step to send such a build. `tasks build [REPO]` says what is new
-(`--json`, Claude's `tasks_build`), `--start` builds, `--mark-built` counts from now, `--remove` takes it away. No build
-set, no row.
+(`--json`, Claude's `tasks_build`), `--start` builds, `--mark-built` counts from now, `--remove` takes it away.
 
 A project's folder can be on another computer: ⋯ menu › **Folder on another computer…**, or `tasks folder LIST
 HOST:PATH` (HOST as ssh knows it: a `Host` in `~/.ssh/config`, or `user@host`). Its runs then work there, in a systemd
@@ -252,6 +254,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `⇧M` | Show or hide the Project Manager |
 | `⌘End`, the round ↓ | Read back in a conversation (a task's or the Project Manager's), new lines don't pull it down: a round ↓ shows over its end, and it or `⌘End` goes back to the newest line and follows again |
 | Dictation | With no field in use: into the task's message field (when it has a session), in a project's list the Project Manager's, to send with ⏎ |
+| `⇧A` | The project's actions: run one, or plan a new one with Claude |
 | `⇧S` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
 | `c` | Copy the number (a click on it does too); `⇧C` copies the note |
 | `⌘C` | Copy the text selected with the mouse in the conversation, the note, Claude's question or Yours to do; with none, the number |

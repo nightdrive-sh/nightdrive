@@ -116,12 +116,13 @@ def row(action, lst, loaded):
     aid, st = action["id"], of(action["id"])
     out = {k: action[k] for k in ("id", "name", "kind", "command", "instruction", "group", "icon", "confirm", "terminal")}
     out.update(project=lst["name"] if lst else "", list_id=lst["id"] if lst else "",
-               dir=folder(action, lst) if lst or action["kind"] == action_store.BUILD else action["dir"],
+               own_dir=action["dir"], dir=folder(action, lst) if lst or action["kind"] == action_store.BUILD else action["dir"],
                log="", running=None, last=None)
     if action["kind"] == action_store.BUILD:
         s = build.status(action["checkout"], action, loaded)
         bad, good = s["failed"], s["last"]
-        out.update(repo=s["repo"], checkout=s["checkout"], log=s["log"], running=s["running"], new=s["new"])
+        out.update(repo=s["repo"], checkout=s["checkout"], log=s["log"], running=s["running"], new=s["new"],
+                   lists=s["lists"])
         out["last"] = {**bad, "ok": False} if bad else {**good, "code": 0, "ok": True} if good else None
     elif action["kind"] == action_store.CLAUDE:
         out.update(action_claude.status(st, loaded))

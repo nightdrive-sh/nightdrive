@@ -124,6 +124,7 @@ QtObject {
             // n making a project instead surprised (#4264). A project is ⇧N, ⌘⇧N or a
             else if (t === "n") a.jumper.newTask("")
             else if (t === "a") a.listOps.create()
+            else if (t === "A") { a.toList(); a.openActions() }   // its Actions, whose button is the list's (#5013)
             else if (k === Qt.Key_Space) a.pinner.toggle()        // More, open or closed (#3908)
             else if (pick(k)) {}                                  // 1–9 as in the list; → l then go into it (#4434)
             else return false
@@ -191,6 +192,7 @@ QtObject {
         else if (t === "m" || t === "i") a.focusPm()
         else if (t === "S") a.startPm()
         else if (t === "M") { if (a.view.kind === "list") a.togglePm() }
+        else if (t === "A") a.openActions()           // the project's actions (#5013); a asks, ⌘A marks all
         else if (t === "f") a.pickKindFilter()        // only bugs, features or ideas (#3898)
         else if (k === Qt.Key_Space) a.inners.toggle(task)     // the inner tasks, open or closed under it (#4120, #4175)
         else if (pick(k)) {}
@@ -248,6 +250,7 @@ QtObject {
                                          ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
         { title: "Projects", keys: [Shared.like("newFolder", "⇧N {in the list}  ⌘⇧N", "New project"), Shared.like("rename", "r  F2 {sidebar}", "Rename the project"),
                                     Shared.like("delete", "d  Del {sidebar}", "Delete it, with its tasks (Undo)"), ["⋯  right click", "Rename, pin, folder, delete"],
+                                    ["⇧A {in a project}", "Its actions: a build, a deploy, a script"],
                                     ["⌥↑  ⌥↓ {sidebar}", "Move a project (or drag it)"],
                                     ["Space {sidebar}", "Open or close More: the projects not pinned"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task (or Continue) from the list, which stays, or of a task inside picked on a page"],

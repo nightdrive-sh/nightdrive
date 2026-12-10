@@ -47,7 +47,8 @@ Item {
 
     IpcHandler {
         target: "tasks"
-        function refresh(): void { root.app.load() }
+        // Its actions too: one added or run by Claude changes no task the window's read would see
+        function refresh(): void { root.app.load(); if (root.app.reading) root.app.readActions() }
         // "shown" when the window was hidden (closing only hides it, #3967), for the kit's focus() and open_ipc
         function reveal(): string { if (root.app.visible) return ""; root.app.visible = true; return "shown" }
         function openSettings(): void { root.app.openSettings() }
