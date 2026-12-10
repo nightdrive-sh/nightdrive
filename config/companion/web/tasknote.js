@@ -31,7 +31,7 @@ export function noteSide(t, m) {
   const lists = Object.fromEntries(m.lists.map(l => [l.id, l]));
   const done = kids.filter(r => r.shownDone).length;
   const inner = kids.map(r => taskRow({ ...r, depth: 0, inside: null }, m.states[r.id] || {},
-    { kind: "list", showList: false, open: false, list: lists[r.list_id], now: m.now })).join("");
+    { kind: "list", showList: false, open: false, list: lists[r.list_id], now: Date.now() })).join("");
   return `<div class="tp-sec"><span>Note</span><button class="tp-edit">${glyph("pencil")}<span>Edit</span></button></div>
     ${note.trim() ? `<div class="tp-note md">${noteHtml(note)}</div>`
            : `<button class="tp-nonote">No note yet. Write one, or ask Claude for a plan on the computer.</button>`}

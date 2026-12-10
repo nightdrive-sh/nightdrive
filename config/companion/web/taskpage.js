@@ -60,7 +60,7 @@ export function taskPage(box, on) {
       t.priority === "high" || t.priority === "low" ? `<span class="tp-pick ${t.priority === "high" ? "accent" : "dim"}">${t.priority === "high" ? "High priority" : "Low priority"}</span>` : "",
       k ? `<span class="tp-pick ${Kinds.tint(ROLES, t.kind)}">${glyph(k.icon)}${esc(k.label)}</span>` : "",
     ].filter(Boolean).join("");
-    const words = st.kind && st.kind !== "working" ? Status.labelWith(st) : st.kind === "working" ? `Working · ${Status.duration(st.since, m.now)}` : "";
+    const words = st.kind && st.kind !== "working" ? Status.labelWith(st) : st.kind === "working" ? ["Working", Status.duration(st.since, Date.now())].filter(Boolean).join(" · ") : "";
     const status = words ? `<span class="tp-status ${TINT[st.kind] || "primary"}">${glyph(MARKS[st.kind] || "circle", st.kind === "working" ? "turn" : "")}<span>${esc(words)}</span>
       ${(st.kind === "asking" || st.kind === "permission") && sessionId(t) ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
     const waits = t.waiting && !t.shownDone ? `<div class="tp-waits"><b class="${t.waiting_by ? "tp-asks" : ""}"${t.waiting_by ? ` data-number="${t.waiting_by}"` : ""}>${t.waiting_by ? `Asks in #${t.waiting_by} →` : "Waits for you"}</b><span>${esc(t.waiting)}</span></div>` : "";

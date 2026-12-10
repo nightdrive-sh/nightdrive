@@ -56,6 +56,24 @@ class Module(unittest.TestCase):
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertEqual(json.loads(p.stdout), ["ready", True, "Bug", {"day": "2026-12-02", "time": ""}, True])
 
+    @unittest.skipUnless(NODE, "needs node to import the modules")
+    def test_a_working_duration_is_never_nan(self):
+        """The task page gave Status.duration the model's now, cli.py's "YYYY-MM-DDTHH:MM": "Working · NaN h" (#4988).
+        A time that isn't ms gives "", and the page says only Working"""
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "Status.mjs"), "wb") as f:
+                f.write(sharedjs.served("shared/Status.js"))
+            prog = """
+            const S = await import(process.argv[1] + "/Status.mjs");
+            const at = Date.UTC(2026, 11, 10, 9, 0);
+            console.log(JSON.stringify([S.duration(at, at + 180000), S.duration(at, at + 3900000),
+                S.duration(at, "2026-12-10T11:03"), S.duration("20261210T070522Z", at), S.duration(0, at),
+                S.duration(undefined, at), S.duration(NaN, at)]));
+            """
+            p = subprocess.run([NODE, "--input-type=module", "-e", prog, d], capture_output=True, text=True, timeout=30)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(json.loads(p.stdout), ["3 min", "1 h 5 min", "", "", "", "", ""])
+
     def test_an_import_becomes_an_es_import(self):
         got = sharedjs.module('.pragma library\n.import "AskClaudeTools.js" as Tools\n\nfunction read(s) {}\n')
         self.assertIn('import * as Tools from "./AskClaudeTools.js";', got)

@@ -266,8 +266,10 @@ function unread(task, st) {
 function running(task, st) { return ["working", "asking", "permission"].indexOf(st.kind) >= 0 }
 
 // How long it has worked, for Running's rows: "40 s", "12 min", "1 h 5 min"; "" when the start isn't known
+// since and now in ms. Anything else (a cli.py "YYYY-MM-DDTHH:MM" now, an empty or unread start) gives "": the
+// caller shows the state alone, never "NaN h" (#4988)
 function duration(since, now) {
-    if (!since || !now) return ""
+    if (typeof since !== "number" || typeof now !== "number" || !isFinite(since) || !isFinite(now) || !since || !now) return ""
     const s = Math.max(0, Math.floor((now - since) / 1000))
     if (s < 60) return s + " s"
     const m = Math.floor(s / 60)
