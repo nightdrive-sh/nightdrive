@@ -52,6 +52,11 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     TouchScroll { view: view }          // the touchpad as the other apps scroll (kit/Scroll.js); a wheel is Qt's own
 
+    // The note's HTML, made again only when its text (or the theme) changes (#4769): the task is a new object after
+    // every read of the lists, but a string property tells of a change only when the string is another
+    readonly property string noteSource: task.note || ""
+    readonly property string noteHtml: linked(Markdown.html(noteSource, c))
+
     // A task's number in the text (#3174, not inside a word or a link) as a link to it
     function linked(html) {
         return html.replace(/(^|[\s(>])#(\d{1,6})\b(?![^<]*<\/a>)/g,
@@ -102,7 +107,7 @@ Flickable {
                     width: parent.width
                     c: view.c
                     rich: true
-                    content: view.linked(Markdown.html(view.task.note || "", view.c))
+                    content: view.noteHtml
                     lineHeight: 1.35
                     font.pixelSize: view.c.textSize
                     // A #number's title, when the pointer rests on it (#4170)

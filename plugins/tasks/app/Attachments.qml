@@ -2,18 +2,20 @@ import QtQuick
 import Quickshell
 import qs
 import qs.kit
+import "FileUrl.js" as FileUrl
 
 // A task's attachments on its page (#3894): the files kept beside it (lib/attach.py), which Claude's tasks_attach and a
 // drop from Files put there. A picture is a thumbnail, as the kit's AppFileRefs shows a reply's, and a click shows it big
 // (AppImagePreview, ← → through the task's pictures); another file is its name, and a click opens it in its own app. The ×
-// under the pointer moves one to Tasks' trash. Read with `tasks attachments` whenever the task is read again (the
-// window's load(), which watch.py starts when the folder changes), as the task rows don't carry them.
+// under the pointer moves one to Tasks' trash. Read with `tasks attachments` when the task's row counts another number
+// of them (list --json's attached, which watch.py's read of the lists brings when the folder changes, #4769): not on
+// every read, whose task is always a new object.
 Column {
     id: box
     required property var c
     required property var toast
     property string taskId: ""
-    property var task: ({})            // read again with it: a new object after each load()
+    property var task: ({})            // its row: a new object after each read of the lists
     property var files: []              // [{name, path, size, image}]
     readonly property var pictures: files.filter(f => f.image)
     visible: files.length > 0
@@ -21,7 +23,8 @@ Column {
 
     Cli { id: cli }
     readonly property bool busy: cli.busy       // TaskWindow closes after it
-    onTaskChanged: read()
+    readonly property int count: task.attached || 0
+    onCountChanged: read()
     onTaskIdChanged: { files = []; read() }
     function read() {
         if (!taskId) return
@@ -81,7 +84,7 @@ Column {
                         autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                         x: 4; y: 4
                         width: 200; height: 120
-                        source: item.modelData.image ? "file://" + item.modelData.path : ""
+                        source: item.modelData.image ? FileUrl.fromPath(item.modelData.path) : ""
                         sourceSize.width: 400
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
@@ -137,7 +140,7 @@ Column {
                         if (item.pic) {
                             preview.active = true
                             preview.item.open(box.pictures, box.pictures.findIndex(f => f.path === item.modelData.path))
-                        } else Qt.openUrlExternally("file://" + item.modelData.path)
+                        } else Qt.openUrlExternally(FileUrl.fromPath(item.modelData.path))
                     }
                 }
                 // Remove: to Tasks' trash, under the pointer only

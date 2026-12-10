@@ -42,6 +42,25 @@ def listing(path):
     return out
 
 
+def counts(lists):
+    """{folder: how many attachments} of every task's folder in these lists, by one look at each list rather than one
+    per task. `list --json` gives each row its `attached` from it (#4769): the window reads a task's attachments
+    again only when that changes, not on every read of the lists."""
+    out = {}
+    for lst in lists:
+        for d in Path(lst["path"]).glob("*" + SUFFIX):
+            if d.is_dir():
+                out[d] = sum(1 for f in d.iterdir() if not f.name.startswith(".") and f.is_file() and not f.is_symlink())
+    return out
+
+
+def mark(rows, loaded):
+    """Each row its `attached`: rows are store.load()'s tasks (loaded), in the same order"""
+    n = counts({lst["id"]: lst for lst, _, _ in loaded}.values())
+    for r, (_, path, _) in zip(rows, loaded):
+        r["attached"] = n.get(folder(path), 0)
+
+
 def free_name(d, name):
     """name, or "name 2.png", "name 3.png" … when that is taken: an attachment never replaces another"""
     if not (d / name).exists():

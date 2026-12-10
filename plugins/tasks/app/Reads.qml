@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Status.js" as Status
 
 // What the window reads and when (#4197, split from shell.qml): every list (load), the open task's conversation
 // (readThread), the sessions as the sessions bar has them, and the turns run inside Tasks. What is read is set on the
@@ -139,8 +140,13 @@ Item {
             // task's state, the sidebar and the rows again, up to 26 ms in which a key typed doesn't show (#3957)
             onStreamFinished: {
                 if (reads.held || text === reads.sessionsText) return       // held: the next one, in 4 s, sets it
+                // A read that failed keeps the sessions as they were, as the runs' below: [] for 4 s put every
+                // terminal's task in Needs you for a moment, and markSeen could take a wrong --last (#4769)
+                let s
+                try { s = JSON.parse(text) } catch (e) { return }
+                if (!Array.isArray(s)) return
                 reads.sessionsText = text
-                try { reads.app.sessions = JSON.parse(text) } catch (e) { reads.app.sessions = [] }
+                reads.app.sessions = s
             }
         }
     }
@@ -166,9 +172,12 @@ Item {
         }
     }
     Timer { interval: 2000; running: app.reading; repeat: true; triggeredOnStart: true; onTriggered: if (!readRuns.running) readRuns.running = true }
+    // The open task's conversation while its session works or asks (Status.threadLive, #4769), and once more as it stops
+    readonly property bool threadLive: app.openTask !== null && Status.threadLive(app.states[app.openTask.id])
+    onThreadLiveChanged: if (!threadLive) Qt.callLater(readThread)
     Timer {
         interval: 3000; repeat: true
-        running: app.visible && app.openTask !== null && !!app.openTask.session
+        running: app.visible && reads.threadLive
         onTriggered: reads.readThread()
     }
 }

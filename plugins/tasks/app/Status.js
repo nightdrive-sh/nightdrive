@@ -71,6 +71,13 @@ function lands(task) {
     return task.to_land ? [{ repo: "", land_word: task.land_word || "Land", to_land: task.to_land }] : []
 }
 
+// Its conversation can grow now (#4769): a turn runs, or it waits for an answer. A page reads the thread every 3 s only
+// then, not for every task that once had a session: a read is a python3 process and two JSON.stringify of the whole
+// thread on the window's thread. The read as it turns false (Reads, TaskWindow) takes the turn's last lines
+function threadLive(st) {
+    return !!st && (!!st.running || st.kind === "working" || st.kind === "asking" || st.kind === "permission")
+}
+
 function sessionState(task, sessions, runs) {
     if (!task.session) return { kind: "", address: "", last: "", running: false }
     const live = sessions.find(s => s.id === task.session)

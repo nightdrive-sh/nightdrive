@@ -33,7 +33,6 @@ Item {
     signal opened()
     signal copyNumber()               // its number chip was clicked (NumberChip)
     signal openNumber(int n)          // a Waiting for #N's chip (#4369)
-    signal picked()
     signal toggleMark()               // Ctrl-click
     signal markTo(bool add)           // ⇧-click, ⌘⇧-click: the rows from the anchor to it
     signal markDone()                 // the ready row's Done (#4054), and a click on its mark (#4275)

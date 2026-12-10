@@ -2,6 +2,7 @@ import QtQuick
 import qs.kit
 import Quickshell
 import Quickshell.Io
+import "FileUrl.js" as FileUrl
 
 // A project's folder on this computer and its menu (the ⋯ by its name, or a right click on it in the sidebar): rename,
 // icon and colour, Pin / Unpin (#3908), a repo's build first (#4402), the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), its MCP servers (#3966), delete. Split from shell.qml (#3932).
@@ -219,7 +220,7 @@ Item {
         onPicked: item => {
             const l = root.menuList
             if (item.act === "build") root.builds.start(item.build)
-            else if (item.act === "build-log") Qt.openUrlExternally("file://" + item.build.log)
+            else if (item.act === "build-log") Qt.openUrlExternally(FileUrl.fromPath(item.build.log))
             else if (item.act === "rename") root.listEdits.rename(l)
             else if (item.act === "look") root.projectLook.open(l)
             else if (item.act === "pin" || item.act === "unpin") root.app.pinner.pin(l, item.act === "pin")

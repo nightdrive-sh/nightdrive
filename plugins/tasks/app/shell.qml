@@ -51,9 +51,10 @@ ShellRoot {
         // A new task from an Inbox message (#3955): the message read, and its #N given back
         InboxDraft { id: inboxDraft; toast: toast }
         // The repos' builds (#4393, their rows in ⋯): read again with the tasks, so a landing counts at once
-        Builds { id: builds; cli: buildCli; toast: toast }
+        // Read when the tasks change, once: load() leaves it to this (#4769). Hidden, not polled (Builds.active)
+        Builds { id: builds; cli: buildCli; toast: toast; active: win.reading }
         Cli { id: buildCli }
-        onTasksChanged: builds.load()
+        onTasksChanged: if (reading) builds.load()
         readonly property var inbox: inboxDraft
         readonly property var pinner: projectPins
         readonly property var projects: projectMenu
@@ -227,7 +228,7 @@ ShellRoot {
         // A row, a project or a task inside is dragged, here or in a task's own window: what is read waits (Reads.held)
         readonly property bool dragging: taskDrag.held || reorder.dragging || side.dragging || taskPage.dragging
                                          || taskWindows.windows.some(w => w.dragging)
-        function load() { reads.load(); builds.load() }
+        function load() { reads.load() }        // the builds are read as the tasks change (onTasksChanged)
         function patchTasks(to) { return reads.patch(to) }   // shown before its command returns (#4219)
         function settled(shown, ok) { reads.settle(shown, ok) }
         function readThread() { reads.readThread() }
@@ -519,7 +520,6 @@ ShellRoot {
                 onRetry: line => talk.retry(line)
                 onDiscard: line => talk.outbox.discard(win.openId, line)
                 onLeaveField: win.keysBack()
-                onEditDue: win.editDue(win.openTask)
                 onPickDue: anchor => dueMenu.open(anchor, win.openTask)
                 onPickPriority: anchor => {
                     const p = win.openTask ? win.openTask.priority || "normal" : "normal"

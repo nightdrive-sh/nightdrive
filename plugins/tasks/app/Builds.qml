@@ -48,7 +48,11 @@ Item {
             load()
         })
     }
-    Timer { interval: 3000; running: builds.anyRunning; repeat: true; onTriggered: builds.load() }
+    // Polled only while the window or a task's own is open (shell.qml's reading, #4769): a hidden window starts no
+    // python3 for it. Shown again, it reads at once, so a build that ended meanwhile shows
+    property bool active: true
+    onActiveChanged: if (active) load()
+    Timer { interval: 3000; running: builds.active && builds.anyRunning; repeat: true; onTriggered: builds.load() }
     // A build set or a landing recorded changes no task file: the minute's read finds them
-    Timer { interval: 60000; running: true; repeat: true; onTriggered: if (!builds.anyRunning) builds.load() }
+    Timer { interval: 60000; running: builds.active; repeat: true; onTriggered: if (!builds.anyRunning) builds.load() }
 }

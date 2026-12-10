@@ -180,6 +180,7 @@ def cmd_list(a):
     marks = seen.every()
     loaded = store.load(lst)
     rows = [row(l, t, now, marks) for l, _, t in loaded]
+    attach.mark(rows, loaded)       # each row's attached, by which the window reads its attachments again (#4769)
     landing.mark_waiting(rows, {l["id"]: l for l, _, _ in loaded})     # Needs you's Land (#4066)
     waits_for.mark(rows, None if lst else loaded)
     words = (a.query or "").lower().split()

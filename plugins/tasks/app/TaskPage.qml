@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "Status.js" as Status
+import "FileUrl.js" as FileUrl
 import "Kinds.js" as Kinds
 
 // A task's own page (PLAN.md › The window): back to the list, the buttons, its title, number (a click copies it) and
@@ -58,7 +59,6 @@ Item {
     signal retry(var line)         // a line of yours that didn't go: again, or put away (Thread, #3926)
     signal discard(var line)
     signal leaveField()            // Esc in the message field: the keys go back to the window
-    signal editDue()               // DuePanel: the due and priority
     signal pickDue(Item anchor)    // DuePopup under the due
     signal pickPriority(Item anchor)   // the priority's menu under it
     signal pickKind(Item anchor)       // the type's (KindMenu, #3898)
@@ -468,9 +468,10 @@ Item {
         anchors.fill: parent
         enabled: !!page.task.id
         keys: ["text/uri-list"]
+        // Only files are attached: a web link dragged here would show "Drop to attach" and then do nothing
+        onEntered: drag => { if (!FileUrl.paths(drag.urls).length) drag.accepted = false }
         onDropped: e => {
-            const paths = e.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")))
-                                .filter(p => p.startsWith("/"))
+            const paths = FileUrl.paths(e.urls)
             if (page.dropFiles(paths)) e.acceptProposedAction()
         }
     }

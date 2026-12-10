@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import "FileUrl.js" as FileUrl
 
 // What is dragged into Tasks from elsewhere, by where it is let go (#4274, #4290):
 // - on a project in the sidebar (its row lit, as for a task moved there: TaskDrag): New task in that project;
@@ -47,7 +48,7 @@ Item {
     // {text, paths}: files when any came (a file manager sends their paths as text too), else the text, else links
     function payload(d) {
         const urls = d.hasUrls ? d.urls.map(u => u.toString()) : []
-        const paths = urls.filter(u => u.startsWith("file:///")).map(u => decodeURIComponent(u.slice(7)))
+        const paths = FileUrl.paths(urls)
         if (paths.length) return { text: "", paths: paths }
         const text = d.hasText ? d.text : ""
         if (lines(text).length) return { text: text, paths: [] }

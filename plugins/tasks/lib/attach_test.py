@@ -51,7 +51,13 @@ class Attach(unittest.TestCase):
         self.assertEqual(Path(files[1]["path"]).read_bytes(), b"\x89PNG one")     # a copy: /tmp can go
         # tasks show gives them too, and the task is still one task (the folder isn't one)
         self.assertEqual(len(self.tasks("show", "--json", uid)["attachments"]), 2)
-        self.assertEqual(len(self.tasks("list", "--json", "--view", "all")["tasks"]), 1)
+        rows = self.tasks("list", "--json", "--view", "all")["tasks"]
+        self.assertEqual(len(rows), 1)
+        # Its row counts them (#4769): the window reads them again only when the count changes
+        self.assertEqual(rows[0]["attached"], 2)
+        other = self.tasks("add", "--json", "--", "Nothing here")["id"]
+        rows = {r["id"]: r for r in self.tasks("list", "--json", "--view", "all")["tasks"]}
+        self.assertEqual(rows[other]["attached"], 0)
 
     def test_a_missing_file_attaches_nothing(self):
         uid = self.tasks("add", "--json", "--", "Look")["id"]

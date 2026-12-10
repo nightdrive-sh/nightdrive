@@ -64,14 +64,14 @@ Item {
         while (j < rows.length && rows[j].depth) j++
         return j
     }
-    function refused(i) { toast.show("Tasks are moved in their project or in Today: this view goes by date") }
+    function refused() { toast.show("Tasks are moved in their project or in Today: this view goes by date") }
 
     // ⌥↑ (-1) ⌥↓ (+1): the picked task one place up or down among those due when it is; at their end it stays
     function step(d) {
         const from = app.current
         let to
         if (from < 0) return                // none picked (#4156)
-        if (!movable(from)) { refused(from); return }
+        if (!movable(from)) { refused(); return }
         to = near(from, d)
         if (!together(from, to)) return
         const id = app.shown[from].id
@@ -155,7 +155,7 @@ Item {
     readonly property bool dragging: from >= 0
 
     function start(index) {
-        if (!movable(index)) { refused(index); return }
+        if (!movable(index)) { refused(); return }
         from = index
         dragged = app.shown
         range = span(index)
