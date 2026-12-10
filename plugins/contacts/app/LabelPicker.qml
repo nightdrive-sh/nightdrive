@@ -15,8 +15,11 @@ FocusScope {
     property bool typing: false         // Custom…: the label is a field to type in
     // What it shows: target.label is a plain JS value, which tells no binding when it changes
     property string label: ""
-    onTargetChanged: label = target ? target.label || "" : ""
-    Component.onCompleted: label = target ? target.label || "" : ""
+    // The card's own label as it came: kept among the options, so ← → past it don't lose it (review, #4967)
+    property string own: ""
+    function take() { label = own = target ? target.label || "" : "" }
+    onTargetChanged: take()
+    Component.onCompleted: take()
     onLabelChanged: select.picked = label
     implicitWidth: 96; implicitHeight: select.implicitHeight
     readonly property string customId: "\u0001custom"      // no label's name: Custom… itself
@@ -52,7 +55,8 @@ FocusScope {
         searchFrom: 99                  // a short list of words: ↑ ↓ and ⏎, as before, no search line
         // A label of the card's own that isn't among the usual ones is one too, so the select can show it
         options: {
-            const names = root.label && root.options.indexOf(root.label) < 0 ? root.options.concat([root.label]) : root.options
+            const names = root.options.slice()
+            for (const n of [root.own, root.label]) if (n && names.indexOf(n) < 0) names.push(n)
             return names.map(n => ({ id: n, name: n })).concat([{ id: root.customId, name: "Custom…" }])
         }
         onPickedChanged: {

@@ -108,6 +108,16 @@ Flickable {
         }
         onPicked: item => card.app.use("write", item.id)
     }
+    // AppMenu takes the button's place once, as it opens; in one pane w opens the card and the menu together, before
+    // the layout has given the card its place (review, #4967): it follows the card's
+    Connections {
+        target: sendButton
+        function onXChanged() { if (emailMenu.shown) emailMenu.place() }
+        function onYChanged() { if (emailMenu.shown) emailMenu.place() }
+        function onWidthChanged() { if (emailMenu.shown) emailMenu.place() }
+    }
+    onWidthChanged: if (emailMenu.shown) emailMenu.place()
+    onXChanged: if (emailMenu.shown) emailMenu.place()
     function chooseEmail() { emailMenu.open(sendButton, card.p.emails.map(m => ({ id: m.value, text: m.value, glyph: "mail", detail: m.label || "email" }))) }
     // A new contact at the window's top right, as Tasks' New task and Calendar's New (Jari, #3977); with one pane the
     // list's search keeps its glyph for it instead
