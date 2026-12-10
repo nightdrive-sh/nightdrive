@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.kit as Kit
 
 // A code to type on another device, in the middle of the screen: AirPlay's PIN when an iPhone connects
 // (plugins/airplay-receiver), LocalSend's when a phone sends (plugins/localsend/lib/codes.py). A notification of it went unnoticed, and the device waits for it. Floats as the Claude
@@ -60,6 +61,9 @@ PanelWindow {
         }
     }
 
+    // The apps' look, for Close: the kit's AppButton with its key as a cap, as ClaudeConfirm.qml's (#4974)
+    Kit.AppLook { id: look }
+
     Rectangle {
         id: card
         anchors.centerIn: parent
@@ -94,7 +98,8 @@ PanelWindow {
                         text: win.title
                         textFormat: Text.PlainText   // the title and text may hold a name a device gave itself
                         color: Theme.title
-                        font { family: Theme.font; pixelSize: Theme.size.text; bold: true }
+                        // A dialog's title: lead and demibold, as ClaudeConfirm's (Inter's bold reads heavy)
+                        font { family: Theme.font; pixelSize: Theme.size.lead; weight: Theme.weight.demibold }
                     }
                     Text {
                         width: parent.width
@@ -115,9 +120,11 @@ PanelWindow {
                 font { family: Theme.font; pixelSize: Theme.px(44); weight: Theme.weight.demibold }
             }
 
-            ClaudeWriteButton {
+            // Esc on its cap; Enter closes it too (keys above)
+            Kit.AppButton {
                 anchors.right: parent.right
-                keys: ["Esc"]; label: "Close"
+                c: look; large: true
+                glyph: "x"; label: "Close"; cap: "Esc"
                 onClicked: win.hide()
             }
         }
