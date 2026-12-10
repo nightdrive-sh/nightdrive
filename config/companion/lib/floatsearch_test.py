@@ -94,6 +94,14 @@ for (const app of ["inbox", "notes", "deck"]) {
     await sleep(800);
     o.escaped = await count('.irow');
     o.open = await ev(`!!document.querySelector('body > .inbox')`);
+    // words typed, the view closed and opened again before their delay: the new one isn't searched for them
+    await type("deck");
+    await ev(`document.querySelector('body > .inbox').dispatchEvent(new Event('leave'))`);
+    await until(`!document.querySelector('body > .inbox')`, 2000);
+    await ev(`document.querySelector('[data-app="inbox"]').click()`);
+    await until(`!!document.querySelector('body > .inbox .irow')`);
+    await sleep(800);
+    o.reopened = await count('.irow');
   } else if (app === "notes") {
     o.before = await count('.nrow');
     await type("pulla"); await sleep(800);
@@ -108,6 +116,8 @@ for (const app of ["inbox", "notes", "deck"]) {
     o.found = await count('[data-artist]');
     o.title = await ev(`document.querySelector('body > .deck .af-name').textContent`);   // still Search (#4983), not Shelf
     o.kept = await ev(`document.querySelector('.af-find input').value`);
+    await ev(`document.querySelector('.fs-clear').click()`); await sleep(300);
+    o.cleared = await count('[data-artist]');           // × empties the page too, not only the field
   }
 }
 console.log(JSON.stringify(out));
@@ -176,12 +186,14 @@ class FloatSearchTest(unittest.TestCase):
         self.assertEqual(i["cleared"], i["before"])         # × brings the whole list back
         self.assertEqual(i["escaped"], i["before"])         # Escape too, the view left open
         self.assertTrue(i["open"])
+        self.assertEqual(i["reopened"], i["before"])
         self.assertLess(n["found"], n["before"])
         self.assertEqual(n["cleared"], n["before"])
         self.assertEqual(d["typing"], 0)                    # Deck: on Enter or the magnifier only
         self.assertGreater(d["found"], 0)
         self.assertEqual(d["title"], "Search")
         self.assertEqual(d["kept"], "the")
+        self.assertEqual(d["cleared"], 0)
 
     def test_phone(self):
         self.check(390, 844)

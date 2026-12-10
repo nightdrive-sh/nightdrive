@@ -27,7 +27,9 @@ export function wireSearch(root, { find, delay = 0 }) {
   root.addEventListener("input", e => {
     if (!delay || !e.target.matches(".af-find input")) return;
     clearTimeout(timer);
-    timer = setTimeout(() => find(e.target.value), delay);
+    const input = e.target;
+    // not once the view has closed: another opened meanwhile would be searched for words its field doesn't show
+    timer = setTimeout(() => input.isConnected && find(input.value), delay);
   });
   root.addEventListener("submit", e => {
     const input = field(e);

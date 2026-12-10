@@ -128,10 +128,15 @@ async function openArtist(id, name, shelf) {
 
 async function find(q) {
   const page = top();
-  view.query = q.trim();
-  if (view.query.length < 2) return;
+  const words = view.query = q.trim();
+  // emptied (its × or Escape): the page as it opened, not the last words' results under an empty field
+  if (!words) { page.results = null; page.error = ""; page.busy = false; return render(); }
+  if (words.length < 2) return;
   page.busy = true; page.error = ""; render();
-  try { page.results = await spotify("search", view.query); } catch (e) { page.error = e.message; }
+  let got = null, error = "";
+  try { got = await spotify("search", words); } catch (e) { error = e.message; }
+  if (view?.query !== words) return;       // emptied or searched again meanwhile: those words' answer is the one shown
+  page.results = got; page.error = error;
   page.busy = false;
   render();
 }
