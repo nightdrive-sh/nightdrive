@@ -11,6 +11,7 @@ import { data, follow, loadLibrary, loadPlaying, loadSpeakers, onDeck, send, spo
 import { albums, heading, PAGES } from "./deckrows.js";
 import { barHtml, bindInputs, busy, nowPage, playerClick, speakersSheet, tick } from "./deckplayer.js";
 import { glyph } from "./glyph.js";
+import { searchHtml, wireSearch } from "./floatsearch.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
 import { onOff } from "./off.js";
 import { edgeSwipe } from "./swipe.js";
@@ -47,8 +48,9 @@ export function openDeck() {
   document.body.append(el);
   view = { el, stack: [{ kind: "now" }], sheet: false, query: "",
            drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX, list: el.querySelector(".dk-rows") }) };
+  el.querySelector(".af-main").classList.add("af-float");    // Search's field floats at its foot (floatsearch.css)
   el.addEventListener("click", click);
-  el.addEventListener("submit", e => { e.preventDefault(); find(e.target.querySelector("input").value); });
+  wireSearch(el, { find });     // Spotify's search is asked on Enter or the magnifier only, not as you type
   // a cover that didn't load (none, the computer gone): the music glyph's box in its place (no inline onerror: CSP)
   el.addEventListener("error", e => {
     if (e.target.tagName === "IMG") { e.target.parentElement?.classList.add("none"); e.target.remove(); }
@@ -151,8 +153,7 @@ function pageHead(p) {
   const acts = (p.kind === "shelf" ? `<div class="dk-switch"><button data-shelf-by="artists" class="${p.albums ? "" : "on"}">Artists</button>
     <button data-shelf-by="albums" class="${p.albums ? "on" : ""}">Albums</button></div>` : "")
     + `<button class="pill main af-add" data-pick="${from}" aria-label="Pick for me">${glyph("dices")}<span>Pick for me</span></button>`;
-  const find = p.kind === "search" ? `<form class="af-find"><input type="search" enterkeyhint="search" placeholder="Artists, albums and songs"
-    aria-label="Search Spotify" autocomplete="off" value="${esc(view.query)}"><button class="pill" type="submit">${glyph("search")}</button></form>` : "";
+  const find = p.kind === "search" ? searchHtml({ placeholder: "Artists, albums and songs", label: "Search Spotify", value: view.query }) : "";
   return { title, sub, acts, find };
 }
 

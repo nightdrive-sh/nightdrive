@@ -6,8 +6,8 @@
 .dk-switch { display: flex; padding: 3px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); flex: none; }
 .dk-switch button { padding: 6px 12px; border-radius: 7px; font-size: var(--fs-small); color: var(--muted); }
 .dk-switch button.on { background: var(--sel); color: var(--title); }
-.dk-findbox:empty { display: none; }
-.af-find .pill { width: 52px; padding: 0; flex: none; }
+/* Search's field floats at the page's foot (floatsearch.css): its box no part of the column */
+.dk-findbox { display: contents; }
 .dk-rows { display: flex; flex-direction: column; }
 /* each row its own height: a scrolled column would shrink them to min-height, a reason drawn over the next row (#4507) */
 .dk-rows > * { flex: none; }
@@ -93,6 +93,8 @@
 .dv-player { position: relative; display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-radius: 14px;
           background: var(--card); border: 1px solid var(--line); overflow: hidden; }
 .dv-player:empty { display: none; }
+/* While the keyboard is up (keyboard.js), typing in Search: the bar makes way, so the field sits on the keyboard (#4995) */
+html.kb .deck .dv-player { display: none; }
 .dk-bar-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
 .dv-player .dk-btn.dk-main { width: 44px; height: 44px; border-radius: 22px; margin: 0 4px; }
 .dk-line { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--primary); transition: width 1s linear; }

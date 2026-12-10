@@ -79,21 +79,15 @@
           display: flex; align-items: center; }
 .af-day:first-child { padding-top: 6px; }
 .af-empty { color: var(--dim); text-align: center; padding: 48px 24px; max-width: 34em; margin: 0 auto; }
-/* A search over the list (Notes, Inbox, Deck's Search): under the head, the rows' inset */
-.af-find { display: flex; gap: 8px; margin: 0 6px 0 20px; flex: none; }
-.af-find input { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px;
-                 border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 16px; outline: none; }
-.af-find input:focus { border-color: var(--primary); }
 .af-app.narrow .af-item { margin: 2px 0; width: 100%; padding-inline: 8px; }
 .af-app.narrow .af-day { padding-left: 8px; }
-.af-app.narrow .af-find { margin: 0; }
 
 /* In a view over the whole screen (.detail: Deck, Notes, Inbox) the frame fills it, its drawer to the screen's edges */
 .detail > .af-app { flex: 1; }
 .detail .af-app.narrow .af-side { top: -16px; bottom: -16px; }
 .detail .af-app.narrow .af-scrim { inset: -16px; }
 
-/* A list with what is open in it beside it (Notes, Inbox): the list's column (its search over it, the rows) and the
+/* A list with what is open in it beside it (Notes, Inbox): the list's column (the rows, its search floating at their foot: floatsearch.css) and the
    pane, a card. Where they don't fit side by side (a phone, an iPad upright) one at a time: the list under the head,
    or the one open (.reading) in their place, the head too, as Tasks' page (taskpage.css .paged) */
 .af-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 16px; }

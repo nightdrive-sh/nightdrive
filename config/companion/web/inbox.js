@@ -32,6 +32,7 @@ import { data, load as loadList, mark, onInbox, readMessage, senderLabel, sender
 import { buttonClick, buttonsHTML } from "./inboxbuttons.js";
 import { openPictures, viewerPop } from "./lightbox.js";
 import { onPanes, viewsWide } from "./sidepanel.js";
+import { searchHtml, wireSearch } from "./floatsearch.js";
 
 const NARROW_PX = 1100;  // the frame narrower than this: the sidebar a drawer (the list and the message beside it need the rest)
 const DAY_MS = 864e5;
@@ -44,7 +45,7 @@ const VIEWS = [
   { key: "archive", glyph: "archive", label: "Archive" },
 ];
 let view = null;        // { el, msg: the one open, whole, or null, scope: inbox|unread|archive, drawer: open(on) }
-let lastLook = 0, searchTimer = 0;
+let lastLook = 0;
 
 // The list and what is open side by side: a landscape iPad with the side panel closed (sidepanel.js)
 const wide = viewsWide;
@@ -78,23 +79,15 @@ export function openInbox() {
   // The apps' frame (appframe.js, #4367): the sidebar, the head with ← and the scope's name and count, the list
   el.innerHTML = frameHtml({
     title: "Inbox", label: "Inbox, unread and archive",
-    body: `<div class="af-split"><section class="ilist">
-        <div class="af-find">${glyph("search", "ifind")}<input class="isearch" type="search" placeholder="Search inbox" aria-label="Search the messages" autocomplete="off"></div>
-        <nav class="af-list irows" aria-label="Messages"></nav></section>
+    body: `<div class="af-split"><section class="ilist af-float">
+        <nav class="af-list irows" aria-label="Messages"></nav>
+        ${searchHtml({ cls: "isearch", placeholder: "Search inbox", label: "Search the messages" })}</section>
       <article class="af-pane imsg"></article></div>`,
   });
   document.body.append(el);
   view = { el, msg: null, scope: "inbox", drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
   el.addEventListener("click", click);
-  const field = el.querySelector(".isearch");
-  field.addEventListener("input", () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => find(field.value), SEARCH_MS);
-  });
-  field.addEventListener("keydown", e => {
-    if (e.key === "Escape" && field.value) { e.stopPropagation(); field.value = ""; find(""); }
-    else if (e.key === "Enter") { clearTimeout(searchTimer); find(field.value); field.blur(); }
-  });
+  wireSearch(el, { find, delay: SEARCH_MS });
   playerFallback(el.querySelector(".imsg"));
   edgeSwipe(el, back);
   el.addEventListener("leave", () => closeView());     // the top bar's ← (viewbar.js, #4984)
@@ -163,7 +156,6 @@ function closeView() {
 
 function shut() {
   if (!view) return;
-  clearTimeout(searchTimer);
   view.el.remove();
   view = null;
   loadList({ archived: false, query: "" });      // the home's card reads the inbox's list again

@@ -7,6 +7,7 @@
 // computer off and with no network, and its line under the title says how the sync stands.
 // The view and an open note are steps in the browser's history, so Back and the edge swipe go back one.
 import { esc } from "./api.js";
+import { searchHtml, wireSearch } from "./floatsearch.js";
 import { glyph } from "./glyph.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
 import { linkTrouble, syncTrouble } from "./viewhead.js";
@@ -20,7 +21,7 @@ const LOOK_MS = 3000;           // how often the open view asks again: a change 
 const SEARCH_MS = 250;
 const NARROW_PX = 1100;         // the frame narrower than this: the folders a drawer (the list and the note need the rest)
 let view = null;    // { el, scope: { kind: all|folder|tag, value }, query, found, drawer: open(on) }
-let lastLook = 0, searchTimer = 0;
+let lastLook = 0;
 
 // The list and what is open side by side: a landscape iPad with the side panel closed (sidepanel.js)
 const wide = viewsWide;
@@ -35,19 +36,16 @@ export function openNotes() {
   el.innerHTML = frameHtml({
     title: "Notes", label: "Folders and tags",
     actions: `<button class="pill main af-add nnew" aria-label="New note">${glyph("plus")}<span>New note</span></button>`,
-    body: `<div class="af-split"><section class="nlist">
-        <div class="af-find"><input class="nsearch" type="search" placeholder="Search" aria-label="Search the notes" autocomplete="off"></div>
-        <div class="af-list nrows"></div></section>
+    body: `<div class="af-split"><section class="nlist af-float">
+        <div class="af-list nrows"></div>
+        ${searchHtml({ cls: "nsearch", placeholder: "Search notes", label: "Search the notes" })}</section>
       <article class="af-pane nnote"></article></div>`,
   });
   document.body.append(el);
   view = { el, scope: { kind: "all", value: "" }, query: "", found: null,
            drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
   el.addEventListener("click", click);
-  el.querySelector(".nsearch").addEventListener("input", e => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => find(e.target.value), SEARCH_MS);
-  });
+  wireSearch(el, { find, delay: SEARCH_MS });
   initNotePage(el.querySelector(".nnote"), {
     back: () => closeNote(),
     saved: () => look(),
