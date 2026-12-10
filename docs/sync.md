@@ -88,14 +88,18 @@ nightdrive sync programs add dnf htop             # one installed before the lis
   one installed with `sudo dnf install` in a terminal: add those with `sync programs add dnf NAME`.
 - **Asked first**: in a terminal a sync lists what comes and asks. Elsewhere (Settings › Hub's *Sync settings*, a
   script) it only says what is missing, and Settings › Hub has *Install programs from your other computers…*, which
-  opens a terminal: dnf asks for your password there, and a plugin's installer may ask its own questions.
+  opens a terminal: dnf asks for your password there, and a plugin's installer may ask its own questions. A plugin
+  from elsewhere asks first whether you trust its address (`plugins add`'s question), as its code runs as you.
 - **Not for this machine**: a package that isn't in this machine's repositories (another architecture's, Asahi's ARM
   or a PC's x86, or a repository only the other machine has) and a Flatpak that Flathub hasn't got for it are skipped
-  and named. A failed install is named too; the rest go on, and it is offered again with the next sync.
+  and named, and Settings › Hub doesn't offer it again (an install looks again). A failed install is named too; the
+  rest go on, and it is offered again with the next sync.
 - **Not here**: `skip` keeps one off this machine and on the list for the others: it is this machine's own value
   (`machines/<machine>/programs.json`, the program's key set to `null`).
-- **Removed elsewhere**: a program removed on another machine leaves the list. A sync here says it is still installed,
-  and you remove it here yourself if you want to.
+- **Removed elsewhere**: a program removed on another machine leaves the list. A sync here, `sync status` and
+  Settings › Hub say it is still installed until you remove it here yourself, if you want to.
+- An install through `nightdrive software` (or Claude) that is still running after its wait isn't put on the list:
+  `sync programs add` puts it there.
 
 ## Folders
 

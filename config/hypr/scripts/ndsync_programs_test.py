@@ -79,8 +79,17 @@ class ProgramsTest(unittest.TestCase):
         self.assertEqual(sorted(self.b.has()["installed"]), [
             "flatpak:org.gimp.GIMP", "plugin:my_ext", "plugin:slack", "webapp:clockify"])
         with open(os.path.join(self.b.state, "status.json")) as f:
-            left = [m["key"] for m in json.load(f)["programs"]["missing"]]
-        self.assertEqual(left, ["plugin:home-assistant", "dnf:htop"])
+            pr = json.load(f)["programs"]
+        self.assertEqual([m["key"] for m in pr["missing"]], ["plugin:home-assistant"])
+        self.assertEqual([m["key"] for m in pr["unavailable"]], ["dnf:htop"])
+        # Not offered again by the next sync (Settings › Hub's row): only the failed one is
+        r = json.loads(self.b.nsync("--json").stdout)["programs"]
+        self.assertEqual([m["key"] for m in r["missing"]], ["plugin:home-assistant"])
+        self.assertEqual([m["key"] for m in r["unavailable"]], ["dnf:htop"])
+        # Skipped here: off the status at once
+        self.programs(self.b, "skip", "plugin", "home-assistant")
+        with open(os.path.join(self.b.state, "status.json")) as f:
+            self.assertEqual(json.load(f)["programs"]["missing"], [])
 
     def test_not_here_is_never_installed_here(self):
         self.a.nsync("join", "--name", "a")
@@ -110,10 +119,39 @@ class ProgramsTest(unittest.TestCase):
         self.programs(self.a, "forget", "flatpak", "org.gimp.GIMP")
         out = self.a.nsync().stdout
         self.assertIn("programs › org.gimp.GIMP (Flatpak): removed", out)
+        r = json.loads(self.b.nsync("--json").stdout)       # Settings › Hub's sync: said there, and kept
+        self.assertEqual([m["key"] for m in r["programs"]["removed_here"]], ["flatpak:org.gimp.GIMP"])
         out = self.b.nsync().stdout
         self.assertIn("Removed on another machine, still installed here: org.gimp.GIMP (Flatpak)", out)
+        self.assertIn("Removed on another machine, still installed here: org.gimp.GIMP", self.b.nsync("status").stdout)
         self.assertIn("flatpak:org.gimp.GIMP", self.b.has()["installed"])
         self.assertNotIn("flatpak:org.gimp.GIMP", self.b.get("programs"))
+        # Once it is gone here too, it isn't said any more
+        has = self.b.has()
+        has["installed"].remove("flatpak:org.gimp.GIMP")
+        self.b.machine(has)
+        self.assertNotIn("Removed on another machine", self.b.nsync().stdout)
+
+    def test_a_join_keeps_what_was_on_the_list_before(self):
+        self.a.nsync("join", "--name", "a")
+        self.programs(self.b, "add", "dnf", "ripgrep")         # installed before b joined
+        self.b.nsync("join", "--name", "b")
+        self.assertIn("dnf:ripgrep", self.b.get("programs"))
+        self.assertIn("flatpak:org.gimp.GIMP", self.b.get("programs"))
+        self.a.nsync()
+        self.assertIn("dnf:ripgrep", self.a.get("programs"))
+
+    def test_a_seed_that_couldnt_read_is_tried_again(self):
+        has = dict(A_HAS, unread=True)
+        self.a.machine(has)
+        out = self.a.nsync("join", "--name", "a").stdout
+        self.assertIn("The programs installed here couldn't be read", out)
+        self.assertNotIn("plugin:home-assistant", self.a.get("programs") if os.path.exists(
+            os.path.join(self.a.settings, "programs.json")) else {})
+        has.pop("unread")
+        self.a.machine(has)
+        self.a.nsync()
+        self.assertIn("plugin:home-assistant", self.a.get("programs"))
 
     def test_a_web_app_removed_takes_its_ready_made_plugin_along(self):
         self.a.nsync("join", "--name", "a")
@@ -170,9 +208,11 @@ class EntryTest(unittest.TestCase):
             "dnf:htop": {}, "dnf:-y": {}, "dnf:https://x/a.rpm": {}, "flatpak:org.gimp.GIMP": {}, "flatpak:gimp": {},
             "plugin:keyd": {}, "plugin:ext": {"url": "file:///etc"}, "plugin:Bad": {}, "webapp:ok": {
                 "name": "OK", "url": "https://ok.example"}, "webapp:js": {"name": "JS", "url": "javascript:alert(1)"},
-            "webapp:nl": {"name": "a\nb", "url": "https://x"}, "rpm:htop": {}, "dnf:x": "not an object"})
+            "webapp:nl": {"name": "a\nb", "url": "https://x"}, "rpm:htop": {}, "dnf:x": "not an object",
+            # Its file would be webapp-slack: another web app's, written over
+            "webapp:chat2": {"name": "Slack", "url": "https://other.example"}})
         self.assertEqual([e.key for e in good], ["plugin:keyd", "dnf:htop", "flatpak:org.gimp.GIMP", "webapp:ok"])
-        self.assertEqual(len(bad), 9)
+        self.assertEqual(len(bad), 10)
 
     def test_removed_and_changes(self):
         old, new = b'{"dnf:htop": {}, "flatpak:org.gimp.GIMP": {}}', b'{"dnf:htop": {}, "dnf:ripgrep": {}}'

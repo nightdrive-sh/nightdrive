@@ -249,6 +249,12 @@ def joined(r, me, host, mine, result):
     gone = {"machines/%s/" % host, "machines/%s/" % me}
     files = {p: o for p, o in rf.items() if not any(p.startswith(g) for g in gone)}
     files.update(own_files(mf, me, host))
+    # What this machine had on its program list (installed before it joined, its seed) joins the Hub's (#3361): the
+    # others install it too
+    theirs = programs.load(r.blob(rf.get("programs.json")))
+    both = dict(programs.load(r.blob(mf.get("programs.json"))), **theirs)
+    if both != theirs:
+        files["programs.json"] = ndsettings.dumps(both).encode()
     tree = r.tree(files)
     if tree == r.text("rev-parse", result + "^{tree}") and r.is_ancestor(mine, result):
         return result
@@ -387,14 +393,12 @@ def cmd_join(a):
     if not NAME_RE.match(me):
         raise Stop("%r can't be a machine's name: letters, digits, - and _, at most 32 (--name NAME)" % me)
     ndsettings.migrate()        # the files from before, into the folder that is committed
+    warnings = []
+    if not a.dry_run:
+        seed(warnings)          # kept through the join (joined())
     with lock():
         st = run(a, me, joining=True)
-        # After the join, whose settings are the Hub's: this machine's programs are added to them and sent at once
-        if st["state"] == "ok" and not a.dry_run and seed(st["warnings"]):
-            again = run(a, me)
-            st.update(state=again["state"], error=again.get("error"), sent=again.get("sent"),
-                      programs_removed=again.get("programs_removed"), conflicts=again.get("conflicts"),
-                      here=st.get("here", []) + again.get("here", []))
+    st["warnings"] = warnings + st.get("warnings", [])
     return with_programs(a, st, joined=True)
 
 

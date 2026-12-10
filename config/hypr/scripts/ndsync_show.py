@@ -121,6 +121,9 @@ def status(a, st):
     if missing:
         out.append("%d program%s from the other machines to install here: nightdrive sync programs install"
                    % (len(missing), "" if len(missing) == 1 else "s"))
+    gone = [r["name"] for r in (st.get("programs") or {}).get("removed_here") or [] if isinstance(r, dict)]
+    if gone:
+        out.append("Removed on another machine, still installed here: %s" % ", ".join(gone))
     lines("Changed here since:", st.get("here"), out)
     for m, items in sorted((st.get("elsewhere") or {}).items()):
         lines("Changed on %s (as last fetched):" % m, items, out)

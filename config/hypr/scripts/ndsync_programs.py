@@ -73,10 +73,28 @@ def entry(key, value):
         if not isinstance(name, str) or not 0 < len(name) <= 80 or re.search(r"[\x00-\x1f\x7f]", name) or \
                 not isinstance(url, str) or not WEB_URL.match(url):
             return None
+        # webapp-add names its file after the name: another id would never be seen as installed, and its install
+        # would write over the web app (and its profile, its logins) that has the name's file
+        if slugify(name) != ident:
+            return None
     if kind == "plugin" and value.get("url") is not None and \
             not (isinstance(value["url"], str) and GIT_URL.match(value["url"])):
         return None
     return Entry(kind, ident, value, key)
+
+
+def slugify(name):
+    """webapp-add's slugify: lower case, a space as -, only a-z 0-9 -."""
+    return "".join(c for c in name.replace(" ", "-").lower() if c in "abcdefghijklmnopqrstuvwxyz0123456789-")
+
+
+def load(b):
+    """programs.json's bytes as a dict ({} when missing or broken)."""
+    try:
+        v = json.loads(b) if b else {}
+    except ValueError:
+        return {}
+    return v if isinstance(v, dict) else {}
 
 
 def entries(values):
@@ -192,23 +210,11 @@ def seed(system=None):
 
 def removed(old, new):
     """The keys a sync took off the list (programs.json's bytes before and after)."""
-    def keys(b):
-        try:
-            v = json.loads(b) if b else {}
-        except ValueError:
-            return set()
-        return set(v) if isinstance(v, dict) else set()
-    return sorted(keys(old) - keys(new))
+    return sorted(set(load(old)) - set(load(new)))
 
 
 def changes(old, new):
     """programs.json's change as lines a person reads, for sync's report."""
-    def load(b):
-        try:
-            v = json.loads(b) if b else {}
-        except ValueError:
-            return {}
-        return v if isinstance(v, dict) else {}
     o, n = load(old), load(new)
     out = []
     for k in sorted(set(o) | set(n)):
@@ -221,22 +227,29 @@ def changes(old, new):
 
 # --- This machine ----------------------------------------------------------------------------------------------------
 
-def plan(values, system, removed_keys=()):
-    """What this machine lacks of values (the list as it uses it): {missing: [Entry], installed: [Entry],
-    removed_here: [Entry] (taken off the list elsewhere, still here), bad: [key]}."""
+def plan(values, system, removed_keys=(), away_keys=()):
+    """What this machine lacks of values (the list as it uses it): {missing: [Entry], unavailable: [Entry] (missing,
+    but the last install found it isn't for this machine: away_keys), installed: [Entry], removed_here: [Entry]
+    (taken off the list elsewhere, still here), bad: [key]}."""
     ents, bad = entries(values)
-    gone, _ = entries({k: {} for k in removed_keys if k.split(":")[0] != "webapp"})
-    gone += [Entry("webapp", k.split(":", 1)[1], {"name": k.split(":", 1)[1]}, k)
-             for k in removed_keys if k.startswith("webapp:") and entry(k, {"name": "x", "url": "https://x"})]
+    gone = []
+    for k in removed_keys:
+        ident = k.split(":", 1)[-1]
+        e = entry(k, {"name": ident, "url": "https://x"} if k.startswith("webapp:") else {})
+        if e and k not in values:
+            gone.append(e)
     have = system.installed(ents + gone)
-    return {"missing": [e for e in ents if e.key not in have], "installed": [e for e in ents if e.key in have],
+    lack = [e for e in ents if e.key not in have]
+    return {"missing": [e for e in lack if e.key not in away_keys],
+            "unavailable": [e for e in lack if e.key in away_keys], "installed": [e for e in ents if e.key in have],
             "removed_here": [e for e in gone if e.key in have], "bad": bad}
 
 
 def as_json(p, system):
     def rows(es):
         return [{"key": e.key, "source": e.kind, "id": e.id, "name": label(e, system)} for e in es]
-    return {"missing": rows(p["missing"]), "removed_here": rows(p["removed_here"]), "not_here": skipped()}
+    return {"missing": rows(p["missing"]), "unavailable": rows(p.get("unavailable", [])),
+            "removed_here": rows(p["removed_here"]), "not_here": skipped()}
 
 
 def save_status(programs):
@@ -256,11 +269,25 @@ def save_status(programs):
     os.replace(tmp, path)
 
 
+def drop_from_status(key):
+    """A program skipped here: off the status's lists until the next sync looks again."""
+    try:
+        with open(status_file()) as f:
+            pr = json.load(f).get("programs")
+    except (OSError, ValueError, AttributeError):
+        return
+    if isinstance(pr, dict):
+        for name in ("missing", "unavailable"):
+            pr[name] = [r for r in pr.get(name) or [] if r.get("key") != key]
+        pr["not_here"] = skipped()
+        save_status(pr)
+
+
 def install(p, system, yes=False, tty=None):
     """Says what comes and what is skipped, asks (in a terminal, unless yes), installs, and says how it went. A
     failure is said and the rest go on. Returns the exit status: 1 when one failed."""
     tty = sys.stdin.isatty() if tty is None else tty
-    missing = p["missing"]
+    missing = p["missing"] + p.get("unavailable", [])
     skip = skipped()
     if not missing:
         print("Every program on the list is installed here." + (
@@ -278,7 +305,9 @@ def install(p, system, yes=False, tty=None):
         for e in missing:
             if e.key in away:
                 print("  %s: %s" % (shown(e, system), away[e.key]))
+        print("  (never offered here again: nightdrive sync programs skip SRC ID)")
     if not todo:
+        save_status(as_json(dict(p, missing=[], unavailable=missing), system))
         return 0
     if not yes:
         if not tty:
@@ -302,8 +331,9 @@ def install(p, system, yes=False, tty=None):
         print("Skipped, not for %s: %s." % (system.arch, ", ".join(shown(e, system) for e in missing if e.key in away)))
     if skip:
         print("Not on this machine (your choice): %s." % ", ".join(skip))
-    left = [e for e in missing if e not in done]
-    save_status(as_json(dict(p, missing=left), system))
+    # What isn't for this machine is kept apart, so Settings › Hub doesn't offer it again and again
+    save_status(as_json(dict(p, missing=[e for e in todo if e not in done],
+                             unavailable=[e for e in missing if e.key in away]), system))
     return EXIT_FAILED if failed else 0
 
 
@@ -311,7 +341,12 @@ def after_sync(st, values):
     """sync's part: what this machine lacks of the list (values), in st["programs"] and the status Settings › Hub
     reads. Returns (the plan, the system) for the install that may follow."""
     system = ndsync_system.system()
-    p = plan(values, system, st.get("programs_removed") or [])
+    # The last sync's (status.json): a removal elsewhere is said until it is gone here or back on the list, and what
+    # the last install found isn't for this machine isn't offered again by Settings › Hub (an install looks again)
+    last = st.get("programs") or {}
+    gone = set(st.get("programs_removed") or []) | {r.get("key") for r in last.get("removed_here", [])}
+    away = {r.get("key") for r in last.get("unavailable", [])}
+    p = plan(values, system, sorted(k for k in gone if isinstance(k, str)), away)
     st["programs"] = as_json(p, system)
     if st.get("state") == "ok":
         save_status(st["programs"])
@@ -385,6 +420,7 @@ def main(argv):
             k = key_of(*rest)
             if cmd == "skip":
                 ndsettings.override(AREA, {k: None})
+                drop_from_status(k)
                 print("%s won't be installed on this machine (unskip undoes it)." % k)
             else:
                 print("%s is installed here again by the next sync." % k if ndsettings.share(AREA, [k])

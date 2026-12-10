@@ -169,6 +169,11 @@ Item {
             r.push({ kind: "syncterm", name: "Install programs from your other computers…", glyph: "package-plus",
                      sub_cmd: "programs install", summary: missing.length + "",
                      sub: missing.map(m => m.name).join(", ") })
+        // Never removed here by a sync: said until it is removed here too, or back on the list
+        const gone = (sst.programs || {}).removed_here || []
+        if (gone.length)
+            r.push({ kind: "note", name: "Removed on another computer, still here: " + gone.map(m => m.name).join(", ")
+                                         + " (Launcher › System › Remove)" })
         return r
     }
 

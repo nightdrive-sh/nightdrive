@@ -36,9 +36,15 @@ def _run(cmd, timeout=120, quiet=True, env=None):
     try:
         p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=quiet, text=True, timeout=timeout,
                            env=dict(os.environ, LC_ALL="C", **(env or {})))
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError:
         return 127, ""
+    except subprocess.TimeoutExpired:
+        return 124, ""
     return p.returncode, p.stdout or ""
+
+
+class Unread(Exception):
+    """A source that didn't answer (a failure, a timeout): what it has isn't known, which isn't "nothing"."""
 
 
 def _loud(cmd, env=None):
@@ -73,8 +79,10 @@ class System:
     def plugins(self):
         """{id: {name, default, install, installed, group, dir, external}} from `nightdrive plugins`."""
         if self._plugins is None:
+            rc, out = _run([NIGHTDRIVE, "plugins"], timeout=180)
+            if rc or not out.strip():
+                raise Unread("nightdrive plugins didn't answer (%d)" % rc)
             self._plugins = {}
-            _, out = _run([NIGHTDRIVE, "plugins"], timeout=180)
             for line in out.splitlines():
                 f = line.split("\t")
                 if len(f) >= 11:
@@ -90,12 +98,16 @@ class System:
         return public(out.strip()) or None
 
     def user_flatpaks(self):
-        _, out = _run(["flatpak", "list", "--app", "--user", "--columns=application"])
+        rc, out = _run(["flatpak", "list", "--app", "--user", "--columns=application"])
+        if rc not in (0, 127):          # 127: no Flatpak on this machine, so none of its apps
+            raise Unread("flatpak list failed (%d)" % rc)
         return [l.strip() for l in out.splitlines() if l.strip()]
 
     def webapps(self):
         """[(slug, name, url)] of the web apps here."""
-        _, out = _run([os.path.join(HERE, "webapp-remove"), "--list"], timeout=20)
+        rc, out = _run([os.path.join(HERE, "webapp-remove"), "--list"], timeout=20)
+        if rc:
+            raise Unread("webapp-remove --list failed (%d)" % rc)
         return [(f[0], f[1], f[3]) for f in (l.split("\t") for l in out.splitlines()) if len(f) >= 4]
 
     def installed(self, entries):
@@ -147,7 +159,7 @@ class System:
         dnf = [e for e in entries if e.kind == "dnf"]
         if dnf:
             print("==> dnf: %s" % " ".join(e.id for e in dnf))
-            rc = _loud(["sudo", "dnf", "install", "-y", "--skip-unavailable"] + [e.id for e in dnf])
+            rc = _loud(["sudo", "dnf", "install", "-y", "--skip-unavailable", "--skip-broken"] + [e.id for e in dnf])
             have = self.installed(dnf)
             res.update({e.key: None if e.key in have else "dnf couldn't install it (exit %d)" % rc for e in dnf})
         flat = [e for e in entries if e.kind == "flatpak"]
@@ -168,7 +180,8 @@ class System:
         url = e.value.get("url")
         if e.id not in self.plugins() and url:
             print("==> Adding the plugin %s from %s" % (e.id, url))
-            if _loud([NIGHTDRIVE, "plugins", "add", "--yes", url, e.id]):
+            # Its own question, not sync's: its code runs as you, and the address came from another machine
+            if _loud([NIGHTDRIVE, "plugins", "add", url, e.id]):
                 return "couldn't add it from %s" % url
         rc = _loud([NIGHTDRIVE, "plugins", "install", e.id])
         return None if rc == 0 else "its installer failed (exit %d)" % rc
@@ -176,7 +189,8 @@ class System:
 
 class Fake:
     """The tests' machine: NIGHTDRIVE_PROGRAMS_FAKE's JSON {arch, installed: [key], unavailable: {key: why},
-    fail: {key: why}, plugins: {id: {...}}, user_flatpaks: [id], webapps: [[slug, name, url]]}."""
+    fail: {key: why}, plugins: {id: {...}}, user_flatpaks: [id], webapps: [[slug, name, url]], unread: true (its
+    Flatpaks can't be read)}."""
 
     def __init__(self, path):
         self.path = path
@@ -197,6 +211,8 @@ class Fake:
         return public((self.d.get("plugins", {}).get(ident) or {}).get("url")) or None
 
     def user_flatpaks(self):
+        if self.d.get("unread"):
+            raise Unread("flatpak list failed (1)")
         return list(self.d.get("user_flatpaks", []))
 
     def webapps(self):
