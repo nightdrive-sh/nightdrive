@@ -19,7 +19,9 @@ Column {
     signal escaped()
     signal refused()
     spacing: 6
+    // No label and no hint: the field alone, its label beside it in the caller's own row (Files' Save bar, #4963)
     Row {
+        visible: root.label !== "" || root.hint !== ""
         spacing: 8
         Text { id: title; textFormat: Text.PlainText; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
         Text {

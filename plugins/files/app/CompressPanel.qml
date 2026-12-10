@@ -4,7 +4,7 @@ import qs.kit
 import "Format.js" as Format
 
 // c: the marked files, or the picked one, packed into an archive in the folder on show (lib/pack.py through Ops). The
-// panel asks the archive's name (one file's or folder's own, several the folder's: "Projects") and its format as chips:
+// panel asks the archive's name (one file's or folder's own, several the folder's: "Projects") and its format as segments:
 // zip opens anywhere (a Mac, Windows), tar.gz and tar.xz keep Linux's links and modes, xz smaller and slower, tar
 // unsqueezed for what is squeezed already (photos, videos). ↑ ↓ in the name or Tab to the chips changes it, ⏎ packs,
 // Esc doesn't. The format last used is the next one's (settings.json, "archive").
@@ -54,7 +54,7 @@ AppPanel {
         textFormat: Text.PlainText
         elide: Text.ElideMiddle
         text: root.paths.length === 1 ? "Compress “" + Format.base(root.paths[0]) + "”" : "Compress " + root.paths.length + " items"
-        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
     }
     AppField {
         id: field
@@ -74,6 +74,7 @@ AppPanel {
         c: root.c
         width: parent.width
         label: "Format"
+        segmented: true                   // four fixed ones, one setting: AppSegments (#4963)
         options: root.formats
         onAccepted: root.pack()
         onEscaped: root.close()
@@ -89,7 +90,15 @@ AppPanel {
     }
     Row {
         spacing: 8
-        AppPanelButton { c: root.c; label: "Compress"; strong: true; keys: ["Enter"]; onClicked: root.pack() }
-        AppPanelButton { c: root.c; label: "Cancel"; keys: ["Esc"]; onClicked: root.close() }
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: "archive"; label: "Compress"; cap: "⏎"
+            onClicked: root.pack()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.close()
+        }
     }
 }

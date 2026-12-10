@@ -26,7 +26,8 @@ Rectangle {
     readonly property bool saving: req !== null && req.mode !== "open"
     readonly property bool naming: req !== null && req.mode === "save"
     readonly property bool small: width < 560
-    readonly property alias field: input
+    readonly property alias field: nameField.input
+    readonly property Item input: nameField.input   // the TextInput, as its functions name it
     readonly property var filters: req && req.filters ? req.filters : []
     property int filterIndex: 0
     readonly property var filter: filters[filterIndex] || null
@@ -75,31 +76,22 @@ Rectangle {
             Layout.maximumWidth: 640          // a name, not a line across a wide window
             spacing: 10
             Text { text: "Name"; color: bar.c.title; font.family: bar.c.font; font.pixelSize: Theme.size.body }
-            Rectangle {
+            // The kit's field (#4963), its label beside it in this row: the bar keeps to one line
+            AppField {
+                id: nameField
                 Layout.fillWidth: true
-                implicitHeight: 30; radius: 7
-                color: "transparent"
-                border.color: input.activeFocus ? bar.c.primary : bar.c.line
-                TextInput {
-                    id: input
-                    anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                    verticalAlignment: TextInput.AlignVCenter
-                    clip: true
-                    color: bar.c.text; font.family: bar.c.font; font.pixelSize: Theme.size.body
-                    selectionColor: bar.c.textSel; selectedTextColor: bar.c.textSelText; selectByMouse: true
-                    Keys.onPressed: e => {
-                        // ⌘C ⌘X (Ctrl+Insert, Ctrl+X): the field copies it itself, after this; the picker keeps it
-                        // on the clipboard once it quits (picker.qml copied)
-                        if ((e.matches(StandardKey.Copy) || e.matches(StandardKey.Cut)) && input.selectedText !== ""
-                            && "copied" in bar.app.manager)
-                            bar.app.manager.copied = input.selectedText
-                        if (TextKeys.key(e, input)) return
-                        const k = e.key
-                        if (k === Qt.Key_Return || k === Qt.Key_Enter) { bar.accept(); e.accepted = true }
-                        else if (k === Qt.Key_Escape) { bar.cancel(); e.accepted = true }
-                        else if (k === Qt.Key_Tab || k === Qt.Key_Down) { bar.app.toList(); e.accepted = true }
-                    }
+                c: bar.c
+                keyFilter: e => {
+                    // ⌘C ⌘X (Ctrl+Insert, Ctrl+X): the field copies it itself, after this; the picker keeps it
+                    // on the clipboard once it quits (picker.qml copied)
+                    if ((e.matches(StandardKey.Copy) || e.matches(StandardKey.Cut)) && input.selectedText !== ""
+                        && "copied" in bar.app.manager)
+                        bar.app.manager.copied = input.selectedText
+                    // Tab and ↓ go to the list; ⏎ and Esc come out as accepted and escaped
+                    if (e.key === Qt.Key_Tab || e.key === Qt.Key_Down) { bar.app.toList(); e.accepted = true }
                 }
+                onAccepted: bar.accept()
+                onEscaped: bar.cancel()
             }
         }
         Item { visible: !bar.naming; Layout.fillWidth: true }

@@ -31,10 +31,10 @@ AppPanel {
         else return
         e.accepted = true
     }
-    Row {
+    Text {
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; text: "Settings"; color: panel.c.title; font.family: panel.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium; width: parent.width - escHint.width }
-        KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: panel.c; keys: "esc" }
+        text: "Settings"
+        color: panel.c.title; font.family: panel.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
     }
     Repeater {
         model: panel.settingRows
@@ -45,27 +45,22 @@ AppPanel {
             width: parent.width
             spacing: 10
             Text { text: modelData.title; color: index === panel.row ? panel.c.title : panel.c.text; font.family: panel.c.font; font.pixelSize: Theme.size.body }
-            Flow {
-                width: parent.width
-                spacing: 8
-                Repeater {
-                    model: settingRow.modelData.choices
-                    delegate: Rectangle {
-                        id: choice
-                        required property var modelData
-                        readonly property bool on: panel.win.settings[settingRow.modelData.key] === modelData[0]
-                        implicitWidth: choiceText.implicitWidth + 32
-                        implicitHeight: 34
-                        radius: height / 2     // a pill, as the apps' buttons (#4102)
-                        color: on ? panel.c.sel : chh.hovered ? panel.c.hover : "transparent"
-                        border.color: on ? panel.c.primary : panel.c.line
-                        HoverHandler { id: chh; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: { panel.row = settingRow.index; panel.win.setting(settingRow.modelData.key, choice.modelData[0]) } }
-                        Text { id: choiceText; anchors.centerIn: parent; text: choice.modelData[1]; color: choice.on ? panel.c.title : panel.c.dim; font.family: panel.c.font; font.pixelSize: Theme.size.small }
-                    }
-                }
+            // The kit's segmented switch (#4963): the panel's own ← → keys pick, as before; its frame in the theme's
+            // colour on the row the keys are on
+            AppSegments {
+                c: panel.c
+                large: true
+                options: settingRow.modelData.choices.map(ch => ({ label: ch[1] }))
+                current: settingRow.modelData.choices.findIndex(ch => ch[0] === panel.win.settings[settingRow.modelData.key])
+                border.color: panel.activeFocus && settingRow.index === panel.row ? panel.c.primary : panel.c.line
+                onPicked: i => { panel.row = settingRow.index; panel.win.setting(settingRow.modelData.key, settingRow.modelData.choices[i][0]) }
             }
             Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint; color: panel.c.faint; font.family: panel.c.font; font.pixelSize: Theme.size.caption }
         }
+    }
+    AppButton {
+        c: panel.c; large: true; panelAnswer: true
+        glyph: "x"; label: "Close"; cap: "Esc"
+        onClicked: panel.win.showSettings = false
     }
 }

@@ -130,17 +130,24 @@ AppPanel {
         onToggled: root.setExecutable(on)
         onAccepted: root.close()
     }
-    // Why there is no switch, when it isn't self-evident (a folder has none, and needs no word)
-    Text {
-        visible: !!root.d && !root.d.can_switch && !root.d.dir
+    // Why there is no switch, when it isn't self-evident (a folder has none, and needs no word): a note, as the kit
+    // says such a thing (#4963)
+    AppNote {
+        visible: !!root.d && !root.d.can_switch && !root.d.dir && text !== ""
         width: parent.width
-        wrapMode: Text.Wrap
+        c: root.c
+        tone: Theme.caution
+        glyph: "circle-alert"
+        closable: false
         text: !root.d ? "" : root.d.link ? "A link: its target's own info says whether it runs."
             : !root.d.mine ? root.d.owner + "'s: only they can change who may run it." : ""
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
     Row {
         spacing: 8
-        AppPanelButton { c: root.c; label: "Close"; strong: true; keys: ["Esc"]; onClicked: root.close() }
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: "x"; label: "Close"; cap: "Esc"
+            onClicked: root.close()
+        }
     }
 }
