@@ -105,6 +105,11 @@ Toast {
         function onNotReady(text) { Qt.callLater(() => { if (!toast.asking) toast.open(panel.field.text) }) }
         function onShowRequested(text, send) { toast.request(text, send) }
         function onHideRequested() { toast.close() }
+        // The bottom bar's button took files (SessionsAsk.qml): they go with the next question, as dropped on the card
+        function onFilesDropped(paths) {
+            if (!toast.asking) toast.reopen()
+            panel.dropFiles(paths)
+        }
         function onDeleteBackRequested(word) { if (toast.takesKeys) Words.deleteBack(panel.field.edit, word) }
     }
 

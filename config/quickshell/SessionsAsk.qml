@@ -16,6 +16,8 @@ import QtQuick
 // its right end, its arrow pointing at this button (ToastStack.floating). While it is open, a click here lands on
 // ToastStack's click catcher, which closes it: the same toggle. Where it is goes to AskClaudeSession (barButtonX,
 // barButtonScreen), for that arrow and for DictationToast to leave a dictation to Claude to it.
+// Files dragged onto it (from Files, Mail, anywhere) go with the next question, as dropped on the card (#4999): it
+// lights up while they hover, and the drop opens the conversation with them by the field. A drag of text isn't taken.
 Rectangle {
     id: btn
     required property var bar             // SessionsBar: its screen and whether it shows
@@ -39,7 +41,8 @@ Rectangle {
     Behavior on width { NumberAnimation { duration: btn.resizeMs; easing.type: Easing.OutCubic } }
     radius: 6
     // Active while its conversation is open, as a bar button is while its menu is (the workspace's highlight)
-    color: AskClaudeSession.toastViewing ? Theme.sel : area.containsMouse ? Theme.hover : "transparent"
+    color: AskClaudeSession.toastViewing ? Theme.sel : area.containsMouse || drop.containsDrag ? Theme.hover : "transparent"
+    border { width: drop.containsDrag ? 1.5 : 0; color: Theme.accent }   // as the top bar's icon taking a drop (BarModule)
     clip: true
 
     AskClaudeGlyph {
@@ -99,6 +102,21 @@ Rectangle {
         onClicked: {
             if (AskClaudeSession.toastViewing) AskClaudeSession.hideRequested()
             else AskClaudeSession.showRequested("", false)
+        }
+    }
+
+    DropArea {
+        id: drop
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        // Only files: a browser's link comes as text/uri-list too
+        onEntered: d => { if (!Array.from(d.urls, u => u.toString()).some(u => u.startsWith("file:///"))) d.accepted = false }
+        onDropped: d => {
+            const paths = Array.from(d.urls, u => u.toString()).filter(u => u.startsWith("file:///"))
+                          .map(u => decodeURIComponent(u.slice(7)))
+            if (!paths.length) return
+            AskClaudeSession.filesDropped(paths)
+            d.acceptProposedAction()
         }
     }
 

@@ -88,6 +88,7 @@ question, and Enter sends both.
 - **The piece's ▾** (or a right click) offers the rest instead: a screenshot of the window, an older selection. With
   nothing selected, that list opens by itself.
 - **A picture pasted** into the field (⌘V) and **files dropped** on it go with the next request too, each with its ×.
+  Files dropped on the bottom bar's **Ask Claude** open it with them attached, ready for your question.
 - **Claude reads only those**, through its `ask_attachment` tool. For a Claude Code session, copy the piece and paste it
   there.
 - **Nothing is read** from the windows Claude never sees ([below](#what-claude-never-gets)), nor a password manager's copy

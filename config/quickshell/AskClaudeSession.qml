@@ -58,6 +58,7 @@ Singleton {
     // ask it to through these, as neither knows the other
     signal showRequested(string text, bool send)   // open it: send text as a new request, or leave it in the field
     signal hideRequested()
+    signal filesDropped(var paths)                 // files dropped on the bottom bar's button: open, attached (#4999)
     signal deleteBackRequested(bool word)          // ⌘⌫ / ⌥⌫ over it, which Hyprland takes (Launcher.qml's IPC)
     property string draft: ""            // what the toast's field has, for ⌘Enter's terminal (Launcher.qml's IPC)
     // The toast shows the conversation now: Claude's confirmation card comes into it, a short one (ClaudeConfirm.qml

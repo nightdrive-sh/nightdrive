@@ -229,8 +229,14 @@ Item {
         onEntered: d => { if (p.browsing || !d.urls.some(u => u.toString().startsWith("file:///"))) d.accepted = false }
         onDropped: d => {
             const paths = d.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, ""))).filter(f => f.startsWith("/"))
-            if (pieces.drop(paths)) d.acceptProposedAction()
+            if (p.dropFiles(paths)) d.acceptProposedAction()
         }
+    }
+    // The card's drop, and the bottom bar's button's (AskClaudeToast, #4999): the field takes the keys for the question
+    function dropFiles(paths) {
+        if (!pieces.drop(paths)) return false
+        p.takeKeys()
+        return true
     }
 
     AskClaudeThread {
