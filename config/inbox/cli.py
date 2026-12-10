@@ -174,8 +174,11 @@ def cmd_revert(a):
 
 
 def cmd_list(a):
-    archived = None if a.all else a.archived
-    msgs = store.messages(archived)
+    # One pass over the folders: the window and the bar list every few seconds, and the unread count is the inbox's
+    # own, read from the same messages rather than loading every message.json again (#4800)
+    every = store.messages(None)
+    unread = sum(1 for m in every if not m["archived"] and not m.get("read"))
+    msgs = every if a.all else [m for m in every if m["archived"] == a.archived]
     if a.unread:
         msgs = [m for m in msgs if not m.get("read") or m["id"] == a.keep]
     if a.mine:
@@ -183,7 +186,6 @@ def cmd_list(a):
         msgs = [m for m in msgs if who.same(m.get("from") or {}, me)]
     wanted = query.words(a.search)
     msgs = [m for m in msgs if query.matches_search(m, wanted)]
-    unread = sum(1 for m in store.messages(False) if not m.get("read"))
     shown = msgs[:a.limit] if a.limit > 0 else msgs
     lines = [f"{'●' if not m.get('read') else ' '} {m['id']}  {m['title']}  ({who.label(m.get('from') or {})})"
              + ("  [archived]" if m.get("archived") and a.all else "") for m in shown]

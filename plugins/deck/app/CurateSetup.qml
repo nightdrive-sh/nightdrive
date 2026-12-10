@@ -103,5 +103,11 @@ Item {
             }
         }
     }
-    Timer { interval: 2000; repeat: true; running: true; triggeredOnStart: true; onTriggered: curateCheck.running = true }
+    // Polled only while it matters: a run is going, or Curated is on screen (a weekly run started meanwhile shows there).
+    // Not the window's whole life: each check is a sh, pgrep and tail (#4800)
+    Timer {
+        interval: 2000; repeat: true; triggeredOnStart: true
+        running: root.curating || root.win.nav.view.kind === "curated"
+        onTriggered: curateCheck.running = true
+    }
 }

@@ -85,7 +85,7 @@ Rectangle {
         // AutoText would draw it as markup if it looked like a tag (a link, an <img> loaded from the net)
         textFormat: Text.PlainText
         color: row.fg
-        font { family: Theme.font; pixelSize: row.action ? 11 : 13; letterSpacing: row.action ? 0.6 : 0 }
+        font { family: Theme.font; pixelSize: row.action ? Theme.size.caption : Theme.size.body; letterSpacing: row.action ? 0.6 : 0 }
     }
     Row {
         id: trailing
