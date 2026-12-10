@@ -35,11 +35,11 @@ QtObject {
         // A change to several marked tasks (#3928) is one step: each snapshot restored, the newest first, in one `cli.py
         // batch` (#4940), the toast once
         const sids = step.sids || [step.sid]
-        if (sids.length > 1) working.begin("Undoing " + sids.length + " changes…")
+        const turn = sids.length > 1 ? working.begin("Undoing " + sids.length + " changes…") : -1
         cli.run(["batch", "--json"], (d, err) => {
             const res = d && d.results || []
             const failed = !d ? err : (res.find(r => r.error) || {}).error || ""
-            working.end()
+            working.end(turn)
             if (!failed && step.list) app.keepList(step.list)
             app.load()
             toast.show(failed || "Undone", failed ? { danger: true } : {})

@@ -107,6 +107,12 @@ QtObject {
         }
         const where = page ? "inside " + num(page) : "to " + (listName || "the project")
         if (!order.length) { toast.show(named(tops) + (tops.length === 1 ? " is " : " are ") + "there already"); return }
-        edits.each(order, t => ["edit"].concat(args[t.id]), () => "Moved " + named(tops) + " " + where)
+        // Into a project, the rows go there at once (#4940), those inside a moved one staying inside it; inside a task,
+        // the read after shows it
+        const to = {}
+        if (!page) for (const t of order) to[t.id] = Object.assign({ list_id: listId, list: listName || t.list },
+                                                                   under[t.id] ? {} : { parent: "" })
+        edits.each(order, t => ["edit"].concat(args[t.id]), () => "Moved " + named(tops) + " " + where,
+                   page ? null : to, k => "Moving " + k + "…")
     }
 }

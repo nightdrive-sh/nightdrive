@@ -86,6 +86,19 @@ class Batch(unittest.TestCase):
         res = self.batch([["edit", "--title=one", self.ids[0]], ["edit", "--note=two", self.ids[0]]])
         self.assertEqual((res[1]["title"], res[1]["note"]), ("one", "two"))
 
+    @unittest.skipIf(os.geteuid() == 0, "root writes in a folder that isn't writable")
+    def test_an_unexpected_error_fails_only_its_own(self):
+        """A folder that can't be written (an OSError, not a ValueError) failed the whole batch: no answer, so no
+        undo for those done before it and the rest never tried (the review's, #4940)"""
+        other = cli(self.env, "add", "--list", "Other", "--due", "2026-12-10", "o")
+        folder = self.tmp / "tasks" / other["list_id"]
+        folder.chmod(0o555)
+        self.addCleanup(folder.chmod, 0o755)
+        res = self.batch([["done", self.ids[0]], ["done", other["id"]], ["done", self.ids[1]]])
+        self.assertTrue(res[0]["done"] and res[0]["undo"], res)
+        self.assertIn("error", res[1])
+        self.assertTrue(res[2]["done"], "the one after it still went")
+
 
 DRIVER = r"""
     Timer { running: true; interval: 100; onTriggered: tc.go() }

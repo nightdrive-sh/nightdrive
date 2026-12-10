@@ -9,8 +9,12 @@ Timer {
     interval: 500
     property string words: ""
     property bool told: false
-    function begin(w) { words = w; told = false; restart() }
-    function end() {
+    property int turn: 0
+    // Answers its turn, for end(): a second change begun before the first answered is the toast's now, and the first's
+    // end mustn't take it away
+    function begin(w) { words = w; told = false; restart(); return ++turn }
+    function end(mine) {
+        if (mine !== turn) return
         stop()
         // Its answer may show no toast of its own (nothing changed): the busy one mustn't stay
         if (told && toast.busy && toast.text === words) toast.hide()

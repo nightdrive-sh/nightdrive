@@ -41,6 +41,9 @@ def run(parser, items):
             out.append({"error": str(e)})
         except SystemExit:      # argparse's: its message went to stderr
             out.append({"error": (err.getvalue().strip().splitlines() or ["That wasn't a change batch takes."])[-1]})
+        except Exception as e:      # noqa: BLE001 (a folder not writable, a broken undo file): this one fails, the
+            # rest still go, and those done before keep their undo in the answer, as with a cli.py each
+            out.append({"error": f"{type(e).__name__}: {e}"})
     return out
 
 

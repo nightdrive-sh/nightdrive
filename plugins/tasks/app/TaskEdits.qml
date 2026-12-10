@@ -147,7 +147,7 @@ QtObject {
         if (!ts.length) return
         const shown = to ? app.patchTasks(to) : null
         const n = k => k + (k === 1 ? " task" : " tasks")
-        if (going) working.begin(going(n(ts.length)))
+        const turn = going ? working.begin(going(n(ts.length))) : -1
         const argv = ts.map(t => [].concat(typeof verb === "function" ? verb(t) : verb, [t.id]))
         cli.run(["batch", "--json"], (d, err) => {
             const res = d && d.results || [], sids = [], failed = []
@@ -164,7 +164,7 @@ QtObject {
             const said = words(n(sids.length)) + along(carried)
             if (sids.length) undos.push({ sid: sids[0], sids: sids, id: "", list: "" }, failed.length ? "" : said)
             if (failed.length) toast.show((sids.length ? said + ". " : "") + failed.join("; "), { danger: true })
-            working.end()
+            working.end(turn)
             app.marks.clear()
             app.load()
         }, JSON.stringify(argv))
