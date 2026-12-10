@@ -1,7 +1,8 @@
 """The row for writing to Claude (web/writerow.js, fieldmic.js, #4990): the microphone inside the field while it is
 empty, Send once it has words or a picture; a tap on the microphone dictates into the field (a second tap stops it,
 nothing sent), held it sends when let go, as Answer did. A session's field (writebar.js) docked while away is there
-without Write, and back at the computer stays open only while it holds words. The page's modules run in node with
+without Write, and back at the computer stays open only while it holds words. A listening whose button left the
+page stops by itself, and a second Send while one is on its way sends nothing. The page's modules run in node with
 the DOM and the speech recognition made up.
 
     .github/ci/check.py --test config/companion/lib/writerow_test.py
@@ -105,6 +106,28 @@ typed.say("half");
 area.value = "half typed"; area.fire("input");
 out.typed = [typed.aborted, mic.classList.contains("on"), shows(row)];
 
+// Its button gone from the page (the view closed, the row hidden): the listening stops by itself
+mic.fire("pointerdown"); mic.fire("pointerup");
+const gone = S.recs.at(-1);
+mic.isConnected = false;
+await wait(700);
+out.gone = [gone.aborted, mic.classList.contains("on")];
+mic.isConnected = undefined;
+
+// One Send at a time: a second tap while the first is on its way sends nothing
+let release;
+const slow = writeRow({ send: w => new Promise(r => { sent.push(w); release = r; }), pictures: () => "x" });
+sent.length = 0;
+slow.el.parts["textarea"].value = "once"; slow.el.parts["textarea"].fire("input");
+slow.el.parts[".wr-go"].fire("click");
+P.shelf.n = 1;
+slow.el.parts[".wr-go"].fire("click");
+await wait(10);
+release(true);
+await wait(10);
+out.once = sent.slice();
+P.shelf.n = 0;
+
 // A session's field: docked (away) it is there without Write; back at the computer it stays while it holds words
 const { writeBar } = await import(dir + "/writebar.js");
 const made = [];
@@ -159,6 +182,12 @@ class WriteRow(unittest.TestCase):
 
     def test_typing_stops_dictation(self):
         self.assertEqual(self.got["typed"], [True, False, "send"])
+
+    def test_listening_stops_when_its_button_is_gone(self):
+        self.assertEqual(self.got["gone"], [True, False])
+
+    def test_one_send_at_a_time(self):
+        self.assertEqual(self.got["once"], ["once"])
 
     def test_docked_field_is_there_without_write(self):
         self.assertTrue(self.got["closed"])

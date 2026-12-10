@@ -166,7 +166,8 @@ export function threadView(el, src = TASK) {
       sent.splice(sent.indexOf(text), 1);
       draw();
       toast(e.message || "It didn't go", true);
-      return false;     // back in the field, to send again (its pictures stay, sent already)
+      // back in the field, to send again (its pictures stay, sent already); not into another thread's opened meanwhile
+      return t?.uid !== ctx.uid;
     }
   }
 

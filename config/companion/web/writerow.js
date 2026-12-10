@@ -26,7 +26,7 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
       <button class="wr-go" aria-label="Send">${icon("send", 17)}</button></div>`;
   const area = el.querySelector("textarea"), picBtn = el.querySelector(".wr-pic");
   const micBtn = el.querySelector(".wr-mic"), goBtn = el.querySelector(".wr-go");
-  let uploading = false, pics = null, mic = null;
+  let uploading = false, sending = false, pics = null, mic = null;
   pics = messagePictures(el, picBtn, area, { to: () => pictures(), changed: () => { swap(); changed(); } });
   mic = canDictate ? fieldMic(micBtn, area, { put: w => { area.value = w; fit(); }, send: () => go(),
                                      changed: swap }) : null;
@@ -58,7 +58,8 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     const words = area.value.trim();
     const withPics = pics.count() > 0;
     if (!words && !withPics) return area.focus();
-    if (uploading) return;
+    // one at a time: a second Send while the first is on its way sent its pictures again (#4990's review)
+    if (uploading || sending) return;
     if (pics.busy()) return toast("A picture is still being made ready");
     // Ask Claude went to the Hub's since they were picked (the computer went off): they can't go with it there
     if (withPics && !pictures()) return toast("Pictures go only with the computer on: take them out to send the words", true);
@@ -78,7 +79,10 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     }
     area.value = "";
     fit();
-    if (await send(words, files, ctx)) pics.clear();
+    sending = true;
+    let ok = false;
+    try { ok = await send(words, files, ctx); } finally { sending = false; }
+    if (ok) pics.clear();
     else if (!area.value.trim()) { area.value = words; fit(); }
   }
 

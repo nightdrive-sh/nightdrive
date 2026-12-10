@@ -9,6 +9,7 @@ import { lang, Recognition } from "./speech.js";
 const HOLD_MS = 600;           // pressed this long, it is held: let go and it is sent
 const LAST_WORDS_MS = 400;     // the recognizer still hears this long after you let go (speech.js's)
 const FINAL_WAIT_MS = 1500;    // then stop(): its final result comes before its end, which this caps
+const GONE_MS = 500;           // how often a listening checks its button is still on the page
 
 export const canDictate = !!Recognition;
 
@@ -16,7 +17,7 @@ export const canDictate = !!Recognition;
 // listening, then what is heard); send() sends what the field holds; changed(on) as it starts and stops.
 // Returns { listening(), stop() }: stop() ends it where it is, the words kept (typing in the field does it)
 export function fieldMic(button, area, { put, send, changed = () => {} }) {
-  let rec = null, before = "", downAt = 0, held = false, ending = null;
+  let rec = null, before = "", downAt = 0, held = false, ending = null, watch = null;
   const words = list => Array.from(list, r => r[0].transcript).join(" ").replace(/\s+/g, " ").trim();
 
   // over: the recognizer is done (its end, or aborted); thenSend: a held press let go
@@ -26,6 +27,7 @@ export function fieldMic(button, area, { put, send, changed = () => {} }) {
     rec = null;
     clearTimeout(ending);
     ending = null;
+    clearInterval(watch);
     r.onresult = r.onerror = r.onend = null;
     try { r.abort(); } catch {}
     button.classList.remove("on");
@@ -47,6 +49,9 @@ export function fieldMic(button, area, { put, send, changed = () => {} }) {
     try { rec.start(); } catch { rec = null; return; }
     button.classList.add("on");
     changed(true);
+    // A tap listens until told: its view closed, or the row hidden (Away off, the computer gone), nothing could
+    // tell it, and the microphone stayed open into a field no one sees (#4990's review)
+    watch = setInterval(() => { if (button.isConnected === false || button.offsetParent === null) over(false); }, GONE_MS);
   };
   // It hears the last words a moment longer, then stops, and its final result comes before its end (speech.js)
   const finish = thenSend => {
