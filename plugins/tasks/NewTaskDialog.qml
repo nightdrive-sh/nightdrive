@@ -124,6 +124,7 @@ FloatingWindow {
         bare: true
         cardWidth: win.width
         cardTop: 0
+        okLabel: "Add"
         altLabel: "Add and do"
         thirdLabel: "Add and open"
         onClosed: { win.open = false; Qt.callLater(win.nextFailure) }

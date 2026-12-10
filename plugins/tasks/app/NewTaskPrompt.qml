@@ -84,6 +84,7 @@ Item {
     AppPrompt {
         id: prompt
         c: root.c
+        okLabel: "Add"
         altLabel: "Add and do"
         thirdLabel: "Add and open"
         onClosed: { if (!root.answered) pastes.discard(); root.closed() }

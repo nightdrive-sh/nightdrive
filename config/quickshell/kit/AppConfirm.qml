@@ -6,12 +6,14 @@ import qs.kit
 // what it means, and the button that does it (action). Return answers yes, Esc or a click outside no; the app shows and
 // hides it (visible) and acts on answered. other is a second way to do it beside the action (Files: Run in Terminal),
 // on Ctrl+Return (⌘⏎), answered by otherChosen; none when it is empty, as most questions have.
+// In the kit's current style (#4962, as Files' Print panel, #4927): a demibold heading, and the answers the kit's large
+// pill AppButtons, their keys as caps (⏎, Ctrl⏎, Esc), the action strong and with its glyph.
 AppPanel {
     id: root
     property string question
     property string detail
     property string action: "Delete"
-    property string glyph: "trash-2"      // what the action is, for the app to keep with it; the card draws no glyph
+    property string glyph: "trash-2"      // what the action is, shown on its button (Run's play, Replace's replace)
     property string other: ""
     signal answered(bool ok)
     signal otherChosen()
@@ -34,7 +36,7 @@ AppPanel {
         width: parent.width
         wrapMode: Text.Wrap
         text: root.question
-        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
     }
     Text {
         visible: root.detail !== ""
@@ -48,8 +50,8 @@ AppPanel {
     Flow {
         width: parent.width
         spacing: 8
-        AppPanelButton { c: root.c; label: root.action; strong: true; keys: ["Enter"]; onClicked: root.answered(true) }
-        AppPanelButton { c: root.c; visible: root.other !== ""; label: root.other; keys: ["Ctrl", "Enter"]; onClicked: root.otherChosen() }
-        AppPanelButton { c: root.c; label: "Cancel"; keys: ["Esc"]; onClicked: root.answered(false) }
+        AppButton { c: root.c; large: true; strong: true; panelAnswer: true; glyph: root.glyph; label: root.action; cap: "⏎"; onClicked: root.answered(true) }
+        AppButton { c: root.c; large: true; panelAnswer: true; visible: root.other !== ""; label: root.other; cap: "Ctrl⏎"; onClicked: root.otherChosen() }
+        AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; label: "Cancel"; cap: "Esc"; onClicked: root.answered(false) }
     }
 }

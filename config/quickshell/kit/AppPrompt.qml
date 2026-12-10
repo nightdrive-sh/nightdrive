@@ -9,12 +9,13 @@ import qs.kit
 // either way, for the app to take the focus back. pickTo picks only the text's start up to there (a file's name without
 // its ".pdf", as Files' rename does); -1 or none picks it all.
 //
-// A second answer (Tasks' New task: Add and do, #3922): altLabel, set as the panel is made, names it and shows the two
-// answers as buttons under the field, their keys on them, so the keys are seen; alt(text) gets the text on
-// Shift+Return or that button instead of then. Without altLabel, as before, Return alone answers. The field is one
-// line, so Shift+Return is free. A third (Tasks' Add and open, #4100): thirdLabel the same way, third(text) on
-// Ctrl+Shift+Return or its button; only beside altLabel (⌘⇧Return is the desktop's browser, so it is the real Ctrl). buttons, also set as the panel is made, shows okLabel's button with Cancel instead
-// (Tasks' Save of a folder or a name, #3946), as AppConfirm's.
+// A second answer (Tasks' New task: Add and do, #3922): altLabel, set as the panel is made, names it beside the first;
+// alt(text) gets the text on Shift+Return or that button instead of then. The field is one line, so Shift+Return is
+// free. A third (Tasks' Add and open, #4100): thirdLabel the same way, third(text) on Ctrl+Shift+Return or its button;
+// only beside altLabel (⌘⇧Return is the desktop's browser, so it is the real Ctrl). Without altLabel, okLabel's button
+// shows with Cancel (Tasks' Save of a folder or a name, #3946), as AppConfirm's. Every prompt shows its answers and their
+// keys since #4962, OK unless okLabel names another (a rename's, a new folder's); buttons, which asked for them before,
+// is kept for its callers.
 //
 // In the kit's current style (#4959, as Files' Print panel, #4927): the panel's own radius and padding, the field framed as
 // AppField's, and the answers the kit's large pill AppButtons with their keys as caps (⏎, ⇧⏎, Ctrl⇧⏎, Esc).
@@ -28,7 +29,7 @@ AppPanel {
     property var third: null
     property string title: ""
     property string hint: ""
-    property string okLabel: "Add"
+    property string okLabel: "OK"
     property string altLabel: ""
     property string thirdLabel: ""
     property bool buttons: false
@@ -111,11 +112,9 @@ AppPanel {
         font.family: root.c.font; font.pixelSize: Theme.size.body
         color: root.c.dim
     }
-    // The answers: the strong one is Return's. A Flow, so a narrow card puts the second under it.
-    // Shown or not for good, by altLabel as the panel is made: AppPanel lifts this into its footer, and buttons shown
-    // there only later stayed blank (#3922), so a prompt with and one without them are two panels.
+    // The answers: the strong one is Return's. A Flow, so a narrow card puts the second under it. Always shown
+    // (#4962): AppPanel lifts this into its footer, and buttons shown there only later stayed blank (#3922).
     Flow {
-        visible: root.altLabel !== "" || root.buttons
         width: parent.width
         spacing: 8
         AppButton { c: root.c; large: true; strong: true; panelAnswer: true; label: root.okLabel; cap: "⏎"; onClicked: root.answer(true, false) }
