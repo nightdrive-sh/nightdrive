@@ -47,7 +47,7 @@ Flow {
             Text {
                 visible: sw.index === root.current
                 anchors.centerIn: parent
-                text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 14
+                text: Icons.g("check"); textFormat: Text.PlainText; font.family: Icons.family; font.pixelSize: 14
                 color: sw.none ? root.c.dim : root.c.solid
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) root.hoveredAt(sw.index) }

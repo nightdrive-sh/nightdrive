@@ -60,8 +60,9 @@ class TroubleTest(unittest.TestCase):
 
     def test_a_name_as_long_as_they_come(self):
         names = ["%s.md" % ("a" * n) for n in (250, 252)]       # 253 and 255 bytes: no room for a longer temporary name
+        # Each its own text: the same one would let the deletion below pass for a rename into the other (#4685)
         for n in names:
-            self.na.write(n, "long\n")
+            self.na.write(n, "long %s\n" % len(n))
         self.ia.post(M1, "Report")
         self.join()
         self.assertEqual(sorted(self.nb.files()), sorted(names + ["Plan.md"]))
@@ -80,7 +81,7 @@ class TroubleTest(unittest.TestCase):
         info = os.path.join(info_dir, infos[0])
         self.assertEqual(trash.read_info(info)[0], os.path.join(self.nb.root, names[1]))
         self.assertEqual(trash.restore([info])["restored"], [os.path.join(self.nb.root, names[1])])
-        self.assertEqual(self.nb.files()[names[1]], "long\n")
+        self.assertEqual(self.nb.files()[names[1]], "long %s\n" % len(names[1]))
 
     def test_a_name_that_isnt_utf8(self):
         self.join()
