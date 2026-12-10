@@ -50,6 +50,8 @@ Rectangle {
     // below 0 it is in the middle. Never so low that it would leave the window.
     property real cardTop: -1
     property int cardRadius: 14
+    // More room over the answers' footer than between the column's rows (AppPrompt: 10, #4959)
+    property int footerGap: 0
     readonly property int margin: bare ? 0 : 12    // between the card and the window's edges
 
     // The answers: the last child of the column that is or holds an AppPanelButton (a Row of them, Garage's Item with
@@ -102,7 +104,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.cardTop < 0 ? (root.height - height) / 2 : Math.min(root.height * root.cardTop, root.height - root.margin - height)
         width: Math.min(root.cardWidth, root.width - 2 * root.margin)
-        readonly property real footerRoom: footer.height > 0 ? footer.height + column.spacing : 0
+        readonly property real footerRoom: footer.height > 0 ? footer.height + column.spacing + root.footerGap : 0
         readonly property real fullHeight: column.implicitHeight + footerRoom + 2 * root.padY
         height: Math.min(fullHeight, root.height - 2 * root.margin)
         radius: root.bare ? 0 : root.cardRadius

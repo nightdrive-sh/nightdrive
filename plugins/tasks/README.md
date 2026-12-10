@@ -45,7 +45,7 @@ ID`, `tasks quick add TITLE --open '["nightmail","show","ID"]'` (`--app`, `--ent
 bar's checklist opens New task, a small floating window, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and
 starts Do task, ⌃⇧⏎ (the Ctrl key) adds it and opens it in Tasks, Esc closes it. **Project** and **Due** under the field
 (Tab, then ← →, or a click) pick where it goes (the last one used comes first next time) and when (Today unless changed,
-Tomorrow, No due). The desktop stays in sight and usable behind it: drag the window aside by its card, and Hyper Space
+Tomorrow, No due, or Pick a day…: a month opens under it, ← → ↑ ↓ and ⏎ pick, or type the day). The desktop stays in sight and usable behind it: drag the window aside by its card, and Hyper Space
 brings it back forward; pressed in it, it closes it.
 
 ## Using it

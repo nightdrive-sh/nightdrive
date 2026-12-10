@@ -14,14 +14,17 @@ import "app/Status.js" as Status
 // kit's AppPrompt, bare: the card is the window): what is typed is the task, ⏎ adds it, ⇧⏎ adds it and starts Do task,
 // ⌃⇧⏎ adds it and opens it in the Tasks window (`tasks task N`, #4100), Esc closes it. Under the field the project it
 // goes in and its due, as the kit's chips and segments (Tab, then ← →); the project last
-// added to is kept for the next time (STATE_FILE), the due starts at Today each time, as in the window. Everything is
+// added to is kept for the next time (STATE_FILE), the due starts at Today each time, as in the window. The due's Pick a
+// day (#4959) shows the kit's date field under it with its month open: a day typed or picked (⏎, a click) takes the
+// keys back to the title, so ⏎, ⇧⏎ and ⌃⇧⏎ add it from there; the window grows while the month is open. Everything is
 // `tasks …` as it is: nothing is worked out here. A failed add opens the card again with the text and cli.py's error.
 //   qs ipc call newTask open | toggle | close
 FloatingWindow {
     id: win
 
     readonly property var dues: [{ id: "today", name: "Today" }, { id: "tomorrow", name: "Tomorrow" },
-                                 { id: "none", name: "No due" }]
+                                 { id: "none", name: "No due" },
+                                 { id: "pick", name: dayPicker.day ? Regional.format(dayPicker.day, "short") : "Pick a day…" }]
     // The plugin's command by its path: ~/.local/bin may not be in Quickshell's PATH. bin/tasks, not lib/cli.py: an
     // open window shows the change at once (its `change`)
     readonly property string app: Qt.resolvedUrl("bin/tasks").toString().replace(/^file:\/\//, "")
@@ -34,8 +37,16 @@ FloatingWindow {
     property alias listId: projectChips.picked
     property alias due: dueChips.picked
 
+    // What `--due` gets: the picked day's date, or today when none is picked (yet)
+    function dueValue() { return due !== "pick" ? due : dayPicker.day || "today" }
+    // A failed add's due back on its chips: one of them, or a picked day
+    function setDue(when) {
+        if (dues.some(d => d.id === when && d.id !== "pick")) { due = when; return }
+        dayPicker.set(when)
+        due = "pick"
+    }
     function show(text, error) {
-        if (!error) due = "today"
+        if (!error) { due = "today"; dayPicker.set("") }
         open = true
         prompt.ask("New task", text || "", t => win.add(t, ""), -1, error || "", t => win.add(t, "do"),
                    t => win.add(t, "task"))
@@ -52,6 +63,7 @@ FloatingWindow {
         prompt.input.forceActiveFocus()
     }
     readonly property bool inFront: prompt.input.Window.active
+    readonly property bool dayPickerOpen: dayPicker.isOpen
 
     IpcHandler {
         target: "newTask"
@@ -68,8 +80,8 @@ FloatingWindow {
     property bool loaded: false
     function add(title, then) {
         if (!title) return
-        if (!loaded) { waiting = waiting.concat([{ title: title, then: then, due: due }]); return }
-        send(title, then, listId, due)
+        if (!loaded) { waiting = waiting.concat([{ title: title, then: then, due: dueValue() }]); return }
+        send(title, then, listId, dueValue())
     }
     function send(title, then, list, when) {
         // "--" before the title: one that starts with "-" is no option
@@ -94,8 +106,8 @@ FloatingWindow {
         if (!failed.length || open && prompt.input.text.trim() !== "") return
         const f = failed[0]
         failed = failed.slice(1)
-        due = f.due
         show(f.title, f.error)
+        setDue(f.due)
     }
     function flush() {
         loaded = true
@@ -112,7 +124,8 @@ FloatingWindow {
     // The card's own size, fixed: Hyprland floats a window that can't be resized, and it grows as the chips or a
     // failed add's error come in
     implicitWidth: 560
-    implicitHeight: Math.max(1, Math.ceil(prompt.fullHeight))
+    // and, while Pick a day's month is open, room for it under the date field (AppDatePicker places it there)
+    implicitHeight: Math.max(1, Math.ceil(prompt.fullHeight), dayPicker.isOpen ? Math.ceil(dayPicker.below) : 0)
     minimumSize: Qt.size(implicitWidth, implicitHeight)
     maximumSize: Qt.size(implicitWidth, implicitHeight)
 
@@ -131,7 +144,7 @@ FloatingWindow {
         // Tab and ⇧Tab go round the field, Project and Due; the field passes on the keys it doesn't use, and so do the chips
         Keys.onPressed: e => {
             if (e.key !== Qt.Key_Tab && e.key !== Qt.Key_Backtab) return
-            const order = [prompt.input, projectChips, dueChips].filter(x => x.visible)
+            const order = [prompt.input, projectChips, dueChips, dayPicker.input].filter(x => x.visible)
             const i = order.findIndex(x => x.activeFocus)
             const n = e.key === Qt.Key_Backtab ? -1 : 1
             order[((i + n) % order.length + order.length) % order.length].forceActiveFocus()
@@ -164,6 +177,27 @@ FloatingWindow {
             options: win.dues
             picked: "today"
             onAccepted: prompt.answer(true, false)
+            onEscaped: prompt.answer(false)
+            // Picked with the keys or a click: on to the day, its month open
+            onPickedChanged: if (picked === "pick" && win.open) Qt.callLater(dayPicker.start)
+        }
+        AppDatePicker {
+            id: dayPicker
+            visible: win.due === "pick"
+            width: 200
+            c: look
+            label: "Day"
+            // Where the month's bottom comes in the window when it opens under the field: the window's height then
+            // (the prompt fills the window; y and fullHeight read so it follows the column's layout)
+            readonly property real below: isOpen ? (y, prompt.fullHeight, frame.mapToItem(prompt, 0, 0).y + frame.height + 4 + 6 * 32 + 70 + 8) : 0
+            function start() {
+                input.forceActiveFocus()
+                open()
+            }
+            // Tab is the card's, as the chips' (Qt's chain would keep it from the card's round)
+            Component.onCompleted: input.activeFocusOnTab = false
+            onPicked: Qt.callLater(() => prompt.input.forceActiveFocus())
+            onAccepted: prompt.input.forceActiveFocus()
             onEscaped: prompt.answer(false)
         }
         // The answers' footer (AppPrompt's Add, Add and do and Add and open) is its own last child: these go above it

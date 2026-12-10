@@ -17,7 +17,7 @@ import qs.kit
 // keys since #4962, OK unless okLabel names another (a rename's, a new folder's); buttons, which asked for them before,
 // is kept for its callers.
 //
-// In the kit's current style (#4959, as Files' Print panel, #4927): the panel's own radius and padding, the field framed as
+// In the kit's current style (#4959, as Files' Print panel, #4927): the panel's own radius, its padding 32, the field framed as
 // AppField's, and the answers the kit's large pill AppButtons with their keys as caps (⏎, ⇧⏎, Ctrl⇧⏎, Esc).
 //
 // paste, a function(field, e) set by the app, sees ⌘V first and returns true when it took it (Tasks' New task keeps a
@@ -38,6 +38,11 @@ AppPanel {
     visible: done !== null
     cardWidth: Math.min(560, width - 80)     // Tasks': 40 px from a narrow window's sides
     cardTop: 0.22
+    // Jari 10.12. (#4959): more room above and below than AppPanel's short-window 18, a little less at the sides than 40,
+    // and the answers a step apart from the rest
+    padX: width < 480 ? 20 : 32
+    padY: 32
+    footerGap: 10
     spacing: 14
     onOutsideTapped: answer(false)
 

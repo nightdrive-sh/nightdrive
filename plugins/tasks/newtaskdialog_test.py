@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -68,9 +69,15 @@ ShellRoot {
     property var steps: []
     property int at: 0
     function next() { if (at < steps.length) steps[at++](); else { console.warn("RESULT " + JSON.stringify(log)); Qt.quit() } }
-    function shot(file) {
-        const it = card()
-        it.grabToImage(r => { r.saveToFile(shell.shots + "/" + file + ".png"); shell.next() })
+    // The card; with layer, the month of Pick a day too, which is over the card in a layer of its own (the window's
+    // content can't be grabbed whole): its picture beside the card's, for __main__ to lay over it
+    function shot(file, layer) {
+        card().grabToImage(r => {
+            r.saveToFile(shell.shots + "/" + file + ".png")
+            const over = layer ? card().Window.window.contentItem.children.find(x => x.z === 1000 && x.visible) : null
+            if (!over) { shell.next(); return }
+            over.grabToImage(o => { o.saveToFile(shell.shots + "/" + file + "-layer.png"); shell.next() })
+        })
     }
     Timer { id: tick; interval: 400; repeat: true; running: true; onTriggered: shell.next() }
     Component.onCompleted: {
@@ -98,6 +105,16 @@ ShellRoot {
             () => { type("five"); const b = button("Add and open"); if (b) b.clicked() },
             () => { d.fresh() },
             () => { type("six"); const b = button("Add"); if (b) b.clicked() },
+            () => { d.fresh() },
+            // Pick a day: Tab Tab to the due, → to its last, the month opens in a taller window; ↓ a week on, ⏎ picks it
+            () => { log.shortHeight = d.height; for (const k of [Qt.Key_Tab, Qt.Key_Tab, Qt.Key_Right, Qt.Key_Right, Qt.Key_Right]) press(k) },
+            () => {
+                log.monthOpen = d.dayPickerOpen
+                log.tallHeight = d.height
+                if (shots) { tick.stop(); shot((Quickshell.env("NEWTASK_NAME") || "card") + "-pick", true) }
+            },
+            () => { tick.start(); press(Qt.Key_Down); press(Qt.Key_Return) },
+            () => { log.pickBack = card().input.activeFocus; type("seven"); press(Qt.Key_Return, Qt.ShiftModifier) },
             () => {}, () => {},
         ]
     }
@@ -158,8 +175,12 @@ class NewTaskDialogKeys(unittest.TestCase):
             "add --json --list p1 --due today -- four",
             "add --json --list p1 --due today -- five",
             "add --json --list p1 --due today -- six",
+            f"add --json --list p1 --due {date.today() + timedelta(days=7)} -- seven",
         ])
-        self.assertEqual(thens, ["do 7", "task 7", "do 7", "task 7"])
+        self.assertEqual(thens, ["do 7", "task 7", "do 7", "task 7", "do 7"])
+        self.assertTrue(out["monthOpen"], "Pick a day didn't open the month")
+        self.assertGreater(out["tallHeight"], out["shortHeight"], "the window didn't grow for the month")
+        self.assertTrue(out["pickBack"], "a picked day didn't take the keys back to the title")
 
 
 if __name__ == "__main__":
@@ -167,5 +188,13 @@ if __name__ == "__main__":
         import sys
         for n in (13, 3):
             print(run_dialog(n, os.environ["NEWTASK_SHOTS"], f"{os.environ.get('NEWTASK_PREFIX', '')}projects{n}")[2])
+        for f in Path(os.environ["NEWTASK_SHOTS"]).glob("*-layer.png"):
+            card = f.with_name(f.name.replace("-layer", ""))
+            # The window's ground under the grown part, which the card's picture leaves empty
+            ground = subprocess.run(["magick", str(card), "-format", "%[pixel:p{5,5}]", "info:"],
+                                    capture_output=True, text=True, check=True).stdout
+            subprocess.run(["magick", str(card), "-background", ground, "-alpha", "remove", "-fill", ground, "-opaque", "#000000", str(f), "-composite",
+                            str(card)], check=True)
+            f.unlink()
         sys.exit(0)
     unittest.main()
