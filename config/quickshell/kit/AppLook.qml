@@ -21,6 +21,28 @@ QtObject {
     readonly property color checked: Qt.rgba(primary.r, primary.g, primary.b, 0.32)
     // The picked one of them: stronger, as the plain selection colour (sel) looked fainter than its checked neighbours
     readonly property color checkedPicked: Qt.rgba(primary.r, primary.g, primary.b, 0.45)
+    // While some rows are marked, the keys' row that isn't (one a Ctrl-click just unmarked) is only outlined in this:
+    // filled with sel it read as marked beside them (#4949). A frame, as the keys' row already has one, not a fill
+    readonly property color cursorLine: Qt.rgba(primary.r, primary.g, primary.b, 0.6)
+    // How many checked AppRows are made just now (each counts itself in and out): over 0, the window is marking rows.
+    // One count for the window, not per list: an app marks in one list at a time, and a row the list hasn't made (far
+    // off in a long list) can't count, which only gives the cursor its plain fill while no mark is in sight
+    property int checkedRows: 0
+    readonly property bool marking: checkedRows > 0
+    function countChecked(d) { checkedRows = Math.max(0, checkedRows + d) }
+    // A row's ground (AppRow, and a ground of an app's own, as Files' grid tile), in one place: checked has the bar,
+    // the keys' row its fill, or only cursorLine while others are checked; marked is the keys' place in a list they
+    // aren't in, hovered the pointer's row. frame: the keys' 2 px frame is on (selected and the list active)
+    function rowFill(isChecked, selected, marked, hovered) {
+        if (isChecked) return selected ? checkedPicked : checked
+        if ((selected || marked) && marking) return hovered ? hover : "transparent"
+        return selected ? sel : marked || hovered ? hover : "transparent"
+    }
+    function rowFramed(selected, active) { return selected && active && keyboard }
+    function rowLine(isChecked, selected, marked, active) {
+        if (rowFramed(selected, active)) return frame
+        return (selected || marked) && !isChecked && marking ? cursorLine : "transparent"
+    }
     // The picked row where the keys are (active), framed only while the keys are in use (AppPointer.qml)
     property bool keyboard: false
     // Any key but a lone modifier puts the pointer's hover colour away (AppRow), as a Mac does, till the mouse moves

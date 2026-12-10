@@ -23,8 +23,8 @@ AppRow {
     active: app.listFocused
     opacity: app.clip.cutSet[file.path] ? 0.5 : 1
     checked: isMarked                    // the kit's bar beside the tick: the tick alone was easy to miss in a range
-    color: drop.containsDrag ? c.hover : checked ? (selected ? c.checkedPicked : c.checked) : selected ? c.sel : hovered ? c.hover : "transparent"
-    border.color: drop.containsDrag ? c.primary : selected && active ? c.frame : "transparent"
+    color: drop.containsDrag ? c.hover : fill
+    border.color: drop.containsDrag ? c.primary : line
 
     TapHandler {
         acceptedModifiers: Qt.NoModifier

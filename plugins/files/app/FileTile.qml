@@ -24,10 +24,14 @@ Rectangle {
     height: GridView.view ? GridView.view.cellHeight - 6 : pic + 50
     radius: 8
     opacity: app.clip.cutSet[file.path] ? 0.5 : 1
-    // Marked: the list's bar colour (AppRow's checked), stronger for the picked one
-    color: drop.containsDrag ? c.hover : isMarked ? (selected ? c.checkedPicked : c.checked) : selected ? c.sel : hovered ? c.hover : "transparent"
-    border.color: drop.containsDrag ? c.primary : selected && app.listFocused ? c.frame : "transparent"
-    border.width: selected && app.listFocused ? 2 : 1
+    // Marked: the list's bar colour (AppRow's checked), stronger for the picked one; the picked tile among marked ones
+    // only outlined (#4949). The kit's rules (AppLook.rowFill), and the tile counts its mark as an AppRow does
+    color: drop.containsDrag ? c.hover : c.rowFill(isMarked, selected, false, hovered)
+    border.color: drop.containsDrag ? c.primary : c.rowLine(isMarked, selected, false, app.listFocused)
+    border.width: c.rowFramed(selected, app.listFocused) ? 2 : 1
+    onIsMarkedChanged: c.countChecked(isMarked ? 1 : -1)
+    Component.onCompleted: if (isMarked) c.countChecked(1)
+    Component.onDestruction: if (isMarked) c.countChecked(-1)
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler {

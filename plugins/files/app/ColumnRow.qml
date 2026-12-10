@@ -24,8 +24,8 @@ AppRow {
     active: own && app.listFocused
     opacity: app.clip.cutSet[file.path] ? 0.5 : 1
     checked: isMarked
-    color: drop.containsDrag ? c.hover : checked ? (selected ? c.checkedPicked : c.checked) : selected ? c.sel : marked || hovered ? c.hover : "transparent"
-    border.color: drop.containsDrag ? c.primary : selected && active ? c.frame : "transparent"
+    color: drop.containsDrag ? c.hover : fill
+    border.color: drop.containsDrag ? c.primary : line
 
     // A row another column shows becomes the window's own once clicked, and the columns move: the window's columnTap()
     // tells a double click by the row clicked first, wherever the second click lands
