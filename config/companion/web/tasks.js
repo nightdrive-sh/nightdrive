@@ -3,7 +3,7 @@
 // list under its name and count, rows as the window's (taskrow.js). What is in a view, in what order, and what a row
 // says are the window's own Status.js, Kinds.js and NewTask.js (taskstatus.js). A tap on a row opens its page in the
 // list's place (taskpage.js, #4199); on its mark it is ticked done (and again, not done); its count opens its open
-// tasks inside under it.
+// tasks inside under it. A project's head has its manager's robot, which opens it in the list's place (taskpm.js, #4982).
 // A task no computer has numbered yet (added on the phone) reads "new" until one does. In the app the tasks are its
 // own copy, synced through the Hub (taskdata.js), so this view works with the computer off and with no network; its
 // line at the top says how the sync stands. The computer adds its sessions' states while it answers (tasklive.py).
@@ -18,6 +18,7 @@ import { sideHtml } from "./taskside.js";
 import { frame, frameHtml } from "./appframe.js";
 import { openAdd } from "./tasksheet.js";
 import { taskPage } from "./taskpage.js";
+import { pmPage } from "./taskpm.js";
 import { app, onApp, openApp } from "./home.js";
 import { homeButton } from "./viewhead.js";
 
@@ -34,8 +35,9 @@ const box = document.querySelector("section.tasks");
 box.innerHTML = frameHtml({
   title: "Tasks", label: "Views and projects", cls: "tk-app", back: homeButton(glyph("chevron-left")),
   status: `<span class="tk-sync"></span>`,
-  actions: `<button class="pill main af-add tk-add" aria-label="Add a task">${glyph("plus")}<span>New task</span></button>`,
-  body: `<div class="af-list"></div><div class="tk-page"></div>`,
+  actions: `<button class="pill quiet tk-pmbtn" aria-label="Project Manager" title="Project Manager">${glyph("bot")}</button>`
+    + `<button class="pill main af-add tk-add" aria-label="Add a task">${glyph("plus")}<span>New task</span></button>`,
+  body: `<div class="af-list"></div><div class="tk-page"></div><div class="tk-pm"></div>`,
 });
 const root = box.querySelector(".tk-app"), rowsBox = box.querySelector(".af-rows");
 const list = box.querySelector(".af-list"), sync = box.querySelector(".tk-sync");
@@ -47,6 +49,8 @@ const page = taskPage(box.querySelector(".tk-page"), {
   reload: () => look(),
   model: () => model(),
 });
+const pm = pmPage(box.querySelector(".tk-pm"), { back: () => render() });
+const pmButton = box.querySelector(".tk-pmbtn");
 
 // The view: {kind, id} as Status.js has it. One kept from before Needs you came (today, upcoming, a list) still opens
 const kept = localStorage.getItem(KEEP_VIEW) || "needs";
@@ -62,6 +66,7 @@ function setView(id) {
   ticked.clear();
   places = [];
   page.close();
+  pm.close();
   showDrawer(false);
   render();
   list.scrollTop = 0;
@@ -131,7 +136,9 @@ function render() {
   if (y !== shownHtml.sync) sync.innerHTML = y;
   sync.classList.toggle("tappable", !!window.nightdrive?.settings && !!data.sync);
   shownHtml = { side: s, list: l, sync: y, head };
+  pmButton.style.display = theList ? "" : "none";       // a project's own, as the desktop list's toggle
   if (page.isOpen()) page.render(m);
+  if (pm.isOpen()) pm.render();
 }
 
 // The user's Done, as the desktop's (TaskEdits.toggleDone): steps of their own not ticked ask first (#4205), and yes
@@ -172,6 +179,10 @@ box.addEventListener("click", e => {
     return render();
   }
   if (e.target.closest(".af-menu, .af-scrim")) return;     // appframe.js's
+  if (e.target.closest(".tk-pmbtn")) {
+    const l = view.kind === "list" && model()?.lists.find(x => x.id === view.id);
+    return l ? pm.open(l) : null;
+  }
   if (e.target.closest(".tk-add")) return openAdd({ list: view.kind === "list" ? view.id : null, due: newDue() });
   if (e.target.closest(".tk-sync.tappable")) return window.nightdrive.settings();
   const q = e.target.closest(".tk-quick");

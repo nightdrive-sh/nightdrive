@@ -8,7 +8,7 @@ goes with its request instead (ask.py: `ask-claude --attach`), as the desktop's 
 Where it is kept, as on the desktop:
 - to "task:N", or a session that is task N's run: the task's attachments (`tasks paste --task N`), so the Hub carries
   it and Tasks' window shows it;
-- a project manager's run: Tasks' pasted folder for its project (`tasks paste --list PROJECT`);
+- a project manager's run, or "pm:LIST" from its page in the Tasks view: Tasks' pasted folder for its project (`tasks paste --list PROJECT`);
 - a terminal's session and Ask Claude ("ask"): Companion's own folder (FOLDER), yours alone, a picture removed after
   KEEP_DAYS; Ask Claude's is removed once its request has its own copy (ask.py).
 """
@@ -104,7 +104,7 @@ class Pictures:
         return self._own(name, data)
 
     def where(self, to):
-        """`tasks paste`'s option for to ("task:N", "session:ID" or "ask"), or None for Companion's own folder"""
+        """`tasks paste`'s option for to ("task:N", "pm:LIST", "session:ID" or "ask"), or None for Companion's own folder"""
         kind, _, what = to.partition(":")
         if kind == "task":
             return ["--task", str(taskruns._number(what))]
@@ -115,6 +115,8 @@ class Pictures:
             if run and run.project:
                 return ["--list", run.project]
             return None
+        if kind == "pm":
+            return ["--list", taskruns._list(what)]       # a project manager's page in the Tasks view (#4982)
         if to == "ask":
             return None
         raise ValueError("Where should the picture go?")

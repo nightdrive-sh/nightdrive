@@ -206,6 +206,30 @@ def task_say(n, text):
     return {"queued": bool(got.get("queued")), "reopened": bool(got.get("reopened"))}
 
 
+def pm_thread(ref):
+    """A project manager's conversation for its page in the Tasks view (#4982): `tasks pm show LIST`, as the desktop's
+    PmPane reads it. {list, id, name, session, thread}: no session yet is an empty thread (a line written starts one)"""
+    if not TASKS:
+        raise ValueError("Tasks isn't installed")
+    got = _call([TASKS, "pm", "show", "--json", _list(ref)], timeout=30)
+    got = got if isinstance(got, dict) else {}
+    return {"list": str(got.get("list") or ""), "id": str(got.get("id") or ""), "name": str(got.get("name") or ""),
+            "session": str(got.get("session") or ""), "thread": _cut(got.get("thread"))}
+
+
+def pm_say(ref, text):
+    """A message to a project's manager from its page (#4982), as PmPane's field: `tasks pm say LIST` (kept while a
+    turn runs, else a turn; the first one starts its session in the project's folder)"""
+    text = str(text or "").strip()
+    if not text:
+        raise ValueError("Nothing to say")
+    if not TASKS:
+        raise ValueError("Tasks isn't installed")
+    got = _call([TASKS, "pm", "say", "--json", _list(ref), "--", text], timeout=60)
+    got = got if isinstance(got, dict) else {}
+    return {"queued": bool(got.get("queued")), "session": str(got.get("session") or "")}
+
+
 def task_act(n, what):
     """A task page's buttons that are the computer's (#4199), as the desktop page's: accept its plan (`tasks accept`),
     land its branch (`tasks land --ready`, Land's own call: it is Ready after) or Later (`tasks snooze`, the
@@ -251,6 +275,14 @@ def _number(n):
     return int(n)
 
 
+def _list(ref):
+    """A project's list id as the page has it (its folder's name): a word, dots and dashes, never an option"""
+    ref = str(ref or "")
+    if not re.fullmatch(r"[^\W_][\w.-]{0,79}", ref):
+        raise ValueError("No such project")
+    return ref
+
+
 class Demo:
     """The demo's tasks: ticked here only, the computer's Tasks untouched"""
 
@@ -292,6 +324,18 @@ class Demo:
                 self.view.forget(int(s))
         return {"undone": len(sids or [])}
 
+    def pm_thread(self, ref):
+        ref = _list(ref)
+        lines = self.said.setdefault("pm:" + ref, [dict(l) for l in DEMO_PM])
+        return {"list": ref.capitalize(), "id": ref, "name": f"{ref.capitalize()} PM", "session": "demo-pm", "thread": lines}
+
+    def pm_say(self, ref, text):
+        text = str(text or "").strip()
+        if not text:
+            raise ValueError("Nothing to say")
+        self.pm_thread(ref)["thread"].append({"role": "user", "kind": "text", "text": text})
+        return {"queued": False, "session": "demo-pm"}
+
     def task_say(self, n, text):
         text = str(text or "").strip()
         if not text:
@@ -309,6 +353,13 @@ def _added(*tasks):
 
 
 # The demo's conversations (taskview_demo's tasks with a session), as `tasks thread --json` has them
+# The demo's project manager (Demo.pm_thread), the same for each project
+DEMO_PM = [
+    {"role": "user", "kind": "text", "text": "Where do we stand with 0.7?"},
+    {"role": "assistant", "kind": "text", "text": "- **Done:** #4101's release notes are drafted.\n- **Running:** #4102.\n"
+                                                  "- **Waits for you:** nothing."},
+]
+
 DEMO_THREADS = {
     4101: [
         {"role": "user", "kind": "text", "text": "Do task #4101: Release notes for 0.7"},

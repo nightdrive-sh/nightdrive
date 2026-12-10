@@ -226,6 +226,32 @@ class PageTest(unittest.TestCase):
         # "--": words that begin with a dash stay words
         self.assertEqual(seen, [["thread", "--json", "4199"], ["say", "--json", "4199", "--", "-n go on"]])
 
+    def test_a_project_managers_thread_and_say(self):
+        """#4982: its page in the Tasks view reads `tasks pm show LIST` and writes `tasks pm say LIST -- TEXT`"""
+        seen = []
+
+        def call(argv, timeout=20):
+            seen.append(argv[1:])
+            if argv[2] == "show":
+                return {"list": "Nightdrive", "id": "nightdrive", "name": "Nightdrive PM", "session": "abc",
+                        "account": "default", "thread": [{"role": "assistant", "kind": "text", "text": "hi"}, 3]}
+            return {"queued": False, "session": "abc", "typed": False}
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
+            got = taskruns.pm_thread("nightdrive")
+            said = taskruns.pm_say("cold-start-74", " -x hello ")
+            for bad in ("-h", "", "../x", "a/b", "--json", "a b"):
+                with self.assertRaises(ValueError):
+                    taskruns.pm_thread(bad)
+            with self.assertRaises(ValueError):
+                taskruns.pm_say("nightdrive", "  ")
+        self.assertEqual(got, {"list": "Nightdrive", "id": "nightdrive", "name": "Nightdrive PM", "session": "abc",
+                               "thread": [{"role": "assistant", "kind": "text", "text": "hi"}]})
+        self.assertEqual(said, {"queued": False, "session": "abc"})
+        self.assertEqual(seen, [["pm", "show", "--json", "nightdrive"], ["pm", "say", "--json", "cold-start-74", "--", "-x hello"]])
+        d = taskruns.Demo()
+        d.pm_say("nightdrive", "go on")
+        self.assertEqual(d.pm_thread("nightdrive")["thread"][-1]["text"], "go on")
+
     def test_buttons(self):
         seen = []
 

@@ -1,7 +1,7 @@
 """A message's pictures on the page (web/msgpics.js, #4793): the message names each on a line of its own and the threads
 show them as chips; a task's conversation sends its words to the task they were written for or not at all when
 another task opens during the upload; a session's field waits during the upload (words typed then would be lost) and
-keeps its pictures when they can't go (Ask Claude on the Hub). The page's modules run in node with api.js, the
+keeps its pictures when they can't go (Ask Claude on the Hub). A project manager's page (#4982) sends to its PM. The page's modules run in node with api.js, the
 picture's preparing and the DOM made up; POST /api/pictures waits until the test lets it answer.
 
     .github/ci/check.py --test config/companion/lib/webpictures_test.py
@@ -99,6 +99,21 @@ waiting.shift()();
 await soon();
 out.taskSaid = calls.filter(c => c[0].endsWith("/say")).map(c => [c[0], c[1].text]);
 
+// A project manager's page (taskpm.js, #4982): its thread, its words and its picture go to the project's PM
+const { PM } = await import(dir + "/taskthread.js");
+const pmBox = new El();
+const pmView = threadView(pmBox, { ...PM, got: g => { out.pmGot = g.name; } });
+calls.length = 0;
+pmView.show({ uid: "pm:cold-start-74", list: "cold-start-74", name: "Cold start PM", session: "" }, {});
+await soon();
+await choose("shot.jpg");
+pmBox.parts["textarea"].value = "where are we";
+pmBox.parts[".tt-go"].fire("click");
+await soon();
+waiting.shift()();
+await soon();
+out.pmCalls = calls.map(c => [c[0], c[1]?.to || c[1]?.text || null]);
+
 // A session's field: it waits during the upload, and Ask Claude on the Hub keeps the pictures picked
 const { writeBar } = await import(dir + "/writebar.js");
 const sent = [];
@@ -162,6 +177,10 @@ class MessagePictures(unittest.TestCase):
 
     def test_the_same_task_gets_its_words_and_the_pictures_line(self):
         self.assertEqual(self.got["taskSaid"], [["/api/tasks/3/say", "for three\n\n[Image: /kept/p.jpg]"]])
+
+    def test_a_project_managers_page_talks_to_its_pm(self):
+        self.assertEqual(self.got["pmCalls"], [["/api/pm/cold-start-74/thread", None], ["/api/pictures", "pm:cold-start-74"],
+                                               ["/api/pm/cold-start-74/say", "where are we\n\n[Image: /kept/p.jpg]"]])
 
     def test_a_sessions_field_waits_during_the_upload(self):
         self.assertTrue(self.got["barWaits"])

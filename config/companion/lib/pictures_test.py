@@ -75,6 +75,10 @@ class Where(Base):
         self.pics.keep({"to": "session:run-pm", "name": "a.png", "data": PNG})
         self.assertEqual(self.args()[:5], ["paste", "--json", "--list", "Nightdrive", "--"])
 
+    def test_a_project_managers_page_keeps_it_in_its_projects_folder(self):
+        self.pics.keep({"to": "pm:nightdrive", "name": "a.png", "data": PNG})      # its page in the Tasks view (#4982)
+        self.assertEqual(self.args()[:5], ["paste", "--json", "--list", "nightdrive", "--"])
+
     def test_a_terminal_and_ask_claude_keep_it_here_alone(self):
         a = self.pics.keep({"to": "session:0x55aa", "name": "a.png", "data": PNG})
         b = self.pics.keep({"to": "ask", "name": "a.png", "data": PNG})
@@ -92,6 +96,7 @@ class Where(Base):
 
     def test_refused(self):
         for body in ({"to": "task:12x", "name": "a.png", "data": PNG}, {"to": "session:gone", "name": "a.png", "data": PNG},
+                     {"to": "pm:-h", "name": "a.png", "data": PNG}, {"to": "pm:../x", "name": "a.png", "data": PNG},
                      {"to": "elsewhere", "name": "a.png", "data": PNG}, {"to": "ask", "name": "a.pdf", "data": PNG},
                      {"to": "ask", "name": ".png", "data": PNG}, {"to": "ask", "name": "a.png", "data": "not base64!"},
                      {"to": "ask", "name": "a.png", "data": ""}, {"to": "ask", "name": "a.png"}, None,

@@ -156,6 +156,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, self.state.tasks.task_thread(parts[2]))
             except (ValueError, OSError, subprocess.SubprocessError) as e:
                 return self._send(404, {"error": str(e)})
+        if len(parts) == 4 and parts[:2] == ["api", "pm"] and parts[3] == "thread":
+            # a project manager's conversation, for its page in the Tasks view (#4982)
+            try:
+                return self._send(200, self.state.tasks.pm_thread(unquote(parts[2])))
+            except (ValueError, OSError, subprocess.SubprocessError) as e:
+                return self._send(404, {"error": str(e)})
         if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
             # a task's number and whether it is done, for its Done button (a run's view, an Inbox message's #N)
             try:
@@ -297,6 +303,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, self.state.tasks.task_act(parts[1], parts[2]))
                 return self._send(200, self.state.tasks.task_say(parts[1], (body or {}).get("text", "")
                                                                  if isinstance(body, dict) else ""))
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except (OSError, subprocess.SubprocessError) as e:
+                return self._send(500, {"error": f"It didn't work: {e}"})
+        if len(parts) == 3 and parts[0] == "pm" and parts[2] == "say":
+            # a message to a project's manager from its page in the Tasks view (#4982): `tasks pm say`'s answer
+            try:
+                return self._send(200, self.state.tasks.pm_say(unquote(parts[1]), (body or {}).get("text", "")
+                                                               if isinstance(body, dict) else ""))
             except ValueError as e:
                 return self._send(400, {"error": str(e)})
             except (OSError, subprocess.SubprocessError) as e:
