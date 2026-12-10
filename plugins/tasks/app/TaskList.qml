@@ -236,6 +236,8 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         bottomMargin: 24
         TouchScroll { view: list }
+        // A plain click on the free space lets go of the marks (#4949)
+        AppBlankTap { view: list; onBlank: if (page.marks) page.marks.clear() }
         // Upcoming's and a project's headings: Overdue, the next days by name, then Later; a project's No due last
         // (Status.shown)
         // The search's, by project and Done

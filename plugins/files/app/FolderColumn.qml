@@ -84,6 +84,8 @@ Item {
         }
         // A click below the rows: the keys back to the list, or into this column's folder
         TapHandler { onTapped: root.own ? root.app.toList() : (root.app.go(root.path, ""), root.app.toList()) }
+        // A plain click on the free space lets go of the marks (#4949)
+        AppBlankTap { view: list; enabled: root.own; onBlank: root.app.marks = ({}) }
         // A right click below the window's own column's rows: the folder's menu (FileMenu, #4324)
         TapHandler { acceptedButtons: Qt.RightButton; enabled: root.own; onTapped: (pt) => root.app.fileMenu.atSpace(list, pt.scenePosition) }
 

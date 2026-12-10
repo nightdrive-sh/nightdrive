@@ -19,7 +19,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | `/` or ⌘F | Filter by words, in the message, the unit and the trace. `Enter` or ↓ back to the entries, `Esc` clears them |
 | `e` | The least level shown: All, Info, Warnings, Errors |
 | `f` | Follow what comes, or stop where it is |
-| `s`, ⇧↑ ⇧↓, ⌘A | Mark an entry (and on to the next), mark on the way, mark all; ⇧-click marks a span, ⌘- or Ctrl-click one. `Esc` lets go |
+| `s`, ⇧↑ ⇧↓, ⌘A | Mark an entry (and on to the next), mark on the way, mark all; ⇧-click marks a span, ⌘- or Ctrl-click one. `Esc` or a click on the list's free space lets go |
 | `c` (⌘C) | Copy the marked entries (else the picked one) with their traces, as `logs show` prints them |
 | ⇧C | Inspect with Claude: Ask Claude explains them at once and says whether you need to do something |
 | Right click, `Menu` ⇧F10 | Inspect with Claude, Copy |

@@ -89,6 +89,8 @@ AppSidebar {
     ListView {
         id: list
         TouchScroll { view: list }
+        // A plain click on the free space lets go of the marks (#4949)
+        AppBlankTap { view: list; onBlank: root.marks.clear() }
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.leftMargin: root.c.inset      // as the sidebar's rows (#4147)

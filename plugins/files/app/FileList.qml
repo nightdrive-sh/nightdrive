@@ -77,6 +77,8 @@ ColumnLayout {
         }
         // A click on the free space below the rows takes the keys back to the list
         TapHandler { onTapped: root.app.toList() }
+        // A plain click on the free space lets go of the marks (#4949)
+        AppBlankTap { view: list; onBlank: root.app.marks = ({}) }
         // A right click there: the folder's menu (New File, Paste, the order…), not a row's (FileMenu, #4324)
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: (pt) => root.app.fileMenu.atSpace(list, pt.scenePosition) }
 

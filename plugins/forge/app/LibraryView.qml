@@ -60,6 +60,8 @@ Item {
     ListView {
         id: list
         TouchScroll { view: list }
+        // A plain click on the free space lets go of the marks (#4949)
+        AppBlankTap { view: list; onBlank: view.marks.clear() }
         anchors.top: field.bottom; anchors.topMargin: 8
         anchors.bottom: parent.bottom
         anchors.left: parent.left; anchors.right: parent.right

@@ -34,6 +34,8 @@ Item {
     ListView {
         id: view
         TouchScroll { view: view }
+        // A plain click on the free space lets go of the marks (#4949)
+        AppBlankTap { view: view; onBlank: list.marks.clear() }
         anchors.fill: parent
         anchors.topMargin: 40
         anchors.leftMargin: list.c.pad; anchors.rightMargin: list.c.pad

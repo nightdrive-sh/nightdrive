@@ -45,6 +45,8 @@ Item {
             onDropped: e => root.app.acts.dropped(e, root.app.path, false)
         }
         TapHandler { onTapped: root.app.toList() }
+        // A plain click on the free space lets go of the marks (#4949)
+        AppBlankTap { view: grid; onBlank: root.app.marks = ({}) }
         // A right click there: the folder's menu (New File, Paste, the order…), not a tile's; the gaps between tiles too (FileMenu, #4324)
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: (pt) => root.app.fileMenu.atSpace(grid, pt.scenePosition) }
 
