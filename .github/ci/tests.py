@@ -51,6 +51,10 @@ def isolated_env(home):
     env = {k: v for k, v in os.environ.items() if k not in DESKTOP_ENV and not k.startswith("PYTHON")}
     # UTC and C.UTF-8 unless set: CI's container has no zone or locale of its own, and a desktop's must not differ
     env.update(HOME=home, XDG_RUNTIME_DIR=home, TZ=env.get("TZ", "UTC"), LANG="C.UTF-8")
+    # The rules' runner asks pgrep whether the screen is locked, which finds the desktop's own lock from here: while
+    # the user was away every test whose rule shows or runs something waited for their unlock until its timeout
+    # (#4998). A lock file that is never there; a test of the lock gives its own
+    env.update(NIGHTDRIVE_RULES_LOCK=os.path.join(home, "no-lock"))
     # CI's checkout belongs to another user than the container's root, and git refuses such a repo unless it is named
     # safe. ci.yml names it in root's ~/.gitconfig, which a throwaway home doesn't have (#4540)
     env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0=ROOT)
