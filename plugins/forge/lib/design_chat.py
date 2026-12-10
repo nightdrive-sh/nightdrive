@@ -145,28 +145,34 @@ def run(name, action, rest):
 
 def stop(name):
     """Its turn, if one runs: the template goes to the trash from under it. Nothing to stop is fine, and no Tasks is
-    nothing to stop. One still running after STOP_WAIT is a TemplateError, the template left where it is: it may still
-    write there, and a template asked for again at once would have the same folder (#4789, #4901)."""
+    nothing to stop. One still running after STOP_WAIT, or one it can't tell, is a TemplateError, the template left
+    where it is: it may still write there, and a template asked for again at once would have the same folder (#4789,
+    #4901). Every conversation of its folder: the .chat that names the one is in the folder, the conversation's to write."""
     if not os.path.isfile(TASKS_CLI):
         return
+    base = "forge:" + os.path.realpath(design.folder(name))
     until = time.monotonic() + STOP_WAIT
-    try:
-        subprocess.run(argv(name, "stop", []), capture_output=True, stdin=subprocess.DEVNULL, timeout=STOP_WAIT)
-    except subprocess.TimeoutExpired:
-        pass
-    while busy(name):
+    for key in busy(base):
+        try:
+            subprocess.run([sys.executable, TASKS_CLI, "chat", "stop", key], capture_output=True, stdin=subprocess.DEVNULL,
+                           timeout=max(1, until - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            pass
+    while busy(base):
         if time.monotonic() >= until:
             raise TemplateError("Claude's turn on it hasn't ended yet: try again in a moment")
         time.sleep(STOP_LOOK)
 
 
-def busy(name):
-    """Whether its conversation still runs a turn, or holds commands between turns. One that can't be asked runs none:
-    tasks chat stop has said what it could"""
+def busy(base):
+    """The keys of the folder's conversations that run a turn or hold commands between turns"""
     try:
-        r = subprocess.run(argv(name, "show", ["--json"]), capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                           timeout=STOP_WAIT)
-        shown = json.loads(r.stdout) if r.returncode == 0 else {}
-    except (subprocess.TimeoutExpired, ValueError):
-        return False
-    return bool(shown.get("running") or shown.get("background"))
+        r = subprocess.run([sys.executable, TASKS_CLI, "chat", "--json", "list", base], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=STOP_WAIT)
+        chats = json.loads(r.stdout)["chats"] if r.returncode == 0 else None
+    except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+        chats = None
+    if not isinstance(chats, list):
+        raise TemplateError("Forge couldn't tell whether Claude still works on it: try again in a moment")
+    return [c["key"] for c in chats if (c["key"] == base or c["key"].startswith(base + "#"))
+            and (c.get("running") or c.get("background"))]

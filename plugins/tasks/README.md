@@ -296,7 +296,7 @@ skipped; Claude's `tasks_ask`) and
 `tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout, `tasks unland ID` reverts its landings there (`--head SHA`: one) and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
 help`). A project manager: `tasks project LIST` opens the window at it, `tasks pm show|start|say|stop|permit|new|earlier|back LIST` as
 above, `tasks pm message LIST TEXT` is Claude's `tasks_pm_message`. Another app's own conversation (Story's, one per story) runs the same way: `tasks chat
-show|say|stop|permit|new KEY`, the app giving its key, folder (`--dir`), name, rules (`--system`) and what it may never run (`--deny RULE`, a Claude Code permission rule; its tools see `NIGHTDRIVE_CHAT=KEY`); `--sandbox` holds its commands in Claude Code's sandbox: no network, writing only in its folder.
+show|say|stop|permit|new KEY`, the app giving its key, folder (`--dir`), name, rules (`--system`) and what it may never run (`--deny RULE`, a Claude Code permission rule; its tools see `NIGHTDRIVE_CHAT=KEY`); `--sandbox` holds its commands in Claude Code's sandbox: no network, writing only in its folder, no MCP server but Tasks' own. `tasks chat list PREFIX` lists the conversations whose key begins so, and whether each runs.
 
 To try something apart from your own tasks, give it a tasks folder of its own:
 `NIGHTDRIVE_TASKS_DIR=~/.local/share/nightdrive/tasks-test XDG_STATE_HOME=~/.local/state/tasks-test

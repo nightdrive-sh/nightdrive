@@ -99,6 +99,9 @@ def take_queue(path):
 # sandbox by what it does
 SANDBOX = {"sandbox": {"enabled": True, "failIfUnavailable": True, "autoAllowBashIfSandboxed": True,
                        "allowUnsandboxedCommands": False, "network": {"allowedDomains": []}}}
+# Claude Code's own tools that reach other sessions, which run outside the sandbox and as they are told: denied it.
+# Its MCP servers are Tasks' alone (chat.py gives mcp {}), as the user's run outside it too
+SANDBOX_DENIED = ("SendMessage", "ListAgents", "SendToProject", "SendToProjectContext", "RemoteTrigger", "CronCreate")
 
 
 def sandbox_args(spec):
@@ -134,6 +137,8 @@ def argv(spec, resume, extras=False):
     else:
         a += ["--permission-mode", permission_mode(spec)]
     denied += spec.get("deny") or []        # an app's conversation's own (chat.py --deny, #4789)
+    if spec.get("sandbox"):
+        denied += SANDBOX_DENIED
     a += sandbox_args(spec)
     if denied:
         a += ["--disallowedTools", *denied]
@@ -480,7 +485,9 @@ def started_as(spec, begun=None):
     begun: the spec's values as Claude was started, where they have changed since"""
     s = {**spec, **(begun or {})}
     return {"config": (s.get("env") or {}).get("CLAUDE_CONFIG_DIR") or "", "effort": s.get("effort") or "",
-            "ask": s.get("mode") == "ask", "deny": sorted(s.get("deny") or []), "sandbox": bool(s.get("sandbox"))}
+            "ask": s.get("mode") == "ask", "deny": sorted(s.get("deny") or []),
+            # Only when it is: a hold written before there was a sandbox is as it wants still, not let go (runs.let_go_for)
+            **({"sandbox": True} if s.get("sandbox") else {})}
 
 
 def handed(claude, spec, spec_path):

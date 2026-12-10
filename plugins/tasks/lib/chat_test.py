@@ -61,6 +61,9 @@ class Chat(unittest.TestCase):
         self.assertEqual(settings["network"]["allowedDomains"], [])
         self.assertEqual(a[a.index("--setting-sources") + 1], "user")
         self.assertEqual(a[a.index("--permission-mode") + 1], "acceptEdits")
+        self.assertIn("--strict-mcp-config", a)                               # Tasks' own server alone
+        denied = a[a.index("--disallowedTools") + 1:]
+        self.assertIn("SendMessage", denied)
         self.ended(sid, 1)
         self.tasks("chat", "--json", "--dir", str(self.home), "--sandbox", "say", KEY, "Again")
         self.assertIn("--settings", self.calls(log, 2)[1]["argv"])           # a resumed turn too
@@ -68,6 +71,12 @@ class Chat(unittest.TestCase):
         self.tasks("chat", "--json", "--dir", str(self.home), "say", "story:other", "Hi")
         a = self.calls(log, 3)[2]["argv"]
         self.assertNotIn("--settings", a)
+        self.assertNotIn("--strict-mcp-config", a)
+        self.assertNotIn("SendMessage", a)
+        # A hold written before there was a sandbox wants what one without it does: not let go with its commands
+        import turn
+        self.assertNotIn("sandbox", turn.started_as({"mode": "do", "deny": []}))
+        self.assertTrue(turn.started_as({"mode": "do", "sandbox": True})["sandbox"])
         self.assertEqual(a[a.index("--permission-mode") + 1], "auto")
 
     def test_none_until_written(self):
@@ -106,6 +115,20 @@ class Chat(unittest.TestCase):
         self.ended(sid, 2)
         # Not a task's or a PM's: the sessions bar leaves it to its app's window
         self.assertEqual(self.tasks("runs", "--sessions", "--json"), [])
+
+    def test_list_by_its_beginning(self):
+        """The conversations whose key begins so, with whether each runs: an app whose record of its key is in a folder
+        the conversation may write finds every one of the folder's (#4901)"""
+        folder = self.story()
+        self.fakes()
+        self.env["FAKE_SLEEP"] = "3"
+        self.tasks("chat", "--json", "--dir", str(folder), "say", "forge:/t/clip#a", "Hi")
+        self.tasks("chat", "--json", "--dir", str(folder), "say", "forge:/t/box", "Hi")
+        self.until(lambda: self.tasks("chat", "--json", "show", "forge:/t/clip#a")["running"])
+        listed = self.tasks("chat", "--json", "list", "forge:/t/clip")["chats"]
+        self.assertEqual([(c["key"], c["running"]) for c in listed], [("forge:/t/clip#a", True)])
+        self.assertEqual(self.tasks("chat", "--json", "list", "story:")["chats"], [])
+        self.assertIn("forge:/t/box", self.tasks("chat", "list", "forge:"))
 
     def test_queued_while_it_runs_and_stop(self):
         folder = self.story()

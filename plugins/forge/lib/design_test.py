@@ -177,25 +177,36 @@ class Chat(Library):
         self.assertEqual(said[0], "FORGE_LIBRARY=/tmp/it's a library")
 
     def test_a_stop_that_doesnt_answer(self):
-        """No answer is fine once its turn has ended. One still running, or holding commands, keeps the template where it
-        is: it may still write there, and one asked for again would have its folder (#4901)"""
+        """Every conversation of its folder is stopped, whatever its .chat says by now (the conversation may write it), and
+        not one of another folder. No answer is fine once they have ended; one still running or holding commands, or a
+        list that can't be read, keeps the template where it is: it may still write there, and one asked for again would
+        have its folder (#4901)"""
         name = design.new("clip")
-        shown = {"running": False, "background": []}
+        base = "forge:" + os.path.realpath(design.folder(name))
+        chats = [{"key": base + "#old", "running": True, "background": []},
+                 {"key": base + "-2#x", "running": True, "background": []},      # another template's
+                 {"key": base, "running": False, "background": ["a server"]}]
+        stopped, listed = [], {"code": 0}
 
         def run(argv, **_):
-            if "show" not in argv:
+            if "list" not in argv:
+                stopped.append(argv[-1])
+                for c in chats:
+                    if c["key"] == argv[-1] and not c.get("stuck"):
+                        c.update(running=False, background=[])
                 raise subprocess.TimeoutExpired("tasks", 30)
-            return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(shown))
+            self.assertEqual(argv[-1], base)
+            return subprocess.CompletedProcess(argv, listed["code"], stdout=json.dumps({"chats": chats}))
         with mock.patch.object(design_chat.subprocess, "run", side_effect=run):
             design_chat.stop(name)
-            for still in ({"running": True}, {"background": ["a server"]}):
-                shown.update(still)
-                with self.subTest(still), mock.patch.object(design_chat, "STOP_WAIT", 0), \
-                        self.assertRaisesRegex(TemplateError, "hasn't ended"):
-                    design_chat.stop(name)
-                shown.update(running=False, background=[])
-        with mock.patch.object(design_chat.subprocess, "run", side_effect=subprocess.TimeoutExpired("tasks", 30)):
-            design_chat.stop(name)                  # nothing to stop is fine, and so is no answer at all
+            self.assertEqual(stopped, [base + "#old", base])
+            chats[0].update(running=True, stuck=True)
+            with mock.patch.object(design_chat, "STOP_WAIT", 0), self.assertRaisesRegex(TemplateError, "hasn't ended"):
+                design_chat.stop(name)
+            chats[0].update(running=False)
+            listed["code"] = 1
+            with self.assertRaisesRegex(TemplateError, "couldn't tell"):
+                design_chat.stop(name)
         with mock.patch.object(design_chat, "TASKS_CLI", "/nowhere/cli.py"), \
                 mock.patch.object(design_chat.subprocess, "run") as ran:
             design_chat.stop(name)                  # without Tasks there is no conversation

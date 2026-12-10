@@ -17,7 +17,8 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
 - **Held to its folder** (--sandbox, #4901): its commands run in Claude Code's sandbox (turn.SANDBOX), with no network
   and no socket, writing only in its folder, and an edit outside it is asked on the pane. What the rules only slow
   down (another spelling, an unset NIGHTDRIVE_CHAT, the printer's address with a key from the keyring) can't reach
-  anything there. Given with every line written, as the rules are.
+  anything there. Its MCP servers are Tasks' own alone, and the tools that reach other sessions are denied: they run
+  outside it. Given with every line written, as the rules are.
 - **Its account** is the one it began on (account.of_session), else the caller's.
 - Not in the sessions bar (runs_bar lists a task's and a PM's runs): its app's window shows it.
 
@@ -27,6 +28,8 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
                                              first time)
     cli.py chat [--json] stop KEY            cli.py chat [--json] [--answer T]... [--say T] [--request ID] permit KEY allow|deny
     cli.py chat [--json] new KEY             ends its session (kept among its earlier ones): the next line starts one
+    cli.py chat [--json] list PREFIX         the conversations whose key begins so, and whether each runs a turn or
+                                             holds commands: an app that can't trust its own record of the key (#4901)
 """
 
 import json
@@ -139,6 +142,7 @@ def _start(key, text, folder, name, system, deny=(), sandbox=False):
     try:
         how = runs.launch(sid, 0, kept.get("name") or name, where, "do", said, kept.get("model", ""),
                           kept.get("effort", ""), system=system, config=conf, deny=list(deny), sandbox=sandbox,
+                          mcp={} if sandbox else None,
                           env={pm.COMPACT_VAR: pm.COMPACT_WINDOW, CHAT_VAR: key})
     except BaseException:
         runs.put_back(sid, left)        # its turn didn't come: they wait on
@@ -168,6 +172,19 @@ def say(key, text, folder="", name="", system="", address="", replace="", deny=(
         return dict(out, session=sid, typed=True, queued=False)
     out = start(key, text, folder, name, system, deny, sandbox)
     return dict(out, typed=False, replaced=False, **runs.went(out))
+
+
+def under(prefix):
+    """[{key, session, running, background}] of the conversations whose key begins with prefix"""
+    if not prefix.strip():
+        raise ValueError("list takes the beginning of the keys.")
+    out = []
+    for key, row in sorted(every().items()):
+        sid = row.get("session", "") if isinstance(row, dict) else ""
+        if key.startswith(prefix) and sid:
+            st = runs.state(sid)
+            out.append({"key": key, "session": sid, "running": st["running"], "background": st["background"]})
+    return out
 
 
 def own(key):
@@ -216,6 +233,10 @@ def cmd_chat(a):
     if a.action == "stop":
         out = stop(a.key)
         return out if a.json else "Stopped."
+    if a.action == "list":
+        out = {"chats": under(a.key)}
+        return out if a.json else ("\n".join(c["key"] + (" (running)" if c["running"] or c["background"] else "")
+                                             for c in out["chats"]) or "None.")
     if a.action == "new":
         out = new(a.key)
         return out if a.json else "Its session ended: the next line written starts a new one."
@@ -245,6 +266,6 @@ def add_commands(command):
     c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("--say", dest="said")
     c.add_argument("--request", help="permit: the id of the ask answered, refused when it asks another (#4705)")
-    c.add_argument("action", choices=("show", "say", "stop", "permit", "new"))
+    c.add_argument("action", choices=("show", "say", "stop", "permit", "new", "list"))
     c.add_argument("key")
     c.add_argument("text", nargs="*")
