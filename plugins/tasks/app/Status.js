@@ -14,7 +14,8 @@
 // uncommitted (#4303): Claude said it is done (ready, or its ✅) in the project's own folder, no worktree, and files it
 // wrote there wait for a commit (cli.py's uncommitted, {count, folder, files}): it waits for the user, not Ready
 // plan (#4121, lib/plan.py): Claude's done on a task with open tasks inside, a plan for the user's Accept plan; effort:
-// a plan accepted, waiting for its tasks inside, its state their progress (0/8) instead of Finished. counts:
+// a plan accepted, waiting for its tasks inside, its state their progress (0/8) instead of Finished; so is a run that
+// ended (Finished, Your turn) with open tasks inside its task (#4932). counts:
 // innerCounts(), st.inner its own {done, total}; a ready one whose tasks inside are all done says All 8 done.
 // waits (#4369, lib/waits_for.py): ready, but its check needs other tasks done first (task.waits_for, the open ones):
 // "Waiting for #N" where Review was, out of Needs you; Ready again once they are done (the row's list empties)
@@ -31,9 +32,15 @@ function state(task, sessions, runs, counts, now) {
     else if (idle && task.plan_ready) st.kind = "plan"
     // Only what said its piece (Finished, a closed session, none): a reply or a broken turn still shows as such
     else if (idle && task.accepted && ["done", "closed", ""].indexOf(st.kind) >= 0) st.kind = "effort"
+    // A run that ended with open tasks inside waits for them as an effort (#4932: review runs' findings sat in Needs you
+    // with nothing to do); its reply stays on the page, and the last one's done puts it in Review (inner_done.review)
+    else if (idle && innerLeft(st) && ["done", "replied"].indexOf(st.kind) >= 0) st.kind = "effort"
     if (held(task, st, now)) st.heldUntil = dueWords(task)
     return st
 }
+
+// Its tasks inside aren't all done yet (st.inner: innerCounts' {done, total})
+function innerLeft(st) { return !!st.inner && st.inner.done < st.inner.total }
 
 // Waits for the user, but not yet (#4487: #4466 waited in Needs you all day for a print at home at 18): Ready, a
 // branch to land, a plan, uncommitted files or a session's waiting, with a due ahead (Later, or a time set). It comes
@@ -153,7 +160,7 @@ function labelWith(st, kind) {
 // them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended
 // its turn (replied, done) or broke off (failed), until its reply is read (seen). A task moved later (Later, or a due
 // ahead) stays out until then, unless it asks; one that waits or is ready too (held, #4487), till its due comes. A plan ready (#4121) stays until Accept plan, and an effort
-// (accepted) is out, as it waits for its tasks inside. A ready one (Claude said it's done, #4054) stays, read or not,
+// (accepted, or a run ended with open tasks inside, #4932) is out, as it waits for its tasks inside. A ready one (Claude said it's done, #4054) stays, read or not,
 // until your Done, and one whose branch waits to land (#4066) until it has landed: only you mark a task done. A done task's session that still asks too (#3904: done before
 // its run asked about another task's commit): its question waits all the same. now: cli.py's "YYYY-MM-DDTHH:MM"
 function needsYou(task, st, now) {
