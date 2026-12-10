@@ -20,6 +20,7 @@ Item {
     property var tasks: []              // the marked ones, when w came with marks (#4098); task is then the first
     property var then: null             // a new task's due (NewTaskPrompt, #3911): {day, time} or null, nothing saved
     property Item anchorItem: null
+    property alias offsetX: menu.offsetX    // the menu's left past the anchor's: 0 under a button (NewTaskPrompt, #5010)
     readonly property bool shown: menu.shown
     property bool repeating: false      // the menu shows Repeat…'s rules
     property bool reopening: false      // from the days to the rules: the menu closes and opens again, the keys stay

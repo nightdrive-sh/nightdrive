@@ -146,12 +146,14 @@ Item {
         }
     }
     Cli { id: pasteRunner }
-    DuePopup { id: popup; c: root.c; edits: root.edits; onClosed: Qt.callLater(root.back) }
+    // Both with their left edge at the due button's (#5010): on a task's page they hang from bare text instead
+    DuePopup { id: popup; c: root.c; edits: root.edits; offsetX: 0; onClosed: Qt.callLater(root.back) }
     DueMenu {
         id: dueMenu
         c: root.c
         edits: root.edits
         popup: popup
+        offsetX: 0
         today: root.today
         onClosed: Qt.callLater(root.back)
     }

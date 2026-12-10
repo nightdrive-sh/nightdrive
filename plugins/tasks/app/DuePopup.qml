@@ -24,6 +24,7 @@ Item {
 
     readonly property Item over: Window.window ? Window.window.contentItem : null
     property Item anchorItem: null
+    property int offsetX: -10           // the card's left past the anchor's: 0 under a button (NewTaskPrompt, #5010)
     readonly property int edge: 6
 
     // t: a task, or the marked tasks
@@ -77,7 +78,7 @@ Item {
     function place() {
         if (!over || !anchorItem) return
         const a = anchorItem.mapToItem(over, 0, 0)
-        card.x = Math.max(edge, Math.min(a.x - 10, over.width - card.width - edge))
+        card.x = Math.max(edge, Math.min(a.x + offsetX, over.width - card.width - edge))
         const below = a.y + anchorItem.height + 6
         card.y = below + card.height <= over.height - edge ? below
                : Math.max(edge, Math.min(a.y - card.height - 6, over.height - card.height - edge))
