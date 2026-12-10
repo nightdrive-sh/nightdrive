@@ -284,6 +284,25 @@ ShellRoot {
                         }
                         function onDocsChanged() { win.currentChanged() }
                     }
+                    // With no file open nothing takes the keys (a doc's text area does otherwise): the start screen
+                    // takes them, so the shared n makes a new file as its New button does (#5006). In a file n is a
+                    // letter to type, so it is only here.
+                    Item {
+                        id: startKeys
+                        focus: !win.doc
+                        enabled: !win.doc && !confirm.visible
+                        Keys.onPressed: e => {
+                            sheet.pressed(e)
+                            if (e.accepted || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
+                            if (e.key === Qt.Key_N) { win.newDoc(); e.accepted = true }
+                        }
+                        // Back to it once the last file closes (the closed doc had the focus)
+                        Connections {
+                            target: win
+                            function onDocChanged() { if (!win.doc) startKeys.forceActiveFocus() }
+                        }
+                        Component.onCompleted: if (!win.doc) forceActiveFocus()
+                    }
                     Column {
                         anchors.centerIn: parent
                         visible: !win.doc

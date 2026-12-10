@@ -10,7 +10,7 @@ until you choose a code editor there). Several files open side by side, listed o
 | --- | --- |
 | Ctrl `?` | Text's keys (`?` alone is a character to type) |
 | ⌘O | Open files (the desktop's Open window: Files' when `files picker on`) |
-| ⌘N | New untitled file, at once: where it goes is asked on its first ⌘S |
+| ⌘N (n with no file open) | New untitled file, at once: where it goes is asked on its first ⌘S |
 | ⌘S | Save; changed elsewhere meanwhile: keep yours |
 | ⌘⇧W | Close the file (asks if it isn't saved) |
 | Ctrl Tab, ⇧Ctrl Tab | The next, the previous open file |
