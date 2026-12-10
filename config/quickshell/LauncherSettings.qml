@@ -50,6 +50,8 @@ Item {
             { kind: "header", name: "Apps" },
             { kind: "nav", name: "App settings", glyph: "layout-grid", target: "appsettings" },
             { kind: "header", name: "Claude" },
+            // What Ask Claude's card shows at a new conversation's start: Try and Recent (AskClaudeSettingsLevels, #4945)
+            { kind: "nav", name: "Ask Claude", glyph: "message-circle-more", target: "askclaudeprefs", summary: lv.askPrefs.summary },
             { kind: "nav", name: "Claude writes", glyph: "sparkles", target: "claudewrite", summary: lv.cwrite.modelName(lv.cwrite.model) },
             { kind: "nav", name: "Access", glyph: "shield-half", target: "claudeaccess", summary: lv.caccess.summary,
               extra: "claude access mcp tools privacy" }   // what Claude Code may use of the desktop (ClaudeAccessLevels)
@@ -80,6 +82,7 @@ Item {
                                               "Notifications": "notification sounds alert chime beep ping tone urgent critical popup timeout seconds duration",
                                               "Crash reports": "crash crashes bug report claude app quit coredump",
                                               "Tailscale": "vpn", "Printers": "printer printing print queue jobs cancel toner ink paper default test page cups airprint", "Hub": "sync synchronise devices computers tasks nightdrive hub server", "Game Mode": "games gaming performance fps stutter cpu speed power profile tuned", "Mouse": "scroll scrolling wheel speed fast slow",
+                                              "Ask Claude": "ai suggestions try recent requests questions start card",
                                               "Claude writes": "ai write rewrite polish text draft reply tone instructions prompt model",
                                               "Default apps": "browser email mail files folders text editor terminal images photos video music player pdf calendar open with",
                                               "App shortcuts": "keyboard shortcuts hyper caps lock keys keybindings hotkeys open app", "Theme": "appearance style look colors",

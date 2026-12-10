@@ -78,7 +78,9 @@ Toast {
     // The launcher's (and the terminals') shade, tinted towards the theme, at the glass's opacity
     color: Qt.rgba(Theme.launcherBg.r, Theme.launcherBg.g, Theme.launcherBg.b, glassOpacity)
     border { width: 2; color: Theme.primary }   // the launcher's edge (#3428)
-    radius: 4   // as the windows' (Hyprland's rounding, hypr/appearance.lua)
+    // Rounder than the windows' 4 (Hyprland's rounding, hypr/appearance.lua): a card of its own over them, at the centre of
+    // the desktop (Jari picked it with the new start, #4945)
+    radius: 10
     // Floating above the sessions bar's button (ToastStack.floating, #3704) it is a card of its own, rounded all round;
     // else its foot stands on the bar or the screen's edge
     property bool floating: false

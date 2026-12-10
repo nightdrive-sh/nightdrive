@@ -1,12 +1,15 @@
 import QtQuick
 
-// The bottom bar's Ask Claude button (#3704), at its right end: Ask Claude's bubble (AskClaudeGlyph). With the bar
+// The bottom bar's Ask Claude button (#3704), at its right end: Ask Claude's bubble (AskClaudeGlyph) and its name after it
+// (#4945: Jari 10.12., the bubble alone was small and anonymous for what is meant to be used all the time). With the bar
 // showing it is where Ask Claude's state is (#3428):
-//   idle       the bubble dim, as Inbox's mailbox is with nothing unread (#3790); in the accent colour, as the mailbox
-//              with mail, while its conversation is open or anything below goes on
-//   listening  a dictation to Claude (⌘⌥ + the dictation key): the button widens, the bubble moving aside for the
-//              microphone's level (DictationMeter) and "Listening", as dictation's own card (DictationToast.qml)
-//   working    the button widens to the left, the bubble moving aside for "Working", its dots hopping
+// The name can be turned off (Settings › Ask Claude › Name in the bottom bar, AskClaudePrefs.showLabel): the bubble alone
+// then, its words only while it listens or works.
+//   idle       the bubble dim, as Inbox's mailbox is with nothing unread (#3790), its name in the text colour; both in
+//              the accent colour, as the mailbox with mail, while its conversation is open or anything below goes on
+//   listening  a dictation to Claude (⌘⌥ + the dictation key): the microphone's level (DictationMeter) comes between the
+//              bubble and its word, "Listening", as dictation's own card (DictationToast.qml)
+//   working    "Working" in the name's place, the bubble's dots hopping
 //   answered   (an answer you haven't seen: AskClaudeSession.unseen) the bubble red, knocking with two small hops
 //              now and then, as a session asking you does (SessionChip.qml)
 // A click opens Ask Claude's conversation, or closes it, as ⌘⌥Space does; the conversation then floats above the bar at
@@ -29,10 +32,10 @@ Rectangle {
     readonly property bool listening: AskClaudeSession.listening && AskClaudeSession.dictation !== null
     readonly property bool working: AskClaudeSession.busy && !listening
     readonly property bool answered: AskClaudeSession.unseen && !working && !listening
-    readonly property bool wide: listening || working
-    readonly property bool idle: !wide && !answered && !AskClaudeSession.toastViewing
+    readonly property bool idle: !listening && !working && !answered && !AskClaudeSession.toastViewing
 
-    width: pad + iconW + (listening ? labelGap + meter.width : 0) + (wide ? labelGap + label.implicitWidth : 0) + pad
+    readonly property bool labelled: listening || working || AskClaudePrefs.showLabel
+    width: pad + iconW + (listening ? labelGap + meter.width : 0) + (labelled ? labelGap + label.implicitWidth : 0) + pad
     Behavior on width { NumberAnimation { duration: btn.resizeMs; easing.type: Easing.OutCubic } }
     radius: 6
     // Active while its conversation is open, as a bar button is while its menu is (the workspace's highlight)
@@ -75,12 +78,18 @@ Rectangle {
     Text {
         id: label
         anchors { left: btn.listening ? meter.right : glyph.right; leftMargin: btn.labelGap; verticalCenter: parent.verticalCenter }
-        // Listening as dictation's own card says it (DictationIndicator.qml); Working quieter
-        text: btn.listening ? "LISTENING" : "Working"
-        opacity: btn.wide ? 1 : 0
+        // Listening as dictation's own card says it (DictationIndicator.qml); Working quieter; else its name, as the
+        // sessions' chips beside it have theirs
+        text: btn.listening ? "LISTENING" : btn.working ? "Working" : "Ask Claude"
+        opacity: btn.labelled ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: btn.resizeMs } }
-        color: btn.listening ? Theme.primary : Theme.dim
-        font { family: Theme.font; pixelSize: btn.listening ? 10 : 12; letterSpacing: btn.listening ? 0.6 : 0 }
+        color: btn.listening ? Theme.primary : btn.working ? Theme.dim : btn.idle ? Theme.text : Theme.accent
+        font {
+            family: Theme.font
+            pixelSize: btn.listening ? 10 : Theme.size.body   // as the sessions' names
+            letterSpacing: btn.listening ? 0.6 : 0
+            weight: btn.listening || btn.working ? Theme.weight.normal : Theme.weight.medium
+        }
     }
     MouseArea {
         id: area

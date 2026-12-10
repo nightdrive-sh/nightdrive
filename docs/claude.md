@@ -14,8 +14,8 @@ Your Claude Code sessions, their place in the bottom bar and a second account ar
 
 The quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or Enter on the **Ask
 Claude** row. ⌘⌥Space opens it anywhere to write in. A toast shows each step Claude takes, then its answer as it is
-written, and the field to write back. It is above the bottom bar's speech bubble, or at the bottom centre when the bar
-is off.
+written, and the field to write back. It is above the bottom bar's **Ask Claude** button, or at the bottom centre when
+the bar is off.
 
 | Keys in the toast | |
 |---|---|
@@ -25,9 +25,14 @@ is off.
 | ⌘Enter | Go on in Claude Code in a terminal |
 | ⌘O | Move the conversation into a window of its own |
 | ⌘H | The conversations of the last 7 days |
+| ↑ in the empty field | Pick from Try and Recent (Enter takes it, Esc goes back) |
 | PgUp, PgDn | Scroll a long answer; text dragged over with the mouse is copied with ⌘C |
 | Esc, or a click beside it | Close the toast, without stopping Claude |
 
+- **A new conversation** starts with *Try*, a few things Claude can do here (as the apps you have allow: today's calendar,
+  tasks due, unread mail, *About this window* as ⌘⌃C), and *Recent*, your last three requests: a click sends the
+  suggestion or brings the conversation back. **Settings › Ask Claude** turns either off, and the button's name in the
+  bottom bar (the speech bubble alone then).
 - **With the toast closed**, the speech bubble says Claude is working, and turns red once it has answered. A click on it
   opens the toast again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
   the bubble is in the top bar.

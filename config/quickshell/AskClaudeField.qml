@@ -25,6 +25,8 @@ Item {
     property var session: AskClaudeSession      // whose busy, stop and card the keys act on (a window's own, #4502)
     // ⌘C / ⌃C with nothing selected here: the view copies what is selected in the conversation (#1904); true = it did
     property var copyElsewhere: () => false
+    // ↑ in the empty field: the view's start takes the keys (AskClaudeStart, #4945); true = it did
+    property var upward: () => false
     // ⌘V with a picture on the clipboard: it goes there as a piece (the kit's ClaudePaste, #4440); text pastes as ever
     property var pastes: null
 
@@ -124,6 +126,9 @@ Item {
                     // ⌘⌫ to the line's start: keyd sends it as Meta+Backspace over a Nightdrive window (plugins/keyd/app.conf,
                     // #4806), which a TextEdit ignores
                     Words.deleteBack(edit, false); event.accepted = true
+                } else if (event.key === Qt.Key_Up && !card && text === "" && !(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier))
+                           && f.upward()) {
+                    event.accepted = true
                 } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
                     f.paged(event.key === Qt.Key_PageUp ? -1 : 1); event.accepted = true
                 } else if (event.key === Qt.Key_Escape) {

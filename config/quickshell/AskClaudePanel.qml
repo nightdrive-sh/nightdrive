@@ -6,7 +6,8 @@ import "AskClaudeKeys.js" as Keys
 // Ask Claude's toast once it is written in (AskClaudeToast.qml, Dashboard #1895): the field (AskClaudeField), the conversation (AskClaudeThread, from AskClaudeSession) and its keys (KeyFooter). As in a chat,
 // the field is under the conversation, so the newest message is always just above it, where you wrote (the user's
 // choice, #1895); a new conversation is the field alone, so dictated text still appears where the wave was.
-// fieldOnTop puts it above instead. While you dictate, a wave across the field (AskClaudeListening) stands in its place.
+// fieldOnTop puts it above instead. A new conversation has its start there instead (AskClaudeStart, #4945): a heading,
+// suggestions and your recent requests, which ↑ from the empty field picks from. While you dictate, a wave across the field (AskClaudeListening) stands in its place.
 // A long conversation scrolls inside it: the toast stays within maxHeight.
 // Above the field are the pieces that go with the next request (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
 // files dropped anywhere on the card, and what ⌘⌃C gathered (attach: send-capture's folder, AskClaudeCapture), each
@@ -55,6 +56,7 @@ Item {
     // The conversation's base: its messages are 2 px smaller, 14 as Tasks' (#3977), the steps 3 px smaller
     readonly property int threadFontSize: Theme.size.text + 2
     readonly property int fieldAbove: 10    // more room between the conversation and the field
+    readonly property int startGap: 20      // and between the start's last line and the field
     readonly property color fieldColor: Theme.sel   // your requests' bubbles: the theme's highlight, clear on the glass
     readonly property int fieldSide: 6      // and on its left and right, inside the card's pad (the keys keep in line)
     property color background: "transparent"   // the card's, for the conversation's fade
@@ -67,10 +69,15 @@ Item {
     readonly property real piecesH: pieces.visible ? pieces.height + gap + 2 : 0
     readonly property real fieldH: needs ? setup.height : field.height + piecesH
     readonly property real threadH: hasThread ? thread.height + gap + fieldAbove : 0
+    // A new conversation's start, where the conversation will be: not in a window (one conversation), nor while it only
+    // listens, nor over the history or what is missing
+    readonly property bool starting: !hasThread && !browsing && !needs && !windowed && !listenOnly
+    readonly property real startH: starting ? start.implicitHeight + startGap : 0
+    readonly property real aboveH: threadH + startH    // one of them at most
     // The other keys under the field, which keeps the whole width (#3704)
     readonly property real footerH: footer.visible ? footer.height + footerGap : 0
     readonly property int topPad: pad + fieldSide   // above the first thing: as the field's sides, so they line up
-    implicitHeight: topPad + pad + (browsing ? history.implicitHeight : fieldH + threadH) + footerH
+    implicitHeight: topPad + pad + (browsing ? history.implicitHeight : fieldH + aboveH) + footerH
 
     // A selection in the conversation (#1904): ⌘C copies it, and the footer says so for a moment once it has
     property bool copied: false
@@ -79,13 +86,14 @@ Item {
     // Enter's action is a small tile inside the field, at its right end (#3704); the other keys stay beside it, quiet
     readonly property string sendKey: listenOnly || session.pendingCard || session.busy || needs ? "" : "Enter: send"
     readonly property string keys: Keys.footer({ listenOnly: listenOnly, browsing: browsing, windowed: windowed, card: session.pendingCard,
-                                                 busy: session.busy, needs: needs ? AskClaudeReady.missing : "", talked: session.entries.length > 0, copy: copyKey })
+                                                 busy: session.busy, needs: needs ? AskClaudeReady.missing : "", talked: session.entries.length > 0, copy: copyKey,
+                                                 picking: start.picking, up: starting && field.text === "" ? start.upHint : "" })
 
     Item {
         id: fieldRow
         visible: !p.browsing && !p.needs
         x: p.pad + p.fieldSide
-        y: (p.fieldOnTop ? p.topPad : p.topPad + p.threadH) + p.piecesH
+        y: (p.fieldOnTop ? p.topPad : p.topPad + p.aboveH) + p.piecesH
         width: p.width - 2 * (p.pad + p.fieldSide)
         height: field.height
 
@@ -137,6 +145,7 @@ Item {
             onRefused: p.refuse()
             onPaged: dir => thread.page(dir)
             copyElsewhere: () => { if (!thread.copySelection()) return false; p.copied = true; copiedTimer.restart(); return true }
+            upward: () => p.starting && start.enter()
         }
         AskClaudeListening {
             visible: p.dictating && p.dictation !== null
@@ -151,7 +160,7 @@ Item {
         id: setup
         visible: p.needs && !p.browsing
         x: p.pad + p.fieldSide
-        y: p.fieldOnTop ? p.topPad : p.topPad + p.threadH
+        y: p.fieldOnTop ? p.topPad : p.topPad + p.aboveH
         width: p.width - 2 * x
         height: implicitHeight
         look: look
@@ -233,6 +242,22 @@ Item {
         youColor: p.fieldColor
         youInset: p.fieldSide   // the bubbles end where the line and the field do
         session: p.session
+    }
+
+    AskClaudeStart {
+        id: start
+        visible: p.starting
+        x: p.pad + p.fieldSide
+        y: p.fieldOnTop ? p.topPad + p.fieldH + p.startGap : p.topPad
+        width: p.width - 2 * x
+        session: p.session
+        selColor: p.fieldColor
+        onBack: p.takeKeys()
+        onTyped: text => field.begin(field.text + text)
+        onAsked: text => p.send(text)
+        onRefused: p.refuse()
+        // ⌘⌃C's capture, as the key does: it gathers from the window behind and comes back here as a piece
+        onCapture: Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/send-capture"])
     }
 
     // No line between the conversation and the field (#3977): the field's own box sets it apart, as in Tasks
