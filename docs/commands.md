@@ -32,7 +32,8 @@
 | `nightdrive region set fi` | How dates and times are written: `fi`, `se`, `de`, `uk`, `us` or `iso` ([Region](desktop.md#region)) |
 | `nightdrive appearance` | The wallpaper, theme, night light and the top bar's look now, as JSON |
 | `nightdrive sync` | The shared settings the same on every machine, through the Hub ([sync](sync.md)): `sync join [--name NAME]` once per machine, then `sync` (`--dry-run`, `--keep here\|there`), `sync status` (`--json`) |
-| `nightdrive settings get bar` | The shared settings ([sync](sync.md)): an area's file as JSON, or `get AREA KEY` one value; `set AREA KEY=VALUE…` changes keys (`KEY=` unsets one), `path` prints the folder |
+| `nightdrive settings get bar` | The shared settings ([sync](sync.md)): an area's values on this machine as JSON, or `get AREA KEY` one value; `set AREA KEY=VALUE…` changes keys (`KEY=` unsets one), `path` prints the folder |
+| `nightdrive settings override bar opacity=80` | A value for this machine only, over the shared one ([sync](sync.md#this-machines-own-values)): without `=VALUE` it keeps the one it has now; `share AREA KEY…` takes it back, `overrides` lists them, `machine` prints this machine's name |
 
 `theme color` changes aerc's colours too, if you use it, unless you picked a styleset of your own. The Launcher has a
 Font page only with `font` in the local slot `trials` ([Private additions](make-it-yours.md#private-additions)).
@@ -115,7 +116,7 @@ gets](claude.md#what-claude-never-gets)).
 |---|---|
 | `nightdrive apps` | Nightdrive's own apps and whether each is installed; `apps install garage` installs one |
 | `nightdrive plugins` | The optional parts; `plugins install home-assistant` runs one's installer |
-| `nightdrive plugins off ferry` | Hides an installed part and stops its services, for one that misbehaves; `on` brings it back (`apps off` too) |
+| `nightdrive plugins off ferry` | Hides an installed part and stops its services, for one that misbehaves; `on` brings it back (`apps off` too). On every machine that syncs its settings; `--here` on this one only |
 | `nightdrive plugins add GIT-URL` | Adds a plugin from someone else's repo, marked external, after asking (`--yes`); none of its code runs until `plugins install`; `nightdrive update` keeps it up to date, `plugins remove ID` deletes it |
 | `nightdrive software search gimp` | Fedora's packages and Flathub's apps; `info dnf ID` (or `flatpak`, `plugin`), `installed` and `plugins` tell more |
 | `nightdrive software install dnf ID` | Installs one (or `flatpak ID`), `remove` removes it, `preview install …` shows first what would change. dnf asks for the password in the system's own dialog |

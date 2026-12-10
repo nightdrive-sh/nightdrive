@@ -24,16 +24,21 @@ the next login. `STEAM_SCALE = 1.5` in `local.lua` picks another, `STEAM_SCALE =
 ## Where settings are kept
 
 The settings you'd want the same on every machine get one home, `~/.config/nightdrive/settings/`, a JSON file per area,
-which `nightdrive sync` carries between your machines ([Settings on several machines](sync.md)). So far the theme and the top bar are there:
+which `nightdrive sync` carries between your machines ([Settings on several machines](sync.md)). Among them:
 
 - `theme.json`: `color`, `look` (only what differs from the Default theme) and `name` (the theme picked or saved)
 - `bar.json`: `opacity`, `icons`, `highlight`, `icon_opacity`, and the modules' `hidden` and `order`
+- `app-keys.json` (Hyper keys), `apps.json` (the launcher's), `notifications.json` (with the sounds), `idle.json`,
+  `home.json`, `plugins.json` (those turned off), `themes/` and `claude/write.txt`
+
+A machine can keep its own value of any key: `nightdrive settings override bar opacity=60` (see [This machine's own
+values](sync.md#this-machines-own-values)).
 
 `nightdrive settings get bar` prints one, `nightdrive settings set bar opacity=80` changes a key (`opacity=` unsets it).
 That only writes the file, which shows at the next login: `nightdrive theme` and `nightdrive bar-style` change a setting
 and show it at once. A file is written with its keys sorted, so a change is one line. `nightdrive update` moves the
-older files (`~/.local/state/theme-color`, `bar-opacity` …) in, and the theme and the bar move them themselves when they
-find one.
+older files (`~/.local/state/theme-color`, `bar-opacity`, `nightdrive/app-keys` …) in, and the programs move them
+themselves when they find one.
 
 ## Keybindings
 

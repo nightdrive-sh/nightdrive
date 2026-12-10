@@ -478,12 +478,16 @@ A plugin that misbehaves can be turned off without uninstalling it:
 ```sh
 nightdrive plugins off ferry    # the desktop treats it as not installed, and its units are stopped
 nightdrive plugins on ferry     # back as it was
+nightdrive plugins off keyd --here   # off on this machine only
 ```
 
 Off hides its module, menu, Launcher rows, keys and shortcut lines, leaves out its `hyprland.lua`, and stops the units in
 its `systemd/`. They stay enabled, so its `installed` test still succeeds, and a drop-in keeps them from starting until
 it's on again. Its signals stay in the catalogue, so rules that name them still hold, but the bus neither runs
-its `sent_on` commands nor shows its default notifications. The state is an empty file, `~/.local/state/nightdrive/plugins-off/<id>`. The same switch is on the plugin's page in the Launcher
+its `sent_on` commands nor shows its default notifications. The choice is `plugins.json` in the [shared settings](../docs/sync.md),
+so it is the same on every machine that syncs, unless `--here` keeps it to this one (or the machine already has its own
+value for that plugin); a sync turns plugins off and on to match (`nightdrive plugins apply`). This machine's state is
+an empty file, `~/.local/state/nightdrive/plugins-off/<id>`, which a plugin's own scripts check. The same switch is on the plugin's page in the Launcher
 (Tab to it). The commands work even when the bar is stuck: every plugin's QML runs in the same Quickshell, with no
 isolation, so a terminal is the way out.
 

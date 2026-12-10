@@ -1,8 +1,9 @@
 # Settings on several machines
 
-`nightdrive sync` works for the settings already in the shared folder, the theme and the top bar (`theme.json`,
-`bar.json`; [Where settings are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below is still
-in its old place and moves in area by area; until then this page is also the plan for them.
+`nightdrive sync` works for the settings already in the shared folder: the theme, the top bar, app keys, the launcher's
+apps, notifications and their sounds, the screensaver, Home's favorites, the plugins turned off, your themes and
+Claude's write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table
+below is still in its old place and moves in area by area; until then this page is also the plan for them.
 
 `nightdrive sync` makes most settings the same on every machine you use: the theme, the top bar, keys, the launcher,
 your mail and calendar accounts. What belongs to the hardware stays with each machine: displays, mice, keyboards and
@@ -47,7 +48,24 @@ bundle is on the Hub. Settings › Hub has *Sync settings* with the last sync's 
   the Hub with its next sync (the Hub's timer, or the next `nightdrive sync`).
 - **Run it again at any time.** A sync cut off half-way finishes its apply the next time; a setting changed while it
   ran is merged again with the new value.
-- Not yet: the per-machine overrides (`machines/<machine>/` below), and the areas still in their old place.
+- Not yet: the areas still in their old place (the tables below).
+
+## This machine's own values
+
+Any setting can differ on one machine, a bigger bar on the laptop or a plugin off on the desktop, without the change
+going to the others:
+
+```sh
+nightdrive settings override bar opacity=60      # this machine only; without =60 it keeps the value it has now
+nightdrive settings share bar opacity            # back to the shared value
+nightdrive settings overrides                    # this machine's own values
+nightdrive plugins off keyd --here               # a plugin off here only (on --here: on here only)
+```
+
+They live in `machines/<machine>/` and sync with the rest, so a reinstalled machine that joins under its old name gets
+them back, but only that machine uses them. A change to a key this machine has its own value of stays its own; any
+other change goes to every machine. Before `sync join` the folder has the hostname as its name; joining under another
+name moves it.
 
 ## Folders
 
@@ -60,11 +78,11 @@ bundle is on the Hub. Settings › Hub has *Sync settings* with the last sync's 
 ~/.local/state/nightdrive/sync/   this machine's name, the last sync, the bundles downloaded
 ```
 
-A file in `machines/<machine>/` wins over the shared file of the same name, only on that machine: a JSON file key by
-key (only the keys it has), any other file whole. Programs read settings through one helper (`config/hypr/scripts/
-ndsettings.py`: Python imports it, shell runs it as `nightdrive settings`, QML has `NdSettings.qml`), which is to do this
-overlay once sync names the machine, and a change is written to the override when this machine has one for that key,
-else to the shared file. A write takes a lock and lands with a rename, so no reader sees half a file.
+A file in `machines/<machine>/` wins over the shared file of the same name, only on that machine, key by key (only
+the top-level keys it has; `null` there means not set on this machine). Programs read settings through one helper
+(`config/hypr/scripts/ndsettings.py`: Python imports it, shell and Lua run it as `nightdrive settings`, QML has
+`NdSettings.qml`), which does this overlay, and a change is written to the override when this machine has one for that
+key, else to the shared file. A write takes a lock and lands with a rename, so no reader sees half a file.
 
 ## File format
 
@@ -83,31 +101,32 @@ else to the shared file. A write takes a lock and lands with a rename, so no rea
 | Setting | Now | In `settings/` | Applied with |
 |---|---|---|---|
 | Theme | in `settings/` (from `~/.local/state/theme-color`, `nightdrive/theme-look.json`, `theme-name`) | `theme.json` | `theme apply` |
-| Your themes | `~/.config/nightdrive/themes/` | `themes/` | – |
+| Your themes | in `settings/` (from `~/.config/nightdrive/themes/`) | `themes/` | – |
 | Top bar look | in `settings/` (from `~/.local/state/bar-opacity`, `bar-icons`, `bar-highlight`, `bar-icon-opacity`) | `bar.json` | `bar-style apply` |
 | Top bar modules | in `settings/` (from `bar-items.json`) | `bar.json` | – (watched) |
 | Clock | `clock-mode`, `date-style` | `clock.json` | – (read at each update) |
 | Wallpaper | `~/.local/state/wallpaper/current` (a link) | `wallpaper.json` (the image's name) | `wallpaper restore` |
 | Launcher | `launcher.json` | `launcher.json` | – (watched) |
-| Launcher's apps | `apps.json` | `apps.json` | `sync-apps` |
-| App shortcuts | `app-keys` | `keys.json` | `hyprctl reload` |
+| Launcher's apps | in `settings/` (from `apps.json`) | `apps.json` (`{id: "shown" \| "hidden"}`) | `sync-apps` |
+| App shortcuts | in `settings/` (from `app-keys`) | `app-keys.json` (`{KEY: app}`) | `hyprctl reload` |
 | Startup apps | `autostart` | `autostart.json` | – (next login) |
-| Notifications | `notifications.json`, `sounds`, `net-watch` | `notifications.json` | – (watched, read when used) |
-| Screensaver | `idle` | `idle.json` | `idle start` |
+| Notifications | in `settings/` (from `notifications.json`, `sounds`); `net-watch` | `notifications.json` | – (watched, read when used) |
+| Screensaver | in `settings/` (from `idle`) | `idle.json` | `idle restart` |
 | Region | `~/.config/locale.conf` | `region.json` | `nightdrive region set` |
 | Browser | `~/.config/nightdrive/firefox` | `firefox.json` | `firefox-prefs apply` |
 | Places | `~/.config/nightdrive/places.json` | `places.json` | – |
 | Machines to wake | `~/.config/nightdrive/wake.json` | `wake.json` | – |
-| Snippets | `~/.config/nightdrive/snippets.json` | `snippets.json` | – |
+| Snippets | `~/.config/nightdrive/snippets.json` | through the Hub's own sync instead (planned) | – |
 | Text from a screenshot | `~/.config/nightdrive/ocr-languages` | `screenshot.json` | – |
 | Translate | `~/.config/nightdrive/translate/` | `translate/` | – |
 | Files | `~/.config/nightdrive/files/` | `files/` | – (when it starts) |
 | Companion's buttons | `~/.config/nightdrive/companion.json` | `companion.json` | – |
 | Claude's access | `~/.config/nightdrive/claude-access.json`, `claude-allowed.json` | `claude/` | – |
-| Claude writes | `claude-write.json`, `~/.config/nightdrive/claude-write.txt` | `claude/` | – |
+| Claude writes | `claude-write.json`; the instructions in `settings/` (from `~/.config/nightdrive/claude-write.txt`) | `claude/write.txt` | – |
 | Claude in the bar | `claude-bar-mode*` | `claude/bar.json` | – (watched) |
 | Bottom bar | `claude-sessions-bar` (on or off), `bottom-bar.json` (its parts) | `bar.json` | – (watched) |
-| Home | `home.json`, `home-favorites`, `~/.config/nightdrive/home-assistant-networks` | `home.json` | – (watched) |
+| Home | the favorites in `settings/` (from `home-favorites`); `home.json`, `~/.config/nightdrive/home-assistant-networks` | `home.json` | – (read when used) |
+| Plugins turned off | in `settings/` (from `plugins-off/`, as this machine's own) | `plugins.json` (`{id: "off"}`) | `nightdrive plugins apply` |
 | Mail | `~/.config/nightmail/` | `mail/` | – (when it starts) |
 | Contacts | `~/.config/contacts/accounts.conf` | `contacts/` | – |
 | Calendar | `~/.config/calendar/calendars.conf`, `colors.json` | `calendar/` | – (its next sync) |
@@ -127,7 +146,6 @@ themselves.
 | Mouse wheel speed: `mouse-scroll` | the mouse |
 | Audio: `eq-last`, `airpods/`, `anc/`, `max-volume/`, `jack/` | the machine's audio devices |
 | Night light: `nightlight` | on or off for the screen you are at, like a lamp |
-| Plugins turned off: `plugins-off/` | a plugin useless on one machine may be needed on another |
 | Recorder's mic | the machine's microphones |
 | VNC Display: `~/.config/nightdrive/vnc-display/` | the devices paired with this machine, and its key |
 | Backup: `backup.conf`, `backup-excludes.txt` | each machine backs up its own disk |
@@ -150,7 +168,8 @@ themselves.
 ## Decisions
 
 - **Plugins**: which are installed is a program list (`programs/plugins.txt`): a missing one is installed, unless it
-  doesn't fit the machine (its `plugin.conf`). Off is per machine (above).
+  doesn't fit the machine (its `plugin.conf`). Off is shared; a plugin useless on one machine is turned off there only
+  (`nightdrive plugins off NAME --here`). The ones turned off before this became each machine's own value.
 - **Programs**: only added, never removed by sync; a package for another architecture is skipped.
 - **Startup apps** are shared; an app not installed is skipped.
 - **Wallpaper** is shared by name: Nightdrive's own images work everywhere, one of yours (`~/Pictures/Wallpapers`) only
