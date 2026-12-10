@@ -96,6 +96,8 @@ FocusScope {
         event.accepted = true
     }
 
+    Kit.AppLook { id: look }      // the gear's tip's colours
+
     // A section's caption: small capitals, quiet, as the mockup Jari picked
     component Caption: Text {
         color: Theme.dim
@@ -131,18 +133,21 @@ FocusScope {
             // Settings › Ask Claude, as ⌘, does (Jari 10.12.): in the card's top right corner. Only at a start: in a
             // conversation that corner is your messages'
             Rectangle {
-                anchors { right: parent.right; rightMargin: -6; verticalCenter: parent.verticalCenter }
-                width: 30; height: 30; radius: 6
+                id: gear
+                anchors { right: parent.right; rightMargin: -5; verticalCenter: parent.verticalCenter }
+                width: 24; height: 24; radius: 5
                 color: gearHover.hovered ? Theme.hover : "transparent"
                 Text {
                     anchors.centerIn: parent
                     text: Icons.g("settings")
                     font.family: Icons.familyLight
-                    font.pixelSize: 18
+                    font.pixelSize: 14   // small: a way in, not a part of the heading (Jari 10.12.)
                     color: gearHover.hovered ? Theme.accent : Theme.dim
                 }
                 HoverHandler { id: gearHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: st.settings() }
+                // As the apps' Settings buttons have it (Files', Mail's)
+                Kit.Tip { x: gear.width - width; y: gear.height + 6; c: look; text: "Settings"; keys: "⌘,"; hovered: gearHover.hovered }
             }
         }
 
