@@ -120,15 +120,33 @@ Rectangle {
         font { family: Theme.font; pixelSize: row.isHeader ? row.launcher.fontSize - 5 : row.isNote ? row.launcher.fontSize - 4 : nameText.subLine && !row.plain ? row.launcher.fontSize - 2 : row.launcher.fontSize; weight: row.isHeader ? Theme.weight.demibold : row.launcher.fontWeight; letterSpacing: row.isHeader ? 1.5 : 0 }   // headers demibold as the menus' (#3977)
         topPadding: row.isHeader ? 10 : 0
     }
-    Text {      // a row that asks first, asked: what a second Enter does (armHint), after the name in smaller text
+    // A row that asks first, asked: what a second press does (armHint), after the name, its key as a cap as in the
+    // footer: "[⏎] again to confirm" (#4977). armHint starts with the key ("Enter again: forget", "⌘⌫ again to remove")
+    Row {
         id: armTag
         visible: row.armedNow
-        anchors { left: nameText.left; leftMargin: nameText.contentWidth + 12; baseline: nameText.baseline }
+        readonly property var parts: {
+            const m = /^(Enter|[⌘⇧⌥⌃⏎⌫]+)\s+(.*)$/.exec(row.modelData.armHint || "Enter again to confirm")
+            return m ? { keys: m[1] === "Enter" ? "⏎" : m[1], text: m[2] } : { keys: "", text: row.modelData.armHint }
+        }
+        anchors { left: nameText.left; leftMargin: nameText.contentWidth + 12; verticalCenter: nameText.verticalCenter }
         width: Math.max(0, nameText.width - nameText.contentWidth - 12)
-        elide: Text.ElideRight
-        text: "— " + row.launcher.keySpaced(row.modelData.armHint || "Enter again to confirm")
-        color: Theme.primary
-        font { family: Theme.font; pixelSize: row.launcher.fontSize - 4 }
+        spacing: 6
+        Kit.KeyCap {
+            id: armKeys
+            visible: armTag.parts.keys !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            keys: armTag.parts.keys; tint: Theme.primary; capSize: 19
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, armTag.width - (armKeys.visible ? armKeys.implicitWidth + armTag.spacing : 0))
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            text: armTag.parts.text
+            color: Theme.primary
+            font { family: Theme.font; pixelSize: row.launcher.fontSize - 4 }
+        }
     }
     Text {      // EXPERIMENTAL after a plugin's name (Install › Plugins)
         id: expTag

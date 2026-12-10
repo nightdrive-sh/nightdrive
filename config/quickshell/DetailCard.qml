@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
+import qs.kit as Kit
 
 // The launcher's details card for a package (Install › Software, Remove) or a plugin (Install › Recommended, Plugins):
 // header (icon, name, summary, the plugin's on/off switch, the Install / Remove / Run installer again and Set up with Claude buttons), facts, screenshot and
@@ -94,44 +95,8 @@ Flickable {
         }
     }
 
-    // The header's buttons: grey and still when `off` (already installed)
-    component CardButton: Rectangle {
-        id: cb
-        property bool off: false
-        property string glyph: ""
-        property string label: ""
-        signal clicked()
-        width: cbRow.implicitWidth + 32
-        height: 40
-        radius: 10
-        color: off ? "transparent" : cbArea.containsMouse ? Theme.primary : Theme.sel
-        border.width: off ? 1 : 0
-        border.color: Theme.border
-        Row {
-            id: cbRow
-            anchors.centerIn: parent
-            spacing: 8
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Icons.g(cb.glyph)
-                color: cb.off ? Theme.dim : cbArea.containsMouse ? Theme.bg : Theme.accent
-                font { family: Icons.family; pixelSize: 17 }
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: cb.label
-                color: cb.off ? Theme.dim : cbArea.containsMouse ? Theme.bg : Theme.accent
-                font { family: Theme.font; pixelSize: launcher.fontSize - 1; weight: Theme.weight.normal }
-            }
-        }
-        MouseArea {
-            id: cbArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: cb.off ? Qt.ArrowCursor : Qt.PointingHandCursor
-            onClicked: cb.clicked()
-        }
-    }
+    // The kit's look for the header's buttons (Kit.AppButton, as the apps' pages have them, #4977)
+    Kit.AppLook { id: look }
 
     Column {
         id: detailCol
@@ -195,19 +160,26 @@ Flickable {
                 Row {
                     topPadding: 10
                     spacing: 10
-                    CardButton {
+                    // Enter's action, strong with its key as a cap; once installed (and no installer to run
+                    // again) a still "Installed" instead
+                    Kit.AppButton {
                         id: button
                         readonly property bool installed: !card.pkg.remove && card.info !== null && card.info.installed
                         readonly property bool again: installed && !!card.pkg.rerun
-                        off: installed && !again
+                        readonly property bool off: installed && !again
+                        c: look; large: true
+                        strong: !off; enabled: !off
                         glyph: off ? "check" : again ? "rotate-cw" : card.pkg.remove ? "trash-2" : "download"
                         label: off ? "Installed" : again ? "Run installer again" : card.pkg.remove ? "Remove" : "Install"
+                        cap: off ? "" : "⏎"
                         onClicked: card.confirm()
                     }
-                    CardButton {
+                    Kit.AppButton {
                         visible: card.canSetup
+                        c: look; large: true
                         glyph: "sparkles"
                         label: "Set up with Claude"
+                        cap: "c"
                         onClicked: card.setup()
                     }
                 }
