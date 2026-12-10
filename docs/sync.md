@@ -1,8 +1,8 @@
-# Settings on several machines (plan)
+# Settings on several machines
 
-**Not built yet.** This page is the plan for `nightdrive sync`; it becomes the guide once sync works. Built so far: the
-folder and its one reader and writer, with the theme and the top bar in it (`theme.json`, `bar.json`; [Where settings
-are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below is still in its old place.
+`nightdrive sync` works for the settings already in the shared folder, the theme and the top bar (`theme.json`,
+`bar.json`; [Where settings are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below is still
+in its old place and moves in area by area; until then this page is also the plan for them.
 
 `nightdrive sync` makes most settings the same on every machine you use: the theme, the top bar, keys, the launcher,
 your mail and calendar accounts. What belongs to the hardware stays with each machine: displays, mice, keyboards and
@@ -23,7 +23,31 @@ audio devices. It runs when you run it; nothing syncs in the background.
   synced. Sync stops before applying anything and shows both values; you pick one for each.
 - **Joining**: `nightdrive sync join` (once the machine has joined the Hub) names the machine, by default its hostname,
   which no other machine may use, and takes the settings already on the Hub. This machine's earlier values stay in
-  the history.
+  the history. The bundles go in the Hub's collection `settings`, and wait in `~/.local/state/nightdrive/sync/bundles/`.
+
+## Using it
+
+Each machine joins your [Hub](hub.md) first (`nightdrive hub join`), then the settings sync, once:
+
+```sh
+nightdrive sync join             # or Settings › Hub › Sync settings…; --name NAME instead of the hostname
+nightdrive sync                  # now: what changed here goes, what changed elsewhere comes and shows at once
+nightdrive sync --dry-run        # what a sync would send and change, without changing anything
+nightdrive sync status [--json]  # what changed here since the last sync, and on the others (as last fetched)
+```
+
+The first machine to join puts its settings on the Hub; the next one takes them (its own stay in the history). A
+sync prints each setting it changed here (`theme.json › color: "violet" → "teal"`) and says when this machine's
+bundle is on the Hub. Settings › Hub has *Sync settings* with the last sync's time.
+
+- **A conflict** stops the sync before it writes anything. In a terminal it shows both values and asks which to keep;
+  elsewhere (the launcher's row, a script) it lists them and exits 3, and Settings › Hub's *Choose between two
+  values…* opens the terminal. `--keep here` or `--keep there` keeps one side for every conflict.
+- **The Hub out of reach** isn't an error: the sync merges what it fetched before, and this machine's changes go to
+  the Hub with its next sync (the Hub's timer, or the next `nightdrive sync`).
+- **Run it again at any time.** A sync cut off half-way finishes its apply the next time; a setting changed while it
+  ran is merged again with the new value.
+- Not yet: the per-machine overrides (`machines/<machine>/` below), and the areas still in their old place.
 
 ## Folders
 
@@ -46,7 +70,8 @@ else to the shared file. A write takes a lock and lands with a rename, so no rea
 
 - **JSON, written the same way every time**: keys sorted, two-space indent, one key per line, a newline at the end, so
   a change is one readable line in the history.
-- **Merged key by key** (a git merge driver set in the repository's `.gitattributes`): changes to different keys on two
+- **Merged key by key** (by sync itself, beside the files: a git merge in the folder would leave conflict markers
+  where the bar reads them): changes to different keys on two
   machines merge by themselves, even keys next to each other, and objects merge the same way inside. A list is one
   value, except a list of things that has no order (startup apps, hidden bar modules), which merges as a set: what
   either machine added or removed. The same key changed to two values is a conflict.

@@ -290,6 +290,8 @@ make, rename and delete, and `?` shows the app's own. [The whole list, and the e
 - **Settings** are in the Launcher (⌘Space › Settings): the theme, the bars, displays, default apps and which app each
   Hyper key opens. The theme and the top bar are kept in `~/.config/nightdrive/settings/`, a JSON file each, the home
   every shared setting moves to ([where settings are kept](docs/make-it-yours.md#where-settings-are-kept)).
+  `nightdrive sync` makes them the same on every computer joined to your [Hub](docs/hub.md) (Settings › Hub ›
+  Sync settings; [Settings on several machines](docs/sync.md)).
 - **This machine's own** go to `config/hypr/local.lua`, which git ignores: overrides for Hyprland, the display scale, the
   keyboard layout.
 - **Keybindings** are in [`config/hypr/bindings.lua`](config/hypr/bindings.lua).

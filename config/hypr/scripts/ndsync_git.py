@@ -1,0 +1,145 @@
+"""The git repository under the shared settings (~/.config/nightdrive/settings/.git) for `nightdrive sync` (#3359).
+
+Every change here is made with git's plumbing, never `git merge` or a checkout: a merge in the working tree would leave
+conflict markers in bar.json while the bar reads it. So a sync builds the merged commit beside the files, writes only
+the files that change (ndsync.py, through ndsettings' lock), and moves the branch last.
+
+git runs without the person's own configuration (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM): their commit signing, hooks
+or aliases would ask for a key or change what a sync does. The repository is made without git's template, so it has no
+sample hooks either. Each machine commits under its own name, which the history then shows.
+"""
+import os
+import subprocess
+import tempfile
+
+BRANCH = "refs/heads/main"
+# Only the settings' own files are tracked: a writer's temporary file (ndsettings' bar.json.tmp123, Qt's) never is.
+# Folders (mail/, machines/ …) get their line here when an area moves in (docs/sync.md › Folders).
+IGNORE = "/*\n!/*.json\n!/.gitignore\n"
+
+
+class GitError(Exception):
+    pass
+
+
+class Repo:
+    def __init__(self, path, machine="nightdrive"):
+        self.path = path
+        self.machine = machine
+
+    def env(self, extra=None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        who = self.machine or "nightdrive"
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0",
+                   GIT_AUTHOR_NAME=who, GIT_AUTHOR_EMAIL=who + "@nightdrive", GIT_COMMITTER_NAME=who,
+                   GIT_COMMITTER_EMAIL=who + "@nightdrive", LC_ALL="C")
+        env.update(extra or {})
+        return env
+
+    def git(self, *args, data=None, env=None, ok=(0,)):
+        """git's output as bytes; GitError on an exit code not in ok."""
+        r = subprocess.run(["git", "-C", self.path] + list(args), input=data, capture_output=True, env=self.env(env))
+        if r.returncode not in ok:
+            raise GitError("git %s: %s" % (args[0], r.stderr.decode(errors="replace").strip() or r.returncode))
+        return r.stdout
+
+    def text(self, *args, **kw):
+        return self.git(*args, **kw).decode().strip()
+
+    def exists(self):
+        return os.path.isdir(os.path.join(self.path, ".git"))
+
+    def init(self):
+        os.makedirs(self.path, exist_ok=True)
+        self.git("init", "-q", "--template=", "-b", "main")
+        gi = os.path.join(self.path, ".gitignore")
+        if not os.path.exists(gi):
+            with open(gi, "w") as f:
+                f.write(IGNORE)
+
+    def head(self):
+        """The branch's commit, or None before the first."""
+        out = self.git("rev-parse", "-q", "--verify", BRANCH + "^{commit}", ok=(0, 1)).decode().strip()
+        return out or None
+
+    def files(self, commit):
+        """{path: blob id} of a commit's files ({} for None)."""
+        if not commit:
+            return {}
+        out = {}
+        for line in self.git("ls-tree", "-r", "-z", commit).split(b"\0"):
+            if line:
+                meta, path = line.split(b"\t", 1)
+                out[path.decode()] = meta.split()[2].decode()
+        return out
+
+    def blob(self, oid):
+        return self.git("cat-file", "blob", oid) if oid else None
+
+    def snapshot(self, parent, message):
+        """A commit of the files as they are now on parent, without moving the branch, or parent itself when nothing
+        changed (a first commit is always made)."""
+        with tempfile.TemporaryDirectory(prefix="ndsync-") as d:
+            env = {"GIT_INDEX_FILE": os.path.join(d, "index")}
+            if parent:
+                self.git("read-tree", parent, env=env)
+            self.git("add", "-A", ".", env=env)
+            tree = self.text("write-tree", env=env)
+        if parent and tree == self.text("rev-parse", parent + "^{tree}"):
+            return parent
+        return self.commit(tree, [parent] if parent else [], message)
+
+    def tree(self, files):
+        """A tree of {path: bytes or blob id}."""
+        with tempfile.TemporaryDirectory(prefix="ndsync-") as d:
+            env = {"GIT_INDEX_FILE": os.path.join(d, "index")}
+            lines = []
+            for path, v in sorted(files.items()):
+                oid = self.text("hash-object", "-w", "--stdin", data=v) if isinstance(v, bytes) else v
+                lines.append("100644 %s\t%s\0" % (oid, path))
+            self.git("update-index", "-z", "--index-info", data="".join(lines).encode(), env=env)
+            return self.text("write-tree", env=env)
+
+    def commit(self, tree, parents, message):
+        args = ["commit-tree", tree]
+        for p in parents:
+            args += ["-p", p]
+        return self.text(*args, data=message.encode())
+
+    def merge_base(self, a, b):
+        return self.git("merge-base", a, b, ok=(0, 1)).decode().strip() or None
+
+    def is_ancestor(self, a, b):
+        r = subprocess.run(["git", "-C", self.path, "merge-base", "--is-ancestor", a, b], env=self.env(),
+                           capture_output=True)
+        if r.returncode not in (0, 1):
+            raise GitError("git merge-base: " + r.stderr.decode(errors="replace").strip())
+        return r.returncode == 0
+
+    def set_head(self, commit, old):
+        """Moves the branch to commit, only from old (another sync moved it meanwhile: GitError), and the index with
+        it, so `git status` there says nothing changed."""
+        self.git("update-ref", BRANCH, commit, old or "0" * 40)
+        self.git("read-tree", commit)
+
+    def fetch(self, bundle, machine):
+        """The other machine's branch from its bundle into refs/remotes/<machine>/main; its commit."""
+        ref = "refs/remotes/%s/main" % machine
+        self.git("fetch", "-q", "--no-tags", "--no-write-fetch-head", bundle, "+%s:%s" % (BRANCH, ref))
+        return self.text("rev-parse", ref)
+
+    def bundle(self, dest):
+        """This machine's branch whole as a bundle at dest, written beside it under a hidden name and renamed, so the
+        Hub's sync never sends half of one."""
+        tmp = os.path.join(os.path.dirname(dest), ".%s.tmp%d" % (os.path.basename(dest), os.getpid()))
+        try:
+            self.git("bundle", "create", "-q", tmp, "main")
+            os.replace(tmp, dest)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+
+    def bundle_head(self, bundle):
+        """The branch's commit a bundle holds (git bundle list-heads), or None."""
+        out = self.git("bundle", "list-heads", bundle, BRANCH, ok=(0, 1)).decode().split()
+        return out[0] if out else None

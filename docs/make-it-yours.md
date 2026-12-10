@@ -24,7 +24,7 @@ the next login. `STEAM_SCALE = 1.5` in `local.lua` picks another, `STEAM_SCALE =
 ## Where settings are kept
 
 The settings you'd want the same on every machine get one home, `~/.config/nightdrive/settings/`, a JSON file per area,
-which `nightdrive sync` is to carry ([Settings on several machines](sync.md)). So far the theme and the top bar are there:
+which `nightdrive sync` carries between your machines ([Settings on several machines](sync.md)). So far the theme and the top bar are there:
 
 - `theme.json`: `color`, `look` (only what differs from the Default theme) and `name` (the theme picked or saved)
 - `bar.json`: `opacity`, `icons`, `highlight`, `icon_opacity`, and the modules' `hidden` and `order`

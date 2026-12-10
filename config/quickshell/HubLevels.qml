@@ -7,6 +7,8 @@ import qs.kit
 // through, what the last try met), what each app's last sync did, and a way to sync now. While not joined, Set up and
 // Join open `nightdrive hub setup` / `join` in a terminal (#4333): both ask questions and may need sudo, which a
 // launcher row can't, so the terminal is the UI. Leaving stays on the command line.
+// Its Settings section is `nightdrive sync` (#3359, docs/sync.md): join and a conflict's choice open in a terminal,
+// which asks; a sync without one runs here, its state read from `nightdrive sync status --json`.
 // Launcher.qml asks it like its other Levels files; its state (`nightdrive hub status --json`) is read when the
 // launcher opens (the Settings row's summary) and every few seconds while the page is open. Modelled on CompanionLevels.
 Item {
@@ -28,6 +30,10 @@ Item {
     property bool syncing: false
     property string message: ""     // what Sync now said when it didn't go through
     property date now: new Date()   // for "3 min ago", moved on by the timer
+    // nightdrive sync status --json: { joined, machine, state: ok|conflict|error, last_ok, error, conflicts: [{name}],
+    // here: [lines changed here since], warnings }
+    property var sst: ({})
+    property bool setSyncing: false
 
     readonly property bool joined: st.joined === true
     // The Settings row's summary: the state at a glance, nothing while not joined
@@ -56,11 +62,12 @@ Item {
         const cur = launcher.results[launcher.selIndex] || {}
         if (cur.kind === "hubsync") return syncing ? "" : "Enter: sync now"
         if (cur.kind === "stat" && cur.copy !== undefined) return "Enter: copy"
-        if (cur.kind === "hubterm") return "Enter: open in a terminal"
+        if (cur.kind === "hubterm" || cur.kind === "syncterm") return "Enter: open in a terminal"
+        if (cur.kind === "setsync") return setSyncing ? "" : "Enter: sync the settings now"
         return ""
     }
     function opened() { statusProc.running = true }
-    function entered(level) { if (level === "hub") { message = ""; now = new Date(); statusProc.running = true } }
+    function entered(level) { if (level === "hub") { message = ""; now = new Date(); statusProc.running = true; syncStatusProc.running = true } }
     function shiftActivate(item) {}
 
     function items(level, q) {
@@ -72,6 +79,15 @@ Item {
         if (it.kind === "hubterm") {
             launcher.open = false
             Quickshell.execDetached(launcher.term('"$1" hub ' + it.sub_cmd, s.bin))
+            return true
+        }
+        if (it.kind === "syncterm") {
+            launcher.open = false
+            Quickshell.execDetached(launcher.term('"$1" sync ' + it.sub_cmd, s.bin))
+            return true
+        }
+        if (it.kind === "setsync") {
+            if (!setSyncing) { sel(); setSyncing = true; setSyncProc.running = true }
             return true
         }
         if (it.kind !== "hubsync") return false
@@ -117,13 +133,33 @@ Item {
         const apps = Object.keys(lines)
         if (apps.length) {
             r.push({ kind: "header", name: "Apps" })
-            apps.forEach(a => r.push({ kind: "stat", name: a.charAt(0).toUpperCase() + a.slice(1), glyph: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox", recorder: "mic", deck: "disc-3" })[a] || "folder-sync",
+            apps.forEach(a => r.push({ kind: "stat", name: a.charAt(0).toUpperCase() + a.slice(1), glyph: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox", recorder: "mic", deck: "disc-3", settings: "sliders-horizontal" })[a] || "folder-sync",
                                        sub: lines[a] }))
         }
+        r.push.apply(r, settingsRows())
         // live: nightdrive-hub-live.service, which syncs within seconds of a change here or on the Hub (#4069)
         r.push({ kind: "note", name: (st.live === false ? "Syncs every few minutes (on every change: nightdrive hub timer on)"
                                                          : "Syncs on every change, here or on the Hub") + ". Leave: nightdrive hub leave" })
         return r
+    }
+
+    // Settings: the theme and the top bar through `nightdrive sync` (#3359)
+    function settingsRows() {
+        const r = [{ kind: "header", name: "Settings" }]
+        if (sst.joined !== true) return r.concat([
+            { kind: "syncterm", name: "Sync settings…", glyph: "folder-sync", sub_cmd: "join", summary: "nightdrive sync join" },
+            { kind: "note", name: "The theme and the top bar the same on every computer that joins (docs: Settings on several machines)" }
+        ])
+        if (sst.state === "conflict")
+            return r.concat([{ kind: "syncterm", name: "Choose between two values…", glyph: "git-merge", sub_cmd: "",
+                               summary: "nightdrive sync",
+                               sub: "Changed here and on another computer: " + (sst.conflicts || []).map(c => c.name).join(", ") }])
+        const sub = sst.state === "error" ? "The last sync failed: " + (sst.error || "unknown")
+                  : (sst.warnings || []).length ? sst.warnings.join(". ")
+                  : (sst.here || []).length ? (sst.here.length === 1 ? "1 change" : sst.here.length + " changes") + " here to send" : ""
+        return r.concat([Object.assign({ kind: "setsync", name: "Sync settings", glyph: "refresh-cw",
+                                         summary: setSyncing ? "syncing…" : sst.last_ok ? ago(sst.last_ok) : "never" },
+                                       sub !== "" ? { sub: sub } : {})])
     }
 
     Timer { interval: 5000; repeat: true; running: s.shown; onTriggered: { s.now = new Date(); statusProc.running = true } }
@@ -137,6 +173,23 @@ Item {
             s.sel()
             s.st = j
         }
+    }
+    Sh {
+        id: syncStatusProc
+        command: [s.bin, "sync", "status", "--json"]
+        onResult: text => {
+            let j
+            try { j = JSON.parse(text) } catch (e) { j = {} }
+            if (JSON.stringify(j) === JSON.stringify(s.sst)) return
+            s.sel()
+            s.sst = j
+        }
+    }
+    Sh {
+        id: setSyncProc
+        script: "'" + s.bin + "' sync --json"
+        // Its status file has the outcome (a conflict too, then Choose… opens a terminal)
+        onResult: text => { s.sel(); s.setSyncing = false; s.now = new Date(); syncStatusProc.running = true }
     }
     Sh {
         id: syncProc

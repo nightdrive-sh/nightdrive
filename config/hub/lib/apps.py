@@ -204,15 +204,16 @@ def plugin_module(lib, name):
 
 def rules():
     """{collection: rule} of the apps this computer has: Tasks always (#3395), Notes (#3399), Inbox (#3513), Recorder
-    (#3400) and Deck (#3412) where they are on."""
+    (#3400) and Deck (#3412) where they are on, and the settings' bundles once `nightdrive sync join` ran (#3359)."""
     import deck_rule
     import inbox_rule
     import notes_rule
     import recorder_rule
+    import settings_rule
     import tasks_rule
     found = [tasks_rule.TasksRule()]
     for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule"),
-                     (deck_rule, "DeckRule")):
+                     (deck_rule, "DeckRule"), (settings_rule, "SettingsRule")):
         if mod.wanted():
             found.append(getattr(mod, cls)())
     return {r.name: r for r in found}

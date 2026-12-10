@@ -31,6 +31,7 @@
 | `nightdrive topbar date dmy` | The clock's date: `dmy` 19.10., `mdy` 10/19, `iso` 10-19, or `auto` for the region's |
 | `nightdrive region set fi` | How dates and times are written: `fi`, `se`, `de`, `uk`, `us` or `iso` ([Region](desktop.md#region)) |
 | `nightdrive appearance` | The wallpaper, theme, night light and the top bar's look now, as JSON |
+| `nightdrive sync` | The shared settings the same on every machine, through the Hub ([sync](sync.md)): `sync join [--name NAME]` once per machine, then `sync` (`--dry-run`, `--keep here\|there`), `sync status` (`--json`) |
 | `nightdrive settings get bar` | The shared settings ([sync](sync.md)): an area's file as JSON, or `get AREA KEY` one value; `set AREA KEY=VALUE…` changes keys (`KEY=` unsets one), `path` prints the folder |
 
 `theme color` changes aerc's colours too, if you use it, unless you picked a styleset of your own. The Launcher has a

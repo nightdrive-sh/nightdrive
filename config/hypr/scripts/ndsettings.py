@@ -12,9 +12,9 @@
   than it (the code before this wrote it since: the stable channel until the release that brings this), and the old
   file goes.
 - A key that isn't set reads as missing: each program keeps its own defaults and checks the values it reads.
-- Pilot: only the theme and the top bar live here so far; the rest of docs/sync.md's table follows. The per-machine
-  overlay (machines/<machine>/) comes with sync itself, which names the machine: it goes inside read() and update(), so
-  their callers stay as they are.
+- Pilot: only the theme and the top bar live here so far; the rest of docs/sync.md's table follows. The folder is a
+  git repository that `nightdrive sync` carries (ndsync.py, #3359). The per-machine overlay (machines/<machine>/)
+  is still to come: it goes inside read() and update(), so their callers stay as they are.
 
 Imported by the scripts beside it (theme; sys.path gets this folder) and config/mcp/status.py; the shell scripts and
 QML run it as a command:

@@ -85,13 +85,18 @@ def sync_one(hub, name, rule, server, newest, allow_deletes):
     return report.as_json()
 
 
-def run_sync(allow_deletes=False):
+def run_sync(allow_deletes=False, only=None):
     """Syncs every collection once and writes the status, whatever happened: an error that left the last "ok" in place
-    would hide that nothing syncs (#4676). Returns the status."""
+    would hide that nothing syncs (#4676). Returns the status.
+
+    only: {collection: rule}, those alone (`nightdrive sync`'s bundles, settings_rule.py). Their reports go into the
+    status beside the others', but the Hub's own state and last sync stay as the last whole sync left them: one
+    collection synced isn't every app synced. Returns that sync's own status then."""
     cfg = settings.load_config()
     if not cfg:
         raise LookupError("Not joined to a Hub: nightdrive hub join URL")
-    status = settings.read_json(settings.status_file(), {}) or {}
+    whole = settings.read_json(settings.status_file(), {}) or {}
+    status = {} if only else whole
     status.update(url=cfg["url"], last_try=now(), error=None)
     hub = hubclient.Client(cfg["url"])
     try:
@@ -104,7 +109,8 @@ def run_sync(allow_deletes=False):
                 status.update(state="hub_changed", new_server=info["server"],
                               error="Another Hub answers at %s (its id changed): nothing syncs until you join it "
                                     "again (nightdrive hub join %s)" % (cfg["url"], cfg["url"]))
-                settings.write_json(settings.status_file(), status)
+                # Every collection's, whichever were asked for
+                settings.write_json(settings.status_file(), dict(whole, **status) if only else status)
                 return status
             if not cfg.get("server"):
                 # Joined just now (or joined again after a change): every collection starts over with this Hub,
@@ -114,7 +120,7 @@ def run_sync(allow_deletes=False):
             hub.server = info["server"]
             newest = hub.collections()
             reports = {}
-            for name, rule in apps.rules().items():
+            for name, rule in (only or apps.rules()).items():
                 # A collection the Hub hasn't got is at version 0: a cursor past that is a Hub restored from a backup
                 reports[name] = sync_one(hub, name, rule, info["server"], newest.get(name, 0), allow_deletes)
             status.update(server=info["server"], collections=reports)
@@ -132,7 +138,11 @@ def run_sync(allow_deletes=False):
         status.update(state="error", error=trouble.why(e))
     finally:
         hub.close()
-    settings.write_json(settings.status_file(), status)
+    if only:
+        whole.setdefault("collections", {}).update(status.get("collections") or {})
+        settings.write_json(settings.status_file(), whole)
+    else:
+        settings.write_json(settings.status_file(), status)
     return status
 
 

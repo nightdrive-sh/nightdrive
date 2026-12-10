@@ -28,7 +28,7 @@ Item {
             { kind: "nav", name: "Companion", glyph: "tablet-smartphone", target: "companion", summary: lv.companion.state === "on" ? "on" : undefined,
               extra: "ipad phone remote" },
             // Nightdrive Hub: Tasks synced between computers (HubLevels.qml)
-            { kind: "nav", name: "Hub", glyph: "server", target: "hub", summary: lv.hub.summary || undefined, extra: "sync nightdrive hub" }
+            { kind: "nav", name: "Hub", glyph: "server", target: "hub", summary: lv.hub.summary || undefined, extra: "sync nightdrive hub settings" }
         ], [
             { kind: "header", name: "Hardware" },
             { kind: "nav", name: "Sound", glyph: "volume-2", target: "sound" },   // Headphones are a row there, while connected

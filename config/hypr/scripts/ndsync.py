@@ -1,0 +1,358 @@
+#!/usr/bin/python3 -I
+"""`nightdrive sync`: the shared settings (~/.config/nightdrive/settings) the same on every machine (#3359, docs/sync.md).
+
+  nightdrive sync join [--name NAME]   this machine joins: named (its hostname), it takes the settings on the Hub,
+                                       or puts its own there as the first machine
+  nightdrive sync [--dry-run] [--keep here|there] [--json]
+                                       commits this machine's changes, fetches the others' bundles through the Hub,
+                                       merges them, writes and applies what changed, sends its own bundle
+  nightdrive sync status [--json]      what changed here since the last sync, and elsewhere (the bundles last fetched)
+
+The folder is a git repository (ndsync_git.py); the Hub carries one git bundle per machine (`<machine>.bundle`,
+config/hub/lib/settings_rule.py), so no two machines write one file. A merge is made key by key (ndsync_merge.py).
+The same setting changed to two values stops the sync before anything is written: in a terminal it asks which to keep,
+else it lists both and exits 3, and `--keep` picks one side for all. Run it again at any time: a Hub out of reach
+merges what was fetched before and sends this machine's bundle later; one that stopped half-way finishes its apply.
+"""
+import argparse
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(1, os.path.normpath(os.path.join(HERE, "../../hub/lib")))
+import ndsettings  # noqa: E402
+import ndsync_git as git  # noqa: E402
+import ndsync_merge as merge  # noqa: E402
+import ndsync_show as show  # noqa: E402
+import apps  # noqa: E402
+import cli as hubcli  # noqa: E402
+import settings as hubsettings  # noqa: E402
+import settings_rule as rule  # noqa: E402
+
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
+# What applies a changed file on this machine (docs/sync.md › What syncs); the bar's modules are watched
+APPLY = {
+    "theme.json": [os.path.join(HERE, "theme"), "apply"],
+    "bar.json": [os.path.join(HERE, "bar-style"), "apply"],
+}
+BUSY_WAIT = 60      # seconds to wait for the Hub's own sync to let go of its lock
+
+
+class Stop(Exception):
+    """Ends the command with a line for the person (and exit 1)."""
+
+
+class Changed(Exception):
+    """A settings file changed while the sync ran: its merge is made again from the new one."""
+
+
+def status_file():
+    return rule.sync_dir() / "status.json"
+
+
+def journal():
+    return rule.sync_dir() / "apply.json"
+
+
+def now():
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+def repo(name=None):
+    return git.Repo(ndsettings.folder(), name or rule.machine())
+
+
+def lock():
+    rule.sync_dir().mkdir(parents=True, exist_ok=True)
+    f = open(rule.sync_dir() / "lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise Stop("A settings sync is running already.")
+    return f
+
+
+def hub_sync():
+    """The settings' collection synced with the Hub once: ("ok"|"offline"|"error", why)."""
+    deadline = time.time() + BUSY_WAIT
+    while True:
+        try:
+            st = hubcli.run_sync(only={rule.NAME: rule.SettingsRule()})
+            break
+        except hubsettings.Busy:
+            if time.time() > deadline:
+                return "error", "the Hub's own sync didn't finish in %d s" % BUSY_WAIT
+            time.sleep(1)
+        except LookupError:
+            raise Stop("This computer hasn't joined a Hub: nightdrive hub join (Settings › Hub).")
+    if st.get("state") == "offline":
+        return "offline", st.get("error")
+    rep = (st.get("collections") or {}).get(rule.NAME) or {}
+    if st.get("state") in ("error", "hub_changed") or rep.get("error"):
+        return "error", rep.get("error") or st.get("error")
+    return "ok", None
+
+
+def others(r, me, warnings):
+    """{machine: its branch's commit} from the bundles fetched; a broken one is named in warnings and left out."""
+    heads = {}
+    d = rule.bundles_dir()
+    for f in sorted(os.listdir(d)) if d.is_dir() else []:
+        name = f[:-len(".bundle")]
+        if f.startswith(".") or not f.endswith(".bundle") or name == me or not NAME_RE.match(name):
+            continue
+        try:
+            heads[name] = r.fetch(str(d / f), name)
+        except git.GitError as e:
+            warnings.append("%s's bundle can't be read (%s): left out" % (name, e))
+    return heads
+
+
+def merge_two(r, cur, h, machine, pick):
+    """(the merge commit of cur and h, [(machine, conflict)]): cur's files are this machine's side."""
+    base = r.merge_base(cur, h)
+    bf, cf, hf = r.files(base), r.files(cur), r.files(h)
+    out, conflicts = {}, []
+    for path in sorted(set(bf) | set(cf) | set(hf)):
+        b, c, t = bf.get(path), cf.get(path), hf.get(path)
+        if c == t or b == t:
+            v = c
+        elif b == c:
+            v = t
+        else:
+            v, cs = merge.merge_file(path, r.blob(b), r.blob(c), r.blob(t), lambda x: pick(x, machine))
+            conflicts += [(machine, x) for x in cs]
+        if v is not None:
+            out[path] = v
+    if conflicts:
+        return None, conflicts
+    return r.commit(r.tree(out), [cur, h], "Merge %s's settings" % machine), []
+
+
+def merge_all(r, cur, heads, pick):
+    """(cur with every head merged in, conflicts): a head cur has already is skipped, one that has cur taken whole."""
+    for machine, h in sorted(heads.items()):
+        if r.is_ancestor(h, cur):
+            continue
+        if r.is_ancestor(cur, h):
+            cur = h
+            continue
+        cur, conflicts = merge_two(r, cur, h, machine, pick)
+        if conflicts:
+            return None, conflicts
+    return cur, []
+
+
+def read_file(path):
+    try:
+        with open(os.path.join(ndsettings.folder(), path), "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def write_files(r, mine, result):
+    """Puts result's files in place of mine's, only those that differ, and moves the branch to result. Under
+    ndsettings' lock, and only while each file is still mine's: one changed meanwhile (the bar, a `theme set`) is
+    Changed, and the sync starts its merge again with it. Returns the changed paths."""
+    mf, rf = r.files(mine), r.files(result)
+    paths = sorted(p for p in set(mf) | set(rf) if mf.get(p) != rf.get(p))
+    with ndsettings._locked():
+        for p in paths:
+            if read_file(p) != r.blob(mf.get(p)):
+                raise Changed(p)
+        # Before the first write: a sync cut off after it still applies them the next time (finish())
+        hubsettings.write_json(journal(), paths)
+        for p in paths:
+            full = os.path.join(ndsettings.folder(), p)
+            if p in rf:
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                hubsettings.write_atomic(full, r.blob(rf[p]))
+            elif os.path.exists(full):
+                os.unlink(full)
+        r.set_head(result, mine)
+    return paths
+
+
+def apply(paths, out):
+    """Runs each changed file's command (APPLY), once each; a failure is said, not fatal."""
+    log = os.environ.get("NIGHTDRIVE_SYNC_APPLY_LOG")      # the tests' record instead of the desktop's commands
+    for p in sorted(set(paths)):
+        cmd = APPLY.get(p)
+        if not cmd:
+            continue
+        if log:
+            with open(log, "a") as f:
+                f.write(p + "\n")
+            continue
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode:
+            last = ((res.stderr or res.stdout).strip().splitlines() or ["exit %d" % res.returncode])[-1]
+            out.append("%s failed: %s" % (" ".join([os.path.basename(cmd[0])] + cmd[1:]), last))
+    journal().unlink(missing_ok=True)
+
+
+def finish(warnings):
+    """A sync cut off between its writes and its apply: the apply now."""
+    paths = hubsettings.read_json(journal())
+    if isinstance(paths, list) and paths:
+        apply(paths, warnings)
+
+
+def send_bundle(r, me, hub):
+    """This machine's bundle, written when its branch moved since, and sent when the Hub answered this sync (else the
+    Hub's own sync sends it, its timer or the next `nightdrive sync`): ("ok", None) once the Hub has it."""
+    dest = rule.bundles_dir() / ("%s.bundle" % me)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.exists() or r.bundle_head(str(dest)) != r.head():
+        r.bundle(str(dest))
+    return hub_sync() if hub == "ok" else (hub, None)
+
+
+def run(a, me, joining=False):
+    """One sync (join's too): returns the status it wrote."""
+    st = hubsettings.read_json(status_file(), {}) or {}
+    st.update(machine=me, last_try=now(), error=None, conflicts=[], warnings=[], applied=[], dry_run=bool(a.dry_run))
+    warnings = st["warnings"]
+    if not a.dry_run:
+        finish(warnings)
+    r = repo(me)
+    if not r.exists():
+        r.init()
+    hub, why = hub_sync()
+    if joining and hub != "ok":
+        raise Stop("The Hub can't be reached (%s): joining needs it, to see the names taken and take the settings "
+                   "there. Nothing changed; try again once it is in reach." % why)
+    if joining and (rule.bundles_dir() / ("%s.bundle" % me)).exists():
+        raise Stop("Another machine syncs its settings as %s already: nightdrive sync join --name OTHER" % me)
+    st["hub"] = hub
+    if hub != "ok":
+        warnings.append("The Hub is out of reach (%s): merged with what was fetched before" % why
+                        if hub == "offline" else "The Hub's sync failed: %s" % why)
+    heads = others(r, me, warnings)
+    pick = show.asker(a, me)
+    for _ in range(3):
+        head = r.head()
+        mine = r.snapshot(head, "Settings changed on %s" % me if head else "%s's settings before joining" % me)
+        st["here"] = show.diff(r, head, mine)
+        if joining and heads:
+            first = sorted(heads)[0]
+            theirs, conflicts = merge_all(r, heads[first], {m: h for m, h in heads.items() if m != first}, pick)
+            result = theirs and (theirs if r.is_ancestor(mine, theirs) else
+                                 r.commit(r.text("rev-parse", theirs + "^{tree}"), [mine, theirs],
+                                          "%s joins: the settings on the Hub" % me))
+        else:
+            result, conflicts = merge_all(r, mine, heads, pick)
+        st["would_change"] = show.diff(r, mine, result) if result else []
+        if conflicts:
+            st.update(state="conflict", conflicts=[dict(c.as_json(), machine=m) for m, c in conflicts])
+            if not a.dry_run and mine != head:
+                r.set_head(mine, head)      # this machine's own changes committed: the next sync has them
+            break
+        if a.dry_run:
+            st["state"] = "dry_run"
+            break
+        if mine != head:
+            r.set_head(mine, head)
+        try:
+            st["applied"] = write_files(r, mine, result)
+        except Changed:
+            continue
+        if joining:
+            (rule.sync_dir() / "machine").write_text(me + "\n")
+        apply(st["applied"], warnings)
+        sent, why = send_bundle(r, me, hub)
+        if hub == "ok" and sent != "ok":
+            warnings.append("This machine's settings weren't sent (%s): they go with the next sync" % why)
+        st.update(state="ok", last_ok=now(), sent=sent == "ok", machines=sorted(heads))
+        break
+    else:
+        st.update(state="error", error="The settings kept changing during the sync: run it again")
+    if not a.dry_run:
+        hubsettings.write_json(status_file(), st)
+    return st
+
+
+def cmd_join(a):
+    me = rule.machine()
+    if me:
+        if a.name and a.name != me:
+            raise Stop("This machine syncs as %s already." % me)
+        print("This machine syncs its settings as %s already: syncing." % me)
+        return cmd_sync(a)
+    me = a.name or apps.host()
+    if not NAME_RE.match(me):
+        raise Stop("%r can't be a machine's name: letters, digits, - and _, at most 32 (--name NAME)" % me)
+    ndsettings.migrate()        # the files from before, into the folder that is committed
+    with lock():
+        st = run(a, me, joining=True)
+    return show.report(a, st, joined=True)
+
+
+def cmd_sync(a):
+    me = rule.machine()
+    if not me:
+        raise Stop("This machine hasn't joined the settings sync: nightdrive sync join")
+    with lock():
+        st = run(a, me)
+    return show.report(a, st)
+
+
+def here_now(r, head):
+    """What changed in the files since the branch's commit, read without committing (status runs often)."""
+    hf = r.files(head)
+    folder = ndsettings.folder()
+    names = set(hf) | {f for f in (os.listdir(folder) if os.path.isdir(folder) else []) if f.endswith(".json")}
+    out = []
+    for p in sorted(names):
+        old, new = r.blob(hf.get(p)), read_file(p)
+        if old != new and p.endswith(".json"):
+            out += merge.changes(p, old, new)
+    return out
+
+
+def cmd_status(a):
+    me = rule.machine()
+    st = hubsettings.read_json(status_file(), {}) or {}
+    st.update(joined=bool(me), machine=me)
+    r = repo(me)
+    if me and r.exists():
+        head = r.head()
+        st["here"] = here_now(r, head)
+        try:
+            held = lock()
+        except Stop:
+            st["syncing"] = True        # its fetches would race this one's: what changed elsewhere waits for it
+            return show.status(a, st)
+        with held:
+            warnings = []
+            heads = others(r, me, warnings)
+            st["elsewhere"] = {m: show.diff(r, r.merge_base(head, h) if head else None, h)
+                               for m, h in heads.items() if not head or not r.is_ancestor(h, head)}
+            st["status_warnings"] = warnings
+    return show.status(a, st)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="nightdrive sync", description=__doc__.split("\n\n")[0])
+    p.add_argument("what", nargs="?", choices=("join", "status"), help="join this machine, or show the status")
+    p.add_argument("--name", help="join: this machine's name in sync (default: its hostname)")
+    p.add_argument("--dry-run", action="store_true", help="say what a sync would change, and change nothing")
+    p.add_argument("--keep", choices=("here", "there"), help="a conflict's side to keep, for every conflict")
+    p.add_argument("--json", action="store_true")
+    a = p.parse_args(argv)
+    try:
+        return {"join": cmd_join, "status": cmd_status}.get(a.what, cmd_sync)(a)
+    except (Stop, git.GitError, ndsettings.SettingsError) as e:
+        print(e, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

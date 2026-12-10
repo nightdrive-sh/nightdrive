@@ -67,6 +67,9 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   without an agreed version too (`Rule.merges_without_base`, an empty BASE), so two shelves from before joining become
   one. It syncs only once Deck has made the folder (`wanted`): a Hub-made folder would look already moved to a newer
   Deck, which would leave the older data behind.
+- Settings (`lib/settings_rule.py`): `nightdrive sync`'s git bundles, `<machine>.bundle` in
+  `~/.local/state/nightdrive/sync/bundles`, once the machine joined it (#3359). Each machine writes only its own, so the
+  default rule's caution is all it needs; the merge is in the settings' own repository (`config/hypr/scripts/ndsync.py`).
 - A file over 16 MiB (`NIGHTDRIVE_HUB_BIG`) is a big file (`lib/sync_big.py`, `lib/transfer.py`): sent in pieces of up
   to 8 MiB (protocol.md › Big files), the Hub finding an unfinished upload again by its path and hash, so a sync after
   a break sends only the rest and the client keeps no upload state; fetched as it comes into
@@ -117,7 +120,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/bases.py` | the content of that agreement, kept for a merge (`…/hub/base/<collection>/`) |
 | `lib/client.py` | the Hub's requests |
 | `lib/sync_big.py`, `lib/transfer.py` | big files: in pieces, read as they come, going on after a break (`transfer_test.py`: a commit's refusals) |
-| `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py`, `lib/recorder_rule.py`, `lib/deck_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
+| `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py`, `lib/recorder_rule.py`, `lib/deck_rule.py`, `lib/settings_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock |
 | `lib/testhub.py`, `lib/devices.py` | for the tests: a Hub in memory, devices with homes of their own |
 | `lib/newhub_test.py` | a Hub replaced or restored, against the Hub in memory and the real one |
