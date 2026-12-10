@@ -41,7 +41,7 @@ Rectangle {
     signal pasted()
     signal leave()                    // Esc in the field
     property var ask: null            // what the turn waits to be allowed (ClaudePermit)
-    signal answered(bool allow, var chosen, string request)   // chosen: a question's answers; request: the ask's id (ClaudePermit)
+    signal answered(var allow, var chosen, string request)   // chosen: a question's answers; request: the ask's id (ClaudePermit)
     // A line of yours on its way (pending: sent, queued, failed; lib/pending.py, ClaudeOutbox, #3926): a failed one's
     // Retry and Discard
     signal retry(var line)

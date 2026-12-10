@@ -67,7 +67,7 @@ Item {
         if (request) answers.push("--request=" + request)
         const id = said ? box.add(t.id, said, app.lines, { said: true, request: request })
                  : chosen && chosen.length ? box.answer(t.id, app.lines, (app.states[t.id] || {}).ask, chosen, request) : 0
-        cli.run(["permit", "--json"].concat(answers, ["--", t.id, allow ? "allow" : "deny"]), (d, err) => {
+        cli.run(["permit", "--json"].concat(answers, ["--", t.id, (allow === "session" ? "session" : allow ? "allow" : "deny")]), (d, err) => {
             if (!d) {
                 box.answerLost(t.id)            // the card's buttons work again (#4773)
                 if (id) box.set(t.id, id, "failed", err)
@@ -75,7 +75,7 @@ Item {
                 return
             }
             if (id) box.set(t.id, id, "sent")
-            else toast.show((allow ? "Allowed: " : "Denied: ") + d.tool)
+            else toast.show((allow === "session" ? "Allowed for this session: " : allow ? "Allowed: " : "Denied: ") + d.tool)
             talk.answered()
         })
     }

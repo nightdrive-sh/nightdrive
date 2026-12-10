@@ -26,7 +26,7 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
     cli.py chat [--json] --dir DIR --name NAME [--system TEXT] [--deny RULE]... [--sandbox] [--address A] [--replace OLD] say KEY TEXT
                                              the user's line: kept while a turn runs, else a turn (a new session the
                                              first time)
-    cli.py chat [--json] stop KEY            cli.py chat [--json] [--answer T]... [--say T] [--request ID] permit KEY allow|deny
+    cli.py chat [--json] stop KEY            cli.py chat [--json] [--answer T]... [--say T] [--request ID] permit KEY allow|session|deny
     cli.py chat [--json] new KEY             ends its session (kept among its earlier ones): the next line starts one
     cli.py chat [--json] list PREFIX         the conversations whose key begins so, and whether each runs a turn or
                                              holds commands: an app that can't trust its own record of the key (#4901)
@@ -241,10 +241,10 @@ def cmd_chat(a):
         out = new(a.key)
         return out if a.json else "Its session ended: the next line written starts a new one."
     if a.action == "permit":
-        if text not in ("allow", "deny"):
-            raise ValueError("permit takes allow or deny.")
-        out = permit(a.key, text == "allow", a.chosen or [], a.said or "", a.request)
-        return out if a.json else f"{out['tool']} " + ("allowed." if out["allowed"] else "denied.")
+        if text not in runs.ANSWERS:
+            raise ValueError("permit takes allow, session or deny.")
+        out = permit(a.key, runs.ANSWERS[text], a.chosen or [], a.said or "", a.request)
+        return out if a.json else f"{out['tool']} " + runs.said_answer(out["allowed"])
     if not text and not a.replace:
         raise ValueError("Nothing to say.")
     out = say(a.key, text, a.dir or "", a.name or "", a.system or "", a.address or "", a.replace or "",

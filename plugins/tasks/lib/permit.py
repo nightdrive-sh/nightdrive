@@ -9,6 +9,9 @@ however it ends (#4243): Claude Code cancelling it, or this server stopped, take
 told to wait as long as the card does (turn.argv's server timeout). The protocol is Nightdrive's MCP
 server's (config/mcp/server.py), with this one tool and no instructions of its own.
 
+Allow for this session (#4956): an allow with `session`. What it allows (session_allow.kind: this command's program
+and subcommand, this file's folder …) is in the ask for the card to show, and goes through without a card after it.
+
 A question Claude asks with choices (AskUserQuestion) comes here too, as Claude Code has no one to show it to in a
 turn without a terminal. Its answer carries the choices (`answers`, {question: the label picked, or what was
 written}), which go back in the tool's input as the Agent SDK's hosts answer it (#3868); a plain allow would let it
@@ -37,6 +40,7 @@ import claude_files  # noqa: E402
 import plan_mode  # noqa: E402
 import private  # noqa: E402
 import server  # noqa: E402  (after the path above)
+import session_allow  # noqa: E402
 import signal_emit  # noqa: E402
 from confirm import CANCELLED  # noqa: E402  (server's: set when Claude Code cancels the call or goes away)
 from turn import take_queue  # noqa: E402
@@ -72,6 +76,7 @@ class Permit:
         self.answer_path = RUNS / f"{sid}.answer.json"
         self.queue_path = RUNS / f"{sid}.queue"
         self.spec_path = RUNS / f"{sid}.json"
+        self.allowed_path = RUNS / f"{sid}.allowed.json"      # Allow for this session's kinds (session_allow.py)
         self.sid = sid
 
     def list(self):
@@ -92,15 +97,20 @@ class Permit:
             return verdict({"behavior": "allow", "updatedInput": given})     # the plan, its tasks (#3973), memory
         if plan_mode.exit_here(tool, n):
             return verdict({"behavior": "deny", "message": plan_mode.NOT_HERE.format(n=n)})
+        cwd = self.spec().get("dir") or ""
+        if session_allow.allowed(self.allowed_path, tool, given, cwd):
+            return verdict({"behavior": "allow", "updatedInput": given})     # allowed for this session (#4956)
+        # What Allow for this session would allow, said on the card; none for a question or a plan
+        kind = session_allow.kind(tool, given, cwd)
         # pid and until: runs.asking leaves out a card no one waits for any more (this process killed, #4243)
         now = int(time.time() * 1000)
         try:
             # In the try (#4709): an error between the card and its wait (the signal's) left it up for no one
             write(self.ask_path, {"id": qid, "tool": tool, "input": given, "at": now, "until": now + WAIT * 1000,
-                                  "pid": os.getpid()})
+                                  "pid": os.getpid(), **({"session": kind["label"]} if kind else {})})
             # on the bus too, as task.asking: Companion takes it to the phone while nobody is at the computer (#4361)
             signal_emit.asking(n, self.spec().get("name", ""), self.sid, tool, given)
-            answer, answers, said = self.wait(qid)
+            answer, answers, said, session = self.wait(qid)
         finally:
             self.ask_path.unlink(missing_ok=True)      # answered, given up, cancelled or stopped: the card goes
         if answer == "allow":
@@ -109,6 +119,12 @@ class Permit:
             mode = plan_mode.approved(self.spec_path) if tool == plan_mode.EXIT else None
             if mode:
                 out["updatedPermissions"] = [{"type": "setMode", "mode": mode, "destination": "session"}]
+            elif session and kind:
+                # Claude Code's own rule for the rest of this process; the file for the session's later turns
+                session_allow.keep(self.allowed_path, kind)
+                rules = session_allow.update(kind)
+                if rules:
+                    out["updatedPermissions"] = rules
             return verdict(out)
         if answer == "deny" and said:
             return verdict({"behavior": "deny", "message": WROTE.format(text=said)})
@@ -138,9 +154,9 @@ class Permit:
                 a = {}
             if a.get("id") == qid:
                 self.answer_path.unlink(missing_ok=True)
-                return a.get("answer"), a.get("answers") or {}, a.get("said") or ""
+                return a.get("answer"), a.get("answers") or {}, a.get("said") or "", a.get("session") is True
             time.sleep(POLL)
-        return None, {}, ""
+        return None, {}, "", False
 
 
 def verdict(v):

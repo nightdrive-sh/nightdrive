@@ -27,7 +27,7 @@ shown beside the project's tasks in the window, which steers the work and starts
     cli.py pm [--json] [--account NAME] start LIST [TEXT]   a turn with TEXT (else OPENING the first time, "go on"
                                               after); a new session on the account given (account.py)
     cli.py pm [--json] [--address A] [--account NAME] say LIST TEXT    the user's, as `say` (kept, typed, or a turn)
-    cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... [--say T] [--request ID] permit LIST allow|deny
+    cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... [--say T] [--request ID] permit LIST allow|session|deny
     cli.py pm [--json] message LIST TEXT      another session's, with who wrote it
     cli.py pm [--json] new LIST               ends its session (kept among the earlier ones): the next line starts one
     cli.py pm [--json] [--stop] end LIST      ends its session as new does, and the pane shows Start (#4041); --stop:
@@ -456,10 +456,10 @@ def cmd_pm(a):
         out = stop(a.list)
         return out if a.json else "Stopped."
     if a.action == "permit":
-        if text not in ("allow", "deny"):
-            raise ValueError("permit takes allow or deny.")
-        out = permit(a.list, text == "allow", a.chosen or [], a.said or "", a.request)
-        return out if a.json else f"{out['tool']} " + ("allowed." if out["allowed"] else "denied.")
+        if text not in runs.ANSWERS:
+            raise ValueError("permit takes allow, session or deny.")
+        out = permit(a.list, runs.ANSWERS[text], a.chosen or [], a.said or "", a.request)
+        return out if a.json else f"{out['tool']} " + runs.said_answer(out["allowed"])
     if not text and not (a.action == "say" and a.replace):     # with --replace, none takes it away (#4052)
         raise ValueError("Nothing to say.")
     if a.action == "say":

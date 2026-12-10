@@ -97,7 +97,7 @@ FocusScope {
         if (request) answers.push("--request=" + request)
         const sent = said ? outbox.add(key, said, info.thread || [], { said: true, request: request })
                    : chosen && chosen.length ? outbox.answer(key, info.thread || [], ask, chosen, request) : 0
-        cli.run(chat.concat(["permit", "--json"], answers, ["--", allow ? "allow" : "deny"]), (d, err) => {
+        cli.run(chat.concat(["permit", "--json"], answers, ["--", (allow === "session" ? "session" : allow ? "allow" : "deny")]), (d, err) => {
             if (sent) outbox.set(key, sent, d ? "sent" : "failed", err)
             else if (!d && toast) toast.show(err, { danger: true })
             if (!d) outbox.answerLost(key)      // the card's buttons work again (#4773)

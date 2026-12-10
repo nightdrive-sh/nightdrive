@@ -57,11 +57,15 @@ class OwnNote(unittest.TestCase):
     def test_only_the_note_of_its_own_task(self):
         yes = ("tasks edit 5 --note-file /tmp/plan.md", 'tasks edit "#5" --note "a; b && c"',
                "tasks edit 5 --note-append=x", 'tasks edit 5 --note "line\nline"', "tasks edit 5 --note ';'",
-               "tasks edit 5 --note 'it'\\''s $5; # `x`'", "tasks edit 5 --note-file ~/plan.md\n")
+               "tasks edit 5 --note 'it'\\''s $5; # `x`'", "tasks edit 5 --note-file ~/plan.md\n",
+               # Tasks' command by its link's path, as an Ask run wrote it (#4956)
+               "~/.local/bin/tasks edit 5 --note-append 'Still relevant: yes'",
+               str(Path.home() / ".local/bin/tasks") + " edit 5 --note x")
         no = ("tasks edit 6 --note x", "tasks edit 5 --title x", "tasks edit 5 --note", "tasks edit 5",
               "tasks edit 5 --note x; rm -rf ~", "tasks edit 5 --note x && ls", 'tasks edit 5 --note "$(rm x)"',
               "tasks edit 5 --note `id`", "tasks edit 5 --note x > f", "tasks edit 5 --note-file\nreboot",
-              "tasks done 5", "tasks edit 5 6 --note x")
+              "tasks done 5", "tasks edit 5 6 --note x", "/tmp/tasks edit 5 --note x", "~/bin/tasks edit 5 --note x",
+              "~/.local/bin/tasks edit 6 --note x", "./tasks edit 5 --note x")
         for c in yes:
             self.assertTrue(plan_mode.own_note("Bash", {"command": c}, 5), c)
         for c in no:

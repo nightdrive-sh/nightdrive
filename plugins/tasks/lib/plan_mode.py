@@ -36,6 +36,8 @@ NOT_HERE = ("Not here: in Tasks a plan isn't approved with ExitPlanMode. Write t
             "--parent {n} --note \"what done looks like\" TITLE`), say in your reply that the plan is ready and end "
             "your turn. The user approves it on the task's page: Accept plan for a plan split into tasks, Do task for "
             "one session; until then this session stays in plan mode.")
+# Tasks' command as a session may spell it: its name, or the link link.sh makes (~ as the shell gives it, or written out)
+TASKS_COMMANDS = ("tasks", "~/.local/bin/tasks", str(Path.home() / ".local/bin/tasks"))
 # What a word may have outside quotes, besides letters and digits (any language's). A list of what is safe, not of what
 # is dangerous: an operator, a newline, a comment, an expansion or a glob is whatever isn't here, and asks (#4701)
 PLAIN = frozenset("_-./,:+@%=~")
@@ -78,7 +80,7 @@ def own_child(tool, given, number):
     if tool != "Bash":
         return False
     words = shell_words(str(given.get("command") or ""))
-    if not words or words[:2] != ["tasks", "add"]:
+    if not words or not tasks_command(words, "add"):
         return False
     parent, title, rest = None, [], iter(words[2:])
     for w in rest:
@@ -170,9 +172,15 @@ def own_note(tool, given, number):
     return False
 
 
+def tasks_command(words, sub):
+    """Whether the words run Tasks' command's sub: `tasks`, or it by the path it is linked at, as Claude writes it where
+    a shell may not have ~/.local/bin in its PATH (#4956: `~/.local/bin/tasks edit N --note-append …` asked)"""
+    return len(words) >= 2 and words[0] in TASKS_COMMANDS and words[1] == sub
+
+
 def own_note_command(command, number):
     words = shell_words(command)
-    if not words or words[:2] != ["tasks", "edit"]:
+    if not words or not tasks_command(words, "edit"):
         return False
     ids, flags, rest = [], 0, iter(words[2:])
     for w in rest:

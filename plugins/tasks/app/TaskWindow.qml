@@ -270,7 +270,7 @@ FloatingWindow {
             account: taskRuns.account
             onPickAccount: taskRuns.pickAccount()
             onAsk: askMenu.open(taskPage.askItem, tw.openTask ? [tw.openTask] : [])
-            onPermit: (allow, chosen) => talk.permit(allow, chosen)
+            onPermit: (allow, chosen, request) => talk.permit(allow, chosen, "", request)
             // Done closes the window, the task finished with (as the main window's page goes back to its list)
             onSeen: taskEdits.acknowledge(tw.openTask)
             now: tw.now

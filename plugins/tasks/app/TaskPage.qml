@@ -40,7 +40,7 @@ Item {
     signal land(string repo)   // its branch landed, waiting no longer (#4066); repo: which, when it has several (#4212)
     property bool landing: false   // its Land runs: the button turns
     signal ask()           // Ask's questions to Claude about it (a, AskMenu)
-    signal permit(bool allow, var chosen, string request)   // Allow or Deny what the turn waits for, or a question's answers
+    signal permit(var allow, var chosen, string request)   // Allow or Deny what the turn waits for, or a question's answers
     signal toggleDone()
     signal seen()                  // Seen (#4941): a reply or a broken turn out of Needs you, the task as it is
     property string now: ""        // cli.py's "YYYY-MM-DDTHH:MM", for Seen's button (Status.seeable)

@@ -149,7 +149,7 @@ Item {
         if (request) answers.push("--request=" + request)
         const sent = said ? outbox.add(id, said, info.thread || [], { said: true, request: request })
                    : chosen && chosen.length ? outbox.answer(id, info.thread || [], st.ask, chosen, request) : 0
-        cli.run(["pm", "--json"].concat(answers, ["--", "permit", id, allow ? "allow" : "deny"]), (d, err) => {
+        cli.run(["pm", "--json"].concat(answers, ["--", "permit", id, (allow === "session" ? "session" : allow ? "allow" : "deny")]), (d, err) => {
             if (sent) outbox.set(id, sent, d ? "sent" : "failed", err)
             else if (!d) toast.show(err, { danger: true })
             if (!d) outbox.answerLost(id)       // the card's buttons work again (#4773)

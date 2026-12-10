@@ -66,7 +66,8 @@ def files(sid):
     return {k: RUNS / f"{sid}{s}" for k, s in (("spec", ".json"), ("events", ".jsonl"), ("pid", ".pid"),
                                              ("queue", ".queue"), ("ask", ".ask.json"), ("answer", ".answer.json"),
                                              ("settings", ".settings.json"), ("extras", ".extras"), ("hold", ".hold"),
-                                             ("sent", ".sent"), ("live", ".live"), ("added", ".added.jsonl"))}
+                                             ("sent", ".sent"), ("live", ".live"), ("added", ".added.jsonl"),
+                                             ("allowed", ".allowed.json"))}
 
 
 def unit(sid):
@@ -429,8 +430,18 @@ def questions(ask):
     return [q.get("question", "") for q in (ask.get("input") or {}).get("questions") or []]
 
 
+SESSION = "session"     # allow's third value: Allow for this session (session_allow.py, #4956)
+ANSWERS = {"allow": True, "deny": False, SESSION: SESSION}      # a CLI's answer word, as allow
+
+
+def said_answer(allow):
+    """How a CLI says what it answered"""
+    return "allowed for this session." if allow == SESSION else "allowed." if allow else "denied."
+
+
 def answer(sid, allow, chosen=(), said="", request=None):
-    """Allow or Deny what the turn waits for; chosen: an AskUserQuestion's answers, one per question in order (a
+    """Allow or Deny what the turn waits for; allow SESSION: Allow for this session, the kind the ask names (its
+    session, permit.py) let through for the rest of the session without a card. chosen: an AskUserQuestion's answers, one per question in order (a
     label, or the user's own words), which allow it. said: the user's words in place of the choices (a card of
     several questions answered from the message field, #3929), which go with deny: Claude reads them (permit.py).
     request: the id of the ask the user was shown; refused when the turn asks something else by now (#4777)"""
@@ -449,8 +460,12 @@ def answer(sid, allow, chosen=(), said="", request=None):
                          else "Claude isn't asking a question with choices.")
     if asked and allow and not chosen:
         raise ValueError("Claude asks a question: give the answer (--answer), or deny it.")
+    if allow == SESSION and not ask.get("session"):
+        raise ValueError("This one can't be allowed for the session: allow it once, or deny it.")
     path = files(sid)["answer"]
     out = {"id": ask["id"], "answer": "allow" if allow else "deny"}
+    if allow == SESSION:
+        out["session"] = True
     if chosen:
         out["answers"] = dict(zip(asked, chosen))
     if said:

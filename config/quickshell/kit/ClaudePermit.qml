@@ -11,15 +11,17 @@ import "PermitInput.js" as PermitInput
 // The keys reach its buttons too (#3947): → from a task's page (takeKeys) frames the first, ← → move between them,
 // ⏎ or Space presses the framed one, ↓ goes on to the message field, Esc or ← from the first back to the window.
 // On Allow and Deny only Space does (#4056): an Enter meant for something else allowed or denied a tool call.
+// Allow for this session (#4956), between them where the ask names a kind (its session, permit.py): the same kind goes
+// through for the rest of the session without a card, said under the input. Its answer is allow "session".
 // What Allow allows is all there to read (#4705): the whole input (PermitInput.js), six lines of it until Show all,
 // which says how many more there are; shown all, it scrolls past bodyMax.
 Rectangle {
     id: card
     required property var c
-    property var ask: null              // { tool, input } (runs.asking)
-    // chosen: a question's answers, one per question in order. request: the id of the ask shown (ask.id), which the
+    property var ask: null              // { tool, input, session? } (runs.asking)
+    // allow: true, false or "session" (Allow for this session). chosen: a question's answers, one per question in order. request: the id of the ask shown (ask.id), which the
     // answer names: a card gone meanwhile (answered on the phone, timed out) mustn't allow the next ask (#4705)
-    signal answered(bool allow, var chosen, string request)
+    signal answered(var allow, var chosen, string request)
     signal leave()                      // Esc, or ← on the first button: the keys back to the window
     signal toField()                    // ↓: the keys on to the message field
     property real bodyMax: 24 * fontMetrics.lineSpacing     // the input shown all: its height at most, then it scrolls
@@ -33,7 +35,11 @@ Rectangle {
         const out = []
         questions.forEach((q, qi) => (q.options || []).forEach(o => out.push({ q: qi, label: o.label || "" })))
         if (questions.length > 1 || questions.some(q => q.multiSelect)) out.push({ act: "send" })
-        if (ask && !questions.length) { out.push({ act: "allow" }); out.push({ act: "deny" }) }
+        if (ask && !questions.length) {
+            out.push({ act: "allow" })
+            if (sessionKind) out.push({ act: "session" })
+            out.push({ act: "deny" })
+        }
         // Last, though drawn above them: it comes and goes as the card's width wraps the input, and before them it
         // would move Allow under a framed Deny, for Space to press (#4705)
         if (ask && !questions.length && hiddenLines > 0) out.push({ act: "more" })
@@ -60,6 +66,7 @@ Rectangle {
         if (b.act === "send") send()
         else if (b.act === "more") expanded = !expanded
         else if (b.act === "allow") reply(true, [])
+        else if (b.act === "session") reply("session", [])
         else if (b.act === "deny") reply(false, [])
         else pick(b.q, b.label)
     }
@@ -86,6 +93,8 @@ Rectangle {
         Keys.onPressed: e => { if (card.key(e)) e.accepted = true }
     }
 
+    // What Allow for this session would allow ("Bash: tasks edit …"), "" when the ask has no such answer
+    readonly property string sessionKind: ask && !questions.length ? (ask.session || "") : ""
     readonly property var questions: ask && ask.tool === "AskUserQuestion" ? ((ask.input || {}).questions || []) : []
     property var picked: []             // per question: the labels picked
     // Nothing starts picked: a recommended option shown filled looked chosen, so it was clicked again (Jari, #3885).
@@ -252,6 +261,14 @@ Rectangle {
                 label: "Allow"; enabled: !card.sending; onClicked: card.reply(true, [])
                 KeyFrame { keyed: card.keyAt >= 0 && card.keyAt === card.actionAt("allow") }
             }
+            // Allow for this session: what it allows is said below the buttons
+            AppButton {
+                large: true
+                visible: card.sessionKind !== ""
+                c: card.c; tinted: true; glyph: "check-check"
+                label: "Allow for this session"; enabled: !card.sending; onClicked: card.reply("session", [])
+                KeyFrame { keyed: card.keyAt >= 0 && card.keyAt === card.actionAt("session") }
+            }
             AppButton {
                 large: true
                 visible: card.questions.length > 1 || card.questions.some(q => q.multiSelect)
@@ -270,6 +287,16 @@ Rectangle {
                 enabled: !card.sending; onClicked: card.reply(false, [])
                 KeyFrame { keyed: card.keyAt >= 0 && card.keyAt === card.actionAt("deny") }
             }
+        }
+        // What Allow for this session lets through without asking; anything else still asks
+        Text {
+            visible: card.sessionKind !== ""
+            width: parent.width
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: "Without asking for the rest of this session: " + card.sessionKind
+            font.family: card.c.font; font.pixelSize: Theme.size.small
+            color: card.c.dim
         }
     }
 
