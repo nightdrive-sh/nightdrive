@@ -6,6 +6,8 @@ import qs.kit
 // Today's settings (⌘, and `today settings`): the morning invitation (its default rule, muted or not: `nightdrive rules
 // mute default:today.morning`, as Settings › Notifications would), Claude's suggestions on a light day, and how few
 // tasks make a day light (today set …, lib/settings.py). Saved on Return or Save; the review is read again after.
+// Kit parts in today's style, as Files' Print panel (#4927, #4973): the light day's count an AppStepper (↑ ↓, − +), r a
+// cap, the problem an AppNote, the answers large AppButtons with their keys as caps.
 AppPanel {
     id: root
     required property QtObject store
@@ -24,7 +26,7 @@ AppPanel {
 
     function save() {
         const n = few.text.trim()
-        if (!/^[0-9]+$/.test(n) || +n > 20) { problem = "A light day: a whole number of tasks, 0 to 20"; return }
+        if (!few.ok) { problem = "A light day: a whole number of tasks, 0 to 20"; return }
         const s = store.data && store.data.settings || {}
         const nd = Quickshell.env("HOME") + "/.local/bin/nightdrive"
         if (invite.on !== (s.invite !== false))
@@ -56,30 +58,45 @@ AppPanel {
         label: "On a light day, Claude suggests what to do from your open tasks"
         onAccepted: root.save()
     }
-    AppField {
+    AppStepper {
         id: few
         c: root.c
         width: Math.min(220, parent.width)
+        from: 0; to: 20
         label: "A light day has fewer than"; hint: "tasks due"
         onAccepted: root.save(); onEscaped: root.done()
     }
     Text {
         width: parent.width
         wrapMode: Text.Wrap
-        text: "Claude gets your tasks and today's events only as Settings › Claude › Access lets it read them, and no mail. "
-            + "Once a day; r asks again."
+        text: "Claude gets your tasks and today's events only as Settings › Claude › Access lets it read them, and no mail."
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption; lineHeight: 1.3
     }
-    Text {
+    // "Once a day; r asks again", the key a cap as the window's other hints have it
+    Row {
+        spacing: 6
+        Text { anchors.verticalCenter: parent.verticalCenter; text: "Once a day;"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption }
+        KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "r"; capSize: 18 }
+        Text { anchors.verticalCenter: parent.verticalCenter; text: "asks again"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption }
+    }
+    AppNote {
         visible: root.problem !== ""
         width: parent.width
-        wrapMode: Text.Wrap
+        c: root.c
+        closable: false
         text: root.problem
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Row {
         spacing: 8
-        AppPanelButton { c: root.c; label: "Save"; strong: true; keys: ["Enter"]; onClicked: root.save() }
-        AppPanelButton { c: root.c; label: "Cancel"; keys: ["Esc"]; onClicked: root.done() }
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true
+            glyph: "check"; label: "Save"; cap: "⏎"
+            onClicked: root.save()
+        }
+        AppButton {
+            c: root.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: root.done()
+        }
     }
 }

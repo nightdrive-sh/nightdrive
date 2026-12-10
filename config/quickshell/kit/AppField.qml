@@ -5,11 +5,13 @@ import qs
 // Return comes out as accepted and goes no further, Esc as escaped (the panel closes). Typing into one that is read-only comes out as
 // refused, so the panel can say why rather than the keys doing nothing. A part built on it (AppDatePicker) sees each key
 // first through keyFilter, a function(event) that accepts what it takes, and keeps endRoom free at the frame's right.
+// cap shows the panel's key to the field as the kit's KeyCap after the label (Recorder's Folder, f: #4973).
 Column {
     id: root
     required property QtObject c
     property string label
     property string hint: ""            // after the label, smaller and grey: what goes in ("GB", "1 to 8")
+    property string cap: ""             // the key that takes the panel to the field ("f"), a cap after the label; "": none
     property alias text: input.text
     property alias input: input
     property var keyFilter: null        // function(e): sees each key before the field; e.accepted = true takes it
@@ -21,7 +23,7 @@ Column {
     spacing: 6
     // No label and no hint: the field alone, its label beside it in the caller's own row (Files' Save bar, #4963)
     Row {
-        visible: root.label !== "" || root.hint !== ""
+        visible: root.label !== "" || root.hint !== "" || root.cap !== ""
         spacing: 8
         Text { id: title; textFormat: Text.PlainText; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
         Text {
@@ -30,6 +32,7 @@ Column {
             textFormat: Text.PlainText      // a template's own words, in Forge: no tags of somebody else's
             text: root.hint; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
+        KeyCap { visible: root.cap !== ""; anchors.verticalCenter: title.verticalCenter; c: root.c; keys: root.cap; capSize: 18 }
     }
     Rectangle {
         id: box

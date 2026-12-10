@@ -10,6 +10,8 @@ import qs.kit
 // With several marked (#4128) the panel is the same, one format for them all: each is exported in turn beside its own
 // WAV, as one is, so a recording's files stay together (a rename or the trash takes its exports along); the row counts
 // them as it goes, and one that fails doesn't stop the rest.
+// The answers are the kit's large AppButtons with their keys as caps, as Files' Print panel's (#4927, #4973); the
+// formats stay kit rows rather than an AppSelect, as each says what it is and shows the export's progress.
 AppPanel {
     id: p
     required property var store
@@ -150,8 +152,16 @@ AppPanel {
         color: p.c.faint
     }
     Row {
-        spacing: 10
-        AppPanelButton { c: p.c; keys: ["Enter"]; label: "Export"; strong: true; enabled: !p.busy; onClicked: p.choose(p.cursor) }
-        AppPanelButton { c: p.c; keys: ["Esc"]; label: "Cancel"; enabled: !p.busy; onClicked: p.close() }
+        spacing: 8
+        AppButton {
+            c: p.c; large: true; strong: true; panelAnswer: true; enabled: !p.busy
+            glyph: "file-output"; label: "Export"; cap: "⏎"
+            onClicked: p.choose(p.cursor)
+        }
+        AppButton {
+            c: p.c; large: true; panelAnswer: true; enabled: !p.busy
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: p.close()
+        }
     }
 }

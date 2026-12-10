@@ -12,6 +12,8 @@ import qs.kit
 // meter's).
 // Bluetooth headsets come last, by their card (`recorder headsets`, lib/bluetooth.py): in A2DP they have no source,
 // so recording from one switches it to its headset profile until saved, and playback sounds poorer meanwhile.
+// The answers are the kit's large AppButtons with their keys as caps, as Files' Print panel's (#4927, #4973); the mics
+// stay kit rows rather than an AppSelect, as a headset's row says what recording from it does.
 AppPanel {
     id: p
     signal picked(string node)
@@ -127,8 +129,16 @@ AppPanel {
         }
     }
     Row {
-        spacing: 10
-        AppPanelButton { c: p.c; keys: ["Enter"]; label: "Use"; strong: true; onClicked: p.choose(p.cursor) }
-        AppPanelButton { c: p.c; keys: ["Esc"]; label: "Cancel"; onClicked: p.close() }
+        spacing: 8
+        AppButton {
+            c: p.c; large: true; strong: true; panelAnswer: true
+            glyph: "mic"; label: "Use"; cap: "⏎"
+            onClicked: p.choose(p.cursor)
+        }
+        AppButton {
+            c: p.c; large: true; panelAnswer: true
+            glyph: "x"; label: "Cancel"; cap: "Esc"
+            onClicked: p.close()
+        }
     }
 }

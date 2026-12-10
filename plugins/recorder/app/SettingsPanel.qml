@@ -6,6 +6,8 @@ import qs.kit
 // Parakeet, More exact: Whisper large-v3-turbo) and Whisper's language, and whether a saved recording is transcribed at
 // once. Each change is saved as it is made (`recorder config KEY VALUE`, Store.setConfig), the folder on ⏎ or when the
 // panel closes. A model that isn't installed says what to install (docs/dictation.md), selectable to copy.
+// Kit parts in today's style, as Files' Print panel (#4927, #4973): the folder's key a cap, the missing model an AppNote,
+// and Close (Esc) as the kit's answers are rather than an esc cap alone in the header.
 AppPanel {
     id: p
     required property var store
@@ -41,11 +43,7 @@ AppPanel {
         e.accepted = true
     }
 
-    Row {
-        width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Settings"; color: p.c.title; font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-        KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: p.c; keys: "esc" }
-    }
+    Text { text: "Settings"; color: p.c.title; font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
 
     // Where recordings go: NAME.wav, its transcript and exports beside it
     AppField {
@@ -53,7 +51,7 @@ AppPanel {
         width: parent.width
         c: p.c
         label: "Folder"
-        hint: "f"
+        cap: "f"
         onAccepted: { p.saveFolder(); p.forceActiveFocus() }
         onEscaped: { folder.text = p.conf.folder; p.forceActiveFocus() }
     }
@@ -78,14 +76,12 @@ AppPanel {
                   || "Parakeet: an hour in a few minutes, and it finds the language itself."
             color: p.c.faint; font.family: p.c.font; font.pixelSize: Theme.size.caption
         }
-        TextEdit {
-            visible: !!p.picked.missing
+        AppNote {
             width: parent.width
-            readOnly: true; selectByMouse: true
-            wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText
+            c: p.c
+            closable: false
+            selectable: true
             text: p.picked.missing || ""
-            color: p.c.danger; font.family: p.c.font; font.pixelSize: Theme.size.small
-            selectionColor: p.c.textSel; selectedTextColor: p.c.textSelText
         }
     }
 
@@ -120,5 +116,11 @@ AppPanel {
         width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
         text: "Transcripts go beside the recording as NAME.txt, through your own corrections as dictation is (~/.config/voxtype/post-process)."
         color: p.c.faint; font.family: p.c.font; font.pixelSize: Theme.size.caption
+    }
+
+    AppButton {
+        c: p.c; large: true; panelAnswer: true
+        glyph: "x"; label: "Close"; cap: "Esc"
+        onClicked: p.close()
     }
 }
