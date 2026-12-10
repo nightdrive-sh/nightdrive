@@ -267,7 +267,7 @@ QtObject {
                                     ["Ctrl D", "Done, or open again"], ["Ctrl ⇧D", "Seen: a reply out of Needs you, the task left open"],
                                     Shared.line("copy", "Copy the number (#42)"), ["⇧C", "Copy the note (Markdown)"], Shared.line("rename"),
                                     Shared.like("delete", "d  ⌘⌫", "To the trash (Undo in the message)"), Shared.line("undo", "Undo the last change, and the one before")] },
-        { title: "Note, due", keys: [["e", "Into the note, to write: it saves by itself (Esc: back to these keys)"], ["Space {on a page}", "A long note whole, or its first lines again"],
+        { title: "Note, due", keys: [["e", "Into the note, to write: it saves by itself (Esc  ⌘S: back to these keys)"], ["Space {on a page}", "A long note whole, or its first lines again"],
                                      ["w", "Due: Tomorrow, Next week… or Pick a day (← → ↑ ↓, Tab: time)"], ["⇧W", "Due and priority in one panel (fri, +3d)"],
                                      ["!", "High priority, or back to normal"], ["b", "Type: bug, feature or idea"],
                                      ["z", "Later: an hour on, or tomorrow"]] },

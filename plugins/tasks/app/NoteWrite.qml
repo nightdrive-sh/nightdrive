@@ -19,7 +19,7 @@ Item {
     required property var c
     property var task: ({})
     property var tasks: []                      // the window's: a task's #number in the messages
-    signal done()                               // Esc in the text: the keys back to the page
+    signal done()                               // Esc or ⌘S in the text: the keys back to the page
     signal message(string text, bool danger)    // for the window's toast
     signal written(string id, string text)      // saved: the window shows it until its next read (Reads.patch)
     signal openNumber(int n)                    // ⌘ and a click on a #number
@@ -63,6 +63,15 @@ Item {
     // A press anywhere in the window (its PointHandler, through TaskPage.letGo): one outside the note takes the keys
     // out of it, as Esc does, so the list's and the page's keys work again; the press goes on to what is under it
     function letGo(scenePoint) { if (ed.focused && !ed.holds(scenePoint)) done() }
+    // ⌘S (#5015): saved now (mine kept in a conflict, as the editor's own ⌘S), and the keys out of the note. Here and
+    // not in the kit: in Notes and Story ⌘S goes on writing
+    function saveKey(e) {
+        if (e.key !== Qt.Key_S || !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) return false
+        if (ed.conflicted) ed.keepMine()
+        else { ed.flush(); message("Saved", false) }
+        done()
+        return true
+    }
     function settle() {
         if (begun && ed.open && ed.text !== began) leftNote(shown, began, ed.text)
         begun = false
@@ -114,6 +123,7 @@ Item {
         fit: true
         merges: true
         numberLinks: true
+        keyFilter: e => root.saveKey(e)
         asideTitle: (id, text) => "Note of " + root.numberOf(id)
         fileName: id => root.numberOf(id)
         asideArgs: id => ["--parent", id]

@@ -137,6 +137,21 @@ DRIVER = r"""
             ed().edit([[ed().text.length - 1, -1]], -1)     // the x out again
             settle()
 
+            // ⌘S saves at once, takes the keys out of the note, and j moves in the window (#5015)
+            taskPage.editNote()
+            ed().insert("s")
+            const typed = ed().text
+            keyClick(Qt.Key_S, Qt.ControlModifier)
+            out.saveKey = [ed().focused, keyRoot.activeFocus, ed().busy]    // busy: saving already, before the delay
+            until(() => !ed().busy && !ed().dirty)
+            out.saveKept = kept(ids.note).note === typed
+            keyClick(Qt.Key_J)
+            out.saveJ = ed().text === typed
+            open(ids.note)
+            taskPage.editNote()
+            ed().edit([[ed().text.indexOf("s"), -1]], -1)
+            settle()
+
             // Added to by a session while it is written: merged in, and the field shows it
             ed().edit([[0, -3], [0, "ONE"]], -1)
             real(["edit", "--json", "--note-append", "log", ids.note])
@@ -249,6 +264,7 @@ class InTasks(unittest.TestCase):
         self.assertTrue(found, "The window didn't run:\n" + log[-4000:])
         self.assertEqual(json.loads(found[1]), {
             "untouched": ["x\n\n- [ ] a  \n\n", True], "steps": ["second done", "third"], "newline": "one\ntwo\n", "clicked": [False, True], "clickSaved": "one\ntwo\nx", "afterJ": True,
+            "saveKey": [False, True, True], "saveKept": True, "saveJ": True,
             "added": "ONE\ntwo\n\nlog\n", "shown": "ONE\ntwo\n\nlog\n",
             "clash": [True, "theirs\ntwo"], "draft": True, "again": [True, "mine\ntwo\n\nlog\n"],
             "mine": "mine\ntwo\n\nlate\n"}, log[-1500:])

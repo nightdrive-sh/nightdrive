@@ -9,4 +9,4 @@ var group = { title: "Writing the note", keys: [["⌘B  ⌘I", "Bold, italic (ag
                     ["⌘⇧M", "Show the Markdown as it is, and back"],
                     ["{Select text}", "A bar over it: heading, bold, italic, code, link, lists, quote"],
                     ["{Click a box}", "Tick or untick it"], ["{⌘ Click a #42}", "Open that task"],
-                    ["⌘S", "Save now (it saves by itself); changed meanwhile: keep mine"]] }
+                    ["⌘S", "Save now and leave the note (it saves by itself); changed meanwhile: keep mine"]] }
