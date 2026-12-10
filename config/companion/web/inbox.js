@@ -30,7 +30,7 @@ import { frame, frameHtml, setHead } from "./appframe.js";
 import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { data, load as loadList, mark, onInbox, readMessage, senderLabel, senderShort, shownRows } from "./inboxdata.js";
 import { buttonClick, buttonsHTML } from "./inboxbuttons.js";
-import { openPictures } from "./lightbox.js";
+import { openPictures, viewerPop } from "./lightbox.js";
 
 const WIDE = "(min-width: 900px) and (orientation: landscape)";
 const NARROW_PX = 1100;  // the frame narrower than this: the sidebar a drawer (the list and the message beside it need the rest)
@@ -138,7 +138,7 @@ function back() {
   if (history.state?.inbox) history.back(); else shut();
 }
 addEventListener("popstate", () => {
-  if (!view) return;
+  if (!view || viewerPop()) return;     // a picture's viewer closing: the message stays (lightbox.js)
   if (!history.state?.inbox) return shut();
   if (!history.state.msg && !wide() && view.msg) { view.msg = null; renderList(); renderMsg(); }
 });

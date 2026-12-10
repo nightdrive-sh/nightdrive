@@ -1,5 +1,6 @@
-/* A message's pictures over the whole screen (lightbox.js, #4993): black, the picture as large as it fits */
-.lbox { position: fixed; inset: 0; z-index: 60; overflow: hidden; touch-action: none; overscroll-behavior: contain;
+/* A message's pictures over the whole screen (lightbox.js, #4993): black, the picture as large as it fits. Over the
+   views and scrims (≤ 11), under a toast and a card asking Allow (20), which must show over it */
+.lbox { position: fixed; inset: 0; z-index: 15; overflow: hidden; touch-action: none; overscroll-behavior: contain;
         background: rgba(0, 0, 0, var(--lb-fade, 1)); -webkit-user-select: none; user-select: none; }
 .lb-track { display: flex; height: 100%; will-change: transform; }
 .lb-slide { flex: none; width: 100vw; height: 100%; box-sizing: border-box; display: flex; align-items: center;

@@ -87,6 +87,25 @@ await tap(); await ev(`history.back()`); await sleep(400);
 out.back = !(await ev(open)) && await ev(`!!document.querySelector('.ibody')`);
 await tap(); await cmd("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400);
 out.esc = !(await ev(open)) && await ev(`!!document.querySelector('.ibody')`);
+// a second finger in a sideways swipe: the track back in place once they let go
+await tap();
+await touch("touchStart", [[mx + 100, my]]);
+for (let k = 1; k <= 5; k++) { await touch("touchMove", [[mx + 100 - k * 20, my]]); await sleep(16); }
+await touch("touchStart", [[mx, my], [mx + 60, my + 40]]);
+await touch("touchEnd", []); await sleep(500);
+out.settled = await ev(`document.querySelector('.lb-track').style.transform`);
+await ev(`document.querySelector('.lb-close').click()`); await sleep(400);
+// a view opening from a tapped notification: the viewer goes, its step with it
+await tap();
+await ev(`dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id: "card" }, cancelable: true }))`);
+await sleep(300);
+out.otherView = !(await ev(open)) && await ev(`JSON.stringify(history.state)`) === out.state;
+// turned (an iPad upright) while it is open: closing it leaves the message open
+await tap();
+await cmd("Emulation.setDeviceMetricsOverride", { width: +H, height: +W, deviceScaleFactor: 1, mobile: true });
+await sleep(400);
+await ev(`document.querySelector('.lb-close').click()`); await sleep(500);
+out.turned = !(await ev(open)) && await ev(`!!document.querySelector(".reading")`);
 console.log(JSON.stringify(out));
 process.exit(0);
 """.replace("MSG", MSG)
@@ -145,6 +164,9 @@ class LightboxTest(unittest.TestCase):
         self.assertTrue(seen["closeButton"])
         self.assertTrue(seen["back"])
         self.assertTrue(seen["esc"])
+        self.assertEqual(seen["settled"], "translateX(0px)")
+        self.assertTrue(seen["otherView"])
+        self.assertTrue(seen["turned"])
 
     def test_ipad(self):
         self.check(self.drive(1180, 820))

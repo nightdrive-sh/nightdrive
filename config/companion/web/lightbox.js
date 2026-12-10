@@ -56,11 +56,37 @@ function close(back = true) {
   const { el, focus } = box;
   box = null;
   el.remove();
-  if (back && history.state?.lbox) history.back();
+  if (back && history.state?.lbox) {
+    backing = true;     // its popstate is still the viewer's, though the viewer has gone
+    history.back();
+  }
   if (focus?.isConnected) focus.focus({ preventScroll: true });
 }
 
-addEventListener("popstate", () => { if (box && !history.state?.lbox) close(false); });
+// The viewer's step left (its ×, Back): the popstate is the viewer's, and the views under it (inbox.js) skip it: an iPad
+// turned while it was open is narrow now, and the Inbox took a pop onto its wide step for Back out of the message.
+// Registered before inbox.js's (it imports this file), so the flag is set when theirs runs
+let leaving = false, backing = false;
+export const viewerPop = () => leaving;
+addEventListener("popstate", () => {
+  if (!backing && (!box || history.state?.lbox)) return;
+  backing = false;
+  leaving = true;
+  setTimeout(() => { leaving = false; }, 0);
+  close(false);
+});
+
+// Another view opening over everything (a session's or Ask's from a tapped notification) would open under the viewer:
+// it goes first, its step replaced by the one under it, as the other view pushes its own right after (capture: before
+// their listeners)
+addEventListener("nightdrive:open-session", () => {
+  if (!box) return;
+  if (history.state?.lbox) {
+    const { lbox, ...under } = history.state;
+    history.replaceState(under, "");
+  }
+  close(false);
+}, { capture: true });
 document.addEventListener("keydown", e => {
   if (!box) return;
   const k = e.key;
@@ -135,6 +161,7 @@ function touchStart(e) {
   e.preventDefault();
   const ts = e.touches;
   if (ts.length >= 2) {
+    settle();       // a second finger in a swipe: the swipe's track and fade go back first
     const [mx, my] = mid(ts[0], ts[1]);
     box.t = { mode: "pinch", d0: dist(ts[0], ts[1]), mx, my, from: { s: box.s, x: box.x, y: box.y } };
   } else {
@@ -175,6 +202,16 @@ function touchMove(e) {
     img().style.transition = "";
     img().style.transform = `translateY(${dy}px)`;
     box.el.style.setProperty("--lb-fade", String(Math.max(0.3, 1 - Math.abs(dy) / 400)));
+  }
+}
+
+// A sideways or downward swipe given up (a pinch took over): the track and the picture back in place
+function settle() {
+  const mode = box.t?.mode;
+  if (mode === "page") track(0, true);
+  if (mode === "drop") {
+    img().style.transform = "";
+    box.el.style.removeProperty("--lb-fade");
   }
 }
 
