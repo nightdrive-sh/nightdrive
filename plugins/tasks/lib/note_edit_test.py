@@ -123,6 +123,20 @@ DRIVER = r"""
             settle()
             out.newline = kept(ids.note).note
 
+            // A click outside the note (the conversation's side) takes the keys out of it, saving what was written
+            // at once, and the window's keys work again: j isn't typed into the note
+            ed().insert("x")
+            mouseClick(keyRoot, keyRoot.width - 60, keyRoot.height / 2)
+            out.clicked = [ed().focused, keyRoot.activeFocus]
+            until(() => !ed().busy && !ed().dirty)
+            out.clickSaved = kept(ids.note).note
+            keyClick(Qt.Key_J)
+            out.afterJ = ed().text === out.clickSaved
+            open(ids.note)
+            taskPage.editNote()
+            ed().edit([[ed().text.length - 1, -1]], -1)     // the x out again
+            settle()
+
             // Added to by a session while it is written: merged in, and the field shows it
             ed().edit([[0, -3], [0, "ONE"]], -1)
             real(["edit", "--json", "--note-append", "log", ids.note])
@@ -234,7 +248,7 @@ class InTasks(unittest.TestCase):
         found = re.search(r"RESULT (\{.*\})", log)
         self.assertTrue(found, "The window didn't run:\n" + log[-4000:])
         self.assertEqual(json.loads(found[1]), {
-            "untouched": ["x\n\n- [ ] a  \n\n", True], "steps": ["second done", "third"], "newline": "one\ntwo\n",
+            "untouched": ["x\n\n- [ ] a  \n\n", True], "steps": ["second done", "third"], "newline": "one\ntwo\n", "clicked": [False, True], "clickSaved": "one\ntwo\nx", "afterJ": True,
             "added": "ONE\ntwo\n\nlog\n", "shown": "ONE\ntwo\n\nlog\n",
             "clash": [True, "theirs\ntwo"], "draft": True, "again": [True, "mine\ntwo\n\nlog\n"],
             "mine": "mine\ntwo\n\nlate\n"}, log[-1500:])

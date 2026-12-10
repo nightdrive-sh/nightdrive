@@ -58,8 +58,11 @@ Item {
     property string began: ""
     onFocusedChanged: {
         if (focused && !begun) { begun = true; began = ed.text }
-        else if (!focused) settle()
+        else if (!focused) { settle(); if (ed.open) ed.flush() }      // saved as the keys leave it
     }
+    // A press anywhere in the window (its PointHandler, through TaskPage.letGo): one outside the note takes the keys
+    // out of it, as Esc does, so the list's and the page's keys work again; the press goes on to what is under it
+    function letGo(scenePoint) { if (ed.focused && !ed.holds(scenePoint)) done() }
     function settle() {
         if (begun && ed.open && ed.text !== began) leftNote(shown, began, ed.text)
         begun = false

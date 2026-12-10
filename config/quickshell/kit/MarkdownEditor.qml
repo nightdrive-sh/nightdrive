@@ -130,6 +130,16 @@ Item {
     // The app's keys in the text, before the editor's own: a function (event) that says true when it took the key
     property var keyFilter: null
 
+    // A press at scenePoint is on the editor: its text, or the format bar over it (which fit puts outside it). An app
+    // whose window watches presses lets go of the text on one that isn't (Tasks' note, #5003)
+    function holds(scenePoint) {
+        const inside = it => {
+            const p = it.mapFromItem(null, scenePoint.x, scenePoint.y)
+            return p.x >= 0 && p.y >= 0 && p.x < it.width && p.y < it.height
+        }
+        return inside(root) || (formatBar.visible && inside(formatBar))
+    }
+
     // A key in the text: the formats' first (MarkdownHelp), then the editing's (MarkdownDoc). true when one took it.
     function key(e) { return help.key(e) || doc.key(e) }
 
@@ -424,5 +434,5 @@ Item {
     Loader { anchors.fill: parent; active: root.overlay !== null && root.open; sourceComponent: root.overlay }
 
     // Over a selection: heading, bold, italic, code, link, lists and quote
-    MarkdownFormatBar { c: root.c; area: area; flick: flick; help: help; bounded: !root.fit }
+    MarkdownFormatBar { id: formatBar; c: root.c; area: area; flick: flick; help: help; bounded: !root.fit }
 }
