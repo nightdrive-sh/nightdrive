@@ -26,6 +26,9 @@ Item {
     property string account: ""
     property Item menuAnchor: null
     readonly property bool shown: menu.shown
+    // Its Claude account changed: the PM pane and an open task's page show the account a new session starts on, read
+    // until now only at their next read of the tasks (#4912)
+    signal accountSet(string listId)
     // Every row in sight, as Files' menu: at the kit's 9 rows a project with a build and worktrees ended evenly at "Land
     // button's word…", with Claude account and the rest scrolled out of sight and nothing to tell of them (#4516). The
     // window's height, less the card's title, search, padding and the room AppMenu adds for a heading
@@ -154,6 +157,7 @@ Item {
         cli.run(["folder", "--json", "--account", name, l.id], (d, err) => {
             if (err) { toast.show(err, { danger: true }); return }
             toast.show(name ? l.name + "'s new sessions run on the " + name + " account" : l.name + " has no account of its own")
+            accountSet(l.id)
         })
     }
     // Each server a switch: a pick turns it the other way and opens the menu again on the same row, so several are

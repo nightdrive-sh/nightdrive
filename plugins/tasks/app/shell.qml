@@ -566,6 +566,10 @@ ShellRoot {
                 id: projectMenu
                 c: win.look; app: win; cli: cli; toast: toast; ask: ask; listEdits: listEdits; projectLook: projectLook
                 builds: builds
+                onAccountSet: listId => {
+                    if (listId === pmPane.listId) pmPane.accountSet()
+                    if (win.openTask && win.openTask.list_id === listId) taskRuns.readAccount()
+                }
             }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
             // The keys come back to the window once a question closes

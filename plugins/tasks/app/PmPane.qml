@@ -54,6 +54,9 @@ Item {
         })
     }
     onListIdChanged: { info = {}; picked = ""; read() }
+    // The project's account changed in its menu (#4912): a pane with no session yet starts on the new one, not on one
+    // picked here before, and shows it now
+    function accountSet() { picked = ""; read() }
     // While it has a session and shows, the window too (closing only hides it, #3967): its turns come in as written
     Timer { interval: 3000; repeat: true; running: pane.visible && pane.app.visible && !!pane.info.session; onTriggered: pane.read() }
     // A turn's end changes its last line and state: read then too
