@@ -111,11 +111,14 @@ QtObject {
     }
 
     // The list's marked tasks (Marks, #3928): Ctrl+D marks the open ones done, or opens them all again when all are done;
-    // d moves them to the trash. One after another through cli.py, then one toast and one step for ⌘Z. Those with
+    // d moves them to the trash. All in one `cli.py batch`, then one toast and one step for ⌘Z (each). Those with
     // open tasks inside ask first, as toggleDone; a marked one inside another marked one goes with it (#4084)
     function toggleDoneAll(ts) {
         const open = ts.filter(t => !t.done)
-        if (!open.length) { each(ts, "undone", n => "Opened " + n); return }
+        if (!open.length) {
+            each(ts, "undone", n => "Opened " + n, patchOf(ts, { done: false, completed: "" }), n => "Opening " + n + "…")
+            return
+        }
         const plan = Status.doneMarked(open, app.tasks), tops = plan.tops, extra = plan.extra
         // Their steps of yours not ticked (#4205): one question for them all, before the one about tasks inside
         const todo = [].concat.apply([], open.map(t => Status.openSteps(t).map(s => ({ text: num(t) + " " + s.text }))))
@@ -123,32 +126,50 @@ QtObject {
         const held = [].concat.apply([], open.map(t => Status.waitsStill(t).map(w => num(t) + ": " + w)))
         const go = () => each(tops, ["done"].concat(plan.withInner ? ["--with-inner"] : [], todo.length ? ["--steps-done"] : [],
                                                     held.length ? ["--anyway"] : []),
-                              n => "Done: " + n)
+                              n => "Done: " + n,
+                              patchOf(tops, { done: true, completed: app.now || new Date().toISOString().slice(0, 16) }),
+                              n => "Marking " + n + " done…")
         const then = () => extra.length ? askInside((extra.length === 1 ? "1 task" : extra.length + " tasks") + " inside these are still open", extra, go)
                                         : go()
         const steps = () => todo.length && confirm ? askSteps("These tasks wait", todo, then) : then()
         if (held.length && confirm) askWaits("These tasks still wait", held, steps)
         else steps()
     }
-    function trashAll(ts) { each(ts, "trash", n => n + " to the trash") }
+    function trashAll(ts) { each(ts, "trash", n => n + " to the trash", null, n => "Moving " + n + " to the trash…") }
+    // { id: fields } giving each of ts the same new fields, for each()'s to
+    function patchOf(ts, fields) { const to = {}; for (const t of ts) to[t.id] = fields; return to }
     // verb: the command, or the command and its options (["edit", "--kind", "bug"]), or a function giving them for a
-    // task (setDueAll: each keeps its own time)
-    function each(ts, verb, words) {
-        const sids = [], failed = []
-        let left = ts.length, carried = 0
-        for (const t of ts) cli.run([].concat(typeof verb === "function" ? verb(t) : verb, ["--json", t.id]), (d, err) => {
-            if (d && d.undo) sids.push(d.undo)
-            if (d && d.carried) carried += d.carried
-            if (!d) failed.push(num(t) + ": " + err)
-            if (d && verb === "trash" && app.openId === t.id) app.openId = ""
-            if (--left) return
-            const said = words(sids.length + (sids.length === 1 ? " task" : " tasks")) + along(carried)
+    // task (setDueAll: each keeps its own time). to: the tasks' new fields by id, shown at once (app.patchTasks, #4219);
+    // going: the toast's words while it is at work, past half a second (Working). One `cli.py batch` for them all
+    // (#4940): a cli.py for each, one after another, each reading every task, took ~11 s for 30 with nothing on show.
+    // Each change is still its own in it, so one that fails leaves the others done, and the toast names it
+    function each(ts, verb, words, to, going) {
+        if (!ts.length) return
+        const shown = to ? app.patchTasks(to) : null
+        const n = k => k + (k === 1 ? " task" : " tasks")
+        if (going) working.begin(going(n(ts.length)))
+        const argv = ts.map(t => [].concat(typeof verb === "function" ? verb(t) : verb, [t.id]))
+        cli.run(["batch", "--json"], (d, err) => {
+            const res = d && d.results || [], sids = [], failed = []
+            let carried = 0
+            ts.forEach((t, i) => {
+                const r = res[i] || { error: err || "No answer" }
+                if (r.error) { failed.push(num(t) + ": " + r.error); return }
+                if (r.undo) sids.push(r.undo)
+                if (r.carried) carried += r.carried
+                if (verb === "trash" && app.openId === t.id) app.openId = ""
+            })
+            // A failure reads the tasks as they are: the rows shown moved go back where they are
+            if (shown) app.settled(shown, !failed.length)
+            const said = words(n(sids.length)) + along(carried)
             if (sids.length) undos.push({ sid: sids[0], sids: sids, id: "", list: "" }, failed.length ? "" : said)
             if (failed.length) toast.show((sids.length ? said + ". " : "") + failed.join("; "), { danger: true })
+            working.end()
             app.marks.clear()
             app.load()
-        })
+        }, JSON.stringify(argv))
     }
+    readonly property Working working: Working { toast: edits.toast }
 
     // A task inside another dragged to another place on its page (InnerList, #4095): where is --before or --after a
     // task inside the same one. The page shows the move already, so no toast, as Reorder's; ⌘Z takes it back
@@ -291,7 +312,8 @@ QtObject {
         cli.run(["edit", "--json", t.id, "--waits-for"], (d, err) => done(d, err, () => num(t) + " waits for no other task"))
     }
     function setKindAll(ts, kind) {
-        each(ts, ["edit", "--kind=" + (kind || "none")], n => n + (kind ? ": " + kind : ": no type"))
+        each(ts, ["edit", "--kind=" + (kind || "none")], n => n + (kind ? ": " + kind : ": no type"),
+             patchOf(ts, { kind: kind || "" }), n => "Changing the type of " + n + "…")
     }
 
     // Later, as the notification's (cli.py snooze): an hour from now, or tomorrow for a task due on a day; until: a
@@ -309,15 +331,24 @@ QtObject {
     // A due moved later takes the open tasks inside due before it along (lib/carry.py, #4209): the toast says how many
     function along(n) { return n ? " · +" + n + (n === 1 ? " task inside" : " tasks inside") : "" }
 
+    // The rows show the new due at once (each's to): the list reacts as the key is pressed, and the read after the batch
+    // brings the label as lib/when.py words it and the tasks inside carried along (#4940)
     function setDueAll(ts, due) {
         dueLeaves(ts)
-        if (!due) { each(ts, ["edit", "--no-due"], n => n + ": no due"); return }
-        const when = t => {
-            const own = (t.due || "").length > 10 ? t.due.slice(11, 16) : ""
-            const time = due.time || own
-            return ["edit", "--due=" + due.day + (time ? " " + time : "")]
+        if (!due) {
+            each(ts, ["edit", "--no-due"], n => n + ": no due", patchOf(ts, { due: "", due_label: "", overdue: false }),
+                 n => "Moving " + n + "…")
+            return
         }
-        each(ts, when, n => n + ": due " + dayLabel(due.day, app.today))
+        const timeOf = t => due.time || ((t.due || "").length > 10 ? t.due.slice(11, 16) : "")
+        const to = {}
+        for (const t of ts) {
+            const time = timeOf(t)
+            to[t.id] = { due: due.day + (time ? "T" + time : ""), overdue: due.day < app.today,
+                         due_label: dayLabel(due.day, app.today) + (time ? " " + time : "") }
+        }
+        const when = t => { const time = timeOf(t); return ["edit", "--due=" + due.day + (time ? " " + time : "")] }
+        each(ts, when, n => n + ": due " + dayLabel(due.day, app.today), to, n => "Moving " + n + "…")
     }
 
     // DueMenu's Repeat… (#4181): a rule as lib/repeat.py reads it (monthly:1, weekly:mon, yearly:12-24), "" stops it.

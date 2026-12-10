@@ -160,13 +160,27 @@ def make_list(name):
     return {"id": d.name, "name": name, "path": d, "made": True}
 
 
+# A file's text as parsed before in this process, by the text itself: a change reads every task several times (find,
+# the tasks inside, the quick tasks), and `cli.py batch` does it for each of its tasks; parsing ~1600 files took
+# ~220 ms each time (#4940). Keyed by the text, so a file written since is parsed again
+_PARSED = {}
+
+
+def parsed(text):
+    t = _PARSED.get(text)
+    if t is None:
+        t = _PARSED[text] = Task(text)
+    return t.copy()
+
+
 def load(lst=None):
     """[(list, path, Task)] of every list, or of one; a file that isn't a VTODO (an event, a broken file) is skipped"""
     out = []
     for l in ([lst] if lst else lists()):
-        for f in sorted(l["path"].glob("*.ics")):
+        # By name: the same order as the paths', in one folder, without comparing Path objects (#4940)
+        for f in sorted(l["path"].glob("*.ics"), key=lambda f: f.name):
             try:
-                out.append((l, f, Task(f.read_text(encoding="utf-8", errors="replace"))))
+                out.append((l, f, parsed(f.read_text(encoding="utf-8", errors="replace"))))
             except (OSError, ValueError):
                 continue
     return out
@@ -189,6 +203,15 @@ def find(uid):
     by_number = numbering.find(uid)
     if by_number:
         return by_number
+    # A whole UID, as the window gives it: its file, as Tasks names them, without reading every task (#4940)
+    for l in lists():
+        f = file_for(l, uid)
+        try:
+            task = parsed(f.read_text(encoding="utf-8", errors="replace")) if uid and f.is_file() else None
+        except (OSError, ValueError):
+            task = None
+        if task is not None and task.get("UID") == uid:
+            return l, f, task
     every = load()
     exact = [t for t in every if t[2].get("UID") == uid]
     if exact:

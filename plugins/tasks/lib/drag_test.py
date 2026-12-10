@@ -22,14 +22,19 @@ from window_run import window  # noqa: E402
 
 # In cli.py's place: the real one, with each change written down, and a move failing while the file FAIL is there
 CLI = r"""
-import os, subprocess, sys
+import json, os, subprocess, sys
 args = sys.argv[1:]
-if args[0] in ("move", "edit", "list-pin"):
-    with open(os.environ["CALLS"], "a") as f:
-        f.write(" ".join(args) + "\n")
+# A batch (#4940) is written down as the changes it makes, each as its own command was
+given = sys.stdin.read() if args[0] == "batch" else None
+for one in json.loads(given) if given else [args]:
+    if args[0] == "batch":
+        one = one[:-1] + ["--json", one[-1]]
+    if one[0] in ("move", "edit", "list-pin"):
+        with open(os.environ["CALLS"], "a") as f:
+            f.write(" ".join(one) + "\n")
 if args[0] == "move" and os.path.exists(os.environ["FAIL"]):
     sys.exit("no room on the disk")
-sys.exit(subprocess.run([sys.executable, os.environ["REAL_CLI"]] + args).returncode)
+sys.exit(subprocess.run([sys.executable, os.environ["REAL_CLI"]] + args, input=given, text=True).returncode)
 """
 
 DRIVER = r"""

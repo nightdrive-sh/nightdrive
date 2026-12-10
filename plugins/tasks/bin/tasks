@@ -81,6 +81,8 @@ Usage: tasks [command]
                  (--inside, or before or after a task inside the same task: among the tasks inside it)
   trash ID       move a task to the trash
   restore UNDO   undo a change: UNDO is the id a change's --json gives
+  batch --json   many changes at once (edit, done, undone, trash, snooze, restore), their arguments as a JSON list
+                 of lists on stdin: [["edit", "--due=tomorrow", ID], …]; each answer, or its error, in order
   card ID        what Claude's confirmation card shows for a task: its number, title and list (JSON)
   show ID        a task whole: its note and the tasks inside it (ID: also its number, 42 or #42)
   attach ID FILE...   copy files into the task, kept beside it (Claude's tasks_attach); attachments ID lists them,
@@ -184,7 +186,7 @@ case ${1:-open} in
   # Every command of cli.py's is in one of these two lines (commands_test.py holds it, mcp.json's and the README's
   # too): one missing fell to the usage, as unland did, Claude's tasks_unland and tasks_land's undo with it (#4692)
   lists|list|when|show|thread|runs|asks|try|attachments|chat|card) cli "$@" ;;
-  add|edit|done|step|box|quick|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|list-archive|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|unland|worktrees|attach|detach|paste|unpaste|seen|build) change "$@" ;;
+  add|edit|done|step|box|quick|undone|accept|snooze|move|trash|restore|batch|list-new|list-rename|list-remove|list-look|list-pin|list-archive|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|unland|worktrees|attach|detach|paste|unpaste|seen|build) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

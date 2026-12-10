@@ -32,15 +32,18 @@ QtObject {
         const step = which || steps[steps.length - 1]
         if (!step) { toast.show("Nothing to undo"); return }
         steps = steps.filter(s => s.sid !== step.sid)
-        // A change to several marked tasks (#3928) is one step: each snapshot restored, the toast once
+        // A change to several marked tasks (#3928) is one step: each snapshot restored, the newest first, in one `cli.py
+        // batch` (#4940), the toast once
         const sids = step.sids || [step.sid]
-        let left = sids.length, failed = ""
-        for (const sid of sids) cli.run(["restore", "--json", sid], (d, err) => {
-            if (!d) failed = err
-            if (--left) return
+        if (sids.length > 1) working.begin("Undoing " + sids.length + " changes…")
+        cli.run(["batch", "--json"], (d, err) => {
+            const res = d && d.results || []
+            const failed = !d ? err : (res.find(r => r.error) || {}).error || ""
+            working.end()
             if (!failed && step.list) app.keepList(step.list)
             app.load()
             toast.show(failed || "Undone", failed ? { danger: true } : {})
-        })
+        }, JSON.stringify(sids.slice().reverse().map(sid => ["restore", sid])))
     }
+    readonly property Working working: Working { toast: root.toast }
 }

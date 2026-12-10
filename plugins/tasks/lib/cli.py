@@ -31,6 +31,7 @@
     cli.py attach | attachments | detach    a task's files, kept beside it (attach.py)
     cli.py build [REPO] [--start]   a repo's Build button: the tasks landed since its last build (build.py)
     cli.py paste | unpaste          a picture pasted or dropped into a message field (paste.py)
+    cli.py batch --json             many edit/done/undone/trash/snooze/restore at once, their arguments as JSON on stdin (batch.py)
     cli.py quick list|add|done      quick tasks: notifications put off with Later, and the steps of the user's own (quick.py)
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
@@ -56,6 +57,7 @@ import added
 import archive
 import ask
 import attach
+import batch
 import brief
 import build
 import carry
@@ -583,6 +585,7 @@ def parser():
     note_edit.add_commands(command)
     quick.add_commands(command)
     build.add_commands(command)
+    batch.add_commands(command, parser)
     return p
 
 

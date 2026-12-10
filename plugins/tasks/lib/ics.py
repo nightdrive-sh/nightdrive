@@ -127,6 +127,14 @@ class Task:
             raise ValueError("no VTODO in it")
         self.start = begins[0]
 
+    def copy(self):
+        """A task of its own with the same lines: store.load gives one of a file parsed before (#4940), and a change to
+        it mustn't reach the parsed one"""
+        c = object.__new__(type(self))
+        c.lines = [Line(l.name, l.params, l.value) for l in self.lines]
+        c.start = self.start
+        return c
+
     @classmethod
     def new(cls, summary):
         text = "\r\n".join(["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:{PRODID}", "BEGIN:VTODO",

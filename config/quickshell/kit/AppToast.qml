@@ -5,7 +5,8 @@ import qs
 // whatever is there. A quiet line under the list went unnoticed (#1640); at the top, in the middle, it is seen without
 // asking for anything. It goes by itself after duration, or stays (sticky) for what takes a while and tells when it is
 // done, such as a sync: the next show() replaces it. A click dismisses it. danger is for a failure, in the danger colour
-// and longer, as it may need reading. An action (Undo), or a few (Open, Show in folder), are buttons at its right end,
+// and longer, as it may need reading. busy is for work under way ("Moving 30 tasks…"): a turning glyph, and it stays
+// until the next show() tells how it went. An action (Undo), or a few (Open, Show in folder), are buttons at its right end,
 // and the card stays longer, to be reached: the words are cut short before they are. Put it last in the window (or give it a z) so it shows over a panel too.
 Rectangle {
     id: root
@@ -16,23 +17,25 @@ Rectangle {
     property int topMargin: 14
     property string text: ""
     property bool danger: false
+    property bool busy: false
     property var actions: []                // the buttons: [{ label, run }], [] for none
     readonly property string action: actions.length ? actions[0].label : ""   // the first's word (act() runs it)
     readonly property bool shown: text !== ""
 
-    // opts: { sticky, danger, duration, action: "Undo", run: function } or, for more than one button,
+    // opts: { sticky, danger, busy, duration, action: "Undo", run: function } or, for more than one button,
     // actions: [{ label, run }]. An empty text hides it.
     function show(t, opts) {
         const o = opts || {}
         danger = !!o.danger
+        busy = !!o.busy && !danger
         actions = o.actions ? o.actions.filter(a => a.label && a.run) : o.action && o.run ? [{ label: o.action, run: o.run }] : []
         text = t || ""
         // the same text again with other buttons: onTextChanged doesn't run, and the old Undo stayed (#4775)
         if (text !== "") heldActions = actions
-        if (text === "" || o.sticky) timer.stop()
+        if (text === "" || o.sticky || busy) timer.stop()
         else { timer.interval = o.duration || (danger ? dangerDuration : action ? actionDuration : duration); timer.restart() }
     }
-    function hide() { timer.stop(); text = ""; actions = [] }
+    function hide() { timer.stop(); text = ""; actions = []; busy = false }
     // The first button's work, for a key that does the same (⌘Z): false when the toast offers none now
     function act() { return run(0) }
     function run(i) {
@@ -57,7 +60,7 @@ Rectangle {
     Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
     // As wide as its words, up to the window's width less a margin: a longer one is cut short (elided)
-    readonly property int glyphRoom: danger ? glyph.implicitWidth + 9 : 0
+    readonly property int glyphRoom: danger || busy ? glyph.implicitWidth + 9 : 0
     readonly property int actionRoom: heldActions.length ? buttons.width + 10 : 0
     width: Math.min(glyphRoom + label.implicitWidth + actionRoom + 36, parent.width - 48)
     height: 36
@@ -80,10 +83,16 @@ Rectangle {
     Text {
         id: glyph
         textFormat: Text.PlainText
-        visible: root.danger
+        visible: root.danger || root.busy
         x: 18; anchors.verticalCenter: parent.verticalCenter
-        text: Icons.g("triangle-alert"); font.family: Icons.family; font.pixelSize: 13
-        color: root.c.danger
+        text: Icons.g(root.busy ? "loader-circle" : "triangle-alert"); font.family: Icons.family; font.pixelSize: 13
+        color: root.busy ? root.c.dim : root.c.danger
+        // As the kit's Spinner turns; upright again for a danger's triangle
+        RotationAnimation on rotation {
+            running: root.busy && root.visible
+            from: 0; to: 360; duration: 1000; loops: Animation.Infinite
+            onStopped: glyph.rotation = 0
+        }
     }
     Text {
         id: label
