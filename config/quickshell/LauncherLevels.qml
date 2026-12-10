@@ -109,12 +109,18 @@ Item {
         delegate: Loader { source: "file://" + modelData; onLoaded: item.launcher = root.launcher }
         // later: while a file loads, the Instantiator doesn't list its Loader yet (objectAt is null)
         onObjectAdded: Qt.callLater(root.listPluginExts)
-        onObjectRemoved: Qt.callLater(root.listPluginExts)
+        // at once: a removed plugin's file loses its context now, and the launcher's rows, still on its level while closed,
+        // would call its items() in the moment before a later list (#4579)
+        onObjectRemoved: (index, object) => { root.dropPluginExt(object); Qt.callLater(root.listPluginExts) }
     }
     function listPluginExts() {
         const out = []
         for (let i = 0; i < pluginLevels.count; i++) { const o = pluginLevels.objectAt(i); if (o && o.item) out.push(o.item) }
         pluginExts = out
+    }
+    function dropPluginExt(loader) {
+        const gone = loader ? loader.item : null
+        if (gone && pluginExts.indexOf(gone) >= 0) pluginExts = pluginExts.filter(e => e !== gone)
     }
     Loader {
         id: extLoader
