@@ -29,10 +29,11 @@ which `nightdrive sync` is to carry ([Settings on several machines](sync.md)). S
 - `theme.json`: `color`, `look` (only what differs from the Default theme) and `name` (the theme picked or saved)
 - `bar.json`: `opacity`, `icons`, `highlight`, `icon_opacity`, and the modules' `hidden` and `order`
 
-`nightdrive settings get bar` prints one, `nightdrive settings set bar opacity=80` changes a key (`opacity=` unsets it);
-`nightdrive theme apply` or `nightdrive bar-style apply` then shows a change made that way. A file is written with its keys sorted,
-so a change is one line. `nightdrive update` moves the older files (`~/.local/state/theme-color`, `bar-opacity` …) in,
-and the theme and the bar move them themselves when they find one.
+`nightdrive settings get bar` prints one, `nightdrive settings set bar opacity=80` changes a key (`opacity=` unsets it).
+That only writes the file, which shows at the next login: `nightdrive theme` and `nightdrive bar-style` change a setting
+and show it at once. A file is written with its keys sorted, so a change is one line. `nightdrive update` moves the
+older files (`~/.local/state/theme-color`, `bar-opacity` …) in, and the theme and the bar move them themselves when they
+find one.
 
 ## Keybindings
 

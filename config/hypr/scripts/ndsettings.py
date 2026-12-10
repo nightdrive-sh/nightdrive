@@ -5,9 +5,12 @@
 - A file is written the same way every time (keys sorted, two-space indent, a newline at the end), so a change is one
   readable line in sync's history. QML writes the same text (quickshell/NdSettings.qml's canonical()).
 - A change is read-modify-write under a lock and lands with a rename, so a reader (Quickshell's FileView, Hyprland's
-  corners.lua) never sees half a file and two writers never lose each other's key.
+  corners.lua) never sees half a file and two of these writers never lose each other's key. QML can't take the lock: it
+  reads the file again just before its write, which leaves a window of a few milliseconds (NdSettings.qml).
 - An area's files from before (~/.local/state/theme-color …: LEGACY) are moved in the first time the area is read,
-  and by `nightdrive update` (`migrate`). Repeatable: a key the new file already has wins, and the old file goes.
+  and by `nightdrive update` (`migrate`). Repeatable: a key the new file already has wins, unless the old file is newer
+  than it (the code before this wrote it since: the stable channel until the release that brings this), and the old
+  file goes.
 - A key that isn't set reads as missing: each program keeps its own defaults and checks the values it reads.
 - Pilot: only the theme and the top bar live here so far; the rest of docs/sync.md's table follows. The per-machine
   overlay (machines/<machine>/) comes with sync itself, which names the machine: it goes inside read() and update(), so
@@ -24,6 +27,7 @@ QML run it as a command:
                                          each it moved
 """
 import contextlib
+import copy
 import fcntl
 import json
 import os
@@ -132,15 +136,22 @@ def _migrate(area):
     if not old:
         return []
     values = _load(area)
+    try:
+        since = os.path.getmtime(path(area))
+    except OSError:
+        since = None
     for keys, file, kind in old:
         found, v = _old_value(file, kind)
         if not found:
             continue
+        # Written after the area's file: by the code before this one (a switch to the stable channel and back), so
+        # it is the user's latest choice
+        newer = since is not None and os.path.getmtime(file) > since
         if kind == "keys":
             for k in keys.split():
-                if k in v and k not in values:
+                if k in v and (newer or k not in values):
                     values[k] = v[k]
-        elif keys not in values:
+        elif newer or keys not in values:
             values[keys] = v
     _write(area, values)
     # Only once the new file holds them: a failed write above leaves the old files where they were
@@ -173,10 +184,14 @@ def get(area, key, default=None):
 
 def update(area, changes):
     """Sets the keys of changes in the area's file, None unsetting one; the other keys stay as they are, a newer
-    Nightdrive's among them. Written only when something changed. Returns the values now."""
+    Nightdrive's among them. changes may be a function of the values now that returns them, for a change that depends
+    on what is there (theme set's one key of the look), read under the same lock. Written only when something changed.
+    Returns the values now."""
     with _locked():
         _migrate(area)
         values = _load(area)
+        if callable(changes):
+            changes = changes(copy.deepcopy(values))   # a copy: values must stay as read, to tell a change
         new = dict(values)
         for k, v in changes.items():
             if v is None:

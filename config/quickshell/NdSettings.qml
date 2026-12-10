@@ -8,17 +8,20 @@ import Quickshell.Io
 //   NdSettings { id: bar; area: "bar" }    bar.values.hidden    bar.set({ hidden: [...] })   (null unsets a key)
 // set() writes in-process and in order, as a process per save could land out of order (#4762), the same text as
 // ndsettings.py (canonical below), and keeps the other keys as the file has them at that moment: it reads the file again
-// first, so a script's key written just before isn't lost. A key not set is missing from values: the reader keeps its
-// own default.
+// first, so a script's key written just before isn't lost. It can't take ndsettings.py's lock, so a script writing in the
+// same few milliseconds can still lose to it, or it to the script. A key not set is missing from values: the reader
+// keeps its own default.
 // When the file isn't there, `ndsettings.py migrate AREA` runs once: it moves the area's files from before in (an
-// install that hasn't run `nightdrive update` since) and makes the folder, which FileView can't.
+// install that hasn't run `nightdrive update` since) and makes the folder, which FileView can't. A set() meanwhile waits
+// for it: written first, its keys would be newer than the old files' and win over them (a hidden list built from none).
 Scope {
     id: s
     required property string area
     property var values: ({})
     readonly property string file: Quickshell.env("HOME") + "/.config/nightdrive/settings/" + area + ".json"
     readonly property string tool: Quickshell.env("HOME") + "/.config/hypr/scripts/ndsettings.py"
-    property bool migrated: false
+    property bool migrated: false    // migrate() started
+    property bool moved: false       // and done
     property var pending: null       // the changes of a write that failed for the missing folder, set again once it is made
 
     function parse(t) {
@@ -40,7 +43,17 @@ Scope {
     function set(changes) {
         view.reload()
         view.waitForJob()
-        const v = parse(view.text())
+        const text = view.text()
+        const v = parse(text)
+        if (!text && !moved) {
+            // Shown at once, written once the migration is done (mig's onExited sets it again over what that brought)
+            pending = Object.assign({}, pending || {}, changes)
+            const shown = Object.assign({}, values, changes)
+            for (const k in changes) if (changes[k] === null || changes[k] === undefined) delete shown[k]
+            values = shown
+            migrate()
+            return
+        }
         for (const k in changes) {
             if (changes[k] === null || changes[k] === undefined) delete v[k]
             else v[k] = changes[k]
@@ -77,6 +90,7 @@ Scope {
         // The path set again: a file that wasn't there when the watch began isn't watched until then. A failed write is
         // set again over what the migration brought, not written as it was, which would drop those keys
         onExited: {
+            s.moved = true
             view.path = ""
             view.path = s.file
             const p = s.pending

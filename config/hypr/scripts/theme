@@ -446,11 +446,16 @@ elif args[:1] == ["look"]:
         print(f"{k}\t{v}\t{'' if v == LOOK[k] else 'changed'}")
 elif args[:1] == ["set"] and len(args) == 3:
     value = check(args[1], args[2])
-    m = mine()
-    m.pop(args[1], None)
-    if value != LOOK[args[1]]:
-        m[args[1]] = value
-    ndsettings.update(AREA, {"look": m})
+
+    def one_key(values):
+        # Under the settings' lock: the Theme Editor runs a `theme set` per slider step, and a look read before it
+        # would write back another run's key as it was
+        m = values.get("look") if isinstance(values.get("look"), dict) else {}
+        m.pop(args[1], None)
+        if value != LOOK[args[1]]:
+            m[args[1]] = value
+        return {"look": m}
+    ndsettings.update(AREA, one_key)
     apply()
     reload_look()
     changed("look")

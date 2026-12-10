@@ -86,17 +86,45 @@ class Migrate(Base):
         for rel in ("theme-color", "bar-opacity", "nightdrive/bar-items.json", "nightdrive/theme-name"):
             self.assertFalse(self.old(rel), rel)
 
-    def test_repeatable_and_the_new_file_wins(self):
+    def test_repeatable(self):
         self.old_install()
         ndsettings.migrate()
         before = self.file("theme"), self.file("bar")
         self.assertEqual(ndsettings.migrate(), [])
         self.assertEqual((self.file("theme"), self.file("bar")), before)
-        # An old file back (an older checkout wrote it): the new value stays, the old file goes
+
+    def test_an_old_file_older_than_the_new_one_loses(self):
+        ndsettings.update("theme", {"color": "teal"})
+        ndsettings.update("bar", {"hidden": ["logo"], "opacity": 80})
         self.put("theme-color", "rose\n")
-        self.assertEqual(len(ndsettings.migrate()), 1)
-        self.assertEqual(ndsettings.get("theme", "color"), "teal")
+        self.put("nightdrive/bar-items.json", '{"hidden": [], "order": ["wifi"]}\n')
+        for rel in ("theme-color", "nightdrive/bar-items.json"):
+            os.utime(os.path.join(self.state, rel), (1, 1))
+        self.assertEqual(len(ndsettings.migrate()), 2)
+        self.assertEqual(ndsettings.read("theme"), {"color": "teal"})
+        self.assertEqual(ndsettings.read("bar"), {"hidden": ["logo"], "opacity": 80, "order": ["wifi"]})
         self.assertFalse(self.old("theme-color"))
+
+    def test_an_old_file_written_since_wins(self):
+        # The stable channel's code before this one wrote it after the move (a switch there and back): the user's latest
+        ndsettings.update("theme", {"color": "teal", "name": "midnight"})
+        ndsettings.update("bar", {"hidden": ["logo"], "opacity": 80})
+        for area in ("theme", "bar"):
+            os.utime(os.path.join(self.folder, f"{area}.json"), (1, 1))
+        self.put("theme-color", "rose\n")
+        self.put("nightdrive/bar-items.json", '{"hidden": ["system"], "order": []}\n')
+        ndsettings.migrate()
+        self.assertEqual(ndsettings.read("theme"), {"color": "rose", "name": "midnight"})
+        self.assertEqual(ndsettings.read("bar"), {"hidden": ["system"], "opacity": 80, "order": []})
+        self.assertFalse(self.old("theme-color"))
+
+    def test_update_with_a_function_reads_under_the_lock(self):
+        ndsettings.update("theme", {"look": {"a": 1}})
+        ndsettings.update("theme", lambda v: {"look": dict(v["look"], b=2)})
+        self.assertEqual(ndsettings.read("theme"), {"look": {"a": 1, "b": 2}})
+        # Changing the values handed over in place still counts as a change (they are a copy)
+        ndsettings.update("theme", lambda v: (v["look"].pop("a"), {"look": v["look"]})[1])
+        self.assertEqual(ndsettings.read("theme"), {"look": {"b": 2}})
 
     def test_broken_old_files_are_dropped(self):
         self.put("bar-opacity", "lots\n")
