@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2154  # scripts and off are bin/nightdrive's, which sources this file
 # Part of the nightdrive command (sourced by bin/nightdrive): `nightdrive plugins off|on` (and `apps off|on`), with the
 # user units a plugin folder brings. Apart from installing because it only hides and stops, never adds or deletes.
 
