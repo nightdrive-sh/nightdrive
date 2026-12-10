@@ -10,7 +10,9 @@ started without waiting for them.
   dropped and told in the journal.
 - A state that comes again unchanged (a sensor's start sends how things stand) fires nothing: "when the charger is
   plugged in" means a change (#4687). Nor does a state's first value in the bus's first FIRST_S after a login (no
-  states kept: restored()), as the session's sensors tell how things stand at login: nothing changed. A for count (rules_time.py) starts from it all the same, and
+  states kept: restored()), as the session's sensors tell how things stand at login: nothing changed. A rule with
+  login: true fires on it all the same: "at login, if I'm at work, start Lan Mouse" is on place.current, and at work
+  the place never changes after the login (#4931). A for count (rules_time.py) starts from it all the same, and
   the default notifications (none is on a state) don't look at this. A first value later (a new session, an app that
   starts recording) is a change.
 - A once rule fires once: it is spent here at once, and the runner takes it out of the file before its actions
@@ -181,7 +183,9 @@ class Engine:
             first = prev is None and time.monotonic() - self.started < FIRST_S
         instead = False
         fired = []
-        for r in [] if first else self.index.fired(msg, self.current):
+        for r in self.index.fired(msg, self.current):
+            if first and not r.get("login"):
+                continue
             if r["id"] not in self.spent and self.fire(r, msg):    # one over its rate didn't fire: no instead
                 fired.append(r)
                 instead = instead or r.get("instead", False)

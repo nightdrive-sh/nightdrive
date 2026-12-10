@@ -64,7 +64,7 @@
     {
       "name": "rules_list",
       "title": "Rules",
-      "description": "The rules on the signal bus, the user's and yours (by: claude), then the default ones: Nightdrive's own notifications for its signals, each muted or not. {rules: [{id, on, if, while, at, days, for, unless, do, once, expires, on_expire, instead, label, by, created}], defaults: [… muted], left_out: [a line for each rule in the file that can't be used, and why]}. An unless rule's waits are rules too (app wait, wait-ID; row.rule is the rule): removing one cancels that wait. hidden: true: its texts and conditions are left out, as they hold what Access doesn't let you read without asking (the mail a wait began with; a reminder, listed in full by the reminder tools; a quick task's title).",
+      "description": "The rules on the signal bus, the user's and yours (by: claude), then the default ones: Nightdrive's own notifications for its signals, each muted or not. {rules: [{id, on, if, while, at, days, for, unless, do, once, expires, on_expire, login, instead, label, by, created}], defaults: [… muted], left_out: [a line for each rule in the file that can't be used, and why]}. An unless rule's waits are rules too (app wait, wait-ID; row.rule is the rule): removing one cancels that wait. hidden: true: its texts and conditions are left out, as they hold what Access doesn't let you read without asking (the mail a wait began with; a reminder, listed in full by the reminder tools; a quick task's title).",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "rules", "list", "--for-claude", "--json"],
       "mask": ["rules.row.signal.data.subject", "rules.row.signal.data.body", "rules.row.signal.data.text", "rules.row.signal.data.title", "rules.row.signal.data.summary", "rules.on_expire.title", "rules.on_expire.body", "rules.on_expire.text"],
@@ -201,6 +201,10 @@
                 },
                 "description": "What it does if it expires unfired (a notify: \"You didn't get home before midnight\")"
               },
+              "login": {
+                "type": "boolean",
+                "description": "On a state: it fires on how things stand as the user logs in too, not only on a change (a state's first value at login fires nothing otherwise). \"At login, if I'm at work, start Lan Mouse\" is {on: place.current, if: [{field: place, op: eq, value: work}], login: true}"
+              },
               "instead": {
                 "type": "boolean",
                 "description": "Nightdrive's own notification for that signal doesn't show; on a request, the request doesn't happen and this rule's actions do"
@@ -236,7 +240,7 @@
           "rule": {
             "type": "object",
             "title": "Rule",
-            "description": "As rules_add's rule (on, if, while, at, days, for, unless, do, once, expires, on_expire, instead, label), with {type: run, argv: [command, args…]} among do's actions"
+            "description": "As rules_add's rule (on, if, while, at, days, for, unless, do, once, expires, on_expire, login, instead, label), with {type: run, argv: [command, args…]} among do's actions"
           }
         },
         "required": ["rule"],

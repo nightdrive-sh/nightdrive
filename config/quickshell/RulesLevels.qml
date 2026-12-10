@@ -66,7 +66,7 @@ Item {
     }
     function flags(x) {
         return [x.by === "claude" ? "by Claude" : "", x.once ? "once" : "", x.instead ? "instead" : "",
-                x.expires ? "until " + day(x.expires) : ""].filter(s => s).join(" · ")
+                x.login ? "at login too" : "", x.expires ? "until " + day(x.expires) : ""].filter(s => s).join(" · ")
     }
     function search(x) { return [x.on, x.label || "", (x["do"] || []).map(act).join(" "), x.by || ""].join(" ") }
 

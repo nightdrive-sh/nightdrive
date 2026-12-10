@@ -106,14 +106,16 @@ nightdrive rules add mail.sent --if 'to contains matti' --unless 'mail.new threa
 | `--once`, `--expires WHEN`, `--on-expire TEXT` | Fires once; is removed at WHEN (`2h`, `23:00`, `2026-12-24 18:00`), with a notification if you give one |
 | `--alarm TEXT` | An alarm: a big card on the main display and a sound every 20 s until you acknowledge it, through Do not disturb. Its title is the rule's `--label` |
 | `--hold TEXT` | On a request only: before it happens, a card on the main display shows TEXT with Cancel and the action (Sleep, Lock…); Enter goes on, Esc cancels, and after a minute it goes on by itself |
+| `--login` | On a state: fires on how it stands as you log in too, not only when it changes (below) |
 | `--instead` | Nightdrive's own notification for that signal doesn't show when this rule fires (below). On a request, the request doesn't happen and the rule's actions do |
 
 Actions run in the order given. `--remind`, `--claude` and `--run` wait for the screen to be unlocked
 (a day at most, then a notification says it failed); notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after.
 A rule on a state fires when it changes: the same value sent again (as a sensor does when it starts) fires nothing, nor
 does the first value each state has as you log in, as nothing changed ("when the charger is plugged in" doesn't fire
-if it already was). A `--for` count starts from that first value all the same. Each firing passes the bus
-as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
+if it already was). With `--login` it does: `nightdrive rules add place.current --if 'place eq work' --login --run
+'systemctl --user start lan-mouse.service'` starts Lan Mouse on getting to work and on logging in there. A `--for`
+count starts from that first value all the same. Each firing passes the bus as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
 and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The launcher's Tools ›
 Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications (Enter mutes one);
 Enter twice on a rule removes it. The rules are kept

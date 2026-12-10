@@ -2,12 +2,13 @@
 Dashboard #3752). hypr/scripts/rules runs it.
 
   rules add ON [--if 'FIELD OP VALUE']… [--while 'TOPIC[@KEY] FIELD OP VALUE']… [--for TIME] ACTION… [--once]
-            [--expires WHEN] [--on-expire TEXT] [--label TEXT] [--check] [--json]
+            [--login] [--expires WHEN] [--on-expire TEXT] [--label TEXT] [--check] [--json]
   rules add clock --at HH:MM [--days mon,fri] [--while …] ACTION…     at that time each day (or those days)
         --for: it fires once its conditions have held that long (90s, 10m, 2h; rules_time.py).
         --unless 'TOPIC [FIELD OP VALUE]'… --within TIME: it fires when that signal doesn't come in TIME (3d) after
         its own (rules_wait.py); a {field} in VALUE is its own signal's. Several --unless: more conditions, one topic.
         --instead: when it fires, the default notification for that signal doesn't (rules list shows them).
+        --login: a rule on a state fires on its first value at login too (rules_engine.py; otherwise only a change).
         ACTION, one or more, in order: --notify TITLE [--body TEXT], --remind TEXT, --claude TEXT [--to SESSION],
         --alarm TEXT (a card and a sound until acknowledged, its title the label; alarms.py),
         --run 'COMMAND ARGS' (split as a shell would, run without one), --tool NAME [--args JSON], and on a request
@@ -181,6 +182,7 @@ def describe(r, now=None):
     now = time.time() if now is None else now
     head = f"{r['id']}  {r.get('label') or r['on']}"
     flags = [x for x in ("once" if r.get("once") else "", "instead of the default" if r.get("instead") else "",
+                         "also at login" if r.get("login") else "",
                          "until " + datetime.datetime.fromtimestamp(r["expires"]).strftime("%Y-%m-%d %H:%M")
                          if r.get("expires") else "", "by Claude" if r.get("by") == "claude" else "") if x]
     on = r["on"]
@@ -226,6 +228,8 @@ def cmd_add(a):
                 "while": [condition(c, "while") for c in a.during], "once": a.once}
         if a.instead:
             rule["instead"] = True
+        if a.login:
+            rule["login"] = True
         if a.label:
             rule["label"] = a.label
         if a.at:
@@ -432,6 +436,7 @@ def run():
     p.add_argument("--within", metavar="TIME")
     p.add_argument("--once", action="store_true")
     p.add_argument("--instead", action="store_true")
+    p.add_argument("--login", action="store_true")
     p.add_argument("--expires")
     p.add_argument("--on-expire")
     p.add_argument("--label")

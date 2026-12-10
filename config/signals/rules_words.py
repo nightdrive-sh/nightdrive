@@ -95,6 +95,8 @@ def rows(rule, catalogue, tools=None, now=None):
     if rule.get("instead"):
         out["Instead"] = ("The request doesn't happen: these do instead" if rule["on"].endswith(".request") else
                           "Nightdrive's own notification for it doesn't show")
+    if rule.get("login"):
+        out["At login"] = "Fires on how things stand as you log in too, not only on a change"
     out["How often"] = "Once, then the rule is removed" if rule.get("once") else "Every time it comes"
     if rule.get("expires"):
         at = datetime.datetime.fromtimestamp(rule["expires"]).strftime("%a %Y-%m-%d %H:%M")

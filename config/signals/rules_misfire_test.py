@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rules that fired wrongly (#4687), each on a bus of its own (testbus.py) where it takes one: docs/signals.md's own
 --for examples, as written, fire (a keyed state, another key's change between); a state sent again unchanged, and a
-state's first value as the bus starts, fire nothing; a for count goes on across the bus's restart; a once rule leaves
+state's first value as the bus starts, fire nothing, unless the rule says login; a for count goes on across the bus's restart; a once rule leaves
 the file before its actions, so a restart meanwhile doesn't fire it twice; an --instead rule over its rate lets the
 request go; a time zone change moves the clock rules (Engine.on_signal's tzset)."""
 import json
@@ -105,6 +105,20 @@ class BusTest(unittest.TestCase):
         self.assertEqual(got, ["power.ac"] * 4 + ["rule.fired", "power.ac"])
         # The first true is how things stood (the bus's first minute), the second the same again: only false → true
         self.assertEqual(self.fired(), ["ac"])
+
+    def test_login_rule_fires_on_the_first_value(self):
+        """"At login, if I'm at work, start Lan Mouse" (#4931): with login it fires on the place as the session
+        starts, which a rule without it doesn't; the same value again still fires neither."""
+        work = [{"field": "place", "op": "eq", "value": "work"}]
+        self.bus.write_rules([{"id": "plain", "on": "place.current", "if": work, "do": [self.writer("plain")]},
+                              {"id": "login", "on": "place.current", "if": work, "login": True,
+                               "do": [self.writer("login")]}])
+        _, w = self.bus.watcher(["place.current", "rule.fired"])
+        for place in ("work", "work", "", "work"):
+            self.bus.datagram({"t": "place.current", "kind": "state", "data": {"place": place}})
+        got = [read(w) for _ in range(7)]
+        self.assertEqual([m["t"] for m in got].count("rule.fired"), 3, got)
+        self.assertEqual(sorted(self.fired()), ["login", "login", "plain"])
 
     def test_for_goes_on_across_a_restart(self):
         self.bus.write_rules([{"id": "w", "on": "session.status", "for": 3, "do": [self.writer("w")],
