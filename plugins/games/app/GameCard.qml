@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import qs
+import qs.kit
 
 // One game in the grid: its cover (2:3, Steam's library capsule), or for a game without one (a .desktop game) its icon
 // on a card of the theme's colours; the name under it, and while Steam downloads it, how far. A game you own in Steam
@@ -67,11 +68,13 @@ Item {
         }
         // Downloading: dimmed, with a bar at the foot
         Rectangle { anchors.fill: parent; radius: cover.radius; color: "#000"; opacity: card.game.installed || card.owned ? 0 : 0.45 }
-        Rectangle {
+        AppProgress {
             visible: !card.game.installed && !card.owned
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 12 }
-            height: 5; radius: 2.5; color: Qt.rgba(1, 1, 1, 0.2)
-            Rectangle { width: parent.width * (card.game.progress || 0) / 100; height: parent.height; radius: parent.radius; color: card.c.primary }
+            c: card.c
+            implicitHeight: 5
+            ground: Qt.rgba(1, 1, 1, 0.2)
+            value: (card.game.progress || 0) / 100
         }
         MouseArea {
             anchors.fill: parent

@@ -71,7 +71,7 @@ Item {
         Column {
             width: parent.width
             spacing: 8
-            Progress { width: parent.width; implicitHeight: 6; c: view.c; value: (view.s.progress || 0) / 100; tint: view.paused ? view.c.dim : view.c.primary }
+            AppProgress { width: parent.width; implicitHeight: 6; c: view.c; value: (view.s.progress || 0) / 100; tint: view.paused ? view.c.dim : view.c.primary }
             Text { text: Math.round(view.s.progress || 0) + " %"; font.family: view.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }; color: view.c.dim }
         }
         Flow {

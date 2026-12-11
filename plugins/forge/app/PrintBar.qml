@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 
 // The print under way, at the foot of the library and of a print's page: what it is, how far, and when it is ready. A click shows it (Printing).
 Rectangle {
@@ -30,7 +31,7 @@ Rectangle {
         width: bar.narrow ? parent.width - 2 * name.x : parent.width * 0.42
         y: bar.narrow ? name.y + name.height + 6 : (parent.height - height) / 2
         spacing: bar.narrow ? 4 : 8
-        Progress { width: parent.width; c: bar.c; value: (bar.s.progress || 0) / 100; tint: bar.s.state === "paused" ? bar.c.dim : bar.c.primary }
+        AppProgress { width: parent.width; c: bar.c; value: (bar.s.progress || 0) / 100; tint: bar.s.state === "paused" ? bar.c.dim : bar.c.primary }
         Item {
             width: parent.width; height: pct.height
             Text {
