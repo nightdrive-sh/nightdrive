@@ -50,10 +50,10 @@ def _own_keys(p):
         return set()
 
 
-def incoming(r, old, new, me, skip=()):
+def incoming(r, old, new, me):
     """What others changed from commit old to new, apart by what it does on this machine (#5018): {"used": lines that
     change this machine, "kept": shared settings this machine has its own value of, "own": [(machine, line)] other
-    machines' own values}. skip: the machines whose own values aren't said (a join moving this machine's)."""
+    machines' own values}. Either may be a tree (a join's old)."""
     out = {"used": [], "kept": [], "own": []}
     of, nf = r.files(old), r.files(new)
     for p in sorted(set(of) | set(nf)):
@@ -61,8 +61,6 @@ def incoming(r, old, new, me, skip=()):
             continue
         a, b = r.blob(of.get(p)), r.blob(nf.get(p))
         machine = machine_of(p)
-        if machine in skip:
-            continue
         if machine and machine != me:
             out["own"] += [(machine, x) for x in merge.changes(p.split("/")[2], a, b)]
             continue        # merge's: a program it skips is a null there, not one added

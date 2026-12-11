@@ -9,6 +9,7 @@ after its next sync.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import unittest
@@ -110,6 +111,59 @@ class MachinesTest(unittest.TestCase):
         self.a.nsync()
         self.assertEqual(json.loads(self.a.read("machines/b/plugins.json")), {"keyd": "off"})
         self.assertNotIn("machines/b/plugins.json", self.a.applied())
+
+    def test_a_join_from_a_hostname_another_machine_syncs_as(self):
+        """Its own values move to its name, and the other machine's of that name stay (#5026)."""
+        self.a.nsync("join", "--name", "a")
+        self.a.nd("override", "--no-apply", "bar", "opacity=60")
+        self.a.nsync()
+        self.b.env["NIGHTDRIVE_HOST"] = "a"
+        self.b.write("machines/a/bar.json", '{"opacity": 40}\n')
+        self.b.write("machines/a/idle.json", '{"off": 60}\n')
+        out = self.b.nsync("join", "--name", "b").stdout
+        self.assertIn("The other machines' own values (not used here):\n  a: bar.json › opacity: (not set) → 60", out)
+        self.assertNotIn("idle.json", out)
+        self.assertEqual(json.loads(self.b.read("machines/a/bar.json")), {"opacity": 60})
+        self.assertIsNone(self.b.read("machines/a/idle.json"))
+        self.assertEqual(json.loads(self.b.read("machines/b/bar.json")), {"opacity": 40})
+        self.assertEqual(json.loads(self.b.read("machines/b/idle.json")), {"off": 60})
+        self.assertEqual(self.b.nd("get", "bar", "opacity"), "40\n")
+        self.a.nsync()
+        self.assertEqual(json.loads(self.a.read("machines/a/bar.json")), {"opacity": 60})
+        self.assertIsNone(self.a.read("machines/a/idle.json"))
+        self.assertEqual(self.a.nd("get", "bar", "opacity"), "60\n")
+
+    def test_a_join_again_from_a_hostname_another_machine_syncs_as(self):
+        """Its sync state wiped, and nothing new on the Hub: the other's values stay then too (#5026)."""
+        self.a.nsync("join", "--name", "a")
+        self.a.nd("override", "--no-apply", "bar", "opacity=60")
+        self.a.nsync()
+        self.b.env["NIGHTDRIVE_HOST"] = "a"
+        self.b.nsync("join", "--name", "b")
+        self.a.nsync()      # at b's commit
+        shutil.rmtree(self.b.state)
+        self.b.nsync("join", "--name", "b")
+        self.a.nsync()
+        for m in (self.a, self.b):
+            self.assertEqual(json.loads(m.read("machines/a/bar.json")), {"opacity": 60})
+
+    def test_a_join_from_the_hostname_of_a_machine_whose_bundle_is_broken(self):
+        """Left out of the merge, but its values come with another machine's bundle and stay (#5026)."""
+        c = Machine("c")
+        self.addCleanup(c.close)
+        c.run("join", self.url)
+        self.a.nsync("join", "--name", "a")
+        self.a.nd("override", "--no-apply", "bar", "opacity=60")
+        self.a.nsync()
+        c.nsync("join", "--name", "c")
+        bundle = os.path.join(self.a.home, ".local/state/nightdrive/sync/bundles/a.bundle")
+        with open(bundle, "w") as f:
+            f.write("broken")
+        self.a.run("sync")
+        self.b.env["NIGHTDRIVE_HOST"] = "a"
+        out = self.b.nsync("join", "--name", "b").stdout
+        self.assertIn("a's bundle can't be read", out)
+        self.assertEqual(json.loads(self.b.read("machines/a/bar.json")), {"opacity": 60})
 
     def test_a_failed_join_moves_nothing(self):
         self.a.nsync("join", "--name", "a")

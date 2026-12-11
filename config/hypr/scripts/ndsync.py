@@ -260,14 +260,22 @@ def own_files(files, me, host):
     return out
 
 
-def joined(r, me, host, mine, result):
+def moved(files, me, host, own):
+    """files with own (own_files) in place of what is under this machine's name and host, its hostname."""
+    gone = ("machines/%s/" % host, "machines/%s/" % me)
+    return dict({p: o for p, o in files.items() if not p.startswith(gone)}, **own)
+
+
+def joined(r, me, host, mine, result, first=False):
     """A join's result: result (the settings on the Hub, or this machine's own as the first) with this machine's own
     values kept, moved from its hostname to its name. Made in the tree, so the folder moves only with a join's write,
     never when it fails."""
     rf, mf = r.files(result), r.files(mine)
-    gone = {"machines/%s/" % host, "machines/%s/" % me}
-    files = {p: o for p, o in rf.items() if not any(p.startswith(g) for g in gone)}
-    files.update(own_files(mf, me, host))
+    # The hostname may be another machine's name in sync: then the folder of that name on the Hub is that machine's
+    # values, and taking it away would take them from every machine (#5026). By its bundle, as one that can't be read
+    # is left out of the machines merged. The first machine's result is its own files, that folder too
+    taken = not first and (rule.bundles_dir() / ("%s.bundle" % host)).exists()
+    files = moved(rf, me, me if taken else host, own_files(mf, me, host))
     # What this machine had on its program list (installed before it joined, its seed) joins the Hub's (#3361): the
     # others install it too
     theirs = programs.load(r.blob(rf.get("programs.json")))
@@ -325,9 +333,13 @@ def run(a, me, joining=False):
         else:
             result, conflicts = merge_all(r, mine, heads, pick, me)
             if joining and result:
-                result = joined(r, me, host, mine, result)      # the first machine: its own values under its name
-        # A join moves this machine's own values from its hostname to its name, which changes nothing
-        got = show.incoming(r, mine, result or mine, me, skip={host, me} if joining else ())
+                result = joined(r, me, host, mine, result, first=True)     # its own values under its name
+        old = mine
+        if joining:
+            # A join moves this machine's own values from its hostname to its name, which changes nothing
+            mf = r.files(mine)
+            old = r.tree(moved(mf, me, host, own_files(mf, me, host)))
+        got = show.incoming(r, old, result or old, me)
         st.update(would_change=got["used"], kept_own=got["kept"], others_own=got["own"])
         if result:
             # Taken off the list elsewhere (a join's own list is replaced, not removed); a dry run's list as it would be
