@@ -24,6 +24,7 @@ and QML run it as a command:
                                          moved in from where it was before
   ndsettings.py get AREA [KEY]           the area as JSON ({} when empty), or a key's value (a string as it is, else
                                          JSON; nothing and exit 1 when it isn't set)
+  ndsettings.py get --shared AREA        the shared values as JSON, without this machine's own
   ndsettings.py set AREA KEY=VALUE…      VALUE as JSON when it is that (80, true, ["a"]), else a string; KEY= unsets
   ndsettings.py override [--no-apply] AREA KEY[=VALUE]…
                                          KEY's value on this machine only (without =VALUE: the one it has now; KEY=:
@@ -278,6 +279,13 @@ def read(area):
     return merged(_load(path(area)), _load(here_path(area)))
 
 
+def read_shared(area):
+    """The area's shared values, without this machine's own."""
+    if _pending(area):
+        migrate([area])
+    return _load(path(area))
+
+
 def get(area, key, default=None):
     return read(area).get(key, default)
 
@@ -381,6 +389,8 @@ def main(args):
         print(file(args[1]))
     elif args[:1] == ["machine"] and len(args) == 1:
         print(machine())
+    elif args[:2] == ["get", "--shared"] and len(args) == 3:
+        print(dumps(read_shared(args[2])), end="")
     elif args[:1] == ["get"] and len(args) in (2, 3):
         values = read(args[1])
         if len(args) == 2:

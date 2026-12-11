@@ -64,7 +64,7 @@ going to the others:
 nightdrive settings override bar opacity=60      # this machine only; without =60 it keeps the value it has now
 nightdrive settings share bar opacity            # back to the shared value
 nightdrive settings overrides                    # this machine's own values
-nightdrive plugins off keyd --here               # a plugin off here only (on --here: on here only)
+nightdrive plugins off keyd --here               # a plugin off here only (on --here undoes it)
 ```
 
 They live in `machines/<machine>/` and sync with the rest, so a reinstalled machine that joins under its old name gets
