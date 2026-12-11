@@ -68,6 +68,9 @@ plugins_table() {
                             while ((getline line < f) > 0) if (line ~ /^version=/) v = substr(line, 9); close(f) }
                           l = sprintf("%-18s %-26s %-8s %-14s %s", $1, $2, v, st, $11 == "external" ? "external: " $9 : ""); sub(/ +$/, "", l); print l }'
 }
+# The desktop's session for what runs outside it (ssh): hyprctl and qs ipc below and in plugin_toggle (#5019). In a
+# subshell, so that the rest (update's restart of the desktop) still goes by the caller's own environment
+session_env() { eval "$(python3 -I "$scripts/session_env.py" 2>/dev/null)"; }
 # The installed ones that are on: their ids, also to ~/.cache/nightdrive/plugins (Plugins.qml watches it,
 # hypr/bindings.lua reads it). One that is off (plugins off) is left out, so the desktop treats it as not installed.
 # When the list changes, Hyprland reloads: the keybindings of an added or removed part. The plugin folders' parts (bar
@@ -81,7 +84,7 @@ plugins_installed() {
   old=$(cat "$cache/plugins" 2>/dev/null) || old=__none__
   if [[ $ids != "$old" ]]; then
     printf '%s\n' "$ids" > "$cache/plugins.tmp" && mv "$cache/plugins.tmp" "$cache/plugins"
-    [[ $old != __none__ && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl reload >/dev/null 2>&1
+    [[ $old != __none__ ]] && (session_env; [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl reload >/dev/null 2>&1)
   fi
   printf '%s\n' "$ids" | sed '/^$/d'
 }

@@ -42,6 +42,7 @@ def run(paths, out, machine=None):
         machine = ndsettings.machine()
     log = os.environ.get("NIGHTDRIVE_SYNC_APPLY_LOG")
     done = set()
+    env = None
     for p in sorted(set(paths)):
         cmd = command(p, machine)
         if not cmd or tuple(cmd) in done:
@@ -51,8 +52,11 @@ def run(paths, out, machine=None):
             with open(log, "a") as f:
                 f.write(p + "\n")
             continue
+        if env is None:     # looked for once there is something to run: over ssh, the desktop's session (#5019)
+            import session_env
+            env = {**os.environ, **session_env.missing(os.environ)}
         try:
-            res = subprocess.run(cmd, capture_output=True, text=True)
+            res = subprocess.run(cmd, capture_output=True, text=True, env=env)
         except OSError as e:
             out.append("%s failed: %s" % (os.path.basename(cmd[0]), e))
             continue

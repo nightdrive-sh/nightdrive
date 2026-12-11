@@ -126,7 +126,7 @@ plugin_toggle() {
   fi
   plugins_installed >/dev/null
   bus_reload      # its sent_on commands and default notifications leave the catalogue while it's off (catalog.load, #4915)
-  qs ipc call bar refresh >/dev/null 2>&1 || true
+  (session_env; qs ipc call bar refresh >/dev/null 2>&1) || true
   if [[ $1 == off ]]; then
     echo "$name is off: hidden from the desktop$stopped. Still installed: nightdrive plugins on $id brings it back."
   else

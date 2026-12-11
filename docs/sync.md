@@ -54,6 +54,7 @@ own value of) is listed apart. Settings › Hub has *Sync settings* with the las
   the Hub with its next sync (the Hub's timer, or the next `nightdrive sync`).
 - **Run it again at any time.** A sync cut off half-way finishes its apply the next time; a setting changed while it
   ran is merged again with the new value.
+- **Over ssh** it applies to the desktop you are logged in to there, as from a terminal on it.
 - Not yet: the areas still in their old place (the tables below).
 
 ## This machine's own values
