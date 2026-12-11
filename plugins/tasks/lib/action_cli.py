@@ -151,6 +151,9 @@ def wanted(a, lst):
     base = was or action_store.whole({"kind": action_store.COMMAND, "id": action_store.new_id(), "list": lst["id"], "name": name})
     new = given(a, base, lst)
     may(lst, was, new)
+    if handoff.asked_from() and any(new[k] != base[k] for k in ("command", "instruction", "dir")):
+        # What a session there made runs there, also once the project's folder is moved here or to another computer
+        new["dir"] = new["dir"] or folders.folder(lst)
     return was, new
 
 

@@ -69,30 +69,44 @@ def start(action, lst, where):
         if found and not store.is_done(found[2]):
             n, uid = again(action, where, found)
         else:
-            n, uid = anew(action, lst, where)
+            n, uid = anew(action, lst, where, state)
         action_state.save(action["id"], dict(state, task=uid, number=n, session=store.find(uid)[2].get(work.SESSION),
                                              at=build.now()))
 
 
-def anew(action, lst, where):
+def anew(action, lst, where, state):
+    import action_state
+    import build
     r = make(action, lst)
+    # Before its start, which a timeout may cut off (tasks_action_run's): the next run then goes on in this task, and
+    # no second one is started beside a session that may be at work
+    action_state.save(action["id"], {**{k: v for k, v in state.items() if k != "session"}, "task": r["id"],
+                                     "number": r["number"], "at": build.now()})
     try:
         go(r["number"], action, where, None, False, where)
-    except BaseException:
-        unmake(r["id"])
+    except BaseException as e:
+        if not unclear(e) and unmake(r["id"]):
+            action_state.save(action["id"], state)
         raise
     return r["number"], r["id"]
 
 
+def unclear(e):
+    """A start whose link to the host broke (remote.Unclear): Claude may work there, so its task stays (#5024)"""
+    return getattr(e, "unclear", False)
+
+
 def unmake(uid):
-    """No run, no task: the one just made to the trash (the start has touched it, so its undo wouldn't)"""
+    """No run, no task: the one just made to the trash (the start has touched it, so its undo wouldn't). Whether it went"""
     try:
         with store.locked():
             _, path, task = store.find(uid)
             if not one_run.alive(task.get(work.SESSION)):
                 store.trash(path)
+                return True
     except (store.NotFound, ValueError, OSError):
         pass        # the start's own error is the one to tell
+    return False
 
 
 def again(action, where, found):

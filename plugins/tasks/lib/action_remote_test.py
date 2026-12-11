@@ -29,6 +29,7 @@ class Argv(unittest.TestCase):
         self.assertNotIn("BatchMode=yes", asks)
         for argv in (plain, asks):
             self.assertIn("ServerAliveInterval=10", argv)
+            self.assertIn("ControlPath=none", argv)
             self.assertEqual(argv[-3:-1], ["--", "host"])
 
     def test_what_runs(self):
@@ -40,9 +41,26 @@ class Argv(unittest.TestCase):
             for path in (f"{d}/my app", "~/my app"):
                 for command, code in (("echo \"it's $PWD\"", 0), ("exit 3", 3), ("exit 255", 254)):
                     p = subprocess.run(["sh", "-c", action_ssh.argv(f"host:{path}", command)[-1]], text=True,
-                                       capture_output=True, env={**os.environ, "HOME": d})
+                                       capture_output=True, env={**os.environ, "HOME": d}, timeout=10)
                     self.assertEqual(p.returncode, code, p.stderr)
                     self.assertEqual(p.stdout, f"it's {d}/my app\n" if not code else "")
+
+
+    def test_what_it_leaves_in_the_background(self):
+        """A server started with & doesn't hold the run, as it doesn't here"""
+        import time
+        import action_ssh
+        began = time.monotonic()
+        p = subprocess.run(["sh", "-c", action_ssh.argv("host:/", "sleep 8 & echo up")[-1]], capture_output=True,
+                           text=True, timeout=20)
+        self.assertEqual((p.returncode, p.stdout), (0, "up\n"))
+        self.assertLess(time.monotonic() - began, 6)
+
+    def test_a_long_output_comes_whole(self):
+        import action_ssh
+        p = subprocess.run(["sh", "-c", action_ssh.argv("host:/", "seq 100000; kill -9 $$")[-1]], capture_output=True,
+                           text=True, timeout=20)
+        self.assertEqual((p.returncode, p.stdout.splitlines()[-1], len(p.stdout.splitlines())), (137, "100000", 100000))
 
 
 class There(unittest.TestCase):
@@ -138,6 +156,8 @@ class There(unittest.TestCase):
         rows = {x["label"]: x["text"] for x in card["fields"]}
         self.assertEqual((rows["Asked by"], rows["In"]), ("A session on host", self.where))
         self.assertEqual([(x["name"], x["dir"]) for x in self.action()["actions"]], [("Deploy", self.where)])
+        # There for good, though the project's folder moves: what a session there wrote never comes to run here
+        self.assertEqual(self.action()["actions"][0]["own_dir"], self.where)
         # Not one that runs here, whether set, changed or run: nor is it told of it
         for name, args in (("tasks_action_set", {"action": "Evil", "command": "touch x"}),
                            ("tasks_action_set", {"action": "Mine", "command": "touch x"}),

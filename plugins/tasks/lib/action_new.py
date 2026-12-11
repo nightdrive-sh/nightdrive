@@ -42,7 +42,8 @@ def start(lst):
     try:
         r = work.start(str(task["number"]), "do", None, handoff.MODEL, handoff.EFFORT, where,
                        handoff.opener(handoff.caller()), extra=FIRST.format(project=lst["name"], where=remote.said(where)))
-    except BaseException:
-        action_claude.unmake(task["id"])
+    except BaseException as e:
+        if not action_claude.unclear(e):
+            action_claude.unmake(task["id"])
         raise
     return {"id": task["id"], "number": task["number"], "session": r["session"], "project": lst["name"]}

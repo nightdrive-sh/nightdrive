@@ -176,8 +176,8 @@ time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a mome
             __import__("time").sleep(0.1)
         self.fail(f"Claude was called {len(rows)} times, not {n}")
 
-    def until(self, test):
-        for _ in range(100):
+    def until(self, test, wait=10):
+        for _ in range(wait * 10):
             out = test()
             if out:
                 return out

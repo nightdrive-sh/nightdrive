@@ -49,7 +49,7 @@ if os.path.exists(os.path.join(home, "ssh-down")):
 drop = os.path.join(home, "ssh-drop")
 p = subprocess.Popen(["sh", "-c", a[1]], stdout=subprocess.PIPE)
 for line in p.stdout:
-    if b'"started"' in line and os.path.exists(drop):
+    if line.startswith(b'{{"started"') and os.path.exists(drop):
         os.unlink(drop)                 # the host began it; its answer never comes
         sys.stderr.write("client_loop: send disconnect: Broken pipe\\n")
         os._exit(255)
@@ -92,6 +92,28 @@ class Faults(unittest.TestCase):
         self.tasks("stop", "1")
         self.until(lambda: not self.runs()[sid]["running"])
         self.assertFalse(remote_agent.pid_check.pid(self.there_runs / f"{sid}.pid", sid, ("turn.py",)))
+
+    def test_an_actions_task_stays_when_its_start_is_unclear(self):
+        """Claude may be at work there: the task isn't trashed, and the action run again is that task's (#5024)"""
+        log = self.start_there()
+        self.tasks("action", "Nightdrive", "--add", "Deploy", "--ask", "Deploy to production")
+        # The answer is lost and the host stays out of reach
+        ssh = self.home / "ssh"
+        ssh.write_text(FAULTY_SSH.replace("os.unlink(drop)", "os.rename(drop, os.path.join(home, 'ssh-down'))"))
+        self.env["FAKE_SLEEP"] = self.env["FAKE_STEP"] = "60"
+        for argv, title in ((("--run", "Deploy"), "Deploy"), (("--new",), "New action")):
+            (self.home / "ssh-drop").touch()
+            self.assertIn("isn't known yet", self.tasks("action", "Nightdrive", *argv, ok=False).stderr)
+            (self.home / "ssh-down").unlink()
+            task, = [t for t in self.tasks("list", "--json")["tasks"] if t["title"] == title]
+            # The host is back: the turn shows
+            self.until(lambda: self.runs().get(task["session"], {}).get("running"), wait=40)
+            if title == "Deploy":       # a second press isn't a second run
+                row = self.tasks("action", "--json", "Nightdrive")["actions"][0]
+                self.assertEqual((row["number"], bool(row["running"])), (task["number"], True))
+                self.assertIn("already running", self.tasks("action", "Nightdrive", "--run", "Deploy", ok=False).stderr)
+            self.tasks("stop", str(task["number"]))
+        self.assertEqual(len(self.calls(log, 2)), 2)
 
     def test_stop_with_the_host_out_of_reach(self):
         self.start_there()

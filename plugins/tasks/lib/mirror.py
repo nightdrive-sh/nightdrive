@@ -464,6 +464,7 @@ def main(sid):
         if m.given_up():
             log(f"{m.host} out of reach for {int(GIVE_UP)} s: given up")
             break
+        tried = time.time()
         try:
             if m.session():
                 m.ack()
@@ -479,8 +480,9 @@ def main(sid):
         end = time.time() + wait
         while time.time() < end and not m.stopped():
             m.ack()
-            if time.time() - m.launched < 1:
-                break               # a new launch: connect now
+            if m.launched > tried:
+                fails = 0           # a new launch: connect now. Not one tried already: its host out of reach, all the
+                break               # tries went in its first second, and the next came a minute later (#5024)
             time.sleep(POLL)
     m.finish()
 
