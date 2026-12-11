@@ -156,7 +156,7 @@ def report(a, st, joined=False):
         lines("Changed here since the last sync (would be sent):", st.get("here"), out)
         lines("Would change here:", st.get("would_change"), out)
         unused_lines(st, out)
-        if joined and not st.get("machines"):
+        if joined and not st.get("machines") and not st.get("reinstalled"):
             out.append("The first machine: its settings would go on the Hub, for the others to take.")
         elif not any(st.get(k) for k in CHANGES):
             out.append("Nothing to sync: the settings are the same here as on the machines fetched.")
@@ -166,7 +166,8 @@ def report(a, st, joined=False):
     lines("Changed here from the other machines:", st.get("would_change"), out)
     unused_lines(st, out)
     if joined:
-        out.append("Joined as %s. %s" % (st["machine"], "The settings are the other machines' now; this machine's own "
+        out.append("Joined as %s. %s" % (st["machine"], "Its settings from before are back, with the other machines' "
+                                         "changes since." if st.get("reinstalled") else "The settings are the other machines' now; this machine's own "
                                          "stay in the history." if st.get("machines") else
                                          "The first machine: its settings are the ones the others take."))
     elif not any(st.get(k) for k in CHANGES):

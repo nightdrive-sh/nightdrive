@@ -2,7 +2,7 @@
 """`nightdrive sync`: the shared settings (~/.config/nightdrive/settings) the same on every machine (#3359, docs/sync.md).
 
   nightdrive sync join [--name NAME]   this machine joins: named (its hostname), it takes the settings on the Hub,
-                                       or puts its own there as the first machine
+                                       or puts its own there as the first machine (--reinstalled: its old name back)
   nightdrive sync [--dry-run] [--keep here|there] [--json]
                                        commits this machine's changes, fetches the others' bundles through the Hub,
                                        merges them, writes and applies what changed, sends its own bundle
@@ -30,6 +30,7 @@ import ndsettings  # noqa: E402
 import ndsettings_apply  # noqa: E402
 import manifest  # noqa: E402
 import ndsync_git as git  # noqa: E402
+import ndsync_join as join  # noqa: E402
 import ndsync_merge as merge  # noqa: E402
 import ndsync_programs as programs  # noqa: E402
 import ndsync_show as show  # noqa: E402
@@ -202,19 +203,6 @@ def apply(paths, out):
     journal().unlink(missing_ok=True)
 
 
-def own_bundle(r, me):
-    """Whether the name is free for this machine: no bundle of it on the Hub, or one whose commit this repository has
-    made (the sync's state folder wiped, a join again). A reinstalled machine without its history joins as another."""
-    path = rule.bundles_dir() / ("%s.bundle" % me)
-    if not path.exists():
-        return True
-    head, theirs = r.head(), r.bundle_head(str(path))
-    try:
-        return bool(head and theirs and r.is_ancestor(theirs, head))
-    except git.GitError:
-        return False        # a commit this repository hasn't got
-
-
 def finish(warnings):
     """A sync cut off between its writes and its apply: the apply now."""
     paths = hubsettings.read_json(journal())
@@ -250,47 +238,16 @@ def on_hub(r, me):
     return ref
 
 
-def met(r, me, host):
-    """The last commit this machine shares with the machine in sync named as its hostname, None when it has never
-    synced with one. Before others(), which fetches that one's bundle in a first join too."""
-    head, theirs = r.head(), r.ref("refs/remotes/%s/main" % host) if host != me else None
-    return r.merge_base(head, theirs) if head and theirs else None
-
-
-def own_files(r, mine, me, host, shared):
-    """This machine's own values among mine's files: ({path under its name: blob}, the paths they are at now). Before
-    joining they are under its hostname (ndsettings.machine()), and its name's own win. Where another machine syncs as
-    that hostname (shared, met()), only what differs from what came from it."""
-    files, carried = r.files(mine), r.files(shared)
-    own, at = {}, set()
-    for name in (host, me):
-        prefix = "machines/%s/" % name
-        for p, o in files.items():
-            if p.startswith(prefix) and (name == me or carried.get(p) != o):
-                own["machines/%s/%s" % (me, p[len(prefix):])] = o
-                at.add(p)
-    return own, at
-
-
-def joined(r, me, host, mine, result, own, taken):
-    """A join's result: result (the settings on the Hub, or this machine's own as the first) with this machine's own
-    values kept (own), moved from its hostname to its name. Made in the tree, so the folder moves only with a join's
-    write, never when it fails."""
-    rf, mf = r.files(result), r.files(mine)
-    # taken: another machine syncs as this one's hostname. The folder of that name is that machine's values then, and
-    # taking it away here would take it from every machine (#5026)
-    gone = ("machines/%s/" % me,) + (() if taken else ("machines/%s/" % host,))
-    files = dict({p: o for p, o in rf.items() if not p.startswith(gone)}, **own)
-    # What this machine had on its program list (installed before it joined, its seed) joins the Hub's (#3361): the
-    # others install it too
-    theirs = programs.load(r.blob(rf.get("programs.json")))
-    both = dict(programs.load(r.blob(mf.get("programs.json"))), **theirs)
-    if both != theirs:
-        files["programs.json"] = ndsettings.dumps(both).encode()
-    tree = r.tree(files)
-    if tree == r.text("rev-parse", result + "^{tree}") and r.is_ancestor(mine, result):
-        return result
-    return r.commit(tree, [mine, result] if mine != result else [mine], "%s joins: the settings on the Hub" % me)
+def ask_reinstalled(a, me):
+    """The name is taken: whether that machine is this one, before it was reinstalled (asked in a terminal)."""
+    if a.json or not sys.stdin.isatty():
+        return False
+    print("A machine syncs its settings as %s already. Is it this computer, before it was reinstalled?\n"
+          "Then it gets its own values of that name back. Two computers can't use one name." % me)
+    try:
+        return input("This computer is %s? [y/N] " % me).strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
 
 
 def run(a, me, joining=False):
@@ -311,17 +268,23 @@ def run(a, me, joining=False):
     if joining and hub != "ok":
         raise Stop("The Hub can't be reached (%s): joining needs it, to see the names taken and take the settings "
                    "there. Nothing changed; try again once it is in reach." % why)
-    if joining and not own_bundle(r, me):
-        raise Stop("Another machine syncs its settings as %s already: nightdrive sync join --name OTHER" % me)
+    again = joining and not join.own_bundle(r, me)
+    if again and not (a.reinstalled or ask_reinstalled(a, me)):
+        raise Stop("Another machine syncs its settings as %s already: nightdrive sync join --name OTHER\n"
+                   "Is it this computer, before it was reinstalled? nightdrive sync join --name %s --reinstalled"
+                   % (me, me))
     st["hub"] = hub
     if hub != "ok":
         warnings.append("The Hub is out of reach (%s): merged with what was fetched before" % why
                         if hub == "offline" else "The Hub's sync failed: %s" % why)
-    shared = met(r, me, host) if joining else None
+    shared = join.met(r, me, host) if joining else None
     heads = others(r, me, warnings)
     # Its bundle, as one that can't be read isn't in heads. As the first machine, nothing but a past sync tells
     taken = bool(shared or heads and host != me and (rule.bundles_dir() / ("%s.bundle" % host)).exists())
-    st["machines"] = sorted(heads)
+    st["machines"], st["reinstalled"] = sorted(heads), again
+    old_me = join.take_back(r, me, warnings) if again else None
+    if old_me:
+        heads[me] = old_me
     pick = show.asker(a, me)
     for _ in range(3):
         head = r.head()
@@ -333,16 +296,16 @@ def run(a, me, joining=False):
         # A join's own values are replaced by the Hub's, so none of them is sent; the first machine's are all sent,
         # but none of them changed
         st["here"] = [] if joining else show.diff(r, before or known, mine)
-        own, at = own_files(r, mine, me, host, shared) if joining else ({}, ())
+        own, at = join.own_files(r, mine, me, host, shared) if joining else ({}, ())
         if joining and heads:
             first = sorted(heads)[0]
             theirs, conflicts = merge_all(r, heads[first], {m: h for m, h in heads.items() if m != first}, pick, first)
             known = theirs
-            result = theirs and joined(r, me, host, mine, theirs, own, taken)
+            result = theirs and join.joined(r, me, host, mine, theirs, own, taken, again)
         else:
             result, conflicts = merge_all(r, mine, heads, pick, me)
             if joining and result:
-                result = joined(r, me, host, mine, result, own, taken)     # the first: its values under its name
+                result = join.joined(r, me, host, mine, result, own, taken)     # the first: its values under its name
         # A join moves this machine's own values from its hostname to its name, which changes nothing
         old = r.tree(dict({p: o for p, o in r.files(mine).items() if p not in at}, **own)) if joining else mine
         got = show.incoming(r, old, result or old, me)
@@ -371,6 +334,8 @@ def run(a, me, joining=False):
             continue
         if joining:
             (rule.sync_dir() / "machine").write_text(me + "\n")
+            if again:
+                join.taken_back(r, me)
         if known:
             # The others' changes merged now aren't this machine's to send; said before the apply, which may be cut off
             r.set_sent(merge_all(r, known, heads, lambda *x: "there", me)[0])
@@ -450,7 +415,7 @@ def cmd_join(a):
     ndsettings.migrate()        # the files from before, into the folder that is committed
     warnings = []
     if not a.dry_run:
-        seed(warnings)          # kept through the join (joined())
+        seed(warnings)          # kept through the join (join.joined())
     with lock():
         st = run(a, me, joining=True)
     st["warnings"] = warnings + st.get("warnings", [])
@@ -516,6 +481,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="nightdrive sync", description=__doc__.split("\n\n")[0])
     p.add_argument("what", nargs="?", choices=("join", "status"), help="join this machine, or show the status")
     p.add_argument("--name", help="join: this machine's name in sync (default: its hostname)")
+    p.add_argument("--reinstalled", action="store_true",
+                   help="join: the machine of that name on the Hub is this one, before it was reinstalled")
     p.add_argument("--dry-run", action="store_true", help="say what a sync would change, and change nothing")
     p.add_argument("--keep", choices=("here", "there"), help="a conflict's side to keep, for every conflict")
     p.add_argument("--no-programs", action="store_true", help="don't check or offer the programs missing here")

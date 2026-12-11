@@ -172,9 +172,9 @@ class Repo:
         self.git("update-ref", BRANCH, commit, old or "0" * 40)
         self.git("read-tree", commit)
 
-    def fetch(self, bundle, machine):
-        """The other machine's branch from its bundle into refs/remotes/<machine>/main; its commit."""
-        ref = "refs/remotes/%s/main" % machine
+    def fetch(self, bundle, machine, ref=None):
+        """The other machine's branch from its bundle into refs/remotes/<machine>/main (or ref); its commit."""
+        ref = ref or "refs/remotes/%s/main" % machine
         self.git("-c", "fetch.fsckObjects=true", "fetch", "-q", "--no-tags", "--no-write-fetch-head", bundle,
                  "+%s:%s" % (BRANCH, ref))
         return self.text("rev-parse", ref)

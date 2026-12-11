@@ -69,8 +69,9 @@ nightdrive settings overrides                    # this machine's own values
 nightdrive plugins off keyd --here               # a plugin off here only (on --here undoes it)
 ```
 
-They live in `machines/<machine>/` and sync with the rest, so a reinstalled machine that joins under its old name gets
-them back, but only that machine uses them. A change to a key this machine has its own value of stays its own; any
+They live in `machines/<machine>/` and sync with the rest, but only that machine uses them. A reinstalled machine gets
+them back by joining under its old name: in a terminal `sync join` asks whether the machine of that name is this one
+(`--reinstalled` says so without asking). A change to a key this machine has its own value of stays its own; any
 other change goes to every machine. Before `sync join` the folder has the hostname as its name; joining under another
 name moves it.
 

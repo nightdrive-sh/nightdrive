@@ -9,6 +9,7 @@ after its next sync.
 """
 import json
 import os
+import pty
 import shutil
 import subprocess
 import sys
@@ -50,7 +51,7 @@ class Machine(base.Machine):
 
 class MachinesTest(unittest.TestCase):
     def setUp(self):
-        hub = base.testhub.TestHub()
+        hub = self.hub = base.testhub.TestHub()
         self.url = hub.url
         self.addCleanup(hub.stop)
         self.a, self.b = Machine("a"), Machine("b")
@@ -206,6 +207,106 @@ class MachinesTest(unittest.TestCase):
         out = self.b.nsync("join", "--name", "b").stdout
         self.assertIn("a's bundle can't be read", out)
         self.assertEqual(json.loads(self.b.read("machines/a/bar.json")), {"opacity": 60})
+
+    def reinstall_a(self):
+        """a as a fresh install: the same name and Hub, nothing of its own left."""
+        c = Machine("c")
+        self.addCleanup(c.close)
+        c.env["NIGHTDRIVE_HOST"] = "a"
+        c.run("join", self.url)
+        return c
+
+    def a_and_b(self):
+        self.a.nsync("join", "--name", "a")
+        self.a.nd("override", "--no-apply", "bar", "opacity=60")
+        self.a.nsync()
+        self.b.nsync("join", "--name", "b")
+
+    def test_a_reinstalled_machine_gets_its_values_back(self):
+        """Its name is its bundle's on the Hub: --reinstalled takes it back, its own values with it (#5027)."""
+        self.a_and_b()
+        self.a.nd("override", "--no-apply", "idle", "off=60")
+        self.a.set("theme", color="red")
+        self.a.nsync()                                  # nobody has fetched this yet
+        c = self.reinstall_a()
+        c.write("machines/a/bar.json", '{"hidden": []}\n')      # set since the install: kept with the old ones
+        self.assertIn("--name a --reinstalled", c.nsync("join", code=1).stderr)
+        c.nsync("join", "--reinstalled", "--dry-run")
+        self.assertIsNone(c.read("machines/a/idle.json"))
+        self.assertIn("Its settings from before are back", c.nsync("join", "--reinstalled").stdout)
+        want = {"opacity": 60, "hidden": []}
+        self.assertEqual(json.loads(c.read("machines/a/bar.json")), want)
+        self.assertEqual(c.nd("get", "idle", "off"), "60\n")
+        self.assertEqual(c.get("theme")["color"], "red")
+        self.assertIn("machines/a/idle.json", c.applied())
+        self.b.nsync()
+        self.assertEqual(json.loads(self.b.read("machines/a/bar.json")), want)
+        # Its history is its own from now on: a join again asks nothing
+        shutil.rmtree(c.state)
+        c.nsync("join")
+        self.assertEqual(json.loads(c.read("machines/a/bar.json")), want)
+
+    def test_the_only_machine_reinstalled(self):
+        self.a.nsync("join", "--name", "a")
+        self.a.nd("override", "--no-apply", "bar", "opacity=60")
+        self.a.nsync()
+        c = self.reinstall_a()
+        self.assertNotIn("first machine", c.nsync("join", "--reinstalled").stdout)
+        self.assertEqual(c.nd("get", "bar", "opacity"), "60\n")
+        self.assertEqual(c.get("theme"), base.THEME)
+
+    def test_a_reinstalled_machine_is_asked_in_a_terminal(self):
+        self.a_and_b()
+        c = self.reinstall_a()
+        for answer, code in (("n", 1), ("y", 0)):
+            main, term = pty.openpty()
+            try:
+                os.write(main, answer.encode() + b"\n")
+                r = subprocess.run([sys.executable, "-I", base.TOOL, "join"], env=c.env, stdin=term,
+                                   capture_output=True, text=True, timeout=60)
+            finally:
+                os.close(term)
+                os.close(main)
+            self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+        self.assertEqual(json.loads(c.read("machines/a/bar.json")), {"opacity": 60})
+
+    def test_a_reinstalled_machine_whose_bundle_is_gone_from_the_hub(self):
+        """Its values come with the others' bundles, and stay (#5027), under another name too."""
+        for name in ("a", "new"):
+            with self.subTest(name):
+                self.setUp()
+                self.a_and_b()
+                del self.hub.mem.files[("settings", "a.bundle")]
+                c = self.reinstall_a()
+                c.nsync("join", "--name", name)
+                self.assertEqual(json.loads(c.read("machines/a/bar.json")), {"opacity": 60})
+                self.assertEqual(c.nd("get", "bar", "opacity"), "60\n" if name == "a" else "100\n")
+                self.b.nsync()
+                self.assertEqual(json.loads(self.b.read("machines/a/bar.json")), {"opacity": 60})
+
+    def test_a_join_again_doesnt_take_another_machines_name(self):
+        """Its state wiped, with another machine's last commit merged in its own history (#5027)."""
+        self.a_and_b()
+        self.b.nsync()
+        shutil.rmtree(self.b.state)
+        self.assertIn("syncs its settings as a already", self.b.nsync("join", "--name", "a", code=1).stderr)
+        self.b.nsync("join", "--name", "b")
+        self.a_keeps_its_value()
+
+    def test_a_restored_machine_takes_its_newer_values(self):
+        """Back from a backup older than its last sync: the values sent since win over the restored ones (#5027)."""
+        self.a_and_b()
+        saved = self.a.home + "-settings"
+        shutil.copytree(self.a.settings_dir, saved)
+        self.addCleanup(shutil.rmtree, saved, True)
+        self.a.nd("override", "--no-apply", "bar", "opacity=70")
+        self.a.nsync()
+        shutil.rmtree(self.a.settings_dir)
+        shutil.copytree(saved, self.a.settings_dir)
+        shutil.rmtree(self.a.state)
+        self.assertIn("--reinstalled", self.a.nsync("join", "--name", "a", code=1).stderr)
+        self.a.nsync("join", "--name", "a", "--reinstalled")
+        self.assertEqual(json.loads(self.a.read("machines/a/bar.json")), {"opacity": 70})
 
     def test_a_failed_join_moves_nothing(self):
         self.a.nsync("join", "--name", "a")
