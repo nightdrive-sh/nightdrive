@@ -305,6 +305,15 @@ def install(p, system, yes=False, tty=None):
         return 0
     away = system.unavailable(missing)
     todo = [e for e in missing if e.key not in away]
+    # What isn't for this machine is kept apart, so Settings › Hub doesn't offer it again and again: before the
+    # question, as a no (or Ctrl-C) to the rest doesn't change it. What the last look found stands where the source
+    # couldn't be asked now (offline).
+    apart = set(away) | {e.key for e in p.get("unavailable", []) if e.kind in system.unasked}
+
+    def keep(missing_now):
+        save_status(as_json(dict(p, missing=[e for e in missing_now if e.key not in apart],
+                                 unavailable=[e for e in missing if e.key in apart]), system))
+    keep(todo)
     if todo:
         print("From your other machines, to install here:")
         for e in todo:
@@ -317,7 +326,6 @@ def install(p, system, yes=False, tty=None):
                 print("  %s: %s" % (shown(e, system), away[e.key]))
         print("  (never offered here again: nightdrive sync programs skip SRC ID)")
     if not todo:
-        save_status(as_json(dict(p, missing=[], unavailable=missing), system))
         return 0
     if not yes:
         if not tty:
@@ -341,9 +349,8 @@ def install(p, system, yes=False, tty=None):
         print("Skipped, not for %s: %s." % (system.arch, ", ".join(shown(e, system) for e in missing if e.key in away)))
     if skip:
         print("Not on this machine (your choice): %s." % ", ".join(skip))
-    # What isn't for this machine is kept apart, so Settings › Hub doesn't offer it again and again
-    save_status(as_json(dict(p, missing=[e for e in todo if e not in done],
-                             unavailable=[e for e in missing if e.key in away]), system))
+    apart = set(away)           # what was tried now has its answer: a failure is offered again
+    keep([e for e in todo if e not in done])
     return EXIT_FAILED if failed else 0
 
 
@@ -400,11 +407,11 @@ def report_lines(st, dry_run, offered=False):
 # --- The command -----------------------------------------------------------------------------------------------------
 
 def listing(system, as_json_out):
-    p = plan(view(), system)
+    p = plan(view(), system, *carried(last_status()))
     skip = skipped()
     shared, _ = entries({k: v for k, v in ndsettings._load(ndsettings.path(AREA)).items() if k in skip})
     rows = [(e, "installed") for e in p["installed"]] + [(e, "missing") for e in p["missing"]] + \
-           [(e, "not here") for e in shared]
+           [(e, "unavailable") for e in p["unavailable"]] + [(e, "not here") for e in shared]
     rows.sort(key=lambda r: (KINDS.index(r[0].kind), r[0].id))
     if as_json_out:
         print(json.dumps({"programs": [{"key": e.key, "source": e.kind, "id": e.id, "name": label(e, system),
@@ -414,7 +421,7 @@ def listing(system, as_json_out):
         print("The list is empty: what you install from the launcher (or nightdrive software install) goes on it.")
     for e, s in rows:
         name = label(e, system)
-        print(("%-10s %-10s %s" % (s, SHOWN[e.kind], e.id) + ("  %s" % name if name != e.id else "")).rstrip())
+        print(("%-11s %-10s %s" % (s, SHOWN[e.kind], e.id) + ("  %s" % name if name != e.id else "")).rstrip())
     for k in p["bad"]:
         print("left out (not something sync can install): %s" % k)
     return 0

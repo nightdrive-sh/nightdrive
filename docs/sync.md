@@ -80,7 +80,7 @@ packages, Flatpak apps, Nightdrive's plugins (one from elsewhere from its addres
 never removes anything.
 
 ```sh
-nightdrive sync programs                          # the list, and each one's state here: installed, missing, not here
+nightdrive sync programs                          # the list, and each one's state here: installed, missing, unavailable, not here
 nightdrive sync programs install                  # installs the missing ones, after saying what comes (--yes)
 nightdrive sync programs skip flatpak org.gimp.GIMP   # never on this machine (unskip: again)
 nightdrive sync programs add dnf htop             # one installed before the list kept track (forget takes it off)
@@ -97,8 +97,8 @@ nightdrive sync programs add dnf htop             # one installed before the lis
   from elsewhere asks first whether you trust its address (`plugins add`'s question), as its code runs as you.
 - **Not for this machine**: a package that isn't in this machine's repositories (another architecture's, Asahi's ARM
   or a PC's x86, or a repository only the other machine has) and a Flatpak that Flathub hasn't got for it are skipped
-  and named, and Settings › Hub doesn't offer it again (an install looks again). A failed install is named too; the
-  rest go on, and it is offered again with the next sync.
+  and named, and Settings › Hub doesn't offer it again (`unavailable` on the list; an install looks again, whatever
+  you answer it). A failed install is named too; the rest go on, and it is offered again with the next sync.
 - **Not here**: `skip` keeps one off this machine and on the list for the others: it is this machine's own value
   (`machines/<machine>/programs.json`, the program's key set to `null`).
 - **Removed elsewhere**: a program removed on another machine leaves the list. A sync here, `sync status` and

@@ -75,6 +75,7 @@ class System:
 
     def __init__(self):
         self._plugins = None
+        self.unasked = set()        # the kinds whose source unavailable() couldn't ask
 
     def plugins(self):
         """{id: {name, default, install, installed, group, dir, external}} from `nightdrive plugins`."""
@@ -131,6 +132,7 @@ class System:
         architecture's, or a repository the other machine added), no Flatpak for it on Flathub, a plugin this
         Nightdrive doesn't have. Where a source can't be asked (offline), nothing is left out: the install says."""
         out = {}
+        self.unasked = set()
         dnf = [e.id for e in entries if e.kind == "dnf"]
         if dnf:
             rc, got = _run(["dnf", "repoquery", "-q", "--available", "--queryformat", "%{name}\n"] + dnf, timeout=300)
@@ -138,6 +140,8 @@ class System:
                 found = set(got.split())
                 out.update({"dnf:" + n: "not in this machine's repositories (%s)" % self.arch
                             for n in dnf if n not in found})
+            else:
+                self.unasked.add("dnf")
         flat = [e.id for e in entries if e.kind == "flatpak"]
         if flat:
             _run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub", FLATHUB])
@@ -145,6 +149,8 @@ class System:
             if rc == 0:
                 found = set(got.split())
                 out.update({"flatpak:" + i: "not on Flathub for %s" % self.arch for i in flat if i not in found})
+            else:
+                self.unasked.add("flatpak")
         for e in entries:
             if e.kind == "plugin" and e.id not in self.plugins() and not e.value.get("url"):
                 out[e.key] = "this Nightdrive hasn't got it (nightdrive update brings newer plugins)"
@@ -190,13 +196,14 @@ class System:
 class Fake:
     """The tests' machine: NIGHTDRIVE_PROGRAMS_FAKE's JSON {arch, installed: [key], unavailable: {key: why},
     fail: {key: why}, plugins: {id: {...}}, user_flatpaks: [id], webapps: [[slug, name, url]], unread: true (its
-    Flatpaks can't be read)}."""
+    Flatpaks can't be read), unasked: [kind] (its source can't be asked what it has)}."""
 
     def __init__(self, path):
         self.path = path
         with open(path) as f:
             self.d = json.load(f)
         self.arch = self.d.get("arch", "x86_64")
+        self.unasked = set(self.d.get("unasked", []))
 
     def _save(self):
         with open(self.path, "w") as f:
@@ -227,7 +234,7 @@ class Fake:
         bad = dict(self.d.get("unavailable", {}))
         bad.update({e.key: "this Nightdrive hasn't got it" for e in entries if e.kind == "plugin" and
                     e.id not in self.plugins() and not e.value.get("url")})      # as System's
-        return {e.key: bad[e.key] for e in entries if e.key in bad}
+        return {e.key: bad[e.key] for e in entries if e.key in bad and e.kind not in self.unasked}
 
     def install(self, entries):
         res = {}

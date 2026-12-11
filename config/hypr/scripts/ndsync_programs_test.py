@@ -50,6 +50,19 @@ class ProgramsTest(unittest.TestCase):
     def programs(self, m, *args, code=0):
         return m.nsync("programs", *args, code=code)
 
+    def answer_no(self, *args):
+        """b's sync in a terminal, its question answered n: what it printed."""
+        main, term = pty.openpty()
+        try:
+            os.write(main, b"n\n")
+            r = subprocess.run([sys.executable, "-I", base.TOOL, *args], env=self.b.env, stdin=term,
+                               capture_output=True, text=True, timeout=60)
+        finally:
+            os.close(term)
+            os.close(main)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
     def listed(self, m):
         return json.loads(self.programs(m, "--json").stdout)["programs"]
 
@@ -191,18 +204,37 @@ class ProgramsTest(unittest.TestCase):
     def test_a_terminal_is_asked_first(self):
         self.a.nsync("join", "--name", "a")
         self.b.nsync("join", "--name", "b", "--no-programs")
-        main, term = pty.openpty()
-        try:
-            os.write(main, b"n\n")
-            r = subprocess.run([sys.executable, "-I", base.TOOL], env=self.b.env, stdin=term, capture_output=True,
-                               text=True, timeout=60)
-        finally:
-            os.close(term)
-            os.close(main)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("From your other machines, to install here:", r.stdout)
-        self.assertIn("Nothing installed.", r.stdout)
+        out = self.answer_no()
+        self.assertIn("From your other machines, to install here:", out)
+        self.assertIn("Nothing installed.", out)
         self.assertEqual(self.b.has().get("installed", []), [])
+
+    def test_a_no_keeps_what_isnt_for_this_machine(self):
+        self.programs(self.a, "add", "dnf", "htop")
+        self.a.nsync("join", "--name", "a")
+        self.b.nsync("join", "--name", "b")
+        self.assertIn("6 programs from the other machines", self.b.nsync("status").stdout)
+
+        def kept():
+            self.assertIn("5 programs from the other machines", self.b.nsync("status").stdout)
+            state = {p["key"]: p["state"] for p in self.listed(self.b)}
+            self.assertEqual(state["dnf:htop"], "unavailable")
+            self.assertEqual(state["flatpak:org.gimp.GIMP"], "missing")
+
+        out = self.answer_no("programs", "install")
+        self.assertIn("Not for this machine (aarch64), skipped:", out)
+        self.assertIn("Nothing installed.", out)
+        kept()
+        self.b.nsync()
+        kept()
+        # Offline, dnf can't say: what it said last stands
+        self.b.machine(dict(self.b.has(), unasked=["dnf"]))
+        self.answer_no("programs", "install")
+        kept()
+        # Found since (a repository added): offered again
+        self.b.machine(dict(self.b.has(), unasked=[], unavailable={}))
+        self.answer_no("programs", "install")
+        self.assertIn("6 programs from the other machines", self.b.nsync("status").stdout)
 
     def test_dry_run_says_what_would_come(self):
         self.a.nsync("join", "--name", "a")
