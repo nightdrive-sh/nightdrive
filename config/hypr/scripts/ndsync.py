@@ -28,6 +28,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(1, os.path.normpath(os.path.join(HERE, "../../hub/lib")))
 import ndsettings  # noqa: E402
 import ndsettings_apply  # noqa: E402
+import manifest  # noqa: E402
 import ndsync_git as git  # noqa: E402
 import ndsync_merge as merge  # noqa: E402
 import ndsync_programs as programs  # noqa: E402
@@ -231,6 +232,24 @@ def send_bundle(r, me, hub):
     return hub_sync() if hub == "ok" else (hub, None)
 
 
+def on_hub(r, me):
+    """The commit of this machine's settings the Hub has, or None when not known. What follows it waits to be sent: a
+    sync whose Hub was out of reach, or that stopped on a conflict, has committed it already (#5018). The Hub's own
+    sync sends the bundle too, without a word to the settings' sync: its manifest says whether it has."""
+    path = rule.bundles_dir() / ("%s.bundle" % me)
+    sent = (manifest.Manifest(rule.NAME).entries.get(path.name) or {}).get("h")
+    ref = r.ref(git.SENT)
+    try:
+        if sent and sent == manifest.file_hash(path):
+            head = r.bundle_head(str(path))
+            # SENT may be past it: with the others' changes merged since. GitError: a repository made anew since
+            if head and not (ref and r.is_ancestor(head, ref)) and r.is_ancestor(head, head):
+                return head
+    except git.GitError:
+        pass
+    return ref
+
+
 def own_files(files, me, host):
     """This machine's own values among files ({path: blob}), as they go under its name: before joining they are under
     its hostname (ndsettings.machine()), and its name's own win."""
@@ -274,6 +293,7 @@ def run(a, me, joining=False):
         r.init()
     elif not a.dry_run:
         r.ensure_ignore()       # an older one leaves the folders out
+    before = on_hub(r, me)      # before this: it sends what waited, which the report then says it sent
     hub, why = hub_sync()
     if joining and hub != "ok":
         raise Stop("The Hub can't be reached (%s): joining needs it, to see the names taken and take the settings "
@@ -285,21 +305,30 @@ def run(a, me, joining=False):
         warnings.append("The Hub is out of reach (%s): merged with what was fetched before" % why
                         if hub == "offline" else "The Hub's sync failed: %s" % why)
     heads = others(r, me, warnings)
+    st["machines"] = sorted(heads)
     pick = show.asker(a, me)
     for _ in range(3):
         head = r.head()
+        # Not known (a sync from before SENT): as if the last one was sent. None: nothing is, a join cut short
+        known = on_hub(r, me) or (head if st.get("last_ok") else None)
+        if known and not a.dry_run:
+            r.set_sent(known)       # before this sync's bundle takes the place of the one the Hub has
         mine = r.snapshot(head, "Settings changed on %s" % me if head else "%s's settings before joining" % me)
-        # A join's own values are replaced by the Hub's, so none of them is sent
-        st["here"] = [] if joining and heads else show.diff(r, head, mine)
+        # A join's own values are replaced by the Hub's, so none of them is sent; the first machine's are all sent,
+        # but none of them changed
+        st["here"] = [] if joining else show.diff(r, before or known, mine)
         if joining and heads:
             first = sorted(heads)[0]
             theirs, conflicts = merge_all(r, heads[first], {m: h for m, h in heads.items() if m != first}, pick, first)
+            known = theirs
             result = theirs and joined(r, me, host, mine, theirs)
         else:
             result, conflicts = merge_all(r, mine, heads, pick, me)
             if joining and result:
                 result = joined(r, me, host, mine, result)      # the first machine: its own values under its name
-        st["would_change"] = show.diff(r, mine, result) if result else []
+        # A join moves this machine's own values from its hostname to its name, which changes nothing
+        got = show.incoming(r, mine, result or mine, me, skip={host, me} if joining else ())
+        st.update(would_change=got["used"], kept_own=got["kept"], others_own=got["own"])
         if result:
             # Taken off the list elsewhere (a join's own list is replaced, not removed); a dry run's list as it would be
             # Kept with those an earlier sync took off but didn't get to say (--no-programs, a check that failed):
@@ -324,11 +353,17 @@ def run(a, me, joining=False):
             continue
         if joining:
             (rule.sync_dir() / "machine").write_text(me + "\n")
+        if known:
+            # The others' changes merged now aren't this machine's to send; said before the apply, which may be cut off
+            r.set_sent(merge_all(r, known, heads, lambda *x: "there", me)[0])
         apply(st["applied"], warnings)
         sent, why = send_bundle(r, me, hub)
         if hub == "ok" and sent != "ok":
             warnings.append("This machine's settings weren't sent (%s): they go with the next sync" % why)
-        st.update(state="ok", last_ok=now(), sent=sent == "ok", machines=sorted(heads))
+        st.update(state="ok", sent=sent == "ok", hub=sent)
+        if st["sent"]:
+            st["last_ok"] = now()
+            r.set_sent(r.head())
         break
     else:
         st.update(state="error", error="The settings kept changing during the sync: run it again")
@@ -419,7 +454,7 @@ def cmd_sync(a):
 
 
 def here_now(r, head):
-    """What changed in the files since the branch's commit, read without committing (status runs often)."""
+    """What changed in the files since a commit, read without committing (status runs often)."""
     hf = r.files(head)
     folder = ndsettings.folder()
     names = set(hf)
@@ -429,10 +464,8 @@ def here_now(r, head):
     out = []
     for p in sorted(names):
         old, new = r.blob(hf.get(p)), read_file(p)
-        if old != new and p == "programs.json":
-            out += programs.changes(old, new)
-        elif old != new and p != ".gitignore":
-            out += merge.changes(p, old, new)
+        if old != new and p != ".gitignore":
+            out += programs.changes(old, new) if p == "programs.json" else merge.changes(p, old, new)
     return out
 
 
@@ -443,7 +476,7 @@ def cmd_status(a):
     r = repo(me)
     if me and r.exists():
         head = r.head()
-        st["here"] = here_now(r, head)
+        st["here"] = here_now(r, on_hub(r, me) or (head if st.get("last_ok") else None))
         try:
             held = lock(wait=0)
         except Stop:
@@ -452,7 +485,7 @@ def cmd_status(a):
         with held:
             warnings = []
             heads = others(r, me, warnings)
-            st["elsewhere"] = {m: show.diff(r, r.merge_base(head, h) if head else None, h)
+            st["elsewhere"] = {m: show.elsewhere(r, r.merge_base(head, h) if head else None, h, me)
                                for m, h in heads.items() if not head or not r.is_ancestor(h, head)}
             st["status_warnings"] = warnings
     return show.status(a, st)

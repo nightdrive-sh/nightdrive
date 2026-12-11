@@ -102,8 +102,13 @@ class SyncTest(unittest.TestCase):
         self.a.applied(), self.b.applied()
 
     def test_the_first_machine_sets_them_and_the_second_takes_them(self):
+        out = self.a.nsync("join", "--name", "a", "--dry-run").stdout
+        self.assertIn("its settings would go on the Hub", out)
+        self.assertNotIn("Nothing to sync", out)
         out = self.a.nsync("join", "--name", "a").stdout
         self.assertIn("first machine", out)
+        self.assertNotIn("→", out)                          # nothing of its own changed
+        self.assertNotIn("Sent from here", out)
         out = self.b.nsync("join", "--name", "b").stdout
         self.assertEqual(self.b.get("theme"), THEME)       # its own blue stays in its history only
         self.assertEqual(self.b.get("bar"), BAR)
@@ -152,7 +157,12 @@ class SyncTest(unittest.TestCase):
         st = json.loads(self.b.nsync("status", "--json").stdout)
         self.assertEqual(st["state"], "conflict")
         self.assertEqual(st["conflicts"][0]["name"], "theme.json › color")
+        out = self.b.nsync("status").stdout
+        self.assertIn('theme.json › color\n    here (b): "green"\n    a: "red"', out)
+        self.assertIn("not sent yet:\n  bar.json › opacity: 100 → 90\n  theme.json", out)
+        self.assertNotIn("Nothing changed", out)
         self.b.nsync("--keep", "there")
+        self.assertNotIn("not sent yet", self.b.nsync("status").stdout)
         self.assertEqual(self.b.get("theme")["color"], "red")
         self.assertEqual(self.b.get("bar")["opacity"], 90)
         self.a.nsync()
@@ -207,15 +217,71 @@ class SyncTest(unittest.TestCase):
         cfg = json.loads(joined)
         with open(hub_json, "w") as f:
             json.dump(dict(cfg, url="http://127.0.0.1:9"), f)     # nothing listens there
+        before = json.loads(self.b.nsync("status", "--json").stdout)["last_ok"]
         self.b.set("bar", opacity=60)
-        out = self.b.nsync().stdout
-        self.assertIn("out of reach", out)
+        for _ in range(2):      # the second try has nothing new to commit, and it still waits
+            out = self.b.nsync().stdout
+            self.assertIn("out of reach", out)
+            self.assertIn("waits to be sent):\n  bar.json › opacity: 100 → 60\n", out)
         self.assertEqual(self.b.get("bar")["opacity"], 60)
+        st = json.loads(self.b.nsync("status", "--json").stdout)
+        self.assertEqual(st["here"], ["bar.json › opacity: 100 → 60"])
+        self.assertEqual(st["last_ok"], before)
+        out = self.b.nsync("status").stdout
+        self.assertIn("didn't reach the Hub: what changed here goes with the next sync", out)
+        self.assertNotIn("Nothing changed", out)
         with open(hub_json, "w") as f:
             f.write(joined)
-        self.b.nsync()          # sends what waited
+        self.b.run("sync")      # the Hub's own sync sends what waited
+        self.assertEqual(json.loads(self.b.nsync("status", "--json").stdout)["here"], [])
+        self.b.nsync()
         self.a.nsync()
         self.assertEqual(self.a.get("bar")["opacity"], 60)
+
+    def test_what_waited_is_said_to_be_sent(self):
+        self.join_both()
+        hub_json = os.path.join(self.b.home, ".config/nightdrive/hub.json")
+        with open(hub_json) as f:
+            joined = f.read()
+        with open(hub_json, "w") as f:
+            json.dump(dict(json.loads(joined), url="http://127.0.0.1:9"), f)
+        self.b.set("bar", opacity=60)
+        self.b.nsync()
+        with open(hub_json, "w") as f:
+            f.write(joined)
+        self.assertIn("Sent from here:\n  bar.json › opacity: 100 → 60", self.b.nsync().stdout)
+        self.assertIn("Up to date", self.b.nsync().stdout)
+
+    def test_a_join_whose_send_failed_has_sent_nothing(self):
+        # What it leaves: joined, its branch made, nothing known of the Hub having it
+        self.a.nsync("join", "--name", "a")
+        subprocess.run(["git", "-C", self.a.settings, "update-ref", "-d", "refs/nightdrive/sent"], check=True,
+                       env=self.a.env)
+        os.unlink(os.path.join(self.a.state, "bundles", "a.bundle"))
+        p = os.path.join(self.a.state, "status.json")
+        with open(p) as f:
+            st = json.load(f)
+        del st["last_ok"]
+        with open(p, "w") as f:
+            json.dump(dict(st, hub="error", sent=False), f)
+        out = self.a.nsync("status").stdout
+        self.assertIn("last synced never", out)
+        self.assertIn("failed at the Hub: what changed here goes", out)
+        self.assertNotIn("Nothing changed", out)
+
+    def test_the_others_changes_merged_offline_arent_this_machines_to_send(self):
+        self.join_both()
+        self.a.set("theme", color="red")
+        self.a.nsync()
+        self.b.run("sync")      # fetched, not merged yet
+        with open(os.path.join(self.b.home, ".config/nightdrive/hub.json"), "r+") as f:
+            cfg = json.load(f)
+            f.seek(0), f.truncate()
+            json.dump(dict(cfg, url="http://127.0.0.1:9"), f)
+        self.b.set("bar", opacity=60)
+        self.b.nsync()
+        self.assertEqual(self.b.get("theme")["color"], "red")
+        self.assertEqual(json.loads(self.b.nsync("status", "--json").stdout)["here"], ["bar.json › opacity: 100 → 60"])
 
     def test_an_apply_cut_off_is_finished(self):
         self.join_both()

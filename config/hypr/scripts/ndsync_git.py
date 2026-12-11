@@ -14,6 +14,8 @@ import subprocess
 import tempfile
 
 BRANCH = "refs/heads/main"
+# What the Hub has of this machine's settings (ndsync.on_hub): a ref, so git never prunes it
+SENT = "refs/nightdrive/sent"
 # Only the settings' own files are tracked: a writer's temporary file (ndsettings' bar.json.tmp123, Qt's) never is.
 # A folder gets its lines here when an area moves in (docs/sync.md › Folders).
 IGNORE = ("/*\n!/*.json\n!/.gitignore\n"
@@ -84,8 +86,14 @@ class Repo:
 
     def head(self):
         """The branch's commit, or None before the first."""
-        out = self.git("rev-parse", "-q", "--verify", BRANCH + "^{commit}", ok=(0, 1)).decode().strip()
+        return self.ref(BRANCH)
+
+    def ref(self, name):
+        out = self.git("rev-parse", "-q", "--verify", name + "^{commit}", ok=(0, 1)).decode().strip()
         return out or None
+
+    def set_sent(self, commit):
+        self.git("update-ref", SENT, commit)
 
     def files(self, commit):
         """{path: blob id} of a commit's files ({} for None). GitError on any other entry than FILE_RE's plain files: a

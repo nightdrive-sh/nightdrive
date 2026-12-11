@@ -141,8 +141,12 @@ class ProgramsTest(unittest.TestCase):
         self.programs(self.b, "install", "--yes", code=None)
         self.programs(self.a, "forget", "webapp", "clockify")
         self.a.nsync()
+        has = self.b.has()
+        has["webapps"] = [["clockify", "Clockify", "https://app.clockify.me"]]      # as a real one is, installed
+        self.b.machine(has)
         self.b.nsync("--no-programs")
-        self.assertIn("Removed on another machine, still installed here: clockify (web app)", self.b.nsync().stdout)
+        self.assertIn("Removed on another machine, still installed here: Clockify (web app)", self.b.nsync().stdout)
+        self.assertIn("still installed here: Clockify", self.b.nsync("status").stdout)
 
     def test_a_plugin_that_comes_with_an_update_is_offered_again(self):
         self.programs(self.a, "add", "plugin", "newer")

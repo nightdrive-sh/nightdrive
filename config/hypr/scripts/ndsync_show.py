@@ -7,10 +7,13 @@ again after a file changed meanwhile.
 import json
 import sys
 
+import ndsettings
 import ndsync_merge as merge
 import ndsync_programs
 
 CONFLICT = 3
+# The status's lists of what a sync sent and got
+CHANGES = ("here", "would_change", "kept_own", "others_own")
 
 
 def diff(r, old, new):
@@ -20,11 +23,65 @@ def diff(r, old, new):
     of, nf = r.files(old), r.files(new)
     out = []
     for p in sorted(set(of) | set(nf)):
-        if of.get(p) != nf.get(p) and p == "programs.json":     # a program added or removed, by its name
-            out += ndsync_programs.changes(r.blob(of.get(p)), r.blob(nf.get(p)))
-        elif of.get(p) != nf.get(p) and p.endswith(".json"):
-            out += merge.changes(p, r.blob(of.get(p)), r.blob(nf.get(p)))
+        if of.get(p) != nf.get(p):
+            out += file_diff(p, r.blob(of.get(p)), r.blob(nf.get(p)))
     return out
+
+
+def file_diff(p, old, new):
+    if p == "programs.json":     # a program added or removed, by its name
+        return ndsync_programs.changes(old, new)
+    return merge.changes(p, old, new) if p != ".gitignore" else []
+
+
+def machine_of(p):
+    """The machine whose own values a path holds, or None."""
+    parts = p.split("/")
+    return parts[1] if len(parts) == 3 and parts[0] == "machines" else None
+
+
+def _own_keys(p):
+    """The keys of a shared file that this machine has its own values of, which win here."""
+    if "/" in p or not p.endswith(".json"):
+        return set()
+    try:
+        return set(ndsettings._load(ndsettings.here_path(p[:-len(".json")])))
+    except ndsettings.SettingsError:
+        return set()
+
+
+def incoming(r, old, new, me, skip=()):
+    """What others changed from commit old to new, apart by what it does on this machine (#5018): {"used": lines that
+    change this machine, "kept": shared settings this machine has its own value of, "own": [(machine, line)] other
+    machines' own values}. skip: the machines whose own values aren't said (a join moving this machine's)."""
+    out = {"used": [], "kept": [], "own": []}
+    of, nf = r.files(old), r.files(new)
+    for p in sorted(set(of) | set(nf)):
+        if of.get(p) == nf.get(p):
+            continue
+        a, b = r.blob(of.get(p)), r.blob(nf.get(p))
+        machine = machine_of(p)
+        if machine in skip:
+            continue
+        if machine and machine != me:
+            out["own"] += [(machine, x) for x in merge.changes(p.split("/")[2], a, b)]
+            continue        # merge's: a program it skips is a null there, not one added
+        keys = _own_keys(p)
+        o, n = ({} if x is None else merge._json(x) for x in (a, b))
+        if not keys or not isinstance(o, dict) or not isinstance(n, dict):
+            out["used"] += file_diff(p, a, b)
+            continue
+        for name, mine in (("used", False), ("kept", True)):
+            out[name] += file_diff(p, *(merge.dumps({k: v for k, v in x.items() if (k in keys) == mine})
+                                        for x in (o, n)))
+    return out
+
+
+def elsewhere(r, old, new, me):
+    """incoming()'s lines in one list, for `sync status`: each says itself when it doesn't apply here."""
+    i = incoming(r, old, new, me)
+    return i["used"] + ["%s (this machine keeps its own value)" % x for x in i["kept"]] + \
+        ["%s (only on %s)" % (x, m) for m, x in i["own"]]
 
 
 def asker(a, me):
@@ -65,6 +122,22 @@ def lines(title, items, out):
         out += ["  " + i for i in items]
 
 
+def conflict_lines(st):
+    out = []
+    for c in st.get("conflicts") or []:
+        mine = c["here_machine"].split(" + ")[0] == st["machine"]
+        mark = "here (%s)" % c["here_machine"] if mine else c["here_machine"]
+        out.append("  %s\n    %s: %s\n    %s: %s" % (c["name"], mark, c["here"], c["machine"], c["there"]))
+    return out
+
+
+def unused_lines(st, out):
+    """What others changed that changes nothing on this machine."""
+    lines("Changed on the other machines, but this machine keeps its own value:", st.get("kept_own"), out)
+    lines("The other machines' own values (not used here):",
+          ["%s: %s" % (m, x) for m, x in st.get("others_own") or []], out)
+
+
 def report(a, st, joined=False):
     if a.json:
         print(json.dumps(st, indent=1, ensure_ascii=False))
@@ -74,10 +147,7 @@ def report(a, st, joined=False):
         out.append(w + ".")
     if st["state"] == "conflict":
         out.append("Stopped: the same setting changed here and on another machine. Nothing was written here.")
-        for c in st["conflicts"]:
-            mine = c["here_machine"].split(" + ")[0] == st["machine"]
-            mark = "here (%s)" % c["here_machine"] if mine else c["here_machine"]
-            out.append("  %s\n    %s: %s\n    %s: %s" % (c["name"], mark, c["here"], c["machine"], c["there"]))
+        out += conflict_lines(st)
         out.append("Pick in a terminal (nightdrive sync), or keep one side for all: nightdrive sync --keep here|there")
         print("\n".join(out))
         return CONFLICT
@@ -87,17 +157,21 @@ def report(a, st, joined=False):
     if st["state"] == "dry_run":
         lines("Changed here since the last sync (would be sent):", st.get("here"), out)
         lines("Would change here:", st.get("would_change"), out)
-        if not st.get("here") and not st.get("would_change"):
+        unused_lines(st, out)
+        if joined and not st.get("machines"):
+            out.append("The first machine: its settings would go on the Hub, for the others to take.")
+        elif not any(st.get(k) for k in CHANGES):
             out.append("Nothing to sync: the settings are the same here as on the machines fetched.")
         print("\n".join(out))
         return 0
     lines("Sent from here:" if st.get("sent") else "Changed here (waits to be sent):", st.get("here"), out)
     lines("Changed here from the other machines:", st.get("would_change"), out)
+    unused_lines(st, out)
     if joined:
         out.append("Joined as %s. %s" % (st["machine"], "The settings are the other machines' now; this machine's own "
                                          "stay in the history." if st.get("machines") else
                                          "The first machine: its settings are the ones the others take."))
-    elif not st.get("here") and not st.get("would_change"):
+    elif not any(st.get(k) for k in CHANGES):
         out.append("Up to date.")
     if st.get("sent"):
         out.append("This machine's settings are on the Hub.")
@@ -114,9 +188,14 @@ def status(a, st):
         return 0
     out = ["%s, last synced %s." % (st["machine"], st.get("last_ok") or "never")]
     if st.get("state") == "conflict":
-        out.append("The last sync stopped on a conflict: run nightdrive sync in a terminal.")
+        out.append("The last sync stopped: the same setting changed here and on another machine.")
+        out += conflict_lines(st)
+        out.append("Pick in a terminal: nightdrive sync")
     elif st.get("state") == "error":
         out.append("The last sync failed: %s" % st.get("error"))
+    if st.get("hub") not in (None, "ok"):
+        out.append("The last try (%s) %s%s." % (
+            st.get("last_try"), "didn't reach the Hub" if st["hub"] == "offline" else "failed at the Hub", ": what changed here goes with the next sync" if st.get("here") else ""))
     missing = (st.get("programs") or {}).get("missing") or []
     if missing:
         out.append("%d program%s from the other machines to install here: nightdrive sync programs install"
@@ -124,10 +203,10 @@ def status(a, st):
     gone = [r["name"] for r in (st.get("programs") or {}).get("removed_here") or [] if isinstance(r, dict)]
     if gone:
         out.append("Removed on another machine, still installed here: %s" % ", ".join(gone))
-    lines("Changed here since:", st.get("here"), out)
+    lines("Changed here, not sent yet:", st.get("here"), out)
     for m, items in sorted((st.get("elsewhere") or {}).items()):
         lines("Changed on %s (as last fetched):" % m, items, out)
-    if not st.get("here") and not any((st.get("elsewhere") or {}).values()):
+    if st.get("state") != "conflict" and not st.get("here") and not any((st.get("elsewhere") or {}).values()):
         out.append("Nothing changed here or in what was last fetched (nightdrive sync --dry-run fetches).")
     print("\n".join(out))
     return 0

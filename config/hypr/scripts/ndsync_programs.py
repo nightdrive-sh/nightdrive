@@ -235,9 +235,14 @@ def plan(values, system, removed_keys=(), away_keys=()):
     (taken off the list elsewhere, still here), bad: [key]}."""
     ents, bad = entries(values)
     gone = []
+    # A web app's name is off the list with it: the one still here has it
+    names = {slug: name for slug, name, _ in system.webapps()} if any(
+        k.startswith("webapp:") for k in removed_keys) else {}
     for k in removed_keys:
         ident = k.split(":", 1)[-1]
-        e = entry(k, {"name": ident, "url": "https://x"} if k.startswith("webapp:") else {})
+        web = {"name": ident, "url": "https://x"}
+        e = k.startswith("webapp:") and entry(k, dict(web, name=names.get(ident, ident))) or \
+            entry(k, web if k.startswith("webapp:") else {})
         if e and k not in values:
             gone.append(e)
     have = system.installed(ents + gone)

@@ -69,7 +69,8 @@ class MachinesTest(unittest.TestCase):
         self.a.nsync()
         self.assertEqual(self.a.applied(), [])          # a change made here was applied when it was made
         out = self.b.nsync().stdout
-        self.assertIn("machines/a/bar.json › opacity: (not set) → 60", out)
+        self.assertIn("The other machines' own values (not used here):\n  a: bar.json › opacity: (not set) → 60", out)
+        self.assertNotIn("Changed here", out)
         self.assertEqual(json.loads(self.b.read("machines/a/bar.json")), {"opacity": 60})   # carried …
         self.assertEqual(self.b.applied(), [])                          # … but not applied
         self.assertEqual(self.b.nd("get", "bar", "opacity"), "100\n")
@@ -77,7 +78,11 @@ class MachinesTest(unittest.TestCase):
         # A change of the shared value on b reaches a, where its own value still wins
         self.b.set("bar", opacity=90)
         self.b.nsync()
-        self.a.nsync()
+        self.a.nsync("--dry-run")      # fetches it
+        self.assertIn("bar.json › opacity: 100 → 90 (this machine keeps its own value)", self.a.nsync("status").stdout)
+        out = self.a.nsync().stdout
+        self.assertIn("but this machine keeps its own value:\n  bar.json › opacity: 100 → 90", out)
+        self.assertNotIn("Changed here", out)
         self.assertEqual(self.a.get("bar")["opacity"], 90)
         self.assertEqual(self.a.nd("get", "bar", "opacity"), "60\n")
 
@@ -88,7 +93,7 @@ class MachinesTest(unittest.TestCase):
         self.a.write("themes/notes.txt", "not a theme\n")
         self.a.write("claude/write.txt", "Be brief\n")
         self.a.nsync()
-        self.b.nsync()
+        self.assertIn("claude/write.txt: new", self.b.nsync().stdout)
         self.assertEqual(self.b.read("themes/yö.json"), '{"name": "Yö"}\n')
         self.assertEqual(self.b.read("claude/write.txt"), "Be brief\n")
         self.assertIsNone(self.b.read("themes/notes.txt"))              # only the settings' own files
