@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Hyprland
 import qs
 import "Format.js" as Format
 
@@ -17,8 +19,23 @@ Item {
     property var paths: []
     property var chain: []
     readonly property bool active: src.Drag.active
-    // Whether the drag that just dropped came from this window: a drop from here moves, from elsewhere copies
-    function ours(e) { return e.source === src }
+    // What a DropArea's drag or drop came from, if it is a drag of Files', this window's or another's (this one knew
+    // only its own, so from one window to another it copied, #5028), else null: { paths, option }
+    function from(source) { return source && source.filesDrag === true ? source : null }
+
+    // Whether ⌥ is held. Qt has the keys to itself while a drag runs and QML's drag events don't tell of modifiers (nor
+    // is ⌥ Alt on a Mac layout, but level 3), so Hyprland tells: hypr/files-drag.lua, as long as the drag is on.
+    // From the press on, as Quickshell connects to Hyprland only as it is first used
+    property bool armed: false
+    Connections {
+        target: root.armed ? Hyprland : null
+        function onRawEvent(e) {
+            if (e.name === "custom" && e.data.startsWith("files-drag-option ")) src.option = e.data.endsWith("1")
+        }
+    }
+    function watchOption(on) {
+        Quickshell.execDetached(["hyprctl", "eval", "if NightdriveFilesDrag then NightdriveFilesDrag(" + on + ") end"])
+    }
 
     function start(item, ps) {
         if (src.Drag.active || !ps.length) return
@@ -29,10 +46,13 @@ Item {
         src.Drag.mimeData = { "text/uri-list": ps.map(Format.url).join("\r\n") + "\r\n" }
         src.Drag.imageSource = grab ? grab.url : ""
         src.Drag.hotSpot = Qt.point(-12, chip.height / 2)     // the chip just right of the pointer
+        src.option = false
+        watchOption(true)
         src.Drag.active = true
     }
     // As a row is pressed: the chip for the files it would drag (that row's, or the marked ones with it)
     function prepare(file, count) {
+        armed = true
         chip.glyph = count > 1 ? "files" : Format.glyph(file)
         chip.label = count > 1 ? count + " items" : file.name
         chip.grabToImage(r => root.grab = r, Qt.size(chip.width, chip.height))
@@ -69,9 +89,12 @@ Item {
 
     Item {
         id: src
+        readonly property bool filesDrag: true
+        readonly property var paths: root.paths
+        property bool option: false
         Drag.dragType: Drag.Automatic
         Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
         Drag.proposedAction: Qt.CopyAction
-        Drag.onActiveChanged: if (!Drag.active) { root.chain = []; root.paths = [] }
+        Drag.onActiveChanged: if (!Drag.active) { root.chain = []; root.paths = []; root.watchOption(false) }
     }
 }

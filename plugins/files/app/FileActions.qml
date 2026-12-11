@@ -187,8 +187,8 @@ QtObject {
         app.toList()
     }
 
-    // Files dropped on the list, a folder or a sidebar row: moved when they come from this window (and not to where
-    // they are), else copied; dropped on the trash, trashed
+    // Files dropped on the list, a folder or a sidebar row: from Files moved, or copied with ⌥ held or onto another
+    // disk, as in Finder (#5028; a window of Files' beside this one too); from another app copied; on the trash, trashed
     function dropped(e, into, toTrash) {
         const ps = (e.urls || []).map(u => Format.path(u)).filter(p => p)
         if (!ps.length) return
@@ -196,7 +196,8 @@ QtObject {
         e.accept(Qt.CopyAction)
         if (toTrash) { trashPaths(ps); return }
         if (ps.indexOf(into) >= 0) return
-        if (app.drag.ours(e)) app.ops.move(ps, into)
+        const from = app.drag.from(e.source)
+        if (from && !from.option) app.ops.drop(ps, into, app.dropLabel.kind === "copy" ? "Copying" : "Moving")
         else app.ops.copy(ps, into)
     }
 

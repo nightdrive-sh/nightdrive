@@ -60,12 +60,11 @@ AppRow {
         enabled: !row.app.trashShown && !row.app.inArchive
         onActiveChanged: active ? row.app.drag.start(row, row.app.dragPaths(row.file.path)) : row.app.drag.release(row)
     }
-    DropArea {
+    FileDrop {
         id: drop
         anchors.fill: parent
         enabled: row.file.dir && !row.app.trashShown && !row.app.inArchive
-        keys: ["text/uri-list"]
-        onDropped: e => row.app.acts.dropped(e, row.file.path, false)
+        app: row.app; into: row.file.path
     }
 
     Text {

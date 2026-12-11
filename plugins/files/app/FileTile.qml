@@ -64,12 +64,11 @@ Rectangle {
         enabled: !tile.app.trashShown
         onActiveChanged: active ? tile.app.drag.start(tile, tile.app.dragPaths(tile.file.path)) : tile.app.drag.release(tile)
     }
-    DropArea {
+    FileDrop {
         id: drop
         anchors.fill: parent
         enabled: tile.file.dir && !tile.app.trashShown
-        keys: ["text/uri-list"]
-        onDropped: e => tile.app.acts.dropped(e, tile.file.path, false)
+        app: tile.app; into: tile.file.path
     }
 
     // The thumbnail's square, at the top: the picture fits in it, centred, at its own shape

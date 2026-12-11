@@ -68,12 +68,11 @@ ColumnLayout {
         reuseItems: true
         delegate: FileRow { c: root.c; app: root.app }
 
-        DropArea {
+        FileDrop {
             anchors.fill: parent
             z: -1
             enabled: !root.app.trashShown && !root.app.inArchive
-            keys: ["text/uri-list"]
-            onDropped: e => root.app.acts.dropped(e, root.app.path, false)
+            app: root.app; into: root.app.path
         }
         // A click on the free space below the rows takes the keys back to the list
         TapHandler { onTapped: root.app.toList() }

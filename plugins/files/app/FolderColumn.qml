@@ -75,12 +75,11 @@ Item {
         reuseItems: true
         delegate: ColumnRow { c: root.c; app: root.app; column: root }
 
-        DropArea {
+        FileDrop {
             anchors.fill: parent
             z: -1
             enabled: !root.app.trashShown && !root.inArchive
-            keys: ["text/uri-list"]
-            onDropped: e => root.app.acts.dropped(e, root.folderPath, false)
+            app: root.app; into: root.folderPath
         }
         // A click below the rows: the keys back to the list, or into this column's folder
         TapHandler { onTapped: root.own ? root.app.toList() : (root.app.go(root.path, ""), root.app.toList()) }

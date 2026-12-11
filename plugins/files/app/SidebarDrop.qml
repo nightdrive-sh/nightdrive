@@ -69,6 +69,8 @@ DropArea {
     function look() {
         openSlots()
         target = containsDrag && paths.length ? Where.at(drag.y, rows(), { folders: folders, own: own, paths: paths }) : null
+        // Into a folder: Move or Copy beside the pointer; kept in the sidebar or on Trash, nothing
+        if (containsDrag) app.dropLabel.over(root, drag.source, target && !target.group && target.kind !== "trash" ? target.path : "", drag.x, drag.y)
     }
     onEntered: e => {
         incoming = own || !e.hasUrls ? [] : local(e.urls)

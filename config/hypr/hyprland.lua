@@ -67,6 +67,7 @@ require("agent-windows") -- a window a Claude session opens leaves the keyboard 
 require("test-keys")     -- keys to a window on a test screen (nightdrive testwin keys): test-keys.lua
 require("test-layers")   -- a test program's layer never keeps the keyboard (nightdrive testwin): test-layers.lua
 require("picker-windows") -- Files' Open and Save window floats over the app that asked: picker-windows.lua
+require("files-drag")    -- ⌥ held while Files drags files: files-drag.lua
 require("drag-focus")    -- a drag let go over another window leaves the keyboard where it was: drag-focus.lua
 
 -----------------------

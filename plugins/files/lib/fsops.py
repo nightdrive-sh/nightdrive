@@ -16,7 +16,7 @@ commands and the window runs those (Ops.qml).
 - Unlike `nightdrive files` (Claude's rules), this is the user's own hand: hidden files and folders outside home are
   theirs to move too. What the user can't write, the system refuses, and the error says so.
 """
-import errno, os, shutil, signal, stat, tempfile, time
+import errno, os, re, shutil, signal, stat, tempfile, time
 from pathlib import Path
 
 CHUNK = 1 << 20              # bytes read and written at a time: a progress line between chunks at most every TICK
@@ -245,6 +245,49 @@ def _sources(paths, into):
                 raise Refused(f"{p.name} can't go into itself.")
         out.append(p)
     return out
+
+
+def _mounts():
+    """[(mount point, file system's type, what is mounted)], the later ones over the earlier"""
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8", errors="surrogateescape") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        head, _, tail = line.partition(" - ")
+        where, what = head.split(), tail.split()
+        if len(where) > 4 and len(what) > 1:
+            point = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), where[4])    # a space is \040 there
+            out.append((point, what[0], what[1]))
+    return out
+
+
+def _btrfs(path, mounts):
+    """The disk of the btrfs path is on, or None on another file system"""
+    best = ("", "", "")
+    for m in mounts:
+        if (path == m[0] or path.startswith(m[0].rstrip("/") + "/")) and len(m[0]) >= len(best[0]):
+            best = m
+    return best[2] if best[1] == "btrfs" else None
+
+
+def same_disk(paths, into):
+    """Whether all paths are on the folder into's disk (file system): a drop moves there and copies elsewhere (#5028).
+    The device numbers tell, but a btrfs gives each subvolume one of its own (/ and /home on Fedora), so there the
+    disk mounted does. A link is where it is itself, not what it leads to."""
+    try:
+        dev = os.stat(into).st_dev
+        others = [p for p in paths if os.path.lexists(p) and os.lstat(p).st_dev != dev]
+    except OSError:
+        return False
+    if not others:
+        return True
+    mounts = _mounts()
+    disk = _btrfs(os.path.realpath(into), mounts)
+    return disk is not None and all(
+        _btrfs(os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p)), mounts) == disk for p in others)
 
 
 def copy(paths, into, report=None):

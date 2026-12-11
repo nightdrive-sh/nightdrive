@@ -37,12 +37,11 @@ Item {
             FileTile { anchors.centerIn: parent; modelData: cell.modelData; index: cell.index; c: root.c; app: root.app }
         }
 
-        DropArea {
+        FileDrop {
             anchors.fill: parent
             z: -1
             enabled: !root.app.trashShown
-            keys: ["text/uri-list"]
-            onDropped: e => root.app.acts.dropped(e, root.app.path, false)
+            app: root.app; into: root.app.path
         }
         TapHandler { onTapped: root.app.toList() }
         // A plain click on the free space lets go of the marks (#4949)

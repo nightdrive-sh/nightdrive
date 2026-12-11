@@ -23,6 +23,67 @@ sys.path.insert(0, str(HERE))
 import fsops  # noqa: E402
 
 
+class Drop(unittest.TestCase):
+    """A drag let go on a folder (#5028): moved on the same disk, copied onto another"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        (self.home / "into").mkdir()
+        (self.home / "a.txt").write_text("a")
+
+    def cli(self, *args):
+        out = subprocess.run([sys.executable, "-I", HERE / "cli.py", *map(str, args)], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout.splitlines()[-1])
+
+    def other_disk(self):
+        shm = Path("/dev/shm")
+        if not os.access(shm, os.W_OK) or shm.stat().st_dev == self.home.stat().st_dev:
+            self.skipTest("no other disk to write to (/dev/shm)")
+        d = tempfile.TemporaryDirectory(dir=shm)
+        self.addCleanup(d.cleanup)
+        return Path(d.name)
+
+    def test_same_disk_moves_and_undo_puts_back(self):
+        a, into = self.home / "a.txt", self.home / "into"
+        self.assertEqual(self.cli("drop-kind", "--into", into, "--", a), {"kind": "move"})
+        d = self.cli("drop", "--into", into, "--", a)
+        self.assertFalse(a.exists())
+        self.assertTrue((into / "a.txt").exists())
+        self.cli(*d["undo"])
+        self.assertTrue(a.exists())
+
+    def test_another_disk_copies(self):
+        a, into = self.home / "a.txt", self.other_disk()
+        self.assertEqual(self.cli("drop-kind", "--into", into, "--", a), {"kind": "copy"})
+        d = self.cli("drop", "--into", into, "--", a)
+        self.assertEqual(d["made"], [str(into / "a.txt")])
+        self.assertTrue(a.exists())
+
+    def test_link_is_where_it_is_itself(self):
+        link = self.home / "link"
+        link.symlink_to(self.other_disk())
+        self.assertTrue(fsops.same_disk([link], self.home / "into"))
+        self.assertFalse(fsops.same_disk([self.home / "a.txt"], link))      # a folder's link leads there
+
+    def test_gone(self):
+        self.assertFalse(fsops.same_disk([self.home / "a.txt"], self.home / "nowhere"))
+
+    def test_btrfs_subvolumes_are_one_disk(self):
+        """Each has a device number of its own"""
+        mounts = [("/", "btrfs", "/dev/x"), ("/home", "btrfs", "/dev/x"), ("/media/S T", "btrfs", "/dev/y"),
+                  ("/home/net", "fuse.rclone", "r:")]
+        self.assertEqual(fsops._btrfs("/home/me/sub/a", mounts), "/dev/x")
+        self.assertEqual(fsops._btrfs("/homes", mounts), "/dev/x")
+        self.assertEqual(fsops._btrfs("/media/S T/a", mounts), "/dev/y")
+        self.assertIsNone(fsops._btrfs("/home/net/a", mounts))
+        with mock.patch.object(fsops, "_mounts", return_value=[("/", "btrfs", "/dev/x")]), \
+             mock.patch.object(fsops.os, "stat", return_value=mock.Mock(st_dev=-1)):
+            self.assertTrue(fsops.same_disk([self.home / "a.txt"], self.home / "into"))
+
+
 class Names(unittest.TestCase):
     def test_numbered(self):
         self.assertEqual(fsops.numbered("photo.jpg", 2), "photo (2).jpg")

@@ -8,6 +8,8 @@ the window closes (detached), and one that fails partway has "error" beside what
 
   copy --into FOLDER PATH…     copies, " (2)" when a name is taken           undo: trash the copies
   move --into FOLDER PATH…     moves (a rename on the same disk)             undo: move-back
+  drop --into FOLDER PATH…     a drag let go there, as in Finder: moved on the same disk, copied onto another (#5028)
+  drop-kind --into FOLDER PATH…   which of them it would be: {"kind": "move"|"copy"}
   rename PATH NAME             a new name in the same folder                 undo: move-back
   new FOLDER NAME [--dir]      an empty file, or a folder                    undo: trash it
   compress --into FOLDER --name NAME --format zip|tar.gz|tar.xz|tar PATH…   an archive   undo: trash it
@@ -94,6 +96,10 @@ def transfer(op, a):
     return with_undo(result)
 
 
+def drop_kind(a):
+    return "move" if fsops.same_disk(a.paths, a.into) else "copy"
+
+
 def detached(work):
     """work() run in a child in a session of its own, this process waiting for it and passing SIGTERM (the toast's
     Stop) on. The window kills its helper when it closes, and a copy or move cut there is work lost: the child goes on
@@ -139,6 +145,10 @@ def run(a):
     v = a.verb
     if v in ("copy", "move"):
         return transfer(v, a)
+    if v == "drop":
+        return transfer(drop_kind(a), a)
+    if v == "drop-kind":
+        return {"kind": drop_kind(a)}
     if v == "compress":
         fsops.watch_stop()
         return with_undo(pack.compress(a.paths, a.into, a.name, a.format, progress))
@@ -204,7 +214,7 @@ def run(a):
 def parser():
     p = argparse.ArgumentParser(prog="cli.py", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="verb", required=True)
-    for verb in ("copy", "move"):
+    for verb in ("copy", "move", "drop", "drop-kind"):
         s = sub.add_parser(verb)
         s.add_argument("--into", required=True)
         s.add_argument("paths", nargs="+")
@@ -258,7 +268,7 @@ def main(argv=None):
     elif argv[:1] == ["--wire"]:
         argv = unwire(argv[1:])
     a = parser().parse_args(argv)
-    if a.verb in ("copy", "move"):
+    if a.verb in ("copy", "move", "drop"):
         return detached(lambda: answer(a))
     return answer(a)
 

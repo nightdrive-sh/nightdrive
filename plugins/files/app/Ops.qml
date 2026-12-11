@@ -96,6 +96,11 @@ QtObject {
         if (paths.length) change(["move", "--into", into, "--"].concat(paths),
                                  d => d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", "Moving")
     }
+    // A drag from Files let go on a folder: moved on the same disk, copied onto another (cli.py's drop says which it was)
+    function drop(paths, into, label) {
+        if (paths.length) change(["drop", "--into", into, "--"].concat(paths), d => d.made ? "Copied " + count(d.made.length, Format.base(d.made[0] || ""))
+                                 : d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", label)
+    }
     // c and ⏎ on an archive (pack.py, unpack.py): what was left out of an archive as unsafe is said, not hidden
     function compress(paths, into, name, format) {
         if (paths.length) change(["compress", "--into", into, "--name", name, "--format", format, "--"].concat(paths),

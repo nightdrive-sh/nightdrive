@@ -105,8 +105,8 @@ RowLayout {
                         topPadding: home ? 2 : 0         // centred, the glyph sat 1 px above the names' line
                         HoverHandler { id: crumbHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: root.app.go(modelData.path, "") }
-                        // Files dropped on a part of the path go into that folder, as onto a folder's row: moved from
-                        // Files, copied from another app. A frame shows where they would land
+                        // Files dropped on a part of the path go into that folder, as onto a folder's row: moved or
+                        // copied as there. A frame shows where they would land
                         Rectangle {
                             z: -1
                             anchors.fill: parent; anchors.margins: -5; anchors.leftMargin: -7; anchors.rightMargin: -7
@@ -115,11 +115,10 @@ RowLayout {
                             color: root.c.hover
                             border.color: root.c.primary
                         }
-                        DropArea {
+                        FileDrop {
                             id: crumbDrop
                             anchors.fill: parent; anchors.margins: -6
-                            keys: ["text/uri-list"]
-                            onDropped: e => root.app.acts.dropped(e, modelData.path, false)
+                            app: root.app; into: modelData.path
                         }
                     }
                 }
