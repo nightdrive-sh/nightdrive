@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell.Io
 import qs
 import qs.kit
+import "Wrap.js" as Wrap
 
 // One open file: its text in a field of its own (so each file keeps its own undo, cursor and scroll while another is
 // shown), saved on ⌘S through lib/textfile.py. Nothing is saved by itself: a config file half written would be read by
@@ -27,6 +28,7 @@ Item {
     property bool dirty: false
     property bool conflicted: false
     property bool gone: false                   // the file was removed or renamed elsewhere: ⌘S writes it again
+    property bool unbroken: false               // has a word too long to wrap at words (Wrap.js)
     property bool untitled: false               // no file behind it yet (⌘N)
     property var choosePath: null               // function(doc, then(path)): the window's Save picker; "" cancelled
     property bool saving: false                 // from ⌘S, an untitled one's picker too, to its answer
@@ -48,9 +50,16 @@ Item {
     function load(info) {
         path = info.path; name = info.name; dir = info.dir; crlf = info.crlf; writable = info.writable
         base = info.text
-        area.text = info.text
+        put(info.text)
         area.cursorPosition = 0
         dirty = false
+    }
+
+    // A huge word is known before the text is laid out; that there is none any more only after (onTextChanged), or the
+    // old text would be wrapped at words for nothing
+    function put(text) {
+        if (Wrap.unbroken(text)) unbroken = true
+        area.text = text
     }
 
     // An empty untitled doc (⌘N): name "Untitled", "Untitled 2" …; folder where its first save starts
@@ -65,7 +74,7 @@ Item {
     // unsaved; a conflict if the file has changed since that text started from it
     function restore(kept) {
         if (typeof kept.text === "string") {
-            area.text = kept.text
+            put(kept.text)
             dirty = kept.text !== base
             conflicted = dirty && Qt.md5(base) !== kept.base
         }
@@ -161,7 +170,7 @@ Item {
     function replace(text) {
         const at = area.cursorPosition, top = flick.contentY
         base = text
-        area.text = text
+        put(text)
         area.cursorPosition = Math.min(at, text.length)
         flick.contentY = Math.min(top, Math.max(0, flick.contentHeight - flick.height))
         dirty = false
@@ -221,7 +230,9 @@ Item {
             width: flick.width - 56
             height: Math.max(implicitHeight, flick.height - 64)
             textFormat: TextEdit.PlainText
-            wrapMode: TextEdit.WrapAnywhere     // long lines (JSON, CSV) wrap rather than scroll sideways
+            // Long lines (JSON, CSV) wrap rather than scroll sideways: between words, a word cut only when it is longer
+            // than the line (#5016). Anywhere, as that is quick, when one is huge (Wrap.js).
+            wrapMode: root.unbroken ? TextEdit.WrapAnywhere : TextEdit.Wrap
             selectByMouse: true
             persistentSelection: true
             readOnly: !root.writable
@@ -233,7 +244,7 @@ Item {
             selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             cursorDelegate: Rectangle { width: 2; color: root.c.primary; visible: area.cursorVisible }
             onCursorRectangleChanged: flick.follow(cursorRectangle)
-            onTextChanged: { root.dirty = text !== root.base; root.edited() }
+            onTextChanged: { root.dirty = text !== root.base; root.unbroken = Wrap.unbroken(text); root.edited() }
             onCursorPositionChanged: root.edited()
             Keys.onPressed: e => TextKeys.key(e, area)
             FontMetrics { id: fm; font: area.font }
