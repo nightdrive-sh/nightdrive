@@ -250,32 +250,37 @@ def on_hub(r, me):
     return ref
 
 
-def own_files(files, me, host):
-    """This machine's own values among files ({path: blob}), as they go under its name: before joining they are under
-    its hostname (ndsettings.machine()), and its name's own win."""
-    out = {}
+def met(r, me, host):
+    """The last commit this machine shares with the machine in sync named as its hostname, None when it has never
+    synced with one. Before others(), which fetches that one's bundle in a first join too."""
+    head, theirs = r.head(), r.ref("refs/remotes/%s/main" % host) if host != me else None
+    return r.merge_base(head, theirs) if head and theirs else None
+
+
+def own_files(r, mine, me, host, shared):
+    """This machine's own values among mine's files: ({path under its name: blob}, the paths they are at now). Before
+    joining they are under its hostname (ndsettings.machine()), and its name's own win. Where another machine syncs as
+    that hostname (shared, met()), only what differs from what came from it."""
+    files, carried = r.files(mine), r.files(shared)
+    own, at = {}, set()
     for name in (host, me):
         prefix = "machines/%s/" % name
-        out.update({"machines/%s/%s" % (me, p[len(prefix):]): o for p, o in files.items() if p.startswith(prefix)})
-    return out
+        for p, o in files.items():
+            if p.startswith(prefix) and (name == me or carried.get(p) != o):
+                own["machines/%s/%s" % (me, p[len(prefix):])] = o
+                at.add(p)
+    return own, at
 
 
-def moved(files, me, host, own):
-    """files with own (own_files) in place of what is under this machine's name and host, its hostname."""
-    gone = ("machines/%s/" % host, "machines/%s/" % me)
-    return dict({p: o for p, o in files.items() if not p.startswith(gone)}, **own)
-
-
-def joined(r, me, host, mine, result, first=False):
+def joined(r, me, host, mine, result, own, taken):
     """A join's result: result (the settings on the Hub, or this machine's own as the first) with this machine's own
-    values kept, moved from its hostname to its name. Made in the tree, so the folder moves only with a join's write,
-    never when it fails."""
+    values kept (own), moved from its hostname to its name. Made in the tree, so the folder moves only with a join's
+    write, never when it fails."""
     rf, mf = r.files(result), r.files(mine)
-    # The hostname may be another machine's name in sync: then the folder of that name on the Hub is that machine's
-    # values, and taking it away would take them from every machine (#5026). By its bundle, as one that can't be read
-    # is left out of the machines merged. The first machine's result is its own files, that folder too
-    taken = not first and (rule.bundles_dir() / ("%s.bundle" % host)).exists()
-    files = moved(rf, me, me if taken else host, own_files(mf, me, host))
+    # taken: another machine syncs as this one's hostname. The folder of that name is that machine's values then, and
+    # taking it away here would take it from every machine (#5026)
+    gone = ("machines/%s/" % me,) + (() if taken else ("machines/%s/" % host,))
+    files = dict({p: o for p, o in rf.items() if not p.startswith(gone)}, **own)
     # What this machine had on its program list (installed before it joined, its seed) joins the Hub's (#3361): the
     # others install it too
     theirs = programs.load(r.blob(rf.get("programs.json")))
@@ -312,7 +317,10 @@ def run(a, me, joining=False):
     if hub != "ok":
         warnings.append("The Hub is out of reach (%s): merged with what was fetched before" % why
                         if hub == "offline" else "The Hub's sync failed: %s" % why)
+    shared = met(r, me, host) if joining else None
     heads = others(r, me, warnings)
+    # Its bundle, as one that can't be read isn't in heads. As the first machine, nothing but a past sync tells
+    taken = bool(shared or heads and host != me and (rule.bundles_dir() / ("%s.bundle" % host)).exists())
     st["machines"] = sorted(heads)
     pick = show.asker(a, me)
     for _ in range(3):
@@ -325,20 +333,18 @@ def run(a, me, joining=False):
         # A join's own values are replaced by the Hub's, so none of them is sent; the first machine's are all sent,
         # but none of them changed
         st["here"] = [] if joining else show.diff(r, before or known, mine)
+        own, at = own_files(r, mine, me, host, shared) if joining else ({}, ())
         if joining and heads:
             first = sorted(heads)[0]
             theirs, conflicts = merge_all(r, heads[first], {m: h for m, h in heads.items() if m != first}, pick, first)
             known = theirs
-            result = theirs and joined(r, me, host, mine, theirs)
+            result = theirs and joined(r, me, host, mine, theirs, own, taken)
         else:
             result, conflicts = merge_all(r, mine, heads, pick, me)
             if joining and result:
-                result = joined(r, me, host, mine, result, first=True)     # its own values under its name
-        old = mine
-        if joining:
-            # A join moves this machine's own values from its hostname to its name, which changes nothing
-            mf = r.files(mine)
-            old = r.tree(moved(mf, me, host, own_files(mf, me, host)))
+                result = joined(r, me, host, mine, result, own, taken)     # the first: its values under its name
+        # A join moves this machine's own values from its hostname to its name, which changes nothing
+        old = r.tree(dict({p: o for p, o in r.files(mine).items() if p not in at}, **own)) if joining else mine
         got = show.incoming(r, old, result or old, me)
         st.update(would_change=got["used"], kept_own=got["kept"], others_own=got["own"])
         if result:

@@ -133,19 +133,64 @@ class MachinesTest(unittest.TestCase):
         self.assertIsNone(self.a.read("machines/a/idle.json"))
         self.assertEqual(self.a.nd("get", "bar", "opacity"), "60\n")
 
-    def test_a_join_again_from_a_hostname_another_machine_syncs_as(self):
-        """Its sync state wiped, and nothing new on the Hub: the other's values stay then too (#5026)."""
+    def b_joined_from_hostname_a(self):
+        """a with a value of its own, and b, whose hostname is a, joined as b and both in sync."""
         self.a.nsync("join", "--name", "a")
         self.a.nd("override", "--no-apply", "bar", "opacity=60")
         self.a.nsync()
         self.b.env["NIGHTDRIVE_HOST"] = "a"
         self.b.nsync("join", "--name", "b")
         self.a.nsync()      # at b's commit
-        shutil.rmtree(self.b.state)
-        self.b.nsync("join", "--name", "b")
+
+    def a_keeps_its_value(self):
         self.a.nsync()
         for m in (self.a, self.b):
             self.assertEqual(json.loads(m.read("machines/a/bar.json")), {"opacity": 60})
+        self.assertEqual(self.a.nd("get", "bar", "opacity"), "60\n")
+
+    def break_as_bundle(self):
+        with open(os.path.join(self.a.state, "bundles/a.bundle"), "w") as f:
+            f.write("broken")
+        self.a.run("sync")
+
+    def test_a_join_again_from_a_hostname_another_machine_syncs_as(self):
+        """Its sync state wiped: the other's values stay then too, and don't become its own (#5026)."""
+        self.b_joined_from_hostname_a()
+        shutil.rmtree(self.b.state)
+        self.b.write("machines/a/idle.json", '{"off": 60}\n')       # made here while it wasn't joined
+        out = self.b.nsync("join", "--name", "b").stdout
+        self.assertNotIn("bar.json", out)
+        self.assertIsNone(self.b.read("machines/b/bar.json"))
+        self.assertIsNone(self.b.read("machines/a/idle.json"))
+        self.assertEqual(json.loads(self.b.read("machines/b/idle.json")), {"off": 60})
+        self.assertEqual(self.b.nd("get", "bar", "opacity"), "100\n")
+        self.a_keeps_its_value()
+
+    def test_a_join_cut_short_then_again(self):
+        """Stopped after its files were written, before its name was (#5026)."""
+        self.b_joined_from_hostname_a()
+        os.unlink(os.path.join(self.b.state, "machine"))
+        self.b.nsync("join", "--name", "b")
+        self.assertIsNone(self.b.read("machines/b/bar.json"))
+        self.a_keeps_its_value()
+
+    def test_a_join_again_when_no_bundle_can_be_read(self):
+        """As the first machine, but with another's values in its files (#5026)."""
+        self.b_joined_from_hostname_a()
+        shutil.rmtree(self.b.state)
+        self.break_as_bundle()
+        self.assertIn("a's bundle can't be read", self.b.nsync("join", "--name", "b").stdout)
+        self.assertIsNone(self.b.read("machines/b/bar.json"))
+        self.a_keeps_its_value()
+
+    def test_a_join_again_under_a_new_name_takes_its_values_along(self):
+        """Its old name's bundle on the Hub isn't taken for another machine's values: they are its own."""
+        self.b.nsync("join", "--name", "bhost")
+        self.b.nd("override", "--no-apply", "bar", "opacity=40")
+        self.b.nsync()
+        shutil.rmtree(self.b.state)
+        self.b.nsync("join", "--name", "b")
+        self.assertEqual(json.loads(self.b.read("machines/b/bar.json")), {"opacity": 40})
 
     def test_a_join_from_the_hostname_of_a_machine_whose_bundle_is_broken(self):
         """Left out of the merge, but its values come with another machine's bundle and stay (#5026)."""
@@ -156,10 +201,7 @@ class MachinesTest(unittest.TestCase):
         self.a.nd("override", "--no-apply", "bar", "opacity=60")
         self.a.nsync()
         c.nsync("join", "--name", "c")
-        bundle = os.path.join(self.a.home, ".local/state/nightdrive/sync/bundles/a.bundle")
-        with open(bundle, "w") as f:
-            f.write("broken")
-        self.a.run("sync")
+        self.break_as_bundle()
         self.b.env["NIGHTDRIVE_HOST"] = "a"
         out = self.b.nsync("join", "--name", "b").stdout
         self.assertIn("a's bundle can't be read", out)
