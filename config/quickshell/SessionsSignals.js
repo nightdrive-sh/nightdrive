@@ -25,9 +25,15 @@ function status(s) {
     return s.asking ? "asking" : s.done ? "done" : s.state === "working" ? "working" : "waiting"
 }
 
-// window: its terminal's address, the id Companion's page opens a session by (push, #4361); "" for a Tasks run
+// window: its terminal's address as hyprctl has it, the id Companion's page opens a session by (push, #4361); "" for a
+// Tasks run. The bar's own has no 0x, and a run's is "task-ID" (Claude.qml): a push with either opened nothing (#5034)
+function win(s) {
+    var a = String(s.address || "").replace(/^0x/, "")
+    return !a || a.indexOf("task-") === 0 ? "" : "0x" + a
+}
+
 function data(s) {
-    return { id: s.id || "", name: s.name || "", task: task(s.name), dir: s.dir || "", window: s.address || "" }
+    return { id: s.id || "", name: s.name || "", task: task(s.name), dir: s.dir || "", window: win(s) }
 }
 
 // prev: address → { s, asking, done, missing } as step() last left it, or null on the first look (nothing is news

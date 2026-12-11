@@ -87,12 +87,20 @@ def run_looks(looks):
     return json.loads(found.group(1))
 
 
+# Companion opens a session by its window (#5034): hyprctl's address, with the 0x the bar leaves out; none for a Tasks run
+WINDOW_LOOKS = [
+    [[s("aaaaf9d1cef0"), s("task-run1", task=5034)], T],
+    [[s("aaaaf9d1cef0", asking=True, waitingFor="input needed"), s("task-run1", task=5034, done=True)], T + 4],
+]
+
+
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
 class SessionsSignals(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.out = run_looks(LOOKS)
         cls.keyed = run_looks(KEY_LOOKS)
+        cls.windows = run_looks(WINDOW_LOOKS)
 
     def topics(self, i):
         """A look's events (session.status aside, test_status)"""
@@ -105,16 +113,20 @@ class SessionsSignals(unittest.TestCase):
         self.assertEqual(self.topics(0), [])
         self.assertEqual(self.topics(1), [("session.started", "sid-b")])
         self.assertEqual(self.out[1][0][1], {"id": "sid-b", "name": "plain", "task": 0, "dir": "/home/u/dotfiles",
-                                             "window": "b"})
+                                             "window": "0xb"})
         self.assertEqual(self.topics(2), [])
 
     def test_waiting(self):
         self.assertEqual(self.topics(3), [("session.waiting", "sid-a")])
         self.assertEqual(self.out[3][0][1], {"id": "sid-a", "name": "#3757 Signals 4b", "task": 3757,
-                                             "dir": "/home/u/dotfiles", "window": "a", "reason": "permission",
+                                             "dir": "/home/u/dotfiles", "window": "0xa", "reason": "permission",
                                              "what": "Bash"})
         self.assertEqual(self.topics(4), [("session.waiting", "sid-b")])   # a still asks: once
         self.assertEqual(self.out[4][0][1]["reason"], "question")
+
+    def test_window(self):
+        self.assertEqual([(t, d["window"]) for t, d, _, kind in self.windows[1] if kind == "event"],
+                         [("session.waiting", "0xaaaaf9d1cef0"), ("session.done", "")])
 
     def test_done(self):
         self.assertEqual(self.topics(5), [("session.done", "sid-a")])

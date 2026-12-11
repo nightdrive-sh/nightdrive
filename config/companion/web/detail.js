@@ -175,12 +175,14 @@ const TALK = `<button class="pill" data-act="write" aria-label="Write">${icon("k
 function frame(state) {
   if (!view) return;
   const s = state?.sessions?.find(x => x.id === view.id);
-  const [text, colour] = s ? label(s) : ["Ended", "var(--dim)"];
+  // Ended only once the computer's state says so: a tapped notification opens the view before the first one comes (#5034)
+  const name = s ? s.name || s.project : state ? "The session has ended" : "Loading…";
+  const [text, colour] = s ? label(s) : [state ? "Ended" : "", "var(--dim)"];
   // Under the name, after its project: what it is doing (Working · 5 min), where the eye already is
   const what = `<em style="color:${colour}">${esc(text)}</em>`;
   // The head as the apps' frame's (#4372, appframe.css .af-head): ← back where it was opened from (the home, Sessions,
   // a task's page), the name over its line, a Tasks run's Done and the connection's dot (a phone's) at its end
-  const head = `${backButton()}<div class="af-names"><h2 class="af-name">${esc(s ? s.name || s.project : "The session has ended")}</h2>
+  const head = `${backButton()}<div class="af-names"><h2 class="af-name">${esc(name)}</h2>
     <div class="af-count">${s?.name ? `${esc(s.project)} · ${what}` : what}</div></div>
     ${s?.run ? taskButtonHTML(s.task, "dtask") : ""}${linkMark()}`;
   // Away from the computer (presence.js) the field is always there, at the computer behind Write (#4990); the change
@@ -193,6 +195,9 @@ function frame(state) {
   view.bar.dock(docked);
   view.el.classList.toggle("dock-row", docked && free);
   view.bar.tools(docked && free ? tools(s) : "");
+  // Gone, and its conversation with it (none came): said, as an empty box looks broken
+  if (state && !s && !view.logSig) view.el.querySelector(".log").innerHTML =
+    '<div class="msg tool">No longer running on the computer</div>';
   if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
   if (view.logSig && live() !== view.live) draw(false);     // done now: its newest step goes into its run
   // the buttons stay as they are under a held Answer (not taken from under the finger), and when nothing changed
