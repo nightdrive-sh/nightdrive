@@ -35,22 +35,27 @@ def own_bundle(r, me):
         return False        # a commit this repository hasn't got
 
 
-def take_back(r, me, warnings):
+def take_back(r, me):
     """The commit of the bundle this machine sent under its name before it was reinstalled, fetched to be merged as
-    the others' are. None when it can't be read: its values still come back from the others' bundles."""
-    try:
-        head = r.fetch(str(_bundle(me)), me, OLD)
-        r.files(head)
-        return head
-    except git.GitError as e:
-        warnings.append("%s's bundle from before can't be read (%s): left out" % (me, e))
-        return None
+    the others' are. GitError when it can't be read: the join stops, as it would send its own over it."""
+    head = r.fetch(str(_bundle(me)), me, OLD)
+    r.files(head)
+    return head
 
 
-def taken_back(r, me):
-    """After the join: the name is this machine's own, also when it joins again."""
-    for ref in (OLD, _remote(me)):
+def fetched(r):
+    """The refs of the machines fetched so far."""
+    return set(r.text("for-each-ref", "--format=%(refname)", "refs/remotes/").split())
+
+
+def forget(r, refs):
+    for ref in sorted(refs):
         r.git("update-ref", "-d", ref)
+
+
+def name_taken(r, me):
+    """After the join: the name is this machine's own, also when it joins again."""
+    forget(r, (OLD, _remote(me)))
 
 
 def met(r, me, host):

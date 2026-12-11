@@ -293,6 +293,23 @@ class MachinesTest(unittest.TestCase):
         self.b.nsync("join", "--name", "b")
         self.a_keeps_its_value()
 
+    def test_an_old_bundle_that_cant_be_read_stays(self):
+        """Stopped before this machine's own is sent over it (#5027)."""
+        self.a_and_b()
+        self.break_as_bundle()
+        sent = self.hub.mem.files[("settings", "a.bundle")]["hash"]
+        c = self.reinstall_a()
+        self.assertIn("can't be read", c.nsync("join", "--reinstalled", code=1).stderr)
+        self.assertIsNone(c.read("machines/a/bar.json"))
+        self.assertEqual(self.hub.mem.files[("settings", "a.bundle")]["hash"], sent)
+
+    def test_a_join_tried_under_another_name_first(self):
+        """It fetched the machine's own bundle as another's; its own name is still its own (#5027)."""
+        self.a_and_b()
+        shutil.rmtree(self.b.state)
+        self.b.nsync("join", "--dry-run")
+        self.b.nsync("join", "--name", "b")
+
     def test_a_restored_machine_takes_its_newer_values(self):
         """Back from a backup older than its last sync: the values sent since win over the restored ones (#5027)."""
         self.a_and_b()

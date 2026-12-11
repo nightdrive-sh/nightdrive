@@ -277,14 +277,19 @@ def run(a, me, joining=False):
     if hub != "ok":
         warnings.append("The Hub is out of reach (%s): merged with what was fetched before" % why
                         if hub == "offline" else "The Hub's sync failed: %s" % why)
+    refs = join.fetched(r)
     shared = join.met(r, me, host) if joining else None
     heads = others(r, me, warnings)
     # Its bundle, as one that can't be read isn't in heads. As the first machine, nothing but a past sync tells
     taken = bool(shared or heads and host != me and (rule.bundles_dir() / ("%s.bundle" % host)).exists())
     st["machines"], st["reinstalled"] = sorted(heads), again
-    old_me = join.take_back(r, me, warnings) if again else None
-    if old_me:
-        heads[me] = old_me
+    if again:
+        try:
+            heads[me] = join.take_back(r, me)
+        except git.GitError as e:
+            raise Stop("The settings on the Hub under %s can't be read (%s). Nothing changed: if a newer Nightdrive "
+                       "made them, nightdrive update first; or join as another: nightdrive sync join --name OTHER"
+                       % (me, e))
     pick = show.asker(a, me)
     for _ in range(3):
         head = r.head()
@@ -334,8 +339,7 @@ def run(a, me, joining=False):
             continue
         if joining:
             (rule.sync_dir() / "machine").write_text(me + "\n")
-            if again:
-                join.taken_back(r, me)
+            join.name_taken(r, me)
         if known:
             # The others' changes merged now aren't this machine's to send; said before the apply, which may be cut off
             r.set_sent(merge_all(r, known, heads, lambda *x: "there", me)[0])
@@ -350,6 +354,9 @@ def run(a, me, joining=False):
         break
     else:
         st.update(state="error", error="The settings kept changing during the sync: run it again")
+    if joining and st["state"] != "ok":
+        # A join tried under another name fetches this machine's own bundle as another's (join.own_bundle())
+        join.forget(r, join.fetched(r) - refs)
     if not a.dry_run:
         hubsettings.write_json(status_file(), st)
     return st
