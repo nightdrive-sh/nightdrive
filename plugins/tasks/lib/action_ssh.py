@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""A command action whose folder is on another computer (HOST:PATH, #5024): run there over ssh, as the project's runs
+are (remote.py), while its log and how it ended stay here as any other's (action_run.py).
+
+One ssh connection for the run, not a unit of its own there: a link that drops ends the run here as failed, within ~30 s
+(remote.SSH_OPTS), and what it had begun there may go on, which the log and the notification say."""
+
+import shlex
+
+import remote
+
+# ssh's own "couldn't connect" and "the connection broke". The command's own 255 becomes 254 (argv), so it isn't taken
+# for that
+NO_LINK = 255
+
+
+def argv(where, command, terminal=False):
+    """The ssh that runs command in where. A login shell there: a plain ssh command's PATH has none of the user's own"""
+    host, path = remote.parse(where)
+    script = (f"cd -- {remote.shell_path(path)} || exit 1; bash -c {shlex.quote(command)}; code=$?; "
+              f"[ $code -ne {NO_LINK} ] || code={NO_LINK - 1}; exit $code")
+    # In a terminal ssh may ask (a passphrase, a new host), so not BatchMode, its first option
+    opts = ("-t", *remote.SSH_OPTS[2:]) if terminal else remote.SSH_OPTS
+    return [*remote.SSH, *opts, "--", host, "bash -lc " + shlex.quote(script)]
+
+
+def lost(where, code):
+    """What to say of a run whose connection failed, "" for one that ended by itself (or ran here)"""
+    there = remote.parse(where)
+    if not there or code != NO_LINK:
+        return ""
+    return f"No connection to {there[0]}. If the command had begun, it may still be running there."

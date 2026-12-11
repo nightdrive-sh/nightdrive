@@ -400,11 +400,6 @@ class Claude(unittest.TestCase):
         first = self.calls(log, 1)[0]
         self.assertIn("tasks_action_set tool (project: Nightdrive)", first["argv"][-1])
         self.assertIn(f"You work in {first['cwd']}, the project's", first["argv"][-1])
-        # On another computer, whose ssh isn't asked here: the folder written as it is kept
-        far = self.tasks("list-new", "--json", "Far")["id"]
-        kept = Path(str(self.env["NIGHTDRIVE_TASKS_DIR"]) + "-config") / "folders.json"
-        kept.write_text(json.dumps({**json.loads(kept.read_text()), far: "host:/srv/app"}))
-        self.assertIn("another computer", self.tasks("action", "Far", "--new", ok=False).stderr)
         # One without a folder: no task is left behind
         self.tasks("list-new", "Loose")
         self.assertIn("has no folder", self.tasks("action", "Loose", "--new", ok=False).stderr)

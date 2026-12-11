@@ -11,6 +11,7 @@ import action_state
 import action_store
 import build
 import folders
+import handoff
 import own_list
 import remote
 import store
@@ -29,17 +30,41 @@ def project(a):
     return store.find_list(mine)
 
 
+# A session on another computer (remote_calls.py)
+
+def there(x, lst, host):
+    """Whether an action runs on host"""
+    where = remote.parse(action_state.folder(x, lst)) if lst or x["dir"] else None
+    return bool(where) and where[0] == host
+
+
+def may(lst, *actions):
+    """A session on another computer sets and runs only what runs on that computer (#5024): never a command that a
+    click would run on this one. Nor does it see the others, whose last lines may hold anything (listing)"""
+    host = handoff.asked_from()
+    for x in actions if host else ():
+        if x and not there(x, lst, host):
+            raise ValueError(f"{x['name']} doesn't run on {host}: a session there sets and runs only actions that do, "
+                             "in a project whose folder is there.")
+
+
+def seen(actions, lists):
+    host = handoff.asked_from()
+    return [x for x in actions if there(x, lists.get(x["list"]), host)] if host else actions
+
+
 # Listing
 
 def listing(a):
     loaded = store.load()
     if a.project:
         lst = store.find_list(a.project)
-        rows = [action_state.row(x, lst, loaded) for x in action_state.of_project(lst, loaded)]
+        rows = [action_state.row(x, lst, loaded)
+                for x in seen(action_state.of_project(lst, loaded), {lst["id"]: lst})]
         return {"project": lst["name"], "actions": rows} if a.json else text(rows) or \
             f"{lst['name']} has no actions: tasks action {lst['name']!r} --add NAME --cmd CMD."
     lists = {l["id"]: l for l in store.lists()}
-    rows = [action_state.row(x, lists.get(x["list"]), loaded) for x in action_store.load()
+    rows = [action_state.row(x, lists.get(x["list"]), loaded) for x in seen(action_store.load(), lists)
             if x["kind"] == action_store.BUILD or x["list"] in lists]
     return {"actions": rows} if a.json else text(rows, True) or "No actions: tasks action PROJECT --add NAME --cmd CMD."
 
@@ -97,9 +122,8 @@ def given(a, was, lst):
     if a.dir is not None:
         if was["kind"] == action_store.BUILD:
             raise ValueError("A build runs in its repo's checkout.")
-        new["dir"] = action_store.folder(a.dir, folders.folder(lst))
-        if remote.parse(new["dir"]) and new["kind"] != action_store.CLAUDE:
-            raise ValueError("A command runs on this computer: give a folder here, and use ssh in the command.")
+        if a.dir != was["dir"]:
+            new["dir"] = action_store.folder(a.dir, folders.folder(lst))
     new = action_store.checked(new)
     # A name kept isn't asked about: two repos' builds may be called alike (TestFlight), and each is changed by its id
     for x in action_state.of_project(lst) if a.add is not None or new["name"] != was["name"] else []:
@@ -125,13 +149,18 @@ def wanted(a, lst):
     """(was, new) of --add, --edit or --set"""
     was, name = named(a, lst)
     base = was or action_store.whole({"kind": action_store.COMMAND, "id": action_store.new_id(), "list": lst["id"], "name": name})
-    return was, given(a, base, lst)
+    new = given(a, base, lst)
+    may(lst, was, new)
+    return was, new
 
 
 def change(a, lst):
     was, new = wanted(a, lst)
     if was:
         action_gate.keep(was, new)
+    far = remote.parse(new["dir"])
+    if far and not (was and was["dir"] == new["dir"]):      # its full path there, or ValueError: no such folder
+        new["dir"] = remote.join(far[0], remote.check(new["dir"])["dir"])
     new, token = action_store.put(new, was)
     r = action_state.row(new, lst, store.load())
     return dict(r, undo=token, made=was is None) if a.json else f"{'Changed' if was else 'Added'}: {new['name']}"
@@ -139,6 +168,7 @@ def change(a, lst):
 
 def remove(a, lst):
     action = action_state.find(lst, a.remove)
+    may(lst, action)
     action_gate.keep(action, None)
     if action_state.row(action, lst, store.load())["running"]:
         raise ValueError(f"{action['name']} runs now: remove it once it has ended.")
@@ -149,6 +179,7 @@ def remove(a, lst):
 
 def run(a, lst):
     action = action_state.find(lst, a.run)
+    may(lst, action)
     as_shown(action, lst, a.shown)
     action_gate.ask(action, a.yes, a.json)
     action_state.start(action, lst)
@@ -180,8 +211,14 @@ def as_shown(action, lst, window=None):
 
 def card(a, lst):
     """What the card of a run, a change or a removal shows besides the call's own arguments"""
+    host = handoff.asked_from()
+    return {**({"Asked by": f"A session on {host}"} if host else {}), **card_rows(a, lst)}
+
+
+def card_rows(a, lst):
     if a.run is not None:
         action = action_state.find(lst, a.run)
+        may(lst, action)
         out = {"Project": lst["name"], "Action": action["name"], **facts(action, lst)}
         if action["kind"] == action_store.BUILD:
             new = build.status(action["checkout"], action)["new"]

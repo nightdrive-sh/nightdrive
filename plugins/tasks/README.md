@@ -131,7 +131,7 @@ at your screen's scale, with the menu or launcher level the change is in open, a
 (`tasks try ID [app:NAME|terminal|sandbox]`, `--list`; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher`,
 `sandbox:desktop` pick what opens). A branch that changes only documentation (`*.md`, `docs/`) has no Try, only Land.
 
-**Actions** are what a project needs run by hand (publish the website to staging, deploy to production), set on this
+**Actions** are what a project needs run by hand (publish the website to staging, deploy to production), kept on this
 computer alone. The **Actions** button left of New task (`⇧A`) opens their menu, in groups, with how each last went, the
 log of one that runs or failed, and **Edit or remove…**; the button turns while one runs and has a red dot after a
 failure. **New action…** opens a conversation with Claude, which plans the action with you and adds it. In a terminal,
@@ -170,7 +170,8 @@ there and shows no Try or Land: the host's own `CLAUDE.md` decides how Claude wo
 Claude account and MCP servers, not this computer's. **Terminal** tells you the `ssh` command that opens the session there.
 Nightdrive's tools for the task come along: `tasks_done`, `tasks_edit` (waiting, a note, a step), `tasks_get`,
 `tasks_list`, `tasks_add`, `tasks_run`, `tasks_message`, `tasks_pm_message`, `inbox_post`, `inbox_update`, `mail_draft`
-(a draft in Mail, nothing sent) and `remind_add` are made here, as that session, so its Needs you, Inbox messages, cards
+(a draft in Mail, nothing sent), `remind_add` and the project's actions that run there (`tasks_actions`,
+`tasks_action_set`, `tasks_action_run`) are made here, as that session, so its Needs you, Inbox messages, cards
 and your Access are as for a run here. So its Project Manager starts its tasks' runs too, working where a Do task would:
 its `dir` is a folder on that host, and it can't ask for a terminal. Files it attaches (to Inbox or a draft) are copied
 over from the host (20 MB a call); a button that opens a path or runs a command can't come from there, and a step's
@@ -179,6 +180,10 @@ command runs on the host: its Run and copy give `ssh -t HOST '…'`. Starting or
 count there, and the card says which computer asks. A call made while the link is down waits and is made once it is back.
 Stop with the host out of reach ends the run here only (the thread says so): a turn still going there ends on its own,
 and the next Do task or message finds it. A start whose connection broke shows the turn once the host answers.
+
+Its **actions** run there too: a command over ssh in the folder there (`--dir` is a folder on that host), with its log
+and how it went here, and Claude's as any run. A lost connection ends a command's run as *cut off* within half a
+minute; what it had begun may go on there.
 
 Ask a session there to open its site in your browser and it opens here (`open_address`), after one Allow per site on a
 card that says which computer asks:

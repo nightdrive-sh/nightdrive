@@ -10,7 +10,7 @@ in the menu's order. An ACTION:
     kind      command: run with bash in the background (action_run.py), or in a terminal (terminal: true)
               claude: an instruction a Claude session of its own carries out (action_claude.py)
               build: a repo's build (build.py, #4393), which takes in the tasks landed since the last one
-    name, command (claude: instruction), dir ("" for the project's folder), group (the menu's section), icon (Lucide)
+    name, command (claude: instruction), dir ("" for the project's folder; HOST:PATH on another computer), group (the menu's section), icon (Lucide)
     confirm   asked before every run, whoever starts it (action_gate.py): a deploy to production
     checkout, log     a build's: its repo, and the file its output goes to ("" for build.py's own)
 
@@ -178,14 +178,18 @@ def checked(a):
 
 
 def folder(given, base):
-    """An action's folder as it is kept: "" for the project's, else a whole path (a relative one is in the project's);
-    HOST:PATH only where a Claude session may work (checked by the caller)"""
+    """An action's folder as it is kept: "" for the project's, else a whole path (a relative one is in the project's).
+    In a project whose folder is on another computer it is one there: HOST:PATH, which the caller looks at"""
     given = (given or "").strip()
     if not given or remote.parse(given):
         return given
+    there = remote.parse(base)
+    if there:
+        host, path = there
+        return remote.join(host, given if given.startswith("~") else os.path.normpath(os.path.join(path, given)))
     full = os.path.expanduser(given)
     if not os.path.isabs(full):
-        if not base or remote.parse(base):
+        if not base:
             raise ValueError(f"{given} isn't a whole path, and the project has no folder on this computer.")
         full = os.path.join(base, full)
     if not os.path.isdir(full):

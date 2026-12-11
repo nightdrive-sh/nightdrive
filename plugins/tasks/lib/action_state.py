@@ -3,7 +3,8 @@
 run went, and a run started.
 
     actions.json (~/.local/state/nightdrive/tasks): {id: {running, last, task}}
-        running: {at, pid, by} while a command's run goes on; last: how the last one ended {at, ended, code, tail};
+        running: {at, pid, by} while a command's run goes on; last: how the last one ended {at, ended, code, tail,
+        lost: no connection to the computer it runs on};
         task: a Claude action's task (its UID), whose session does it (action_claude.py)
     actions/ID.log, actions/.ID.lock: the last run's output, and the lock its runner holds (as a build's, #4699)
 
@@ -152,10 +153,8 @@ def start(action, lst):
     if action["kind"] == action_store.CLAUDE:
         action_claude.start(action, lst, where)
         return
-    if remote.parse(where):
-        raise ValueError(f"{where} is on another computer: give the action a folder here (--dir), and use ssh in its "
-                         "command.")
-    if not os.path.isdir(where):
+    there = remote.parse(where)     # run over ssh (action_ssh.py), which says so itself when it isn't there
+    if not there and not os.path.isdir(where):
         raise ValueError(f"No such folder: {where}")
     private.folder(LOGS)        # a deploy's output may hold what only its user should read
     with store.locked():        # two starts at once: the second finds the first's
@@ -166,5 +165,5 @@ def start(action, lst):
         save(action["id"], st)
     run = background.script("action_run.py", action["id"], where)
     if action["terminal"]:
-        run = [TERMINAL, "--dir", where, "--class", "floating-tui", "--wait", "--", *run]
+        run = [TERMINAL, "--dir", os.path.expanduser("~") if there else where, "--class", "floating-tui", "--wait", "--", *run]
     background.start(run)

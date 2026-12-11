@@ -132,13 +132,25 @@ def folder_of(sid):
         return ""
 
 
+def said(where):
+    """The folder in words, for a prompt: PATH on HOST"""
+    there = parse(where)
+    return f"{there[1]} on {there[0]}" if there else where
+
+
+def shell_path(path):
+    """The path quoted for the shell of the command ssh runs there (#4709): a space in it broke the cd. ~/ stays
+    outside the quotes, for that shell to expand"""
+    home = re.match(r"~[A-Za-z0-9._-]*(?=/|$)", path)
+    if not home:
+        return shlex.quote(path)
+    rest = path[home.end():].lstrip("/")
+    return home.group() + ("/" + shlex.quote(rest) if rest else "")
+
+
 def terminal_hint(where, sid):
     host, path = parse(where)
-    # The path quoted in the command ssh runs there too (#4709): a space in it broke the cd. ~/ stays outside the
-    # quotes, for that shell to expand
-    home = re.match(r"~[A-Za-z0-9._-]*(?=/|$)", path)
-    rest = path[home.end():].lstrip("/") if home else path
-    there = (home.group() + ("/" + shlex.quote(rest) if rest else "")) if home else shlex.quote(path)
+    there = shell_path(path)
     return (f"This session runs on {host}: open it there with `ssh -t {host} "
             f"{shlex.quote(f'cd {there} && claude --resume {sid}')}`.")
 

@@ -29,13 +29,14 @@ import work_test  # noqa: E402
 FAKE_SSH = f"""#!{sys.executable}
 import os, sys
 a = sys.argv[1:]
-while a and a[0] == "-o":
-    a = a[2:]
+while a and a[0] in ("-o", "-t"):
+    a = a[1 if a[0] == "-t" else 2:]
 a = a[1:] if a[:1] == ["--"] else a
 host, cmd = a[0], a[1]
 if host == "nowhere":
     sys.stderr.write("ssh: Could not resolve hostname nowhere\\n")
     sys.exit(255)
+os.environ["FAKE_HOST"] = host
 os.execvp("sh", ["sh", "-c", cmd])
 """
 

@@ -14,6 +14,7 @@ import action_store
 import handoff
 import numbering
 import one_run
+import remote
 import runs
 import store
 import track
@@ -132,5 +133,5 @@ def guard(ref):
 def go(n, action, where, text, begun, given):
     """begun: its session goes on as it was, on its own model and effort"""
     model, effort = ("", "") if begun else (handoff.MODEL, handoff.EFFORT)
-    extra = "" if begun else FIRST.format(name=action["name"], where=where)
+    extra = "" if begun else FIRST.format(name=action["name"], where=remote.said(where))
     work.start(str(n), "do", text, model, effort, given, handoff.opener(handoff.caller()), extra=extra)

@@ -17,6 +17,7 @@ leaves this computer, whatever Access lets Claude read here. Text and the attach
 open_address (#4644) opens a page in the browser here; a localhost in it is the host's (remote_address.py).
 A step's command (tasks_edit step_command, #4702) is the host's too: it is kept as `ssh -t HOST 'COMMAND'`, so the
 step's Run and Copy run it there, not in a shell here.
+A project's actions (#5024): it lists, sets and runs those that run on its own host, no others (action_cli.may).
 """
 
 import base64
@@ -40,11 +41,12 @@ SERVER = HERE.parents[2] / "config/mcp/server.py"
 # The tools a remote session gets: its own task's (done, waiting, a note, a step), others' to read, to write to and
 # to start (a project manager there hands work on, #4294), Inbox, the project manager, and what it leaves the user
 # when it finishes: a draft in Mail, a reminder (#4294); and a mail the user gave it (mail_refused, #4624), not the
-# tools that find others; and a web page in the user's browser (#4644). Nothing else that acts on this desktop: tasks_run's terminal and a dir here aren't taken
+# tools that find others; and a web page in the user's browser (#4644); and its project's actions, where New action…
+# plans one there (#5024). Nothing else that acts on this desktop: tasks_run's terminal and a dir here aren't taken
 # (run_args)
 TOOLS = ("tasks_get", "tasks_list", "tasks_add", "tasks_edit", "tasks_done", "tasks_run", "tasks_message",
          "tasks_pm_message", "inbox_post", "inbox_update", "mail_draft", "mail_thread",
-         "remind_add", "open_address")
+         "remind_add", "open_address", "tasks_actions", "tasks_action_set", "tasks_action_run")
 FILE_ARGS = ("attachments",)
 HOST_ACTIONS = ("open", "run")      # buttons whose path or folder would be the host's
 LIST_TIMEOUT = 30       # s
@@ -158,6 +160,12 @@ def tools(host="", env=None):
             t = dict(t, description=t.get("description", "") + (
                 f" This session runs on {host or 'another computer'}: a step_command is a command there, as you would "
                 f"run it in your shell; the user's Run and Copy give it as ssh -t {host or 'HOST'} '…'."))
+        if t["name"] in ("tasks_actions", "tasks_action_set", "tasks_action_run"):
+            t = dict(t, description=t.get("description", "") + (
+                f" This session runs on {host or 'another computer'}: it has only the actions that run there, in a "
+                "project whose folder is there. Such an action runs on this computer, over ssh, its command as you "
+                "would run it in your shell; its log is on the user's computer, which you can't read (last.tail has "
+                "a failure's last lines)."))
         if t["name"] == "tasks_run":
             t = dict(t, description=t.get("description", "") + (
                 f" This session runs on {host or 'another computer'}: dir is a folder there (a full path or ~/…), "
@@ -259,6 +267,8 @@ def _apply(sid, call, host):
         why = mail_refused(sid, call.get("arguments") or {})
         if why:
             return error(why)
+    if name.startswith("tasks_action") and not host:     # action_cli.may couldn't tell what runs there
+        return error("This session's host isn't known, so which actions run there can't be told.")
     env = {}
     if name == "open_address":
         if not host:

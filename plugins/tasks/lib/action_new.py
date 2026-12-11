@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """New action… (#5013): an action planned with the user in a Claude conversation, which adds it with tasks_action_set
 (its card shows what will run). The conversation is a task's, as a Claude action's run is (action_claude.py), in the
-project's own folder and no worktree: the script an action runs must be there, where the action runs it."""
+project's own folder and no worktree: the script an action runs must be there, where the action runs it. A folder on another
+computer has it there, with the tools of remote_calls.py, and the action is kept here as any other (#5024)."""
 
 import re
 
@@ -37,13 +38,10 @@ def start(lst):
     where = folders.folder(lst)
     if not where:
         raise ValueError(f"{lst['name']} has no folder on this computer: tasks folder {lst['name']!r} PATH sets one.")
-    if remote.parse(where):     # Claude there has no tool to add it with, and a command runs only here
-        raise ValueError(f"{lst['name']}'s folder is on another computer, and its actions run on this one: add one with "
-                         f"tasks action {lst['name']!r} --add NAME --cmd CMD --dir FOLDER.")
     task = action_claude.make({"name": NAME, "instruction": NOTE.format(project=lst["name"])}, lst)
     try:
         r = work.start(str(task["number"]), "do", None, handoff.MODEL, handoff.EFFORT, where,
-                       handoff.opener(handoff.caller()), extra=FIRST.format(project=lst["name"], where=where))
+                       handoff.opener(handoff.caller()), extra=FIRST.format(project=lst["name"], where=remote.said(where)))
     except BaseException:
         action_claude.unmake(task["id"])
         raise
