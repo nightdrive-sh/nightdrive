@@ -1,14 +1,17 @@
 # Settings on several machines
 
-`nightdrive sync` works for the settings already in the shared folder: the theme, the top bar, app keys, the launcher's
-apps, notifications and their sounds, the screensaver, Home's favorites, the plugins turned off, your themes and
-Claude's write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)), and it installs the
-programs you installed on another machine ([Programs](#programs)). The rest of the table
-below is still in its old place and moves in area by area; until then this page is also the plan for them.
+`nightdrive sync` makes your settings the same on every machine you use, and installs there the programs you
+installed on another ([Programs](#programs)). What belongs to the hardware stays with each machine: displays, mice,
+keyboards and audio devices.
 
-`nightdrive sync` makes most settings the same on every machine you use: the theme, the top bar, keys, the launcher,
-your mail and calendar accounts. What belongs to the hardware stays with each machine: displays, mice, keyboards and
-audio devices. It runs when you run it; nothing syncs in the background.
+Today it syncs the settings already in the shared folder: the theme, the top bar, app keys, the launcher's apps,
+notifications and their sounds, the screensaver, Home's favorites, the plugins turned off, your themes and Claude's
+write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below
+(mail and calendar accounts among them) is still in its old place and moves in area by area; until then this page is
+also the plan for them.
+
+A change comes to a machine only when you run `nightdrive sync` there: the Hub carries what each machine sent in the
+background, but nothing is changed on a machine without you.
 
 ## How it works
 
@@ -38,7 +41,8 @@ nightdrive sync --dry-run        # what a sync would send and change, without ch
 nightdrive sync status [--json]  # what changed here since the last sync, and on the others (as last fetched)
 ```
 
-The first machine to join puts its settings on the Hub; the next one takes them (its own stay in the history). A
+The first machine to join puts its settings on the Hub; the next one takes them (its own stay in the history), so
+join first on the machine set up the way you like. A
 sync prints each setting it changed here (`theme.json › color: "violet" → "teal"`) and says when this machine's
 bundle is on the Hub. Settings › Hub has *Sync settings* with the last sync's time.
 
@@ -180,6 +184,7 @@ themselves.
 | Mouse wheel speed: `mouse-scroll` | the mouse |
 | Audio: `eq-last`, `airpods/`, `anc/`, `max-volume/`, `jack/` | the machine's audio devices |
 | Night light: `nightlight` | on or off for the screen you are at, like a lamp |
+| Font: `font` (Settings › Theme › Font) | for now, while the fonts are on trial |
 | Recorder's mic | the machine's microphones |
 | VNC Display: `~/.config/nightdrive/vnc-display/` | the devices paired with this machine, and its key |
 | Backup: `backup.conf`, `backup-excludes.txt` | each machine backs up its own disk |
