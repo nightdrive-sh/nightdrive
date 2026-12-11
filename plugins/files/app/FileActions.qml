@@ -197,7 +197,7 @@ QtObject {
         if (toTrash) { trashPaths(ps); return }
         if (ps.indexOf(into) >= 0) return
         const from = app.drag.from(e.source)
-        if (from && !from.option) app.ops.drop(ps, into, app.dropLabel.kind === "copy" ? "Copying" : "Moving")
+        if (from && !from.option) app.ops.drop(ps, into)
         else app.ops.copy(ps, into)
     }
 

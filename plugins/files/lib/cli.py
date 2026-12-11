@@ -68,8 +68,8 @@ def emit(obj):
         os.dup2(null, 2)
 
 
-def progress(done, total, name):
-    emit({"progress": done, "total": total, "name": name})
+def progress(done, total, name, **more):
+    emit({"progress": done, "total": total, "name": name, **more})
 
 
 def with_undo(result):
@@ -83,12 +83,12 @@ def with_undo(result):
     return result
 
 
-def transfer(op, a):
+def transfer(op, a, report=progress):
     """A copy or move, and files.transfer.done when it took long (transfer_signal.py), failed or not"""
     fsops.watch_stop()
     started = time.monotonic()
     try:
-        result = (fsops.copy if op == "copy" else fsops.move)(a.paths, a.into, progress)
+        result = (fsops.copy if op == "copy" else fsops.move)(a.paths, a.into, report)
     except (Refused, OSError):
         transfer_signal.told(op, a.into, started, {}, failed=True)
         raise
@@ -97,7 +97,14 @@ def transfer(op, a):
 
 
 def drop_kind(a):
-    return "move" if fsops.same_disk(a.paths, a.into) else "copy"
+    """What a drop does; what lies in the folder already stays out of it (a mounted drive let go where it is has a
+    disk of its own, and was copied whole beside itself): a.paths is left with the rest, if there is any"""
+    into = os.path.realpath(a.into)
+    rest = [p for p in a.paths if os.path.realpath(os.path.dirname(os.path.abspath(p))) != into]
+    if not rest:
+        return "move"                          # fsops.move: "Already here"
+    a.paths = rest
+    return "move" if fsops.same_disk(rest, a.into) else "copy"
 
 
 def detached(work):
@@ -146,7 +153,8 @@ def run(a):
     if v in ("copy", "move"):
         return transfer(v, a)
     if v == "drop":
-        return transfer(drop_kind(a), a)
+        op = drop_kind(a)                      # the toast's word, which the window may not know yet
+        return transfer(op, a, lambda *p: progress(*p, label="Copying" if op == "copy" else "Moving"))
     if v == "drop-kind":
         return {"kind": drop_kind(a)}
     if v == "compress":

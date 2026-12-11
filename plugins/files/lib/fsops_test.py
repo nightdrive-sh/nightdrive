@@ -20,6 +20,7 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import cli  # noqa: E402
 import fsops  # noqa: E402
 
 
@@ -61,6 +62,16 @@ class Drop(unittest.TestCase):
         d = self.cli("drop", "--into", into, "--", a)
         self.assertEqual(d["made"], [str(into / "a.txt")])
         self.assertTrue(a.exists())
+
+    def test_what_is_there_already_stays(self):
+        """A mounted drive let go where it lies isn't copied beside itself, nor is a file marked with one from another disk"""
+        a, other = self.home / "a.txt", self.other_disk()
+        (other / "b.txt").write_text("b")
+        self.assertEqual(self.cli("drop", "--into", self.home, "--", a), {"moved": []})
+        self.assertEqual(self.cli("drop", "--into", self.home, "--", a, other / "b.txt")["made"], [str(self.home / "b.txt")])
+        self.assertFalse((self.home / "a (2).txt").exists())
+        args = cli.parser().parse_args(["drop", "--into", "/dev", "--", "/dev/shm"])       # a mount point
+        self.assertEqual(cli.drop_kind(args), "move")
 
     def test_link_is_where_it_is_itself(self):
         link = self.home / "link"

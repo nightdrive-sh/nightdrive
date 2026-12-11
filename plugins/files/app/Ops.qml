@@ -30,7 +30,7 @@ QtObject {
                     try { d = JSON.parse(line) } catch (e) { return }
                     if (d.progress !== undefined && p.label) {
                         const pct = d.total ? Math.floor(100 * d.progress / d.total) : 0
-                        root.app.toast.show(p.label + " " + d.name + " – " + pct + " %",
+                        root.app.toast.show((d.label || p.label) + " " + d.name + " – " + pct + " %",
                                             { sticky: true, action: "Stop", run: () => p.signal(15) })
                     } else if (d.progress === undefined) p.last = d
                 }
@@ -97,9 +97,9 @@ QtObject {
                                  d => d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", "Moving")
     }
     // A drag from Files let go on a folder: moved on the same disk, copied onto another (cli.py's drop says which it was)
-    function drop(paths, into, label) {
+    function drop(paths, into) {
         if (paths.length) change(["drop", "--into", into, "--"].concat(paths), d => d.made ? "Copied " + count(d.made.length, Format.base(d.made[0] || ""))
-                                 : d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", label)
+                                 : d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", "Moving")
     }
     // c and ⏎ on an archive (pack.py, unpack.py): what was left out of an archive as unsafe is said, not hidden
     function compress(paths, into, name, format) {
