@@ -77,7 +77,7 @@ Item {
               + 'paste <(rpm -qf --qf "%{NAME}\\n" $f) <(for d in $f; do printf "%s\\t%s\\n" "$(sed -n "s/^Icon=//p" "$d" | head -1)" "$(sed -n "s/^Name=//p" "$d" | head -1)"; done)'
         onResult: text => {
             const term = r.launcher.term
-            const note = src => r.launcher.programsNote("forget", src)     // off sync's list once removed
+            const note = src => r.launcher.programsNote("removed", src)     // off sync's list once removed
             const [dnf, rest] = text.split("--flatpak--\n")
             const [fp, desk] = (rest || "").split("--apps--\n")
             const apps = (fp || "").split("\n").map(l => l.split("\t")).filter(f => f[1])

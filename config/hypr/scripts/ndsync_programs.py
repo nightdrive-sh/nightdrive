@@ -8,17 +8,20 @@ yourself on any machine, kept in the shared settings' programs.json, one key eac
 
 As keys of one JSON file they merge as a set: what any machine added or removed. A key this machine's own values
 (machines/<machine>/programs.json) set to null is never installed here (`skip`). Only added by sync, never removed: a
-program removed on another machine leaves the list, and sync says so here where it is still installed.
+program removed on another machine leaves the list, and sync says so here where it is still installed. One only taken
+off the list (`forget`) was removed nowhere, so nothing is said of it: a removal leaves its mark beside the list
+("removed:dnf:htop": {}), in the same write, and only a key with one is said (#5031).
 
 The list follows what you install and remove: Launcher › Install and Remove, `nightdrive software`, Claude's tools,
-`nightdrive plugins install|remove`, webapp-add and webapp-remove call `add` and `forget`. What was installed before
+`nightdrive plugins install|remove`, webapp-add and webapp-remove call `add` and `removed`. What was installed before
 that is read once on each machine (`seed`): your own Flatpak apps and web apps, and the plugins you installed that
 aren't installed by default. dnf packages from before aren't: Fedora's own and Nightdrive's would come along.
 
   nightdrive sync programs [--json]                 the list, and each one's state on this machine
   nightdrive sync programs install [--yes] [--json] installs the missing ones, after saying what comes (asks first)
   nightdrive sync programs skip|unskip SRC ID       never install it on this machine, or again
-  nightdrive sync programs add|forget SRC ID        put one on the list or take it off (the installers call these)
+  nightdrive sync programs add|forget SRC ID        put one on the list or take it off, removing it nowhere
+  nightdrive sync programs removed SRC ID           it was uninstalled here (what removes programs calls this)
   SRC: dnf, flatpak, plugin or webapp (add webapp SLUG NAME URL)
 """
 import json
@@ -44,6 +47,7 @@ ID_RE = {
 }
 WEB_URL = re.compile(r"^https?://[^\s\"'`\\<>]{1,2000}$")
 GIT_URL = re.compile(r"^(https://|ssh://|git@)[^\s\"'`\\]{1,500}$")
+MARK = "removed:"       # + a program's key: it left the list because it was uninstalled, not by forget
 EXIT_FAILED = 1
 
 Entry = namedtuple("Entry", "kind id value key")
@@ -91,7 +95,7 @@ def slugify(name):
 
 
 def load(b):
-    """programs.json's bytes as a dict ({} when missing or broken)."""
+    """programs.json's bytes as a dict ({} when missing or broken), the marks of the removed ones in it."""
     try:
         v = json.loads(b) if b else {}
     except ValueError:
@@ -99,10 +103,21 @@ def load(b):
     return v if isinstance(v, dict) else {}
 
 
+def unmarked(values):
+    """The list alone, without the marks of the removed ones."""
+    return {k: v for k, v in values.items() if not k.startswith(MARK)}
+
+
+def joined(mine, theirs):
+    """A joining machine's list with the Hub's: the Hub's values and marks, but none for what comes back on it."""
+    mine = unmarked(mine)
+    return dict(mine, **{k: v for k, v in theirs.items() if k[len(MARK):] not in mine or not k.startswith(MARK)})
+
+
 def entries(values):
     """(the valid entries of {key: value}, in install order, [the keys left out])."""
     good, bad = [], []
-    for k in sorted(values):
+    for k in sorted(unmarked(values)):
         e = entry(k, values[k])
         (good.append(e) if e else bad.append(k))
     good.sort(key=lambda e: (KINDS.index(e.kind), e.id))
@@ -147,21 +162,42 @@ def add(kind, ident, value=None):
     if entry(k, value) is None:
         raise Stop("Not a program sync can install: %s %s" % (k, json.dumps(value)))
     ndsettings.share(AREA, [k])
-    if ndsettings._load(ndsettings.path(AREA)).get(k) != value:
-        ndsettings.update(AREA, {k: value})
+    shared = ndsettings._load(ndsettings.path(AREA))
+    if shared.get(k) != value or MARK + k in shared:
+        ndsettings.update(AREA, {k: value, MARK + k: None})
+    drop_from_status([k], ("removed_here",))
 
 
 def forget(kind, ident, url=None):
-    """Off the list for every machine (removed here). A web app takes the ready-made plugin of its name or address
-    along (plugins.txt's `webapp URL`: Slack, WhatsApp)."""
+    """Off the list for every machine, and removed nowhere: the others say nothing of it, nor any more of an earlier
+    removal."""
+    keys = _keys(kind, ident, url)
+    shared = ndsettings._load(ndsettings.path(AREA))
+    _off(keys, {k: None for key in keys for k in (key, MARK + key) if k in shared})
+
+
+def removed_here(kind, ident, url=None):
+    """Uninstalled here: off the list for every machine, marked so that the others say it where they still have it."""
+    keys = _keys(kind, ident, url)
+    shared = ndsettings._load(ndsettings.path(AREA))
+    # One off the list already (removed elsewhere first, or forgotten) leaves its mark, or the lack of one, as it is
+    _off(keys, {k: v for key in keys if key in shared for k, v in ((key, None), (MARK + key, {}))})
+
+
+def _keys(kind, ident, url):
+    """A program's keys. A web app takes the ready-made plugin of its name or address along (plugins.txt's
+    `webapp URL`: Slack, WhatsApp)."""
     keys = [key_of(kind, ident)]
     if kind == "webapp":
         keys += ["plugin:" + i for i, u in plugin_webapps().items() if i == ident or (url and u == url)]
-    shared = ndsettings._load(ndsettings.path(AREA))
-    gone = [k for k in keys if k in shared]
+    return keys
+
+
+def _off(keys, changes):
     ndsettings.share(AREA, keys)
-    if gone:
-        ndsettings.update(AREA, {k: None for k in gone})
+    if changes:
+        ndsettings.update(AREA, changes)
+    drop_from_status(keys, ("missing", "unavailable", "removed_here"))
 
 
 def plugin_webapps():
@@ -203,7 +239,7 @@ def seed(system=None):
     shared = ndsettings._load(ndsettings.path(AREA))
     new = {k: v for k, v in found.items() if k not in shared and entry(k, v)}
     if new:
-        ndsettings.update(AREA, new)
+        ndsettings.update(AREA, dict(new, **{MARK + k: None for k in new}))
     os.makedirs(os.path.dirname(mark), exist_ok=True)
     with open(mark, "w") as f:
         f.write("\n".join(sorted(new)) + "\n")
@@ -212,12 +248,12 @@ def seed(system=None):
 
 def removed(old, new):
     """The keys a sync took off the list (programs.json's bytes before and after)."""
-    return sorted(set(load(old)) - set(load(new)))
+    return sorted(set(unmarked(load(old))) - set(load(new)))
 
 
 def changes(old, new):
     """programs.json's change as lines a person reads, for sync's report."""
-    o, n = load(old), load(new)
+    o, n = unmarked(load(old)), unmarked(load(new))
     out = []
     for k in sorted(set(o) | set(n)):
         if o.get(k) != n.get(k):
@@ -261,8 +297,9 @@ def as_json(p, system):
             "removed_here": rows(p["removed_here"]), "not_here": skipped()}
 
 
-def save_status(programs):
-    """The programs' part of sync's status (Settings › Hub and `sync status` show it)."""
+def save_status(programs, looked=True):
+    """The programs' part of sync's status (Settings › Hub and `sync status` show it). looked: programs comes from a
+    plan, so what a sync without the programs left to be said (programs_removed) is in its removed_here now."""
     path = status_file()
     try:
         with open(path) as f:
@@ -272,25 +309,27 @@ def save_status(programs):
     if not isinstance(st, dict) or not st.get("machine"):
         return          # not syncing: no status to add to
     st["programs"] = programs
-    st.pop("programs_removed", None)        # in removed_here now
+    if looked:
+        st.pop("programs_removed", None)
     tmp = "%s.tmp%d" % (path, os.getpid())
     with open(tmp, "w") as f:
         json.dump(st, f, indent=1, ensure_ascii=False)
     os.replace(tmp, path)
 
 
-def drop_from_status(key):
-    """A program skipped here: off the status's lists until the next sync looks again."""
+def drop_from_status(keys, names):
+    """Programs skipped, removed or put on the list here: off the status's lists of these names at once, as the next
+    sync may be a day away."""
     try:
         with open(status_file()) as f:
             pr = json.load(f).get("programs")
     except (OSError, ValueError, AttributeError):
         return
     if isinstance(pr, dict):
-        for name in ("missing", "unavailable"):
-            pr[name] = [r for r in pr.get(name) or [] if r.get("key") != key]
-        pr["not_here"] = skipped()
-        save_status(pr)
+        new = dict(pr, not_here=skipped(), **{
+            name: [r for r in pr.get(name) or [] if r.get("key") not in keys] for name in names})
+        if new != pr:
+            save_status(new, looked=False)
 
 
 def install(p, system, yes=False, tty=None):
@@ -354,15 +393,15 @@ def install(p, system, yes=False, tty=None):
     return EXIT_FAILED if failed else 0
 
 
-def carried(st):
+def carried(st, values):
     """(removed keys, unavailable keys) the last sync's status carries: a removal elsewhere is said until it is gone
-    here or back on the list, and what the last install found isn't for this machine isn't offered again by
-    Settings › Hub (an install looks again)."""
+    here, back on the list or forgotten (no mark in values, the list), and what the last install found isn't for this
+    machine isn't offered again by Settings › Hub (an install looks again)."""
     last = st.get("programs") or {}
     gone = set(st.get("programs_removed") or []) | {r.get("key") for r in last.get("removed_here") or []
                                                     if isinstance(r, dict)}
     away = {r.get("key") for r in last.get("unavailable") or [] if isinstance(r, dict)}
-    return sorted(k for k in gone if isinstance(k, str)), away
+    return sorted(k for k in gone if isinstance(k, str) and MARK + k in values), away
 
 
 def last_status():
@@ -380,7 +419,7 @@ def after_sync(st, values):
     system = ndsync_system.system()
     # The last sync's (status.json): a removal elsewhere is said until it is gone here or back on the list, and what
     # the last install found isn't for this machine isn't offered again by Settings › Hub (an install looks again)
-    p = plan(values, system, *carried(st))
+    p = plan(values, system, *carried(st, values))
     st["programs"] = as_json(p, system)
     if st.get("state") == "ok":
         save_status(st["programs"])
@@ -407,7 +446,8 @@ def report_lines(st, dry_run, offered=False):
 # --- The command -----------------------------------------------------------------------------------------------------
 
 def listing(system, as_json_out):
-    p = plan(view(), system, *carried(last_status()))
+    values = view()
+    p = plan(values, system, *carried(last_status(), values))
     skip = skipped()
     shared, _ = entries({k: v for k, v in ndsettings._load(ndsettings.path(AREA)).items() if k in skip})
     rows = [(e, "installed") for e in p["installed"]] + [(e, "missing") for e in p["missing"]] + \
@@ -439,7 +479,8 @@ def main(argv):
             return listing(ndsync_system.system(), as_json_out)
         if cmd == "install" and not rest:
             system = ndsync_system.system()
-            return install(plan(view(), system, *carried(last_status())), system, yes=yes)
+            values = view()
+            return install(plan(values, system, *carried(last_status(), values)), system, yes=yes)
         if cmd == "add" and len(rest) == 4 and rest[0] == "webapp":
             add("webapp", rest[1], {"name": rest[2], "url": rest[3]})
             return 0
@@ -450,11 +491,14 @@ def main(argv):
         if cmd == "forget" and len(rest) in (2, 3):
             forget(*rest)
             return 0
+        if cmd == "removed" and len(rest) in (2, 3):
+            removed_here(*rest)
+            return 0
         if cmd in ("skip", "unskip") and len(rest) == 2:
             k = key_of(*rest)
             if cmd == "skip":
                 ndsettings.override(AREA, {k: None})
-                drop_from_status(k)
+                drop_from_status([k], ("missing", "unavailable"))
                 print("%s won't be installed on this machine (unskip undoes it)." % k)
             else:
                 print("%s is installed here again by the next sync." % k if ndsettings.share(AREA, [k])

@@ -102,7 +102,7 @@ def joined(r, me, host, mine, result, own, taken, again=False):
     # What this machine had on its program list (installed before it joined, its seed) joins the Hub's (#3361): the
     # others install it too
     theirs = programs.load(r.blob(rf.get("programs.json")))
-    both = dict(programs.load(r.blob(mf.get("programs.json"))), **theirs)
+    both = programs.joined(programs.load(r.blob(mf.get("programs.json"))), theirs)
     if both != theirs:
         files["programs.json"] = ndsettings.dumps(both).encode()
     tree = r.tree(files)

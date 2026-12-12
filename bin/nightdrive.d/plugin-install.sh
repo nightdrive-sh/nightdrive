@@ -50,7 +50,7 @@ plugin_install() {
   return $rc
 }
 
-# Puts a program on sync's list or takes it off (ndsync_programs.py add|forget): quietly, and never a failure of
+# Puts a program on sync's list or takes it off (ndsync_programs.py add|removed): quietly, and never a failure of
 # the install or removal it follows
 programs_note() { python3 -I "$scripts/ndsync_programs.py" "$@" >/dev/null 2>&1 || true; }
 
@@ -157,7 +157,7 @@ plugin_remove() {
     [[ -L $l && $(readlink "$l") == "$dir/"* ]] && rm -f "$l"
   done
   rm -rf "${dir:?}" && rm -f "$off/$id" "$fresh/$id"
-  programs_note forget plugin "$id"
+  programs_note removed plugin "$id"
   systemctl --user daemon-reload 2>/dev/null
   plugins_installed >/dev/null
   bus_reload

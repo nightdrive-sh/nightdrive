@@ -52,5 +52,5 @@ update-desktop-database "$apps" 2>/dev/null || true
 # A ready-made one is a plugins.txt part: the list of installed parts (and the keys bound for them) follows
 "$HOME/.local/bin/nightdrive" plugins installed >/dev/null 2>&1 || true
 # Off sync's list of programs (docs/sync.md › Programs), a ready-made one's plugin of the same address with it
-python3 -I "$scripts/ndsync_programs.py" forget webapp "$slug" "$url" >/dev/null 2>&1 || true
+python3 -I "$scripts/ndsync_programs.py" removed webapp "$slug" "$url" >/dev/null 2>&1 || true
 echo "Removed: $slug"

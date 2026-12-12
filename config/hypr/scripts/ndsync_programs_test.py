@@ -129,7 +129,7 @@ class ProgramsTest(unittest.TestCase):
         self.a.nsync("join", "--name", "a")
         self.b.nsync("join", "--name", "b")
         self.programs(self.b, "install", "--yes", code=1)
-        self.programs(self.a, "forget", "flatpak", "org.gimp.GIMP")
+        self.programs(self.a, "removed", "flatpak", "org.gimp.GIMP")
         out = self.a.nsync().stdout
         self.assertIn("programs › org.gimp.GIMP (Flatpak): removed", out)
         r = json.loads(self.b.nsync("--json").stdout)       # Settings › Hub's sync: said there, and kept
@@ -152,7 +152,7 @@ class ProgramsTest(unittest.TestCase):
         self.a.nsync("join", "--name", "a")
         self.b.nsync("join", "--name", "b")
         self.programs(self.b, "install", "--yes", code=None)
-        self.programs(self.a, "forget", "webapp", "clockify")
+        self.programs(self.a, "removed", "webapp", "clockify")
         self.a.nsync()
         has = self.b.has()
         has["webapps"] = [["clockify", "Clockify", "https://app.clockify.me"]]      # as a real one is, installed
@@ -160,6 +160,71 @@ class ProgramsTest(unittest.TestCase):
         self.b.nsync("--no-programs")
         self.assertIn("Removed on another machine, still installed here: Clockify (web app)", self.b.nsync().stdout)
         self.assertIn("still installed here: Clockify", self.b.nsync("status").stdout)
+
+    def both_have_gimp(self):
+        self.a.nsync("join", "--name", "a")
+        self.b.nsync("join", "--name", "b")
+        self.programs(self.b, "install", "--yes", code=None)
+
+    def hints(self):
+        """What b's status says was removed elsewhere, as Settings › Hub reads it."""
+        with open(os.path.join(self.b.state, "status.json")) as f:
+            return [r["key"] for r in json.load(f)["programs"]["removed_here"]]
+
+    def test_a_forget_elsewhere_says_nothing_here(self):
+        self.both_have_gimp()
+        self.programs(self.a, "forget", "flatpak", "org.gimp.GIMP")
+        self.assertIn("programs › org.gimp.GIMP (Flatpak): removed", self.a.nsync().stdout)
+        self.assertNotIn("Removed on another machine", self.b.nsync().stdout)
+        self.assertEqual(self.hints(), [])
+        self.assertNotIn("flatpak:org.gimp.GIMP", self.b.get("programs"))
+        # Back on the list and then uninstalled: that is said. Its mark shows nowhere as a program
+        self.programs(self.a, "add", "flatpak", "org.gimp.GIMP")
+        self.a.nsync()
+        self.b.nsync()
+        self.programs(self.a, "removed", "flatpak", "org.gimp.GIMP")
+        self.assertNotIn("removed:", self.a.nsync().stdout)
+        self.assertNotIn("removed:", self.b.nsync().stdout)
+        self.assertEqual(self.hints(), ["flatpak:org.gimp.GIMP"])
+        self.assertNotIn("removed:", self.programs(self.b, "--json").stdout)
+        # Forgotten after all: the hint goes with the next sync
+        self.programs(self.a, "forget", "flatpak", "org.gimp.GIMP")
+        self.a.nsync()
+        self.b.nsync()
+        self.assertEqual(self.hints(), [])
+
+    def test_a_forget_after_a_reinstall_says_nothing(self):
+        self.both_have_gimp()
+        for what in ("removed", "add", "forget"):
+            self.programs(self.a, what, "flatpak", "org.gimp.GIMP")
+        self.a.nsync()
+        self.b.nsync()
+        self.assertEqual(self.hints(), [])
+
+    def test_a_removal_here_clears_the_hint_at_once(self):
+        self.both_have_gimp()
+        self.programs(self.a, "removed", "flatpak", "org.gimp.GIMP")
+        self.programs(self.a, "removed", "plugin", "slack")
+        self.a.nsync()
+        self.b.nsync()
+        self.assertEqual(self.hints(), ["flatpak:org.gimp.GIMP", "plugin:slack"])
+        self.programs(self.b, "removed", "flatpak", "org.gimp.GIMP")
+        self.assertEqual(self.hints(), ["plugin:slack"])
+        self.assertNotIn("GIMP", self.b.nsync("status").stdout)
+        # The mark stays for a third machine that hasn't synced yet
+        self.assertIn("removed:flatpak:org.gimp.GIMP", self.b.get("programs"))
+        # Installed again here: back on the list, nothing to remove
+        self.programs(self.b, "add", "plugin", "slack")
+        self.assertEqual(self.hints(), [])
+
+    def test_a_removal_here_keeps_what_is_still_to_be_said(self):
+        self.both_have_gimp()
+        self.programs(self.a, "removed", "flatpak", "org.gimp.GIMP")
+        self.a.nsync()
+        self.b.nsync("--no-programs")
+        self.programs(self.b, "removed", "plugin", "home-assistant")
+        self.b.nsync()
+        self.assertEqual(self.hints(), ["flatpak:org.gimp.GIMP"])
 
     def test_a_plugin_that_comes_with_an_update_is_offered_again(self):
         self.programs(self.a, "add", "plugin", "newer")
@@ -282,8 +347,16 @@ class EntryTest(unittest.TestCase):
     def test_removed_and_changes(self):
         old, new = b'{"dnf:htop": {}, "flatpak:org.gimp.GIMP": {}}', b'{"dnf:htop": {}, "dnf:ripgrep": {}}'
         self.assertEqual(programs.removed(old, new), ["flatpak:org.gimp.GIMP"])
+        marked = b'{"dnf:htop": {}, "dnf:ripgrep": {}, "removed:flatpak:org.gimp.GIMP": {}}'
+        self.assertEqual(programs.changes(old, marked), programs.changes(old, new))
+        self.assertEqual(programs.removed(marked, new), [])
         self.assertEqual(programs.changes(old, new), ["programs › ripgrep (dnf): added",
                                                       "programs › org.gimp.GIMP (Flatpak): removed"])
+
+    def test_a_join_drops_the_mark_of_what_comes_back(self):
+        theirs = {"dnf:jq": {}, "removed:dnf:htop": {}, "removed:dnf:mc": {}}
+        self.assertEqual(programs.joined({"dnf:htop": {}, "removed:dnf:jq": {}}, theirs),
+                         {"dnf:htop": {}, "dnf:jq": {}, "removed:dnf:mc": {}})
 
 
 if __name__ == "__main__":
