@@ -290,17 +290,15 @@ def run(a, me, joining=False):
             raise Stop("The settings on the Hub under %s can't be read (%s). Nothing changed: if a newer Nightdrive "
                        "made them, nightdrive update first; or join as another: nightdrive sync join --name OTHER"
                        % (me, e))
-    pick = show.asker(a, me)
+    ask = show.asker(a, me)
     for _ in range(3):
+        pick, dropped = show.noting(ask)
         head = r.head()
         # Not known (a sync from before SENT): as if the last one was sent. None: nothing is, a join cut short
         known = on_hub(r, me) or (head if st.get("last_ok") else None)
         if known and not a.dry_run:
             r.set_sent(known)       # before this sync's bundle takes the place of the one the Hub has
         mine = r.snapshot(head, "Settings changed on %s" % me if head else "%s's settings before joining" % me)
-        # A join's own values are replaced by the Hub's, so none of them is sent; the first machine's are all sent,
-        # but none of them changed
-        st["here"] = [] if joining else show.diff(r, before or known, mine)
         own, at = join.own_files(r, mine, me, host, shared) if joining else ({}, ())
         if joining and heads:
             first = sorted(heads)[0]
@@ -311,6 +309,10 @@ def run(a, me, joining=False):
             result, conflicts = merge_all(r, mine, heads, pick, me)
             if joining and result:
                 result = join.joined(r, me, host, mine, result, own, taken)     # the first: its values under its name
+        # A join's own values are replaced by the Hub's, so none of them is sent; the first machine's are all sent,
+        # but none of them changed. A conflict's value given up for the other's isn't sent either (#5033), unless the
+        # sync stops on another conflict: then nothing is given up yet
+        st["here"] = [] if joining else show.diff(r, before or known, mine, dropped if result else ())
         # A join moves this machine's own values from its hostname to its name, which changes nothing
         old = r.tree(dict({p: o for p, o in r.files(mine).items() if p not in at}, **own)) if joining else mine
         got = show.incoming(r, old, result or old, me)

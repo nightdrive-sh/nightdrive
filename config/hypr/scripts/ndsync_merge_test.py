@@ -83,6 +83,16 @@ class MergeTest(unittest.TestCase):
                          ['theme.json › color: "violet" → "red"', 'theme.json › look › f: (not set) → "x"'])
         self.assertEqual(m.changes("theme.json", None, j({"a": 1})), ["theme.json › a: (not set) → 1"])
 
+    def test_put_back_one_key(self):
+        old, new = j({"a": 1, "look": {"r": 8}}), j({"a": 2, "b": 3, "look": {"f": "x", "r": 4}})
+        for key, want in ((("a",), {"a": 1, "b": 3, "look": {"f": "x", "r": 4}}),
+                          (("b",), {"a": 2, "look": {"f": "x", "r": 4}}),
+                          (("look", "r"), {"a": 2, "b": 3, "look": {"f": "x", "r": 8}})):
+            self.assertEqual(json.loads(m.put_back(old, new, key)), want)
+        self.assertEqual(m.put_back(b"old", b"new", ()), b"old")
+        self.assertEqual(json.loads(m.put_back(old, None, ("a",))), {"a": 1})       # deleted here
+        self.assertEqual(json.loads(m.put_back(None, j({"a": 2}), ("a",))), {})     # new here
+
 
 if __name__ == "__main__":
     unittest.main()

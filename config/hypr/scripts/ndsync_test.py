@@ -191,9 +191,27 @@ class SyncTest(unittest.TestCase):
         self.a.set("theme", color="red")
         self.a.nsync()
         self.b.set("theme", color="green")
-        self.b.nsync("--keep", "here")
+        out = self.b.nsync("--keep", "here").stdout
+        self.assertIn('Sent from here:\n  theme.json › color: "violet" → "green"', out)
+        self.assertNotIn("from the other machines", out)
         self.a.nsync()
         self.assertEqual(self.a.get("theme")["color"], "green")
+
+    def test_a_value_given_up_isnt_said_to_be_sent(self):
+        """#5033, for a key inside another too, and with what is really sent still listed."""
+        self.join_both()
+        self.a.set("theme", color="red", look={"font": "Lato", "radius": 8})
+        self.a.nsync()
+        self.b.set("theme", color="green", look={"font": "Arial", "radius": 4})
+        self.b.set("bar", opacity=90)
+        for args in (("--dry-run", "--keep", "there"), ("--keep", "there")):
+            out = self.b.nsync(*args).stdout
+            sent, got = out.split("here from the other machines:\n" if len(args) == 2 else "Would change here:\n")
+            self.assertIn("bar.json › opacity: 100 → 90\n  theme.json › look › radius: 8 → 4\n", sent)
+            self.assertNotIn("color", sent)
+            self.assertNotIn("font", sent)
+            self.assertIn('theme.json › color: "green" → "red"\n  theme.json › look › font: "Arial" → "Lato"', got)
+        self.assertIn("Sent from here:", sent)
 
     def test_dry_run_changes_nothing(self):
         self.join_both()

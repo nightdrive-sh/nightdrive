@@ -16,15 +16,19 @@ CONFLICT = 3
 CHANGES = ("here", "would_change", "kept_own", "others_own")
 
 
-def diff(r, old, new):
-    """Lines of what changed from commit old to new, key by key."""
+def diff(r, old, new, dropped=()):
+    """Lines of what changed from commit old to new, key by key, but for dropped's (noting()): new's value there was
+    given up for another machine's."""
     if not new or old == new:
         return []
     of, nf = r.files(old), r.files(new)
     out = []
     for p in sorted(set(of) | set(nf)):
         if of.get(p) != nf.get(p):
-            out += file_diff(p, r.blob(of.get(p)), r.blob(nf.get(p)))
+            a, b = r.blob(of.get(p)), r.blob(nf.get(p))
+            for key in (k for f, k in dropped if f == p):
+                b = merge.put_back(a, b, key)
+            out += file_diff(p, a, b)
     return out
 
 
@@ -112,6 +116,18 @@ def asker(a, me):
             asked[key] = answer or None
         return asked[key]
     return pick
+
+
+def noting(pick):
+    """(pick, dropped): the same pick, with each conflict it gave the other side noted in dropped as (file, key)."""
+    dropped = []
+
+    def noted(c, machine, here):
+        side = pick(c, machine, here)
+        if side == "there":
+            dropped.append((c.file, c.key))
+        return side
+    return noted, dropped
 
 
 def lines(title, items, out):

@@ -159,6 +159,27 @@ def merge_file(file, base, here, there, pick=lambda c: None):
     return here, conflicts
 
 
+def put_back(old, new, key):
+    """new (a file's bytes or None) with old's value of one key in it, or old itself for the whole file's key ()."""
+    if not key:
+        return old
+    o, n = ({} if x is None else _json(x) for x in (old, new))
+    if not isinstance(n, dict):
+        return new
+    at = n
+    for k in key[:-1]:
+        o = o.get(k) if isinstance(o, dict) else None
+        at = at.setdefault(k, {})
+        if not isinstance(at, dict):
+            return new
+    v = o.get(key[-1], MISSING) if isinstance(o, dict) else MISSING
+    if v is MISSING:
+        at.pop(key[-1], None)
+    else:
+        at[key[-1]] = v
+    return dumps(n)
+
+
 def changes(file, old, new):
     """What changed in one file as lines a person reads: "theme.json › color: violet → blue", key by key for JSON."""
     if old == new:
