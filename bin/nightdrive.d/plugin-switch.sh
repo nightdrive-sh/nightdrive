@@ -36,25 +36,33 @@ units_known() {
 # plugins off|on NAME [--here]. The choice is the shared settings' plugins.json (ndsettings.py, #3360): {id: "off"}, the
 # same on every machine through sync, or with --here this machine's own value ("off" or "on") over the shared one, kept
 # only while it differs from it: off --here and on --here undo each other, leaving no value behind (#5021). A
-# plugin this machine has its own value for keeps it here without --here too (ndsettings' update()). Then this machine
+# plugin this machine has its own value for changes only here without --here too, by the same rule (#5032): a value
+# left behind, equal to the shared one, would keep a later shared change from this machine. Then this machine
 # is made to match (plugin_toggle); `plugins apply` does the same after a sync.
 plugin_switch() {
-  local id name dir shared
+  local id name dir shared own here=""
   IFS=$'\t' read -r id name dir < <(plugin_find "${2:-}")
   [[ -n ${id:-} ]] || { echo "Unknown plugin: ${2:-} (see: nightdrive plugins)" >&2; return 1; }
   case ${3:-} in
-    --here)
-      shared=$(python3 -I "$scripts/ndsettings.py" get --shared plugins) || return 1
-      if plugins_off_in <<<"$shared" | grep -qxF "$id"; then shared=off; else shared=on; fi
-      if [[ $1 == "$shared" ]]; then
-        python3 -I "$scripts/ndsettings.py" share --no-apply plugins "$id" >/dev/null || return 1
-      else
-        python3 -I "$scripts/ndsettings.py" override --no-apply plugins "$id=$1" >/dev/null || return 1
-      fi ;;
-    "") if [[ $1 == off ]]; then python3 -I "$scripts/ndsettings.py" set plugins "$id=off" || return 1
-        else python3 -I "$scripts/ndsettings.py" set plugins "$id=" || return 1; fi ;;
+    --here) here=1 ;;
+    "") ;;
     *) echo "usage: nightdrive plugins $1 NAME [--here]" >&2; return 2 ;;
   esac
+  # First, as reading it moves in the plugins turned off before #3360, which are this machine's own values
+  shared=$(python3 -I "$scripts/ndsettings.py" get --shared plugins) || return 1
+  own=$(python3 -I "$scripts/ndsettings.py" path plugins --here) || return 1
+  # A key a line, as in plugins_off_in; a null ("not set here") is an own value too
+  grep -qs "^  \"$id\": " "$own" && here=1
+  if [[ -z $here ]]; then
+    python3 -I "$scripts/ndsettings.py" set plugins "$id=${1/#on/}" || return 1      # on is the key unset
+  else
+    if plugins_off_in <<<"$shared" | grep -qxF "$id"; then shared=off; else shared=on; fi
+    if [[ $1 == "$shared" ]]; then
+      python3 -I "$scripts/ndsettings.py" share --no-apply plugins "$id" >/dev/null || return 1
+    else
+      python3 -I "$scripts/ndsettings.py" override --no-apply plugins "$id=$1" >/dev/null || return 1
+    fi
+  fi
   plugin_toggle "$1" "$id" "$name" "$dir"
 }
 

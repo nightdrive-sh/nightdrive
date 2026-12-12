@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """nightdrive plugins off|on NAME (#5021): --here leaves a value of this machine's own only while it differs from the
-shared one, and a unit systemd doesn't know here isn't stopped or complained about. In a throwaway HOME, with systemctl
-as a stub that logs: UNITS is the loaded ones, and an unset UNITS a machine with no user systemd.
+shared one, as does a plain off|on of a plugin with such a value (#5032), so another machine's later change reaches this
+one; and a unit systemd doesn't know here isn't stopped or complained about. In a throwaway HOME, with systemctl as a
+stub that logs: UNITS is the loaded ones, and an unset UNITS a machine with no user systemd.
 Run through .github/ci/check.py --test bin/nightdrive.d/plugin_switch_test.py."""
-import json, os, subprocess, tempfile, unittest
+import json, os, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ND = os.path.join(os.path.dirname(os.path.dirname(HERE)), "bin/nightdrive")
 SETTINGS = os.path.join(os.path.dirname(os.path.dirname(HERE)), "config/hypr/scripts/ndsettings.py")
+sys.path.insert(0, os.path.dirname(SETTINGS))
+import ndsync_test as sync  # noqa: E402  # its machines and Hub; as a module, so its own tests don't run here too
 
 SYSTEMCTL = """#!/bin/bash
 [[ -v UNITS ]] || exit 1
@@ -85,6 +88,57 @@ class PluginSwitch(unittest.TestCase):
         self.switch("off", "keep-awake", "--here"); self.switch("off", "disk-usage", "--here")
         self.switch("on", "keep-awake", "--here")
         self.assertEqual(self.own(), {"disk-usage": "off"})
+
+    def test_plain_on_undoes_off_here(self):
+        self.assertIn("plugins on keep-awake brings it back", self.switch("off", "keep-awake", "--here"))
+        self.assertIn("is on again", self.switch("on", "keep-awake"))
+        self.assertEqual(self.own(), {})
+        self.switch("off", "keep-awake")         # nothing of its own left: off is the shared one's again
+        self.assertEqual(self.own(), {})
+
+    def test_plain_off_undoes_on_here(self):
+        self.switch("off", "keep-awake"); self.switch("on", "keep-awake", "--here")
+        self.assertIn("is off", self.switch("off", "keep-awake"))
+        self.assertEqual(self.own(), {})
+
+    def test_a_null_left_before_goes_with_the_next_on(self):
+        subprocess.run([SETTINGS, "override", "--no-apply", "plugins", "keep-awake="], env=self.env, check=True,
+                       capture_output=True)
+        self.assertEqual(self.own(), {"keep-awake": None})
+        self.switch("on", "keep-awake")
+        self.assertEqual(self.own(), {})
+
+    def test_an_own_value_that_differs_stays(self):
+        own = os.path.join(self.home, ".config/nightdrive/settings/machines/desk/plugins.json")
+        self.switch("off", "keep-awake", "--here")
+        self.switch("off", "keep-awake")         # the shared one is on: this machine's own off holds
+        self.assertEqual(self.own(), {"keep-awake": "off"})
+        self.switch("on", "keep-awake")
+        self.assertFalse(os.path.exists(own))
+
+    def test_another_machines_later_off_comes_here(self):
+        """Two machines and a Hub: off --here, plain on, then the other's shared off."""
+        hub = sync.testhub.TestHub(); self.addCleanup(hub.stop)
+        a, b = sync.Machine("a"), sync.Machine("b")
+        for m in (a, b):
+            self.addCleanup(m.close)
+            m.env.update({k: self.env[k] for k in ("PATH", "LOG", "NIGHTDRIVE_SIGNALS")}, NIGHTDRIVE_HOST=m.name, UNITS="")
+            m.put("bar", {"opacity": 100})
+            m.run("join", hub.url)
+            m.nsync("join", "--name", m.name)
+
+        def nd(m, *args):
+            r = subprocess.run([ND, "plugins", *args], env=m.env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+        marker = os.path.join(a.home, ".local/state/nightdrive/plugins-off/keep-awake")
+        nd(a, "off", "keep-awake", "--here"); a.nsync(); b.nsync()
+        nd(a, "on", "keep-awake"); a.nsync(); b.nsync()
+        self.assertFalse(os.path.exists(marker))
+        a.applied()
+        nd(b, "off", "keep-awake"); b.nsync(); a.nsync()
+        self.assertEqual(a.applied(), ["plugins.json"])
+        nd(a, "apply")                           # what the sync runs for it, only recorded in a test
+        self.assertTrue(os.path.exists(marker))
 
 
 if __name__ == "__main__":
