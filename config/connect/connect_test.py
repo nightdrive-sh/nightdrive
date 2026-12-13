@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""nightdrive connect (#5057): `.github/ci/check.py --test config/connect/connect_test.py`. The command end to end with
+stand-ins on PATH: ssh runs the far end's command line with sh (so its quoting is really tested) and joins the two
+sockets with a link, hyprctl answers for a made-up desktop, wayvnc listens on its socket until it is stopped, and
+vncviewer connects to the socket it is given. The far end and this end share one throwaway runtime folder. Checked:
+which screen is shared and how (its own control socket, no port), that every way of ending (the window closed, Ctrl+C,
+ssh lost) leaves no wayvnc and no socket on either side, the one-line errors, the list, and names that would be
+options or commands. Nothing leaves this computer."""
+
+import json
+import os
+import shutil
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CLI = os.path.join(HERE, "cli.py")
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import lib  # noqa: E402
+
+FAKE_SSH = r"""#!/usr/bin/env python3
+import os, signal, subprocess, sys, threading, time
+args = sys.argv[1:]
+i = args.index("--")
+host, cmd = args[i + 1], " ".join(args[i + 2:])
+fwd = args[args.index("-L") + 1].split(":") if "-L" in args else None
+with open(os.environ["T"] + "/ssh.log", "a") as f:
+    f.write(repr(args) + "\n")
+if host == "down":
+    sys.stderr.write("ssh: connect to host down port 22: Connection timed out\n"); sys.exit(255)
+if host == "denied":
+    sys.stderr.write("jari@denied: Permission denied (publickey).\n"); sys.exit(255)
+if fwd:
+    # ssh makes the local socket before the command runs: a link to the far one stands in for the tunnel
+    os.symlink(fwd[1], fwd[0])
+p = subprocess.Popen(["sh", "-c", cmd])
+die = os.environ.get("SSH_DIES")
+if die:
+    def cut():
+        time.sleep(float(die)); p.send_signal(signal.SIGHUP); os._exit(255)
+    threading.Thread(target=cut, daemon=True).start()
+sys.exit(p.wait())
+"""
+
+FAKE_HYPRCTL = r"""#!/usr/bin/env python3
+import json, os, sys
+a = sys.argv[1:]
+T = os.environ["T"]
+if a[:1] == ["instances"]:
+    print("[]" if os.path.exists(T + "/nodesktop") else
+          json.dumps([{"instance": "sig1", "time": 1, "pid": 1, "wl_socket": "wayland-1"}]))
+elif "monitors" in a:
+    assert os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") == "sig1"
+    off = os.path.exists(T + "/dpmsoff")
+    print(json.dumps([{"name": "DP-1", "focused": False, "dpmsStatus": True, "width": 2560, "height": 1440},
+                      {"name": "HDMI-A-1", "focused": True, "dpmsStatus": not off, "width": 3840, "height": 2160},
+                      {"name": "HEADLESS-ipad", "focused": False, "dpmsStatus": True, "width": 10, "height": 10}]))
+elif "getoption" in a:
+    print(json.dumps({"str": "fi,us"}))
+elif a[:1] == ["dispatch"]:
+    open(T + "/dispatch.log", "a").write(repr(a[1:]) + "\n"); print("ok")
+"""
+
+FAKE_WAYVNC = r"""#!/usr/bin/env python3
+import os, signal, socket, sys
+T = os.environ["T"]
+if "--version" in sys.argv:
+    print("wayvnc: 0.10.2"); sys.exit(0)
+a = sys.argv[1:]
+open(T + "/wayvnc.args", "w").write(repr(a))
+open(T + "/wayvnc.pid", "w").write(str(os.getpid()))
+open(T + "/wayvnc.env", "w").write(os.environ.get("WAYLAND_DISPLAY", ""))
+s = socket.socket(socket.AF_UNIX); s.bind(a[a.index("-u") + 1]); s.listen(4)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+while True:
+    c, _ = s.accept(); c.sendall(b"RFB 003.008\n")
+"""
+
+FAKE_VIEWER = r"""#!/usr/bin/env python3
+import os, socket, sys, time
+T = os.environ["T"]
+open(T + "/viewer.args", "w").write(repr(sys.argv[1:]))
+c = socket.socket(socket.AF_UNIX); c.connect(sys.argv[-1])
+open(T + "/viewer.got", "wb").write(c.recv(12))
+open(T + "/viewer.up", "w").write("")
+time.sleep(float(os.environ.get("VIEW_SECS", "1")))
+"""
+
+TAILSCALE = r"""#!/bin/sh
+cat "$T/tailscale.json"
+"""
+
+
+class Connect(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.t = self.tmp.name
+        self.bin = os.path.join(self.t, "bin")
+        self.run_dir = os.path.join(self.t, "run")
+        os.makedirs(self.bin)
+        os.makedirs(self.run_dir, mode=0o700)
+        for name, text in (("ssh", FAKE_SSH), ("hyprctl", FAKE_HYPRCTL), ("wayvnc", FAKE_WAYVNC),
+                           ("vncviewer", FAKE_VIEWER), ("tailscale", TAILSCALE)):
+            self.tool(name, text)
+        # Only our stand-ins and the few tools they need: not a real wayvnc or vncviewer this computer may have
+        for tool in ("sh", "python3", "cat"):
+            os.symlink(shutil.which(tool), os.path.join(self.bin, tool))
+        self.env = {"PATH": self.bin, "HOME": self.t, "T": self.t,
+                    "XDG_RUNTIME_DIR": self.run_dir, "LANG": "C.UTF-8"}
+
+    def tearDown(self):
+        pid = self.read("wayvnc.pid")
+        if pid:
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+            except OSError:
+                pass
+        self.tmp.cleanup()
+
+    def tool(self, name, text):
+        p = os.path.join(self.bin, name)
+        with open(p, "w") as f:
+            f.write(text)
+        os.chmod(p, 0o755)
+
+    def read(self, name):
+        try:
+            with open(os.path.join(self.t, name)) as f:
+                return f.read()
+        except OSError:
+            return ""
+
+    def connect(self, *args, env=None, timeout=40):
+        return subprocess.run([sys.executable, "-I", CLI, *args], env=dict(self.env, **(env or {})),
+                              capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+
+    def assert_clean(self):
+        """Nothing left on either side: wayvnc gone, both folders empty."""
+        pid = self.read("wayvnc.pid")
+        if pid:
+            time.sleep(0.3)
+            with self.assertRaises(OSError, msg="wayvnc still runs"):
+                os.kill(int(pid), 0)
+        for folder in ("nightdrive/connect", "nightdrive-connect"):
+            d = os.path.join(self.run_dir, folder)
+            self.assertEqual(os.listdir(d) if os.path.isdir(d) else [], [], folder)
+
+    def test_shares_the_focused_screen_over_sockets_and_cleans_up(self):
+        r = self.connect("pc")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Closed", r.stdout)
+        self.assertEqual(self.read("viewer.got"), "RFB 003.008\n")   # the viewer reached wayvnc through the tunnel
+        a = eval(self.read("wayvnc.args"))   # noqa: S307 - our own stand-in's repr
+        self.assertEqual(a[a.index("-o") + 1], "HDMI-A-1")
+        self.assertIn("-R", a)   # the viewer's window never resizes the screen
+        far = os.path.join(self.run_dir, "nightdrive-connect")
+        # Its own control socket, beside VNC Display's and Companion's, and a Unix socket, no address
+        self.assertTrue(a[a.index("-S") + 1].startswith(far + "/"))
+        self.assertTrue(a[a.index("-u") + 1].startswith(far + "/"))
+        self.assertTrue(a[a.index("-C") + 1].startswith(far + "/"))
+        self.assertEqual(self.read("wayvnc.env"), "wayland-1")
+        v = eval(self.read("viewer.args"))   # noqa: S307
+        self.assertTrue(v[-1].startswith(os.path.join(self.run_dir, "nightdrive", "connect") + "/"))
+        self.assertIn("-RemoteResize=0", v)
+        self.assert_clean()
+        self.assertEqual(stat.S_IMODE(os.stat(far).st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(self.run_dir, "nightdrive", "connect")).st_mode), 0o700)
+
+    def test_output_and_json(self):
+        r = self.connect("pc", "--output", "DP-1", "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        j = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual((j["output"], j["outputs"], j["ended"]), ("DP-1", ["DP-1", "HDMI-A-1"], "closed"))
+        r = self.connect("pc", "--output", "DP-9")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no screen called DP-9: it has DP-1, HDMI-A-1", r.stderr)
+
+    def test_screen_off_is_turned_on_by_its_own_name(self):
+        open(os.path.join(self.t, "dpmsoff"), "w").close()
+        r = self.connect("pc")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("screen was off: turned it on", r.stdout)
+        self.assertIn('monitor = "HDMI-A-1"', self.read("dispatch.log"))
+
+    def test_ctrl_c_ends_both_sides(self):
+        p = subprocess.Popen([sys.executable, "-I", CLI, "pc"], env=dict(self.env, VIEW_SECS="60"),
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        end = time.monotonic() + 20
+        while not os.path.exists(os.path.join(self.t, "viewer.up")) and time.monotonic() < end:
+            time.sleep(0.1)
+        p.send_signal(signal.SIGINT)
+        out, err = p.communicate(timeout=20)
+        self.assertIn("Stopped", out, err)
+        self.assert_clean()
+
+    def test_lost_link_ends_the_viewer(self):
+        r = self.connect("pc", env={"VIEW_SECS": "60", "SSH_DIES": "3"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Lost the link to pc", r.stdout)
+        self.assert_clean()
+
+    def test_errors_are_one_line_saying_what_to_do(self):
+        cases = [("down", "down doesn't answer"), ("denied", "run `ssh denied` once by hand")]
+        for host, want in cases:
+            r = self.connect(host)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(want, r.stderr)
+            self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
+        open(os.path.join(self.t, "nodesktop"), "w").close()
+        r = self.connect("pc")
+        self.assertIn("Nobody is logged in to pc's desktop", r.stderr)
+        os.remove(os.path.join(self.t, "nodesktop"))
+        os.remove(os.path.join(self.bin, "wayvnc"))
+        self.assertIn("pc has no wayvnc: run `nightdrive update` there", self.connect("pc").stderr)
+
+    def test_no_viewer_asks_nothing_of_the_other_computer(self):
+        os.remove(os.path.join(self.bin, "vncviewer"))
+        r = self.connect("pc", "--json")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("sudo dnf install tigervnc", json.loads(r.stdout)["error"])
+        self.assertEqual(self.read("ssh.log"), "")
+
+    def test_a_learned_machine_that_is_off_is_offered_a_wake(self):
+        os.makedirs(os.path.join(self.t, ".config", "nightdrive"))
+        with open(os.path.join(self.t, ".config", "nightdrive", "wake.json"), "w") as f:
+            json.dump({"machines": {"down": {"mac": "9c:6b:00:2a:21:3e", "ip": "192.0.2.5"}}}, f)
+        r = self.connect("down")   # stdin isn't a terminal: no question, the way to say yes instead
+        self.assertIn("wake it with --wake", r.stderr)
+
+    def test_names_never_become_options_or_commands(self):
+        for args in (["-oProxyCommand=touch x"], ["pc", "--output", "x;touch pwned"], ["a b"]):
+            r = self.connect(*args)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertEqual(self.read("ssh.log"), "", args)
+        # The line the far shell reads: a fixed text, the base64 alphabet and checked names only
+        line = lib.far_command("serve", "0123abcd0123abcd", "HDMI-A-1")
+        boot = "'import base64,sys;exec(base64.b64decode(sys.argv[1]))'"
+        self.assertTrue(line.startswith(f"python3 -Ic {boot} "))
+        self.assertRegex(line[len(f"python3 -Ic {boot} "):], r"^[A-Za-z0-9+/=]+ serve 0123abcd0123abcd HDMI-A-1$")
+
+    def test_list_is_your_own_computers(self):
+        with open(os.path.join(self.t, "tailscale.json"), "w") as f:
+            json.dump({"Self": {"UserID": 1}, "Peer": {
+                "a": {"DNSName": "pc.tail.ts.net.", "OS": "linux", "Online": True, "UserID": 1, "TailscaleIPs": ["100.1.1.1"]},
+                "b": {"DNSName": "iphone.tail.ts.net.", "OS": "iOS", "Online": True, "UserID": 1},
+                "c": {"DNSName": "laptop.tail.ts.net.", "OS": "linux", "Online": False, "UserID": 1},
+                "d": {"DNSName": "theirs.tail.ts.net.", "OS": "linux", "Online": True, "UserID": 2}}}, f)
+        os.makedirs(os.path.join(self.t, ".config", "nightdrive"))
+        with open(os.path.join(self.t, ".config", "nightdrive", "wake.json"), "w") as f:
+            json.dump({"machines": {"laptop": {"mac": "9c:6b:00:2a:21:3e"}}}, f)
+        rows = {r["name"]: r for r in json.loads(self.connect("--json").stdout)["machines"]}
+        self.assertEqual(set(rows), {"pc", "iphone", "laptop"})
+        self.assertEqual([rows[n]["connect"] for n in ("pc", "iphone", "laptop")], [True, False, False])
+        self.assertTrue(rows["laptop"]["wake"])
+        self.assertIn("off, can wake", self.connect().stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

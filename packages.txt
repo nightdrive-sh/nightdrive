@@ -140,3 +140,7 @@ dnf-data
 cups
 cups-filters
 ipp-usb
+# nightdrive connect (config/connect): another computer's screen in TigerVNC's viewer here, shared by wayvnc there
+# (0.10 from the Hyprland COPR, setup-hyprland-repo.sh); also Companion's Desktop view's wayvnc
+tigervnc
+wayvnc

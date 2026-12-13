@@ -71,6 +71,8 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive printers jobs` | What is waiting, `--completed` what is done; `printers cancel ID` (or `--all`) cancels |
 | `nightdrive printers default NAME` | Sets the default and remembers it for this Wi-Fi |
 | `nightdrive printers testpage` | Prints CUPS's test page |
+| `nightdrive connect NAME` | Another computer's own screen in a window here, over ssh: its focused screen, or `--output SCREEN`. Closing the window ends it on both computers. `--wake` wakes a computer that is off without asking |
+| `nightdrive connect` | Your computers in Tailscale and which are on (`--json`) |
 | `nightdrive wake learn NAME` | While NAME is on: reads over ssh its wired card and network and says how to turn Wake-on-LAN on if it is off. `--via HOST` adds a helper for waking it from away |
 | `nightdrive wake NAME` | Starts NAME: the magic packet from here on its network, else through the helper; waits until its ssh answers (`--timeout S`, `--no-wait`, `--json`). `wake list`, `wake forget NAME` |
 
@@ -80,6 +82,13 @@ NAME in `wake` is the name `ssh NAME` reaches the machine by (its Tailscale name
 so ssh asks nothing. A helper is any Linux on that network that is always on and has `python3` (Home Assistant with its
 SSH add-on, a NAS): `learn` checks that it sees the machine's card. Waking works through the wired card only, with
 Wake-on-LAN on in the machine's firmware too; learned machines are kept in `~/.config/nightdrive/wake.json`.
+
+`connect` needs the same: NAME as ssh reaches it, with a key. Someone has to be logged in to its desktop, and a locked
+one shows its lock screen; a screen that is off is turned on. Nothing listens on the network: the screen goes through
+ssh, and ends when the window closes, Ctrl+C is pressed, the network drops or either computer sleeps. It uses TigerVNC
+here and wayvnc there (`nightdrive update` installs both). Limits: the screen is shown at its own size, with scroll bars
+when it is larger than the window, and ⌘ keys the desktop here uses (⌘ + a number, the arrows) stay here even in full
+screen (F8 › Full screen). A computer that is off but learned by `wake` is woken first, when you say yes.
 
 ## Reminders, notifications and rules
 

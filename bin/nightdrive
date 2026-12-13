@@ -55,6 +55,7 @@ usage() {
   row "brightness [PCT]"         "Screen brightness in percent (JSON), set when given"
   row "screenshot [MODE]"        "region, window, full: saved and copied; clip, winclip, fullclip: copied; text: a region's text (OCR)"
   row "network [COMMAND]"        "Wi-Fi and network state as JSON; wifi|all on|off [--keep]"
+  row "connect [NAME]"           "Another computer's own screen in a window here, over ssh (--output SCREEN, --wake); without a name, your computers (--json)"
   row "wake NAME"                "Start another computer over the network (Wake-on-LAN), at home or through a helper there: learn NAME [--via HOST] first, list, forget (--json)"
   row "printers [COMMAND]"       "The printers on this network (--json): jobs, cancel ID|--all, print FILE, default [NAME], testpage"
   row "bluetooth|battery"        "Bluetooth devices or the battery as JSON"
@@ -190,6 +191,7 @@ case ${1:-} in
   sound|network) exec "$scripts/$1" "${@:2}" ;;                      # also Claude's sound and display tools
   printers) exec python3 "$repo/config/printers/cli.py" "${@:2}" ;;  # docs/printing.md
   wake) exec python3 "$repo/config/wake/cli.py" "${@:2}" ;;          # docs/commands.md › Network (#4826)
+  connect) exec python3 "$repo/config/connect/cli.py" "${@:2}" ;;    # docs/commands.md › Network (#5057)
   clean) case ${2:-} in                                               # docs/desktop.md › Cleaning the keyboard
            stop|status) exec "$scripts/clean-input" "${@:2}" ;;
            *) exec "$scripts/clean-input" start "${@:2}" ;;
