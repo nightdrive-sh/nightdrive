@@ -69,7 +69,11 @@ turn_on() {
   bar
 }
 turn_off() {
-  [[ $(status) == off ]] && return
+  if [[ $(status) == off ]]; then
+    # Game Mode, on while a game runs, would go back to power-saver after it: the charger went in meanwhile (#4589)
+    [[ $(cat "$state/game-mode-before" 2>/dev/null) == power-saver ]] && echo balanced > "$state/game-mode-before"
+    return
+  fi
   ask false
   local to; to=$(cat "$before" 2>/dev/null)
   [[ $to == balanced || $to == performance ]] || to=balanced

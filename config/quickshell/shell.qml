@@ -253,6 +253,7 @@ ShellRoot {
     NotificationPopups {}
 
     BatteryWatch {}
+    GameWatch {}
     DeviceSounds {}
 
     Picker {}

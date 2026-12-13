@@ -65,9 +65,14 @@ edge) leaves the keyboard where it was, until the mouse moves on into a window o
 The controller's Xbox button opens [Games](../plugins/games/README.md) (without that app, Launcher › Games), and the
 d-pad, A and B work there. While a Steam game runs, the button is Steam's. Launcher › Games lists the same games.
 
-**Game Mode** (the switch in Games, Launcher › Settings › Game Mode, or `nightdrive game-mode on`) keeps the CPU
-at full speed. Without it the CPU slows down between frames to save power, and a game stutters. Off goes back to the
-profile from before. It is power-profiles-daemon's performance profile (tuned's throughput-performance).
+**Game Mode** disables CPU power saving, so games stutter less: otherwise the CPU slows down between frames. It takes
+more power and battery. Launcher › Settings › Game Mode, or `nightdrive game-mode`:
+
+- **While playing** (`playing`, the switch in Games): on when a game starts, off when it ends, back to the power profile
+  from before. Pick another profile during a game, and yours stays. It knows the games Games lists, Steam's and your apps'.
+- **Always** (`on`): until you turn it off, for a game Nightdrive doesn't know.
+
+It is power-profiles-daemon's performance profile (tuned's throughput-performance).
 
 ## Region
 

@@ -21,7 +21,7 @@
       "summary": "Someone asked to turn Game mode on or off: a rule may hold it (a card: Continue / Cancel, a minute at most) or cancel it; with none, it happens at once.",
       "data": {
         "on": "true to turn it on, false to turn it off",
-        "by": "what asked: launcher (Settings), games (the Games window), claude, command"
+        "by": "what asked: launcher (Settings), games (the Games window), game (one started or ended, with Game Mode on while playing), claude, command"
       },
       "examples": [
         "when I turn Game mode on, turn Do Not Disturb on too"
@@ -69,6 +69,19 @@
         "while Game mode is on"
       ],
       "source": "power-profiles-daemon (config/signals/sensors/dev_modes.py, #3759)"
+    },
+    {
+      "name": "gamemode.mode",
+      "kind": "state",
+      "area": "signals",
+      "summary": "What Game mode is set to: off, on while a game runs, or always on. Whether it is on now is the state gamemode.",
+      "data": {
+        "mode": "off, playing or always"
+      },
+      "examples": [
+        "when Game mode is set to always on, remind me in the evening to turn it off"
+      ],
+      "source": "nightdrive game-mode (config/hypr/scripts/game-mode, #4589)"
     },
     {
       "name": "lowpower",

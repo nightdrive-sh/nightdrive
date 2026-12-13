@@ -38,9 +38,8 @@ Item {
             // The printers on this network, the default, jobs and a test page (PrintersLevels.qml)
             { kind: "nav", name: "Printers", glyph: "printer", target: "printers", summary: lv.printers.summary || undefined }
         ], lv.disp.hasBattery ? [{ kind: "nav", name: "Battery", glyph: "battery-medium", target: "battery" }] : [],
-           // Low Power Mode's opposite, on every machine with power-profiles-daemon (DisplayLevels.qml, hypr/scripts/game-mode)
-           lv.disp.game && lv.disp.game.available ? [{ kind: "gamemode", name: "Game Mode", glyph: "gamepad-2", switchOn: lv.disp.game.state === "on",
-                                                       footer: "Enter: on/off  ·  the CPU at full speed, no stutter in games" }] : [], [
+           // Low Power Mode's opposite, on every machine with power-profiles-daemon (GameModeLevels.qml)
+           lv.gameMode.rows, [
             { kind: "header", name: "Appearance" },
             { kind: "nav", name: "Theme", glyph: "palette", target: "theme" },
             { kind: "nav", name: "Top bar", glyph: "panel-top", target: "topbar" },   // its look and what it shows

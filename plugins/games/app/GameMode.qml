@@ -2,15 +2,18 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Game Mode for the window's switch (#4589): the CPU at full speed, as Launcher › Settings › Game Mode has it. The one
-// state is power-profiles-daemon's, read through the core's script (hypr/scripts/game-mode): once at the start, and
-// again when the signal bus says it changed (the state `gamemode`), so a change made in Settings, by a rule or by
-// Claude shows here too. turn() asks as `--by games`, so a rule can tell who asked.
+// Game Mode for the window's switch (#4589), as Launcher › Settings › Game Mode has it: the choice (mode: off, on while
+// a game runs, or always) and whether it is on now (active). Both are the core's script's (hypr/scripts/game-mode), read
+// at the start and again when the signal bus says one changed (gamemode.mode, gamemode), so a change made in Settings,
+// by a rule or by Claude shows here too. The switch goes between off and while playing; what turns it on as a game
+// starts is the shell's (quickshell/GameWatch.qml), as this window has closed by then. It asks as `--by games`, so a
+// rule can tell who asked.
 Item {
     id: g
     readonly property string cmd: Quickshell.env("HOME") + "/.config/hypr/scripts/game-mode"
     property bool available: false        // false: no performance profile here (no tuned-ppd), so no switch
-    property bool on: false
+    property string mode: "off"           // off | playing | always
+    property bool active: false
     readonly property bool busy: turnProc.running      // a rule may hold the request, for a minute at most
     signal failed(string why)
 
@@ -22,7 +25,7 @@ Item {
         if (!available || busy) return
         // setsid --fork --wait: the answer comes here, but the window closing (a game starting) doesn't end a request
         // a rule still holds
-        turnProc.command = ["setsid", "--fork", "--wait", cmd, on ? "off" : "on", "--by", "games"]
+        turnProc.command = ["setsid", "--fork", "--wait", cmd, mode === "off" ? "playing" : "off", "--by", "games"]
         turnProc.running = true
     }
 
@@ -35,7 +38,8 @@ Item {
             let s = {}
             try { s = JSON.parse(readOut.text) || {} } catch (e) {}
             g.available = s.available === true
-            g.on = s.state === "on"
+            g.mode = s.mode || "off"
+            g.active = s.state === "on"
             if (again) { again = false; Qt.callLater(g.read) }
         }
     }
@@ -49,9 +53,9 @@ Item {
     }
     SignalSocket {
         id: bus
-        patterns: ["gamemode"]
+        patterns: ["gamemode", "gamemode.mode"]
         onReady: g.read()                 // what changed before the bus answered, or while it was away
-        onMessage: msg => { if (msg.t === "gamemode") g.read() }
+        onMessage: msg => { if (msg.t === "gamemode" || msg.t === "gamemode.mode") g.read() }
     }
     // Without the bus nothing tells of a change: look now and then instead
     Timer { interval: 5000; repeat: true; running: !bus.connected; onTriggered: g.read() }

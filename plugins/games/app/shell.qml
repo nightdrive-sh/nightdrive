@@ -13,7 +13,7 @@ import qs.kit
 // Two views (#4453): Installed, what plays now (and what Steam downloads), where it opens, and Library, every game you
 // own in Steam too, the uninstalled ones dimmed; A on one of those opens Steam's install dialog. Tab, or LB and RB,
 // switch them (ViewTabs.qml), and each keeps its own picked game.
-// At the top right Game Mode's switch (#4589; GameMode.qml its state, GameModeSwitch.qml its looks): M, or the
+// At the top right the switch of Game Mode while playing (#4589; GameMode.qml its state, GameModeSwitch.qml its looks): M, or the
 // controller's Y. On a machine without the performance profile it isn't there.
 ShellRoot {
     FloatingWindow {
@@ -156,7 +156,8 @@ ShellRoot {
             c: win.look
             k: win.k
             tv: win.tv
-            on: gameMode.on
+            mode: gameMode.mode
+            active: gameMode.active
             busy: gameMode.busy
             room: win.width - win.margin - (tabs.x + tabs.width) - Math.round(16 * win.k)
             onToggled: gameMode.toggle()

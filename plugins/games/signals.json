@@ -11,8 +11,8 @@
         "id": "its id in Games (steam:1145360, desktop:org.godotengine.Game), empty when none runs"
       },
       "examples": [
-        "when a game starts, turn Game mode and Do Not Disturb on",
-        "when I quit the game, turn them off again",
+        "when a game starts, turn Do Not Disturb on",
+        "when I quit the game, turn it off again",
         "only while no game is running"
       ],
       "source": "Hyprland's openwindow and closewindow with the Games library (config/signals/sensors/hypr_games.py, #3772)"

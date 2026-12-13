@@ -195,10 +195,11 @@ what records the speakers' sound don't count; an app that opens the camera itsel
 notifications_dnd_on`: the microphone on for 10 s, not a voice message's moment.
 
 Do Not Disturb, Game mode and Low power are requests too: `dnd.request`, `gamemode.request` and `lowpower.request`
-(`on`, and `by`: key, menu, launcher, games, companion, notification, claude or command), from F6, the menus, Settings,
-Games, the companion, Claude's tools and `nightdrive notifications dnd`, `game-mode` and `low-power` (`--by WHO`), so
-a rule can hold or cancel one. The charger turning Low power off asks nothing. Their states `dnd`, `gamemode` and `lowpower`
-(`on`) change whatever changed them, a profile set in another app too. "When Do Not Disturb goes off, tell me what
+(`on`, and `by`: key, menu, launcher, games, game, companion, notification, claude or command), from F6, the menus,
+Settings, Games, the companion, Claude's tools and `nightdrive notifications dnd`, `game-mode` and `low-power`
+(`--by WHO`), so a rule can hold or cancel one. By `game` is Game mode set to While playing, as a game starts or ends;
+the choice itself is the state `gamemode.mode`. The charger turning Low power off asks nothing. Their states `dnd`,
+`gamemode` and `lowpower` (`on`) change whatever changed them, a profile set in another app too. "When Do Not Disturb goes off, tell me what
 came" is `nightdrive rules add dnd --if 'on eq false' --claude 'Do Not Disturb went off: tell me in short what
 notifications came while it was on'`.
 

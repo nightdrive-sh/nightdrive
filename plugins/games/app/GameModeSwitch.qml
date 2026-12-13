@@ -2,23 +2,34 @@ import QtQuick
 import qs
 import qs.kit
 
-// Game Mode's switch at the window's top right (#4589), the one of Settings (Toggle.qml). Its sizes follow the window
-// (k), as the view tabs' do. Where the words don't fit beside the tabs (room), the gamepad stands for them. In the
-// controller's mode Y, the button that turns it, stands before it, as LB and RB do by the tabs. toggled() on a click.
+// The switch of Game Mode while playing at the window's top right (#4589), drawn as Settings' switches (Toggle.qml).
+// Its words say the choice, not the moment, so the switch on with no game running is no contradiction: "Game Mode while
+// playing", then "Game Mode · Active" while it is, or "Always on" when Settings has it so. Beside the tabs there may be
+// less room: then "Game Mode", or the gamepad alone, lit while active, and the tip has the rest. Sizes follow the
+// window (k), as the view tabs' do. In the controller's mode Y, the button that turns it, stands before it, as LB and RB
+// do by the tabs. toggled() on a click.
 Item {
     id: root
     required property QtObject c
-    required property bool on
+    required property string mode         // off | playing | always
+    required property bool active         // on now
     property bool busy: false
     property real k: 1
     property bool tv: false
     property real room: Infinity          // px it may take
     signal toggled()
 
-    readonly property bool named: room >= words.implicitWidth + track.width + row.spacing
-                                          + (tv ? cap.implicitWidth + row.spacing : 0)
+    readonly property bool on: mode !== "off"
+    readonly property string words: mode === "always" ? "Game Mode  ·  Always on"
+                                  : active ? "Game Mode  ·  Active" : "Game Mode while playing"
+    readonly property real wordsRoom: room - track.width - row.spacing - (tv ? cap.implicitWidth + row.spacing : 0)
+    readonly property string shown: full.width <= wordsRoom ? words : brief.width <= wordsRoom ? brief.text : ""
+    readonly property color tone: on && active ? c.primary : on || hover.hovered ? c.title : c.dim
     implicitWidth: row.implicitWidth
     implicitHeight: Math.round(28 * k)
+
+    TextMetrics { id: full; text: root.words; font: label.font }
+    TextMetrics { id: brief; text: "Game Mode"; font: label.font }
 
     Row {
         id: row
@@ -31,20 +42,20 @@ Item {
             c: root.c; keys: "Y"; capSize: Math.round(22 * root.k)
         }
         Text {
-            id: words
-            visible: root.named
+            id: label
+            visible: root.shown !== ""
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
-            text: "Game Mode"
-            color: root.on || hover.hovered ? root.c.title : root.c.dim
+            text: root.shown
+            color: root.tone
             font { family: root.c.font; pixelSize: Theme.px(13 * root.k) }
         }
         Text {
-            visible: !root.named
+            visible: root.shown === ""
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: Icons.g("gamepad-2")
-            color: root.on || hover.hovered ? root.c.title : root.c.dim
+            color: root.tone
             font { family: Icons.familyLight; pixelSize: Math.round(16 * root.k) }
         }
         Item {
@@ -67,6 +78,8 @@ Item {
         x: parent.width - width; y: parent.height + 8
         c: root.c; hovered: hover.hovered; keys: root.tv ? "" : "m"
         maxWidth: 330; wrap: true
-        text: "Game Mode disables CPU power saving so the games stutter less. Consumes more power and battery."
+        text: root.mode === "always"
+              ? "Game Mode is always on, as chosen in Settings. It disables CPU power saving, and consumes more power and battery."
+              : "Game Mode disables CPU power saving while a game runs, so it stutters less. Consumes more power and battery."
     }
 }

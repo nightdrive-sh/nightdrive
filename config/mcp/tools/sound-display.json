@@ -219,19 +219,19 @@
     {
       "name": "game_mode",
       "title": "Game Mode",
-      "description": "Turn Game Mode on or off (Settings › Game Mode): the CPU at full speed, so a game doesn't stutter as the CPU slows down between frames (power-profiles-daemon's performance profile). Off goes back to the profile from before. Answers with state, available and the power profile now.",
+      "description": "Set Game Mode (Settings › Game Mode), which disables CPU power saving so games stutter less and takes more power and battery (power-profiles-daemon's performance profile). state: playing is the usual choice, on when a game starts and off when it ends (games from the Games library); on keeps it on until turned off; off goes back to the profile from before. Answers with state (on or off now), mode (off, playing or always), available and the power profile now.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "state": {"type": "string", "enum": ["on", "off"]}
+          "state": {"type": "string", "enum": ["playing", "on", "off"]}
         },
         "required": ["state"],
         "additionalProperties": false
       },
       "command": ["nightdrive", "game-mode", "{state}", "--json"],
       "before": ["nightdrive", "game-mode", "status", "--json"],
-      "undo": ["nightdrive", "game-mode", "{state}"],
-      "notice": "Turned Game Mode {state}",
+      "undo": ["nightdrive", "game-mode", "{mode}"],
+      "notice": "Set Game Mode to {state}",
       "class": "change",
       "area": "sound-display"
     }
