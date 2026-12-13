@@ -51,6 +51,45 @@ function graphs(types, room) {
 // this Home doesn't know (a newer Home's block comes as it was written) is one card, so the block still shows
 function span(b, columns) { return b.width === "full" ? columns : Number.isInteger(b.width) ? Math.max(1, Math.min(columns, b.width)) : 1 }
 
+// The cards' widths in order (#5098): the cards of a line share the whole page between them, each by how many cards wide
+// it is, so nothing is left empty at a line's end. spans: how many cards wide each is, `columns` for one that takes a
+// line of its own. A line's cards stand on whole pixels and end at the page's edge, where Flow begins the next line
+function widths(spans, columns, width, gap) {
+    const out = []
+    let at = 0
+    for (const n of lines(spans, columns)) {
+        const line = spans.slice(at, at + n), one = (width + gap) / line.reduce((a, b) => a + b, 0)
+        let from = 0
+        for (const s of line) { out.push(Math.max(0, Math.round((from + s) * one) - Math.round(from * one) - gap)); from += s }
+        at += n
+    }
+    return out
+}
+
+// How many cards each line has: as few lines as they fit on in their order, and those as even as can be, the longer ones
+// first. Filled one after another, seven would go as six and one, and that one be as wide as the page
+function lines(spans, columns) {
+    const n = spans.length
+    if (!n) return []
+    let count = 1, used = 0
+    for (const s of spans) { if (used + s > columns) { count++; used = 0 } used += s }
+    // best[i]: the cards from i on in `l` lines, { cost, take }: the squares of the lines' sums are least when even
+    let best = Array.from({ length: n + 1 }, (_, i) => ({ cost: i === n ? 0 : Infinity, next: null, take: 0 }))
+    for (let l = 1; l <= count; l++) {
+        best = best.map((_, i) => {
+            let pick = { cost: Infinity, next: null, take: 0 }
+            for (let j = i, sum = 0; j < n && (sum += spans[j]) <= columns; j++) {
+                const cost = sum * sum + best[j + 1].cost
+                if (cost <= pick.cost && cost < Infinity) pick = { cost: cost, next: best[j + 1], take: j + 1 - i }
+            }
+            return pick
+        })
+    }
+    const out = []
+    for (let b = best[0]; b && b.take; b = b.next) out.push(b.take)
+    return out
+}
+
 function sectionKey(s) { return "s:" + s.id }
 function memberKey(b, id) { return b.id + "/" + id }
 // A section has a heading when it has a name, or when it must have one to be opened or filled
