@@ -12,6 +12,14 @@
 # a pid from inside its VM) and when the pid isn't an ordinary process of this user.
 d=$HOME/.config/hypr
 note() { notify-send -a Nightdrive "$@"; }
+# The app's name for a window class, from its desktop entry (steam -> Steam), the class when none has it. Reads every
+# entry, so only for a notification that is about to show.
+app_name() {
+  local name
+  name=$(python3 -IBc 'import sys; sys.path.insert(0, sys.argv[1]); import hypr_apps; print(hypr_apps.AppNames()(sys.argv[2]))' \
+    "$(dirname "$(readlink -f "$0")")/../../signals/sensors" "$1" 2>/dev/null)
+  printf '%s' "${name:-$1}"
+}
 # A field of /proc/<pid>/stat after "pid (comm)" (comm may contain spaces): 2 = ppid, 20 = start time
 stat_field() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | awk -v f="$2" '{print $f}'; }
 
@@ -70,7 +78,7 @@ done
 [[ -n $(wins) ]] && exit 0                            # still has a window: a dialog, a cancelled quit, a shared process
 name=$(cat "/proc/$pid/comm" 2>/dev/null)
 if [[ $xw == true ]]; then
-  note "$class is still running" "Quit it from its own menu (in the tray)."
+  note "$(app_name "$class") is still running" "Quit it from its own menu (in the tray)."
   exit 0
 fi
 # Only an ordinary process of this user, the same one (pid not reused), and not Hyprland, the shell or this script's parents

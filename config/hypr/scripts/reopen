@@ -281,6 +281,11 @@ def desktop_entry(cls):
     return match
 
 
+def app_name(cls):
+    """What a notification calls a window without a title: its app's name, the class when no desktop entry has it."""
+    return da.entries().get(desktop_entry(cls), {}).get("Name") or cls
+
+
 def launch(cmd, folder):
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}   # not a child of this session's Claude
     try:
@@ -303,14 +308,14 @@ def reopen():
         notify("No closed windows", "A window closed with ⌘W opens again with ⌘⇧U, the last one first")
         return
     if e.get("skip"):
-        notify("Can't open the window again", (e.get("title") or e["class"]) + "\nPress again for the one closed before it")
+        notify("Can't open the window again", (e.get("title") or app_name(e["class"])) + "\nPress again for the one closed before it")
         return
     open_again(e)
 
 
 def open_again(e):
     """Opens e's window and puts it in its place. False when it didn't open."""
-    cls, name = e["class"], e.get("title") or e["class"]
+    cls, name = e["class"], e.get("title") or app_name(e["class"])
     clients = hypr("clients") or []
     before = {c.get("address") for c in clients}
     if e["wsname"].startswith("special:") or not e["ws"]:
