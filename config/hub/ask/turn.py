@@ -10,10 +10,13 @@ toast's AskClaudeEvents.js) reads these too:
 The copy of Tasks, Notes and Inbox is synced with the Hub before the turn (what the phone just changed) and after it
 (what Claude changed), joined to it again first when `ask on` named another (joined.py). A sync that fails is said in
 the conversation, in a line of text before Claude's answer or after it (notice()), and Claude is told of the first in
-its system prompt: else Claude would answer from an old copy, and its changes stay on the server, unseen (#4679).
+its system prompt: else Claude would answer from an old copy, and its changes stay on the server, unseen (#4679). Each
+turn's system prompt is its own, so a resumed conversation hears of a sync that failed now, and no more of an old one
+(system_prompt.py, #5081).
 Everything lives in the service's own HOME: the copy, Claude Code's settings and sessions, the
 conversations (~/.local/state/nightdrive/ask, the desktop's layout).
 """
+import importlib.util
 import json
 import os
 import subprocess
@@ -26,6 +29,11 @@ import joined
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
+# By its path, not through sys.path: Tasks' lib has a turn.py and a remote.py of its own
+_spec = importlib.util.spec_from_file_location("system_prompt", REPO / "plugins/tasks/lib/system_prompt.py")
+system_prompt = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(system_prompt)
+
 LIMIT = 900             # seconds Claude gets for one turn (ask-claude's LIMIT)
 SYNC_WAIT = 120         # seconds a sync may take before the turn goes on without it
 SERVER = "nightdrive"   # the tools are mcp__nightdrive__*, as on the desktop
@@ -106,11 +114,12 @@ def notice(text):
             line({"type": "stream_event", "nightdrive": "sync", "event": {"type": "content_block_stop"}}))
 
 
-def flags(cid, resumed, name, mcp, model=None, extra=""):
+def flags(cid, resumed, name, mcp, model=None, extra="", own=()):
+    """own: system_prompt.unrecorded's, for this turn's system prompt on a resumed one too"""
     sess = ["--resume", cid] if resumed else ["--session-id", cid] + (["-n", name] if name else [])
     return (["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"] + sess +
             (["--model", model] if model else []) + FIXED +
-            ["--mcp-config", mcp, "--append-system-prompt", SYSTEM + extra])
+            ["--mcp-config", mcp, "--append-system-prompt", SYSTEM + extra] + list(own))
 
 
 def ended(events):
@@ -200,6 +209,7 @@ class Runner:
             mcp.write_text(json.dumps(mcp_config(cid)))
             os.chmod(str(mcp), 0o600)
             env = child_env(self.home, cid)
+            own = system_prompt.unrecorded(self.claude, env)    # before the lock, which cancel() takes
             tok = token()
             if tok:
                 env["CLAUDE_CODE_OAUTH_TOKEN"] = tok
@@ -209,7 +219,7 @@ class Runner:
                         raise _Cancelled()
                     self.proc = subprocess.Popen([self.claude] +
                                                  flags(cid, resumed, name, str(mcp), self.model,
-                                                       unsynced(before) if before else "") +
+                                                       unsynced(before) if before else "", own) +
                                                  ["--", prompt], cwd=str(self.home), env=env, stdout=out,
                                                  stderr=err, stdin=subprocess.DEVNULL)
                 try:

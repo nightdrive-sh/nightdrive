@@ -26,6 +26,9 @@ OWNER = "owner@example.com"
 # "sleep" in the prompt waits (for cancel), "fail" ends with an error result
 FAKE_CLAUDE = r"""#!/usr/bin/env python3
 import json, os, sys, time
+if sys.argv[1:] == ["--help"]:      # system_prompt.knows_flag: no turn. An "old" file beside: from before the flag
+    old = os.path.exists(os.path.join(os.path.dirname(sys.argv[0]), "old"))
+    sys.exit(print("" if old else "  --system-prompt-snapshot <on|off>  Record"))
 prompt = sys.argv[-1]
 print(json.dumps({"type": "system", "argv": sys.argv[1:], "token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
                   "host": os.environ.get("NIGHTDRIVE_HOST"), "home": os.environ.get("HOME")}), flush=True)
@@ -177,6 +180,24 @@ class HubAskTest(unittest.TestCase):
         self.assertEqual(again["id"], cid)
         self.wait_end()
         self.assertIn("--resume", self.events(cid)[-3]["argv"])
+
+    def test_a_resumed_turn_has_its_own_rules(self):
+        """Claude Code sends a conversation's first system prompt on every resume unless the flag is off (#5081): a sync
+        that fails reaches Claude on a later turn, and one that went no longer says the old one failed."""
+        argvs = []
+        for why, old in ((None, False), ("out of reach", False), (None, True)):
+            self.runner.sync = lambda cid=None, why=why: why
+            if old:
+                (Path(self.runner.claude).parent / "old").touch()
+            _, got = self.call("POST", "/api/ask", {"text": "And now?"})
+            self.wait_end()
+            argvs.append([e for e in self.events(got["id"]) if e["type"] == "system"][-1]["argv"])
+        rules = [a[a.index("--append-system-prompt") + 1:] for a in argvs]
+        self.assertEqual(["--resume" in a for a in argvs], [False, True, True])
+        self.assertEqual(["Syncing with the Hub failed" in r[0] for r in rules], [False, True, False])
+        own = ["--system-prompt-snapshot", "off"]
+        # The last doesn't know the flag and would end on it: the turn goes without
+        self.assertEqual([r[1:] for r in rules], [own + ["--", "And now?"]] * 2 + [["--", "And now?"]])
 
     def test_an_error_and_the_limit(self):
         _, got = self.call("POST", "/api/ask", {"text": "fail now"})

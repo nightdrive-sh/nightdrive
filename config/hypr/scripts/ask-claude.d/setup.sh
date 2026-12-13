@@ -13,6 +13,7 @@ readonly UNIT=nightdrive-ask # the transient systemd user unit a turn runs in: o
 
 access="$scripts/../../mcp/access.py"   # Settings › Claude › Access (config/mcp)
 attachments="$scripts/../../mcp/attachments.py"   # --attach's copies and ask_attachment (#4439)
+system_prompt="$scripts/../../../plugins/tasks/lib/system_prompt.py"   # whether a turn's own rules reach Claude (#5081)
 claude_bin="$HOME/.local/bin/claude"   # where terminal-or-claude runs it too
 ask_state="${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/ask"   # one folder per conversation, beside `current`
 work_dir="$HOME/Projects"; [[ -d $work_dir ]] || work_dir=$HOME   # terminal-or-claude's, so --resume finds the session
@@ -103,4 +104,8 @@ on with this conversation in a terminal from the notification."
          "${builtin[@]}" --strict-mcp-config --mcp-config "$mcp" --permission-mode dontAsk
          --allowedTools "mcp__${SERVER}__*" "${allowed[@]}" --disallowedTools Bash Edit Write NotebookEdit "${denied[@]}"
          --append-system-prompt "$system")
+  # A resumed turn's rules are its own (dictated or typed, the web as Access has it now), not the first turn's, which
+  # Claude Code would send again (system_prompt.py, #5078). -I: its folder's other modules aren't Python's
+  local own; own=$(python3 -I "$system_prompt" "$claude_bin" 2>/dev/null)
+  [[ -z $own ]] || mapfile -t -O "${#flags[@]}" flags <<<"$own"
 }

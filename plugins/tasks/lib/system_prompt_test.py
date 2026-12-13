@@ -4,6 +4,7 @@
 says; chat_test.py and ask_test.py run whole turns with them."""
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -42,6 +43,14 @@ class SystemPrompt(unittest.TestCase):
                            ("failed", "echo '  --system-prompt-snapshot'; exit 1")):
             self.assertEqual(self.args(self.script(name, f"#!/bin/sh\n{text}\n"), system="R"), rules, name)
         self.assertEqual(self.args(str(self.dir / "gone"), system="R"), rules)
+
+    def test_run_by_a_shell(self):
+        """ask-claude.d/setup.sh reads the flags one a line, nothing when there are none"""
+        new = self.script("new", "#!/bin/sh\necho ' --system-prompt-snapshot <on|off>'\n")
+        for claude, flags in ((new, OFF), (self.script("old", "#!/bin/sh\n"), [])):
+            out = subprocess.run([sys.executable, "-I", system_prompt.__file__, claude], capture_output=True, text=True,
+                                 check=True).stdout
+            self.assertEqual(out.split(), flags)
 
     def test_asked_with_the_turns_path(self):
         """An npm install's node may be on the caller's PATH alone, which the turn has"""

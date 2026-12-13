@@ -29,6 +29,8 @@ UNSURE_JS = HERE.parent / "quickshell/AskClaudeUnsure.js"
 # after $SLEEP seconds (so the working notification is up first)
 STUB = """#!/usr/bin/env python3
 import json, os, sys, time
+if sys.argv[1:] == ["--help"]:   # system_prompt.knows_flag: no turn; OLD: a Claude Code from before the flag
+    sys.exit(print("" if os.environ.get("OLD") else "  --system-prompt-snapshot <on|off>  Record"))
 with open(os.environ["LOG"], "a") as f:
     f.write(json.dumps([os.path.basename(sys.argv[0])] + sys.argv[1:]) + "\\n")
 name = os.path.basename(sys.argv[0])
@@ -535,6 +537,25 @@ class AskClaude(unittest.TestCase):
         system = self.system(claude[0])
         self.assertNotIn("dictated", system)
         self.assertNotIn("@MARK@", system)
+
+    def test_a_resumed_turn_has_its_own_rules(self):
+        """Claude Code sends a conversation's first system prompt on every resume unless the flag is off (#5081)"""
+        self.access('{"version": 2, "level": "strict"}')
+        r, _ = self.start("--", "typed")
+        self.access('{"version": 2, "level": "normal"}')
+        self.start("--resume", r["id"], "--dictated", "--", "muistuta huomenna")
+        self.extra = {"OLD": "1"}
+        self.start("--resume", r["id"], "--", "typed")
+        (first, second, old), _ = self.calls()
+        own = ["--system-prompt-snapshot", "off", "--"]
+        for a in (first, second):
+            self.assertEqual(a[a.index("--append-system-prompt") + 2:][:3], own)
+        self.assertIn("--resume", second)
+        self.assertIn("no web pages", self.system(first))
+        self.assertIn("web search and reading web pages", self.system(second))
+        self.assertIn("This request was dictated", self.system(second))
+        # One that doesn't know the flag would end on it: the turn goes without
+        self.assertEqual(old[old.index("--append-system-prompt") + 2:], ["--", "typed"])
 
     def test_dictated_turn_says_so_in_its_events(self):
         r, _ = self.start("--dictated", "--", "muistuta huomenna")

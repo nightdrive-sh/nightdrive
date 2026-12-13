@@ -8,10 +8,15 @@ reads the conversation uncached, so a caller keeps out of them what changes with
 
 An older Claude Code doesn't know the flag and ends at once on one it doesn't know, so it is asked first (--help, some
 tens of milliseconds): a version would have to be known for every computer's own.
+
+Ask Claude's turns ask here too (#5081): the Hub's (hub/ask/turn.py) imports this file, the desktop's (hypr/scripts/
+ask-claude.d/setup.sh) runs it: `system_prompt.py CLAUDE` prints the flags to add, one a line, or nothing.
 """
 
+import os
 import re
 import subprocess
+import sys
 
 FLAG = "--system-prompt-snapshot"
 HELP_WAIT = 10      # s: an old or a busy computer's; without an answer the turn goes on without the flag
@@ -27,9 +32,18 @@ def knows_flag(claude, env):
     return r.returncode == 0 and bool(re.search(re.escape(FLAG) + r"(?![\w-])", r.stdout))
 
 
+def unrecorded(claude, env):
+    """The flags that keep a turn's rules its own, or none for a Claude Code that doesn't know them"""
+    return [FLAG, "off"] if knows_flag(claude, env) else []
+
+
 def args(spec, env):
     """Claude Code's flags for the spec's turn, on every turn: nothing of them is kept with the conversation. unruled: work
     in a session an Ask turn began, whose recorded rules (change nothing) it would be told again"""
     system = spec.get("system")
     rules = ["--append-system-prompt", system] if system else []
-    return rules + ([FLAG, "off"] if (system or spec.get("unruled")) and knows_flag(spec["claude"], env) else [])
+    return rules + (unrecorded(spec["claude"], env) if system or spec.get("unruled") else [])
+
+
+if __name__ == "__main__":
+    print("\n".join(unrecorded(sys.argv[1], dict(os.environ))))
