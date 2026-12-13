@@ -219,7 +219,7 @@
     {
       "name": "game_mode",
       "title": "Game Mode",
-      "description": "Set Game Mode (Settings › Game Mode), which disables CPU power saving so games stutter less and takes more power and battery (power-profiles-daemon's performance profile). state: playing is the usual choice, on when a game starts and off when it ends (games from the Games library); on keeps it on until turned off; off goes back to the profile from before. Answers with state (on or off now), mode (off, playing or always), available and the power profile now.",
+      "description": "Set Game Mode (Settings › Game Mode), which disables CPU power saving so games stutter less and takes more power and battery (power-profiles-daemon's performance profile). state: playing is the usual choice, on when a game starts and off when it ends (games from the Games library; it needs the Games app on: games in the answer); on keeps it on until turned off; off goes back to the profile from before. Answers with state (on or off now), mode (off, playing or always), available, games and the power profile now.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -69,7 +69,7 @@ d-pad, A and B work there. While a Steam game runs, the button is Steam's. Launc
 more power and battery. Launcher › Settings › Game Mode, or `nightdrive game-mode`:
 
 - **While playing** (`playing`, the switch in Games): on when a game starts, off when it ends, back to the power profile
-  from before. Pick another profile during a game, and yours stays. It knows the games Games lists, Steam's and your apps'.
+  from before. Pick another profile during a game, and yours stays. It knows the games Games lists, Steam's and your apps', and needs Games on.
 - **Always** (`on`): until you turn it off, for a game Nightdrive doesn't know.
 
 It is power-profiles-daemon's performance profile (tuned's throughput-performance).

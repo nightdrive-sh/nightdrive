@@ -19,7 +19,7 @@ Item {
                                   ["playing", "While playing", "On only while a game runs"],
                                   ["always", "Always", "On until you turn it off"]]
 
-    property var status: null        // { state: on|off, mode, available }, null until read
+    property var status: null        // { state: on|off, mode, available, games }, null until read
     readonly property string mode: status ? status.mode : ""
     readonly property string summary: {
         const m = modes.find(x => x[0] === mode)
@@ -47,7 +47,8 @@ Item {
 
     function items(level, q) {
         if (level !== "gamemode") return []
-        const rows = modes.map(m => ({ kind: "gamemode", value: m[0], name: m[1], summary: m[2],
+        const rows = modes.map(m => ({ kind: "gamemode", value: m[0], name: m[1],
+                                       summary: m[0] === "playing" && status && !status.games ? "Needs the Games app" : m[2],
                                        glyph: m[0] === mode ? "check" : "gamepad-2" }))
         return { all: rows.concat([{ kind: "note", name: "Disables CPU power saving, so games stutter less. Consumes more power and battery" }])
                          .map(it => ({ item: it, text: it.kind === "note" ? "" : it.name, extra: "" })) }
