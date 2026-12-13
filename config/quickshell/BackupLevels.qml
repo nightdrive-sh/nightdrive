@@ -184,8 +184,8 @@ Item {
         if (unread === null) return [{ kind: "hint", name: "Reading the list…" }]
         const files = unread.files || []
         if (!unread.count) return [{ kind: "hint", name: "The last backup read every file" }]
-        if (!files.length) return [{ kind: "hint", name: count(unread.count, "file") + " in the last backup" },
-                                   { kind: "note", name: "Their names are listed here after the next one" }]
+        if (!files.length) return [{ kind: "hint", name: count(unread.count, "file") + " couldn’t be read, names not saved" },
+                                   { kind: "note", name: "The last backup only counted them. The next one lists them here" }]
         const r = files.map(f => ({ kind: "stat", name: f.path.split("/").pop(), glyph: "file-x", copy: f.path,
                                     sub: home(f.path.replace(/\/[^/]*$/, "") || "/") + " (" + f.error + ")" }))
         if (unread.count > files.length) r.push({ kind: "note", name: "And " + (unread.count - files.length) + " more" })
