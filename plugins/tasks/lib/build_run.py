@@ -61,7 +61,7 @@ def note_tasks(numbers, name, command, line):
 
 
 def hold(top):
-    """build.alive's sign that this build runs: its lock, held until the process ends"""
+    """build.alive's sign that this build runs: its lock, held until its end is kept"""
     try:
         return file_lock.take(build.lock_path(top), HOLD_S)
     except file_lock.Busy:
@@ -72,7 +72,7 @@ def run(top):
     cfg = build.configs().get(top)
     if not cfg:
         sys.exit(f"No build for {top}.")
-    lock = hold(top)    # noqa: F841 - kept open while it runs
+    lock = hold(top)
     with store.locked():
         state = build.states().get(top, {})
         running = state.get("running") or {"at": build.now(), "commit": "", "tasks": []}
@@ -102,6 +102,7 @@ def run(top):
         else:
             state["failed"] = {"at": running["at"], "code": code, "tail": action_end.tail(out)}
         build.save_state(top, state)
+    os.close(lock)      # before its end is told, as action_run.py
     if code == 0:
         line = f"{name} build {n}, {commit[:9]}" if n else f"{name} build, {commit[:9]}"
         note_tasks(tasks, name, cfg["command"], line)

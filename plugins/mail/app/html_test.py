@@ -7,7 +7,7 @@ message was opened. Each case here got a request to a test server through the re
 ones. Under Node, the output is read back with Python's HTML parser: only the kept tags and attributes, no style that
 loads. In Quickshell (offscreen), every case is drawn as Thread.qml draws it, as text (links.js), on the dark page and
 on paper, beside a local web server, which must get only the control's request; and Qt's engine must read a 100 kB
-hostile message in under 100 ms (more on a slower machine, by its pace). Run with `.github/ci/check.py --test plugins/mail/app/html_test.py`."""
+hostile message in under 100 ms (or, on a busy machine, in proportion to its length). Run with `.github/ci/check.py --test plugins/mail/app/html_test.py`."""
 
 import json
 import os
@@ -25,9 +25,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 NODE = shutil.which("node")
 U = "{U}"     # the server's address, put in by each run
-QT_MS = 100       # a 100 kB hostile message in Qt's engine, at least; more on a slower machine:
-PACES = 10        # times the pace (ms of the test's plain work). An idle desktop here (Apple M2) takes ~16 and "tags"
-                  # then ~54 ms, 3.3 paces; a CI container under the whole suite's load took up to 6.2 (#5061)
+QT_MS = 100       # a 100 kB hostile message in Qt's engine that is quick whatever the growth; a slower one by its growth:
+GROWTH = 4        # times what ten readings of its tenth take right then. In proportion it is 1, with the square of the
+                  # length 10. The pace of other work didn't do: under load "attrs" took 12 times it, idle 3 (#5061, #5079)
 
 CASES = {
     "entity_name": f'<&#105;mg "src"="{U}/entity_name">',
@@ -192,25 +192,25 @@ ShellRoot {
         running: true; interval: 1
         onTriggered: {
             const took = {}
-            // The machine's own pace, measured on work that isn't html.js's: a slow or busy one (a CI runner) lifts
-            // both alike, while a regular expression going back over what it read lifts only html.js's (#5061)
-            const plain = "<p>Hello, a plain line of a letter &amp; more.</p>\n".repeat(20000)
-            let pace = 1e9
-            for (let r = 0; r < 5; r++) {
+            // Each against its own tenth, read ten times right before it: a busy machine slows both, going back over
+            // what was read only the whole. Five tries, as a stray slow moment isn't html.js's
+            const read = (h, times) => {
                 const t = Date.now()
-                for (let i = 0; i < 3; i++)
-                    plain.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").split("\n").map(x => x.trim()).join(" ").toLowerCase()
-                pace = Math.min(pace, (Date.now() - t) / 3)
+                for (let i = 0; i < times; i++) { Html.clean(h, ""); Html.clean(h, "#89f"); Html.text(h) }
+                return (Date.now() - t) / 3
             }
-            console.warn("PACE " + pace)
-            // The best of three, as the pace: a busy machine's stray slow moment isn't html.js's
             for (const [k, h] of Object.entries(hostile)) {
-                took[k] = 1e9
-                for (let r = 0; r < 3; r++) {
-                    const t = Date.now()
-                    Html.clean(h, ""); Html.clean(h, "#89f"); Html.text(h)
-                    took[k] = Math.min(took[k], (Date.now() - t) / 3)
+                took[k] = []
+                let quick = false
+                for (let r = 0; r < 5 && !quick; r++) {
+                    const tenth = read(h.slice(0, h.length / 10), 10)
+                    // With a tenth this slow the whole could take hours: not tried. Once may be the machine (3.3 s
+                    // seen under load), so the next try says
+                    const whole = tenth > 2000 ? -1 : read(h, 1)
+                    took[k].push([whole, tenth])
+                    quick = whole >= 0 && whole < Math.max(%(ms)d, %(growth)d * tenth)
                 }
+                if (!quick) break       // one is enough to say so: all of them, this slow, would outlast the test's time
             }
             // As Thread.qml draws a message: its text with links (links.js), the dark page and the paper
             for (const h of Object.values(cases)) {
@@ -255,21 +255,21 @@ class Qt(unittest.TestCase):
             shell.write_text(SHELL % {
                 "html": (HERE / "html.js").as_uri(), "links": (HERE / "links.js").as_uri(),
                 "lines": (REPO / "config/quickshell/kit/LineHeight.js").as_uri(),
-                "cases": json.dumps(cases), "hostile": json.dumps(hostile()), "url": url})
+                "cases": json.dumps(cases), "hostile": json.dumps(hostile()), "url": url,
+                "ms": QT_MS, "growth": GROWTH})
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
-            run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=60)
+            run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=120)
         log = run.stdout + run.stderr
         found = re.search(r"TOOK (\{.*\})", log)
         if not found:
             raise AssertionError("html.js didn't run:\n" + log)
         self.assertEqual(asked, ["/control"])
-        # By the machine's pace (GitHub's took 126 ms for "tags", #5061). What the test is for, a reader going back
-        # over what it read, costs seconds: #4712's took 9 s
-        pace = float(re.search(r"PACE ([\d.]+)", log).group(1))
-        limit = max(QT_MS, PACES * pace)
-        for name, ms in json.loads(found.group(1)).items():
+        # What the test is for, a reader going back over what it read, costs seconds: #4712's took 9 s
+        for name, tries in json.loads(found.group(1)).items():
             with self.subTest(name=name):
-                self.assertLess(ms, limit, f"pace {pace} ms, the limit {PACES} paces")
+                whole, tenth = tries[-1]
+                self.assertGreaterEqual(whole, 0, f"its tenth alone was too slow, [whole, ten tenths] of each try, ms: {tries}")
+                self.assertLess(whole, max(QT_MS, GROWTH * tenth), f"[whole, ten tenths] of each try, ms: {tries}")
 
 
 if __name__ == "__main__":

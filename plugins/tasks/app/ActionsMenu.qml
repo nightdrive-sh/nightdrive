@@ -66,8 +66,7 @@ Item {
         const front = app.visible && app.inFront
         const how = Rows.atEnd(e, { visible: app.visible, front: front, here: !!actions.here[e.id], busy: app.occupied(),
                                     follows: result.visible && result.actionId === e.id })
-        delete actions.here[e.id]
-        actions.load()
+        actions.ended(e.id)
         if (how === "follows") result.read()
         else if (how === "toast") say(e)
         // Read first, and the user may have begun to write meanwhile

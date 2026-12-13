@@ -63,7 +63,7 @@ def run(aid, where):
         sys.exit(f"No command action {aid}.")
     action_state.LOGS.mkdir(parents=True, exist_ok=True)
     try:
-        lock = file_lock.take(action_state.lock_path(aid), HOLD_S)  # noqa: F841 - kept open while it runs
+        lock = file_lock.take(action_state.lock_path(aid), HOLD_S)
     except file_lock.Busy:
         sys.exit(f"{action['name']} is running already.")
     with store.locked():
@@ -84,6 +84,7 @@ def run(aid, where):
         st["last"] = {"at": running["at"], "ended": build.now(), "code": code, "tail": said if code else "",
                       **({"lost": True} if lost else {})}
         action_state.save(aid, st)
+    os.close(lock)      # before its end is told, which may take seconds: one started again at that would find it held
     where_said = project(action)
     action_end.tell(action, where_said, code,
                     f"{action['name']} was cut off" if lost else f"{action['name']} failed (exit {code})" if code

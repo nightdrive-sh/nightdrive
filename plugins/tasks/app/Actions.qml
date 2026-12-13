@@ -30,18 +30,31 @@ Item {
     }
     function rows(id, c) { return Rows.rows(forList(id), stand, n => Icons.map[n] !== undefined, { danger: c.danger, primary: c.primary }) }
 
+    // One has ended, as its runner says (ActionsMenu.ended): nothing running from now on, not only once a read says so.
+    // On a busy machine that took seconds, in which it showed as running and another run of it was dropped (#5079)
+    property var over: ({})             // those ended since the read on its way began, which may still say running
+    function ended(id) {
+        delete here[id]
+        over[id] = true
+        if (starting[id]) mark(id, "")
+        all = stopped(all)
+        load()
+    }
+    function stopped(rows) { return rows.map(a => a.running && over[a.id] ? Object.assign({}, a, { running: null }) : a) }
+
     property bool loading: false
     property bool again: false          // asked for while one is on its way: that one may be from before it
     function load() {
         if (loading) { again = true; return }
         loading = true
+        over = {}
         cli.run(["action", "--json"], (d, err, out) => {
             loading = false
             if (again) { again = false; Qt.callLater(load) }
             else for (const id in starting) if (starting[id] === "read") mark(id, "")
             if (!d || out === text) return
             text = out
-            all = d.actions || []
+            all = stopped(d.actions || [])
         })
     }
     // asked: the user said yes to its question. The command refuses one that asks without it, whatever is shown
@@ -50,9 +63,10 @@ Item {
     function run(a, listId, asked, noFolder) {
         if (starting[a.id] || stand(a).running) return
         mark(a.id, "run")
+        delete over[a.id]
         here[a.id] = true           // before the answer: a short one has ended by then
         cli.run(["action", "--json", "--run", a.id, "--shown=" + Rows.shown(a)].concat(asked ? ["--yes"] : [], ["--", listId]), (d, err) => {
-            mark(a.id, d ? "read" : "")
+            mark(a.id, d && here[a.id] ? "read" : "")       // not when it has ended before this answer
             load()
             if (d) {
                 if (d.number) { toast.show(a.name + " started: #" + d.number, { action: "Open", run: () => app.openNumber(d.number) }); app.started() }

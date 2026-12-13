@@ -17,8 +17,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from window_run import window  # noqa: E402
 
-# In shell.qml's own scope: each step acts, then waits until ok() or 8 s. ended() is what lib/action_end.py's IPC calls
+# In shell.qml's own scope: each step acts, then waits until ok() or LIMIT_MS. ended() is what lib/action_end.py's IPC calls
+LIMIT_MS = 20000        # only ends a step whose event never comes: under the whole suite's load one took over 8 s
 DRIVER = r'''
+    Component { id: another; Actions { app: win; toast: toast } }
     Timer {
         id: driver
         property var out: ({})
@@ -46,6 +48,21 @@ DRIVER = r'''
             { name: "opensItself", act: () => run("List"), ok: () => panel.visible && panel.row.output === "one\n  two" && panel.row.last.ok },
             { name: "takesTheKeys", act: () => {}, ok: () => panel.activeFocus && win.overlaid },
             { name: "closes", act: () => panel.close(), ok: () => !panel.visible && !win.overlaid },
+            // Its end is known before any read of the actions says so (a busy machine, #5079): no read comes back here
+            { name: "readsIt", act: () => {}, ok: () => !actions.loading && action("List").printed },
+            { name: "endsBeforeRead", act: () => { actions.loading = true; run("List") }, ok: () => panel.visible && !panel.going },
+            { name: "runsAgainAtOnce", act: () => { panel.close(); run("List") }, ok: () => panel.visible && !panel.going },
+            { name: "readsAgain", act: () => { panel.close(); actions.loading = false; actions.load() }, ok: () => !actions.loading },
+            // A read begun before the end says it runs still; the next one is asked for and believed
+            { name: "oldReadIsOld", act: () => {
+                const asked = [], a = another.createObject(win, { cli: { run: (args, then) => asked.push(then) } })
+                const says = going => ({ actions: [{ id: "x", kind: "command", running: going ? { at: "" } : null }] })
+                a.load(); a.ended("x"); asked[0](says(true), "", "old")
+                out.oldIsNotRunning = a.all.length === 1 && !a.polling
+                a.loading = false; a.load(); asked[asked.length - 1](says(true), "", "new")
+                out.newIsRunning = a.polling
+                a.destroy()
+            }, ok: () => true },
             { name: "notRunHere", act: () => { toast.hide(); ended("List") }, ok: () => said === "seen" && toast.text === "List done" && toast.action === "Show" && !panel.visible },
             { name: "showOpens", act: () => toast.act(), ok: () => panel.visible && panel.actionId === action("List").id },
             { name: "deploySays", act: () => { panel.close(); run("Deploy") }, ok: () => toast.text === "Deploy done" && toast.action === "Show" && !panel.visible },
@@ -77,7 +94,7 @@ DRIVER = r'''
             const s = steps[at]
             if (s) {
                 const ok = s.ok()
-                if (!ok && Date.now() - began < 8000) return
+                if (!ok && Date.now() - began < LIMIT_MS) return
                 out[s.name] = !!ok
             }
             if (++at < steps.length) { began = Date.now(); steps[at].act(); return }
@@ -95,7 +112,7 @@ class Result(unittest.TestCase):
     def test_the_window(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            app = window(tmp, DRIVER, (HERE / "cli.py").read_text())
+            app = window(tmp, DRIVER.replace("LIMIT_MS", str(LIMIT_MS)), (HERE / "cli.py").read_text())
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", NIGHTDRIVE_TASKS_DIR=str(tmp / "tasks"),
                        XDG_STATE_HOME=str(tmp / "state"), NIGHTDRIVE_BUILD_NO_UNIT="1", NIGHTDRIVE_TASKS_NO_SIGNALS="1")
 

@@ -2,6 +2,7 @@
 """What an action printed, read from its log, and its end told to the window (#5050): `.github/ci/check.py --test
 plugins/tasks/lib/action_log_test.py`."""
 
+import contextlib
 import json
 import os
 import sys
@@ -14,6 +15,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import action_end  # noqa: E402
 import action_log  # noqa: E402
+import action_run  # noqa: E402
+import action_state  # noqa: E402
+import action_store  # noqa: E402
+import file_lock  # noqa: E402
+import store  # noqa: E402
 
 
 class Log(unittest.TestCase):
@@ -49,6 +55,21 @@ class Log(unittest.TestCase):
         self.assertTrue(cut)
         self.assertEqual(said.splitlines()[-1], "line 499 ä")
         self.assertTrue(all(x.startswith("line ") for x in said.splitlines()), said)
+
+    def test_its_lock_is_free_as_its_end_is_told(self):
+        """Telling may take seconds, and one started again at that would give up waiting for the lock (#5079)"""
+        a, states, held = {"id": "ab12", "name": "List", "kind": "command", "command": "true", "terminal": False}, {}, []
+        lock = self.home / ".ab12.lock"
+        with mock.patch.object(action_store, "by_id", return_value=a), mock.patch.object(action_state, "LOGS", self.home), \
+                mock.patch.object(action_state, "of", lambda aid: dict(states.get(aid, {}))), \
+                mock.patch.object(action_state, "save", states.__setitem__), mock.patch.object(action_run, "project", return_value="Club"), \
+                mock.patch.object(store, "locked", contextlib.nullcontext), \
+                mock.patch.object(action_run, "in_background", side_effect=lambda *_: held.append(file_lock.held_elsewhere(lock)) or 0), \
+                mock.patch.object(action_end, "tell", side_effect=lambda *_: held.append(file_lock.held_elsewhere(lock))):
+            (self.home / "ab12.log").write_text("")
+            self.assertEqual(action_run.run("ab12", str(self.home)), 0)
+        self.assertEqual(held, [True, False])
+        self.assertNotIn("running", states["ab12"])
 
     def tell(self, answer, env=None, **action):
         """What the window and the bus were told, with qs a stand-in that answers so"""
