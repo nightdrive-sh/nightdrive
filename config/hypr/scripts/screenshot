@@ -1,8 +1,9 @@
 #!/bin/bash
 # screenshot region   → region: saved to ~/Pictures/Screenshots (the localised Pictures folder) and the clipboard (launcher → Screenshot)
-# screenshot window   → click a window on the current workspace: saved and to the clipboard (launcher)
+#                       A click takes the window under the pointer instead, a right click the display it is on (#5039)
+# screenshot window   → click a window: saved and to the clipboard (launcher)
 # screenshot full     → whole screen: saved and to the clipboard (launcher)
-# screenshot clip     → region to the clipboard only, no file (⌘⇧S)
+# screenshot clip     → region to the clipboard only, no file (⌘⇧S); a click and a right click as above
 # screenshot winclip  → window to the clipboard only, no file (⌘⌥S)
 # screenshot fullclip → whole screen to the clipboard only, no file (⌘⌥⇧S)
 # screenshot text     → region's text to the clipboard (OCR), no picture (⌘⌃S, launcher; screenshot-text)
@@ -15,14 +16,12 @@ mode=${1:-full}
 by="command"
 [[ $2 == --by && -n $3 ]] && by=$3
 signals=$(dirname "$0")/signals
-# slurp's look: a 1 px border, and the selection's size shown beside it as it is dragged (as a Mac's ⌘⇧4), in the
-# screen's points, which are Hyprland's coordinates, so a drag measures things too (#4152). Esc after it takes nothing.
-SLURP_OPTS=(-w 1 -d)
 
 # A selection is already running (slurp open): a second press cancels it instead of starting a new capture
 if [[ $mode != full && $mode != fullclip ]] && pgrep -x slurp >/dev/null; then pkill -x slurp; exit 0; fi
 
-# The request's data: mode as the catalogue names it (full is "screen"), saved whether a file is kept
+# The request's data: mode as the catalogue names it (full is "screen"), saved whether a file is kept. It goes out
+# before the pick, so it says region even when a click then makes it a window or a display (#5039)
 case $mode in
   region|clip) kind=region ;; window|winclip) kind=window ;; text) kind=text ;; *) kind=screen ;;
 esac
@@ -39,13 +38,14 @@ taken() {
   "$signals" emit screenshot.taken path="$1" kind="$kind" saved:=$saved by="$by" --src screenshot -q >/dev/null 2>&1 &
 }
 
-# Pick a window by clicking: the current workspace's window bounds go to slurp (-r: only these boxes are selectable)
-pick_window() {
-  local ws
-  ws=$(hyprctl -j activeworkspace | jq .id)
-  hyprctl -j clients | jq -r --argjson ws "$ws" \
-    '.[] | select(.workspace.id == $ws and .mapped and (.hidden | not)) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' \
-    | slurp "${SLURP_OPTS[@]}" -r
+# What to take, picked with the pointer where the mode has a pick (screenshot-pick: slurp): area gets grim's arguments,
+# and kind what was really picked, which the notification and screenshot.taken say
+area=()
+pick() {
+  local got flag value
+  got=$("$(dirname "$0")/screenshot-pick" "$1") || exit 0
+  read -r kind flag value <<<"$got"
+  area=("$flag" "$value")
 }
 
 # The notification: "Screenshot" with the launcher's glyph for the kind (Tools › Screenshot: crop, app-window, monitor),
@@ -62,28 +62,21 @@ notify() {
 # The shutter (system/screenshot.wav), as soon as grim has the picture
 shutter() { "$HOME/.config/hypr/scripts/sounds" event screenshot & }
 
+case $mode in region|clip) pick region ;; window|winclip) pick window ;; esac
+case $kind in region) what=Region; glyph=crop ;; window) what=Window; glyph=app-window ;; *) what=Screen; glyph=monitor ;; esac
+
 # Clipboard only: the picture for the notification's preview in the runtime dir (gone at logout)
 clip=${XDG_RUNTIME_DIR:-/run/user/$UID}/screenshots
 case "$mode" in
   clip|winclip|fullclip)
-    case $mode in
-      clip)    geom=$(slurp "${SLURP_OPTS[@]}") || exit 0; what=Region; glyph=crop ;;
-      winclip) geom=$(pick_window) || exit 0; what=Window; glyph=app-window ;;
-      *)       geom=""; what=Screen; glyph=monitor ;;
-    esac
     mkdir -p "$clip"; find "$clip" -name '*.png' -mmin +60 -delete 2>/dev/null
     f=$clip/$(date +%H-%M-%S-%N).png
-    grim ${geom:+-g "$geom"} "$f" && shutter && wl-copy --type image/png < "$f"
+    grim "${area[@]}" "$f" && shutter && wl-copy --type image/png < "$f"
     notify "$f" "$what copied to clipboard" "$glyph"; taken "$f"; exit 0 ;;
 esac
 
 dir="$(xdg-user-dir PICTURES)/Screenshots"   # e.g. ~/Kuvat on a Finnish system
 mkdir -p "$dir"
-case "$mode" in
-  region) geom=$(slurp "${SLURP_OPTS[@]}") || exit 0; glyph=crop ;;
-  window) geom=$(pick_window) || exit 0; glyph=app-window ;;
-  *)      geom=""; glyph=monitor ;;
-esac
 # Named once the area is picked, and claimed with noclobber: two shots in the same second (a rule, Claude, a quick
 # repeat) get -2, -3 rather than one writing over the other (#4749)
 base=$dir/$(date +%Y-%m-%d_%H-%M-%S); file=$base.png; n=1
@@ -91,8 +84,8 @@ until (set -o noclobber; : > "$file") 2>/dev/null; do
   file=$base-$((++n)).png
   (( n > 99 )) && exit 1   # not reached in practice: 99 shots in one second
 done
-grim ${geom:+-g "$geom"} "$file" || { rm -f "$file"; exit 1; }
+grim "${area[@]}" "$file" || { rm -f "$file"; exit 1; }
 [[ -s $file ]] && shutter
 wl-copy < "$file"
-notify "$file" "Saved and copied to clipboard" "$glyph"
+notify "$file" "$what saved and copied to clipboard" "$glyph"
 taken "$file"

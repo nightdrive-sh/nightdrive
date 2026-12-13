@@ -271,7 +271,7 @@ The rest are in [The nightdrive command](docs/commands.md).
 | ⌘ ⇧ V / ⌘ ⇧ E | Clipboard history / emoji |
 | ⌘ ⇧ C | [Claude writes](#claude-writes) |
 | ⌘ ⌃ C | [Ask Claude about this window](#ask-claude-about-this-window) |
-| ⌘ ⇧ S / ⌘ ⌥ S / ⌘ ⌥ ⇧ S | Screenshot of a region / a window / the screen, to the clipboard |
+| ⌘ ⇧ S | Screenshot to the clipboard: drag a region, click a window, right-click for the whole display (⌘ ⌥ S / ⌘ ⌥ ⇧ S: straight to a window / every display) |
 | ⌘ ⌃ S | [The text in a region](docs/desktop.md#text-in-a-picture) to the clipboard |
 | ⌘ Esc | Notifications |
 | F5 / Fn / Insert | [Dictation](docs/dictation.md), held: F5 or Fn on a Mac, Insert on a PC |

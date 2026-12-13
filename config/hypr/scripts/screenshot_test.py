@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The screenshot script on the signal bus (#3760): `python3 config/hypr/scripts/screenshot_test.py`.
+"""The screenshot script on the signal bus (#3760) and what its pick takes (#5039; the geometry: screenshot_pick_test.py).
 
 Each screenshot asks screenshot.request first and sends screenshot.taken for its picture; a rule's instead keeps it from
 being taken, and with no bus it is taken all the same. On a bus of the test's own (testbus.py), with grim, slurp,
@@ -14,13 +14,23 @@ import testbus  # noqa: E402
 
 # grim writes a few bytes to its last argument (the picture); the others only say they ran
 STUBS = {
-    "grim": 'echo grim >> "$STUB_LOG"; printf PNG > "${@: -1}"',
-    "slurp": 'echo "10,10 100x100"',
+    "grim": 'echo "grim $*" >> "$STUB_LOG"; printf PNG > "${@: -1}"',
+    "slurp": 'eval "${STUB_SLURP:-echo 10 10 100 100}"',   # its answer, X Y W H: a drag unless the test says
     "wl-copy": 'cat > /dev/null',
-    "gdbus": 'echo gdbus >> "$STUB_LOG"',
+    "gdbus": 'echo "gdbus $*" >> "$STUB_LOG"',
     "pgrep": 'exit 1',
-    "hyprctl": '[[ $2 == activeworkspace ]] && echo \'{"id": 1}\' || echo "[]"',   # no window: slurp's stub picks
+    "hyprctl": 'cat "$STUB_HYPR/$2"',
     "xdg-user-dir": 'echo "$STUB_PICTURES"',
+}
+
+
+# One display with one window on it, the pointer over both
+HYPR = {
+    "monitors": [{"id": 0, "name": "eDP-1", "x": 0, "y": 0, "width": 2000, "height": 1200, "scale": 2, "transform": 0,
+                  "activeWorkspace": {"name": "1"}, "specialWorkspace": {"name": ""}}],
+    "clients": [{"mapped": True, "hidden": False, "visible": True, "at": [10, 40], "size": [400, 300],
+                 "workspace": {"name": "1"}, "floating": False, "monitor": 0, "pinned": False, "fullscreen": 0}],
+    "cursorpos": {"x": 50, "y": 60},
 }
 
 
@@ -37,7 +47,10 @@ class Screenshot(unittest.TestCase):
             os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
         self.log = os.path.join(self.tmp, "log")
         self.pictures = os.path.join(self.tmp, "Pictures")
-        self.env = {**self.bus.env, "PATH": bin_dir + ":" + os.environ["PATH"], "STUB_LOG": self.log,
+        for what, answer in HYPR.items():
+            with open(os.path.join(self.tmp, what), "w") as f:
+                json.dump(answer, f)
+        self.env = {**self.bus.env, "STUB_HYPR": self.tmp, "PATH": bin_dir + ":" + os.environ["PATH"], "STUB_LOG": self.log,
                     "STUB_PICTURES": self.pictures}
 
     def tearDown(self):
@@ -78,6 +91,40 @@ class Screenshot(unittest.TestCase):
         self.assertEqual((taken["kind"], taken["saved"], taken["by"]), ("region", False, "key"))
         self.assertTrue(taken["path"].startswith(os.path.join(self.bus.root, "screenshots")))
         self.assertFalse(os.path.exists(os.path.join(self.pictures, "Screenshots")))
+
+    def picked(self, mode, slurp):
+        """What a pick that slurp answers so took: screenshot.taken's kind, grim's arguments, the notification's line."""
+        self.shot(mode, env={**self.env, "STUB_SLURP": slurp})
+        kind = self.signals("screenshot.taken")["screenshot.taken"]["data"]["kind"]
+        with open(self.log) as f:
+            lines = f.read().splitlines()
+        grim = next(ln for ln in lines if ln.startswith("grim ")).rsplit(" ", 1)[0]
+        note = next(ln for ln in lines if ln.startswith("gdbus ")).split("lucide:")[1].split("  [")[0]
+        return kind, grim, note
+
+    def test_a_drag_takes_the_region(self):
+        self.assertEqual(self.picked("clip", "echo 20 50 200 100"),
+                         ("region", "grim -g 20,50 200x100", "crop Region copied to clipboard"))
+
+    def test_a_click_takes_the_window(self):
+        self.assertEqual(self.picked("clip", "echo 10 40 400 300"),
+                         ("window", "grim -g 10,40 400x300", "app-window Window copied to clipboard"))
+
+    def test_a_right_click_takes_the_display(self):
+        self.assertEqual(self.picked("clip", "kill -USR1 $$"),
+                         ("screen", "grim -o eDP-1", "monitor Screen copied to clipboard"))
+
+    def test_a_right_click_is_saved_too(self):
+        self.assertEqual(self.picked("region", "kill -USR1 $$"),
+                         ("screen", "grim -o eDP-1", "monitor Screen saved and copied to clipboard"))
+        self.assertEqual(len(os.listdir(os.path.join(self.pictures, "Screenshots"))), 1)
+
+    def test_nothing_picked_leaves_nothing(self):
+        for mode in ("clip", "region", "window"):
+            self.shot(mode, env={**self.env, "STUB_SLURP": "exit 1"})
+        self.assertFalse(self.ran("grim"))
+        self.assertFalse(os.path.exists(self.pictures))
+        self.assertNotIn("screenshot.taken", self.signals("screenshot.taken", wait=0.3))
 
     def test_without_by_it_is_a_command(self):
         self.shot("window")
