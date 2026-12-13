@@ -13,6 +13,7 @@ Item {
     property var room: null
     property bool active: false           // the keys are on the page, not in the sidebar
     property bool claudeButton: false     // the button that brings Claude beside the page
+    property bool claudeAsks: false       // it waits for an answer there
     signal claudeAsked()
     signal addAsked()
     signal menuAsked()
@@ -130,7 +131,8 @@ Item {
         AppButton {
             visible: page.claudeButton
             c: page.c; large: true
-            glyph: "sparkles"
+            glyph: "sparkles"; label: page.claudeAsks ? "Claude asks" : ""
+            strong: page.claudeAsks
             tip: "Arrange the pages with Claude"; keys: "⌘J"; tipAlign: "right"
             onClicked: page.claudeAsked()
         }

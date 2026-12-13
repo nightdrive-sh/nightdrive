@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The conversation beside Home's pages (#5070): `.github/ci/check.py --test plugins/home/layout_chat_test.py`.
-- What `tasks chat` is given: the three tools of the pages and no more, a folder of its own, the page on show in the rules,
+- What `tasks chat` is given: the three tools of the pages and no more, a folder of its own, the page on show kept for home_layout,
   and what is written as it was written.
 - `chat can`: no without Claude Code, with why.
 Nothing here starts Claude (plugins/tasks/lib/chat_test.py has the turn)."""
@@ -43,10 +43,21 @@ class Chat(unittest.TestCase):
         self.assertEqual(a[-5], "say")
         self.assertEqual(self.option(a, "--only-tools"), "home_devices,home_layout,home_layout_set")
         self.assertTrue(os.path.isdir(self.option(a, "--dir")))
-        self.assertIn('{"id": "r1", "name": "Kitchen"}', self.option(a, "--system"))
         self.assertNotIn("--room=r1", a)
-        # A page that isn't there (any more) isn't told of
-        self.assertNotIn("shows this page", self.option(layout_chat.argv("say", ["--room=gone", "--", "Hi"]), "--system"))
+
+    def test_the_page_on_show(self):
+        """home_layout tells it, in this conversation alone: a line written while a turn runs may mean another page than the
+        one that turn began on"""
+        rooms = layout.stored()
+        with mock.patch.dict(os.environ, {"NIGHTDRIVE_MCP_ONLY": ",".join(layout_chat.TOOLS)}):
+            self.assertEqual(layout_chat.showing(rooms), "")
+            layout_chat.argv("say", ["--room=r1", "--", "Hi"])
+            self.assertEqual(layout_chat.showing(rooms), "r1")
+            layout_chat.argv("say", ["--room=r2", "--replace=Hi", "--", "here"])
+            self.assertEqual(layout_chat.showing(rooms + [{"id": "r2"}]), "r2")
+            self.assertEqual(layout_chat.showing(rooms), "")          # a page that is gone
+        layout_chat.argv("say", ["--room=r1", "--", "Hi"])
+        self.assertEqual(layout_chat.showing(rooms), "")              # another session's home_layout
 
     def test_its_tools_are_the_pages(self):
         tools = json.loads((HERE / "mcp.json").read_text())["tools"]

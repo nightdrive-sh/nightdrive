@@ -6,13 +6,14 @@ import qs.kit
 ClaudeChat {
     id: pane
     required property var store
-    property var room: null                 // the page on show: "here" in what is written means it
+    property var room: null                 // the page on show: "here" in what is written means it (home_layout's showing)
     property bool can: false                // there is a Claude to talk to: without one its button isn't there
     property string why: "Claude isn't here."
     command: [store.cmd]
     failure: "That didn't work: nighthome log says why."
     chat: can ? ["chat"] : []
     where: "pages"
+    watches: true
     sayWith: room ? ["--room=" + room.id] : []
     emptyTitle: "Arrange the pages with Claude"
     emptyText: "Say what should be where. You see it at once, and ⌘Z takes it back. It switches nothing."

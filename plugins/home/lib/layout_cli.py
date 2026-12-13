@@ -18,6 +18,7 @@ import claude
 import history
 import layout
 import layout_change
+import layout_chat
 import sections
 from layout import Refused
 
@@ -38,7 +39,8 @@ def show(things):
     first = {}
     if rooms is None:
         rooms, first = things.suggestion(), {"suggested": True}
-    say({"rev": history.rev(rooms), **first, "rooms": [claude.page(r, things) for r in rooms], "types": types(),
+    page = layout_chat.showing(rooms)
+    say({"rev": history.rev(rooms), **first, **({"showing": page} if page else {}), "rooms": [claude.page(r, things) for r in rooms], "types": types(),
          "limits": {"pages": layout.MAX_ROOMS, "sections": sections.MAX_SECTIONS, "blocks": sections.MAX_BLOCKS}})
 
 

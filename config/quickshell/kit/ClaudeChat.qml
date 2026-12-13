@@ -61,8 +61,10 @@ FocusScope {
             if (d && open === was && JSON.stringify(d) !== JSON.stringify(info)) info = d
         })
     }
-    // While it shows and has a session: its turns come in as they are written
-    Timer { interval: 2500; repeat: true; running: pane.visible && !!pane.info.session; onTriggered: pane.read() }
+    // While it shows and has a session: its turns come in as they are written. watches: while it is hidden too as long as
+    // a turn runs, for an app that shows elsewhere that Claude asks (ask): the question would wait unseen (#5070)
+    property bool watches: false
+    Timer { interval: 2500; repeat: true; running: !!pane.info.session && (pane.visible || pane.watches && !!pane.info.running); onTriggered: pane.read() }
     onVisibleChanged: if (visible) read()
 
     function send(text) {
@@ -88,7 +90,7 @@ FocusScope {
     function edit(old, text) {
         const key = where
         outbox.edit(key, old, text, info.thread || [])
-        cli.run(chat.concat(["say", "--json", "--replace=" + old, "--", text]), (d, err) => {
+        cli.run(chat.concat(["say", "--json"], sayWith, ["--replace=" + old, "--", text]), (d, err) => {
             // Failed: the new words come back to the field (#4773)
             if (!d) { outbox.editLost(key, old, text); if (toast) toast.show(err, { danger: true }); return }
             if (!d.replaced) {

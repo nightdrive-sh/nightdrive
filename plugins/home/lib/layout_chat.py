@@ -6,14 +6,14 @@ web, and no way to switch a device. Access holds as everywhere: what it hides fr
 
     nighthome chat can                                    {can, why}: whether there is a Claude to talk to
     nighthome chat ACTION [--room=ID] [OPTION…] [-- TEXT…]     tasks chat ACTION: show, say, stop, permit, new.
-                                                          say's --room: the page the window shows
+                                                          say's --room: the page the window shows, which home_layout
+                                                          tells this conversation (showing)
 """
 import json
 import os
 import sys
 
 import guard
-import layout
 from layout import Refused
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,8 +25,9 @@ TOOLS = ("home_devices", "home_layout", "home_layout_set")
 SYSTEM = """You arrange the pages of Home, Nightdrive's app of the user's rooms from Home Assistant, in a conversation beside \
 them in its window. They say what they want, you change the pages with home_layout_set, and they see it there at once.
 
-1. Read home_layout before you change anything, again when the user may have changed the pages since, and home_devices for \
-what there is to put on them.
+1. Read home_layout before you change anything, and again for each message: the user changes the pages by hand too, and \
+showing is the page they had in front of them as they wrote last, which "here" and "this page" mean. home_devices has what \
+there is to put on them.
 2. Do what was asked and leave the rest as it is. Change everything one request needs in one call: each call is one undo.
 3. Ask with AskUserQuestion when the request leaves open what only they know, such as which lights matter most in a room or \
 where the ones left out go (on the page under a section closed until opened, or off it). One round, at most three questions, \
@@ -62,13 +63,28 @@ def folder():
     return path
 
 
-def system(room):
-    """The rules, and which page is on show, so "here" and "this room" mean it. The id is checked against the saved
-    pages, and only a page that is there is told"""
-    page = next((r for r in layout.stored() or [] if r["id"] == room), None)
-    if not page:
-        return SYSTEM
-    return SYSTEM + "\n\nThe window shows this page now: %s" % json.dumps({k: page[k] for k in ("id", "name")}, ensure_ascii=False)
+def showing_file():
+    return os.path.join(guard.state_dir(), "showing")
+
+
+def show_page(room):
+    """Keeps which page the window shows as the user writes. Not in the rules: a line written while a turn runs goes to
+    that turn, whose rules were given before it"""
+    with open(showing_file(), "w", encoding="utf-8") as f:
+        f.write(room)
+
+
+def showing(rooms):
+    """That page's id, for home_layout in this conversation alone (its server has NIGHTDRIVE_MCP_ONLY); "" in any other, and
+    for a page that is gone"""
+    if not os.environ.get("NIGHTDRIVE_MCP_ONLY"):
+        return ""
+    try:
+        with open(showing_file(), encoding="utf-8") as f:
+            room = f.read()
+    except (OSError, ValueError):
+        return ""
+    return room if any(r["id"] == room for r in rooms) else ""
 
 
 def argv(action, rest):
@@ -83,7 +99,9 @@ def argv(action, rest):
     room = next((o[len("--room="):] for o in options if o.startswith("--room=")), "")
     options = [o for o in options if not o.startswith("--room=")]
     if action == "say":
-        options = ["--dir", folder(), "--name", "Pages · Home", "--system", system(room), "--only-tools", ",".join(TOOLS), *options]
+        os.makedirs(guard.state_dir(), exist_ok=True)
+        show_page(room)
+        options = ["--dir", folder(), "--name", "Pages · Home", "--system", SYSTEM, "--only-tools", ",".join(TOOLS), *options]
     return [sys.executable, TASKS_CLI, "chat", *options, action, KEY, "--", *words]
 
 

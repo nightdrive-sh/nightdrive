@@ -34,7 +34,7 @@ def servers(only):
 
 def args(only, config_dir):
     """Claude Code's flags for it. The snapshot off: it keeps a conversation's first system prompt for good otherwise,
-    and the app's says what its window shows now. The model is the user's own choice, the one setting kept"""
+    and an update's new rules never reached it. The model is the user's own choice, the one setting kept"""
     model = user_model(config_dir)
     return ["--restricted", "--tools", ASK, "--allowedTools", *(f"mcp__nightdrive__{n}" for n in only),
             "--system-prompt-snapshot", "off", *(["--model", model] if model else [])]

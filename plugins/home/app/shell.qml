@@ -47,6 +47,8 @@ ShellRoot {
         readonly property int claudeRoom: 860
         readonly property bool crowded: claudeShown && width <= claudeRoom
         readonly property bool sidebarShown: crowded ? false : onePane ? !inPage : sidebarChoice !== null ? sidebarChoice : true
+        // One pane, Claude's: the page and the rooms are out of sight, so no key may reach them (a would switch lights)
+        readonly property bool covered: claudeShown && onePane
         function showClaude(on) {
             claudeShown = on
             if (on) Qt.callLater(claude.focusForward)
@@ -85,8 +87,8 @@ ShellRoot {
         readonly property bool writing: claude.activeFocus && claude.draft !== ""
         Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: edits.turn(true) }
         Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z"]; onActivated: edits.turn(false) }
-        Shortcut { enabled: !win.asking && !claude.activeFocus; sequences: ["Ctrl+Up", "Meta+Up"]; onActivated: edits.move(-1) }
-        Shortcut { enabled: !win.asking && !claude.activeFocus; sequences: ["Ctrl+Down", "Meta+Down"]; onActivated: edits.move(1) }
+        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Ctrl+Up", "Meta+Up"]; onActivated: edits.move(-1) }
+        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Ctrl+Down", "Meta+Down"]; onActivated: edits.move(1) }
         // In a field ⌘⌫ deletes to the line's start, as TextKeys would (Garage's way): ⌘⌫ comes as Meta+Backspace and a
         // TextInput doesn't take it (#4806)
         Shortcut {
@@ -94,7 +96,7 @@ ShellRoot {
             onActivated: {
                 const f = keys.Window.activeFocusItem
                 if (f && typeof f.cursorPosition === "number" && f.readOnly === false) TextKeys.removeLine(f, -1)
-                else if (!win.asking && !claude.activeFocus) edits.remove()
+                else if (!win.asking && !claude.activeFocus && !win.covered) edits.remove()
             }
         }
         Shortcut { sequence: "Ctrl+Q"; onActivated: unsent.quit() }
@@ -144,6 +146,7 @@ ShellRoot {
                 room: win.room
                 active: keys.activeFocus && win.inPage
                 claudeButton: claude.can && !win.claudeShown
+                claudeAsks: claude.ask !== null
                 onClaudeAsked: win.showClaude(true)
                 onPlacesChanged: if (!places.length && !win.onePane) win.inPage = false
                 onAddAsked: edits.add()
@@ -166,6 +169,8 @@ ShellRoot {
                 onHide: win.showClaude(false)
                 onLeave: keys.forceActiveFocus()
                 undoes: true
+                // Asked while it is hidden: said once, and the page's button says it until it is answered
+                onAskChanged: if (ask && !win.claudeShown) toast.show("Claude asks you something", { action: "Answer", run: () => win.showClaude(true), duration: 8000 })
                 onUndoAsked: back => { if (!win.asking) edits.turn(back) }
             }
         }
@@ -180,6 +185,13 @@ ShellRoot {
                 win.look.moved(e)
                 if (sheet.shown || k === Qt.Key_Question) { sheet.pressed(e); if (e.accepted || k === Qt.Key_Question) return }
                 if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
+                if (win.covered) {
+                    if (k === Qt.Key_Escape) win.showClaude(false)
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter) claude.focusForward()
+                    else return
+                    e.accepted = true
+                    return
+                }
                 if (win.gPending) {
                     win.gPending = false; gTimer.stop()
                     if (t === "g") { if (win.inPage) page.ends(false); else win.roomAt(0); e.accepted = true; return }
