@@ -20,12 +20,14 @@ Item {
         if (was) { raise(was.title); return }
         const w = maker.createObject(shell, { main: app, openId: t.id })
         windows = windows.concat([w])
-        w.ending.connect(() => windows = windows.filter(x => x !== w))
+        w.ending.connect(() => { closing = closing.concat([w]); windows = windows.filter(x => x !== w) })
+        w.left.connect(() => closing = closing.filter(x => x !== w))
         w.fronted.connect(() => root.fronted(w.openId))
     }
     // What each window shows and has written, for ViewKeep to keep over a reload, which closes them (#4176)
     readonly property var kept: windows.map(w => w.kept)
-    readonly property var unsaved: windows.map(w => w.unsaved).filter(u => u)      // and what of it is only there (#5048)
+    property var closing: []                // closed, their commands still running: what they have unsent is theirs still
+    readonly property var unsaved: windows.concat(closing).map(w => w.unsaved).filter(u => u)      // and what of it is only there (#5048)
     signal fronted(string id)               // one of them came to the front: its task's id
     // After a reload: the windows open again, each on its task with what was written there (ViewKeep)
     function reopen(list) {

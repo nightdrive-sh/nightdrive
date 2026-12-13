@@ -24,7 +24,8 @@ ShellRoot {
         target: "probe"
         function open(): void { d.fresh() }
         function type(text: string): void { card().input.text = text; d.due = "tomorrow"; d.listId = "p2" }
-        function close(): void { d.hide() }
+        function esc(): void { card().answer(false) }
+        function close(): void { d.visible = false }
         function add(): void { card().answer(true) }
         function read(): string { return JSON.stringify({ open: d.open, text: d.open ? card().input.text : "", due: d.due, list: d.listId, ready: d.loaded || !d.open }) }
         function reload(): void { reload.start() }
@@ -71,9 +72,18 @@ class NewTaskDraft(draftapp.Base):
         self.assertFalse(self.read()["open"], "it opens when asked for, not by itself at login")
         self.ipc("open")
         self.assertTrue(draftapp.until(self.has_it), self.read())
-        self.ipc("close")
+        self.ipc("esc")
         self.nothing_left()
         self.no_errors()
+
+    def test_closed_as_a_window_it_waits_for_the_next_time(self):
+        self.start()
+        self.typed()
+        self.ipc("close")
+        self.assertTrue(draftapp.until(lambda: not self.read()["open"]))
+        self.on_disk("buy a lamp")
+        self.ipc("open")
+        self.assertTrue(draftapp.until(self.has_it), self.read())
 
     def test_a_reload_opens_it_again(self):
         self.start()

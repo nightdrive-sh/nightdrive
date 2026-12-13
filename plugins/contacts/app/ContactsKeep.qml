@@ -28,7 +28,8 @@ Scope {
         ready: root.win.loaded && !root.win.editing && !root.win.showSettings && root.win.accounts.length > 0
         leave: () => root.quit()
         put: (edit, reloaded) => {
-            if (reloaded) return true           // keep below has it
+            if (root.win.editing) return reloaded       // keep below has it
+            if (!root.win.loaded) return false          // a reload whose first read is late: once it has come
             root.win.editing = true
             root.editor.resume(edit)
             root.win.say("Not saved last time: here it is again.")

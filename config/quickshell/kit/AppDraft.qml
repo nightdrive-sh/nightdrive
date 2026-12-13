@@ -12,7 +12,7 @@ import Quickshell.Io
 // `value` to what isn't saved, as plain values, null when there is none: whatever isn't in it any more is gone from the
 // disk too. `put(value, reloaded)` gets back what the last window left, returns true once the app has it (then it is in
 // `value` from there on); false, or an error in it, leaves it on the disk for the next start. After a reload it gets
-// this window's own, reloaded true, at once: an app whose AppKeep brings the same back only returns true.
+// this window's own, reloaded true, at once: an app whose AppKeep brings the same back says only whether it has.
 // The app closes through quit(), which puts the last words on the disk first.
 Scope {
     id: root
@@ -24,6 +24,7 @@ Scope {
     // value isn't whole yet, as the app's own AppKeep hasn't put back what the reload closed: nothing is written
     property bool wait: false
     // `<app> quit` and `restart` (kit/app.sh stop) end the app here, so its last words are kept; not the desktop's shell
+    property bool inWindow: false               // it is inside a window (New task's), which a reload doesn't bring back
     property bool ipc: true
     property var leave: () => quit()            // an app with more to do before it goes (Story saves its text)
     signal failed(string why)
@@ -58,12 +59,13 @@ Scope {
                 root.taken = k.taken
                 if (k.value !== null) root.own = { value: k.value }
             }
-            if (!root.draft) root.draft = Qt.md5(Quickshell.processId + " " + Date.now() + " " + Math.random()) + ".json"
+            if (!root.draft) root.draft = root.fresh()
             root.loaded = true
             if (!root.taken) root.take()
             else Qt.callLater(root.deliver)
         }
     }
+    function fresh() { return Qt.md5(Quickshell.processId + " " + Date.now() + " " + Math.random()) + ".json" }
     // This window's before a reload. Not kept again until it is in the app: value has none of it yet
     property var own: null
     function keepState() {
@@ -88,11 +90,16 @@ Scope {
     }
     function deliver() {
         if (!live || quitting) return
-        if (own) { const v = own.value; own = null; give(v, true); keepState(); soon.start() }
+        if (own) {
+            const v = own.value
+            own = null
+            // The app hasn't got it back and can't take it now: it waits as the last window's do, under its old number
+            if (!give(v, true)) { waiting = [{ id: draft, value: v }].concat(waiting); draft = fresh() }
+        }
         while (ready && waiting.length) {
             const d = waiting[0]
             waiting = waiting.slice(1)
-            if (give(d.value, d.mine === true)) over = over.concat([d.id])
+            if (give(d.value, inWindow && d.mine === true)) over = over.concat([d.id])
         }
         keepState()
         soon.start()

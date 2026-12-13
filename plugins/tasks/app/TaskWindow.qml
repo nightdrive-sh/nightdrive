@@ -36,19 +36,23 @@ FloatingWindow {
     property bool ended: false
     readonly property bool busy: cli.busy || taskPage.attaching || taskPage.noteWrite.busy   // the note's save too
     function end() { if (!ended) { ended = true; taskPage.closeNotes(); visible = false; ending() } leave() }
-    // Its message not sent goes on in the main window's page of the task (#5048), as does one that didn't go
+    // Its message not sent goes on in the main window's page of the task (#5048), as do one that didn't go and a task
+    // being typed. Not its note: closeNotes() has put a conflict's text in a task of its own
     function leave() {
         if (!ended || busy) return
-        if (unsaved) main.takeUnsaved(unsaved)
+        if (unsaved) main.takeUnsaved(Object.assign({}, unsaved, { page: { messages: taskPage.drafts.messages, notes: {} } }))
+        left()
         destroy()
     }
-    readonly property var unsaved: taskPage.unsaved || talk.outbox.unsent ? { page: taskPage.unsaved, sending: talk.outbox.unsent } : null
+    readonly property var unsaved: taskPage.unsaved || talk.outbox.unsent || taskEdits.unadded
+        ? { page: taskPage.unsaved, sending: talk.outbox.unsent, newTasks: taskEdits.unadded } : null
+    signal left()                           // its commands have returned and the main window has what it had unsent
     onBusyChanged: Qt.callLater(leave)      // after the command's own then(), which may start another
     signal ending()                         // TaskWindows lets go of it
     // Kept over a reload, which closes it (ViewKeep via TaskWindows, #4176): its task, the ones before it, what is
     // written and where the keys are; resume() puts them back in the window opened again
     readonly property var kept: ({ id: openId, trail: trail, drafts: taskPage.drafts, field: taskPage.field,
-                             sending: talk.outbox.unsent })
+                             sending: talk.outbox.unsent, newTasks: taskEdits.unadded })
     signal fronted()                        // it came to the front (ViewKeep's front)
     readonly property bool inFront: keyRoot.Window.active
     onInFrontChanged: if (inFront) fronted()
@@ -56,6 +60,7 @@ FloatingWindow {
         trail = (k.trail || []).filter(id => tasks.some(t => t.id === id))
         taskPage.keepDrafts(k.drafts)
         talk.outbox.restore(k.sending)
+        taskEdits.addAgain(k.newTasks)
         if (!k.drafts && k.draft) taskPage.draft = k.draft      // kept by a Tasks before #4764
         Qt.callLater(() => taskPage.resumeField(k.field))
     }

@@ -3,6 +3,7 @@
 `.github/ci/check.py --test plugins/contacts/app/draft_test.py`."""
 import shutil
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -39,6 +40,17 @@ class ContactsDraft(draftapp.Forms, draftapp.Base):
         shutil.copytree(draftapp.REPO / "plugins/contacts/lib", top / "lib")
         (top / "lib/cards.py").write_text(CARDS)
         self.probe()
+
+    def test_a_reload_whose_first_read_is_late(self):
+        self.start()
+        self.ipc("type", "the read is late")
+        self.on_disk("the read is late")
+        cards = self.app.parent / "lib/cards.py"
+        cards.write_text("import time; time.sleep(7)\n" + cards.read_text())
+        self.ipc("reload")
+        self.assertTrue(draftapp.until(lambda: self.after_reload().get("text") == "the read is late"), self.log())
+        time.sleep(1.5)
+        self.on_disk("the read is late")
 
 
 if __name__ == "__main__":

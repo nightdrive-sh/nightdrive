@@ -30,9 +30,13 @@ Item {
     anchors.fill: parent
 
     // What is typed and not added, for the disk (ViewKeep through TaskEdits, #5048)
-    readonly property var typed: shown && (prompt.input.text.trim() !== "" || pastes.files.length)
-        ? { title: prompt.input.text, due: due, pictures: pastes.files.map(f => f.path), id: draft ? draft.id || "" : "",
-            note: draft ? draft.note || "" : "" } : null
+    readonly property var typed: shown && (prompt.input.text.trim() !== "" || pastes.files.length) ? entry() : null
+    // As a draft open() takes: files are the pictures already kept for it, not to be copied again as pictures are
+    function entry() {
+        return { title: prompt.input.text, due: due, pictures: [], files: pastes.files, id: draft ? draft.id || "" : "",
+                 note: draft ? draft.note || "" : "", archive: archive }
+    }
+    property var taken: null            // the one just answered, should its add fail (TaskEdits.add)
 
     function open(title, due, then, alt, draft, opener) {
         // Already open with something typed or pasted (`tasks new --inbox ID`, `tasks new LIST` meanwhile, #4768): it
@@ -40,7 +44,7 @@ Item {
         if (shown && (prompt.input.text.trim() !== "" || pastes.files.length)) {
             if (toast) toast.show("New task is open: add it or close it (Esc) first")
             prompt.input.forceActiveFocus()
-            return
+            return false
         }
         root.due = due
         root.then = then
@@ -48,13 +52,15 @@ Item {
         root.opener = opener || null
         root.answered = false
         root.draft = draft || null
-        root.archive = true
+        root.archive = !draft || draft.archive !== false
         // Dropped text keeps its words, the cursor before them for the user's own; an Inbox title is picked whole
         prompt.ask(title, draft ? draft.title : "", text => { if (text) root.then(text, root.due, root.take()) },
-                   draft && !draft.id ? 0 : -1, "",
+                   draft && !draft.id ? 0 : -1, draft && draft.hint || "",
                    text => { if (text) root.alt(text, root.due, root.take()) },
                    text => { if (text) root.opener(text, root.due, root.take()) })
+        if (draft && draft.files) pastes.files = draft.files
         if (draft && draft.pictures.length) pastes.drop(draft.pictures)
+        return true
     }
     // Text dropped on the window while the prompt is open: put in the field where the cursor is, on one line
     function insert(text) {
@@ -72,6 +78,7 @@ Item {
     // The pictures' paths go with the new task, the row empties without removing them
     function take() {
         answered = true
+        taken = entry()
         const paths = pastes.files.map(f => f.path)
         pastes.files = []
         return paths

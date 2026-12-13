@@ -27,25 +27,25 @@ Scope {
     // task being typed. The tasks' own windows' too: the next start has only the main one, whose pages get them
     readonly property var unsaved: {
         const inWindows = windows.unsaved, pmFields = Object.keys(pm.drafts).length ? pm.drafts : null
-        return page.unsaved || sending.unsent || inWindows.length || pmFields || pm.sending.unsent || app.edits.typed
+        return page.unsaved || sending.unsent || inWindows.length || pmFields || pm.sending.unsent || app.edits.unadded
             ? { page: page.unsaved, sending: sending.unsent, windows: inWindows, pm: pmFields, pmSending: pm.sending.unsent,
-                newTask: app.edits.typed } : null
+                newTasks: app.edits.unadded } : null
     }
     // A window's put back in the main one: the last process's, or a task's own window's as it closes (shell.qml)
     function take(w) {
         if (w.page) page.addDrafts(w.page)
         sending.restore(w.sending)
+        app.edits.addAgain(w.newTasks)
     }
     // A reload brings the fields and the tasks' own windows itself (kept, below), not the rest
     function putBack(k, reloaded) {
-        if (reloaded) sending.restore(k.sending)
+        if (reloaded) { sending.restore(k.sending); app.edits.addAgain(k.newTasks) }
         else {
             take(k)
             for (const w of k.windows) take(w)
             if (k.pm) pm.addDrafts(k.pm)
         }
         pm.sending.restore(k.pmSending)
-        if (k.newTask) app.edits.addAgain(k.newTask)
         return true
     }
     AppDraft {

@@ -2,6 +2,7 @@
 """An event being written in Calendar's editor outlives its window (#5048):
 `.github/ci/check.py --test plugins/calendar/app/draft_test.py`."""
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -13,7 +14,7 @@ CALENDAR = r'''#!/bin/bash
 case "$1" in
     calendars) echo '{"calendars": [{"id": "home", "name": "Home", "color": "#fff", "read_only": false, "events": 0}]}' ;;
     events) printf '{"from": "%s", "to": "%s", "events": []}\n' "${@: -2:1}" "${@: -1}" ;;
-    add) cat >/dev/null; echo '{"uid": "x", "calendar_name": "Home", "title": "saved", "when": "", "synced": true}' ;;
+    add) cat >> "$(dirname "$0")/added"; sleep "$(cat "$(dirname "$0")/slow" 2>/dev/null || echo 0)"; echo '{"uid": "x", "calendar_name": "Home", "title": "saved", "when": "", "synced": true}' ;;
     *) echo '{}' ;;
 esac
 '''
@@ -24,7 +25,7 @@ class CalendarDraft(draftapp.Forms, draftapp.Base):
     fields = '''
             function type(text: string): void { win.newEvent(win.day); editor.typed[0].text = text; editor.typed[7].text = "a note" }
             function read(): string { return JSON.stringify({ ready: win.loaded, open: editor.shown, text: editor.typed[0].text,
-                more: editor.typed[7].text }) }
+                more: editor.typed[7].text, error: editor.error }) }
             function blank(): void { win.newEvent(win.day) }
             function save(): void { editor.save() }
             function drop(): void { editor.close() }'''
@@ -38,6 +39,39 @@ class CalendarDraft(draftapp.Forms, draftapp.Base):
         (top / "bin/calendar").write_text(CALENDAR)
         (top / "bin/calendar").chmod(0o755)
         self.probe()
+
+    def test_a_new_event_does_not_go_over_the_one_just_back(self):
+        self.start()
+        self.ipc("type", "just back")
+        self.on_disk("just back")
+        self.kill()
+        self.start()
+        self.assertTrue(draftapp.until(lambda: self.read().get("text") == "just back"), self.log())
+        self.ipc("blank")
+        time.sleep(1.5)
+        self.assertEqual(self.read()["text"], "just back")
+        self.on_disk("just back")
+
+    def test_closed_while_it_is_being_saved(self):
+        bin_ = self.app.parent / "bin"
+        (bin_ / "slow").write_text("2")
+        self.start()
+        self.ipc("type", "being saved")
+        self.on_disk("being saved")
+        self.ipc("save")
+        self.assertTrue(draftapp.until((bin_ / "added").exists))
+        self.ipc("quit", target="leave")
+        self.proc.wait(10)
+        self.assertEqual(self.disk(), [], "added once, it isn't offered again")
+        # Killed meanwhile: it may be there or not, and the editor says so
+        (bin_ / "slow").write_text("9")
+        self.start()
+        self.ipc("type", "being saved")
+        self.ipc("save")
+        self.on_disk('"saving": true')
+        self.kill()
+        self.start()
+        self.assertTrue(draftapp.until(lambda: "look whether" in self.read().get("error", "")), self.log())
 
 
 if __name__ == "__main__":

@@ -55,8 +55,19 @@ FloatingWindow {
         lists.running = true
     }
     // Opened anew: a failed add waiting comes first, so it isn't left until the card closes again
-    function fresh() { if (failed.length) nextFailure(); else show("", "") }
-    function hide() { if (prompt.visible) prompt.answer(false); open = false }
+    function fresh() {
+        failed = failed.concat(shelved)
+        shelved = []
+        if (failed.length) nextFailure(); else show("", "")
+    }
+    // Not Esc's doing (that is the prompt's own): what is typed waits for the next time (#5048)
+    function hide() {
+        const title = prompt.input.text
+        if (open && prompt.done && title.trim() !== "")
+            shelved = shelved.concat([{ title: title, due: dueValue(), list: listId, error: "" }])
+        if (prompt.done) prompt.answer(false)
+        open = false
+    }
     // Already open behind another window: brought forward with what is typed in it, rather than started again. By its
     // address, as Hyprland ignores Qt's requestActivate here and a title alone could match another app's window
     function raise() {
@@ -82,13 +93,15 @@ FloatingWindow {
     property bool loaded: false
     // Adds on their way, and everything not known to be a task yet: the card's text, those waiting and failed
     property var sending: []
+    property var shelved: []                // typed as the card was closed, by ⌘W say: there as it is opened next
     readonly property var unsaved: {
-        const all = failed.concat(waiting.map(w => ({ title: w.title, due: w.due, list: listId })), sending)
+        const all = failed.concat(shelved, waiting.map(w => ({ title: w.title, due: w.due, list: listId })), sending)
         if (open && prompt.input.text.trim() !== "") all.unshift({ title: prompt.input.text, due: dueValue(), list: listId })
         return all.length ? all : null
     }
     AppDraft {
         name: "new-task"
+        inWindow: true
         ipc: false                          // the shell: no app's quit ends it
         value: win.unsaved
         put: (all, reloaded) => {
@@ -144,7 +157,7 @@ FloatingWindow {
     }
 
     visible: open
-    // Closed by Hyprland (⌘Q, ⌘W) as by Esc
+    // Closed by Hyprland (⌘Q, ⌘W)
     onVisibleChanged: if (!visible) hide()
     title: "New task"
     color: look.solid

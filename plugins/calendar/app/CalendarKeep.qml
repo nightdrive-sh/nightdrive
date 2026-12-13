@@ -16,16 +16,22 @@ Scope {
     required property var editor          // EventEditor
 
     property var kept: null
-    function quit() { draft.quit() }
+    // An event on its way to the calendar is waited for (the window is gone by then), as it may be written already and
+    // only its sync to the server left: kept as not saved, it came back to be added twice
+    property bool leaving: false
+    function quit() { if (editor.busy) leaving = true; else draft.quit() }
+    Connections { target: root.editor; enabled: root.leaving; function onBusyChanged() { Qt.callLater(draft.quit) } }
+    Timer { running: root.leaving; interval: 30000; onTriggered: draft.quit() }
 
     AppDraft {
         id: draft
         name: "calendar"
         wait: !keep.live
+        leave: () => root.quit()
         value: root.editor.changed ? root.editor.form : null
         ready: root.win.loaded && !root.editor.shown && !root.eventPanel.shown
         put: (form, reloaded) => {
-            if (reloaded) return true           // keep below has it
+            if (root.editor.shown) return reloaded      // keep below has it
             root.editor.resume(form)
             root.win.say("Not saved last time: " + (form.texts[0] || "an event without a title") + ". Here it is again.")
             return true

@@ -225,28 +225,49 @@ QtObject {
     // draft: an Inbox message's (InboxDraft, #3955), its text the note; once added, the message gets the number.
     // Text dropped in (TextDrop, #4274) is a draft without an id: its first line the title, the rest the note
     property var target: null           // where the one being typed goes
-    readonly property var typed: askNew.typed ? Object.assign({ target: target }, askNew.typed) : null
-    // The last window's, typed and not added (ViewKeep, #5048): its question again, its day as it was
-    function addAgain(k) {
-        const t = k.target || {}
-        if (askNew.shown || (t.parentId && !app.tasks.some(x => x.id === t.parentId))) return false
-        add(t.parentId, t.listId, t.listName, k)
-        askNew.due = k.due
-        return true
+    // What isn't a task yet, for the disk (ViewKeep, #5048): the one being typed, those on their way, and those to be
+    // asked again, one at a time as the question is free: the last window's, and adds that failed
+    property var sending: []
+    property var toAsk: []
+    readonly property var unadded: {
+        const typed = askNew.typed ? [Object.assign({ target: target }, askNew.typed)] : []
+        const all = typed.concat(toAsk, sending)
+        return all.length ? all : null
     }
+    function addAgain(list) {
+        toAsk = toAsk.concat((list || []).map(k => !k.under ? k : Object.assign({}, k, { under: false,
+            hint: "Tasks closed as this was being added: look whether it is here already." })))
+        askNext()
+    }
+    function askNext() {
+        if (!toAsk.length || askNew.shown) return
+        const k = toAsk[0], t = k.target || {}
+        toAsk = toAsk.slice(1)
+        // The task it was to go inside is gone: a task of its own, rather than nowhere
+        add(app.tasks.some(x => x.id === t.parentId) ? t.parentId : "", t.listId, t.listName, k)
+        askNew.due = k.due
+    }
+    readonly property Connections asked: Connections { target: edits.askNew; function onClosed() { Qt.callLater(edits.askNext) } }
     function add(parentId, listId, listName, draft) {
-        target = { parentId: parentId || "", listId: listId || "", listName: listName || "" }
+        const to = { parentId: parentId || "", listId: listId || "", listName: listName || "" }
         const where = parentId ? "A task inside " + num(app.tasks.find(x => x.id === parentId) || {}) : listName ? "New task in " + listName : "New task"
-        const run = (title, due, pics, then) =>
+        const run = (title, due, pics, then) => {
+            const under = Object.assign({ target: to, under: true }, askNew.taken)
+            sending = sending.concat([under])
             cli.run(NewTask.args(parentId), (d, err) => {
+                sending = sending.filter(s => s !== under)
+                // Not added: asked again as it was, with why
+                if (!d) { toAsk = toAsk.concat([Object.assign({}, under, { under: false, hint: err })]); askNext(); return }
                 if (!done(d, err, r => "Added #" + r.number)) return
                 if (draft && draft.id) app.inbox.made(draft.id, d.number, askNew.archive)
                 if (pics.length) attachPasted(d, pics, then)
                 else if (then) then(d)
             }, NewTask.input(title, parentId ? "" : listId, due, draft ? draft.note : ""))
-        askNew.open(where, NewTask.due(app.view, app.today), (title, due, pics) => run(title, due, pics || []),
+        }
+        const opened = askNew.open(where, NewTask.due(app.view, app.today), (title, due, pics) => run(title, due, pics || []),
                     (title, due, pics) => run(title, due, pics || [], t => app.work.start("do", t, true)), draft,
                     (title, due, pics) => run(title, due, pics || [], t => openAdded(t)))
+        if (opened) target = to             // not when one being typed stayed open in its place
     }
     // The page of a task just added: the window has it only once its tasks are read again (took's load), and a
     // TaskWindow with an openId it doesn't know closes, so it opens when it is there

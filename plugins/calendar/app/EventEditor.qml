@@ -37,8 +37,15 @@ AppPanel {
     cardWidth: Math.min(600, width - 24)
     spacing: height < 700 ? 10 : 14     // a low window: less air, so the card fits
 
+    // Something written here and not saved (the last window's, just back, #5048): another event doesn't go over it
+    function inUse() {
+        if (!busy && !changed) return false
+        app.say("This event isn't saved yet: save it or leave it (Esc) first")
+        return true
+    }
     // dayText "YYYY-MM-DD"; hour and minute when the event starts at a clicked time
     function open(dayText, hour, minute) {
+        if (inUse()) return
         const f = Form.blank(dayText, new Date(), hour, minute)
         editing = null
         title.text = ""
@@ -58,6 +65,7 @@ AppPanel {
     // An event of calendar events, its fields as they are: an all-day event's end is its last day there, as here.
     // which: a recurring event's "this" (time) or "all"; one whose series isn't in the file (repeat null) is one time
     function edit(e, which) {
+        if (inUse()) return
         editing = e
         scope = !e.recurring ? "" : e.repeat ? (which || "this") : "this"
         repeatRule = e.repeat || null
@@ -94,7 +102,7 @@ AppPanel {
         const at = typed.findIndex(f => f.input.focus)
         return { editing: editing, scope: scope, repeatRule: repeatRule, repeatWas: repeatWas, untilWas: untilWas,
                  reminderWas: reminderWas, duration: duration, texts: typed.map(f => f.text), allDay: allDay.on,
-                 reminder: reminder.picked, repeat: repeat.picked, calendar: picker.picked, begun: begun, region: shownRegion,
+                 reminder: reminder.picked, repeat: repeat.picked, calendar: picker.picked, begun: begun, saving: busy, region: shownRegion,
                  field: at, cursor: at >= 0 ? typed[at].input.cursorPosition : 0 }
     }
     function resume(f) {
@@ -105,7 +113,7 @@ AppPanel {
         begun = f.begun || ""
         // Written in another region (from the disk, days later): its days read that way
         if (f.region && f.region !== Regional.key) { shownRegion = f.region; toRegion() }
-        error = ""
+        error = f.saving ? "Calendar closed as this was being saved: look whether it is in the calendar already." : ""
         shown = true
         const x = typed[f.field] || title
         x.input.forceActiveFocus()

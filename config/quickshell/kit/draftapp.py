@@ -81,11 +81,14 @@ class Base(unittest.TestCase):
         """)
 
     def start(self):
+        self.launch()
+        self.assertTrue(until(lambda: self.read().get("ready"), 30), self.log())
+
+    def launch(self):
         self.out = open(self.root / "log", "ab")        # noqa: SIM115: it stays open for as long as qs runs
         self.addCleanup(self.out.close)
         self.proc = subprocess.Popen(["qs", "-p", str(self.app)], env=self.env, stdin=subprocess.DEVNULL, stdout=self.out,
                                      stderr=self.out, start_new_session=True)
-        self.assertTrue(until(lambda: self.read().get("ready"), 30), self.log())
 
     def ipc(self, *args, target="probe"):
         r = subprocess.run(["qs", "ipc", "-p", str(self.app), "call", target, *args], capture_output=True, text=True, env=self.env)
