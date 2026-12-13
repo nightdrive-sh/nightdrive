@@ -33,7 +33,7 @@ class CutOff(unittest.TestCase):
         self.m.start()
         self.m.js(NEW)
 
-    def begun(self, save=SAVE, seconds=5):
+    def begun(self, save=SAVE, seconds=3.5):
         """A save whose filing takes a while, and is under way"""
         self.m.slow("insert", seconds)
         before = self.inserts()
@@ -63,7 +63,7 @@ class CutOff(unittest.TestCase):
 
     def drafts(self, *bodies):
         """What is in Drafts once everything under way has ended"""
-        time.sleep(6)
+        time.sleep(4)
         self.assertEqual([b.strip() for b in self.m.bodies("Drafts")], list(bodies))
 
     def test_reload_during_the_first_save(self):
@@ -117,6 +117,32 @@ class CutOff(unittest.TestCase):
         self.reload()
         self.m.js(THROW)
         self.drafts("First")
+
+    def test_thrown_away_during_a_save_and_reload(self):
+        self.saved()
+        self.write("Second")
+        self.begun()
+        self.m.js(THROW.replace("; 0", "; Qt.callLater(() => Quickshell.reload(false)); 0"))
+        self.drafts()
+        self.m.until("writer.throwing.length === 0")
+
+    def test_saved_by_the_user_and_thrown_away_during_the_next_save(self):
+        """The save while writing has replaced ⌘S's copy: it stays in its place."""
+        self.begun(KEEP, 3)
+        self.reload()
+        self.write("First, and more")
+        self.begun(SAVE, 3)
+        self.m.js(THROW)
+        self.drafts("First, and more")
+
+    def test_reload_during_a_save_and_killed(self):
+        """The save goes on over both, so nobody is needed to take the copy before away."""
+        self.saved()
+        self.write("Second")
+        self.begun()
+        self.reload()
+        self.kill()
+        self.drafts("Second")
 
     def test_sent_during_a_save_and_killed(self):
         self.begun()

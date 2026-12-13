@@ -62,7 +62,8 @@ Scope {
                 account: w.account.id, folder: w.folderDir, thread: t ? t.thread : "",
                 search: w.search.text, searchCursor: w.search.cursorPosition, searchAll: w.searcher.all,
                 typing: w.search.focus, readerOpen: w.readerOpen, folders: w.foldersChoice, html: w.htmlMode,
-                listY: w.list.contentY - w.list.originY, readerY: w.readerView.contentY, compose: null
+                listY: w.list.contentY - w.list.originY, readerY: w.readerView.contentY, compose: null,
+                throwing: root.writer.throwing
             }
             if (root.composeWin.visible) {
                 const f = root.fieldItem(root.composeField)
@@ -86,6 +87,7 @@ Scope {
             root.win.foldersChoice = k.folders === undefined ? null : k.folders
             root.win.readerOpen = !!k.readerOpen
             if (k.compose) root.resumeCompose(k.compose)
+            if (k.throwing && k.throwing.length) { root.writer.throwing = k.throwing; root.writer.throwAway(k.throwing) }
         }
     }
 

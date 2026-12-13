@@ -24,9 +24,8 @@ Item {
     property int session: 0             // one per opening of the window: a late answer doesn't touch the next message
     property string saved: ""           // the fields as last saved (or as opened), its copies in Drafts left out
     property var waiting: []            // after()'s, until the save answers
-    property string lastId: ""          // the copy the last save made, for which opening, and whether it was a save
-    property int lastSession: 0         // while writing
-    property bool lastAuto: false
+    property string lastId: ""          // the copy the last save made, and for which opening
+    property int lastSession: 0
     signal first()                      // a message's first copy: the main window's list shows it
     signal failed(string error)
     signal settled()                    // no save under way or waiting: Mail without its windows may quit
@@ -83,11 +82,11 @@ Item {
             busy = true
             mailer.compose(["draft"], r => {
                 busy = false
-                lastId = r.error ? "" : r.id; lastSession = s; lastAuto = mine
-                // Saved, it replaced every copy before it; not saved, it isn't there. Without an answer it may be
+                lastId = r.error ? "" : r.id; lastSession = s
+                // Saved, it replaced every copy before it (unsure: one may still come); not saved, it isn't there. Without an answer it may be
                 if (s === session && !r.lost) {
                     const at = composer.copies.findIndex(c => c.id === copy.id)
-                    composer.copies = composer.copies.filter((c, i) => i > at || r.error && i < at)
+                    composer.copies = composer.copies.filter((c, i) => i > at || (r.error || r.unsure) && i < at)
                 }
                 if (!r.error && s === session) {
                     outbox.release()
@@ -101,19 +100,18 @@ Item {
             }, JSON.stringify(f))
         })
     }
-    // fn(id, auto) at once, or once the save under way answers: id is the copy it made ("" when none or it failed),
-    // auto whether it was a save while writing. Only a copy of the message open when after() was called counts: the
-    // window may have closed and opened on another meanwhile.
+    // fn(id) at once, or once the save under way answers: id is the copy it made ("" when none or it failed).
+    // Only a copy of the message open when after() was called counts: the window may have closed and opened on another
+    // meanwhile.
     function after(fn) {
-        if (!busy) { fn("", false); return }
+        if (!busy) { fn(""); return }
         const s = session
         waiting = waiting.concat([{ s: s, fn: fn }])
     }
     function flush() {
         while (!busy && waiting.length) {
             const w = waiting[0]; waiting = waiting.slice(1)
-            const mine = w.s === lastSession
-            w.fn(mine ? lastId : "", mine && lastAuto)
+            w.fn(w.s === lastSession ? lastId : "")
         }
     }
 

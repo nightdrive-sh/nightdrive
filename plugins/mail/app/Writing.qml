@@ -188,22 +188,24 @@ QtObject {
 
     // Esc twice, or closing with nothing written: what was written goes, with its copy saved while writing.
     function dismissCompose() {
-        const d = composer.autoSaved ? composer.draftId : ""
-        const first = composer.draftId === ""
-        // Those of a save whose answer never came (a reload), except ⌘S's: what the user saved stays, as below
-        const left = first || d ? composer.copies.filter(c => c.auto).map(c => c.id) : []
+        // Its copies, also one of a save under way or whose answer never came (a reload). What the user saved stays: ⌘S's,
+        // or the one a save while writing has put in its place since
+        const auto = composer.copies.every(c => c.auto) && (composer.draftId === "" || composer.autoSaved)
+        const gone = auto ? [composer.draftId].concat(composer.copies.map(c => c.id)).filter(id => id) : []
         outbox.release()
+        throwing = throwing.concat(gone)
         composeWin.done = true; composeWin.visible = false
-        autosave.after((id, auto) => {
-            // A save under way answers with the copy to take away: this message's first, or a newer one of it.
-            const last = id && auto && (first || d) ? id : d
-            const gone = left.filter(c => c !== last).concat(last ? [last] : [])
-            if (!gone.length) { composeEnded(); return }
-            discarding += gone.length
-            for (const one of gone) nm.nightmail(["discard", one], () => { discarding--; win.reload(true); composeEnded() })
+        autosave.after(() => { if (gone.length) throwAway(gone); else composeEnded() })
+    }
+    // The copies being thrown away, kept over a reload (MailKeep.qml), which would cut it off. One that was never made, or
+    // replaced since, isn't found, and that is all right
+    property var throwing: []
+    function throwAway(ids) {
+        for (const id of ids) nm.nightmail(["discard", id], () => {
+            throwing = throwing.filter(t => t !== id)
+            if (!throwing.length) { win.reload(true); composeEnded() }
         })
     }
-    property int discarding: 0
 
     // Ctrl+Q, and `nightmail restart` and `quit` (now): the windows close as they do one by one, so what is written is
     // saved, and Mail quits once nothing is under way. now: a message that can't be saved stays in the outbox for the
@@ -221,7 +223,7 @@ QtObject {
     // or the outbox). Not before a window has been in use: started for a message alone, it has none until it is asked.
     property bool used: false
     function composeEnded() {
-        if (used && !win.visible && !composeWin.visible && autosave.idle && !discarding && !outbox.busy && !win.operations.steps.working && !queue.length) Qt.quit()
+        if (used && !win.visible && !composeWin.visible && autosave.idle && !throwing.length && !outbox.busy && !win.operations.steps.working && !queue.length) Qt.quit()
     }
     // Asked for nothing (a reload while the last message went): no process is left without a window
     readonly property Timer unused: Timer {

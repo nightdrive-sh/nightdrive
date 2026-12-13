@@ -48,6 +48,7 @@ import smtplib
 import ssl
 import subprocess
 import sys
+import tempfile
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid, parseaddr, parsedate_to_datetime
 
@@ -297,8 +298,13 @@ def build(acc, f, lost=None):
 
 
 def file_in(folder, msg, tags):
-    subprocess.run(["notmuch", "insert", "--folder=" + folder, "--create-folder", "-inbox", "-unread"] + tags,
-                   input=msg.as_bytes(), check=True, pass_fds=filing.held())
+    # From a file, not a pipe: this process killed while insert waits for the database, insert would take the part of the
+    # message it got for all of it, and file that
+    with tempfile.TemporaryFile() as whole:
+        whole.write(msg.as_bytes())
+        whole.seek(0)
+        subprocess.run(["notmuch", "insert", "--folder=" + folder, "--create-folder", "-inbox", "-unread"] + tags,
+                       stdin=whole, check=True, pass_fds=filing.held())
 
 
 def failure(e, doing="Sending"):
@@ -384,8 +390,10 @@ def sending(f, gone):
     except Exception as e:
         warnings.append(f"no copy was kept in Sent ({failure(e, None) or e})")
     try:
-        with filing.alone():
+        with filing.alone() as sure:
             drop_copies(f)
+        if f.get("copies") and not sure:
+            warnings.append("a copy of it may still come to Drafts: saving it there hadn't ended")
     except Exception as e:
         warnings.append(f"its draft is still in Drafts ({failure(e, None) or e})")
     import signal_emit   # mail.sent on the signal bus (#3756); only here, the window's other commands don't need it
@@ -468,8 +476,13 @@ def left_drafts(f):
 
 def draft(f):
     """Files the message in Drafts, in place of the copies saved before (draft_id, copies)."""
-    with filing.alone():
-        return drafting(f)
+    with filing.alone() as sure:
+        out = drafting(f)
+    if f.get("copies") and not sure and out.get("ok"):
+        out["unsure"] = True        # the window keeps their ids, for the next save to look again
+        out["warning"] = "; ".join(filter(None, [out.get("warning"),
+                                   "Saved, but an earlier copy may still come to Drafts: saving it hadn't ended"]))
+    return out
 
 
 def drafting(f):
@@ -550,7 +563,9 @@ def command(cmd, args):
     if cmd == "send":
         return send(fields(args))
     if cmd == "draft":
-        return draft(fields(args))
+        f = fields(args)
+        filing.apart()
+        return draft(f)
     if cmd in ("suggest", "write"):
         import suggest   # Claude's side, only for these two
         return suggest.suggest(args[0], " ".join(args[1:])) if cmd == "suggest" \
