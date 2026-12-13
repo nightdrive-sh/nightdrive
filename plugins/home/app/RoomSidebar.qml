@@ -62,7 +62,7 @@ AppSidebar {
         anchors.fill: parent
         c: root.c
         sidebar: root
-        rooms: () => root.store.rooms
+        rooms: root.store.rooms
         rows: () => root.store.rooms.filter((r, i) => entries.itemAt(i)).map((r, i) => {
             const entry = entries.itemAt(i), top = entry.row.mapToItem(dropper, 0, 0).y
             return { id: r.id, group: r.group || "", head: entry.mapToItem(dropper, 0, 0).y, top: top, bottom: top + entry.row.height }

@@ -313,7 +313,8 @@ ShellRoot {
             function onFreshChanged() {
                 if (store.fresh) toast.show("Your rooms come from Home Assistant's areas: n adds to one, d takes out", { duration: 8000 })
             }
-            function onRoomsChanged() { if (!win.roomId && store.rooms.length) win.roomId = store.rooms[0].id }
+            // The first room also when the one shown is gone: by its id, as ⌘↓ would else move it and go on to the next first
+            function onRoomsChanged() { if (store.rooms.length && !store.rooms.some(r => r.id === win.roomId)) win.roomId = store.rooms[0].id }
         }
     }
 

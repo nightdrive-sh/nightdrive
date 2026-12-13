@@ -27,6 +27,7 @@ ShellRoot {
         implicitWidth: 500; implicitHeight: 460
         color: look.bg
         AppLook { id: look }
+        property bool low: false
         property var moves: []
         property var picks: []
         QtObject {
@@ -38,7 +39,7 @@ ShellRoot {
         }
         RowLayout {
             id: all
-            anchors.fill: parent; spacing: 0
+            width: 500; height: win.low ? 260 : 460; spacing: 0
             RoomSidebar {
                 id: side; c: look; store: store; current: "kitchen"; Layout.preferredWidth: 210
                 onPicked: id => win.picks.push(id)
@@ -82,15 +83,32 @@ ShellRoot {
                 out.free = moved(() => { drag("hall", 90, near("attic", 1) + 60); release() })
                 out.outside = moved(() => { drag("hall", 400, near("kitchen", 0.2)); release() })
                 out.back = moved(() => { drag("hall", 90, near("kitchen", 0.2)); to(90, near("hall", 0.5)); release() })
-                // The rooms read again in the middle of a drag: it drops on nothing, and the next one works
-                out.again = moved(() => { drag("hall", 90, near("kitchen", 0.2)); store.rooms = store.rooms.slice(); wait(50); release() })
+                // The sidebar full: the last room out from under its heading, over the foot
+                win.low = true; wait(100)
+                for (let i = 0; i < 20; i++) { mouseWheel(side, 90, 120, 0, -120); wait(10) }
+                wait(300)
+                out.full = [side.overflows, moved(() => { drag("attic", 90, side.height - 10); release() })]
+                win.low = false; wait(100)
+                // The rooms read again in the middle of a drag, every one a new object as the store's JSON gives them: it
+                // drops on nothing, at once, and the next one of the same room works. The rows go in an event of their own
+                win.moves = []
+                drag("hall", 90, near("kitchen", 0.2))
+                store.rooms = JSON.parse(JSON.stringify(store.rooms))
+                again.out = out
+                again.start()
+            }
+            function finish(out) {
                 out.left = [drop.target, drop.dragged]
+                release()
+                out.again = win.moves
+                out.same = moved(() => { drag("hall", 90, near("kitchen", 0.2)); release() })
                 out.next = moved(() => { drag("study", 90, near("attic", 0.8)); release() })
                 out.picks = win.picks
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
             }
         }
+        Timer { id: again; property var out; interval: 100; onTriggered: tc.finish(out) }
         Timer { running: true; interval: 300; onTriggered: { try { tc.go() } catch (e) { console.warn("RESULT " + JSON.stringify({ error: String(e) + e.stack })); Qt.quit() } } }
     }
 }
@@ -116,7 +134,8 @@ class RoomDrag(unittest.TestCase):
             "other": [["living", 3, "Up"]], "line": True, "dragging": "living", "after": [None, ""],
             "free": [["hall", 4, ""]],
             "outside": [], "back": [],
-            "again": [], "left": [None, ""],
+            "full": [True, [["attic", 4, ""]]],
+            "again": [], "left": [None, ""], "same": [["hall", 0, "Down"]],
             "next": [["study", 4, "Up"]],
             "picks": [],
         })

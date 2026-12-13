@@ -10,8 +10,10 @@ Item {
     required property QtObject c
     required property Item sidebar        // the AppSidebar: the rows' part of it, and its scrolling
     required property var rows            // () => RoomOrder.js's rows as they are now, in this item's coordinates
-    required property var rooms           // () => the store's rooms
-    property var started: null            // those the drag began with
+    // The store's rooms. Read again under the drag (a change of Claude's, or another computer's) they make the rows anew,
+    // and a row gone says nothing more (RoomRow), so the drag ends here, with nothing moved
+    required property var rooms
+    onRoomsChanged: leave()
     property string dragged: ""           // the dragged room's id
     property string name
     property point pointer                // the window's coordinates
@@ -19,22 +21,24 @@ Item {
     signal moved(string id, int to, string group)
 
     function over(room, scenePos) {
-        if (dragged !== room.id) started = rooms()
         dragged = room.id; name = room.name; pointer = scenePos
         look()
     }
     function look() {
-        const p = mapFromItem(null, pointer.x, pointer.y)
-        target = dragged !== "" && p.x >= 0 && p.x < width ? Order.at(mapFromItem(null, sidebar.clampToRows(pointer)).y, rows(), dragged) : null
+        const p = mapFromItem(null, pointer.x, pointer.y), all = rows()
+        if (dragged === "" || !all.length || p.x < 0 || p.x >= width) { target = null; return }
+        // A row scrolled out of sight takes nothing. Under the last one all is free space, also the foot's when the rows
+        // fill the sidebar
+        const y = mapFromItem(null, sidebar.clampToRows(pointer)).y
+        target = Order.at(p.y > y && y >= all[all.length - 1].bottom ? p.y : y, all, dragged)
     }
-    // What the line showed is what happens, so the place isn't looked for again. The rooms read again under the drag (a
-    // change of Claude's, or another computer's) make the rows anew, which ends it as if let go: that moves nothing
+    // What the line showed is what happens, so the place isn't looked for again
     function drop() {
-        const t = started === rooms() ? target : null, id = dragged
+        const t = target, id = dragged
         leave()
         if (t) moved(id, t.to, t.group)
     }
-    function leave() { dragged = ""; target = null; started = null }
+    function leave() { dragged = ""; target = null }
     // The wheel moved the rows under the drag
     readonly property real scrolledTo: sidebar.scrolledTo
     onScrolledToChanged: if (dragged !== "") Qt.callLater(look)

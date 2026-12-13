@@ -24,4 +24,6 @@ AppNavRow {
         // so the drop waits for it
         onCanceled: row.drop.leave()
     }
+    // A row made anew while it was dragged: its last moves may have come after RoomDrop saw the rooms change
+    Component.onDestruction: if (drop && drop.dragged === room.id) drop.leave()
 }
