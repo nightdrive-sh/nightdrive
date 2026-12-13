@@ -170,7 +170,7 @@ class Client(threading.Thread):
             try:
                 got = self.inflow.recv_into(self.view[self.end:])
             except OSError as e:
-                raise Ended(e.strerror or "the connection was lost") from None
+                raise Ended(e.strerror or str(e) or "the connection was lost") from None
             if not got:
                 raise Ended("the connection closed")
             self.end += got
@@ -277,7 +277,7 @@ class Client(threading.Thread):
             before = None
         frame = self.reading = Frame(self.canvas, before)
         began = time.monotonic()
-        exact = True                  # all of it lossless
+        exact, raw = True, []         # all of it lossless; its raw areas
         for _ in range(n):
             self.need(12)
             x, y, w, h, enc = HEAD.unpack_from(self.view, self.pos)
@@ -301,7 +301,8 @@ class Client(threading.Thread):
                 self.pos += w * h * 4
                 frame.tiles += 1
                 frame.changed(x, y, w, h)
-                self.sharpness.came_exact(x, y, w, h)
+                frame.area += w * h
+                raw.append((x, y, w, h))
             elif enc == QEMU_KEY:
                 self.qemu = True
             else:
@@ -316,6 +317,8 @@ class Client(threading.Thread):
         self._flush(frame)
         self.decoder.read(frame)      # _whole asks for the next one
         now = time.monotonic()
+        if raw:
+            self.sharpness.came_exact(raw)
         if frame.bytes >= BIG:
             self.sharpness.moved(now)
         if not self.jpeg:
@@ -325,7 +328,7 @@ class Client(threading.Thread):
             if not self.sharpness.lossy:
                 self.pace.settled()
             self._encodings()
-        elif not self.sharp_until and self.pace.arrived(frame.bytes, now - began, now):
+        elif not self.sharp_until and self.pace.arrived(frame.bytes, now - began, now, exact, frame.area):
             self._encodings()
 
     def _inside(self, x, y, w, h):

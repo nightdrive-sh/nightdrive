@@ -22,6 +22,7 @@ except ImportError:
 ROOM = 1 << 20       # bytes packed at a time
 WINDOW = 26          # 64 MB of what went before to pack against: two pictures of a 4K screen
 LEVEL = 1
+HASH = 20            # its table's 2^20 places: the level's own few forget a photo before the next picture comes
 
 
 def pump(read, write, pack=None):
@@ -37,7 +38,8 @@ def pump(read, write, pack=None):
                 if not more:
                     break
                 n += more
-            write.sendall(pack(room[:n]) if pack else room[:n])
+            # No SIGPIPE when the other end has gone: far.py takes one as ssh's end, and stops without saying why
+            write.sendall(pack(room[:n]) if pack else room[:n], socket.MSG_NOSIGNAL)
     except OSError:
         pass
     for s in (read, write):
@@ -49,7 +51,8 @@ def pump(read, write, pack=None):
 
 def packer():
     c = zstd.ZstdCompressor(options={zstd.CompressionParameter.compression_level: LEVEL,
-                                     zstd.CompressionParameter.window_log: WINDOW})
+                                     zstd.CompressionParameter.window_log: WINDOW,
+                                     zstd.CompressionParameter.hash_log: HASH})
     return lambda data: c.compress(data, c.FLUSH_BLOCK)
 
 
@@ -57,7 +60,7 @@ def join(viewer, to):
     vnc = socket.socket(socket.AF_UNIX)
     try:
         vnc.connect(to)
-        viewer.sendall(b"Z" if zstd else b"P")
+        viewer.sendall(b"Z" if zstd else b"P", socket.MSG_NOSIGNAL)
     except OSError:
         viewer.close()
         vnc.close()

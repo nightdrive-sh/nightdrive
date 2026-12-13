@@ -28,7 +28,7 @@ class Frame:
         self.drawn = threading.Event()    # and the window has drawn it (farview.py)
         self.lock = threading.Lock()
         self.jobs = 1                     # one for rfb.py, which adds the others, until it has read the whole update
-        self.bytes = self.tiles = 0
+        self.bytes = self.tiles = self.area = 0
         self.started = time.monotonic()
         self.took = 0.0                   # s from its first byte until it was whole
 

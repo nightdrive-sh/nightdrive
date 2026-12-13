@@ -15,7 +15,8 @@ FAST = 0.010       # less, STEADY times in a row: up
 STEADY = 12
 TRY, TRY_MOST = 5.0, 40.0   # s of JPEG before exact pictures are tried again while much still moves
 BIG = 150_000      # bytes of an update whose arrival says something of the link
-HEAVY = 500_000    # bytes of an exact one that JPEG might make smaller
+LIGHT = 30_000     # bytes of an exact one that comes soon over any link
+HEAVY = 0.5        # bytes a changed pixel takes exact, of 4: more, and JPEG is smaller (text is 0.01-0.2, a photo 2-4)
 
 
 class Sharpness:
@@ -32,10 +33,17 @@ class Sharpness:
         else:
             self.lossy[box] = now
 
-    def came_exact(self, x, y, w, h):
-        """Any part of the picture, exact: the tiles whole in it are no longer lossy."""
-        if self.lossy:
-            for b in [b for b in self.lossy if x <= b[0] and y <= b[1] and b[0] + b[2] <= x + w and b[1] + b[3] <= y + h]:
+    def came_exact(self, areas):
+        """One update's raw areas [(x, y, w, h)], which never overlap: the tiles they cover are no longer lossy. A tile
+        may lie in two or more, as wayvnc cuts what changed into bands wherever another change beside it starts."""
+        for b in list(self.lossy):
+            bx, by, bw, bh = b
+            left = bw * bh
+            for x, y, w, h in areas:
+                wide, high = min(bx + bw, x + w) - max(bx, x), min(by + bh, y + h) - max(by, y)
+                if wide > 0 and high > 0:
+                    left -= wide * high
+            if not left:
                 del self.lossy[b]
 
     def moved(self, now):
@@ -43,13 +51,15 @@ class Sharpness:
 
     def due(self, now):
         """The box (x, y, w, h) to ask for again, or None: around the still lossy tiles of a band of rows, from the
-        topmost."""
+        topmost. They wait anew from now, so one that doesn't come exact isn't asked for at every turn."""
         quiet = QUIET if now - self.last >= QUIET else LATE
         still = [b for b, t in self.lossy.items() if now - t >= quiet]
         if not still:
             return None
         top = min(b[1] for b in still)
         band = [b for b in still if b[1] < top + BAND * TILE]
+        for b in band:
+            self.lossy[b] = now
         left = min(b[0] for b in band)
         return (left, top, max(b[0] + b[2] for b in band) - left, max(b[1] + b[3] for b in band) - top)
 
@@ -69,10 +79,13 @@ class Pace:
         self.wait = TRY
         self.since = 0.0
 
-    def arrived(self, size, seconds, now):
-        """An update of size bytes took this long to arrive: True when what to ask for changed."""
+    def arrived(self, size, seconds, now, exact=False, area=0):
+        """An update of size bytes, exact or not, took this long to arrive (area: an exact one's pixels): True when
+        what to ask for changed. The ones asked for before a change still come as the other kind, and say nothing."""
+        if self.exact != exact:
+            return False
         if self.exact:
-            self.slow = self.slow + 1 if size >= HEAVY and seconds > SLOW else 0
+            self.slow = self.slow + 1 if size >= max(LIGHT, area * HEAVY) and seconds > SLOW else 0
             if self.slow >= 2:
                 self.exact, self.since, self.good = False, now, 0
                 return True

@@ -6,6 +6,7 @@ sends nonsense ends it with a reason. And sharpness.py's choices alone."""
 
 import os
 import random
+import signal
 import socket
 import struct
 import sys
@@ -117,7 +118,7 @@ class Client(unittest.TestCase):
 
     @unittest.skipUnless(farpack.zstd and turbo.has_jpeg(), "no zstd (Python 3.14) or libturbojpeg")
     def test_packed_what_doesnt_pack_comes_as_jpeg_and_then_exact(self):
-        for name, value in (("HEAVY", 1), ("SLOW", 0)):   # any picture is too much for the link
+        for name, value in (("HEAVY", 0), ("LIGHT", 0), ("SLOW", 0)):   # any picture is too much for the link
             self.addCleanup(setattr, sharpness, name, getattr(sharpness, name))
             setattr(sharpness, name, value)
         self.connect(packed=True)
@@ -127,9 +128,41 @@ class Client(unittest.TestCase):
             self.until(lambda n=n: len(self.frames()) > n, "a picture")
         kinds = [k for k, _ in self.server.sent]
         self.assertIn(sharpness.BEST, [k for k in kinds if k != "raw"])
-        sharpness.HEAVY = 1 << 30
+        sharpness.LIGHT = 1 << 30
         self.exact(picture(W, H, 8))
         self.until(lambda: self.client.pace.exact and self.server.encodings[0] == rfb.RAW, "exact again")
+
+    @unittest.skipUnless(farpack.zstd, "no zstd (Python 3.14)")
+    def test_a_photo_scrolled_packs_against_the_last_picture(self):
+        w, h = 1600, 1000
+        tall = random.Random(1).randbytes(w * (h + 40) * 4)
+        pack = farpack.packer()
+        sizes = [sum(len(pack(shot[i:i + farpack.ROOM])) for i in range(0, len(shot), farpack.ROOM))
+                 for shot in (tall[i * 10 * w * 4:(i * 10 + h) * w * 4] for i in range(4))]
+        self.assertLess(sizes[-1], sizes[0] // 20, sizes)
+
+    @unittest.skipUnless(farpack.zstd, "no zstd (Python 3.14)")
+    def test_what_cant_be_unpacked_is_said(self):
+        a, b = socket.socketpair()
+        told = []
+        rfb.Client(a, lambda *t: told.append(t), packed=True).start()
+        b.sendall(b"Z" + b"not zstd at all")
+        end = time.monotonic() + 5
+        while not told and time.monotonic() < end:
+            time.sleep(0.01)
+        self.assertIn("couldn't be unpacked", told[0][1])
+
+    def test_a_viewer_gone_is_no_signal_there(self):
+        """far.py takes SIGPIPE as ssh's end, and would stop the share without saying why."""
+        hit = []
+        old = signal.signal(signal.SIGPIPE, lambda *_: hit.append(1))
+        self.addCleanup(signal.signal, signal.SIGPIPE, old)
+        a, b = socket.socketpair()
+        c, d = socket.socketpair()
+        b.close()
+        d.sendall(b"x" * 100)
+        farpack.pump(c, a)
+        self.assertEqual((hit, d.recv(1)), ([], b""))
 
     def test_packing_that_isnt_there(self):
         """An older Python there sends it as it is; what isn't packed as said ends it with a reason."""
@@ -277,8 +310,16 @@ class Choices(unittest.TestCase):
             for x in range(0, 5 * 64, 64):
                 s.came((x, y, 64, 64), 10.0, False)
         self.assertIsNone(s.due(10.1))
+        s.came_exact([(0, 0, 320, 32), (0, 32, 300, 32)])   # cut by what changed beside it: four tiles whole in the two
+        self.assertEqual([b for b in s.lossy if b[1] == 0], [(256, 0, 64, 64)])
+        for x in range(0, 5 * 64, 64):
+            s.came((x, 0, 64, 64), 10.0, False)
         band = sharpness.BAND * 64
         self.assertEqual(s.due(10.3), (0, 0, 320, band))
+        self.assertEqual(s.due(10.31), (0, band, 320, band))   # the first has only just been asked for
+        for y in range(band, 2 * band, 64):
+            for x in range(0, 5 * 64, 64):
+                s.came((x, y, 64, 64), 10.0, False)
         for y in range(0, band, 64):
             for x in range(0, 5 * 64, 64):
                 s.came((x, y, 64, 64), 10.4, True)
@@ -286,7 +327,7 @@ class Choices(unittest.TestCase):
         s.moved(10.5)   # much else moves: only what has waited long
         self.assertIsNone(s.due(10.6))
         s.moved(12.1)
-        self.assertEqual(s.due(12.1), (0, band, 320, band))
+        self.assertEqual(s.due(12.6), (0, band, 320, band))   # asked for at 10.5: LATE from then
 
     def test_the_level_follows_the_link(self):
         p = sharpness.Pace()
@@ -299,18 +340,26 @@ class Choices(unittest.TestCase):
 
     def test_exact_until_the_link_cant_carry_it(self):
         p = sharpness.Pace(packed=True)
-        self.assertFalse(any(p.arrived(400_000, 0.05, 0) for _ in range(9)))   # JPEG would be no smaller
-        self.assertFalse(p.arrived(9_000_000, 0.3, 0))     # a picture opened once
-        self.assertFalse(p.arrived(90_000, 0.01, 0))
-        self.assertEqual([p.arrived(9_000_000, 0.3, 0) for _ in range(2)], [False, True])
+        screen = 3000 * 1800
+        def exact(size, seconds, now=0, area=screen):
+            return p.arrived(size, seconds, now, True, area)
+        self.assertFalse(any(exact(700_000, 0.3) for _ in range(9)))   # text on a slow link: JPEG is no smaller
+        self.assertFalse(exact(9_000_000, 0.3))                        # a picture opened once
+        self.assertFalse(exact(90_000, 0.01))
+        self.assertEqual([exact(9_000_000, 0.3) for _ in range(2)], [False, True])
         self.assertFalse(p.exact)
+        self.assertFalse(exact(9_000_000, 0.3))            # asked for before: nothing of JPEG's level
+        self.assertEqual(p.level, sharpness.BEST)
         self.assertFalse(p.arrived(1_000_000, 0.015, 4))
         self.assertTrue(p.arrived(1_000_000, 0.015, 6))    # a try while it goes on
         self.assertTrue(p.exact)
-        self.assertTrue(p.arrived(9_000_000, 0.3, 6))      # one is enough to see, and the next try is later
+        self.assertFalse(p.arrived(1_000_000, 0.3, 6))     # a JPEG asked for before it: not the try's answer
+        self.assertTrue(exact(9_000_000, 0.3, 6))          # one is enough to see, and the next try is later
         self.assertFalse(p.arrived(1_000_000, 0.015, 12))
         self.assertTrue(p.settled())
         self.assertTrue(p.exact)
+        small = sharpness.Pace(packed=True)                # a small video on a slow link
+        self.assertEqual([small.arrived(400_000, 0.16, 0, True, 480 * 270) for _ in range(2)], [False, True])
         self.assertFalse(sharpness.Pace().settled())       # without farpack.py: always JPEG for what moves
 
 
