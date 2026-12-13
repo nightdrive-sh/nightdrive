@@ -167,8 +167,10 @@ Item {
     // How many cards wide the picked one is (#5088). In rows there is nothing to widen
     function widen(anchor) {
         const p = place, r = room
-        if (!p || p.kind !== "block" || p.section.view !== "cards") { toast.show("Only a card has a width: m › As cards makes the section cards"); return }
-        if (!Page.known(store.types, p.block)) return
+        if (!p) return
+        if (p.section.view !== "cards") { toast.show("Only a card has a width: m › As cards makes the section cards"); return }
+        if (p.kind !== "block") { toast.show("Pick a card to change its width"); return }
+        if (!Page.known(store.types, p.block)) { toast.show("It needs a newer Home to be changed"); return }
         const now = p.block.width || 1
         const row = (w, text, key) => ({ text: text, keys: key, width: w, dot: w === now ? "" : "transparent", glyph: "check",
                                          run: () => { if (w !== now) root.store.edit(["block", "width", r.id, p.block.id, String(w)], () => Qt.callLater(page.reveal)) } })

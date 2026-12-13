@@ -47,8 +47,9 @@ function graphs(types, room) {
     return out
 }
 
-// How many cards wide a block is among `columns` of them: never more than the page has room for
-function span(b, columns) { return b.width === "full" ? columns : Math.max(1, Math.min(columns, b.width || 1)) }
+// How many cards wide a block is among `columns` of them: never more than the page has room for. A width
+// this Home doesn't know (a newer Home's block comes as it was written) is one card, so the block still shows
+function span(b, columns) { return b.width === "full" ? columns : Number.isInteger(b.width) ? Math.max(1, Math.min(columns, b.width)) : 1 }
 
 function sectionKey(s) { return "s:" + s.id }
 function memberKey(b, id) { return b.id + "/" + id }
