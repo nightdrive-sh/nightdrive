@@ -81,6 +81,18 @@ class Box(unittest.TestCase):
         outgoing.remove("2-b")
         self.assertEqual(list(self.box.iterdir()), [])
 
+    def test_lock_left_by_a_killed_save(self):
+        self.put("1-a")
+        (self.box / "1-a.saving").touch()
+        self.assertEqual([j["id"] for j in outgoing.listing()], ["1-a"])
+        self.assertFalse((self.box / "1-a.saving").exists())
+
+    def test_failed_save_leaves_the_message(self):
+        self.put("1-a")
+        with self.assertRaises(OSError), outgoing.saving("1-a"):
+            raise OSError("disk full")
+        self.assertEqual([p.name for p in self.box.iterdir()], ["1-a.json"])
+
     def test_open_is_never_started(self):
         """In the writing window when Mail stopped: shown as failed, though nothing says it was begun."""
         outgoing.write("1-a", "json", {"what": "send", "f": {}, "open": True, "error": "refused"})

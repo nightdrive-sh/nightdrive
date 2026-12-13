@@ -13,8 +13,10 @@ didn't go also kept: its copy in Drafts ("" when it couldn't be saved there: the
 removes the files once it has shown or dealt with the result; trying again is a new ID.
 
 ID.json's was: the earlier IDs of the same message, which it replaces. open: a message that failed and isn't in Drafts is
-in the writing window again (#5047), its file kept up with the writing: never started from here, only shown."""
+in the writing window again (#5047), its file kept up with the writing: never started from here, only shown. ID.saving is locked while the window's save of it
+in Drafts is under way, which goes on when Mail is killed."""
 
+import contextlib
 import ctypes
 import fcntl
 import json
@@ -60,11 +62,42 @@ def write(job, kind, value):
 def remove(job):
     """The message's files, those of its earlier IDs first: one left behind would offer it again."""
     for one in earlier(read(job)) + [job]:
-        for kind in ("json", "begun", "done", "heard"):
+        for kind in ("json", "begun", "done", "heard", "saving"):
             try:
                 os.remove(path(one, kind))
             except FileNotFoundError:
                 pass
+
+
+@contextlib.contextmanager
+def saving(job):
+    """Held by a save of an open message (compose.draft), so that the next Mail waits for what comes of it (listing).
+    Without a place for the lock (a full disk) the save is tried all the same."""
+    try:
+        fd = os.open(path(job, "saving"), os.O_CREAT | os.O_RDWR, 0o600)
+    except OSError:
+        yield
+        return
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(path(job, "saving"))
+        os.close(fd)
+
+
+def saves_ended():
+    """Waits for the saves a killed Mail left under way: one ending later would remove the file of a message opened and
+    written on again meanwhile, or leave a draft of one sent again."""
+    for name in os.listdir(BOX):
+        job, ext = os.path.splitext(name)
+        if ext != ".saving":
+            continue
+        with contextlib.suppress(FileNotFoundError):
+            with open(path(job, "saving"), encoding="utf-8") as fh:
+                fcntl.flock(fh, fcntl.LOCK_SH)
+            os.remove(path(job, "saving"))      # its save was killed too
 
 
 def earlier(data):
@@ -81,6 +114,7 @@ def listing():
     """Also makes the folder, the user's alone as ~/Mail is, for the window to write in."""
     os.makedirs(BOX, exist_ok=True)
     os.chmod(BOX, 0o700)
+    saves_ended()
     # Tried again or sent from the window, with Mail stopped before the earlier one's files went
     for name in os.listdir(BOX):
         job, ext = os.path.splitext(name)

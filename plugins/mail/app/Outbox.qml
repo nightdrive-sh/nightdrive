@@ -59,7 +59,7 @@ QtObject {
     function forget(job) {
         if (!job) return
         const files = []
-        for (const id of job.was.concat([job.id])) for (const x of ["json", "begun", "done", "heard"]) files.push(dir + id + "." + x)
+        for (const id of job.was.concat([job.id])) for (const x of ["json", "begun", "done", "heard", "saving"]) files.push(dir + id + "." + x)
         Quickshell.execDetached(["rm", "-f"].concat(files))
     }
 

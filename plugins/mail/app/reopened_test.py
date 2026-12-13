@@ -44,6 +44,18 @@ class Reopened(unittest.TestCase):
         self.assertEqual(self.m.smtp.began, 1)
         self.m.smtp.refuse = False
 
+    def refused_over_a_draft(self):
+        """The same, with an older version of it in Drafts; Drafts work again"""
+        self.m.js(NEW.replace("All I wrote", "Old"))
+        self.m.js("composeWin.autosave.save(); 0")
+        self.m.until("composeWin.composer.draftId !== '' && !composeWin.autosave.busy")
+        self.m.smtp.refuse = True
+        self.drafts_work(False)
+        self.write("Newer")
+        self.m.js(SEND)
+        self.m.until("outbox.failedJob !== null")
+        self.drafts_work(True)
+
     def kill(self):
         self.m.proc.kill()
         self.m.proc.wait()
@@ -123,28 +135,34 @@ class Reopened(unittest.TestCase):
 
     def test_written_on_during_a_save(self):
         """Saved, it doesn't come back for what was written while the save was under way."""
-        self.refused()
-        self.drafts_work(True)
-        self.m.slow("new", 2)       # the copy is in Drafts, and its save not done yet
+        self.refused_over_a_draft()
+        self.m.slow("new", 4)       # removing the old draft: the new one is in Drafts, and its save not done yet
         self.m.js(OPEN)
         self.m.js("composeWin.autosave.save(); 0")
-        self.m.wait(lambda: self.m.mail("Drafts"), "never saved")
         self.m.wait(lambda: not list(self.box.iterdir()), "the outbox still has it")
         self.write("More meanwhile")
         self.m.js("composeWin.autosave.save(); 0")
+        self.assertTrue(self.m.js("composeWin.autosave.busy"))
         self.assertEqual(list(self.box.iterdir()), [])
+
+    def test_next_mail_waits_for_the_save(self):
+        """Killed during a slow save: the next Mail doesn't offer the message, which is in Drafts a moment later."""
+        self.refused()
+        self.drafts_work(True)
+        self.m.slow("insert", 6)
+        self.m.js(OPEN)
+        self.m.js("composeWin.autosave.save(); 0")
+        self.m.wait(lambda: list(self.box.glob("*.saving")), "not begun")
+        self.kill()
+        self.again()
+        self.assertEqual((self.m.js("outbox.jobs.length"), self.m.mail("Drafts")), (0, []))
+        self.m.wait(lambda: self.m.mail("Drafts"), "never saved")
+        self.nothing_left()
+        self.assertEqual((len(self.m.mail("Drafts")), self.m.smtp.began), (1, 1))
 
     def test_over_an_older_draft(self):
         """The draft from before has the old text: the newer one isn't lost, and replaces it once saved."""
-        self.m.js(NEW.replace("All I wrote", "Old"))
-        self.m.js("composeWin.autosave.save(); 0")
-        self.m.until("composeWin.composer.draftId !== '' && !composeWin.autosave.busy")
-        self.m.smtp.refuse = True
-        self.drafts_work(False)
-        self.write("Newer")
-        self.m.js(SEND)
-        self.m.until("outbox.failedJob !== null")
-        self.drafts_work(True)
+        self.refused_over_a_draft()
         self.m.js(OPEN)
         self.kill()
         self.assertEqual([b.strip() for b in self.m.bodies("Drafts")], ["Old"])
