@@ -1,0 +1,11 @@
+# ipptool request for nightdrive-printers.service (outcome.py), sent to the local CUPS: the size and format of a job.
+{
+	NAME "Job"
+	OPERATION Get-Job-Attributes
+	GROUP operation-attributes-tag
+	ATTR charset attributes-charset utf-8
+	ATTR naturalLanguage attributes-natural-language en
+	ATTR uri job-uri $uri
+	ATTR name requesting-user-name $user
+	ATTR keyword requested-attributes job-id,job-state,job-k-octets,document-format
+}

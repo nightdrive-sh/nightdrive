@@ -4,6 +4,7 @@ so they can be tested. nightdrive-printers.service (service.py) feeds it CUPS's 
 What it tells, each once (the rest is noise in an office where a printer runs out of paper weekly):
 - A job printed: a quiet card (no sound), gone from the list after an hour.
 - A job that couldn't print (aborted by CUPS or the printer, canceled at the printer). A job canceled here says nothing.
+  CUPS calls some such jobs completed, so notify.py asks the printer (outcome.py) before it shows "Printed".
 - A problem while a job waits for it: out of paper, a jam, a door open, out of toner or ink, a full tray. Told when it
   starts; taken away when it clears (paper loaded: printing goes on, the card goes). The same problem again within
   REPEAT_GAP during the same job isn't told again (a printer that flickers between reasons).
@@ -118,8 +119,16 @@ class Alerts:
             return [Notice(f"job-{job}", f"Printed {title}", body, "done")]
         if state == JOB_CANCELED and "job-canceled-at-device" not in ev["job_reasons"]:
             return []  # canceled here, by the user: they know
-        why = "Canceled at the printer." if state == JOB_CANCELED else self._why(ev)
-        return [Notice(f"job-{job}", f"Couldn't print {title}", f"{self.name(printer)}: {why}", "problem")]
+        return [self._failed(ev, "Canceled at the printer." if state == JOB_CANCELED else self._why(ev))]
+
+    def _failed(self, ev, why):
+        return Notice(f"job-{ev['job']}", f"Couldn't print {ev['title']}", f"{self.name(ev['printer'])}: {why}",
+                      "problem")
+
+    def failed(self, args, why):
+        """The notice for a job CUPS called completed and the printer's own record says failed (outcome.py), in place
+        of event()'s "Printed" one."""
+        return self._failed(parse(args), why)
 
     def _why(self, ev):
         for r in sorted(ev["reasons"] & set(PROBLEMS)):

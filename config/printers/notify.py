@@ -3,11 +3,12 @@ with a stack tag per notice, so a newer card about the same thing takes the old 
 removeTag to take one away once it no longer holds (CloseNotification would leave its row in the list, as this service
 has no window). A job's Cancel button cancels it with send.cancel, Open queue opens Settings › Printers › Jobs. Teller
 is what service.py holds: the rules, this, the memory of low toner told (MEMORY) and the timer for a printer that
-isn't answering."""
+isn't answering. "Printed" waits for the printer's own record of the job (outcome.py), read in a thread of its own."""
 import json
 import os
 import subprocess
 import tempfile
+import threading
 import time
 
 import gi
@@ -15,6 +16,7 @@ gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
 import alerts  # noqa: E402  what to tell (alerts.py)
+import outcome  # noqa: E402  whether a completed job did print (outcome.py)
 import send  # noqa: E402  cancel (send.py)
 from cups import CupsError  # noqa: E402
 
@@ -114,7 +116,22 @@ class Teller:
         self.timer = 0
 
     def event(self, member, args):
-        self._apply(*self.rules.event(member, args, time.monotonic()))
+        show, gone = self.rules.event(member, args, time.monotonic())
+        done = [n for n in show if n.kind == "done"]
+        if done and self.notifier:
+            threading.Thread(target=self._check_printed, args=(done, args), daemon=True).start()
+            show = [n for n in show if n.kind != "done"]
+        self._apply(show, gone)
+
+    def _check_printed(self, done, args):
+        """In a thread, as the printer takes seconds to answer: what it says of the job decides what is shown."""
+        why = None
+        try:
+            why = outcome.failure(args[2], args[6], args[9])
+        except Exception as e:  # whatever goes wrong here, the job is still told of, as CUPS tells it
+            log(f"couldn't ask {args[2]} about job {args[6]}: {e}")
+        show = [self.rules.failed(args, why)] if why else done
+        GLib.idle_add(lambda: self._apply(show, []) or False)
 
     def printers(self, printers):
         self._apply(*self.rules.printers(printers))

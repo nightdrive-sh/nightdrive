@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 
 import cups
+import urf_size
 from cups import CupsError
 
 FORMAT_TEST = "format.test"       # ipptool request for the attributes below
@@ -194,6 +195,7 @@ def render(pdf, out, attrs, pages=None, duplex=None):
     if duplex in ("long", "short"):
         args += ["-dDuplex=true"] + (["-dTumble=true"] if duplex == "short" else [])
     run(args + [pdf], "Ghostscript couldn't render the document for the printer")
+    urf_size.fit(out)  # a little over 512 KiB, and a Samsung C43x can't read it (#5082)
     return len(chosen)
 
 
