@@ -63,7 +63,16 @@ apply() {
   log "monitors: $(hyprctl monitors all | grep -E '^Monitor|disabled' | tr -d '\t' | tr '\n' ' ')"
   # The external display moves and Hyprland redraws only part of it (its default background, the desktop shifted
   # right): a screen capture to nowhere makes it draw every screen whole
-  grim - >/dev/null
+  redraw
+}
+# A capture of each output but testwin's test screens (HEADLESS-AGENT-*, kept far off at -40000), one by one: plain
+# `grim -` makes one image of every output, tens of GB with those in it, and grim 1.5 segfaulted writing it on every
+# lid change (#5051, as color-picker's #4756). PPM: nothing to compress, the picture is thrown away.
+redraw() {
+  local m
+  for m in $(hyprctl monitors -j | python3 -c 'import json,sys; print(*(m["name"] for m in json.load(sys.stdin) if not m["name"].startswith("HEADLESS-AGENT-")))'); do
+    grim -t ppm -o "$m" - >/dev/null
+  done
 }
 
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0   # sourced by lid_test.py for its functions

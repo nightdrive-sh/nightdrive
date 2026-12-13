@@ -120,6 +120,20 @@ class LidGuardTest(unittest.TestCase):
             self.assertEqual(f.read(), "reload\n")
         self.assertIn("waiting for it", self.log())
 
+    def test_redraw_captures_each_real_output_alone(self):
+        # Plain `grim -` with testwin's far-off test screens made an image too big for grim 1.5: SIGSEGV (#5051)
+        for name, body in {
+            "hyprctl": '#!/bin/sh\necho \'[{"name": "eDP-1"}, {"name": "HEADLESS-AGENT-X100"}, {"name": "DP-1"}]\'\n',
+            "grim": '#!/bin/sh\necho "$*" >> "$FAKE/grim"\n',
+        }.items():
+            path = os.path.join(self.dir, "bin", name)
+            with open(path, "w") as f:
+                f.write(body)
+            os.chmod(path, 0o755)
+        self.assertEqual(self.call("redraw"), 0)
+        with open(os.path.join(self.fake, "grim")) as f:
+            self.assertEqual(f.read(), "-t ppm -o eDP-1 -\n-t ppm -o DP-1 -\n")
+
     def test_a_relock_due_is_not_even_with_a_secure_lock(self):
         # The case of #3363: after a resume the old lock is the only one and secure, but relock may replace it
         self.lock(100)
