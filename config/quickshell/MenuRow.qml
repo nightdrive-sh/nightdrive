@@ -20,7 +20,8 @@ Rectangle {
     property bool action: false        // action button (Open …): uppercase, smaller font
     property bool centered: false      // icon and label centred (buttons side by side, e.g. Ferry's)
     property bool busy: false          // in progress (connecting …): animated dots instead of the detail text
-    property real reserve: 0           // room between the detail and the check for a button laid over the row (Tailscale's Wake)
+    property real reserve: 0           // room after the label for a button laid over the row at labelEnd (Tailscale's Wake)
+    readonly property real labelEnd: lbl.x + Math.min(lbl.implicitWidth, lbl.width)
     property bool interactive: true    // false: an information row (no hover, not clickable, skipped by the keyboard, no side padding)
     readonly property bool navEnabled: interactive
     property bool padded: interactive  // side padding like a clickable row (an information row among clickable ones)
@@ -92,6 +93,7 @@ Rectangle {
         id: trailing
         anchors { right: parent.right; rightMargin: row.pad; verticalCenter: parent.verticalCenter }
         spacing: 8
+        Item { visible: row.reserve > 0; width: row.reserve; height: 1 }
         BusyDots {
             visible: row.busy
             anchors.verticalCenter: parent.verticalCenter
@@ -106,7 +108,6 @@ Rectangle {
             opacity: row.hoverOnly && row.hoverShown ? 0 : 1   // the hover icon comes in its place
             Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
         }
-        Item { visible: row.reserve > 0; width: row.reserve; height: 1 }
         // Under the mouse the hover icon cross-fades over the check: one shrinks and fades out while the other grows in
         Item {
             id: checkBox

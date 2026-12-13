@@ -23,14 +23,14 @@ PARTS = ["Icons", "Theme", "LastState", "Sh", "WakeMachines", "MenuPointer", "Me
 PREVIEW = "import QtQuick\nItem { property var c; signal dismissed() }\n"
 
 
-def peer(name, online=False, user=1, os_="linux", ip=1):
-    return {"DNSName": name + ".tail1234.ts.net.", "HostName": name, "TailscaleIPs": [f"100.64.0.{ip}"],
+def peer(name, online=False, user=1, os_="linux", ip="0.1"):
+    return {"DNSName": name + ".tail1234.ts.net.", "HostName": name, "TailscaleIPs": [f"100.64.{ip}"],
             "Online": online, "OS": os_, "UserID": user}
 
 
-STATUS = {"BackendState": "Running", "Self": peer("laptop", True, ip=9), "User": {"2": {"DisplayName": "Sam"}},
-          "Peer": {"a": peer("server", True, ip=2), "b": peer("Desk-PC", ip=3), "c": peer("whole", ip=4),
-                   "d": peer("far-nas", ip=5), "e": peer("phone", os_="iOS", ip=6), "f": peer("sams-pc", user=2, ip=7)}}
+STATUS = {"BackendState": "Running", "Self": peer("laptop", True, ip="0.9"), "User": {"2": {"DisplayName": "Sam"}},
+          "Peer": {"a": peer("server", True, ip="0.2"), "b": peer("Desk-PC", ip="0.3"), "c": peer("workstation-upstairs", ip="103.104"),
+                   "d": peer("far-nas", ip="0.5"), "e": peer("phone", os_="iOS", ip="0.6"), "f": peer("sams-pc", user=2, ip="0.7")}}
 
 
 def learned(name, home=False, via=""):
@@ -38,11 +38,12 @@ def learned(name, home=False, via=""):
 
 
 # far-nas: learned, but neither on this network nor with a helper, so it can't be woken from here
-MACHINES = [learned("server", True), learned("desk-pc", via="helper"), learned("whole.tail1234.ts.net", True),
+MACHINES = [learned("server", True), learned("desk-pc", via="helper"), learned("workstation-upstairs.tail1234.ts.net", True),
             learned("far-nas"), learned("sams-pc", True)]
 
 FAKES = {
     "bin/tailscale": '#!/bin/sh\ncat "$HOME/status.json"\n',
+    "bin/wl-copy": "#!/bin/sh\n",
     "bin/notify-send": '#!/bin/sh\nprintf "%s|" "$@" >> "$HOME/notes"; echo >> "$HOME/notes"\n',
     ".local/bin/nightdrive": """#!/bin/sh
 [ "$2" = list ] && exec cat "$HOME/machines.json"
@@ -85,6 +86,13 @@ FloatingWindow {
     property var steps: [
         () => { menu.item.offlineOpen = true; menu.item.openOwner = "Sam" },
         () => { out.start = state() },
+        () => {   // a double click on a long name's IP copies it, with Wake staying where it was
+            const p = peers()["workstation-upstairs"], b = button(p)
+            for (let i = 0; i < 2; i++) events.mouseClick(p, b.x + b.width + 16, p.height / 2, Qt.LeftButton, Qt.NoModifier, -1)
+            out.ip = { copied: menu.item.copied, x: b.x }
+        },
+        () => { out.ip.after = button(peers()["workstation-upstairs"]).x; out.ip.waking = Object.keys(WakeMachines.waking).length
+                menu.item.copied = "" },
         () => {
             const shot = Quickshell.env("WAKE_SHOT")
             if (shot) bg.grabToImage(r => r.saveToFile(shot), Qt.size(bg.width * 2, bg.height * 2))
@@ -92,7 +100,7 @@ FloatingWindow {
         () => { const p = peers(); const b = button(p["Desk-PC"])
             for (let i = 0; i < 2; i++) events.mouseClick(b, b.width / 2, b.height / 2, Qt.LeftButton, Qt.NoModifier, -1)
             out.copied = menu.item.copied
-            button(p["whole"]).navActivate() },
+            button(p["workstation-upstairs"]).navActivate() },
         () => { out.waking = state() },
         () => {
             const shot = Quickshell.env("WAKE_SHOT")
@@ -160,12 +168,18 @@ class Wake(unittest.TestCase):
     def test_only_offline_learned_machines_of_ones_own_have_it(self):
         s = self.r["start"]
         self.assertEqual({k: v["name"] for k, v in s.items() if v["button"]},
-                         {"Desk-PC": "desk-pc", "whole": "whole.tail1234.ts.net"}, s)
+                         {"Desk-PC": "desk-pc", "workstation-upstairs": "workstation-upstairs.tail1234.ts.net"}, s)
         self.assertEqual(len(s), 6, "every machine is listed")
         self.assertEqual({v["height"] for v in s.values()}, {34})
 
+    def test_copying_the_ip_leaves_wake_in_its_place(self):
+        ip = self.r["ip"]
+        self.assertEqual((ip["copied"], ip["waking"]), ("100.64.103.104", 0), ip)
+        # Without the icon font (this home has none) the check and the copy icon differ by a few px
+        self.assertAlmostEqual(ip["after"], ip["x"], delta=5)
+
     def test_a_press_wakes_once(self):
-        self.assertEqual(sorted(self.calls), ["wake desk-pc --json", "wake whole.tail1234.ts.net --json"])
+        self.assertEqual(sorted(self.calls), ["wake desk-pc --json", "wake workstation-upstairs.tail1234.ts.net --json"])
         self.assertEqual(self.r["copied"], "", "a double click's second press is not the row's")
         s = self.r["waking"]["Desk-PC"]
         self.assertEqual((s["waking"], s["button"]), (True, False), s)
@@ -174,7 +188,7 @@ class Wake(unittest.TestCase):
         self.assertEqual(self.r["left"], 0)
         self.assertEqual(sorted(self.notes),
                          ["-a|Tailscale|--|desk-pc is awake|It answered after 42 s|",
-                          "-a|Tailscale|-u|critical|--|whole.tail1234.ts.net wasn't woken|no route|"])
+                          "-a|Tailscale|-u|critical|--|workstation-upstairs.tail1234.ts.net wasn't woken|no route|"])
 
 
 if __name__ == "__main__":

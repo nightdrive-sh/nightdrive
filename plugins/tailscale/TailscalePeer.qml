@@ -25,9 +25,10 @@ Item {
         width: parent.width
         icon: /mac|ios/i.test(peer.modelData.os) ? "laptop" : /android/i.test(peer.modelData.os) ? "smartphone" : "server"
         label: peer.modelData.host
-        detail: peer.copied ? "copied" : peer.modelData.ip
-        busy: peer.waking
-        reserve: wake.visible ? wake.width : 0
+        // Beside Wake only the check tells of a copy: the shorter "copied" would give a long name more room and move Wake
+        // under the pointer, where a double click on the IP would press it
+        detail: peer.copied && peer.wakeName === "" ? "copied" : peer.modelData.ip
+        reserve: peer.wakeName !== "" ? wake.width : 0
         opacity: peer.modelData.online ? 1 : 0.5
         // The copy icon takes the check's place at the right edge, so the IP stays beside it; smaller than a row's icon
         checkIcon: peer.copied ? "check" : "copy"
@@ -53,7 +54,8 @@ Item {
         }
     }
 
-    // Wake: a small round-ended button, as Reminders' Done and Later. The arrows (⌘⇧Space) come to it after its row
+    // Wake: a small round-ended button, as Reminders' Done and Later, beside the name: the IP and its copy button stay
+    // together at the right edge. The arrows (⌘⇧Space) come to it after its row
     Rectangle {
         id: wake
         property bool navSelected: false
@@ -62,7 +64,8 @@ Item {
         readonly property bool lit: navSelected || wakeArea.containsMouse && !MenuPointer.pointerAway
 
         visible: peer.wakeName !== "" && !peer.waking
-        anchors { right: parent.right; rightMargin: row.pad + row.checkIconSize + 8; verticalCenter: parent.verticalCenter }
+        x: row.labelEnd + 8
+        anchors.verticalCenter: parent.verticalCenter
         width: wakeText.implicitWidth + 18; height: 22; radius: 11
         color: lit ? Theme.sel : "transparent"
         border { width: 1; color: lit ? Theme.primary : Theme.border }
@@ -73,6 +76,10 @@ Item {
             color: Theme.accent
             font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
         }
+    }
+    BusyDots {   // in the button's place, so nothing else on the row moves
+        visible: peer.waking
+        anchors.centerIn: wake
     }
     // Beside the button, not in it: it stays while the button is away, so a double click's second press isn't the row's,
     // which would copy the IP over the clipboard
