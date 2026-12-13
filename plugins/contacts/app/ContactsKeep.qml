@@ -6,6 +6,8 @@ import qs.kit
 // the contact open, the search with its words and the keys in it, the sidebar and the card as shown, and a contact
 // being edited, as typed, with its field and cursor. Without it a reload opened the first contact of All contacts and
 // dropped an edit. A Scope beside the window: a reload reaches a PersistentProperties there, not inside a window.
+// And the edit over the window's end too, a crash or a kill (#5048, the kit's AppDraft): the next window opens the
+// editor with it. quit() is the window's way out, with the last words on the disk.
 Scope {
     id: root
     required property var win             // shell.qml's window
@@ -14,8 +16,26 @@ Scope {
 
     property var kept: null
     // EditField writes the draft in place, which tells no one: while the editor is open its draft is read again each
-    // second (what was typed in the last one may be lost to a reload)
+    // second, and right before a reload and a close
     property int tick: 0
+    function quit() { tick++; draft.quit() }
+
+    AppDraft {
+        id: draft
+        name: "contacts"
+        wait: !keep.live
+        value: { root.tick; return root.win.editing && root.editor.dirty() ? root.editor.place() : null }
+        ready: root.win.loaded && !root.win.editing && !root.win.showSettings && root.win.accounts.length > 0
+        leave: () => root.quit()
+        put: (edit, reloaded) => {
+            if (reloaded) return true           // keep below has it
+            root.win.editing = true
+            root.editor.resume(edit)
+            root.win.say("Not saved last time: here it is again.")
+            return true
+        }
+        onFailed: why => root.win.say(why)
+    }
     Timer { interval: 1000; repeat: true; running: root.win.editing; onTriggered: root.tick++ }
 
     AppKeep {

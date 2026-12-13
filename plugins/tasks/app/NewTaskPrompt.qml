@@ -29,6 +29,11 @@ Item {
     signal closed()
     anchors.fill: parent
 
+    // What is typed and not added, for the disk (ViewKeep through TaskEdits, #5048)
+    readonly property var typed: shown && (prompt.input.text.trim() !== "" || pastes.files.length)
+        ? { title: prompt.input.text, due: due, pictures: pastes.files.map(f => f.path), id: draft ? draft.id || "" : "",
+            note: draft ? draft.note || "" : "" } : null
+
     function open(title, due, then, alt, draft, opener) {
         // Already open with something typed or pasted (`tasks new --inbox ID`, `tasks new LIST` meanwhile, #4768): it
         // stays as it is, rather than its title and project being replaced and its pictures going to the other task

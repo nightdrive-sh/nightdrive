@@ -13,7 +13,8 @@ ShellRoot {
     id: shell
     // The view, the open task and what is written come back after Quickshell's reload on save (#4011). Out here, at
     // the top: its PersistentProperties inside the window wasn't matched to the old one, and came back empty
-    ViewKeep { id: viewKeep; app: win; history: history; page: taskPage; pm: pmPane; windows: taskWindows }
+    ViewKeep { id: viewKeep; app: win; history: history; page: taskPage; pm: pmPane; windows: taskWindows
+               sending: talk.outbox; toast: toast }
     FloatingWindow {
         id: win
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
@@ -327,6 +328,7 @@ ShellRoot {
         function editAsk(row) { askEdit.open(row) }
         function started() { load(); pollRuns() }     // a turn begun: its state read soon
         function pollRuns() { reads.pollRuns() }
+        function takeUnsaved(w) { viewKeep.take(w) }      // a task's own window closed with a message not sent (#5048)
         function keysBack() { listKeys.keysBack() }
         function fieldKey(e) { return listKeys.fieldKey(e) }
         TaskKeys { id: taskKeys; app: win; toast: toast }

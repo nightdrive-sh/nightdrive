@@ -18,6 +18,8 @@ import "app/Status.js" as Status
 // day (#4959) shows the kit's date field under it with its month open: a day typed or picked (⏎, a click) takes the
 // keys back to the title, so ⏎, ⇧⏎ and ⌃⇧⏎ add it from there; the window grows while the month is open. Everything is
 // `tasks …` as it is: nothing is worked out here. A failed add opens the card again with the text and cli.py's error.
+// What is typed is on disk until it is added or Esc closes the card (#5048, the kit's AppDraft): after a crash of the
+// shell, a kill or a power cut the next New task opens with it, and after the shell's reload the card opens again.
 //   qs ipc call newTask open | toggle | close
 FloatingWindow {
     id: win
@@ -78,18 +80,42 @@ FloatingWindow {
     // rather than the default list, which would then be kept too
     property var waiting: []
     property bool loaded: false
+    // Adds on their way, and everything not known to be a task yet: the card's text, those waiting and failed
+    property var sending: []
+    readonly property var unsaved: {
+        const all = failed.concat(waiting.map(w => ({ title: w.title, due: w.due, list: listId })), sending)
+        if (open && prompt.input.text.trim() !== "") all.unshift({ title: prompt.input.text, due: dueValue(), list: listId })
+        return all.length ? all : null
+    }
+    AppDraft {
+        name: "new-task"
+        ipc: false                          // the shell: no app's quit ends it
+        value: win.unsaved
+        put: (all, reloaded) => {
+            // As failed adds are: each in the card in its turn. An add under way as the shell ended may have gone
+            win.failed = win.failed.concat(all.map(a => ({ title: a.title, due: a.due, list: a.list,
+                error: a.error || (a.under ? "Nightdrive closed as this was being added: look whether it is in Tasks already."
+                                           : reloaded ? "" : "Not added yet: it was being written when Nightdrive closed.") })))
+            if (reloaded) win.nextFailure()
+            return true
+        }
+        onFailed: why => console.warn("New task: " + why)
+    }
     function add(title, then) {
         if (!title) return
         if (!loaded) { waiting = waiting.concat([{ title: title, then: then, due: dueValue() }]); return }
         send(title, then, listId, dueValue())
     }
     function send(title, then, list, when) {
+        const under = { title: title, due: when, list: list, under: true }
+        sending = sending.concat([under])
         // "--" before the title: one that starts with "-" is no option
         adder.run(["add", "--json"].concat(list ? ["--list", list] : []).concat(when !== "none" ? ["--due", when] : [])
                   .concat(["--", title]), (x, err) => {
+            win.sending = win.sending.filter(s => s !== under)
             // err: cli.py's own words, its last line on stderr (AppCli)
             if (!x || !x.number) {
-                win.failed = win.failed.concat([{ title: title, due: when, error: err || "Couldn't add the task." }])
+                win.failed = win.failed.concat([{ title: title, due: when, list: list, error: err || "Couldn't add the task." }])
                 win.nextFailure()
                 return
             }
@@ -108,6 +134,7 @@ FloatingWindow {
         failed = failed.slice(1)
         show(f.title, f.error)
         setDue(f.due)
+        if (f.list) listId = f.list
     }
     function flush() {
         loaded = true

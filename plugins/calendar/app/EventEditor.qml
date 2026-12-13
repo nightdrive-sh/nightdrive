@@ -51,6 +51,7 @@ AppPanel {
         duration = 60
         picker.picked = writable.some(x => x.id === lastCalendar) ? lastCalendar : (writable.length ? writable[0].id : "")
         error = ""
+        begun = words()
         shown = true
         title.input.forceActiveFocus()
     }
@@ -73,6 +74,7 @@ AppPanel {
                              : Form.between(e.start.slice(0, 10), e.start.slice(11, 16), e.end.slice(0, 10), e.end.slice(11, 16))
         picker.picked = e.calendar
         error = ""
+        begun = words()
         shown = true
         title.input.forceActiveFocus()
     }
@@ -81,12 +83,18 @@ AppPanel {
     // The form as it is, typed and all, kept over a reload on save (CalendarKeep, #4178), and put back by resume():
     // the texts as typed (a day half written stays so), the field with the keys and its cursor
     readonly property var typed: [title, startDay, startTime, endDay, endTime, untilDay, location, notes]
+    // What it says as text, and as it opened: changed is what there is to lose, kept on disk (CalendarKeep, #5048)
+    property string begun: ""
+    function words() {
+        return JSON.stringify([typed.map(f => f.text), allDay.on, reminder.picked, repeat.picked, picker.picked])
+    }
+    readonly property bool changed: shown && words() !== begun
     readonly property var form: {
         if (!shown) return null
         const at = typed.findIndex(f => f.input.focus)
         return { editing: editing, scope: scope, repeatRule: repeatRule, repeatWas: repeatWas, untilWas: untilWas,
                  reminderWas: reminderWas, duration: duration, texts: typed.map(f => f.text), allDay: allDay.on,
-                 reminder: reminder.picked, repeat: repeat.picked, calendar: picker.picked,
+                 reminder: reminder.picked, repeat: repeat.picked, calendar: picker.picked, begun: begun, region: shownRegion,
                  field: at, cursor: at >= 0 ? typed[at].input.cursorPosition : 0 }
     }
     function resume(f) {
@@ -94,6 +102,9 @@ AppPanel {
         reminderWas = f.reminderWas; duration = f.duration
         allDay.on = f.allDay; reminder.picked = f.reminder; repeat.picked = f.repeat; picker.picked = f.calendar
         typed.forEach((x, i) => x.text = f.texts[i] || "")
+        begun = f.begun || ""
+        // Written in another region (from the disk, days later): its days read that way
+        if (f.region && f.region !== Regional.key) { shownRegion = f.region; toRegion() }
         error = ""
         shown = true
         const x = typed[f.field] || title
@@ -121,16 +132,14 @@ AppPanel {
     // The region changed while the panel is open (Settings › Region): the days typed the old way are read that way and
     // shown the new way, or 5.11.2026 would turn into May 11 in the US
     property string shownRegion: Regional.key
-    Connections {
-        target: Regional
-        function onKeyChanged() {
-            const was = Regional.table[root.shownRegion]
-            root.shownRegion = Regional.key
-            if (!root.visible || !was) return
-            const base = KitDates.parse(startDay.text, was, root.app.today) || root.app.today
-            for (const f of [startDay, endDay, untilDay]) { const v = KitDates.parse(f.text, was, base); if (v) f.text = root.showDay(v) }
-            for (const f of [startTime, endTime]) { const v = Regional.parseTime(f.text); if (v) f.text = root.showTime(v) }
-        }
+    Connections { target: Regional; function onKeyChanged() { if (root.visible) root.toRegion(); else root.shownRegion = Regional.key } }
+    function toRegion() {
+        const was = Regional.table[shownRegion]
+        shownRegion = Regional.key
+        if (!was) return
+        const base = KitDates.parse(startDay.text, was, app.today) || app.today
+        for (const f of [startDay, endDay, untilDay]) { const v = KitDates.parse(f.text, was, base); if (v) f.text = showDay(v) }
+        for (const f of [startTime, endTime]) { const v = Regional.parseTime(f.text); if (v) f.text = showTime(v) }
     }
     // The start moved: the end moves with it, the length kept. Without this an event moved to the afternoon would end
     // in the morning, before it starts

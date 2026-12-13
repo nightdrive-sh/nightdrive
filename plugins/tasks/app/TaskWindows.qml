@@ -25,6 +25,7 @@ Item {
     }
     // What each window shows and has written, for ViewKeep to keep over a reload, which closes them (#4176)
     readonly property var kept: windows.map(w => w.kept)
+    readonly property var unsaved: windows.map(w => w.unsaved).filter(u => u)      // and what of it is only there (#5048)
     signal fronted(string id)               // one of them came to the front: its task's id
     // After a reload: the windows open again, each on its task with what was written there (ViewKeep)
     function reopen(list) {

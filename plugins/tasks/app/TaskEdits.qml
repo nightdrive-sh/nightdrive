@@ -224,8 +224,19 @@ QtObject {
     // starts due today, or on the view's own day (NewTask.due, #3911); the prompt changes it or takes it away
     // draft: an Inbox message's (InboxDraft, #3955), its text the note; once added, the message gets the number.
     // Text dropped in (TextDrop, #4274) is a draft without an id: its first line the title, the rest the note
+    property var target: null           // where the one being typed goes
+    readonly property var typed: askNew.typed ? Object.assign({ target: target }, askNew.typed) : null
+    // The last window's, typed and not added (ViewKeep, #5048): its question again, its day as it was
+    function addAgain(k) {
+        const t = k.target || {}
+        if (askNew.shown || (t.parentId && !app.tasks.some(x => x.id === t.parentId))) return false
+        add(t.parentId, t.listId, t.listName, k)
+        askNew.due = k.due
+        return true
+    }
     function add(parentId, listId, listName, draft) {
-        const where = parentId ? "A task inside " + num(app.openTask) : listName ? "New task in " + listName : "New task"
+        target = { parentId: parentId || "", listId: listId || "", listName: listName || "" }
+        const where = parentId ? "A task inside " + num(app.tasks.find(x => x.id === parentId) || {}) : listName ? "New task in " + listName : "New task"
         const run = (title, due, pics, then) =>
             cli.run(NewTask.args(parentId), (d, err) => {
                 if (!done(d, err, r => "Added #" + r.number)) return

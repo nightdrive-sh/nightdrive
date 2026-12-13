@@ -17,7 +17,7 @@ ShellRoot {
         implicitWidth: 1080
         implicitHeight: 720
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: unsent.quit()
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
@@ -113,7 +113,7 @@ ShellRoot {
             function result(id: string): void { actions.showResult(id) }       // how it came out: DonePanel
         }
 
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: unsent.quit() }
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.makeNew() }
         Shortcut { sequences: ["Ctrl+F", "Meta+F"]; onActivated: win.toSearch() }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.openSettings() }
@@ -280,6 +280,14 @@ ShellRoot {
             win.view = k.view || "library"
             if (k.template) form.read(() => win.openTemplate(k.template, null))
         }
+    }
+    // What is written to a model's Claude and not sent, on disk until it is (#5048)
+    AppDraft {
+        id: unsent
+        name: "forge"
+        value: desk.chat.unsent
+        put: saved => { desk.chat.putBack(saved); return true }
+        onFailed: why => toast.show(why, { danger: true })
     }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}

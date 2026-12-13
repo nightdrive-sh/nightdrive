@@ -32,6 +32,8 @@ Item {
     // Every project's message written and not sent, each kept with its own (ClaudeThread.drafts, #4764)
     readonly property var drafts: thread.allDrafts
     function keepDrafts(all) { thread.keepDrafts(all) }
+    function addDrafts(saved) { thread.addDrafts(saved) }       // the last window's (ViewKeep, #5048)
+    readonly property alias sending: outbox
     readonly property bool typing: thread.typing    // and the keys in its field, with the cursor (#4176)
     property alias cursor: thread.cursor
     signal changed()                      // a turn started or stopped: the window reads its runs again

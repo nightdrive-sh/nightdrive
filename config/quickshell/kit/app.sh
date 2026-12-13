@@ -21,8 +21,12 @@ start() {
 
 # 1 while it is still quitting after 3 s (an app saving on quit takes a while): a start then would make a second copy
 # beside it (#4774), so callers start again only after a 0.
+# An app with something written and not saved puts the last of it on the disk and quits by itself (AppDraft, #5048).
 stop() {
   running || return 0
+  if timeout 2 qs ipc -p "$QS_DIR" call leave quit >/dev/null 2>&1; then
+    for _ in $(seq 40); do running || return 0; sleep 0.1; done
+  fi
   qs kill -p "$QS_DIR" >/dev/null 2>&1
   for _ in $(seq 30); do running || return 0; sleep 0.1; done
   return 1

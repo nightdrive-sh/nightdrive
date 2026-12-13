@@ -25,7 +25,7 @@ ShellRoot {
         implicitHeight: 820
         color: c.bg
         // Closing the window (⌘W) quits Calendar, as Contacts
-        onClosed: Qt.quit()
+        onClosed: keep.quit()
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
@@ -232,7 +232,7 @@ ShellRoot {
         Timer { interval: 60000; running: true; repeat: true; onTriggered: win.now = new Date() }
 
         Shortcut { sequence: "Ctrl+R"; onActivated: win.sync() }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: keep.quit() }
         Shortcut { sequence: "Ctrl+Z"; onActivated: toast.act() }   // the toast's Undo (a colour)
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: settingsPanel.visible ? settingsPanel.close() : settingsPanel.open() }
@@ -537,8 +537,8 @@ ShellRoot {
         // Last, so it shows over the panels too
         AppToast { id: toast; c: win.look }
     }
-    // Where the window is, and an event being written, over a reload on save (#4178)
-    CalendarKeep { win: win; eventPanel: eventPanel; searchView: searchView; editor: editor }
+    // Where the window is, over a reload on save (#4178), and an event being written, over anything (#5048)
+    CalendarKeep { id: keep; win: win; eventPanel: eventPanel; searchView: searchView; editor: editor }
 
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}

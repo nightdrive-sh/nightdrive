@@ -29,11 +29,12 @@ QtObject {
     function put(key, list) { const o = Object.assign({}, items); o[key] = list; items = o }
     // What the thread has now: id → the place among the matching lines its line has. Each of n lines with the same
     // words is one item's, oldest first: two quick sends of "yes" both have base 0, and the first read back isn't the
-    // second's too (#4773), which could still fail and then would have no line to say so. A failed one has none
+    // second's too (#4773), which could still fail and then would have no line to say so. A failed one has none, but a
+    // lost one (restore) may
     function arrivedIds(key, lines) {
         const ids = {}, next = {}, counts = {}
         for (const it of items[key] || []) {
-            if (it.state === "failed") continue
+            if (it.state === "failed" && !it.lost) continue
             const k = JSON.stringify(it.matches)
             if (!(k in counts)) { counts[k] = count(lines, it.matches); next[k] = 0 }
             const at = Math.max(it.base, next[k])
@@ -128,6 +129,24 @@ QtObject {
     signal answerFailed(string key)
     function editLost(key, old, text) { unedit(key, old, text); editFailed(key, old, text) }
     function answerLost(key) { answerFailed(key) }
+    // What isn't known to have gone, by key, for the disk (AppDraft, #5048), and the last window's put back: one that
+    // was on its way as the window went may have gone or not. It shows as not sent, until its thread is read and has it
+    readonly property var unsent: {
+        const o = {}
+        for (const key in items) {
+            const list = items[key].filter(it => it.state === "sending" || it.state === "failed")
+            if (list.length) o[key] = list
+        }
+        return Object.keys(o).length ? o : null
+    }
+    function restore(saved) {
+        for (const key in saved || {}) {
+            const back = saved[key].map(it => Object.assign({}, it, { id: ++serial }, it.state !== "sending" ? {}
+                : { state: "failed", lost: true, error: "The window closed before it was known whether this went." }))
+            put(key, back.concat(items[key] || []))
+            if (lastLines[key]) seen(key, lastLines[key])
+        }
+    }
     // The thread as it shows: the session's lines (without failed ones put away) and then what is still on its way
     function merged(key, lines) {
         const away = hidden[key] || []

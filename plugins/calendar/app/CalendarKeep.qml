@@ -6,6 +6,8 @@ import qs.kit
 // calendar picked, the sidebar as shown, the event open, the search with its words and the keys in it, and an event
 // being written in the editor, typed and all. Without it a reload opened this month again with nothing open. A Scope
 // beside the window: a reload reaches a PersistentProperties there, not inside a window.
+// And an event being written over the window's end too, a crash or a kill (#5048, the kit's AppDraft): the next window
+// opens the editor with it. quit() is the window's way out, with the last words on the disk.
 Scope {
     id: root
     required property var win             // shell.qml's window
@@ -14,6 +16,22 @@ Scope {
     required property var editor          // EventEditor
 
     property var kept: null
+    function quit() { draft.quit() }
+
+    AppDraft {
+        id: draft
+        name: "calendar"
+        wait: !keep.live
+        value: root.editor.changed ? root.editor.form : null
+        ready: root.win.loaded && !root.editor.shown && !root.eventPanel.shown
+        put: (form, reloaded) => {
+            if (reloaded) return true           // keep below has it
+            root.editor.resume(form)
+            root.win.say("Not saved last time: " + (form.texts[0] || "an event without a title") + ". Here it is again.")
+            return true
+        }
+        onFailed: why => root.win.say(why, false, true)
+    }
 
     AppKeep {
         id: keep

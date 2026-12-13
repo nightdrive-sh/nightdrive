@@ -137,6 +137,22 @@ Item {
         thread.keepDrafts((k || {}).messages || {})
         noteDrafts = (k || {}).notes || {}
     }
+    // What only this window has, for the disk (ViewKeep, #5048): the messages, and the notes with a conflict, the open
+    // one's too (other notes save by themselves); and the last window's put back beside what is here by now
+    readonly property var unsaved: {
+        const notes = Object.assign({}, noteDrafts), open = shownId ? noteWrite.draft() : null
+        if (open) notes[shownId] = open
+        return Object.keys(notes).length || Object.keys(thread.allDrafts).length ? { messages: thread.allDrafts, notes: notes } : null
+    }
+    function addDrafts(k) {
+        thread.addDrafts(k.messages)
+        for (const id in k.notes || {}) {
+            const n = k.notes[id]
+            if (id !== shownId && !noteDrafts[id]) { const d = Object.assign({}, noteDrafts); d[id] = n; noteDrafts = d }
+            else if (id === shownId && !noteWrite.dirty) noteWrite.resume(n.text, n.base, n.text.length, false)
+            else noteWrite.keepAside(id, n.text)        // another one is being written: a task of its own inside
+        }
+    }
     // Which field has the keys (the message's, the note's or none), its cursor, and the note being written: a reload
     // put the page back without them, and what was typed next went to the list's keys (#4176)
     readonly property var field: ({

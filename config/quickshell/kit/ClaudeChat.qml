@@ -27,6 +27,12 @@ FocusScope {
     readonly property bool working: !!info.running && !ask
     property bool busy: false
     property alias draft: thread.draft    // what is written and not sent
+    // Every conversation's message not sent, or not known to have gone, for the app's AppDraft (#5048): null when none
+    readonly property var unsent: {
+        const d = thread.allDrafts
+        return Object.keys(d).length || outbox.unsent ? { drafts: d, outbox: outbox.unsent } : null
+    }
+    function putBack(saved) { thread.addDrafts(saved.drafts); outbox.restore(saved.outbox) }
 
     function focusField() { thread.focusField() }
     // The keys to the question card when one waits, else the field

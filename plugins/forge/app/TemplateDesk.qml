@@ -43,6 +43,7 @@ Item {
         onDone: (p, printIt) => desk.done(p, printIt)
         onToClaude: desk.show(true)
     }
+    readonly property alias chat: pane          // shell.qml keeps what is written in it on disk (#5048)
     // A card with room around it, as Story's
     DesignPane {
         id: pane

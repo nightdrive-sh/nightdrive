@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.kit
 
 // What the window shows survives Quickshell's reload on save (#4011). A change to Tasks' QML, or a task landed in dev
 // (Vie deviin) that touches it, reloads the window, which then opened on Needs you and lost the task that was open.
@@ -10,6 +11,7 @@ import Quickshell
 // the list's keys (1–9 a sidebar row, h back to the project and its manager), which looked as if the window jumped
 // elsewhere by itself; a task's own window was gone. A PersistentProperties lives as long as the process: a first start opens
 // as before.
+// What is written and not sent is on disk too (#5048, the kit's AppDraft), so it outlives the process: a crash, a kill.
 // Text, not arrays: a JS value can't move to the reloaded config's engine (Notifs.qml)
 Scope {
     id: keep
@@ -18,6 +20,45 @@ Scope {
     required property var page          // TaskPage
     required property var pm            // PmPane
     required property var windows       // TaskWindows
+    required property var sending       // TaskTalk's ClaudeOutbox
+    required property var toast
+
+    // The messages in every task's and project's field and those that didn't go, the notes with a conflict, and a new
+    // task being typed. The tasks' own windows' too: the next start has only the main one, whose pages get them
+    readonly property var unsaved: {
+        const inWindows = windows.unsaved, pmFields = Object.keys(pm.drafts).length ? pm.drafts : null
+        return page.unsaved || sending.unsent || inWindows.length || pmFields || pm.sending.unsent || app.edits.typed
+            ? { page: page.unsaved, sending: sending.unsent, windows: inWindows, pm: pmFields, pmSending: pm.sending.unsent,
+                newTask: app.edits.typed } : null
+    }
+    // A window's put back in the main one: the last process's, or a task's own window's as it closes (shell.qml)
+    function take(w) {
+        if (w.page) page.addDrafts(w.page)
+        sending.restore(w.sending)
+    }
+    // A reload brings the fields and the tasks' own windows itself (kept, below), not the rest
+    function putBack(k, reloaded) {
+        if (reloaded) sending.restore(k.sending)
+        else {
+            take(k)
+            for (const w of k.windows) take(w)
+            if (k.pm) pm.addDrafts(k.pm)
+        }
+        pm.sending.restore(k.pmSending)
+        if (k.newTask) app.edits.addAgain(k.newTask)
+        return true
+    }
+    AppDraft {
+        id: disk
+        name: "tasks"
+        wait: !keep.live
+        value: keep.unsaved
+        put: (k, reloaded) => keep.putBack(k, reloaded)
+        onFailed: why => keep.toast.show(why, { danger: true })
+    }
+    // Sent, or not: at once on the disk, or a kill right after would bring it back to its field
+    Connections { target: keep.sending; function onUnsentChanged() { disk.now() } }
+    Connections { target: keep.pm.sending; function onUnsentChanged() { disk.now() } }
 
     // Nothing is written until the first read has put the kept view back: the new window's own first values (no
     // task open, the page's pane reset) would replace the old ones before they are read

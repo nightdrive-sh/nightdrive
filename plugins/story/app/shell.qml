@@ -61,7 +61,7 @@ ShellRoot {
             if (editor.busy || actions.running) return
             const fn = queue.shift()
             if (fn) { fn(); next() }
-            else if (quitting) Qt.quit()
+            else if (quitting) draft.quit()
         }
         Connections { target: editor; function onBusyChanged() { win.next() } }
         Connections { target: actions; function onRunningChanged() { win.next() } }
@@ -344,6 +344,15 @@ ShellRoot {
         Component.onCompleted: tree.forceActiveFocus()
     }
 
+    // What is written to the story's Claude and not sent, on disk until it is (#5048)
+    AppDraft {
+        id: draft
+        name: "story"
+        value: claude.unsent
+        put: saved => { claude.putBack(saved); return true }
+        leave: () => win.quit()
+        onFailed: why => win.failed(why)
+    }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }

@@ -114,6 +114,7 @@ Rectangle {
     onWhereChanged: { if (editing) { stopEditing(); field.text = "" } opened = ({}); keeper.moveTo(where) }
     readonly property var allDrafts: keeper.all
     function keepDrafts(all) { keeper.keep(all, where) }
+    function addDrafts(saved) { keeper.add(saved) }     // the last window's, from the disk (AppDraft)
     ClaudeDrafts { id: keeper; field: field; pastes: pastes }
     property var outbox: null         // its ClaudeOutbox, which tells what failed: ClaudeFailed gives it back (#4773)
     ClaudeFailed { thread: thread; target: thread.outbox; field: field; pastes: pastes; keeper: keeper; card: permit }

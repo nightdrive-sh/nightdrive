@@ -34,6 +34,19 @@ QtObject {
         d[where] = Object.assign({}, was, { text: was.text.trim() ? was.text.replace(/\s+$/, "") + "\n\n" + text : text })
         drafts = d
     }
+    // What the last window left (AppDraft, #5048): each beside what its thread has by now, never in its place
+    function add(saved) {
+        for (const where in saved || {}) {
+            const s = saved[where], now = all[where] || { text: "", files: [] }
+            if (s.text && now.text.indexOf(s.text) < 0) giveBack(where, s.text)
+            const files = (s.files || []).filter(f => !now.files.some(x => x.path === f.path))
+            if (!files.length) continue
+            if (where === at) { pastes.files = pastes.files.concat(files); continue }
+            const d = Object.assign({}, drafts), was = d[where] || { text: "", files: [] }
+            d[where] = { text: was.text, files: was.files.concat(files) }
+            drafts = d
+        }
+    }
     function keep(saved, where) { show(Object.assign({}, saved || {}), where) }
     function show(d, where) {
         const mine = d[where] || null

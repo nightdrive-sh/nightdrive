@@ -36,18 +36,26 @@ FloatingWindow {
     property bool ended: false
     readonly property bool busy: cli.busy || taskPage.attaching || taskPage.noteWrite.busy   // the note's save too
     function end() { if (!ended) { ended = true; taskPage.closeNotes(); visible = false; ending() } leave() }
-    function leave() { if (ended && !busy) destroy() }
+    // Its message not sent goes on in the main window's page of the task (#5048), as does one that didn't go
+    function leave() {
+        if (!ended || busy) return
+        if (unsaved) main.takeUnsaved(unsaved)
+        destroy()
+    }
+    readonly property var unsaved: taskPage.unsaved || talk.outbox.unsent ? { page: taskPage.unsaved, sending: talk.outbox.unsent } : null
     onBusyChanged: Qt.callLater(leave)      // after the command's own then(), which may start another
     signal ending()                         // TaskWindows lets go of it
     // Kept over a reload, which closes it (ViewKeep via TaskWindows, #4176): its task, the ones before it, what is
     // written and where the keys are; resume() puts them back in the window opened again
-    readonly property var kept: ({ id: openId, trail: trail, drafts: taskPage.drafts, field: taskPage.field })
+    readonly property var kept: ({ id: openId, trail: trail, drafts: taskPage.drafts, field: taskPage.field,
+                             sending: talk.outbox.unsent })
     signal fronted()                        // it came to the front (ViewKeep's front)
     readonly property bool inFront: keyRoot.Window.active
     onInFrontChanged: if (inFront) fronted()
     function resume(k) {
         trail = (k.trail || []).filter(id => tasks.some(t => t.id === id))
         taskPage.keepDrafts(k.drafts)
+        talk.outbox.restore(k.sending)
         if (!k.drafts && k.draft) taskPage.draft = k.draft      // kept by a Tasks before #4764
         Qt.callLater(() => taskPage.resumeField(k.field))
     }

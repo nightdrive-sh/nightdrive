@@ -20,7 +20,7 @@ ShellRoot {
         implicitHeight: 820
         color: c.bg
         // Closing the window (⌘W) quits Contacts, as Mail: a process left without its window would only look open
-        onClosed: Qt.quit()
+        onClosed: keep.quit()
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
@@ -263,7 +263,7 @@ ShellRoot {
         Shortcut { sequences: ["/", "Ctrl+F"]; onActivated: searchField.forceActiveFocus() }
         Shortcut { sequence: "Ctrl+R"; onActivated: win.load() }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.showSettings = !win.showSettings }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: keep.quit() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
 
         // Narrow windows: the sidebar hides below sidebarMin (⌘B shows it all the same), and below twoPanes the list and
@@ -537,9 +537,9 @@ ShellRoot {
         }
         AppToast { id: toast; c: win.look }
     }
-    // Where the window is, and a contact being edited, over a reload on save (#4178)
-    ContactsKeep { win: win; searchField: searchField; editor: editor }
+    // Where the window is, over a reload on save (#4178), and a contact being edited, over anything (#5048)
+    ContactsKeep { id: keep; win: win; searchField: searchField; editor: editor }
 
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
-    AppReload {}
+    AppReload { onReloading: keep.tick++ }      // the last second of an edit with it
 }
