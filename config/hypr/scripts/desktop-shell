@@ -59,7 +59,7 @@ supervise() {
   local crashes=() crashed="" pid rc started now t
   while :; do
     started=$(date +%s)
-    # 9>&-: the lock is the supervisor's, a qs left behind mustn't hold it. NIGHTDRIVE_QS_CRASHED: shell.qml's popup
+    # 9>&-: the lock is the supervisor's, a qs left behind mustn't hold it. NIGHTDRIVE_QS_CRASHED: ShellNotices.qml's popup
     # says the bar crashed (notify-send here would wait for the notification service, which is qs itself).
     NIGHTDRIVE_QS_CRASHED=$crashed qs 9>&- &
     pid=$!
