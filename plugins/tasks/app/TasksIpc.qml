@@ -49,6 +49,11 @@ Item {
         target: "tasks"
         // Its actions too: one added or run by Claude changes no task the window's read would see
         function refresh(): void { root.app.load(); if (root.app.reading) root.app.readActions() }
+        // An action or a build ended (lib/action_end.py, #5050): {id, title, result, printed, show} as JSON. "seen" when the
+        // window in front shows it, so it isn't notified
+        function actionEnded(ended: string): string { return root.app.actionPanel.ended(JSON.parse(ended)) }
+        // `tasks result ID`, a notification's Open: what the action's last run printed
+        function actionResult(id: string): void { root.app.actionPanel.show(id) }
         // "shown" when the window was hidden (closing only hides it, #3967), for the kit's focus() and open_ipc
         function reveal(): string { if (root.app.visible) return ""; root.app.visible = true; return "shown" }
         function openSettings(): void { root.app.openSettings() }

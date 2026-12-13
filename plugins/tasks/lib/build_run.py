@@ -19,6 +19,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import action_end  # noqa: E402
+import action_log  # noqa: E402
 import build      # noqa: E402
 import file_lock  # noqa: E402
 import ics        # noqa: E402
@@ -81,7 +82,7 @@ def run(top):
     log = build.log_path(top, cfg)
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "w", encoding="utf-8") as f:
-        f.write(f"# {cfg['name']} · {build.repo_name(top)} · {datetime.now():%Y-%m-%d %H:%M}\n$ {cfg['command']}\n")
+        f.write(action_log.head(f"{cfg['name']} · {build.repo_name(top)} · {datetime.now():%Y-%m-%d %H:%M}", cfg["command"]))
         f.flush()
         try:
             code = subprocess.run(["bash", "-c", cfg["command"]], cwd=top, stdin=subprocess.DEVNULL, stdout=f,
@@ -104,12 +105,12 @@ def run(top):
     if code == 0:
         line = f"{name} build {n}, {commit[:9]}" if n else f"{name} build, {commit[:9]}"
         note_tasks(tasks, name, cfg["command"], line)
-        action_end.tell(cfg["id"], name, build.repo_name(top), 0, f"{name} {n} done" if n else f"{name} done",
+        action_end.tell(cfg, build.repo_name(top), 0, f"{name} {n} done" if n else f"{name} done",
                         (", ".join(f"#{x}" for x in tasks) or "No new tasks") + f" · {build.repo_name(top)}", log,
-                        "build", running.get("by"))
+                        running.get("by"))
     else:
-        action_end.tell(cfg["id"], name, build.repo_name(top), code, f"{name} failed (exit {code})",
-                        action_end.tail(out), log, "build", running.get("by"))
+        action_end.tell(cfg, build.repo_name(top), code, f"{name} failed (exit {code})", build.repo_name(top), log,
+                        running.get("by"))
     return code
 
 

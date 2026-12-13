@@ -23,7 +23,8 @@ the app, publish the site to staging, deploy to production), one press in that m
   suggestions as the choices, unless the user has said.
 - Agree on what matters and choose the rest: its name, short; a command (a script that needs no thinking: fast, no
   tokens) or an instruction for Claude (when errors need judgement, or something is checked after); its group, the
-  menu's heading; confirm, for what is hard to take back.
+  menu's heading; confirm, for what is hard to take back; show_result, when what it prints is what it is run for (a
+  list, a report), so print that to be read.
 - If it needs a script, write it in the project, and try it when that is harmless. You work in {where}, the project's
   own folder and no worktree, which others may be working in too: change nothing else, and commit only with the user's
   yes. Don't run the action itself unless the user asks.

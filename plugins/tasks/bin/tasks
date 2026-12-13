@@ -115,7 +115,8 @@ Usage: tasks [command]
   build [REPO]   a repo's build (TestFlight): the tasks landed since the last one (--json; --start runs it;
                  --set --name NAME --cmd CMD [--log FILE] in the repo gives it one, --remove, --mark-built)
   action [PROJECT]   its actions (--json): --new plans one with Claude; --run NAME [--yes], --log NAME, --remove NAME; --add or --edit NAME with
-                 --cmd CMD or --ask "what Claude does", --dir, --group, --icon, --confirm, --terminal, --name
+                 --cmd CMD or --ask "what Claude does", --dir, --group, --icon, --confirm, --terminal, --show-result, --name
+  result ID      open Tasks at what an action's last run printed (ID: from action --json; a notification's Open)
   worktrees      the tasks' worktrees (--tidy: removes those of done tasks whose branch has landed)
   list-new NAME          a new list
   list-rename LIST NAME  give a list another name (LIST: its name or id)
@@ -131,7 +132,7 @@ Usage: tasks [command]
   help           this text
 
 From an agent's shell (CLAUDECODE=1) the commands that open the window (open, task, window, new, project, search,
-settings, do, done-here) leave the user's window alone: search prints what it finds (as list --view all --query,
+settings, do, done-here, result) leave the user's window alone: search prints what it finds (as list --view all --query,
 --json too), the others say what to use instead. --window opens it anyway (Try, or when the user asks).
 
 WHEN: [DAY] [TIME]. DAY: today, tomorrow, mon … sun (the next one), 5.11., 5.11.2027, 2026-11-05, +3d.
@@ -144,7 +145,7 @@ USAGE
 # There search prints what it finds instead and the others say what to use; --window opens it all the same (Try, or
 # when the user asks). The desktop's own callers (notifications, Inbox, the bottom bar) have no terminal either, so
 # only CLAUDECODE tells an agent apart.
-WINDOW_COMMANDS=" task window new project search settings open do done-here "
+WINDOW_COMMANDS=" task window new project search settings open do done-here result "
 if [[ $WINDOW_COMMANDS == *" ${1:-open} "* ]]; then
   forced=0; args=()
   for a in "$@"; do if [[ $a == --window ]]; then forced=1; else args+=("$a"); fi; done
@@ -158,6 +159,7 @@ if [[ $WINDOW_COMMANDS == *" ${1:-open} "* ]]; then
         if ((${#words[@]} == 1)) && [[ ${words[0]} =~ ^#?[0-9]+$ ]]; then cli show "${json[@]}" "${words[0]#\#}"; exit; fi
         cli list --view all --query "${words[*]}" "${json[@]}"; exit ;;
       task|window) hint="tasks show N reads the task" ;;
+      result)      hint="tasks action PROJECT --log NAME prints it" ;;
       do)          hint="tasks start N (or tasks_run) starts it" ;;
       new)         hint="tasks add TITLE adds one" ;;
       project)     hint="tasks list --list LIST shows its tasks, tasks pm show LIST its project manager" ;;
@@ -180,6 +182,7 @@ case ${1:-open} in
   # The window's Done on #N, which asks first when tasks inside it are open (#4084): a notification's Done, which
   # can't ask, comes here once `tasks done` has refused
   done-here)  [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ipc markDone "${2#\#}" ;;
+  result)     [[ ${2:-} =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]] || { usage >&2; exit 2; }; open_ipc actionResult "$2" ;;
   project)    [[ -n ${2:-} ]] || { usage >&2; exit 2; }; open_ipc pick "$2" ;;
   # A notification's Do task (task.added's, #3889): it has no place to say why a start failed or to ask for the
   # list's folder, so the task's page opens instead, where Do task does both

@@ -6,6 +6,7 @@ import json
 import os
 
 import action_gate
+import action_log
 import action_new
 import action_state
 import action_store
@@ -108,13 +109,15 @@ def given(a, was, lst):
     new = dict(was)
     if a.cmd is not None and a.ask is not None:
         raise ValueError("An action is either a command (--cmd) or Claude's instruction (--ask).")
+    if a.ask is not None or a.terminal:
+        new["show_result"] = False      # neither has one, unless it is asked for here: then checked says so
     if a.ask is not None:
         if was["kind"] == action_store.BUILD:
             raise ValueError("A build runs its command.")
         new.update(kind=action_store.CLAUDE, instruction=a.ask, terminal=False)
     if a.cmd is not None:
         new.update(command=a.cmd, kind=was["kind"] if was["kind"] == action_store.BUILD else action_store.COMMAND)
-    for k in ("group", "icon", "confirm", "terminal"):
+    for k in ("group", "icon", "confirm", "terminal", "show_result"):
         if getattr(a, k) is not None:
             new[k] = getattr(a, k)
     if a.name is not None:
@@ -242,17 +245,30 @@ def card_rows(a, lst):
 def asks(a, lst):
     """Claude's change asks on screen when it changes what a click on the action would do, or drops its question"""
     was, new = wanted(a, lst)
-    quiet = was and all(was[k] == new[k] for k in was if k not in ("group", "icon", "confirm")) \
+    quiet = was and all(was[k] == new[k] for k in was if k not in ("group", "icon", "confirm", "show_result")) \
         and not (was["confirm"] and not new["confirm"])
     return "no" if quiet else "yes"
 
 
-def log(a, lst):
-    r = action_state.row(action_state.find(lst, a.log), lst, store.load())
+def logged(a):
+    """(action, project) of --log. Without a project, an action's id: the window's, which has it from a notification"""
+    if not a.project and not handoff.asked_from():
+        action = action_store.by_id(a.log)
+        if action:
+            return action, next((l for l in store.lists() if l["id"] == action["list"]), None)
+    lst = project(a)
+    return action_state.find(lst, a.log), lst
+
+
+def log(a):
+    r = action_state.row(*logged(a), store.load())
     if not r["log"]:
         raise ValueError(f"{r['name']} keeps no log" + (f": tasks thread {r['number']}." if r.get("number") else "."))
     if a.json:
-        return {"log": r["log"]}
+        # Just started: its runner hasn't begun the log, which has the last run's still
+        early = r["running"] and not r["running"].get("pid")
+        said, cut = ("", False) if early else action_log.read(r["log"], r["command"])
+        return {**r, "output": said, "cut": cut}
     try:
         with open(r["log"], encoding="utf-8", errors="replace") as f:
             return f.read().rstrip("\n")
@@ -281,8 +297,9 @@ def cmd_action(a):
             return asks(a, lst)
         return change(a, lst) if changes else run(a, lst) if a.run is not None else remove(a, lst)
     if a.log is not None:
-        return log(a, project(a))
-    if any(getattr(a, k) is not None for k in ("name", "cmd", "ask", "dir", "group", "icon", "confirm", "terminal")):
+        return log(a)
+    if any(getattr(a, k) is not None for k in ("name", "cmd", "ask", "dir", "group", "icon", "confirm", "terminal",
+                                        "show_result")):
         raise ValueError("Which action? --add NAME makes one, --edit NAME changes one.")
     return listing(a)
 
@@ -306,6 +323,7 @@ def add_commands(command):
     yes_no = argparse.BooleanOptionalAction
     c.add_argument("--confirm", action=yes_no, default=None, help="ask before every run")
     c.add_argument("--terminal", action=yes_no, default=None, help="run it in a terminal window")
+    c.add_argument("--show-result", action=yes_no, default=None, help="what it prints is what it is run for: Tasks opens it when it ends")
     c.add_argument("--yes", action="store_true", help="with --run: one that asks first, without asking")
     c.add_argument("--card", action="store_true", help=argparse.SUPPRESS)
     c.add_argument("--shown", help=argparse.SUPPRESS)

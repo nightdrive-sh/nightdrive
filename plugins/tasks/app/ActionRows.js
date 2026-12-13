@@ -44,8 +44,9 @@ function rows(actions, of, known, colors) {
                    busy: s.running, glyph: s.failed ? "triangle-alert" : s.asks ? "message-circle-question"
                                          : a.icon && known(a.icon) ? a.icon : GLYPHS[a.kind] || "play",
                    tint: s.failed ? colors.danger : s.running || s.asks || s.news ? colors.primary : "" })
-        if ((s.running || s.failed) && a.log)
-            out.push({ text: a.name + ": log", act: "log", id: a.id, action: a, section: a.group || "", glyph: "file-text" })
+        // What it printed stays in reach after a good run too: it may be what it was run for (#5050)
+        if ((s.running || s.failed || a.printed) && a.log)
+            out.push({ text: a.name + ": output", act: "log", id: a.id, action: a, section: a.group || "", glyph: "file-text" })
     }
     // Under a group, a section of a blank name: a gap, so these don't look like the group's. None without groups
     const gap = out.length && out[out.length - 1].section ? " " : ""
@@ -67,6 +68,28 @@ function shown(a) {
 function edits(a, form) {
     const out = [], word = { name: "--name=", command: "--cmd=", instruction: "--ask=", group: "--group=", own_dir: "--dir=" }
     for (const k in word) if (form[k] !== undefined && form[k] !== (a[k] || "")) out.push(word[k] + form[k])
-    for (const k of ["confirm", "terminal"]) if (form[k] !== undefined && form[k] !== !!a[k]) out.push((form[k] ? "--" : "--no-") + k)
+    for (const k of ["confirm", "terminal", "show_result"])
+        if (form[k] !== undefined && form[k] !== !!a[k]) out.push((form[k] ? "--" : "--no-") + k.replace("_", "-"))
     return out
+}
+
+// How its last run went, for the result panel (#5050), from `tasks action --log`'s row. when(stamp): a time in words
+function went(a, when) {
+    if (a.running) return "Running since " + when(a.running.at)
+    const last = a.last
+    if (!last) return "Not run yet"
+    const end = last.ended || last.at || "", s = last.ended ? Math.round((new Date(last.ended) - new Date(last.at)) / 1000) : 0
+    const took = !(s > 0) ? "" : ", took " + (s < 60 ? s + " s" : s < 3600 ? Math.floor(s / 60) + " min" + (s % 60 ? " " + s % 60 + " s" : "")
+                                              : Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min")
+    return (last.lost ? "Cut off" : last.ok ? "Done" : "Failed (exit " + last.code + ")") + (end ? " · " + when(end) : "") + took
+}
+
+// What the window does as an action ends (#5050): "panel" opens its output, "toast" says it ended, "" leaves it to the
+// notification. e: {show, printed} from action_end.py; w: {visible, front: the user is in it, here: started from it,
+// busy: something is being written or open over the window, follows: the panel shows this very action}
+function atEnd(e, w) {
+    if (!w.visible) return ""
+    if (w.follows) return "follows"
+    if (w.here && e.show && e.printed && !w.busy) return "panel"
+    return w.front ? "toast" : ""
 }

@@ -16,6 +16,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import action_end    # noqa: E402
+import action_log    # noqa: E402
 import action_ssh    # noqa: E402
 import action_state  # noqa: E402
 import action_store  # noqa: E402
@@ -46,7 +47,7 @@ def in_terminal(action, where):
 
 def in_background(action, where, log):
     with open(log, "w", encoding="utf-8") as f:
-        f.write(f"# {action['name']} · {datetime.now():%Y-%m-%d %H:%M} · {where}\n$ {action['command']}\n")
+        f.write(action_log.head(f"{action['name']} · {datetime.now():%Y-%m-%d %H:%M} · {where}", action["command"]))
         f.flush()
         try:
             return subprocess.run(**command(action, where), stdin=subprocess.DEVNULL, stdout=f,
@@ -54,15 +55,6 @@ def in_background(action, where, log):
         except OSError as e:
             f.write(f"{e}\n")
             return 127
-
-
-def output(log, command):
-    """What the command printed: the log without its own two lines at the top"""
-    try:
-        said = log.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return ""
-    return said.partition(f"\n$ {command}\n")[2]
 
 
 def run(aid, where):
@@ -85,7 +77,7 @@ def run(aid, where):
     if lost and log:
         with open(log, "a", encoding="utf-8") as f:
             f.write(f"{lost}\n")
-    said = action_end.tail(output(log, action["command"])) if log else lost
+    said = action_end.tail(action_log.read(log, action["command"])[0]) if log else lost
     with store.locked():
         st = action_state.of(aid)
         st.pop("running", None)
@@ -93,10 +85,10 @@ def run(aid, where):
                       **({"lost": True} if lost else {})}
         action_state.save(aid, st)
     where_said = project(action)
-    action_end.tell(aid, action["name"], where_said, code,
+    action_end.tell(action, where_said, code,
                     f"{action['name']} was cut off" if lost else f"{action['name']} failed (exit {code})" if code
                     else f"{action['name']} done",
-                    said or where_said if code else where_said, log, action["kind"], running.get("by"))
+                    f"{where_said}: {lost}" if lost else where_said, log, running.get("by"))
     return code
 
 

@@ -132,11 +132,15 @@ at your screen's scale, with the menu or launcher level the change is in open, a
 `sandbox:desktop` pick what opens). A branch that changes only documentation (`*.md`, `docs/`) has no Try, only Land.
 
 **Actions** are what a project needs run by hand (publish the website to staging, deploy to production), kept on this
-computer alone. The **Actions** button left of New task (`⇧A`) opens their menu, in groups, with how each last went, the
-log of one that runs or failed, and **Edit or remove…**; the button turns while one runs and has a red dot after a
-failure. **New action…** opens a conversation with Claude, which plans the action with you and adds it. In a terminal,
+computer alone. The **Actions** button left of New task (`⇧A`) opens their menu, in groups, with how each last went, what it
+printed (*NAME: output*), and **Edit or remove…**; the button turns while one runs and has a red dot after a
+failure. The output opens in Tasks, followed while the action runs, with **Copy**, **Run again** and **Open as file**. As
+one you started ends, a line says so, with **Show**; with **Show the result when done** (in Edit, or `--show-result`)
+its output opens by itself instead, for one run for what it prints (a list, a report), unless you are writing
+something. With Tasks not in front a notification tells you; its **Open** shows the output, which the notification itself
+never has (`tasks result ID`). **New action…** opens a conversation with Claude, which plans the action with you and adds it. In a terminal,
 `tasks action PROJECT --new` does the same, `--add "Website to staging" --cmd ./publish.sh --group Website` adds one, `--run
-NAME` runs it in the project's folder (`--dir` another) in the background, and a notification says how it went; `tasks
+NAME` runs it in the project's folder (`--dir` another) in the background; `tasks
 action PROJECT` shows each one's last run (`--json`), `--log NAME` its output. `--confirm` makes it ask before every run
 (a script gives `--yes`), `--terminal` runs it in a terminal window, `--edit NAME` changes it and `--remove NAME` takes
 it away. `--ask "Publish to staging and check the page"` in place of `--cmd` makes it Claude's: running it starts a
@@ -149,10 +153,9 @@ one with `tasks build REPO_PATH --set --name TestFlight --cmd 'tools/mac.sh ./bu
 `--log FILE` for its output, else `~/.local/state/nightdrive/tasks/builds/REPO.log`), this computer's alone. The Actions
 menu of each project whose tasks land there then has *TestFlight · 2 new: #4380, #4382*, the tasks landed since the last
 good build, and the button a dot while there are any. Picking it runs the build in the
-background; a notification says how it went. Done, each task it took in gets a line in its note (*TestFlight build 142,
+background; its end shows as any action's. Done, each task it took in gets a line in its note (*TestFlight build 142,
 8ba4dd5c1*: the number the command printed as `build number: 142`, and the commit) and its steps for that build ticked,
-and the count starts again; failed, the tasks stay new, and the notification shows the log's tail and the menu a row
-that opens the log. Runs aren't told to add a step to send such a build. `tasks build [REPO]` says what is new
+and the count starts again; failed, the tasks stay new. Runs aren't told to add a step to send such a build. `tasks build [REPO]` says what is new
 (`--json`, Claude's `tasks_build`), `--start` builds, `--mark-built` counts from now, `--remove` takes it away.
 
 A project's folder can be on another computer: ⋯ menu › **Folder on another computer…**, or `tasks folder LIST
@@ -331,7 +334,7 @@ in `~/.config/nightdrive/tasks`; `NIGHTDRIVE_TASKS_CONFIG` names another.
 Tasks sends `task.added`, `task.done` (yours), `task.ready` (Claude says it is done), `task.snoozed` and `task.trashed` (with `by`: `user` or `claude`) and
 `task.due` when a task's time comes, each with the task's `id`, `title`, `list` and `due`, and `quick.added` and
 `quick.done` for quick tasks (`kind`, `title`, `app`, `by`), and `tasks.action.ended` when a project's action or build
-ends (`name`, `project`, `result`: `ok` or `failed`), for rules ([Signals](../../docs/signals.md)):
+ends (`name`, `project`, `result`: `ok` or `failed`, `seen`: Tasks in front showed it), for rules ([Signals](../../docs/signals.md)):
 "when a task in the Home list comes due, turn on the hall light". `nightdrive signals watch 'task.*'` shows them.
 
 ## Where they are

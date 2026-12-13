@@ -69,6 +69,15 @@ ShellRoot {
         readonly property bool overlaid: ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown
             || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || projectMenu.shown || projectLook.visible
             || actionsMenu.shown
+        // What opens by itself (an action's result, #5050) waits while one of those or another panel is open, something
+        // is being written (words in the field with the keys) or dragged
+        function occupied() {
+            const f = keyRoot.Window.activeFocusItem
+            return overlaid || settingsPanel.visible || askMenu.shown || askEdit.visible || askRowEdit.visible || sheet.shown
+                || listEdits.busy || dragging || taskPage.writing
+                || !!f && f !== keyRoot && f.readOnly === false && typeof f.text === "string" && f.text !== ""
+        }
+        readonly property var actionPanel: actionsMenu      // TasksIpc's actionEnded and actionResult
         // Dictation with no field in use (#4221): the open task's Claude when it has a session, else the project's manager
         // on show. Its words are typed into the field and wait there: Enter sends them
         AppDictation {

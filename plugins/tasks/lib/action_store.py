@@ -12,6 +12,7 @@ in the menu's order. An ACTION:
               build: a repo's build (build.py, #4393), which takes in the tasks landed since the last one
     name, command (claude: instruction), dir ("" for the project's folder; HOST:PATH on another computer), group (the menu's section), icon (Lucide)
     confirm   asked before every run, whoever starts it (action_gate.py): a deploy to production
+    show_result       what it printed is what it was run for (a list, a report): Tasks opens it when it ends (#5050)
     checkout, log     a build's: its repo, and the file its output goes to ("" for build.py's own)
 
 This file keeps them: the file, what may be in it, and each change's undo. How one stands is action_state.py's.
@@ -36,7 +37,7 @@ NAME_MAX = 60
 GROUP_MAX = 40
 ICON = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
 TEXTS = ("id", "list", "name", "command", "instruction", "dir", "group", "icon", "checkout", "log")
-SWITCHES = ("confirm", "terminal")
+SWITCHES = ("confirm", "terminal", "show_result")
 
 
 # The file
@@ -168,12 +169,16 @@ def checked(a):
             raise ValueError("A Claude action needs its instruction (--ask 'Publish to staging and check the page').")
         if a["terminal"]:
             raise ValueError("Only a command runs in a terminal: a Claude action has a session.")
+        if a["show_result"]:
+            raise ValueError("Only a command has a result to show: a Claude action's report is on its task.")
     else:
         a["instruction"] = ""
         if not a["command"]:
             raise ValueError("An action needs its command (--cmd 'make deploy'), or Claude's instruction (--ask TEXT).")
         if a["kind"] == BUILD and a["terminal"]:
             raise ValueError("A build runs in the background.")
+        if a["terminal"] and a["show_result"]:
+            raise ValueError("One run in a terminal has its result there: --show-result is for one run in the background.")
     return a
 
 

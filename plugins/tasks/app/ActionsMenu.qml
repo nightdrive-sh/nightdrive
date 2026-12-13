@@ -1,11 +1,10 @@
 import QtQuick
 import qs.kit
 import "ActionRows.js" as Rows
-import "FileUrl.js" as FileUrl
 
 // A project's Actions menu (#5013): the button left of New task, ⇧A. A pick runs one, after its question when it asks
-// first; one running, or that asks, opens where it is (a Claude action's task, a command's log); New action… plans one
-// with Claude on a task of its own; Edit or remove… opens ActionForm.
+// first; one running, or that asks, opens where it is (a Claude action's task, a command's output in ActionResult); New
+// action… plans one with Claude on a task of its own; Edit or remove… opens ActionForm. What shows as one ends is ended's.
 Item {
     id: root
     anchors.fill: parent
@@ -17,7 +16,7 @@ Item {
     property string listId: ""
     property string listName: ""
     property Item anchor: null
-    readonly property bool shown: menu.shown || editMenu.shown || ask.visible || form.visible
+    readonly property bool shown: menu.shown || editMenu.shown || ask.visible || form.visible || result.visible
     // Every row in sight: at the kit's 9 the New action… under two groups was scrolled away (as ProjectMenu's, #4516)
     readonly property int fitRows: Math.max(6, Math.floor((app.height - 124) / menu.rowHeight))
     signal closed()
@@ -47,17 +46,44 @@ Item {
         const a = item.action
         if (item.act === "new") startNew()
         else if (item.act === "edit") Qt.callLater(pickEdit)
-        else if (item.act === "log") openLog(a)
+        else if (item.act === "log") Qt.callLater(show, a.id)
         else {
             const s = actions.stand(a), t = actions.taskOf(a)
             if ((s.running || s.asks) && t) app.openNumber(t.number)
-            else if (s.running && a.log) openLog(a)
+            else if (s.running && a.log) Qt.callLater(show, a.id)
             else if (s.running) toast.show(a.name + " is running")
             else if (a.confirm) Qt.callLater(() => ask.open(a))
             else run(a, false)
         }
     }
-    function openLog(a) { Qt.openUrlExternally(FileUrl.fromPath(a.log)) }
+    // The output of an action's last run, by its id: a notification's Open too (`tasks result ID`), in a window just started
+    function show(id) { result.open(id, () => true) }
+    // One has ended (TasksIpc.actionEnded, from lib/action_end.py, #5050): its output opens by itself when that is what
+    // it was run for and it was run from here, else a line says so. Never over something being written or another panel.
+    // "seen" when the window is in front, so no notification tells it again
+    function ended(e) {
+        const front = app.visible && app.inFront
+        const how = Rows.atEnd(e, { visible: app.visible, front: front, here: !!actions.here[e.id], busy: app.occupied(),
+                                    follows: result.visible && result.actionId === e.id })
+        delete actions.here[e.id]
+        actions.load()
+        if (how === "follows") result.read()
+        else if (how === "toast") say(e)
+        // Read first, and the user may have begun to write meanwhile
+        else if (how === "panel") result.open(e.id, () => { if (app.occupied()) { say(e); return false } return true })
+        return front ? "seen" : ""
+    }
+    function say(e) {
+        toast.show(e.title, Object.assign({ danger: e.result === "failed" }, e.printed ? { action: "Show", run: () => show(e.id) } : {}))
+    }
+    // The panel's Run again: the menu may have been another project's since
+    function runAgain(a) {
+        const lists = a.kind === "build" ? a.lists || [] : [a.list_id]
+        listId = lists.indexOf(app.view.id) >= 0 ? app.view.id : lists[0] || ""
+        listName = (app.lists.find(l => l.id === listId) || {}).name || ""
+        if (a.confirm) ask.open(a)
+        else run(a, false)
+    }
     function run(a, asked) {
         const id = listId, name = listName
         // The folder asked for is the question's own answer to come: one that asks was said yes to already
@@ -126,6 +152,14 @@ Item {
         onPicked: item => Qt.callLater(() => form.open(item.action))
         onClosed: root.closed()
     }
+    ActionResult {
+        id: result
+        c: root.c
+        actions: root.actions
+        toast: root.toast
+        onClosed: root.closed()
+        onAgain: a => root.runAgain(a)
+    }
     // Before one that asks first (a deploy to production): what it runs, and where
     AppConfirm {
         id: ask
@@ -144,7 +178,8 @@ Item {
             const a = what
             visible = false
             what = null
-            root.closed()
+            if (result.visible) result.forceActiveFocus()       // Run again's: back to the panel under it
+            else root.closed()
             if (ok && a) root.run(a, true)
         }
     }

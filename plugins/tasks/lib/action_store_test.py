@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -122,8 +123,32 @@ class Cli(unittest.TestCase):
         self.assertEqual((r["last"]["ok"], r["last"]["code"], r["last"]["tail"]), (False, 3, "no route"))
         d, = self.signals(1)
         self.assertEqual((d["result"], d["code"], d["title"], d["text"], d["log"], d["by"]),
-                         ("failed", 3, "Staging failed (exit 3)", "no route", r["log"], "claude"))
+                         ("failed", 3, "Staging failed (exit 3)", "Website", r["log"], "claude"))
+        self.assertFalse(d["seen"])
         self.assertIn("(exit 3)", self.run_cli("action", "website").stdout)
+
+    def test_a_result(self):
+        """What it printed is its result (#5050): --show-result, and --log gives it to the window"""
+        a = self.add("List", "--cmd", "echo one; echo two", "--show-result")
+        self.assertEqual((a["show_result"], a["printed"]), (True, False))
+        self.ok("action", "website", "--run", "List")
+        self.assertTrue(self.ended("List")["printed"])
+        for args in (("website", "--log", "List"), ("--log", a["id"])):     # by its id alone, as a notification has it
+            r = self.ok("action", *args)
+            self.assertEqual((r["output"], r["cut"], r["project"], r["last"]["ok"]), ("one\ntwo", False, "Website", True))
+        self.refused("Which project", "action", "--log", "List")
+        # One just started hasn't begun its log: the last run's isn't shown as its own
+        path = self.state / "actions.json"
+        every = json.loads(path.read_text())
+        every[a["id"]]["running"] = {"at": datetime.now(timezone.utc).isoformat(), "pid": 0}
+        path.write_text(json.dumps(every))
+        self.assertEqual(self.ok("action", "--log", a["id"])["output"], "")
+        # Nothing to show of one in a terminal, nor of Claude's: the setting goes
+        self.assertFalse(self.ok("action", "website", "--edit", "List", "--terminal")["show_result"])
+        self.refused("has its result there", "action", "website", "--edit", "List", "--show-result")
+        self.ok("action", "website", "--edit", "List", "--no-terminal", "--show-result")
+        self.assertFalse(self.ok("action", "website", "--edit", "List", "--ask", "Look")["show_result"])
+        self.refused("on its task", "action", "website", "--edit", "List", "--show-result")
 
     def test_the_users_own_commands_are_found(self):
         mine = self.home / ".local/bin"

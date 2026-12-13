@@ -186,15 +186,18 @@
         "result": "ok or failed",
         "code": "its command's exit code, 0 for ok",
         "title": "the notification's title: how it went",
-        "text": "its text: the project, or a failure's last lines (a build: the tasks it took in)",
+        "text": "its text: the project (a build: the tasks it took in too). Never what it printed, which log has",
         "log": "the file its output is in, \"\" for one run in a terminal",
-        "by": "who started it: user, or claude"
+        "by": "who started it: user, or claude",
+        "seen": "true when Tasks was in front as it ended, and showed it there: no notification then"
       },
       "examples": ["when the production deploy fails, alarm me", "when a TestFlight build is done, tell my phone"],
       "source": "a project's actions, lib/action_end.py (#5012)",
       "notify": {"title": "{title}", "body": "{text}", "app": "Tasks", "icon": "lucide:list-checks",
                  "tag": "tasks-action-{id}",
-                 "actions": [{"label": "Open the log", "run": ["xdg-open", "{log}"], "click": true, "if": "log"}]}
+                 "when": [{"field": "seen", "op": "eq", "value": false}],
+                 "actions": [{"label": "Open", "run": ["tasks", "result", "{id}"], "click": true, "if": "log"},
+                             {"label": "Open", "run": ["tasks", "result", "{id}"], "if": "log"}]}
     }
   ]
 }

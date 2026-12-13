@@ -66,12 +66,37 @@ class ActionRows(unittest.TestCase):
                          action("Dev", group="Push", last={**AT, "ok": False, "code": 1}),
                          action("Production", group="Website")])
         self.assertEqual([(r["text"], r["section"], r["act"]) for r in got],
-                         [("Loose", "", "run"), ("Staging", "Website", "run"), ("Staging: log", "Website", "log"),
-                          ("Production", "Website", "run"), ("Dev", "Push", "run"), ("Dev: log", "Push", "log"),
+                         [("Loose", "", "run"), ("Staging", "Website", "run"), ("Staging: output", "Website", "log"),
+                          ("Production", "Website", "run"), ("Dev", "Push", "run"), ("Dev: output", "Push", "log"),
                           ("New action…", " ", "new"), ("Edit or remove…", " ", "edit")])
         self.assertEqual([(r["glyph"], r.get("tint"), r.get("busy")) for r in got[:5:2]],
                          [("play", "", False), ("file-text", None, None), ("triangle-alert", "red", False)])
         self.assertEqual((got[1]["glyph"], got[1]["busy"]), ("globe", True))
+
+    def test_a_good_runs_output_stays_in_reach(self):
+        last = {**AT, "ok": True, "code": 0}
+        self.assertEqual([(r["text"], r["act"]) for r in self.rows([action("A", last=last, printed=True), action("B", last=last)])][:3],
+                         [("A", "run"), ("A: output", "log"), ("B", "run")])
+
+    def test_how_one_went(self):
+        at, end = "2026-12-13T16:00:00+00:00", "2026-12-13T16:00:{}+00:00"
+        for a, text in (({}, "Not run yet"), ({"running": {"at": "T3"}}, "Running since T3"),
+                        ({"last": {"at": at, "ended": end.format("12"), "ok": True}}, "Done · E, took 12 s"),
+                        ({"last": {"at": at, "ended": end.format("00"), "ok": True}}, "Done · E"),
+                        ({"last": {"at": at, "ended": "2026-12-13T16:02:05+00:00", "ok": False, "code": 2}},
+                         "Failed (exit 2) · E, took 2 min 5 s"),
+                        ({"last": {"at": at, "ended": "2026-12-13T17:04:05+00:00", "ok": True}}, "Done · E, took 1 h 4 min"),
+                        ({"last": {"at": "T1", "ended": "", "ok": False, "code": None, "lost": True}}, "Cut off · T1")):
+            self.assertEqual(js("went(a, x => x.startsWith('2026') ? 'E' : x)", a=a), text)
+
+    def test_what_the_window_does_at_its_end(self):
+        def at_end(show=True, printed=True, **w):
+            w = {"visible": True, "front": True, "here": True, "busy": False, "follows": False, **w}
+            return js("atEnd(e, w)", e={"show": show, "printed": printed}, w=w)
+        self.assertEqual([at_end(), at_end(front=False), at_end(follows=True)], ["panel", "panel", "follows"])
+        for other in ({"show": False}, {"printed": False}, {"here": False}, {"busy": True}):
+            self.assertEqual((at_end(**other), at_end(front=False, **other)), ("toast", ""), other)
+        self.assertEqual(at_end(visible=False, front=False), "")
 
     def test_no_gap_without_groups(self):
         self.assertEqual([(r["section"], r["act"]) for r in self.rows([action("A")])],
@@ -81,11 +106,13 @@ class ActionRows(unittest.TestCase):
         self.assertEqual([r["act"] for r in self.rows([])], ["new"])
 
     def test_the_form_saves_what_changed(self):
-        a = {"name": "A", "command": "x", "group": "G", "own_dir": "", "confirm": True, "terminal": False}
+        a = {"name": "A", "command": "x", "group": "G", "own_dir": "", "confirm": True, "terminal": False,
+             "show_result": False}
         same = dict(a)
         self.assertEqual(js("edits(a, f)", a=a, f=same), [])
-        self.assertEqual(js("edits(a, f)", a=a, f={**same, "command": "-x", "group": "", "confirm": False, "terminal": True}),
-                         ["--cmd=-x", "--group=", "--no-confirm", "--terminal"])
+        self.assertEqual(js("edits(a, f)", a=a, f={**same, "command": "-x", "group": "", "confirm": False, "terminal": True,
+                                                         "show_result": True}),
+                         ["--cmd=-x", "--group=", "--no-confirm", "--terminal", "--show-result"])
 
     def test_what_is_shown_of_a_run(self):
         self.assertEqual(js("JSON.parse(shown(a))", a=action("A", command="x", dir="/d")), {"Runs": "x", "In": "/d"})

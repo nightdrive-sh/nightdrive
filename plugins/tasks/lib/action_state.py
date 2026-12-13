@@ -15,6 +15,7 @@ import json
 import os
 
 import action_claude
+import action_log
 import action_store
 import background
 import build
@@ -115,7 +116,8 @@ def folder(action, lst):
 
 def row(action, lst, loaded):
     aid, st = action["id"], of(action["id"])
-    out = {k: action[k] for k in ("id", "name", "kind", "command", "instruction", "group", "icon", "confirm", "terminal")}
+    out = {k: action[k] for k in ("id", "name", "kind", "command", "instruction", "group", "icon", "confirm", "terminal",
+                                  "show_result")}
     out.update(project=lst["name"] if lst else "", list_id=lst["id"] if lst else "",
                own_dir=action["dir"], dir=folder(action, lst) if lst or action["kind"] == action_store.BUILD else action["dir"],
                log="", running=None, last=None)
@@ -136,6 +138,7 @@ def row(action, lst, loaded):
             last = {"at": running.get("at", ""), "ended": "", "code": None, "tail": "", "lost": True}
         out["last"] = {**last, "ok": last.get("code") == 0} if last else None
         out["log"] = "" if action["terminal"] else str(log_path(aid))
+    out["printed"] = action_log.printed(out["log"], action["command"])     # its output is something to open (#5050)
     return out
 
 

@@ -16,6 +16,8 @@ Item {
     // The ids just picked, shown as running: "run" until its command returns, then "read" until a read has come after it
     property var starting: ({})
     function mark(id, as) { const s = Object.assign({}, starting); if (as) s[id] = as; else delete s[id]; starting = s }
+    // The ids whose run this window started: its end shows here (ActionsMenu.ended, #5050)
+    property var here: ({})
     readonly property bool polling: all.some(a => a.kind !== "claude" && !!a.running)
 
     // A project's: its own, and the builds its tasks land in
@@ -48,14 +50,16 @@ Item {
     function run(a, listId, asked, noFolder) {
         if (starting[a.id] || stand(a).running) return
         mark(a.id, "run")
+        here[a.id] = true           // before the answer: a short one has ended by then
         cli.run(["action", "--json", "--run", a.id, "--shown=" + Rows.shown(a)].concat(asked ? ["--yes"] : [], ["--", listId]), (d, err) => {
             mark(a.id, d ? "read" : "")
             load()
             if (d) {
                 if (d.number) { toast.show(a.name + " started: #" + d.number, { action: "Open", run: () => app.openNumber(d.number) }); app.started() }
-                else toast.show(a.name + " started")
+                else if (here[a.id]) toast.show(a.name + " started")        // else its end shows already
                 return
             }
+            delete here[a.id]
             if (/has no folder/.test(err)) noFolder()
             else toast.show(err, { danger: true })
         })

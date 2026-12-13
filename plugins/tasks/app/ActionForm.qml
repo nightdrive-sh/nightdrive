@@ -25,6 +25,7 @@ AppPanel {
         dirField.text = a.own_dir || ""
         asks.on = !!a.confirm
         terminal.on = !!a.terminal
+        result.on = !!a.show_result
         visible = true
         nameField.input.forceActiveFocus()
         nameField.input.selectAll()
@@ -39,6 +40,7 @@ AppPanel {
         else form.command = said
         if (kind !== "build") form.own_dir = dirField.text.trim()
         if (kind === "command") form.terminal = terminal.on
+        if (kind !== "claude") form.show_result = result.on && !terminal.on
         const changes = Rows.edits(action, form)
         if (changes.length) saved(action, changes)
         else close()
@@ -94,6 +96,8 @@ AppPanel {
     }
     AppCheck { id: asks; c: root.c; label: "Ask before each run"; onAccepted: root.save() }
     AppCheck { id: terminal; visible: root.kind === "command"; c: root.c; label: "Run in a terminal window"; onAccepted: root.save() }
+    // What it prints is what it is run for: else a line says it is done, with Show (#5050)
+    AppCheck { id: result; visible: root.kind !== "claude" && !terminal.on; c: root.c; label: "Show the result when done"; onAccepted: root.save() }
     Flow {
         width: parent.width
         spacing: 8
