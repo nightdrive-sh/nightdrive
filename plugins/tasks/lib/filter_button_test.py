@@ -3,7 +3,8 @@
 `.github/ci/check.py --test plugins/tasks/lib/filter_button_test.py`.
 
 The whole window (app/shell.qml) runs in Quickshell offscreen on tasks of its own. The button was at the first heading's
-right end, but in the page's header in a view without headings, an empty project too, where it had nothing to filter."""
+right end, but in the page's header in a view without headings, an empty project too, where it had nothing to filter. Then
+on an empty strip over the rows of a view without headings, a gap under its header (#5072)."""
 
 import json
 import os
@@ -39,6 +40,25 @@ DRIVER = r"""
         function place() {
             return buttons(taskList, []).map(b => { const p = b.mapToItem(taskList, b.width, 0)
                 return Math.round(taskList.listView.width + taskList.listView.x - p.x) + "," + Math.round(p.y - taskList.listView.y) }).join(" ")
+        }
+        // The first row under the header, the list's own margin there, and what the button is clear of: over it the
+        // header's buttons, at its left the count line, under it the first row
+        function layout() {
+            const b = buttons(taskList, [])[0], l = taskList.listView, head = header()
+            const at = (item, x, y) => item.mapToItem(taskList, x, y)
+            const row = l.itemAtIndex(0), add = newTask(head), sub = texts(head).find(t => / tasks?$/.test(t.text))
+            return { gap: Math.round(at(row, 0, 0).y - head.y - head.height), margin: l.anchors.topMargin,
+                     under: !add || at(b, 0, 0).y >= at(add, 0, add.height).y,
+                     over: at(b, 0, b.height).y <= at(row, 0, 0).y,
+                     beside: at(b, 0, 0).x > at(sub, sub.width, 0).x,
+                     level: at(b, 0, 0).y < at(sub, 0, sub.height).y && at(b, 0, b.height).y > at(sub, 0, 0).y,
+                     inside: at(b, b.width, 0).x <= taskList.width }
+        }
+        function header() { for (const x of taskList.children) if (x.subtitle !== undefined) return x }
+        function texts(item) { let out = []; for (const x of item.children) { if (x.visible && x.text) out.push(x); out = out.concat(texts(x)) } return out }
+        function newTask(item) {
+            for (const x of item.children) { if (!x.visible) continue; if (x.glyph === "plus") return x; const y = newTask(x); if (y) return y }
+            return null
         }
         function view(kind, name) { win.pickSource(win.sources.findIndex(s => s.kind === kind && (!name || s.name === name))) }
         // At once, before a frame is drawn, and once settled
@@ -90,6 +110,26 @@ DRIVER = r"""
             win.tasks = was
             out.last = [win.shown.length, place()]
 
+            // Each view without headings at each width, a filter on (the widest button) and off
+            out.layouts = {}
+            const first = was[0]
+            for (const w of [1400, 720, 560, 420]) {
+                // Offscreen the window keeps its size: its content takes each width, and the look what it has there
+                keyRoot.anchors.fill = undefined; keyRoot.width = w; keyRoot.height = 900; win.look.compact = w < 900
+                win.sidebarChoice = w > 600        // a narrow window hides it by itself
+                for (const k of ["needs", "today", "running", "done"]) for (const kind of ["", "feature"]) {
+                    view(k)
+                    if (k === "needs") win.tasks = was.map((t, i) => i ? t : Object.assign({}, t, { waiting: "a word", kind: kind || t.kind }))
+                    else win.tasks = was.map(t => Object.assign({}, t, { kind: kind || t.kind }))
+                    if (k === "running") taskRuns.hold(first.id, "do")
+                    win.setKindFilter(kind); wait(100)
+                    out.layouts[[w, k, kind].join(" ")] = win.shown.length ? layout() : "no rows"
+                    taskRuns.drop(first.id); win.setKindFilter("")
+                }
+            }
+            win.tasks = was
+            keyRoot.anchors.fill = keyRoot.parent; win.look.compact = false; win.sidebarChoice = null; wait(100)
+
             // Scrolled away: the menu opens at the list's top; ↑ to the first row brings the button back
             view("list", "Long"); wait(150)
             out.rows = win.shown.length
@@ -110,7 +150,9 @@ DRIVER = r"""
 }
 """
 
-AT = "32,5"     # from the list's right edge (the rows' highlight reaches 32 px past the buttons) and its top
+# From the list's right edge (the rows' highlight reaches 32 px past the buttons) and its top
+AT = "32,5"         # level with the first heading
+BY_COUNT = "32,-44"     # in the header, by the count line: a view without headings (#5072)
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
@@ -145,9 +187,9 @@ class FilterButton(unittest.TestCase):
         self.assertEqual({k: self.r.get(k) for k in want}, want, (self.r, self.log[-1500:]))
 
     def test_one_place_where_there_are_tasks_and_none_where_not(self):
-        with_tasks, without = [AT, AT], ["", ""]
-        self.same(loading="", places={"needs": without, "today": with_tasks, "upcoming": with_tasks, "running": without,
-                                      "done": with_tasks, "quick": without, "full": with_tasks, "empty": without})
+        with_tasks, by_count, without = [AT, AT], [BY_COUNT, BY_COUNT], ["", ""]
+        self.same(loading="", places={"needs": without, "today": by_count, "upcoming": with_tasks, "running": without,
+                                      "done": by_count, "quick": without, "full": with_tasks, "empty": without})
 
     def test_f_does_as_the_button(self):
         self.same(fEmpty=False, fFull=True)
@@ -156,13 +198,22 @@ class FilterButton(unittest.TestCase):
         self.same(blankSearch="", search=AT)
 
     def test_a_filter_that_leaves_nothing_can_be_taken_off(self):
-        self.same(filtered=[[0, AT, True, True]] * 3, quickFiltered=["", False])
+        self.same(filtered=[[0, AT, True, True]] * 2 + [[0, BY_COUNT, True, True]], quickFiltered=["", False])
 
     def test_the_first_task_and_the_last_one(self):
-        self.same(before="", first=[1, AT, AT], last=[0, ""])
+        self.same(before="", first=[1, BY_COUNT, BY_COUNT], last=[0, ""])
+
+    def test_the_first_row_is_right_under_the_header(self):
+        layouts = self.r["layouts"]
+        self.assertEqual(len(layouts), 32, layouts)
+        for name, at in layouts.items():
+            with self.subTest(name):
+                self.assertEqual(at, {"gap": 14 if int(name.split()[0]) < 900 else 22, "margin": at["margin"], "under": True,
+                                      "over": True, "beside": True, "level": True, "inside": True})
+                self.assertEqual(at["gap"], at["margin"])
 
     def test_scrolled_away_and_back(self):
-        self.same(rows=20, away=[True, True], back=AT, doneAway=True, doneBack=AT, next=[AT, AT])
+        self.same(rows=20, away=[True, True], back=AT, doneAway=True, doneBack=BY_COUNT, next=[BY_COUNT, BY_COUNT])
 
 
 if __name__ == "__main__":

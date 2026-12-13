@@ -32,15 +32,15 @@ Item {
     Timer { interval: 10000; repeat: true; running: page.visible; onTriggered: page.now = Date.now() }
     readonly property alias listView: list
     readonly property alias searchBar: search
-    // f's button (#3898) has one place in every view (#5052): the list's top right, level with the first heading (#4400),
-    // or on an empty strip as high where the view's rows have no headings (Today, Running, Needs you, Done). Only while
-    // there is something to filter or a filter to take off; quick tasks have no type (#4489). f does as the button:
-    // nothing without it
+    // f's button (#3898) stands at the list's top right (#5052): level with the first heading (#4400), or where the view's
+    // rows have no headings (Today, Running, Needs you, Done) by the header's count line, over the list: it takes no
+    // height, so the first row is right under the header (#5072). Only while there is something to filter or a filter to take off;
+    // quick tasks have no type (#4489). f does as the button: nothing without it
     readonly property bool headed: list.section.property !== ""
     readonly property string firstSection: headed && tasks.length ? tasks[0].section || "" : ""
     readonly property bool filterShown: !loading && !headOnly && !quickView && (tasks.length > 0 || kindFilter !== "")
     // Its menu (KindMenu) hangs from it, or from its place while the list is scrolled away from its top
-    readonly property Item filterItem: filterButton.y < list.contentY ? filterSpot : filterButton
+    readonly property Item filterItem: headed && filterButton.y < list.contentY ? filterSpot : filterButton
     property string kindFilter: ""                     // one type's tasks only (#3898): its button says which
     readonly property bool searching: view.kind === "search"
     // Until the first read has come (#4379): the view then is only a placeholder (Today) and its tasks not yet read,
@@ -64,7 +64,7 @@ Item {
         const end = list.originY + list.contentHeight + list.bottomMargin - list.height
         list.contentY = Math.max(top, Math.min(keep, Math.max(top, end)))
     }
-    // The strip comes or goes with the view, perhaps after its tasks: the list would stay scrolled past it (#5052)
+    // The headings come or go with the view, perhaps after its tasks: the list would stay scrolled past the first (#5052)
     onHeadedChanged: list.positionViewAtBeginning()
     signal opened(var task)
     signal picked(int index)          // a Ctrl-click picks the row it marks
@@ -278,27 +278,6 @@ Item {
                 elide: Text.ElideRight
             }
         }
-        // As high as the first heading, by the view alone and not by its tasks: rows coming or going don't move the list
-        header: Item { width: 1; height: page.headed ? 0 : 34 }
-        // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do. In the
-        // list's content, so it scrolls with the first heading. Its right edge under the header's buttons' (the list
-        // reaches 32 px further, for the rows' highlight)
-        AppButton {
-            id: filterButton
-            parent: list.contentItem        // a ListView's child is else its own, and stays as the rows scroll
-            c: page.c
-            visible: page.filterShown
-            z: 3
-            x: list.width - 32 - width
-            y: list.originY + 33 - height
-            quiet: page.kindFilter === ""
-            on: page.kindFilter !== ""
-            glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
-            label: page.kindFilter ? "Only " + Kinds.of(page.kindFilter).plural.toLowerCase() : ""
-            tip: page.kindFilter ? "" : "Only bugs, features or ideas"
-            keys: page.kindFilter ? "" : "F"
-            onClicked: page.pickFilter()
-        }
         // The picked row stays in sight as the keys move it
         onCurrentIndexChanged: {
             if (currentIndex === 0) positionViewAtBeginning()       // what is above the first row too
@@ -342,6 +321,28 @@ Item {
             onToggleMark: { page.picked(index); page.marks.toggleAt(index) }
             onMarkTo: add => page.marks.markTo(index, add)
         }
+    }
+
+    // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do. With headings
+    // it is in the list's content, so it scrolls with the first one; without, in the page, by the count line (#5072): as
+    // near level with it as the header's 36 px buttons over it let, and lower than in a list to fit. Its right edge is
+    // under those buttons' (the list reaches 32 px further, for the rows' highlight)
+    AppButton {
+        id: filterButton
+        parent: page.headed ? list.contentItem : page
+        c: page.c
+        visible: page.filterShown
+        z: 3
+        height: page.headed ? implicitHeight : 24
+        x: (page.headed ? 0 : list.x) + list.width - 32 - width
+        y: page.headed ? list.originY + 33 - height : header.y + header.nameItem.y + header.nameItem.height / 2 + 18 + 2
+        quiet: page.kindFilter === ""
+        on: page.kindFilter !== ""
+        glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
+        label: page.kindFilter ? "Only " + Kinds.of(page.kindFilter).plural.toLowerCase() : ""
+        tip: page.kindFilter ? "" : "Only bugs, features or ideas"
+        keys: page.kindFilter ? "" : "F"
+        onClicked: page.pickFilter()
     }
 
     // f's place while its button is scrolled out of the list (filterItem): its menu opens at the list's top right
