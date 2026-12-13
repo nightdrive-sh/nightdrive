@@ -39,6 +39,9 @@ Item {
     property bool placed: false                // the cursor put somewhere since the note opened (a click, Enter)
     onFocusedChanged: if (focused) placed = true
     property string fresh: ""                  // a new note's text as notes create made it; "" for any other note
+    // What end() goes by, as plain values: kept over a reload (NotesKeep), set once the note is open again
+    readonly property var writing: ({ was: was, started: started, fresh: fresh })
+    function goOn(w) { was = w.was; started = w.started; fresh = w.fresh }
     readonly property bool blankNew: open && fresh !== "" && (ed.text.trim() === "" || ed.text.trim() === fresh.trim())
     readonly property string status: blankNew && !ed.conflicted ? "New: kept once you write in it" : ed.status
 

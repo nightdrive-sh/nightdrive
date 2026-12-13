@@ -4,7 +4,8 @@ import qs.kit
 
 // Where Notes is, kept over Quickshell's reload on save (#4178, the kit's AppKeep): the note open, the folder or tag
 // picked, the search with its words and cursor, the sidebars as shown, where the keys were (the text, the search, the
-// folders or the list), the cursor and scroll in the note, and what was written in it and not yet saved. Without it
+// folders or the list), the cursor and scroll in the note, and what isn't done yet: the texts not known to be saved, in
+// whichever note, the files to name after their titles, and that the window was closing (#5083). Without it
 // a reload opened the newest note at its top, and the next keys went to the list. A Scope beside the window: a reload
 // reaches a PersistentProperties there, not inside a window.
 Scope {
@@ -18,6 +19,7 @@ Scope {
 
     readonly property var ed: view.noteEditor.markdown     // the kit's MarkdownEditor
     property var kept: null
+    readonly property bool live: keep.live                 // all is back: the window may quit (shell.qml)
 
     AppKeep {
         id: keep
@@ -31,13 +33,16 @@ Scope {
                 sidebar: root.win.sidebarChoice, nav: root.win.navChoice, listOpen: root.win.listOpen, navOpen: root.win.navOpen,
                 keys: e.typing ? "text" : root.list.field.focus ? "search" : root.nav.focus ? "nav" : "",
                 note: e.open ? e.fileId : "", cursor: e.open ? e.cursor : 0, y: e.open ? e.scrollY : 0,
-                // What isn't saved yet: the text and the file's as it was read
-                text: e.open && e.dirty ? e.text : null, base: e.open && e.dirty ? e.base : ""
+                writing: root.view.noteEditor.writing,         // a new note left empty goes, one written in is refiled
+                unsaved: e.unsaved, refiles: root.win.refiles, closing: root.win.quitting
             }
         }
         onLoaded: k => {
-            if (!k || !k.picked) { done(); return }
+            if (!k) { done(); return }
             root.kept = k
+            // Closed already: only what it waited for is left to do
+            if (k.closing) root.win.quitting = true
+            if (k.closing || !k.picked) { root.putBack(); root.finish(); return }
             // Before the first list: it keeps a note picked that is there, else picks the first
             root.store.scopeFolder = k.folder || ""
             root.store.scopeTag = k.tag || ""
@@ -59,11 +64,13 @@ Scope {
     }
     function resume() {
         const k = kept
-        if (!ed.open || ed.fileId !== k.picked) return
+        if (keep.live || !ed.open || ed.fileId !== k.picked) return
+        putBack()
         if (k.note === k.picked) {
-            // Unsaved then, unless its save came in meanwhile (the file has it now)
-            if (typeof k.text === "string" && k.text !== store.text) ed.resume(k.note, k.text, k.base, k.cursor, false)
+            // Its save is asked for again: load() goes on from that text, saved or a conflict as if never reloaded
+            if (ed.saver.unanswered(k.note)) ed.load(k.note, store.text, k.cursor, false)
             else ed.moveTo(k.cursor)
+            view.noteEditor.goOn(k.writing)
             // Enter's own placing (the end of the note, the first time) would move the cursor kept
             view.noteEditor.placed = true
         }
@@ -72,9 +79,25 @@ Scope {
             if (k.keys === "text") ed.focusText()
             else if (k.keys === "search") { list.field.forceActiveFocus(); list.field.cursorPosition = Math.min(k.queryCursor || 0, list.field.text.length) }
             else if (k.keys === "nav") nav.forceActiveFocus()
-            keep.done()
+            finish()
         })
     }
+    // The saves not answered and the renames after them, once, in the order they were asked for: all together, as a
+    // file's second save counts on its first being asked right before it. Only once the note is open, if it comes:
+    // a conflict in it is then held there, not put in a file of its own.
+    property bool back: false
+    function putBack() {
+        if (back) return
+        back = true
+        ed.putBack(kept.unsaved || [])
+        for (const r of kept.refiles || []) win.refile(r.id, r.was)
+    }
+    // Closed before the reload, or since: now it may go
+    function finish() {
+        if (keep.live) return
+        keep.done()
+        if (win.quitting) win.quit()
+    }
     // The note gone meanwhile, or no list: kept as it is, a moment after
-    Timer { interval: 4000; running: root.kept !== null && !keep.live; onTriggered: keep.done() }
+    Timer { interval: 4000; running: root.kept !== null && !keep.live; onTriggered: { root.putBack(); root.finish() } }
 }

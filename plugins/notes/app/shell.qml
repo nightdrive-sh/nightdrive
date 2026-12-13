@@ -122,18 +122,23 @@ ShellRoot {
             if (view.busy || actions.running) return
             const fn = queue.shift()
             if (fn) { fn(); next() }
-            else if (quitting) Qt.quit()
+            else if (quitting && place.live) Qt.quit()
         }
         function failed(message) { toast.show(message, { danger: true }) }
         // A note left in the editor: its file named after its title now, if it was named after the one it had
         // (a new note's "Untitled.md" too). Shown under its new id if it is still the one shown. One gone meanwhile
         // (trashed elsewhere) says nothing: the editor has said where what was written went.
+        property var refiles: []        // those not answered yet, { id, was }: asked again after a reload (NotesKeep)
         function refile(id, was) {
+            const asked = { id: id, was: was }
+            const answered = () => { refiles = refiles.filter(r => r !== asked) }
+            refiles = refiles.concat([asked])
             whenSaved(() => actions.refile(id, was, r => {
+                answered()
                 if (!r.renamed) return
                 if (store.picked === r.old_id) store.follow(r.id, r.old_id)
                 else store.refresh()
-            }, () => store.refresh()))
+            }, () => { answered(); store.refresh() }))
         }
         // Rename and Trash leave the editor without refile: the file is renamed or gone next anyway. The title is
         // written in where it is, in the note's header (#4094); the panel asks only while the list has the whole window.
@@ -179,8 +184,14 @@ ShellRoot {
         // What was written is saved before Notes goes: the note left as Esc leaves it (saved, refiled, or gone if
         // a new one is empty), or with a conflict unsettled, its text kept aside (NoteEditor.flush); then what is
         // still running or waiting (next). flush(true) after leave too: a conflict its save runs into is then kept aside.
+        // Closed right after a reload, it waits for what that left undone to be back (NotesKeep calls this again); a
+        // reload while it closes goes on closing it (#5083).
         property bool quitting: false
-        function quit() { quitting = true; view.leave(); view.flush(true); next() }
+        function quit() {
+            quitting = true
+            if (!place.live) return
+            view.leave(); view.flush(true); next()
+        }
         Connections { target: view; function onBusyChanged() { win.next() } }
         Connections { target: actions; function onRunningChanged() { win.next() } }
         // A save that never answers (notes.py stuck): gone after a moment all the same; --md5 keeps a cut one out
@@ -296,7 +307,7 @@ ShellRoot {
         AppToast { id: toast; c: win.look }
     }
     // Where the window is, and what is being written, over a reload on save (#4178)
-    NotesKeep { win: win; store: store; view: view; list: list; nav: nav; search: search }
+    NotesKeep { id: place; win: win; store: store; view: view; list: list; nav: nav; search: search }
 
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}

@@ -111,6 +111,14 @@ class Write(unittest.TestCase):
         self.assertEqual(out.returncode, 3)
         self.assertEqual(self.note.read_text(), "# Plan\n\nApostrophe's\n")
 
+    def test_asked_again_is_no_conflict(self):
+        # A reload of the window came before the first one's answer: the file has the text already (#5083)
+        expect = self.md5(self.note.read_bytes())
+        for _ in range(2):
+            out = self.write("mine\n", "--expect", expect)
+            self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(self.note.read_text(), "mine\n")
+
     def test_not_a_cut_text(self):
         # The window quit before its text reached stdin: an empty stdin must not empty the note
         out = self.write("", "--md5", self.md5(b"# Plan\r\n\r\nsecond\r\n"))

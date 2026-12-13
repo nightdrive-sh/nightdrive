@@ -155,7 +155,8 @@ digest = store.digest
 def write(nid, text, expect=None, md5=None):
     """The note's whole text replaced, from the window's editor. Only by id: a title could name another note by the
     time it saves. With expect, only while the file still holds the text the editor started from: a save in Apostrophe
-    or Claude's append meanwhile is not written over without the user saying so (Conflict). The new text goes to a
+    or Claude's append meanwhile is not written over without the user saying so (Conflict); or this text itself, a save
+    asked again after a reload of the window, which the first had written before its answer was heard (#5083). The new text goes to a
     hidden file beside it, then over it in one step (os.replace), so a crash or a full disk never leaves half a note.
     With md5, only the text the window sent, whole: a window that quit before its text reached stdin leaves an empty or
     cut stdin, which must never become the note (it once emptied one)."""
@@ -164,7 +165,7 @@ def write(nid, text, expect=None, md5=None):
     p = store.path_of(nid)
     target = p.resolve()     # a symlink inside the folder (store.inside) keeps pointing at the note it names
     # As bytes: Python's text mode would turn \r\n into \n, which the window's text still has
-    if expect is not None and digest(target.read_bytes().decode("utf-8", "replace")) != expect:
+    if expect is not None and digest(target.read_bytes().decode("utf-8", "replace")) not in (expect, digest(text)):
         raise Conflict(f"{nid} was saved elsewhere since you began writing: your text wasn't written over it.")
     fd, tmp = tempfile.mkstemp(prefix=".", suffix=".tmp", dir=target.parent)
     try:
