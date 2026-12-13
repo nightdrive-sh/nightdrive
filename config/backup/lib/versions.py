@@ -10,8 +10,7 @@ and time tell, and where only its times differ, what it holds. A folder's: anyth
 
 --json is a JSON object a line, as they are found, since the repository may be far away: {"looked", "of"} and
 {"version": {snapshot, time, kind, size, items, modified, current}}, last {"done", "versions", "snapshots", "unread", "left_out"}.
-The first also has "path", the one looked for: a folder above it that is a link is followed, as the backup has the file
-where it really is; with a / at its end, the path itself too. unread: snapshots that couldn't be read. current: the file is the same now. left_out: why the backups don't hold the path (leftout.py), or null.
+The first also has "linked": with a / at its end the path means the folder a link leads to, and it is one. unread: snapshots that couldn't be read. current: the file is the same now. left_out: why the backups don't hold the path (leftout.py), or null.
 
 fetch never writes over anything: where the name is taken, the version goes beside with its backup's date in its name.
 It is restored under a hidden name in the folder first, so one cut short leaves nothing that looks whole.
@@ -56,16 +55,48 @@ def say(obj):
 
 
 def full(path):
-    """The path written out, its links as they are; a / at its end stays (real)."""
+    """The path written out, its links as they are; a / at its end stays (names)."""
     end = "/" if path.endswith("/") else ""
     path = os.path.abspath(os.path.expanduser(path))
     return path if path == "/" else path + end
 
 
-def real(path):
-    """Where the backups have it: they hold a link as a link, so nothing is under ~/link in them."""
-    up, name = os.path.split(path)
-    return os.path.join(os.path.realpath(up), name) if name else os.path.realpath(path)
+def names(roots, path):
+    """The paths a backup may have it at, to be tried in turn: as it is written, and where it really is, since a backup
+    holds a link as a link and nothing under it. Both, as a folder that is a link now may have been a folder then. The
+    real one is told from the backed up folder (roots) it is in, which may itself be reached through a link
+    (/home -> /var/home): restic has the path as it was given. A / at path's end: the folder a link leads to."""
+    written = path.rstrip("/") or "/"
+    up, name = os.path.split(written)
+    where = os.path.realpath(written) if path.endswith("/") else os.path.join(os.path.realpath(up), name)
+    for root in sorted(roots, key=len, reverse=True):
+        if leftout.inside(where, os.path.realpath(root)):
+            where = os.path.normpath(os.path.join(root, os.path.relpath(where, os.path.realpath(root))))
+            break
+    return list(dict.fromkeys([written, where]))
+
+
+def roots_of(cfg, snaps):
+    return set(cfg["path"]).union(*(s.get("paths") or [] for s in snaps))
+
+
+def folder_at(reader, snapshot, paths):
+    """(entries, path) of the first of paths that is a folder in the snapshot, or None."""
+    for p in paths:
+        entries = reader.entries(snapshot, p)
+        if entries is not None:
+            return entries, p
+    return None
+
+
+def node_at(reader, snapshot, paths):
+    """(node, path) of the first of paths that the snapshot has, or None."""
+    for p in paths:
+        up, name = os.path.split(p)
+        node = (reader.entries(snapshot, up) or {}).get(name)
+        if node:
+            return node, p
+    return None
 
 
 def moment(stamp):
@@ -89,13 +120,18 @@ def reach(cfg):
         raise RuntimeError("The backup can't be reached now: %s" % e) from None
 
 
-def holding(cfg, path):
-    """This computer's snapshots that may hold path, newest first. A reinstalled one has none of its own yet: its host
+def own(cfg):
+    """This computer's snapshots, newest first. A reinstalled one has none of its own yet: its host
     name's then, as restic.latest_own takes."""
     snaps = restic.snapshots(cfg, "--no-lock")
-    own = kept.own(snaps) or sorted((s for s in snaps if s.get("hostname") == socket.gethostname()),
-                                    key=lambda s: s["time"], reverse=True)
-    return [s for s in own if any(leftout.inside(path, p) or leftout.inside(p, path) for p in s.get("paths") or [])]
+    return kept.own(snaps) or sorted((s for s in snaps if s.get("hostname") == socket.gethostname()),
+                                     key=lambda s: s["time"], reverse=True)
+
+
+def holding(snaps, paths):
+    """Those that may hold one of paths."""
+    return [s for s in snaps if any(leftout.inside(path, p) or leftout.inside(p, path)
+                                    for p in s.get("paths") or [] for path in paths)]
 
 
 def or_error(fn, *args):
@@ -106,7 +142,17 @@ def or_error(fn, *args):
         return e
 
 
-def find(reader, pool, snaps, path):
+def find(reader, pool, snaps, paths):
+    """{snapshot id: (node, its path) or the error}, the first of paths that a snapshot has."""
+    out = {}
+    for path in paths:
+        for sid, one in find_one(reader, pool, snaps, path).items():
+            if not isinstance(out.get(sid), tuple):
+                out[sid] = one if isinstance(one, RuntimeError) else (one, path)
+    return out
+
+
+def find_one(reader, pool, snaps, path):
     """{snapshot id: node or the error}. All at once; when that fails, each on its own, so the rest are still found."""
     ids = [s["id"] for s in snaps]
     try:
@@ -123,25 +169,24 @@ def holds(node):
     return (node["type"], node.get("size", 0), tuple(node.get("content") or ()), node.get("linktarget"))
 
 
-def is_folder(reader, snaps, path):
+def is_folder(reader, snaps, path, paths):
     """Whether path is a folder: as it is now, else as the newest snapshot that has it knew it. None: none has it."""
+    if path.endswith("/"):
+        return True
     if os.path.lexists(path):
         return os.path.isdir(path) and not os.path.islink(path)
-    up, name = os.path.split(path)
     for s in snaps:
-        entries = or_error(reader.entries, s["id"], up)
-        node = entries.get(name) if isinstance(entries, dict) else None
-        if node:
-            return node["type"] == "dir"
+        got = or_error(node_at, reader, s["id"], paths)
+        if isinstance(got, tuple):
+            return got[0]["type"] == "dir"
     return None
 
 
-def file_versions(reader, pool, snaps, path):
-    found = find(reader, pool, snaps, path)
+def file_versions(reader, pool, snaps, path, paths):
+    found = find(reader, pool, snaps, paths)
     for sid in [sid for sid, node in found.items() if isinstance(node, RuntimeError)]:
         yield {"unread": found.pop(sid)}
-    have = [(s, found[s["id"]]) for s in snaps if s["id"] in found and found[s["id"]]["type"] in ("file", "symlink")]
-    up, name = os.path.split(path)
+    have = [(s, found[s["id"]][0]) for s in snaps if s["id"] in found and found[s["id"]][0]["type"] in ("file", "symlink")]
 
     def times(node):
         return node["mtime"], node.get("ctime"), node.get("inode")
@@ -155,8 +200,8 @@ def file_versions(reader, pool, snaps, path):
         if shape(x) == shape(y) and times(x) != times(y):
             unsure[a["id"]] = unsure[b["id"]] = None
     ids = list(unsure)
-    for sid, entries in zip(ids, pool.map(lambda sid: or_error(reader.entries, sid, up), ids)):
-        unsure[sid] = entries.get(name) if isinstance(entries, dict) else None
+    for sid, got in zip(ids, pool.map(lambda sid: or_error(node_at, reader, sid, [found[sid][1]]), ids)):
+        unsure[sid] = got[0] if isinstance(got, tuple) else None
 
     def same(a, b):
         (s, x), (t, y) = a, b
@@ -180,40 +225,44 @@ def file_versions(reader, pool, snaps, path):
         last = one
 
 
-def folder_versions(reader, pool, snaps, path):
+def folder_versions(reader, pool, snaps, path, paths):
     """Each as it is known: the first comes after one look, however many snapshots there are."""
     last = None
-    looks = pool.map(lambda s: or_error(reader.entries, s["id"], path), snaps)
+    looks = pool.map(lambda s: or_error(folder_at, reader, s["id"], paths), snaps)
 
     def deep(older, newer):
         # Not to be told apart: shown, as a version too many loses nothing
-        return or_error(reader.differ, older, newer, path) is not False
-    for i, (s, entries) in enumerate(zip(snaps, looks), 1):
-        if isinstance(entries, RuntimeError):
-            yield {"unread": entries}
-        elif entries is not None:
+        return or_error(reader.differ, older, newer) is not False
+    for i, (s, got) in enumerate(zip(snaps, looks), 1):
+        if isinstance(got, RuntimeError):
+            yield {"unread": got}
+        elif got is not None:
+            entries, at = got
             here = {n: holds(e) for n, e in entries.items()}
             trees_ = {n: e.get("subtree") for n, e in entries.items()}
-            if last is None or here != last[1] or (trees_ != last[2] and deep(s["id"], last[0])):
+            if last is None or here != last[1] or (trees_ != last[2] and deep((s["id"], at), last[0])):
                 yield {"version": {"snapshot": s["id"], "time": local(s["time"]), "kind": "dir", "size": None,
                                    "items": len(entries), "modified": None, "current": False}}
-            last = (s["id"], here, trees_)
+            last = ((s["id"], at), here, trees_)
         yield {"looked": i, "of": len(snaps)}
 
 
 def look(cfg, path, tell):
     """The versions of path, each given to tell as --json prints them."""
     reach(cfg)
-    cfg, path = trees.session(cfg), real(path)
-    snaps, reader, n, unread = holding(cfg, path), trees.Reader(cfg), 0, []
-    tell({"looked": 0, "of": len(snaps), "path": path})
+    cfg = trees.session(cfg)
+    snaps = own(cfg)
+    paths = names(roots_of(cfg, snaps), path)
+    snaps, reader, n, unread = holding(snaps, paths), trees.Reader(cfg), 0, []
+    tell({"looked": 0, "of": len(snaps), "linked": path.endswith("/") and os.path.islink(path.rstrip("/"))})
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
         try:
-            folder = is_folder(reader, snaps, path) if snaps else None
+            folder = is_folder(reader, snaps, path, paths) if snaps else None
             # What is there now first; when no backup has it so, the other: a file that was a folder before
-            for look_as in [] if not snaps else [folder_versions, file_versions] if folder else [file_versions, folder_versions]:
+            ways = [folder_versions, file_versions] if folder else [file_versions, folder_versions]
+            for look_as in [] if not snaps else ways[:1] if path.endswith("/") else ways:
                 unread = []
-                for line in look_as(reader, pool, snaps, path):
+                for line in look_as(reader, pool, snaps, path, paths):
                     if "unread" in line:
                         unread.append(line["unread"])
                         continue
@@ -228,7 +277,7 @@ def look(cfg, path, tell):
             pool.shutdown(cancel_futures=True)
             raise
     tell({"done": True, "versions": n, "snapshots": len(snaps), "unread": len(unread),
-          "left_out": leftout.reason(cfg, path)})
+          "left_out": leftout.reason(cfg, paths[-1])})
 
 
 def contents(cfg, snapshot, path):
@@ -236,15 +285,15 @@ def contents(cfg, snapshot, path):
     reach(cfg)
     reader = trees.Reader(trees.session(cfg))
     try:
-        entries = reader.entries(snapshot, real(path))
+        got = folder_at(reader, snapshot, names(cfg["path"], path.rstrip("/") + "/"))
     except BaseException:
         reader.stop()
         raise
-    if entries is None:
+    if got is None:
         raise RuntimeError("That backup has no folder %s" % path)
     return [{"name": name, "path": os.path.join(path, name), "kind": KINDS[e["type"]], "size": e.get("size", 0),
              "modified": local(e["mtime"]), "here": os.path.lexists(os.path.join(path, name))}
-            for name, e in sorted(entries.items()) if e["type"] in KINDS]
+            for name, e in sorted(got[0].items()) if e["type"] in KINDS]
 
 
 def dated(name, when, is_dir):
@@ -280,16 +329,23 @@ def free(folder, name, when, is_dir):
 def fetch(cfg, snapshot, path, into=None, progress=None):
     """The path as the snapshot had it, into the folder (its own by default, made again if it is gone). Returns the
     path it got."""
-    path = path.rstrip("/")
-    # Found where it really is, put where it was asked for: through a link above it, the same folder
-    here, (up, name) = os.path.dirname(path), os.path.split(real(path) if path else "/")
-    if not name:
+    here, base = os.path.split(path.rstrip("/"))
+    if not base:
         raise RuntimeError("One file or folder at a time: / can't be brought back whole")
     reach(cfg)
     cfg = trees.session(cfg)
-    when = [s["time"] for s in restic.snapshots(cfg, "--no-lock") if s["id"].startswith(snapshot)]
-    if len(when) != 1:
+    snaps = [s for s in restic.snapshots(cfg, "--no-lock") if s["id"].startswith(snapshot)]
+    if len(snaps) != 1:
         raise RuntimeError("No backup %s (nightdrive backup snapshots lists them)" % snapshot)
+    # Taken from where that backup has it, put where it was asked for
+    paths = names(roots_of(cfg, snaps), path)
+    if len(paths) > 1:
+        reader = trees.Reader(cfg)
+        paths = [p for p in paths for got in [node_at(reader, snaps[0]["id"], [p])]
+                 if got and (got[0]["type"] == "dir" or not path.endswith("/"))]
+        if not paths:
+            raise RuntimeError("That backup has no %s" % path)
+    up, name = os.path.split(paths[0])
     folder, to, new = into or here, None, []
     gone = folder
     while not os.path.lexists(gone):        # the folders made here go again if it doesn't come
@@ -319,7 +375,7 @@ def fetch(cfg, snapshot, path, into=None, progress=None):
         if not os.path.lexists(got):
             raise RuntimeError("That backup has no %s" % path)
         is_dir = os.path.isdir(got) and not os.path.islink(got)
-        place = os.path.join(folder, free(folder, name, moment(when[0]).strftime("%Y-%m-%d %H.%M"), is_dir))
+        place = os.path.join(folder, free(folder, base, moment(snaps[0]["time"]).strftime("%Y-%m-%d %H.%M"), is_dir))
         mode = stat.S_IMODE(os.lstat(got).st_mode)
         if is_dir and not mode & stat.S_IWUSR:
             os.chmod(got, mode | stat.S_IRWXU)  # a folder moves to another parent only while it can be written to
@@ -399,7 +455,7 @@ def printable(name):
 
 def cmd_fetch(a, cfg):
     def go():
-        made = fetch(cfg, a.snapshot, full(a.path), a.into and full(a.into),
+        made = fetch(cfg, a.snapshot, full(a.path), a.into and (full(a.into).rstrip("/") or "/"),
                      (lambda done, total: say({"restored": done, "total": total})) if a.json else None)
         if a.json:
             say({"made": made})

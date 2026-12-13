@@ -50,7 +50,7 @@ Item {
     function restore(replace) {
         const f = picked
         if (!f) return
-        if (replace && !f.here) replace = false
+        if (replace && (!f.here || f.linked)) replace = false
         if (replace && !confirm.visible) {
             confirm.question = "Replace “" + f.name + "” with the one from " + Words.when(f.time, Regional.region) + "?"
             confirm.detail = "The present one goes to the trash" + (f.dir ? ", with what was made in it since and what the backup leaves out (caches, node_modules …)." : ".") + " Undo puts it back."
@@ -209,7 +209,7 @@ Item {
                 onClicked: root.restore(false)
             }
             AppButton {
-                visible: !!root.picked && !model.error && root.picked.here && !root.picked.current
+                visible: !!root.picked && !model.error && root.picked.here && !root.picked.linked && !root.picked.current
                 c: root.c; large: true; panelAnswer: true
                 glyph: "replace"; label: "Replace…"; cap: "Ctrl⏎"
                 onClicked: root.restore(true)

@@ -221,6 +221,44 @@ class Whole(unittest.TestCase):
         self.assertEqual([(v["snapshot"], v["kind"]) for v in self.versions(self.docs + "/was")[0]], [(sid, "dir")])
         self.assertEqual([(v["snapshot"], v["kind"]) for v in self.versions(self.docs + "/now")[0]], [(sid, "file")])
 
+    def test_a_home_reached_through_a_link(self):
+        # /home -> /var/home: the backup has the path as it was given, not where it really is
+        os.symlink(TMP, os.path.join(TMP, "linked"))
+        link = os.path.join(TMP, "linked", "home")
+        conf.save(conf.render(self.repo, [link], "echo secret"))
+        write(self.file, "one")
+        sid = self.backup()
+        write(self.file, "now")
+        for path in (self.file, self.file.replace(HOME, link)):
+            got, end = self.versions(path)
+            self.assertEqual(([v["snapshot"] for v in got], end["left_out"]), ([sid], None), path)
+            made = lines("fetch", sid, path, "--json")[1][-1]["made"]
+            self.assertEqual((os.path.dirname(made), read(made)), (os.path.dirname(path), "one"))
+            os.unlink(made)
+
+    def test_a_folder_that_became_a_link(self):
+        write(self.file, "one")
+        first = self.backup()
+        os.mkdir(HOME + "/Sync")
+        os.rename(self.docs, HOME + "/Sync/Docs")
+        os.symlink("Sync/Docs", self.docs)
+        write(self.file, "two, through the link")
+        last = self.backup()
+        write(self.file, "now")
+        for path in (self.file, self.docs + "/"):
+            self.assertEqual([v["snapshot"] for v in self.versions(path)[0]], [last, first], path)
+        for sid, text in ((first, "one"), (last, "two, through the link")):
+            self.assertEqual([e["name"] for e in lines("versions", self.docs, "--at", sid, "--json")[1][0]["entries"]],
+                             ["re*port.txt"])
+            made = lines("fetch", sid, self.file, "--json")[1][-1]["made"]
+            self.assertEqual(read(made), text)
+            os.unlink(made)
+            made = lines("fetch", sid, self.docs + "/", "--json")[1][-1]["made"]   # the folder, not the link
+            self.assertFalse(os.path.islink(made))
+            self.assertRegex(made, r"/Docs \[a\] \(")
+            self.assertEqual(read(made + "/re*port.txt"), text)
+            shutil.rmtree(made)
+
     def test_a_reinstalled_computer_finds_its_host_names(self):
         write(self.file, "one")
         sid = self.backup()
@@ -283,6 +321,8 @@ class Whole(unittest.TestCase):
     def test_one_that_isnt_there_leaves_nothing(self):
         write(self.file, "one")
         sid = self.backup()
+        code, out, err = lines("fetch", sid, HOME + "/gone/deep/x", "--into", HOME + "/p/q/", "--json")
+        self.assertFalse(os.path.exists(HOME + "/p"))
         code, out, err = lines("fetch", sid, HOME + "/gone/deep/x", "--json")
         self.assertEqual(code, 1, out)
         self.assertFalse(os.path.exists(HOME + "/gone"))

@@ -121,9 +121,10 @@ class Reader:
         want = seen(os.fsencode(path).decode("utf-8", "replace"))
         return {f["snapshot"]: m for f in found for m in f.get("matches") or [] if seen(m["path"]) == want}
 
-    def differ(self, older, newer, folder):
-        """Whether anything under the folder differs between the two: what files hold, not their inode or ctime."""
-        p = self._start(["diff", "--json", "%s:%s" % (older, folder), "%s:%s" % (newer, folder)])
+    def differ(self, older, newer):
+        """Whether anything under the folder differs between the two, each (snapshot, folder): what files hold, not
+        their inode or ctime."""
+        p = self._start(["diff", "--json", "%s:%s" % older, "%s:%s" % newer])
         err = []
         reader = threading.Thread(target=lambda: err.extend(p.stderr), daemon=True)
         reader.start()
