@@ -20,6 +20,7 @@ Item {
     property point at                      // the pointer, in the window
     property var target: null              // { room } or Carry.aim's
     readonly property bool active: key !== ""
+    signal started()                       // the window's keys come here, so Esc reaches it (from Claude's field too)
     // A group of lights stands for its room's, or is one of its page: it stays there
     readonly property bool sendable: !!block && !(Page.known(store.types, block) && store.types[block.type].many)
 
@@ -37,6 +38,7 @@ Item {
         at = p
         key = k
         page.lifted = k
+        started()
         aim()
     }
     function aim() {

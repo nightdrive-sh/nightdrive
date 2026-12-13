@@ -78,7 +78,8 @@ ShellRoot {
         // The window's keys are off while a panel or a menu asks: a Shortcut fires before the focused field's keys, so
         // ⌘⌫ clearing a name would take the light out of its room
         readonly property bool busy: namePanel.visible || confirmPanel.visible || iconPanel.visible || colourPanel.visible || edits.asking
-        readonly property bool asking: busy || askPanel.visible
+        // So they are while a block is dragged: ⌘⌫ would take another one off the page meanwhile
+        readonly property bool asking: busy || askPanel.visible || blockDrag.active
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; onActivated: win.newRoom() }
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+N", "Meta+N"]; onActivated: edits.add() }
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.turnSidebar() }
@@ -182,9 +183,9 @@ ShellRoot {
             focus: true
             Keys.onPressed: e => {
                 const k = e.key, t = e.text
-                if (win.asking) return
-                // While a block is dragged the keys wait, as they would change what it is dragged over; Esc lets it go
+                // While a block is dragged the keys wait; Esc lets it go
                 if (blockDrag.active) { if (e.key === Qt.Key_Escape) blockDrag.cancel(); e.accepted = true; return }
+                if (win.asking) return
                 win.look.moved(e)
                 if (sheet.shown || k === Qt.Key_Question) { sheet.pressed(e); if (e.accepted || k === Qt.Key_Question) return }
                 if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
@@ -291,6 +292,7 @@ ShellRoot {
             page: page
             sidebar: sidebar
             edits: edits
+            onStarted: keys.forceActiveFocus()
         }
 
         AppPrompt {

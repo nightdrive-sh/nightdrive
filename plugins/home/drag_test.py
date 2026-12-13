@@ -89,6 +89,14 @@ class Send(unittest.TestCase):
         self.assertEqual(blocks_of("hall"), [["h", "e"]])
         self.assertEqual(page("hall")["sections"][0]["blocks"][1]["glyph"], "lamp")
 
+    def test_what_else_it_says_goes_along(self):
+        sections = json.loads(json.dumps(ROOMS))
+        sections[1]["sections"][0]["blocks"][0].update(width=3, future="x")
+        layout.save(sections)
+        self.send("cards", "d1", "hall")
+        block = page("hall")["sections"][0]["blocks"][1]
+        self.assertEqual((block["width"], block["future"], own("hall")), (3, "x", ["h", "d"]))
+
     def test_what_isnt_a_light(self):
         self.send("cards", "l1", "hall")
         self.assertEqual((blocks_of("cards")[2], blocks_of("hall"), own("hall")), ([], [["h", "front"]], ["h"]))
@@ -156,6 +164,15 @@ DRIVER = r"""
             keyClick(Qt.Key_Escape); out.letGo = !blockDrag.active && page.mark === null; drop()
             wait(300)
             out.still = names()
+            // Let go from another field too, and no ⌘ key acts on the picked block meanwhile
+            claude.visible = true; claude.focusForward(); wait(50)
+            out.elsewhere = !keys.activeFocus
+            grab("light.b"); p = spot(face("light.c"), 0.2, 0.9); to(p.x, p.y)
+            keyClick(Qt.Key_Backspace, Qt.ControlModifier); out.held = blockDrag.active
+            keyClick(Qt.Key_Escape); out.letGoThere = !blockDrag.active; drop()
+            claude.visible = Qt.binding(() => win.claudeShown)
+            wait(500)
+            out.stillThere = names()
             // Onto a room
             grab("light.a"); p = spot(roomRow("cards"), 0.5, 0.5); to(p.x, p.y)
             out.over = sidebar.dropId; drop()
@@ -177,6 +194,12 @@ DRIVER = r"""
             const t = drag("d1", face("s:s3"), 0.5, 0.5)
             out.framed = t && t.mark && t.mark.frame
             out.shut = is("e f | g lights | front d")
+            // A card as wide as the page has above and below, not sides
+            store.edit(["block", "width", "cards", "e1", "full"]); until(() => page.sections[0].blocks[0].width === "full"); wait(200)
+            drag("f1", face("e1"), 0.8, 0.1)
+            out.above = is("f e | g lights | front d")
+            drag("f1", face("e1"), 0.1, 0.9)
+            out.below = is("e f | g lights | front d")
             // A group stays in its room, but moves on its page
             grab("all"); p = spot(roomRow("hall"), 0.5, 0.5); to(p.x, p.y); out.groupRoom = blockDrag.target === null; drop()
             drag("all", face("g1"), 0.5, 0.2)
@@ -230,6 +253,7 @@ class Window(unittest.TestCase):
         found = re.search(r"RESULT (\{.*\})", log)
         self.assertTrue(found, log[-4000:])
         want = {"start": "a b c", "down": "b c a", "kept": "light.a", "up": "a b c", "nowhere": True, "aimed": True, "letGo": True, "still": "a b c",
+                "elsewhere": True, "held": True, "letGoThere": True, "stillThere": "a b c", "above": "f e | g lights | front d", "below": "e f | g lights | front d",
                 "over": "cards", "sent": "b c", "said": "Window is in Cards now", "undone": "a b c", "ownRoom": True,
                 "cards": "d e f | g lights | front", "right": "e f d | g lights | front", "left": "d e f | g lights | front",
                 "section": "e f | g d lights | front", "key": "d1", "framed": True, "shut": "e f | g lights | front d",

@@ -308,8 +308,10 @@ def send_block(rid, bid, to):
         # Only shown on this page, the light is another room's, and stays that one's
         has = lambda r: any(li["id"] == lid for li in r["lights"])  # noqa: E731
         joins = lid and (has(room) or not any(has(r) for r in rooms))
-        # A plain list shows just the room's own lights, without icons: any other block needs the page's sections
-        if isinstance(target.get("sections"), list) or not (joins or lid and has(target)) or b.get("glyph"):
+        # A plain list has just the room's own lights and their names: a block that says more (an icon, a width, a newer
+        # Home's key) or is another's needs the page's sections
+        more = set(b) - {"id", "type", "entity", "name"}
+        if isinstance(target.get("sections"), list) or not (joins or lid and has(target)) or more:
             s = written_out(target)[section_at(target, "")]
             there = any(x.get("type") == "light" and x.get("entity") == lid for t in target["sections"] for x in t["blocks"])
             if not lid or not there:
