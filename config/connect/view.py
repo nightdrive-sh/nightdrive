@@ -24,6 +24,9 @@ import sys
 
 import gi
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from clipsync import ClipSync  # noqa: E402
+
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")   # not implied by Gtk: unpinned, Gdk 4 loads and GtkVnc then fails
 gi.require_version("GtkVnc", "2.0")
@@ -39,7 +42,7 @@ class View:
         self.closing = False
         self.up = False           # the screen came: an end after it is the far side's, not a failure here
         self.error = ""           # gtk-vnc's error, said when it disconnects
-        self.from_server = None   # the text the other computer put on our clipboard: not sent back to it
+        self.sync = ClipSync()    # which local texts go to the other computer, and when
         self.win = Gtk.Window(title=title)
         self.win.set_default_size(1280, 720)
         self.win.connect("delete-event", self.closed)
@@ -76,6 +79,8 @@ class View:
     def initialized(self, d):
         """First size: the screen's shape, as large as fits here (a tile ignores it; a floating window keeps it)."""
         self.up = True
+        self.sync.ready()
+        self.clip.request_text(self.send_text)   # what is copied here already, now that it can go
         w, h = d.get_width(), d.get_height()
         mon = self.win.get_display().get_monitor_at_window(self.win.get_window()) if self.win.get_window() else None
         if mon and w and h:
@@ -106,7 +111,8 @@ class View:
         # the other side ending, whose reason lib.py gets from far.py
         if self.up:
             self.code = 2
-            print(f"The other computer closed the connection ({self.error or 'no reason'})", file=sys.stderr, flush=True)
+            # its own line, which lib.py adds to "HOST closed the connection": a protocol error here ends it too
+            print(self.error or "no reason", file=sys.stderr, flush=True)
         else:
             self.code = 1
             print(f"The screen couldn't be shown: {self.error or 'the connection closed'}", file=sys.stderr, flush=True)
@@ -116,7 +122,7 @@ class View:
         self.error = self.error or msg
 
     def server_text(self, _d, text):
-        self.from_server = text
+        self.sync.from_server(text)
         self.clip.set_text(text, -1)
 
     def local_text(self, clip, _event):
@@ -124,7 +130,8 @@ class View:
         clip.request_text(self.send_text)
 
     def send_text(self, _clip, text):
-        if text and text != self.from_server and self.display.is_open():
+        text = self.sync.to_send(text)
+        if text and self.display.is_open():
             self.display.client_cut_text(text)
 
 

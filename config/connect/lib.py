@@ -251,10 +251,10 @@ class Session:
         time.sleep(0.2)
         if any("open failed" in e or "prohibited" in e for e in self.err):
             return f"FAIL {self.host}'s ssh won't forward its screen: AllowStreamLocalForwarding is off in its sshd_config"
-        if code == 2:   # view.py: the connection closed from the far side, and far.py didn't say why
-            return f"FAIL {self.host} closed the connection"
+        last = next((ln for ln in reversed(said) if ln.strip()), f"exit {code}")
+        if code == 2:   # view.py: the connection closed once the screen was up, and far.py didn't say why
+            return f"FAIL {self.host} closed the connection ({last.strip()[:200]})"
         if code != 0:
-            last = next((ln for ln in reversed(said) if ln.strip()), f"exit {code}")
             return f"FAIL the viewer stopped: {last.strip()[:200]}"
         return "closed"
 

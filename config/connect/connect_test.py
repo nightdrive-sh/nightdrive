@@ -108,6 +108,8 @@ if os.environ.get("FAR_ENDS"):   # wayvnc there ends, which closes the viewer's 
     import signal
     os.kill(int(open(T + "/wayvnc.pid").read()), signal.SIGTERM)
     sys.exit(2)
+if os.environ.get("VIEW_FAIL2"):   # view.py's own end after the screen came: gtk-vnc's error, the far side silent
+    sys.stderr.write(os.environ["VIEW_FAIL2"] + "\n"); sys.exit(2)
 """
 
 TAILSCALE = r"""#!/bin/sh
@@ -241,6 +243,13 @@ class Connect(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("pc ended it", r.stdout)
         self.assertNotIn("viewer stopped", r.stdout + r.stderr)
+        self.assert_clean()
+
+    def test_our_viewers_own_reason_is_kept(self):
+        r = self.connect("pc", env={"NIGHTDRIVE_CONNECT_VIEWER": os.path.join(self.bin, "vncviewer"),
+                                    "VIEW_FAIL2": "Unsupported encoding 99"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("pc closed the connection (Unsupported encoding 99)", r.stderr)
         self.assert_clean()
 
     def test_viewer_choice(self):
