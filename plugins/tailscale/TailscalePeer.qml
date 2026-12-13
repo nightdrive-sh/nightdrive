@@ -78,12 +78,14 @@ Rectangle {
 
     // The buttons under the open row: small pills as wide as their text, in line with its name. A press closes nothing:
     // Terminal closes the menu itself, and Wake and Screen stay on their dots, in the button's place, so nothing moves
-    // (Screen's window closes the menu once it opens)
-    Row {
+    // (Screen's window closes the menu once it opens). They wrap onto a second line when they don't fit the menu's width
+    // (Terminal, Screen and Close, #5059)
+    Flow {
         id: buttons
         visible: peer.open
         y: top.height
         x: 40   // the row's label: its padding, icon and gap
+        width: peer.width - x - 8
         spacing: 8
         Repeater {
             model: peer.open ? peer.actions : []

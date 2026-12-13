@@ -161,7 +161,11 @@ FloatingWindow {
         () => { out.screen.after = ConnectScreens.isConnecting("studio"); out.screen.closed = w.closes },
         () => { w.closes = 0; menu.active = true },
         () => { menu.item.toggleRow(peers()["den"].key) },
-        () => { out.denShown = Object.keys(buttons(peers()["den"])); buttons(peers()["den"]).close.navActivate() },
+        () => shot("close"),
+        () => { const bs = buttons(peers()["den"]), p = peers()["den"]
+                // every button inside the menu's width (Close came out past its edge, #5059)
+                out.denInside = Object.keys(bs).every(k => bs[k].mapToItem(p, bs[k].width, 0).x <= p.width)
+                out.denShown = Object.keys(bs); bs.close.navActivate() },
         () => { out.denClosed = w.closes },
         () => { menu.active = true },
         () => { menu.item.toggleRow(peers()["server"].key) },
@@ -272,6 +276,7 @@ class Menu(unittest.TestCase):
     def test_an_open_screen_has_close_which_ends_it_and_closes_the_menu(self):
         self.assertEqual(self.r["denShown"], ["ssh", "screen", "close"])
         self.assertEqual(self.r["denClosed"], 1)
+        self.assertTrue(self.r["denInside"], "a button past the menu's edge")
 
     def test_keys_press_and_esc_closes_the_row_first(self):
         k = self.r["keys"]
