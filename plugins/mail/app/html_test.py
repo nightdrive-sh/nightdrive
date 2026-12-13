@@ -25,8 +25,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 NODE = shutil.which("node")
 U = "{U}"     # the server's address, put in by each run
-QT_MS = 100       # a 100 kB hostile message in Qt's engine, on a machine whose PACE is at most PACE_FAST
-PACE_FAST = 20.0  # ms of the test's plain work; an idle desktop here (Apple M2) takes ~16, and "tags" then ~54 ms
+QT_MS = 100       # a 100 kB hostile message in Qt's engine, at least; more on a slower machine:
+PACES = 10        # times the pace (ms of the test's plain work). An idle desktop here (Apple M2) takes ~16 and "tags"
+                  # then ~54 ms, 3.3 paces; a CI container under the whole suite's load took up to 6.2 (#5061)
 
 CASES = {
     "entity_name": f'<&#105;mg "src"="{U}/entity_name">',
@@ -262,13 +263,13 @@ class Qt(unittest.TestCase):
         if not found:
             raise AssertionError("html.js didn't run:\n" + log)
         self.assertEqual(asked, ["/control"])
-        # 100 ms on a machine as quick as this one idle, more on a slower one by its pace (GitHub's took 126 ms for
-        # "tags", #5061). What the test is for, a reader going back over what it read, costs seconds: #4712's took 9 s
+        # By the machine's pace (GitHub's took 126 ms for "tags", #5061). What the test is for, a reader going back
+        # over what it read, costs seconds: #4712's took 9 s
         pace = float(re.search(r"PACE ([\d.]+)", log).group(1))
-        limit = QT_MS * max(1.0, pace / PACE_FAST)
+        limit = max(QT_MS, PACES * pace)
         for name, ms in json.loads(found.group(1)).items():
             with self.subTest(name=name):
-                self.assertLess(ms, limit, f"pace {pace} ms (here {PACE_FAST} counts as quick)")
+                self.assertLess(ms, limit, f"pace {pace} ms, the limit {PACES} paces")
 
 
 if __name__ == "__main__":
