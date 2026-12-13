@@ -236,7 +236,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `?` | Tasks' keys (they are Files') |
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar. A view opens with no task picked: the first key picks the one under the pointer, else the top one in sight |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
-| ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show, and on a task inside picked on a page (`j` `k`) starts that one without opening it, as its row's own Do task (under the pointer) |
+| ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show, starts every marked task (`s`), each in a session of its own, and on a task inside picked on a page (`j` `k`) starts that one without opening it, as its row's own Do task (under the pointer) |
 | `⇧P` | Create plan |
 | `⇧O`, a double click on a task | The task in a window of its own, beside the list (also `tasks window N`): its page with the same keys; a task inside it opens there too, Esc goes back and then closes it |
 | `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`; `tasks new --inbox ID` makes it from an Inbox message, as its Make a task does): ⏎ adds it, `⇧⏎` adds it and starts Do task, `⌃⇧⏎` (Ctrl) adds it and opens its page. It is due today unless you change it (`Tab`) or pick No due |
@@ -245,7 +245,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `a` | Ask: Create plan, or a question to Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `⌃D` | Done, or open again |
 | `⌃⇧D` | Seen: a reply (or a turn that broke off) out of Needs you until the next one, the task left open; on the marked ones too |
-| `s`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `⌃D` marks them done, `d` trashes them, `w` gives them all one due (each keeps its own time unless you type one), `x` cuts them; one Undo for all; Esc or a click on the list's free space lets them go |
+| `s`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `⌃D` marks them done, `d` trashes them, `w` gives them all one due (each keeps its own time unless you type one), `x` cuts them; one Undo for all; `⇧⏎` starts Do task on each; Esc or a click on the list's free space lets them go |
 | `x`, `v` | `x` cuts the marked tasks, the picked one, or the task whose page is open (their rows fade); `v` (or `p`) moves them into the project on show (out of the tasks they were in), or on a task's page inside that task. The tasks inside them go along, one Undo for all; Esc in the list lets go of the cut |
 | `e` | Into the note, to write (Esc, or `⌘S`, which also saves at once: back to the page's keys). It saves by itself; there `⌘B` `⌘I` bold and italic, `⌘K` a link, `Ctrl+1`…`6` a heading (`Ctrl+0` none), Tab nests a list item, `⌘⇧M` shows the Markdown as it is, and selected text gets a bar of formats. `⌘` and a click on a `#42` opens it |
 | Space | The open tasks inside the picked one, shown under it or hidden (as a click on its `› 0/8`) |

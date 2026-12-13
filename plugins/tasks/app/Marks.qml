@@ -3,7 +3,7 @@ import QtQuick
 // Several tasks picked at once in the list (#3928), as Files marks files (plugins/files/app/FilesWindow.qml): s marks
 // the picked row and steps down, ⇧↓ ⇧↑ (⇧J ⇧K) mark on the way, Ctrl-click marks one, ⇧-click the rows from the anchor
 // to it (⌘⇧-click beside the marks before), ⌘A all of them, Esc lets go. While any are marked, a asks about them all
-// (AskMenu), Ctrl+D marks them done (or opens them again, when all are done), d moves them to the trash, w gives them a
+// (AskMenu), ⇧⏎ starts them all (TaskRuns.startAll, #5089), Ctrl+D marks them done (or opens them again, when all are done), d moves them to the trash, w gives them a
 // due (TaskEdits.each, setDueAll: #4098) and x cuts them (CutTasks, #4125).
 // The marks are the view's: another view, or a read where a task has left it, drops them.
 QtObject {

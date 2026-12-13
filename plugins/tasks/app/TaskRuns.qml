@@ -92,6 +92,50 @@ Item {
             else toast.show(err, { danger: true })
         })
     }
+    // ⇧⏎ on the list's marked tasks (#5089): Do task for each, a session of its own, one start after another (cli's
+    // queue) and one toast for them all. The marks of those that start go at once, so a key pressed meanwhile doesn't
+    // act on them. One that needs a look of its own (at work, in a terminal) keeps its mark, and the toast says why
+    function startAll(ts) {
+        if (ts.length === 1) {          // as without marks, its questions too; its mark stays until it starts
+            const t = ts[0]
+            if ((app.states[t.id] || {}).running) toast.show("#" + t.number + " is already working")
+            else start("do", t)
+            if (pending[t.id]) app.marks.drop([t])
+            return
+        }
+        const go = [], left = []
+        for (const t of ts) {
+            const st = app.states[t.id] || {}, out = !t.session ? Status.outside(t, app.sessions) : null
+            if (st.pending) left.push("#" + t.number + " is starting")
+            else if (st.running) left.push("#" + t.number + " is already working")
+            else if (st.address || (out && out.kind !== "ended")) left.push("#" + t.number + " is open in a terminal")
+            else go.push(t)
+        }
+        if (!go.length) { toast.show(left.join("; ")); return }
+        app.marks.drop(go)
+        for (const t of go) hold(t.id, "do")
+        const begun = [], homeless = []
+        let waiting = go.length, failed = false
+        const ended = () => {
+            const said = begun.length ? ["Working on " + (begun.length === 1 ? "#" + begun[0] : begun.length + " tasks")] : []
+            if (said.length || left.length) toast.show(said.concat(left).join("; "), failed ? { danger: true } : undefined)
+            app.started()
+            // One folder is asked for at a time: the first project's, then its tasks start; another's are named
+            if (!homeless.length) return
+            const first = homeless[0]
+            app.askFolder(first.list_id, first.list, () => startAll(homeless.filter(t => t.list_id === first.list_id)))
+        }
+        for (const t of go) cli.run(["start", "--json", t.id], (d, err) => {
+            if (d) { settle(t.id, d.session); begun.push(d.number) }
+            else {
+                drop(t.id)
+                if (/no folder/.test(err)) { homeless.push(t); left.push("#" + t.number + " waits for " + t.list + "'s folder") }
+                else if (/is already running/.test(err)) left.push("#" + t.number + " is already working")
+                else { failed = true; left.push("#" + t.number + ": " + err) }
+            }
+            if (--waiting === 0) ended()
+        })
+    }
     // The row shows the turn at once (#4356): a start takes a moment (cli.py start, its worktree), and the row stayed
     // as it was until the runs' next read. pending, by task id ({kind, at, session}), makes its state working
     // (Status.pending) until the runs say so themselves, the start fails (dropped: the row as it was, the toast why),

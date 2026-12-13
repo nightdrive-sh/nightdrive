@@ -148,7 +148,7 @@ QtObject {
         }
 
         // Marks (#3928), as in Files: s (#4244), ⇧↓ ⇧↑ (⇧J ⇧K) on the way; Esc lets them go before it ends a search.
-        // While any are marked, a d b w x and Ctrl+D act on them all (w through editDue, #4098; x cuts them, #4125)
+        // While any are marked, a d b w x ⇧⏎ and Ctrl+D act on them all (w through editDue, #4098; x cuts them, #4125)
         const marked = a.marks.count > 0
         if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.mover.step(k === Qt.Key_Up ? -1 : 1)
         else if (t === "s") a.marks.toggle()
@@ -167,9 +167,10 @@ QtObject {
         else if (k === Qt.Key_End || t === "G") a.moveTo(a.shown.length - 1)
         else if (t === "g") { gPending = true; gTimer.restart() }
         // ⇧⏎ starts the task where it is, the list staying on show (#3910): Do task, or Continue when it has a session.
-        // One that is working is left alone, so the key can't stop it from the list.
+        // One that is working is left alone, so the key can't stop it from the list. With marks, all of them (#5089)
         else if (enter && shift) {
-            if (task && (a.states[task.id] || {}).running) toast.show("#" + task.number + " is already working")
+            if (marked) a.work.startAll(a.marks.tasks)
+            else if (task && (a.states[task.id] || {}).running) toast.show("#" + task.number + " is already working")
             else if (task) a.work.start("do", task)
         }
         // → l with no row on show (a view just picked with 1–9, or a click on the sidebar) step into the list rather
@@ -241,7 +242,7 @@ QtObject {
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [Shared.like("select", "s", "Mark the task, or let it go (then the next)"), Shared.like("select", "⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"),
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], Shared.like("select", "⌘A", "Mark every task shown"),
-                                           Shared.like("delete", "a  Ctrl D  d  b  w", "Ask about, done, trash, type, due the marked ones"), Shared.line("close", "Let them go")] },
+                                           Shared.like("delete", "a  Ctrl D  d  b  w", "Ask about, done, trash, type, due the marked ones"), ["⇧⏎", "Do task for each marked one"], Shared.line("close", "Let them go")] },
         { title: "Cut, paste", keys: [Shared.like("cut", "x", "Cut the marked tasks, the picked one, or the page's task"),
                                       Shared.like("paste", "v  p {in a project}", "Move the cut tasks into it, with the tasks inside them"),
                                       Shared.like("paste", "v  p {on a page}", "Move the cut tasks inside this task"), Shared.like("close", "Esc {in the list}", "Let go of the cut")] },
