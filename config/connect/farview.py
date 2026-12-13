@@ -7,6 +7,7 @@ Keys go by their place on the keyboard (the hardware's code), so the layout is t
 key as presses with no release between: each is sent as a release and a press, as a key repeats here even when its
 release is late on the way. Every held key is let go when the window loses the keyboard, or it would stay down there.
 """
+import math
 import time
 
 import cairo
@@ -56,8 +57,8 @@ class FarView(Gtk.DrawingArea):
         self.connect("key-release-event", self.key)
         self.connect("focus-out-event", self.let_go)
 
-    def open(self, sock):
-        self.client = Client(sock, self.posted)
+    def open(self, sock, packed=False):
+        self.client = Client(sock, self.posted, packed=packed)
         self.client.start()
 
     def close(self):
@@ -105,9 +106,14 @@ class FarView(Gtk.DrawingArea):
         a = self.get_allocation()
         kx, ky = a.width / self.canvas.w, a.height / self.canvas.h
         more = 0 if kx == ky == 1 else 2   # px a smoothed pixel reaches
+        seen, shown = self.get_window().get_visible_region(), False
         for x, y, w, h in frame.boxes():
             left, top = int(x * kx) - more, int(y * ky) - more
-            self.queue_draw_area(left, top, int((x + w) * kx) + more + 1 - left, int((y + h) * ky) + more + 1 - top)
+            box = (left, top, int((x + w) * kx) + more + 1 - left, int((y + h) * ky) + more + 1 - top)
+            shown = shown or seen.contains_rectangle(cairo.RectangleInt(*box)) != cairo.REGION_OVERLAP_OUT
+            self.queue_draw_area(*box)
+        if not shown:
+            self.drawn()   # panned out of the window (zoomview.py): GTK won't draw it, and the next needn't wait
 
     def drawn(self):
         for f in self.undrawn:
@@ -139,12 +145,20 @@ class FarView(Gtk.DrawingArea):
         if not w or not h:
             gw.set_cursor(Gdk.Cursor.new_for_display(display, Gdk.CursorType.BLANK_CURSOR))
             return
-        data = bytearray(pixels)
-        s = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4)
+        theirs = cairo.ImageSurface.create_for_data(bytearray(pixels), cairo.FORMAT_ARGB32, w, h, w * 4)
         a = self.get_allocation()
-        k = self.canvas.w / a.width if self.canvas and a.width > 1 else 1
-        s.set_device_scale(k, k)
-        gw.set_cursor(Gdk.Cursor.new_from_surface(display, s, x / k, y / k))
+        k = a.width / self.canvas.w if self.canvas and a.width > 1 else 1
+        # Drawn to the size here first: GDK takes a pointer only at a whole scale, and divides by the one it is given
+        # with its decimals cut off
+        whole = self.get_scale_factor()
+        lw, lh = max(1, math.ceil(w * k)), max(1, math.ceil(h * k))
+        ours = cairo.ImageSurface(cairo.FORMAT_ARGB32, lw * whole, lh * whole)
+        ours.set_device_scale(whole, whole)
+        cr = cairo.Context(ours)
+        cr.scale(k, k)
+        cr.set_source_surface(theirs, 0, 0)
+        cr.paint()
+        gw.set_cursor(Gdk.Cursor.new_from_surface(display, ours, min(lw - 1, x * k), min(lh - 1, y * k)))
 
     # The pointer and the keys
 
@@ -203,13 +217,16 @@ class FarView(Gtk.DrawingArea):
         if not self.is_open():
             return True
         code = event.hardware_keycode
+        place = qnum(code - EVDEV)
+        if not place:
+            return True   # a key VNC has no number for: none, rather than another one there
         sym = Gdk.KEY_Tab if event.keyval == Gdk.KEY_ISO_Left_Tab else event.keyval   # it adds the ⇧ by itself
         held = self.down.pop(code, None)
         if held is not None:
-            self.client.key(held, qnum(code - EVDEV), False)
+            self.client.key(held, place, False)
         if event.type == Gdk.EventType.KEY_PRESS:
             self.down[code] = sym
-            self.client.key(sym, qnum(code - EVDEV), True)
+            self.client.key(sym, place, True)
             self.sent()
         return True
 

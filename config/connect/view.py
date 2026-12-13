@@ -2,6 +2,7 @@
 """nightdrive connect's window (#5059): another computer's screen over a Unix socket.
 
   view.py SOCKET [--title TEXT] [--scale auto|fit|N] [--far-scale N] [--name HOST] [--own WxH@SCALE] [--stats]
+          [--packed]
 
 --scale: how large (scale.py; auto: its apps as large as this computer's), changed in the window and then remembered
 for HOST (zoomview.py: panned at the window's edges, its bar at the top edge's middle). --far-scale: the other screen's.
@@ -20,7 +21,8 @@ reasons:
 --own: the screen looked at was made there for this window, at this size (#5071, farscreen.py): each new size of the
 window, once settled, is a line SIZE WxH@SCALE on stdout, which lib.py sends there, and the picture then comes that large.
 
---stats: how fast it is, as STATS lines on stdout (stats.py), which lib.py shows.
+--stats: how fast it is, as STATS lines on stdout (stats.py), which lib.py shows. --packed: the socket is farpack.py's
+there, not wayvnc's own.
 
 The clipboard goes both ways as text. The other computer's own screens always keep their size.
 
@@ -50,7 +52,7 @@ FIT = 0.85                      # of the screen here, for the window's first siz
 
 
 class View:
-    def __init__(self, path, title, choice="auto", far=1.0, name="", own="", stats=False):
+    def __init__(self, path, title, choice="auto", far=1.0, name="", own="", stats=False, packed=False):
         self.code = 0
         self.closing = False
         self.up = False           # the screen came: an end after it is the far side's, not a failure here
@@ -83,7 +85,7 @@ class View:
             self.sock.connect(path)
         except OSError as e:
             raise SystemExit(f"Can't reach the screen's socket: {e.strerror}") from None
-        d.open(self.sock)
+        d.open(self.sock, packed)
         self.win.show_all()
         # Wayland tells GTK 3 the window's monitor only once it is shown there, and moving it to another at the same
         # size sends no configure-event: looked at again each second (no hyprctl, only GDK's own answer)
@@ -188,13 +190,14 @@ def main(argv):
     p.add_argument("--name", default="")
     p.add_argument("--own", default="")
     p.add_argument("--stats", action="store_true")
+    p.add_argument("--packed", action="store_true")
     a = p.parse_args(argv)
     GLib.set_prgname(APP_ID)
     Gtk.Window.set_default_icon_name("video-display")
     if not Gtk.init_check(None)[0]:
         print("No desktop to open a window on (WAYLAND_DISPLAY)", file=sys.stderr)
         return 1
-    view = View(os.path.abspath(a.socket), a.title, a.scale, a.far_scale, a.name, a.own, a.stats)
+    view = View(os.path.abspath(a.socket), a.title, a.scale, a.far_scale, a.name, a.own, a.stats, a.packed)
     Gtk.main()
     return view.code
 

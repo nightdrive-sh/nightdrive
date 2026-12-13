@@ -108,8 +108,9 @@ that one forward, and *Close* beside *Screen* in Tailscale's menu (or `connect c
 screen), ⌘⇧T, ⌘⌥− / ⌘⌥+ and dragging with ⌘. The other computer needs wayvnc
 (`nightdrive update` installs it).
 
-What moves comes as JPEG, as sharp as the network carries in time, and gets its exact pixels a moment after it stops. If
-the picture lags, `--stats` tells where: *unpacked* is a picture's way over the network and through this computer,
+The picture comes exact, packed so that only what is new in it costs anything. A video or a photo doesn't pack: while it
+moves it comes as JPEG, as sharp as the network carries in time, and exact again a moment after it stops. If the picture
+lags, `--stats` tells where: *unpacked* is a picture's way over the network and through this computer,
 *answered* the time from a key or click to the next picture, the other computer's own work included.
 
 A computer that is off but learned by `wake` is woken first, when you say yes. Tailscale's menu (*Screen*) and the Launcher (*Connect to NAME*) offer it for the computers known to run Nightdrive's

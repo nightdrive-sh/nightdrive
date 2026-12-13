@@ -1,5 +1,5 @@
-"""Threads that take a picture's tiles apart (#5074), for rfb.py: a 3000x1800 one whole in about 10 ms on three, where
-one took 30.
+"""Threads that put a picture together (#5074), for rfb.py: a 3000x1800 one whole in JPEG tiles takes about 10 ms on
+three, where one took 30; raw pixels 2.
 
 A Frame is one update from the other computer. Its tiles go to the threads in jobs as they arrive, not once it is all
 here, and each job waits for the frame before it: to be whole, since a tile may come in both, and drawn, since drawing
@@ -75,8 +75,9 @@ class Decoder:
         """tiles: [(bytes, x, y, w, h)] of one zlib stream, which starts anew first when reset."""
         self._put(stream % THREADS, frame, self._packed, stream, reset, tiles)
 
-    def plain(self, frame, pixels, x, y, w, h):
-        self._put(0, frame, lambda f, *a: f.canvas.blit(*a), pixels, x, y, w, h)
+    def plain(self, frame, memory, at, x, y, w, h):
+        """Raw pixels, w * h * 4 bytes from at in memory."""
+        self._put(0, frame, lambda f, *a: f.canvas.raw(*a), memory, at, x, y, w, h)
 
     def filled(self, frame, pixel, x, y, w, h):
         self._put(0, frame, lambda f, *a: f.canvas.rgb(*a), pixel * (w * h), x, y, w, h)

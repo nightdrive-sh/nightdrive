@@ -1,6 +1,6 @@
 """ssh and the viewer for `nightdrive connect` (#5057): the probe, and a session's tunnel, heartbeat and clean ending.
 
-far.py and the module it needs (farscreen.py) go to the other computer whole, base64 in the command line: the shell
+far.py and the modules it needs (farscreen.py, farpack.py) go to the other computer whole, base64 in the command line: the shell
 there (bash, zsh, fish) reads the line, so the line is a fixed text, the base64 alphabet, and checked names and sizes
 only, never a quote of anything. The host comes
 after `--`, so it never reads as an option.
@@ -12,6 +12,7 @@ the ⌘ keys, #5059, and unpacks the picture in several threads, #5074) where GT
 """
 import base64
 import collections
+import importlib.util
 import os
 import queue
 import re
@@ -50,14 +51,16 @@ class Unreachable(ConnectError):
 
 
 def far_command(*args):
-    """The command line for ssh: farscreen.py and far.py in base64, and far.py's arguments (already checked:
+    """The command line for ssh: far.py and the modules it needs in base64, and far.py's arguments (already checked:
     [A-Za-z0-9._@-])."""
     code = []
-    for name in ("farscreen.py", "far.py"):
+    for name in ("farscreen.py", "farpack.py", "far.py"):
         with open(os.path.join(HERE, name), "rb") as f:
             code.append(base64.b64encode(f.read()).decode())
-    boot = ('import base64,sys;m=type(sys)("farscreen");exec(base64.b64decode(sys.argv[1]),m.__dict__);'
-            'sys.modules["farscreen"]=m;exec(base64.b64decode(sys.argv[2]))')
+    boot = ('import base64,sys;'
+            + "".join(f'm=type(sys)("{name}");exec(base64.b64decode(sys.argv[{i}]),m.__dict__);sys.modules["{name}"]=m;'
+                      for i, name in enumerate(("farscreen", "farpack"), 1))
+            + 'exec(base64.b64decode(sys.argv[3]))')
     return " ".join(["python3", "-Ic", f"'{boot}'", *code, *args])
 
 
@@ -140,6 +143,11 @@ def own_viewer():
     return forced != "tigervnc" if forced else has_gtk()
 
 
+def packs():
+    """Whether the picture can come packed (farpack.py): our window, and a Python here that has zstd (3.14)."""
+    return own_viewer() and importlib.util.find_spec("compression") is not None
+
+
 def viewer(title="Screen", extra=()):
     """The viewer's command line, the socket's path to come last: view.py, or TigerVNC's vncviewer without GTK 3, or a ConnectError saying how to get one. extra: view.py's own options
     (its scale, #5065), which TigerVNC's has none of.
@@ -159,18 +167,19 @@ class Session:
     """One look at a computer's screen: ssh with the tunnel and far.py's serve, then the viewer. end() undoes it all,
     whichever side went first, and is safe to call again."""
 
-    def __init__(self, host, rundir, output, say, viewer="", size=""):
+    def __init__(self, host, rundir, output, say, viewer="", size="", packed=False):
         # viewer: this computer's name, for the far side's top bar (not the program, which watch() is given)
         # size: a screen of the window's own there, WxH@SCALE (farscreen.py); "" shares output itself, as it does
         # when that can't be made there (start() then empties it)
         self.host, self.output, self.say, self.viewer, self.size = host, output, say, viewer, size
+        # packed: the tunnel goes to farpack.py's socket there, which the viewer must know (--packed)
         self.sending = threading.Lock()   # the heartbeat and the window's sizes go down the same pipe
         self.id = secrets.token_hex(8)
         folder = local_dir()
         sweep(folder)
         self.local = os.path.join(folder, self.id + ".sock")
         self.pidfile = os.path.join(folder, self.id + ".pid")
-        self.remote = f"{rundir}/nightdrive-connect/{self.id}.sock"
+        self.remote = f"{rundir}/nightdrive-connect/{self.id}.{'zst' if packed else 'sock'}"
         self.ssh = self.view = None
         self.on_view = None   # called with the viewer's pid once it starts (here.py: bringing its window forward)
         self.lines = queue.Queue()

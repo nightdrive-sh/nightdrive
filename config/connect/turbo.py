@@ -56,6 +56,18 @@ class Canvas(Memory):
         for off, size, x, y, w, hh in tiles:
             one(h, src + off, size, dst + y * stride + x * 4, w, stride, hh, BGRX, FLAGS)
 
+    def raw(self, memory, at, x, y, w, h):
+        """w * h * 4 bytes of pixels from at in memory, rows together."""
+        to, row = self.addr + y * self.stride + x * 4, w * 4
+        if w == self.w:
+            ctypes.memmove(to, memory.addr + at, row * h)
+            return
+        data = self.data
+        to = y * self.stride + x * 4
+        for i in range(at, at + row * h, row):
+            data[to:to + row] = memory.data[i:i + row]
+            to += self.stride
+
     def blit(self, pixels, x, y, w, h):
         """pixels: w * h * 4 bytes, rows together."""
         row, at, data = w * 4, y * self.stride + x * 4, self.data

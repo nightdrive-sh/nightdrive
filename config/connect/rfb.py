@@ -13,13 +13,14 @@ Two updates are asked for at a time, so wayvnc packs the next picture while this
 slow link then shows the newest picture late by one, not by a queue of them. FENCE matters too: without it wayvnc
 throws away the update it is packing when the quality changes, and what it showed never comes.
 """
-import select
+import queue
 import struct
 import threading
 import time
 import zlib
 
 import turbo
+from inflow import Inflow
 from decoder import Decoder, Frame
 from sharpness import BIG, Pace, Sharpness
 
@@ -29,7 +30,7 @@ JPEG_LEVEL = -32                  # + a level 0…9
 PIXELS = struct.pack(">BBBBHHHBBBxxx", 32, 24, 0, 1, 255, 255, 255, 16, 8, 0)
 AHEAD = 2                         # updates asked for at a time
 JOB = 96                          # JPEG tiles given to a thread at a time
-BUFFER = 8 << 20
+BUFFER = 8 << 20                  # bytes read ahead, or more than two pictures
 TEXT_MOST = 32 << 20              # bytes of a clipboard's text
 CURSOR_MOST = 512                 # px on a side
 SHARP_WAIT = 1.0                  # s for the lossless tiles asked for
@@ -43,22 +44,26 @@ class Ended(Exception):
 
 
 class Client(threading.Thread):
-    def __init__(self, sock, post, jpeg=None):
+    def __init__(self, sock, post, jpeg=None, packed=False):
+        """packed: the socket is farpack.py's, not wayvnc's own."""
         super().__init__(daemon=True)
         self.sock, self.post = sock, post
         self.jpeg = turbo.has_jpeg() if jpeg is None else jpeg
-        self.sending = threading.Lock()
-        self.canvas = self.frame = None   # frame: the update being read, or the last one
+        self.out = queue.SimpleQueue()    # a long text on a slow link mustn't hold the window or the picture
+        self.canvas = None
+        self.reading = self.frame = None  # the update being read, and the last one with a picture
         self.tiles, self.packs = [], {}    # of it, not yet given to the threads
         self.up = self.closing = self.said = self.qemu = False
         self.asking = threading.Lock()
         self.asked = 0             # updates asked for that aren't whole here yet
+        self.packed, self.inflow, self.counted = packed, None, 0
         self.sharpness, self.pace = Sharpness(), Pace()
         self.sharp_until = 0.0     # while lossless tiles asked for are awaited (0: they aren't)
         self.ext_clip = False      # the other side's clipboard takes any text, not only Latin-1
         self.clip_known = False    # whether it does has been said: before its first picture
         self.copied = ""           # our text it was told of, sent once it asks
         self.copying = threading.Lock()
+        self.room = BUFFER
         self.memory = turbo.Memory(BUFFER)
         self.view = memoryview(self.memory.data)
         self.pos = self.end = 0
@@ -67,8 +72,11 @@ class Client(threading.Thread):
     # What the window sends
 
     def _send(self, data):
+        self.out.put(data)
+
+    def _sender(self):
         try:
-            with self.sending:
+            while (data := self.out.get()) is not None:
                 self.sock.sendall(data)
         except OSError:
             pass   # the reader finds the connection's end, and says it
@@ -114,8 +122,10 @@ class Client(threading.Thread):
     # What it asks for
 
     def _encodings(self, exact=False):
-        kinds = [TIGHT, CURSOR, DESKTOP_SIZE, QEMU_KEY, FENCE, CLIPBOARD]
-        if self.jpeg and not exact:
+        exact = exact or self.pace.exact or not self.jpeg
+        # Raw pixels where farpack.py packs them; else wayvnc's own lossless way
+        kinds = [RAW if exact and self.pace.packed else TIGHT, CURSOR, DESKTOP_SIZE, QEMU_KEY, FENCE, CLIPBOARD]
+        if not exact:
             kinds.append(JPEG_LEVEL + self.pace.level)
         self._send(struct.pack(f">BxH{len(kinds)}i", 2, len(kinds), *kinds))
 
@@ -151,14 +161,14 @@ class Client(threading.Thread):
         while self.end - self.pos < n:
             if self.pos + n > len(self.view):
                 # Another buffer, as the threads may still read tiles from this one
-                self._flush_jpeg(self.frame)
-                new = turbo.Memory(max(BUFFER, n))
+                self._flush_jpeg(self.reading)
+                new = turbo.Memory(max(self.room, n))
                 view = memoryview(new.data)
                 left = self.end - self.pos
                 view[:left] = self.view[self.pos:self.end]
                 self.memory, self.view, self.pos, self.end = new, view, 0, left
             try:
-                got = self.sock.recv_into(self.view[self.end:])
+                got = self.inflow.recv_into(self.view[self.end:])
             except OSError as e:
                 raise Ended(e.strerror or "the connection was lost") from None
             if not got:
@@ -172,7 +182,13 @@ class Client(threading.Thread):
         return data
 
     def run(self):
+        threading.Thread(target=self._sender, daemon=True).start()
         try:
+            try:
+                self.inflow = Inflow(self.sock, self.packed)
+            except OSError as e:
+                raise Ended(str(e)) from None
+            self.pace = Pace(self.inflow.packed)
             self._hello()
             while True:
                 self._next()
@@ -184,6 +200,7 @@ class Client(threading.Thread):
     def _close(self, why):
         if not self.said:
             self.said = True
+            self.out.put(None)
             self.decoder.stop()
             self.post("closed", why)
 
@@ -208,13 +225,17 @@ class Client(threading.Thread):
         self._send(b"\x01")         # shared: someone else may look too
         w, h = struct.unpack(">HH", self.take(20)[:4])
         self.take(struct.unpack(">I", self.take(4))[0])   # its name
-        self.canvas = turbo.Canvas(w, h)
+        self._sized(w, h)
         self._send(b"\x00\0\0\0" + PIXELS)
         self._encodings()
         self.up = True
         self.post("ready", w, h)
         self._ask((0, 0, w, h))
         self._ask_ahead()
+
+    def _sized(self, w, h):
+        self.canvas = turbo.Canvas(w, h)
+        self.room = max(BUFFER, w * h * 9)   # two pictures of raw pixels, with the heads of their parts
 
     def _reason(self):
         return self.take(min(4096, struct.unpack(">I", self.take(4))[0])).decode(errors="replace")
@@ -226,7 +247,7 @@ class Client(threading.Thread):
             while True:
                 waiting = self.sharpness.lossy or self.sharp_until
                 try:
-                    if select.select([self.sock], [], [], 0.1 if waiting else None)[0]:
+                    if self.inflow.ready(0.1 if waiting else None):
                         break
                 except (OSError, ValueError):
                     raise Ended("the connection was lost") from None
@@ -254,8 +275,7 @@ class Client(threading.Thread):
         before = self.frame
         if before is not None and before.whole.is_set() and before.drawn.is_set():
             before = None
-        frame = Frame(self.canvas, before)
-        self.frame = frame
+        frame = self.reading = Frame(self.canvas, before)
         began = time.monotonic()
         exact = True                  # all of it lossless
         for _ in range(n):
@@ -266,32 +286,46 @@ class Client(threading.Thread):
                 exact = self._tight(frame, x, y, w, h) and exact
             elif enc == DESKTOP_SIZE:
                 if (w, h) != (self.canvas.w, self.canvas.h):
-                    self._flush(frame)
-                    self.canvas = turbo.Canvas(w, h)
-                    frame.canvas = self.canvas   # nothing was read into the old one: the size comes first
+                    if frame.rows:   # its tiles were checked against the old size, and may be on their way into it
+                        raise Ended("a new size in the middle of a picture")
+                    self._sized(w, h)
+                    frame.canvas = self.canvas
                     self.sharpness.clear()
                     self.post("size", w, h)
             elif enc == CURSOR:
                 self._cursor(x, y, w, h)
             elif enc == RAW:
                 self._inside(x, y, w, h)
-                self.decoder.plain(frame, self.take(w * h * 4), x, y, w, h)
+                self.need(w * h * 4)
+                self.decoder.plain(frame, self.memory, self.pos, x, y, w, h)
+                self.pos += w * h * 4
+                frame.tiles += 1
                 frame.changed(x, y, w, h)
+                self.sharpness.came_exact(x, y, w, h)
             elif enc == QEMU_KEY:
                 self.qemu = True
             else:
                 raise Ended(f"a picture this viewer doesn't know ({enc})")
-        if not frame.rows:            # a pointer's shape, or only what it can do: nothing for the window to draw
-            frame.drawn.set()
+        if not frame.rows:
+            # A pointer's shape, or only what it can do. It never becomes self.frame: the picture before may still be
+            # on its way to the threads, and the next one must wait for that
+            self._came()
+            return
+        self.frame = frame
+        frame.bytes, self.counted = self.inflow.total - self.counted, self.inflow.total
         self._flush(frame)
         self.decoder.read(frame)      # _whole asks for the next one
+        now = time.monotonic()
         if frame.bytes >= BIG:
-            self.sharpness.moved(began)
-        slower = self.jpeg and not exact and self.pace.arrived(frame.bytes, time.monotonic() - began)
-        if self.sharp_until and exact and frame.tiles:
+            self.sharpness.moved(now)
+        if not self.jpeg:
+            return
+        if self.sharp_until and exact:   # what was asked for again is here
             self.sharp_until = 0.0
+            if not self.sharpness.lossy:
+                self.pace.settled()
             self._encodings()
-        elif slower and not self.sharp_until:
+        elif not self.sharp_until and self.pace.arrived(frame.bytes, now - began, now):
             self._encodings()
 
     def _inside(self, x, y, w, h):
@@ -333,7 +367,6 @@ class Client(threading.Thread):
                 self.pos += size
             else:
                 raise Ended(f"a tile this viewer doesn't know ({kind})")
-            frame.bytes += size
         frame.tiles += 1
         frame.changed(x, y, w, h)
         self.sharpness.came((x, y, w, h), frame.started, kind != 9)
@@ -354,13 +387,16 @@ class Client(threading.Thread):
         for s in list(self.packs):
             self._flush_pack(frame, s)
 
-    def _whole(self, frame):
-        # Counted as come only now, not once it was read: the next ones wait there, not in a queue here, however slow
-        # the unpacking or the drawing is
+    def _came(self):
         with self.asking:
             self.asked -= 1
         self._ask_ahead()
-        if frame.rows and not self.said:
+
+    def _whole(self, frame):
+        # Counted as come only now, not once it was read: the next ones wait there, not in a queue here, however slow
+        # the unpacking or the drawing is
+        self._came()
+        if not self.said:
             self.post("frame", frame)
 
     def _cursor(self, x, y, w, h):

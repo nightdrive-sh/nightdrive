@@ -1,6 +1,6 @@
 """The far end of `nightdrive connect` (#5057): runs on the other computer, sent there whole over ssh by lib.py, so it
 needs nothing of Nightdrive there (an older one, or none) but python3, Hyprland and wayvnc. The standard library only,
-and farscreen.py, sent with it.
+farscreen.py and farpack.py, sent with it.
 
   probe            one line of JSON: {rundir, outputs: [{name, focused, dpms, width, height, scale}], wayvnc, locked}
                    or {error: nodesktop|noruntime|nowayvnc, …}
@@ -12,6 +12,7 @@ and farscreen.py, sent with it.
                    end asleep: the boot clock counts sleep too) or a signal stop wayvnc and remove its files. wayvnc
                    ending by itself prints EXIT and its last log line, and a stop here (the top bar's mark: SIGTERM)
                    EXIT that it was stopped.
+                   ID.zst beside it is the same screen packed on its way (farpack.py), for our own viewer.
                    With WxH@SCALE (its own pixels) it shares, in OUTPUT's place, a screen of the window's own that it
                    makes there and removes at every end (#5071, farscreen.py), and a line SIZE WxH@SCALE on stdin
                    gives that one a new size. Where it can't make one it prints OWN and why, and shares OUTPUT.
@@ -32,13 +33,14 @@ import subprocess
 import sys
 import time
 
+import farpack
 import farscreen
 
 BEAT_TIMEOUT = 20   # s without a heartbeat (sent every 5): the viewer's side is gone
 START_WAIT = 8      # s for wayvnc's socket
 RELOOK_WAIT = 6     # s for this viewer's earlier look to end
 FPS = "60"          # pictures a second at most: the screens' own rate, made ones too (farscreen.py)
-FILES = (".pid", ".sock", ".ctl", ".conf", ".log", ".json")
+FILES = (".pid", ".sock", ".zst", ".ctl", ".conf", ".log", ".json")
 READY = 0.5         # s more: a client there as wayvnc starts capturing makes it die (plugins/vnc-display/lib/listener.py)
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
 ID_RE = re.compile(r"^[0-9a-f]{8,32}$")
@@ -314,6 +316,7 @@ def serve(sid, output, viewer="", size=""):
     if proc.poll() is not None or not os.path.exists(base + ".sock"):
         say("EXIT " + last_line(base + ".log", "wayvnc didn't start"))
         stop()
+    farpack.serve(base + ".zst", base + ".sock")
     fd = os.open(base + ".json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         json.dump({"viewer": viewer, "output": output, "window": bool(screen), "since": int(time.time())}, f)
@@ -372,5 +375,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    # Run as `python3 -Ic 'exec(...)' B64 B64 ARGS` (lib.py): the arguments follow the two files
-    main(sys.argv[3:] if sys.argv[:1] == ["-c"] else sys.argv[1:])
+    # Run as `python3 -Ic 'exec(...)' B64 B64 B64 ARGS` (lib.py): the arguments follow the three files
+    main(sys.argv[4:] if sys.argv[:1] == ["-c"] else sys.argv[1:])

@@ -3,7 +3,8 @@
 tile. JPEG or lossless by the encodings last asked for, its four zlib streams, updates only when asked, fences, a size
 that changes, the pointer's shape and the extended clipboard.
 
-  fakevnc.py SOCKET [WxH [FPS [SECONDS]]]   a page of text scrolling, then still; for `view.py SOCKET --stats`
+  fakevnc.py SOCKET [WxH [FPS [SECONDS]]]   a page of text scrolling, then still; for `view.py SOCKET --stats`, and
+                                            SOCKET.zst packed as farpack.py does, for `--packed`
 """
 import ctypes
 import os
@@ -17,6 +18,7 @@ import time
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import farpack  # noqa: E402
 import turbo  # noqa: E402
 
 TILE = 64
@@ -103,18 +105,24 @@ class Server(threading.Thread):
         self.pending -= 1
         tiles, self.damage = sorted(self.damage), set()
         tiles = [(y, x) for y, x in tiles if y * TILE < self.h and x * TILE < self.w]
-        level, out, n = self.level(), [], len(tiles)
+        raw = self.encodings[:1] == [0]
+        level, out, n = None if raw else self.level(), [], len(tiles)
         if self.told_size != (self.w, self.h):
             self.told_size = (self.w, self.h)
             out.append(struct.pack(">HHHHi", 0, 0, self.w, self.h, -223))
             n += 1
-        for ty, tx in tiles:
+        if raw:      # wayvnc sends the areas that changed whole, not tile by tile
+            parts = [(0, 0, self.w, self.h)] if len(tiles) == -(-self.w // TILE) * -(-self.h // TILE) else [
+                (x * TILE, y * TILE, min(TILE, self.w - x * TILE), min(TILE, self.h - y * TILE)) for y, x in tiles]
+            n += len(parts) - len(tiles)
+            out += [struct.pack(">HHHHi", *p, 0) + self.cut(*p) for p in parts]
+        for ty, tx in () if raw else tiles:
             x, y = tx * TILE, ty * TILE
             w, h = min(TILE, self.w - x), min(TILE, self.h - y)
             data = self.jpeg(x, y, w, h, level) if level is not None else self.packed(tx % 4, x, y, w, h)
             out.append(struct.pack(">HHHHi", x, y, w, h, 7) + bytes([0x90 if level is not None else tx % 4 << 4])
                        + self.length(len(data)) + data)
-        self.sent.append(("lossless" if level is None else level, [(x * TILE, y * TILE) for y, x in tiles]))
+        self.sent.append(("raw" if raw else "lossless" if level is None else level, [(x * TILE, y * TILE) for y, x in tiles]))
         self.c.sendall(struct.pack(">BxH", 0, n) + b"".join(out))
         if -312 in self.encodings:
             self.c.sendall(struct.pack(">BxxxIB", 248, 1 << 31 | 1, 4) + b"ping")
@@ -140,9 +148,14 @@ class Server(threading.Thread):
         self.cache[key] = data
         return data
 
+    def cut(self, x, y, w, h):
+        row = self.w * 4
+        if w == self.w:
+            return self.pixels[y * row:(y + h) * row]
+        return b"".join(self.pixels[(y + i) * row + x * 4:(y + i) * row + (x + w) * 4] for i in range(h))
+
     def packed(self, stream, x, y, w, h):
-        z, row = self.streams[stream], self.w * 4
-        raw = b"".join(self.pixels[(y + i) * row + x * 4:(y + i) * row + (x + w) * 4] for i in range(h))
+        z, raw = self.streams[stream], self.cut(x, y, w, h)
         rgb = bytearray(w * h * 3)        # Tight's pixels at depth 24
         rgb[0::3], rgb[1::3], rgb[2::3] = raw[2::4], raw[1::4], raw[0::4]
         return z.compress(bytes(rgb)) + z.flush(zlib.Z_SYNC_FLUSH)
@@ -230,6 +243,7 @@ def main(path, size="3000x1800", fps="60", seconds="10"):
     tall = text_page(w, h + pages * 34)
     shots = [bytes(tall[i * 34 * row:(i * 34 + h * 1) * row]) for i in range(pages)]
     s = Server(path, w, h, shots[0])
+    farpack.serve(path + ".zst", path)
     for level in (8, 7, 6, 5, 4, 3):     # packed beforehand: this measures the viewer, not this program
         for i, p in enumerate(shots):
             s.pixels, s.page = p, i + 1

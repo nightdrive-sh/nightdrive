@@ -397,7 +397,8 @@ def connect(a, name, folder, choice):
     if info.get("locked"):
         say(f"{name} is locked: you'll see its lock screen")
     size = first_size(choice) if not a.output and lib.own_viewer() else ""
-    session = lib.Session(name, rundir, output, say, me(), size)
+    packed = lib.packs()
+    session = lib.Session(name, rundir, output, say, me(), size, packed)
     session.on_view = lambda pid: here.set_view(folder, name, pid, "" if session.size else output)
     ended = "interrupted"
     try:
@@ -409,6 +410,8 @@ def connect(a, name, folder, choice):
         extra = ["--scale", choice, "--far-scale", f"{far:g}", "--name", name]
         if session.size:
             extra += ["--own", session.size]
+        if packed:
+            extra.append("--packed")
         if a.stats:
             extra.append("--stats")
         title = f"{name} · {output}" if len(names) > 1 and not session.size else name

@@ -9,6 +9,7 @@ options or commands. Nothing leaves this computer."""
 
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -117,7 +118,12 @@ import os, socket, sys, time
 T = os.environ["T"]
 open(T + "/viewer.args", "w").write(repr(sys.argv[1:]))
 c = socket.socket(socket.AF_UNIX); c.connect(sys.argv[-1])
-got = c.recv(12)
+got = c.recv(1) if "--packed" in sys.argv else b""   # farpack.py's: a zstd stream
+if got == b"Z":
+    from compression import zstd
+    got = zstd.ZstdDecompressor().decompress(c.recv(100))
+else:
+    got = c.recv(12)
 if not got:
     sys.stderr.write("CConn: End of stream\n"); sys.exit(1)
 open(T + "/viewer.got", "wb").write(got)
@@ -422,6 +428,8 @@ class Connect(unittest.TestCase):
         # its scale from the far screen's own (#5065): auto by default
         self.assertEqual(v[2:8], ["--scale", "auto", "--far-scale", "1.25", "--name", "pc"])
         self.assertTrue(v[-1].startswith(os.path.join(self.run_dir, "nightdrive", "connect") + "/"))
+        self.assertIn("--packed", v)   # farpack.py's socket there, which packs what wayvnc says
+        self.assertTrue(re.search(r"\.sock:/\S+\.zst'", self.read("ssh.log")), "the tunnel goes to it")
         self.assertEqual(self.read("viewer.got"), "RFB 003.008\n")
         self.assert_clean()
 
@@ -538,7 +546,7 @@ class Connect(unittest.TestCase):
         line = lib.far_command("serve", "0123abcd0123abcd", "HDMI-A-1", "-", "2400x1400@1.25")
         _, boot, rest = line.split("'")
         self.assertRegex(boot, r"^import base64,sys;[A-Za-z0-9_.,;=()\[\]\"]+$")   # nothing a shell reads inside '…'
-        self.assertRegex(rest, r"^( [A-Za-z0-9+/=]+){2} serve 0123abcd0123abcd HDMI-A-1 - 2400x1400@1\.25$")
+        self.assertRegex(rest, r"^( [A-Za-z0-9+/=]+){3} serve 0123abcd0123abcd HDMI-A-1 - 2400x1400@1\.25$")
         self.assertLess(len(line), 128 * 1024)   # one argument of the far sshd's `sh -c`: the kernel's most
 
     def test_list_is_your_own_computers(self):

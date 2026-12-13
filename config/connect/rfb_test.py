@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import fakevnc  # noqa: E402
+import farpack  # noqa: E402
 import rfb  # noqa: E402
 import sharpness  # noqa: E402
 import turbo  # noqa: E402
@@ -55,13 +56,15 @@ class Client(unittest.TestCase):
         if what == "frame" and self.draws:
             args[0].drawn.set()
 
-    def connect(self, jpeg=None, before=None):
+    def connect(self, jpeg=None, before=None, packed=False):
         self.server = fakevnc.Server(self.path, W, H, picture(W, H, 1))
         if before:
             before(self.server)
         s = socket.socket(socket.AF_UNIX)
-        s.connect(self.path)
-        self.client = rfb.Client(s, self.post, jpeg)
+        if packed:
+            self.addCleanup(farpack.serve(self.path + ".zst", self.path).close)
+        s.connect(self.path + (".zst" if packed else ""))
+        self.client = rfb.Client(s, self.post, jpeg, packed)
         self.client.start()
         self.until(lambda: self.frames(), "the first picture")
 
@@ -92,6 +95,55 @@ class Client(unittest.TestCase):
         self.server.show(new, (70, 70, 20, 20))
         self.exact(bytes(new))
         self.assertEqual([t for _, t in self.server.sent[n:]], [[(64, 64)]] * 2, "only its tile, twice")
+
+    @unittest.skipUnless(farpack.zstd, "no zstd (Python 3.14)")
+    def test_packed_it_is_exact_at_once(self):
+        self.connect(packed=True)
+        self.exact(picture(W, H, 1))
+        text = picture(W, H, 2)
+        self.server.show(text)
+        self.exact(text)
+        before = self.client.inflow.total
+        for i in range(1, 6):      # scrolled a row at a time: little but what is new comes
+            moved = text[i * W * 4:] + picture(W, i, i)
+            self.server.show(moved)
+            self.exact(moved)
+        self.server.show(text, (70, 70, 20, 20))
+        self.exact(moved[:64 * W * 4] + b"".join(
+            moved[y * W * 4:(y * W + 64) * 4] + text[(y * W + 64) * 4:(y * W + 128) * 4] + moved[(y * W + 128) * 4:(y + 1) * W * 4]
+            for y in range(64, 128)) + moved[128 * W * 4:])
+        self.assertLess(self.client.inflow.total - before, len(text) // 4)
+        self.assertEqual({k for k, _ in self.server.sent}, {"raw"})
+
+    @unittest.skipUnless(farpack.zstd and turbo.has_jpeg(), "no zstd (Python 3.14) or libturbojpeg")
+    def test_packed_what_doesnt_pack_comes_as_jpeg_and_then_exact(self):
+        for name, value in (("HEAVY", 1), ("SLOW", 0)):   # any picture is too much for the link
+            self.addCleanup(setattr, sharpness, name, getattr(sharpness, name))
+            setattr(sharpness, name, value)
+        self.connect(packed=True)
+        for seed in range(2, 9):
+            self.server.show(picture(W, H, seed))
+            n = len(self.frames())
+            self.until(lambda n=n: len(self.frames()) > n, "a picture")
+        kinds = [k for k, _ in self.server.sent]
+        self.assertIn(sharpness.BEST, [k for k in kinds if k != "raw"])
+        sharpness.HEAVY = 1 << 30
+        self.exact(picture(W, H, 8))
+        self.until(lambda: self.client.pace.exact and self.server.encodings[0] == rfb.RAW, "exact again")
+
+    def test_packing_that_isnt_there(self):
+        """An older Python there sends it as it is; what isn't packed as said ends it with a reason."""
+        self.addCleanup(setattr, farpack, "zstd", farpack.zstd)
+        farpack.zstd = None
+        self.connect(packed=True)
+        self.exact(picture(W, H, 1))
+        self.assertFalse(self.client.inflow.packed)
+        a, b = socket.socketpair()
+        told = []
+        rfb.Client(a, lambda *t: told.append(t), packed=True).start()
+        b.sendall(b"?")
+        self.until(lambda: told, "its end")
+        self.assertEqual(told, [("closed", "it isn't packed as this viewer knows")])
 
     def test_without_jpeg_all_is_lossless(self):
         self.connect(jpeg=False)
@@ -158,6 +210,35 @@ class Client(unittest.TestCase):
         self.client.start()
         self.until(lambda: ("text", "€") in self.server.got, "the text there")
 
+    @unittest.skipUnless(turbo.has_jpeg(), "no libturbojpeg")
+    def test_a_pointers_shape_between_two_pictures_keeps_their_order(self):
+        self.addCleanup(setattr, sharpness, "QUIET", sharpness.QUIET)
+        sharpness.QUIET = 99   # nothing is sharpened: what is there is what came last
+        self.draws = False     # so each picture waits for the one before to be drawn, until UNDRAWN
+        self.connect()
+        for _ in range(5):
+            n = len(self.frames())
+            self.server.show(bytes(W * H * 4))
+            self.server.cursor = (1, 1, 0, 0, b"\x01\x02\x03\0\x80")
+            self.server.show(b"\xff" * (W * H * 4))
+            self.until(lambda n=n: len(self.frames()) >= n + 2, "both")
+            self.assertGreater(min(colours(bytes(self.client.canvas.data))[0::4]), 250)
+
+    def test_a_long_text_on_a_slow_link_holds_nothing(self):
+        self.connect()
+        self.until(lambda: self.client.ext_clip, "its clipboard")
+        with self.server.lock:     # it reads nothing meanwhile: its messages need the lock
+            text = random.Random(1).randbytes(6 << 20).hex()
+            self.client.copy(text)
+            self.client._clip(rfb.PROVIDE | rfb.TEXT, text.encode())
+            began = time.monotonic()
+            self.client.pointer(1, 2, 0)
+            self.assertLess(time.monotonic() - began, 0.5)
+
+    def test_keys_without_a_number(self):
+        self.assertEqual([xtkeys.qnum(k) for k in (1, 30, 88, 103, 125)], [1, 30, 88, 200, 219])
+        self.assertEqual([xtkeys.qnum(k) for k in (0, 84, 248, 464)], [0] * 4)   # mic mute would be Copy there
+
     def broken(self, *messages):
         """What the window is told when a server sends these after a good start."""
         self.connect()
@@ -174,6 +255,8 @@ class Client(unittest.TestCase):
                 ([tile, struct.pack(">HHHHi", 300, 0, 64, 64, 7), b"\x90\x01x"], "a part of the picture outside it"),
                 ([tile, struct.pack(">HHHHi", 0, 0, 64, 64, 7), b"\x00\x03abc"], "couldn't be read"),
                 ([tile, struct.pack(">HHHHi", 0, 0, 60000, 60000, -223)], "a screen of 60000x60000"),
+                ([struct.pack(">BxH", 0, 2), struct.pack(">HHHHi", 0, 128, 64, 64, 7), b"\x80abc",
+                  struct.pack(">HHHHi", 0, 0, 64, 64, -223)], "a new size in the middle of a picture"),
                 ([struct.pack(">BxxxI", 3, 1 << 30)], "a text too long to copy")):
             with self.subTest(want):
                 self.assertIn(want, self.broken(*what))
@@ -194,24 +277,41 @@ class Choices(unittest.TestCase):
             for x in range(0, 5 * 64, 64):
                 s.came((x, y, 64, 64), 10.0, False)
         self.assertIsNone(s.due(10.1))
-        self.assertEqual(s.due(10.3), (0, 0, 320, 640))
-        for y in range(0, 10 * 64, 64):
+        band = sharpness.BAND * 64
+        self.assertEqual(s.due(10.3), (0, 0, 320, band))
+        for y in range(0, band, 64):
             for x in range(0, 5 * 64, 64):
                 s.came((x, y, 64, 64), 10.4, True)
-        self.assertEqual(s.due(10.5), (0, 640, 320, 640))
+        self.assertEqual(s.due(10.5), (0, band, 320, band))
         s.moved(10.5)   # much else moves: only what has waited long
         self.assertIsNone(s.due(10.6))
         s.moved(12.1)
-        self.assertEqual(s.due(12.1), (0, 640, 320, 640))
+        self.assertEqual(s.due(12.1), (0, band, 320, band))
 
     def test_the_level_follows_the_link(self):
         p = sharpness.Pace()
-        self.assertFalse(p.arrived(1000, 9))   # a small one says nothing of it
+        self.assertFalse(p.arrived(1000, 9, 0))   # a small one says nothing of it
         for _ in range(20):
-            p.arrived(2_000_000, 0.05)
+            p.arrived(2_000_000, 0.05, 0)
         self.assertEqual(p.level, sharpness.LEAST)
-        ups = [p.arrived(1_000_000, 0.005) for _ in range(sharpness.STEADY * 9)]
+        ups = [p.arrived(1_000_000, 0.005, 0) for _ in range(sharpness.STEADY * 9)]
         self.assertEqual((p.level, sum(ups)), (sharpness.BEST, sharpness.BEST - sharpness.LEAST))
+
+    def test_exact_until_the_link_cant_carry_it(self):
+        p = sharpness.Pace(packed=True)
+        self.assertFalse(any(p.arrived(400_000, 0.05, 0) for _ in range(9)))   # JPEG would be no smaller
+        self.assertFalse(p.arrived(9_000_000, 0.3, 0))     # a picture opened once
+        self.assertFalse(p.arrived(90_000, 0.01, 0))
+        self.assertEqual([p.arrived(9_000_000, 0.3, 0) for _ in range(2)], [False, True])
+        self.assertFalse(p.exact)
+        self.assertFalse(p.arrived(1_000_000, 0.015, 4))
+        self.assertTrue(p.arrived(1_000_000, 0.015, 6))    # a try while it goes on
+        self.assertTrue(p.exact)
+        self.assertTrue(p.arrived(9_000_000, 0.3, 6))      # one is enough to see, and the next try is later
+        self.assertFalse(p.arrived(1_000_000, 0.015, 12))
+        self.assertTrue(p.settled())
+        self.assertTrue(p.exact)
+        self.assertFalse(sharpness.Pace().settled())       # without farpack.py: always JPEG for what moves
 
 
 if __name__ == "__main__":

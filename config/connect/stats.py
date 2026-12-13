@@ -1,6 +1,6 @@
 """How fast nightdrive connect's window is (`--stats`, #5074): a line a second while the picture changes.
 
-fps: pictures drawn; unpacked: from a picture's first byte until it is whole, its arrival included; drawn: GTK's part; answered: from a key, a click or a wheel's step sent to the next picture drawn, the delay a hand feels (the
+fps: pictures drawn; parts: the tiles or areas one came in; unpacked: from a picture's first byte until it is whole, its arrival included; drawn: GTK's part; answered: from a key, a click or a wheel's step sent to the next picture drawn, the delay a hand feels (the
 other computer's own work in it).
 """
 import time
@@ -41,6 +41,6 @@ class Stats:
         def ms(values):
             return f"{sorted(values)[len(values) // 2] * 1000:.0f} ms" if values else "–"
         t = now - self.since
-        self.say(f"{self.frames / t:.0f} fps, {self.size * 8 / t / 1e6:.0f} Mb/s, {self.tiles / self.frames:.0f} tiles, "
+        self.say(f"{self.frames / t:.0f} fps, {self.size * 8 / t / 1e6:.0f} Mb/s, {self.tiles / self.frames:.0f} parts, "
                  f"unpacked {ms(self.unpacked)}, drawn {ms(self.draws)}, answered {ms(self.answers)}")
         self.reset(now)

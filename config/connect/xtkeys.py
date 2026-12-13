@@ -1,6 +1,6 @@
 """Linux's key codes (evdev) as the numbers VNC's QEMU key event carries ("qnum", the PC's XT codes): a key then means
-the same key there whatever either keyboard's layout is (#5074). wayvnc turns them back with the same table; the codes
-missing here are the same in both.
+the same key there whatever either keyboard's layout is (#5074). wayvnc turns them back with the same table. Of the codes
+missing here those in SAME are the same in both, and the others have no number: wayvnc would take one for another key.
 """
 QNUM = {
     85: 118, 89: 115, 90: 120, 91: 119, 92: 121, 93: 112, 94: 123, 95: 92, 96: 156, 97: 157, 98: 181, 99: 84, 100:
@@ -20,5 +20,9 @@ QNUM = {
 }
 
 
+SAME = {*range(1, 84), 86, 87, 88, 147}
+
+
 def qnum(evdev):
-    return QNUM.get(evdev, evdev)
+    """The key's number, or 0 when it has none."""
+    return QNUM.get(evdev, evdev if evdev in SAME else 0)
