@@ -5,7 +5,7 @@ plugins/tasks/lib/marksdrag_test.py`.
 The whole window (app/shell.qml) runs in Quickshell offscreen on tasks of its own, with QtTest's mouse, as drag_test.py.
 Dropped on another project in the sidebar, the marked tasks all go there, in their order, with the tasks inside them,
 and one ⌘Z brings them all back; a task that isn't marked goes alone, and ⌘Z pressed before its move has answered
-undoes it. Dropped in the list, the marked ones move together to the gap, and one ⌘Z puts them back too."""
+undoes it, not a change made after it. Dropped in the list, the marked ones move together to the gap, and one ⌘Z puts them back too."""
 
 import json
 import os
@@ -108,7 +108,12 @@ DRIVER = r"""
             toProject(ids.b, "Other")
             out.alone = until(() => names() === "a c d e")
             undoSteps.undo()
-            out.aloneBack = until(() => names() === "a b c d e")
+            // e dragged away after the ⌘Z, before b's move has answered: the ⌘Z is still b's, e stays in Other
+            toProject(ids.e, "Other")
+            out.aloneBack = until(() => names() === "a b c d")
+            wait(300)
+            undoSteps.undo()
+            out.afterBack = until(() => names() === "a b c d e")
             wait(500)
 
             // In the list: a and c marked, c dragged below e: both go after it, a before c, one ⌘Z for both
@@ -175,16 +180,16 @@ class MarksDrag(unittest.TestCase):
         self.same(undone=True, i1Back="Main true")
 
     def test_a_task_not_marked_goes_alone(self):
-        self.same(alone=True, aloneBack=True)
+        self.same(alone=True, aloneBack=True, afterBack=True)
 
     def test_the_marked_ones_move_together_in_the_list(self):
         self.same(reorderDragging=True, reordered="b d e a c", reorderRead="b d e a c", reorderBack=True)
 
     def test_what_was_written(self):
-        # Each ⌘Z restores every snapshot of its step: four, one, two
+        # Each ⌘Z restores every snapshot of its step: four, one, one, two
         ids, other = self.ids, f"edit --list={self.lists['Other']} --json "
         self.assertEqual(self.calls, [other + ids[x] for x in ("a", "c", "d", "i1")] + ["restore --json"] * 4
-                         + [other + ids["b"], "restore --json",
+                         + [other + ids["b"], other + ids["e"], "restore --json", "restore --json",
                             f"move --json --after {ids['e']} -- {ids['a']}",
                             f"move --json --after {ids['a']} -- {ids['c']}"] + ["restore --json"] * 2, self.log[-1500:])
 

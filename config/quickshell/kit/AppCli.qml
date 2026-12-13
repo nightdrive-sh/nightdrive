@@ -13,6 +13,7 @@ Item {
     property string failure: "That didn't work."   // when a failed command said nothing
     property var queue: []
     property var job: null
+    signal answered()                   // after each command's then(): Tasks' ⌘Z waits for those given before it (#5061)
     readonly property bool busy: job !== null || queue.length > 0      // destroyed while busy, its command is killed and then() never called (#4642)
 
     function run(args, then, input) {
@@ -42,6 +43,7 @@ Item {
             // An error in one caller's then() leaves the rest of the queue running (#4642)
             try { done.then(d, code === 0 ? "" : (err.text.trim().split("\n").pop() || cli.failure), out.text) }
             catch (e) { console.warn("AppCli: after " + done.args[0] + ": " + e + "\n" + e.stack) }
+            cli.answered()
             cli.next()
         }
     }

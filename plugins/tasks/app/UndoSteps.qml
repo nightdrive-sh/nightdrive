@@ -29,21 +29,26 @@ QtObject {
     }
 
     // ⌘Z pressed while cli.py still has changes to answer: a change's step is kept only once it has answered, so ⌘Z
-    // right after a drop would undo the change before it, or nothing (#5061). It waits for them, each press its own.
-    // Later, not here: busy turns false before the last command's then() has kept its step (AppCli's onExited)
-    property int waiting: 0
+    // right after a drop would undo the change before it, or nothing (#5061). It waits for the commands given before
+    // it, not for those after (a change made meanwhile, which it must not undo), and each press for its own:
+    // waits holds, for each press, how many of them are still to answer. AppCli says answered after their then().
+    property var waits: []
     readonly property Connections settled: Connections {
         target: root.cli
-        function onBusyChanged() {
-            if (root.cli.busy || root.waiting === 0) return
-            root.waiting--
-            Qt.callLater(root.undo)
+        function onAnswered() {
+            const left = root.waits.map(n => n - 1)
+            root.waits = left.filter(n => n > 0)
+            for (const n of left) if (n <= 0) root.undoNow(null)
         }
     }
 
     // The newest change, or the one the toast's Undo names
     function undo(which) {
-        if (!which && cli.busy) { waiting++; return }
+        const before = cli.queue.length + (cli.job ? 1 : 0)
+        if (!which && before > 0) { waits = waits.concat([before]); return }
+        undoNow(which)
+    }
+    function undoNow(which) {
         const step = which || steps[steps.length - 1]
         if (!step) { toast.show("Nothing to undo"); return }
         steps = steps.filter(s => s.sid !== step.sid)

@@ -48,14 +48,17 @@ class ArgsFrom(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = Path(tmp, "a"), Path(tmp, "b")
             a.mkdir(); b.mkdir()
-            count = max(20000, os.sysconf("SC_ARG_MAX") // 100)
+            # The kernel takes at most 6 MB of arguments whatever the stack (3/4 of _STK_LIM): an unlimited stack's
+            # ARG_MAX is no count of files to make
+            arg_max = min(os.sysconf("SC_ARG_MAX"), 6 << 20)
+            count = max(20000, arg_max // 100)
             paths = []
             for i in range(count):
                 p = a / ("%06d-" % i + "x" * 113)
                 p.touch()
                 paths.append(str(p))
             size = sum(len(p) + 1 for p in paths)
-            self.assertGreater(size, os.sysconf("SC_ARG_MAX"))
+            self.assertGreater(size, arg_max)
             d = run(["move", "--into", b, "--"] + paths)
             self.assertEqual(len(d["moved"]), count)
             self.assertEqual(len(os.listdir(b)), count)
