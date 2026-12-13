@@ -55,14 +55,23 @@ function span(b, columns) { return b.width === "full" ? columns : Number.isInteg
 // as its span, and go to the next line when this one is full. The grid has as many columns as fit (`columns`), or only
 // as many as the cards take when they all fit on one line, so three share the page a third each; a shorter line under a
 // full one keeps the columns above it rather than stretching. spans: how many columns each is, `columns` for one that
-// takes a line of its own. Edges are rounded from the line's start, so the columns line up and a full line ends at the
+// takes a line of its own, which doesn't change the others' columns. Edges are rounded from the line's start, so the columns line up and a full line ends at the
 // page's edge, where Flow begins the next
 function widths(spans, columns, width, gap) {
-    const used = spans.reduce((a, b) => a + b, 0)
-    const one = (width + gap) / Math.max(1, Math.min(columns, used))
+    // The longest line of cards: one of the whole page (a full card, an open group) is a line of its own and no measure
+    // of the others, which would else stand on columns as narrow as a page of them can have
+    let used = 0, line = 0
+    for (const s of spans) {
+        if (s >= columns) { line = 0; continue }
+        if (line + s > columns) line = 0
+        line += s
+        used = Math.max(used, line)
+    }
+    const one = (width + gap) / (used || columns)
     const out = []
     let from = 0
     for (const s of spans) {
+        if (s >= columns) { out.push(Math.max(0, width)); from = columns; continue }
         if (from + s > columns) from = 0
         out.push(Math.max(0, Math.round((from + s) * one) - Math.round(from * one) - gap))
         from += s

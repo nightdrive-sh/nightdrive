@@ -283,7 +283,7 @@ ShellRoot {
                 plain: keys(plain, {}), page: keys(page, {}), opened: keys(page, { g: true, "s:s2": true }),
                 followed: Page.followed(types, [page]),
                 spans: [[{}, 3], [{ width: 2 }, 3], [{ width: 5 }, 3], [{ width: "full" }, 7], [{ width: 4 }, 1], [{ width: "half" }, 4], [{ width: 2.5 }, 4]].map(a => Page.span(a[0], a[1])),
-                widths: [[[1, 1, 1], 6, 1240, 8], [[2, 1, 1], 4, 800, 8], [[1, 1, 1, 1, 1], 4, 1001, 8], [[1, 1], 2, 0, 8], [[3, 3, 1], 4, 800, 8], [[1, 1, 4], 4, 800, 8]].map(a => Page.widths(...a)),
+                widths: [[[1, 1, 1], 6, 1240, 8], [[2, 1, 1], 4, 800, 8], [[1, 1, 1, 1, 1], 4, 1001, 8], [[1, 1], 2, 0, 8], [[3, 3, 1], 4, 800, 8], [[1, 1, 4], 4, 800, 8], [[1, 1, 6], 6, 1240, 8], [[6], 6, 1240, 8]].map(a => Page.widths(...a)),
                 down: go(0, 0, 1), downFar: go(2, 0, 1), up: go(4, 0, -1), right: go(0, 1, 0), left: go(0, -1, 0), end: go(4, 0, 1),
                 over: Page.moved(page, at("l"), -1), past: Page.moved(page, at("l"), 1), within: Page.moved(page, at("g"), 1),
                 together: [some.on, some.bright, some.lit, some.of], none: Groups.together(lights, ["d"]).usable,
@@ -313,8 +313,9 @@ class Window(unittest.TestCase):
             "plain": ["light.a", "light.b"], "page": ["g", "n", "z", "s:s2"], "opened": ["g", "g/light.a", "n", "z", "s:s2", "l"],
             "followed": ["light.a", "lock.a"],                               # the unknown block's isn't asked for
             "spans": [1, 2, 3, 7, 1, 1, 1], "down": 3,
-            # One line shares the page; a line under a full one keeps its columns, a card of two as wide as two and their gap
-            "widths": [[408, 408, 408], [396, 194, 194], [244, 245, 244, 244, 244], [0, 0], [598, 598, 194], [194, 194, 800]], "downFar": 3, "up": 3, "right": 1, "left": -1, "end": -1,
+            # One line shares the page; a line under a full one keeps its columns; a line of its own narrows no other
+            "widths": [[408, 408, 408], [396, 194, 194], [244, 245, 244, 244, 244], [0, 0], [598, 598, 194], [396, 396, 800],
+                       [616, 616, 1240], [1240]], "downFar": 3, "up": 3, "right": 1, "left": -1, "end": -1,
             "over": {"section": "s1", "index": 3}, "past": None, "within": {"section": "s1", "index": 1},
             "together": [True, 0.75, 2, 4], "none": False, "steps": [60, 10, 0, 1],
             "nums": ["21.5", "1235", "0.04", "0", "", "-3.4"], "snap": [40, 100, 21.5],
