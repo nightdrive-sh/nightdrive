@@ -195,7 +195,9 @@ class ZoomView:
         if not ok:
             return False
         a = self.scroll.get_allocation()
-        self.pan = (self.edge(x, a.width), self.edge(y, a.height))
+        # Only toward where there is more to see: in Fit, or a picture smaller than the window, nothing pans
+        self.pan = (self.edge(x, a.width, self.scroll.get_hadjustment()),
+                    self.edge(y, a.height, self.scroll.get_vadjustment()))
         if self.pan != (0, 0) and not self.pan_timer:
             self.pan_timer = GLib.timeout_add(TICK, self.pan_step)
         at_top = y <= REVEAL_EDGE and a.width / 3 <= x <= a.width * 2 / 3
@@ -208,22 +210,26 @@ class ZoomView:
         return False   # gtk-vnc gets it too
 
     @staticmethod
-    def edge(pos, size):
-        if pos < EDGE:
+    def edge(pos, size, adj):
+        """The pan's speed on one axis: below 0 toward its start, above toward its end, 0 where it can't move."""
+        if pos < EDGE and adj.get_value() > adj.get_lower():
             return -PAN_SPEED * (EDGE - pos) / EDGE
-        if pos > size - EDGE:
+        if pos > size - EDGE and adj.get_value() < adj.get_upper() - adj.get_page_size():
             return PAN_SPEED * (pos - (size - EDGE)) / EDGE
         return 0
 
     def pan_step(self):
+        pan = []
         for adj, v in ((self.scroll.get_hadjustment(), self.pan[0]), (self.scroll.get_vadjustment(), self.pan[1])):
             top = adj.get_upper() - adj.get_page_size()
-            if v and top > 0:
-                adj.set_value(min(top, max(adj.get_lower(), adj.get_value() + v)))
+            nv = min(top, max(adj.get_lower(), adj.get_value() + v)) if v and top > 0 else adj.get_value()
+            adj.set_value(nv)
+            pan.append(v if nv not in (adj.get_lower(), top) else 0)   # at the end: nothing more that way
+        self.pan = tuple(pan)
         if self.pan == (0, 0):
             self.pan_timer = 0
             return False
-        return True   # it goes on while the pointer rests at the edge (no motion comes then)
+        return True   # it goes on while the pointer rests at the edge (no motion comes then), until the end
 
     def left(self, _w, _event):
         self.pan = (0, 0)

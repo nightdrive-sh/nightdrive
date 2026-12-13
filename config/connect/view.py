@@ -65,6 +65,8 @@ class View:
         # Its grab sequence (Ctrl+Alt by default) would take the pointer, which we never want, and eat those keys
         d.set_grab_keys(GtkVnc.GrabSequence.new([Gdk.KEY_Pause, Gdk.KEY_Scroll_Lock, Gdk.KEY_Sys_Req]))
         d.connect("vnc-initialized", self.initialized)
+        # its screen's size changing there (a mode, a rotation): the picture's size here follows (#5065)
+        d.connect("vnc-desktop-resize", lambda _d, w, h: self.zoom.framebuffer(w, h))
         d.connect("vnc-disconnected", self.disconnected)
         d.connect("vnc-error", lambda _d, msg: self.fail(msg))
         d.connect("vnc-auth-failure", lambda _d, msg: self.fail(f"it asked for a password ({msg})"))
@@ -90,7 +92,9 @@ class View:
             raise SystemExit(f"Can't reach the screen's socket: {e.strerror}") from None
         d.open_fd(self.sock.fileno())
         self.win.show_all()
-        self.zoom.track_monitor(self.win.get_window())
+        # Wayland tells GTK 3 the window's monitor only once it is shown there, and moving it to another at the same
+        # size sends no configure-event: looked at again each second (no hyprctl, only GDK's own answer)
+        GLib.timeout_add_seconds(1, lambda: self.zoom.track_monitor(self.win.get_window()) or True)
         d.grab_focus()
 
     def initialized(self, d):
