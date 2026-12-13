@@ -66,6 +66,7 @@ Item {
     Tip {
         x: parent.width - width; y: parent.height + 8
         c: root.c; hovered: hover.hovered; keys: root.tv ? "" : "m"
-        text: (root.named ? "" : "Game Mode: ") + "the CPU at full speed, so games don't stutter"
+        maxWidth: 330; wrap: true
+        text: "Game Mode disables CPU power saving so the games stutter less. Consumes more power and battery."
     }
 }

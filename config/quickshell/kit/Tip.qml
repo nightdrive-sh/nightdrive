@@ -14,6 +14,7 @@ Item {
     property string keys
     property bool hovered: false
     property real maxWidth: 0              // a longer text is cut short with …; 0: as long as it is
+    property bool wrap: false              // past maxWidth it goes on to the next line instead (a sentence or two)
     readonly property int delay: 500       // ms under the pointer before it shows
     readonly property int edge: 6          // kept this far inside the window
     Timer { id: wait; interval: root.delay; running: root.hovered && root.text !== "" }
@@ -35,7 +36,7 @@ Item {
         parent: root.shown && root.over ? root.over : root
         visible: root.shown
         z: 1000
-        implicitWidth: row.implicitWidth + 20; implicitHeight: 32
+        implicitWidth: row.implicitWidth + 20; implicitHeight: root.wrap ? Math.max(32, row.implicitHeight + 16) : 32
         width: implicitWidth; height: implicitHeight
         radius: 8
         color: root.c.solid
@@ -47,7 +48,8 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 width: root.maxWidth > 0 ? Math.min(implicitWidth, root.maxWidth) : implicitWidth
-                elide: Text.ElideRight
+                elide: root.wrap ? Text.ElideNone : Text.ElideRight
+                wrapMode: root.wrap ? Text.WordWrap : Text.NoWrap
                 textFormat: Text.PlainText       // a tip can be data (a sender's address or path): never HTML
                 text: root.text; color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
