@@ -325,8 +325,9 @@ Item {
 
     // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do. With headings
     // it is in the list's content, so it scrolls with the first one; without, in the page, right over the first row
-    // (#5072): as far under New task as it goes (Jari: nearer it was too close), its end in the 3 px the row's ground
-    // leaves at its top, and lower than in a list to fit. Its right edge is under the header's buttons' (the list reaches 32 px further, for the rows' highlight)
+    // (#5072), 20 px under New task (Jari: nearer it was too close); a compact page has less room, so there it goes as
+    // low as it can, its end in the 3 px the row's ground leaves at its top. Less high than in a list, to fit. Its right
+    // edge is under the header's buttons' (the list reaches 32 px further, for the rows' highlight)
     AppButton {
         id: filterButton
         parent: page.headed ? list.contentItem : page
@@ -335,7 +336,7 @@ Item {
         z: 3
         height: page.headed ? implicitHeight : 24
         x: (page.headed ? 0 : list.x) + list.width - 32 - width
-        y: page.headed ? list.originY + 33 - height : list.y + 2 - height
+        y: page.headed ? list.originY + 33 - height : list.y + (page.c.compact ? 2 : -2) - height
         quiet: page.kindFilter === ""
         on: page.kindFilter !== ""
         glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"

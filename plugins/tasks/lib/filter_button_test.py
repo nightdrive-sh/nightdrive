@@ -151,7 +151,7 @@ DRIVER = r"""
 
 # From the list's right edge (the rows' highlight reaches 32 px past the buttons) and its top
 AT = "32,5"         # level with the first heading
-UNDER_NEW = "32,-22"    # between New task and the list: a view without headings (#5072)
+UNDER_NEW = "32,-26"    # between New task and the list: a view without headings (#5072)
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
