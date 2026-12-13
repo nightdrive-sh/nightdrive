@@ -40,11 +40,13 @@ Column {
         m.settle()
     }
     function settle() { m.settling = true; settleTimer.restart() }
-    // A mouse click may act; a key always may (it was aimed at what is selected now)
-    function mouseOk() { return !m.settling || MenuPointer.pointerAway }
-    // Esc (shell.qml): an open row closes first, its row selected again; false when nothing was open
+    // A mouse click may act. Keys don't ask (the rows' navActivate goes past it): Enter is aimed at what is selected now.
+    // Not MenuPointer.pointerAway, which a key leaves on till the mouse moves, and a double click doesn't move it
+    function mouseOk() { return !m.settling }
+    // Esc (shell.qml): an open row closes first, its row selected again; false when nothing open is shown (a row that
+    // went away with its section or lost its buttons clears openRow, TailscalePeer.qml), and the menu closes
     function navEscape() {
-        if (m.openPeer === "") return false
+        if (m.openPeer === "" || !m.openRow) { m.openPeer = ""; return false }
         const row = m.openRow
         m.openPeer = ""
         m.openRow = null
@@ -176,7 +178,8 @@ Column {
                 label: sec.list.length + (sec.list.length === 1 ? " offline device" : " offline devices")
                 checkIcon: m.offlineOpen ? "chevron-down" : "chevron-right"
                 checkIconSize: 13
-                onClicked: if (m.mouseOk()) { m.offlineOpen = !m.offlineOpen; m.settle() }
+                function navActivate() { m.offlineOpen = !m.offlineOpen; m.settle() }   // a key: no wait
+                onClicked: if (m.mouseOk()) navActivate()
             }
             Repeater {
                 model: sec.modelData.online || m.offlineOpen ? sec.list : []
@@ -206,7 +209,8 @@ Column {
                     detail: other.modelData.peers.length + (other.modelData.peers.length === 1 ? " device" : " devices")
                     checkIcon: other.open ? "chevron-down" : "chevron-right"
                     checkIconSize: 13
-                    onClicked: if (m.mouseOk()) { m.openOwner = other.open ? "" : other.modelData.owner; m.settle() }
+                    function navActivate() { m.openOwner = other.open ? "" : other.modelData.owner; m.settle() }
+                    onClicked: if (m.mouseOk()) navActivate()
                 }
                 Repeater {
                     model: other.open ? other.modelData.peers : []

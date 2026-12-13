@@ -34,7 +34,8 @@ Rectangle {
     readonly property alias mainRow: row   // for the menu and its test
     readonly property alias copyButton: copy
     readonly property bool open: actions.length > 0 && menu.openPeer === key
-    onOpenChanged: if (open) menu.openRow = row
+    onOpenChanged: menu.openRow = open ? row : menu.openRow === row ? null : menu.openRow
+    Component.onDestruction: if (menu.openRow === row) menu.openRow = null   // its section closed, or it left the list
     Component.onCompleted: if (open) menu.openRow = row   // a refresh that changed the list makes the rows anew
     // Room for three buttons side by side, whichever are there, so a fourth or a missing one never resizes the others
     readonly property int slots: 3
@@ -60,7 +61,8 @@ Rectangle {
             opacity: peer.modelData.online ? 1 : 0.5
             interactive: peer.actions.length > 0
             padded: true   // in line with the rows that open, whose padding a clickable row has
-            onClicked: if (peer.menu.mouseOk()) peer.menu.toggleRow(peer.key)
+            function navActivate() { peer.menu.toggleRow(peer.key) }   // a key: no wait (mouseOk)
+            onClicked: if (peer.menu.mouseOk()) navActivate()
         }
         TailscaleCopy { id: copy; menu: peer.menu; ip: peer.modelData.ip; row: row }
     }
@@ -85,6 +87,7 @@ Rectangle {
                 label: wake && peer.waking ? "" : modelData.label
                 busy: wake && peer.waking
                 usable: !busy
+                function navActivate() { if (usable) peer.act(modelData.id) }   // a key: no wait (mouseOk)
                 onClicked: if (peer.menu.mouseOk()) peer.act(modelData.id)
             }
         }

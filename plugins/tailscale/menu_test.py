@@ -83,7 +83,8 @@ FloatingWindow {
     function opened() { const p = peers(); return Object.keys(p).filter(k => p[k].open) }
     // A mouse click at an item's middle, or at a point of the window (a double click's second press, after a move)
     function click(it) { const c = it.mapToItem(bg, it.width / 2, it.height / 2); clickAt(c.x, c.y); return c }
-    function clickAt(x, y) { MenuPointer.pointerAway = false; events.mouseClick(bg, x, y, Qt.LeftButton, Qt.NoModifier, -1) }
+    // Clicks come with MenuPointer.pointerAway as a shot left it (true), as after a key: it doesn't let one past the wait
+    function clickAt(x, y) { events.mouseClick(bg, x, y, Qt.LeftButton, Qt.NoModifier, -1) }
     function shot(name) {
         const dir = Quickshell.env("MENU_SHOTS")
         MenuPointer.pointerAway = true   // no row lit by the last click's pointer (offscreen sends no leave)
@@ -121,10 +122,18 @@ FloatingWindow {
         },
         () => { const b = buttons(peers()["workstation-upstairs"]).wake
                 out.wake.after = b.mapToItem(bg, 0, 0).x; out.wake.busy = b.busy; out.wake.label = b.label; shot("waking") },
-        () => { menu.item.toggleRow(peers()["Desk-PC"].key) },
-        () => { out.keys = { open: opened() }; buttons(peers()["Desk-PC"]).wake.navActivate() },   // Enter on it
+        () => {   // Enter on the row, then at once on its Wake: keys don't wait
+            menu.item.settle()   // as right after a click
+            peers()["Desk-PC"].mainRow.navActivate()
+            out.keys = { open: opened() }
+            buttons(peers()["Desk-PC"]).wake.navActivate()
+        },
         () => { const back = menu.item.navEscape()
                 out.keys.back = back && back.label; out.keys.after = opened(); out.keys.again = menu.item.navEscape() },
+        () => {   // an open row that went away with its section: Esc closes the menu, not a row no one sees
+            menu.item.toggleRow(peers()["workstation-upstairs"].key); menu.item.offlineOpen = false
+        },
+        () => { out.gone = menu.item.navEscape(); menu.item.offlineOpen = true },
         () => { menu.item.toggleRow(peers()["server"].key) },
         () => { buttons(peers()["server"]).ssh.navActivate() },
         () => { menu.active = false },   // closed while it waits
@@ -226,6 +235,7 @@ class Menu(unittest.TestCase):
         k = self.r["keys"]
         self.assertEqual(k["open"], ["Desk-PC"])
         self.assertEqual((k["back"], k["after"], k["again"]), ("Desk-PC", [], False), k)
+        self.assertIs(self.r["gone"], False, "a row out of sight isn't closed by Esc: the menu is")
 
     def test_the_presses_ran_once_each(self):
         self.assertEqual(sorted(self.calls), ["terminal -- bash -c ssh \"$1\"; [ $? = 255 ] && read -rsn1 -p \"Press a key to close\" _ server",
