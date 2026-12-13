@@ -2,9 +2,10 @@
 takes and what else it may say. The check of a layout reads it, the window gets it with the rooms (cli.py's show), and
 so will Claude's tool (#5069), so none of them can know a type the others don't.
 
-A block is {id, type, entity | entities, name?, glyph?, …}. `name` and `glyph` are the user's own; without them the window
-shows Home Assistant's name and the type's glyph. What a block says never decides whether opening something asks: that
-is read from the entity each time (guard.py).
+A block is {id, type, entity | entities, name?, glyph?, width?, …}. `name` and `glyph` are the user's own; without them
+the window shows Home Assistant's name and the type's glyph. `width` is how many cards wide it is in a section shown as
+cards (#5088). What a block says never decides whether opening something asks: that is read from the entity each time
+(guard.py).
 """
 import re
 
@@ -12,6 +13,7 @@ ENTITY = re.compile(r"[a-z_]+\.[a-z0-9_]+\Z")
 GLYPH = re.compile(r"[a-z0-9-]{1,60}\Z")       # an Icons name; one it doesn't have shows the type's own
 MAX_NAME = 80
 MAX_ENTITIES = 60         # in one group of lights
+WIDTHS = (2, 3, 4, 5, "full")     # a card's, in cards; none: one. "full": the page's, however many cards that is
 
 # type → domains: the entities it takes; many: `entities`, a list, which may be left out (then the page's own lights);
 # flags: what else it may say, on or off; label and glyph: what the window's menus call it
@@ -32,6 +34,10 @@ TYPE_OF = {d: t for t, spec in TYPES.items() for d in spec["domains"] if not spe
 
 def entity_ok(eid, kind):
     return isinstance(eid, str) and bool(ENTITY.match(eid)) and eid.split(".", 1)[0] in TYPES[kind]["domains"]
+
+
+def width_ok(w):
+    return type(w) in (int, str) and w in WIDTHS        # not True or 2.0, which are equal to numbers
 
 
 def problem(b):
@@ -59,6 +65,8 @@ def problem(b):
         return f"name is a text of 1–{MAX_NAME} characters"
     if "glyph" in b and (not isinstance(b["glyph"], str) or not GLYPH.match(b["glyph"])):
         return "glyph is an icon's name (a Lucide one: sofa)"
+    if "width" in b and b["width"] != 1 and not width_ok(b["width"]):
+        return "width is 1–5 (cards wide) or full"
     for flag in spec.get("flags", []):
         if flag in b and not isinstance(b[flag], bool):
             return f"{flag} is true or false"
@@ -66,9 +74,9 @@ def problem(b):
 
 
 def clean(b):
-    """A block as it is kept: its name and glyph dropped when they make no sense, everything else as it came. One whose
-    type or entity this Home doesn't know stays whole, so a newer Home's block isn't lost here: the window shows "Needs
-    a newer Home" in its place. None for what can't be a block at all."""
+    """A block as it is kept: its name, glyph and width dropped when they make no sense, everything else as it came. One
+    whose type or entity this Home doesn't know stays whole, so a newer Home's block isn't lost here: the window shows
+    "Needs a newer Home" in its place. None for what can't be a block at all."""
     if not isinstance(b, dict) or not isinstance(b.get("type"), str):
         return None
     out = dict(b)
@@ -82,6 +90,8 @@ def clean(b):
             del out["name"]
     if "glyph" in out and not (isinstance(out["glyph"], str) and GLYPH.match(out["glyph"])):
         del out["glyph"]
+    if "width" in out and not width_ok(out["width"]):      # 1 too: that is what a card without one is
+        del out["width"]
     return out
 
 

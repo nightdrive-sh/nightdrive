@@ -232,6 +232,7 @@ ShellRoot {
                 else if (t === "-" || t === "+" || t === "=") page.step(t === "-" ? -1 : 1, false)
                 else if (t === "o" || t === "l") page.unfold()
                 else if (t === "t") edits.tint()
+                else if (t === "w") edits.widen(page.face)
                 else return false
                 return true
             }

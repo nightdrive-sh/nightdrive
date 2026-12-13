@@ -21,7 +21,7 @@ Item {
     readonly property var room: page.room
     readonly property var place: inPage ? page.place : null
     readonly property bool plain: !!room && !room.sections       // just its lights
-    readonly property bool asking: addMenu.shown || menu.shown
+    readonly property bool asking: addMenu.shown || menu.shown || widthMenu.shown
     signal removeRoomAsked()
     signal roomAsked(string id)           // a change taken back was in another room: that one shows
     signal shown(string key)              // what was added: the keys go there
@@ -164,6 +164,19 @@ Item {
         if (!colours.show(id, store.nameOf(room, own || { id: id }))) toast.show("This light has no colours to set")
     }
 
+    // How many cards wide the picked one is (#5088). In rows there is nothing to widen
+    function widen(anchor) {
+        const p = place, r = room
+        if (!p || p.kind !== "block" || p.section.view !== "cards") { toast.show("Only a card has a width: m › As cards makes the section cards"); return }
+        if (!Page.known(store.types, p.block)) return
+        const now = p.block.width || 1
+        const row = (w, text, key) => ({ text: text, keys: key, width: w, dot: w === now ? "" : "transparent", glyph: "check",
+                                         run: () => { if (w !== now) root.store.edit(["block", "width", r.id, p.block.id, String(w)], () => Qt.callLater(page.reveal)) } })
+        const rows = [1, 2, 3, 4, 5].map(n => row(n, n === 1 ? "One card" : n + " cards", String(n))).concat([row("full", "The whole page", "f")])
+        widthMenu.title = "How wide " + nameOf(p) + " is"
+        widthMenu.open(anchor || page, rows, rows.findIndex(x => x.width === now))
+    }
+
     // The menu: what is picked, its section, the page
     function rows() {
         const r = room, p = place, out = []
@@ -178,6 +191,7 @@ Item {
                 if (ok) row(name, "Icon…", "shapes", () => root.icons.ask("An icon for " + name, b.glyph || store.types[b.type].glyph, g => edit(["block", "glyph", r.id, b.id, g])))
                 if (ok && b.type === "lights") row(name, "Add a light to it…", "plus", () => root.addToGroup(p))
                 if (ok && b.type === "sensor") row(name, "Its last day as a curve", "activity", () => edit(["block", "graph", r.id, b.id, b.graph ? "off" : "on"]), { checked: !!b.graph })
+                if (ok && p.section.view === "cards") row(name, "Width…", "move-horizontal", () => root.widen(root.page.face), { keys: "w" })
                 if (store.things.trusted.indexOf(b.entity) >= 0) row(name, "Ask before it runs", "shield", () => root.store.things.distrust(b.entity), { checked: false })
                 row(name, "Take it off the page", "x", () => root.remove(), { keys: "d" })
             }
@@ -221,6 +235,25 @@ Item {
             if (e.text === "j") menu.move(1)
             else if (e.text === "k") menu.move(-1)
             else if (e.text === "m") menu.close()
+            else return
+            e.accepted = true
+        }
+        onPicked: item => item.run()
+        onClosed: root.closed()
+    }    AppMenu {
+        id: widthMenu
+        c: root.c
+        menuWidth: 240
+        rowHeight: 32
+        search: false
+        hint: "Never wider than the page"
+        // 1–5 and f pick at once
+        keyFilter: e => {
+            const i = items.findIndex(x => x.keys === e.text)
+            if (e.text === "j") widthMenu.move(1)
+            else if (e.text === "k") widthMenu.move(-1)
+            else if (e.text === "w") widthMenu.close()
+            else if (i >= 0) widthMenu.pick(i, 0)
             else return
             e.accepted = true
         }

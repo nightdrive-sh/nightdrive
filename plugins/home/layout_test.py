@@ -223,6 +223,17 @@ class Set(Base):
         self.assertEqual(self.names(), ["Kitchen", "Hall", "Study"])
         self.assertNotIn("sections", self.page("kitchen"))
 
+    def test_a_cards_width(self):
+        def put(*widths):
+            self.set(pages=[{"id": "kitchen", "sections": [{"view": "cards", "blocks": [{"type": "lights", "width": w} for w in widths]}]}])
+            return [b.get("width") for b in claude.page(self.page("kitchen"), self.things())["sections"][0]["blocks"]]
+        self.assertEqual(put(1, 2, "full"), [None, 2, "full"])
+        self.assertIn("width is 1–5", self.refused(pages=[{"id": "kitchen", "sections": [{"blocks": [{"type": "lights", "width": 6}]}]}]))
+        s = claude.page(self.page("kitchen"), self.things())
+        del s["sections"][0]["blocks"][1]["width"]               # given back without it: one card again
+        self.set(pages=[s])
+        self.assertNotIn("width", self.page("kitchen")["sections"][0]["blocks"][1])
+
     def test_old_rev(self):
         rev = history.rev(layout.stored())
         layout.rename_room("study", "Office")

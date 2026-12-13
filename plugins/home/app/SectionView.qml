@@ -3,7 +3,9 @@ import qs
 import "Page.js" as Page
 
 // A section of a page (#5068): its name, which folds it (one that is `closed` starts so), and its blocks, as rows or as
-// cards that fill the width, two abreast even on a page 320 px wide. A group opened among cards takes a line of its own.
+// cards that fill the width, two abreast even on a page 320 px wide. A card may be as wide as several
+// (a block's `width`, #5088), and goes to the next line when it doesn't fit on this one. A group opened among cards takes
+// a line of its own.
 Column {
     id: root
     required property Item page          // RoomPage
@@ -19,6 +21,7 @@ Column {
     readonly property int cardMin: 172
     readonly property int columns: Math.max(width >= 280 ? 2 : 1, Math.floor((width + gap) / (cardMin + gap)))
     readonly property real cardWidth: Math.floor((width - (columns - 1) * gap) / columns)
+    function wide(b) { const n = Page.span(b, columns); return n * cardWidth + (n - 1) * gap }
     topPadding: first ? 0 : headed ? 14 : 10
 
     BlockHeading {
@@ -54,7 +57,7 @@ Column {
                 page: root.page
                 block: modelData
                 card: root.cards
-                width: root.cards && !open ? root.cardWidth : root.width
+                width: root.cards && !open ? root.wide(modelData) : root.width
             }
         }
     }

@@ -84,11 +84,11 @@ ROOMS = [
             {"id": "b1", "type": "lights", "name": "Kitchen", "entities": ["light.kitchen_ceiling", "light.kitchen_window", "light.kitchen_table"]},
             {"id": "b2", "type": "button", "entity": "scene.evening", "glyph": "moon"},
             {"id": "b3", "type": "climate", "entity": "climate.living"},
-            {"id": "b4", "type": "sensor", "entity": "sensor.outdoor", "graph": True},
+            {"id": "b4", "type": "sensor", "entity": "sensor.outdoor", "graph": True, "width": 2},
             {"id": "b5", "type": "lock", "entity": "lock.front_door"},
             {"id": "b6", "type": "cover", "entity": "cover.blinds"},
             {"id": "b7", "type": "switch", "entity": "switch.coffee", "glyph": "coffee"},
-            {"id": "b8", "type": "slider", "entity": "number.target_soc", "glyph": "car"}]},
+            {"id": "b8", "type": "slider", "entity": "number.target_soc", "glyph": "car", "width": "full"}]},
         {"id": "s2", "title": "Doors", "blocks": [
             {"id": "c1", "type": "lock", "entity": "lock.front_door"}, {"id": "c2", "type": "cover", "entity": "cover.garage"},
             {"id": "c3", "type": "cover", "entity": "cover.blinds"}, {"id": "c4", "type": "sensor", "entity": "binary_sensor.back_door"},

@@ -47,6 +47,9 @@ function graphs(types, room) {
     return out
 }
 
+// How many cards wide a block is among `columns` of them: never more than the page has room for
+function span(b, columns) { return b.width === "full" ? columns : Math.max(1, Math.min(columns, b.width || 1)) }
+
 function sectionKey(s) { return "s:" + s.id }
 function memberKey(b, id) { return b.id + "/" + id }
 // A section has a heading when it has a name, or when it must have one to be opened or filled

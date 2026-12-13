@@ -59,7 +59,7 @@ Rectangle {
         Brightness {
             visible: head.stretch
             c: root.c
-            width: Math.min(360, head.controlsWidth - fold.width - 4)
+            width: Math.min(head.card ? Infinity : 360, head.controlsWidth - fold.width - 4)
             anchors.verticalCenter: parent.verticalCenter
             value: root.now.on ? root.now.bright : 0
             onChosen: p => { root.clicked(); root.store.setBright(root.lit(), p) }

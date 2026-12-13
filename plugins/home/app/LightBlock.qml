@@ -38,8 +38,9 @@ BlockFrame {
     Brightness {
         visible: root.stretch
         c: root.c
-        // Right next to its percentage, at most 360 wide: a long track in a wide window is a long way for the pointer
-        width: Math.min(360, root.controlsWidth - (swatch.visible ? swatch.width + 8 : 0))
+        // Right next to its percentage, at most 360 wide: a long track in a wide window is a long way for the pointer. A card
+        // is as wide as the user made it, and its slider fills it
+        width: Math.min(root.card ? Infinity : 360, root.controlsWidth - (swatch.visible ? swatch.width + 8 : 0))
         value: root.on ? root.light.bright : 0
         onChosen: p => { root.clicked(); root.store.setBright([root.entity], p) }
     }

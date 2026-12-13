@@ -15,6 +15,7 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | `o` | Open a group's lights, or a closed section |
 | `t` | A light's colour and warmth |
 | `a` | All the room's lights off, or on when all are off |
+| `w` | How wide a card is (in a section shown as cards): as 1–5 cards or the whole page |
 | `n` or ⌘N | Add a light, or anything else, from Home Assistant: type to find it |
 | `m` or a right click | Change what is picked, its section or the page |
 | ⌘⇧N | New room |
@@ -45,7 +46,7 @@ In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card
 | Covers | Blinds, garage doors, gates: open, stop, close |
 | Locks | Lock, unlock |
 
-A page can be split into sections (`m` › New section), each with a name, as rows or cards, and closed until opened if you like. A light you add joins the room's own, which `a` and the room's number mean, unless it is another room's: then it is only shown here too. The rooms can have icons of their own, and headings over them in the sidebar (Downstairs).
+A page can be split into sections (`m` › New section), each with a name, as rows or cards, and closed until opened if you like. A card can be 2–5 cards wide, or the whole page (`w`, or `m` › Width): its slider or curve grows with it, and in a narrow window it is as wide as fits. A light you add joins the room's own, which `a` and the room's number mean, unless it is another room's: then it is only shown here too. The rooms can have icons of their own, and headings over them in the sidebar (Downstairs).
 
 ## Taking a change back
 

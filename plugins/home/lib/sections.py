@@ -230,7 +230,8 @@ def add_block(rid, sid, kind, ids):
 
 
 def set_field(rid, bid, key, value):
-    """A block's name, glyph or flag; an empty one takes it away (Home Assistant's name, the type's glyph, off)"""
+    """A block's name, glyph, width or flag; an empty one takes it away (Home Assistant's name, the type's glyph, one
+    card, off)"""
     if key == "name":
         value = title_of(value)
 
@@ -238,9 +239,9 @@ def set_field(rid, bid, key, value):
         s, i = block_at(room, bid)
         b = dict(s["blocks"][i])
         b.pop(key, None)
-        if value:
+        if value is not None and value is not False and value != "":     # 0 is a width to refuse, not none
             b[key] = value
-        why = blocks.problem(b) if value else None
+        why = blocks.problem(b) if key in b else None
         if why:
             raise Refused(why)
         s["blocks"][i] = b

@@ -27,7 +27,8 @@ QtObject {
             Shared.like(["back", "close"], "h  Esc", "Back to the rooms")] },
         { title: "Among cards", keys: [
             ["← ↑ ↓ →  h j k l", "The card that way (from the left ones, the rooms)"],
-            ["−  +", "Dim or brighten, a step down or up (in rows too)"]] },
+            ["−  +", "Dim or brighten, a step down or up (in rows too)"],
+            ["w", "How wide the card is: 1–5 cards, the whole page"]] },
         { title: "Changing a page", keys: [
             Shared.line("new", "Add a light, or anything else from Home Assistant"),
             ["m", "What is picked: cards, sections, icons, a curve"],

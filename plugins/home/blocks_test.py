@@ -35,13 +35,15 @@ class Blocks(unittest.TestCase):
     def test_problems(self):
         for good in ({"type": "light", "entity": "light.a"}, {"type": "lights"}, {"type": "lights", "entities": ["light.a"]},
                      {"type": "sensor", "entity": "binary_sensor.a", "graph": True, "name": "Ovi", "glyph": "door-open"},
-                     {"type": "button", "entity": "script.x"}):
+                     {"type": "button", "entity": "script.x"}, {"type": "lights", "width": 5}, {"type": "lights", "width": "full"},
+                     {"type": "lights", "width": 1}):
             self.assertIsNone(blocks.problem(good), good)
         for bad in (None, {}, {"type": "hologram"}, {"type": "light"}, {"type": "light", "entity": "switch.a"},
                     {"type": "light", "entity": "light.a\n"}, {"type": "light", "entity": ["light.a"]}, {"type": []},
                     {"type": "lights", "entities": []}, {"type": "lights", "entities": ["light.a", "lock.b"]},
                     {"type": "lights", "entity": "light.a"}, {"type": "switch", "entity": "switch.a", "name": " "},
-                    {"type": "switch", "entity": "switch.a", "glyph": "<b>"}, {"type": "sensor", "entity": "sensor.a", "graph": "yes"}):
+                    {"type": "switch", "entity": "switch.a", "glyph": "<b>"}, {"type": "sensor", "entity": "sensor.a", "graph": "yes"},
+                    *({"type": "lights", "width": w} for w in (0, 6, 2.5, "2", "wide", None, [2]))):
             self.assertIsInstance(blocks.problem(bad), str, bad)
 
     def test_every_type_is_drawn_and_done(self):
@@ -88,6 +90,12 @@ class Layout(Settings):
         self.assertEqual(s["blocks"][0], NEWER)
         self.assertEqual([b["type"] for b in s["blocks"]], ["hologram", "lock", "light"])
         self.assertEqual(set(s["blocks"][1]), {"id", "type", "entity"})
+
+    def test_widths(self):
+        wide = [2, 5, "full", 1, 6, True, 2.0, "3", None, [2]]
+        layout.ndsettings.update("home", {"rooms": [{"id": "r", "name": "R", "sections": [
+            {"view": "cards", "blocks": [{"type": "lights", "width": w} for w in wide]}]}]})
+        self.assertEqual([b.get("width") for b in self.page()["sections"][0]["blocks"]], [2, 5, "full"] + [None] * 7)
 
     def test_ids_hold(self):
         twice = {"id": "same", "type": "light", "entity": "light.a"}
@@ -218,6 +226,17 @@ class Edits(Settings):
                 edits.WORDS[word](args)
         self.assertEqual(layout.stored(), before)
 
+    def test_a_cards_width(self):
+        sections.set_view("r1", "", "cards")
+        bid = self.page()["sections"][0]["blocks"][0]["id"]
+        for said, kept in (("3", 3), ("full", "full"), ("1", None), ("5", 5)):
+            edits.block(["width", "r1", bid, said])
+            self.assertEqual(self.page()["sections"][0]["blocks"][0].get("width"), kept)
+        for said in ("0", "6", "-2", "wide", ""):
+            with self.assertRaises(layout.Refused, msg=said):
+                edits.block(["width", "r1", bid, said])
+        self.assertEqual(self.page()["sections"][0]["blocks"][0]["width"], 5)
+
     def test_limits_refuse_and_never_cut(self):
         many = [{"type": "switch", "entity": f"switch.s{i}"} for i in range(sections.MAX_BLOCKS + 5)]
         layout.save([{"id": "r", "name": "R", "lights": [], "sections": [{"id": "s", "blocks": many}]}])
@@ -263,6 +282,7 @@ ShellRoot {
             console.warn("RESULT " + JSON.stringify({
                 plain: keys(plain, {}), page: keys(page, {}), opened: keys(page, { g: true, "s:s2": true }),
                 followed: Page.followed(types, [page]),
+                spans: [[{}, 3], [{ width: 2 }, 3], [{ width: 5 }, 3], [{ width: "full" }, 7], [{ width: 4 }, 1]].map(a => Page.span(a[0], a[1])),
                 down: go(0, 0, 1), downFar: go(2, 0, 1), up: go(4, 0, -1), right: go(0, 1, 0), left: go(0, -1, 0), end: go(4, 0, 1),
                 over: Page.moved(page, at("l"), -1), past: Page.moved(page, at("l"), 1), within: Page.moved(page, at("g"), 1),
                 together: [some.on, some.bright, some.lit, some.of], none: Groups.together(lights, ["d"]).usable,
@@ -291,7 +311,7 @@ class Window(unittest.TestCase):
         want = {
             "plain": ["light.a", "light.b"], "page": ["g", "n", "z", "s:s2"], "opened": ["g", "g/light.a", "n", "z", "s:s2", "l"],
             "followed": ["light.a", "lock.a"],                               # the unknown block's isn't asked for
-            "down": 3, "downFar": 3, "up": 3, "right": 1, "left": -1, "end": -1,
+            "spans": [1, 2, 3, 7, 1], "down": 3, "downFar": 3, "up": 3, "right": 1, "left": -1, "end": -1,
             "over": {"section": "s1", "index": 3}, "past": None, "within": {"section": "s1", "index": 1},
             "together": [True, 0.75, 2, 4], "none": False, "steps": [60, 10, 0, 1],
             "nums": ["21.5", "1235", "0.04", "0", "", "-3.4"], "snap": [40, 100, 21.5],
