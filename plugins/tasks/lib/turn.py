@@ -128,7 +128,7 @@ def argv(spec, resume, extras=False):
         if spec.get(flag):
             a += [f"--{flag}", spec[flag]]
     # A project manager's rules (pm.py), an app's (chat.py): this turn's, not the conversation's first (#5078)
-    a += system_prompt.args(spec["claude"], spec.get("system"))
+    a += system_prompt.args(spec, child_env(spec))
     # Auto as the user's terminal sessions, or plan for Create plan (Claude looks and asks before it changes
     # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
     denied = [] if extras else list(EXTRAS)
@@ -303,7 +303,9 @@ def main(sid):
     recover(sent_path, queue_path, give_back)       # from a turn.py that was killed (#4703)
     try:
         while prompt and not stopped:
-            spec["mode"] = current_mode(spec_path, spec["mode"])     # do once a plan is approved (plan_mode.py)
+            spec["mode"] = current(spec_path, "mode", spec["mode"])     # do once a plan is approved (plan_mode.py)
+            # Written with a message the held process took, which had its own: this new one can have them (#5078)
+            spec["system"] = current(spec_path, "system", spec.get("system"))
             begin(prompt)
             extras = wants_extras(prompt)
             if extras and not spec.get("project") and not extras_path.exists():
@@ -555,9 +557,10 @@ def store_write(path, text):
     os.replace(tmp, path)
 
 
-def current_mode(spec_path, was):
+def current(spec_path, key, was):
+    """The spec's value as the file has it now"""
     try:
-        return json.loads(spec_path.read_text(encoding="utf-8")).get("mode") or was
+        return json.loads(spec_path.read_text(encoding="utf-8")).get(key) or was
     except (OSError, ValueError):
         return was
 

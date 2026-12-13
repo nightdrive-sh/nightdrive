@@ -159,6 +159,12 @@ class Ask(unittest.TestCase):
         self.assertEqual((work["session"], work["resumed"]), (sid, True))
         a = self.calls(log, 2)[1]["argv"]
         self.assertEqual(flag(a, "--permission-mode"), ["auto"])
+        # Ask's rules (change nothing) aren't the work's, in this turn or later ones: not from a record either (#5078)
+        self.done(sid)
+        self.tasks("say", "1", "Go on")
+        for call in self.calls(log, 3)[1:]:
+            self.assertNotIn("--append-system-prompt", call["argv"])
+            self.assertEqual(flag(call["argv"], "--system-prompt-snapshot"), ["off"])
 
     def test_several_the_busy_ones_skipped(self):
         self.tasks("add", "--list", "Nightdrive", "--", "Second")

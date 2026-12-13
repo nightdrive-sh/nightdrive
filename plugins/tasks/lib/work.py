@@ -307,6 +307,8 @@ def _start(ref, kind, text, model, effort, given, opener, acct, extra):
     # place() for its turn (a done task's session given a message: #4013's crashed in a removed folder, #4015)
     tidy(but=task.get("UID"))
     kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener, config=conf)
+    if kept.get("asked"):
+        kept = runs.remember(sid, unruled=True)     # every turn of it: Ask's rules may be recorded in it (#5078)
     runs.forget(sid, "asked")   # work in the session Ask began, where the work goes too (no worktree)
     resumed = bool(transcript(sid))
     left = []
@@ -324,7 +326,7 @@ def _start(ref, kind, text, model, effort, given, opener, acct, extra):
         how = runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
                           kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""),
                           config=account.env_value(conf) or "", env=connectors.env(lst),
-                          mcp=mcp_servers.servers(lst, conf, folder(lst)))
+                          mcp=mcp_servers.servers(lst, conf, folder(lst)), unruled=bool(kept.get("unruled")))
     except BaseException:
         runs.put_back(sid, left)        # its turn didn't come: they wait on (#4703). text is its sender's to try again
         raise

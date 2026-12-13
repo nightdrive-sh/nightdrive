@@ -10,7 +10,6 @@ An older Claude Code doesn't know the flag and ends at once on one it doesn't kn
 tens of milliseconds): a version would have to be known for every computer's own.
 """
 
-import functools
 import re
 import subprocess
 
@@ -18,19 +17,19 @@ FLAG = "--system-prompt-snapshot"
 HELP_WAIT = 10      # s: an old or a busy computer's; without an answer the turn goes on without the flag
 
 
-@functools.lru_cache(maxsize=None)
-def knows_flag(claude):
-    """Whether this Claude Code has FLAG; once per turn.py, so an update is seen by the next one"""
+def knows_flag(claude, env):
+    """Whether this Claude Code has FLAG. env: the turn's, as one that is a script finds its node by its PATH"""
     try:
-        r = subprocess.run([claude, "--help"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        r = subprocess.run([claude, "--help"], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=HELP_WAIT)
     except (OSError, subprocess.SubprocessError):
         return False        # one that can't start says so as the turn does
     return r.returncode == 0 and bool(re.search(re.escape(FLAG) + r"(?![\w-])", r.stdout))
 
 
-def args(claude, system):
-    """Claude Code's flags for it, on every turn: nothing of them is kept with the conversation"""
-    if not system:
-        return []
-    return ["--append-system-prompt", system, *([FLAG, "off"] if knows_flag(claude) else [])]
+def args(spec, env):
+    """Claude Code's flags for the spec's turn, on every turn: nothing of them is kept with the conversation. unruled: work
+    in a session an Ask turn began, whose recorded rules (change nothing) it would be told again"""
+    system = spec.get("system")
+    rules = ["--append-system-prompt", system] if system else []
+    return rules + ([FLAG, "off"] if (system or spec.get("unruled")) and knows_flag(spec["claude"], env) else [])
