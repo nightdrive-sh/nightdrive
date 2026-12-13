@@ -28,7 +28,8 @@ Item {
         if (phase === "start") start(k, p)
         else if (!active || k !== key) return          // let go of already (Esc, the page changed under it)
         else if (phase === "over") { at = p; aim() }
-        else drop()
+        else if (phase === "cancel") cancel()
+        else Qt.callLater(drop)         // a drag taken away tells so only after it isn't active any more: that drops on nothing
     }
     function start(k, p) {
         const place = page.places.find(q => q.key === k), face = page.faceOf(place)

@@ -27,7 +27,7 @@ AppRow {
     signal clicked()
     signal menuAsked()
     property bool movable: true          // a drag moves it (BlockDrag, #5095); a light opened under its group isn't
-    signal carried(string phase, point at)   // "start", "over", "drop": a drag of it, and where in the window
+    signal carried(string phase, point at)   // "start", "over", "drop", "cancel": a drag of it, and where in the window
     readonly property bool narrow: !card && width < 420
     readonly property bool below: narrow && stretch
     readonly property int side: card ? 14 : c.rowPad + indent
@@ -60,6 +60,7 @@ AppRow {
             cursorShape: Qt.ClosedHandCursor
             onActiveChanged: root.carried(active ? "start" : "drop", centroid.scenePosition)
             onCentroidChanged: if (active) root.carried("over", centroid.scenePosition)
+            onCanceled: root.carried("cancel", centroid.scenePosition)
         }
     }
     Text {
