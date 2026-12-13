@@ -36,6 +36,7 @@ COMMAND, CLAUDE, BUILD = KINDS = ("command", "claude", "build")
 NAME_MAX = 60
 GROUP_MAX = 40
 ICON = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
+ID = re.compile(r"[0-9a-f]{8}")     # new_id's
 TEXTS = ("id", "list", "name", "command", "instruction", "dir", "group", "icon", "checkout", "log")
 SWITCHES = ("confirm", "terminal", "show_result")
 

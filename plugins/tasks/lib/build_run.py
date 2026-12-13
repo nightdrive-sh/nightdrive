@@ -109,7 +109,7 @@ def run(top):
                         (", ".join(f"#{x}" for x in tasks) or "No new tasks") + f" · {build.repo_name(top)}", log,
                         running.get("by"))
     else:
-        action_end.tell(cfg, build.repo_name(top), code, f"{name} failed (exit {code})", build.repo_name(top), log,
+        action_end.tell(cfg, build.repo_name(top), code, f"{name} failed (exit {code})", action_end.tail(out), log,
                         running.get("by"))
     return code
 

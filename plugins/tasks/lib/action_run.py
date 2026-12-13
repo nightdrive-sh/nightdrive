@@ -88,7 +88,7 @@ def run(aid, where):
     action_end.tell(action, where_said, code,
                     f"{action['name']} was cut off" if lost else f"{action['name']} failed (exit {code})" if code
                     else f"{action['name']} done",
-                    f"{where_said}: {lost}" if lost else where_said, log, running.get("by"))
+                    said or where_said if code else where_said, log, running.get("by"))
     return code
 
 

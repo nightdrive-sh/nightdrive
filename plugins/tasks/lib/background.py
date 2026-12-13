@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 CARRY = ("NIGHTDRIVE_TASKS_DIR", "NIGHTDRIVE_TASKS_CONFIG", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
          "WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "XDG_CURRENT_DESKTOP",     # a terminal's
          "SSH_AUTH_SOCK", "NIGHTDRIVE_TASKS_SSH",      # an action's that runs on another computer
+         "NIGHTDRIVE_TASKS_WINDOW",      # the window that started it, told of its end (action_end.py)
          "NIGHTDRIVE_TASKS_NO_SIGNALS", "NIGHTDRIVE_BUILD_NO_NOTIFY", "NIGHTDRIVE_SIGNALS")
 
 

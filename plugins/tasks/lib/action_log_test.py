@@ -50,20 +50,24 @@ class Log(unittest.TestCase):
         self.assertEqual(said.splitlines()[-1], "line 499 ä")
         self.assertTrue(all(x.startswith("line ") for x in said.splitlines()), said)
 
-    def tell(self, answer, **action):
+    def tell(self, answer, env=None, **action):
         """What the window and the bus were told, with qs a stand-in that answers so"""
+        (self.home / "qs").write_text("")
         bin_ = self.home / "bin"
         bin_.mkdir(exist_ok=True)
-        for name, text in (("qs", f'printf "%s\\n" "$@" > {self.home}/qs; echo "{answer}"'),
+        for name, text in (("qs", f'printf "%s\\n" "$@" >> {self.home}/qs; [[ $* != *"--pid 99"* ]] && echo "{answer}"'),
                            ("signals", f'printf "%s" "$4" > {self.home}/told')):
             (bin_ / name).write_text(f"#!/bin/bash\n{text}\n")
             (bin_ / name).chmod(0o755)
         a = {"id": "ab12", "name": "List", "kind": "command", "command": "make list", "show_result": True, **action}
         with mock.patch.dict(os.environ, {"PATH": f"{bin_}:{os.environ['PATH']}", "XDG_RUNTIME_DIR": str(self.home),
                                           "NIGHTDRIVE_SIGNALS": str(bin_ / "signals")}):
-            os.environ.pop("NIGHTDRIVE_TASKS_NO_SIGNALS", None)
+            for k in ("NIGHTDRIVE_TASKS_NO_SIGNALS", "NIGHTDRIVE_TASKS_WINDOW"):
+                os.environ.pop(k, None)
+            os.environ.update(env or {})
             action_end.tell(a, "Club", 0, "List done", "Club", self.wrote("Example Member\n"), "user")
-        return (self.home / "qs").read_text().splitlines(), json.loads((self.home / "told").read_text())
+        told = self.home / "told"
+        return (self.home / "qs").read_text().splitlines(), json.loads(told.read_text()) if told.exists() else None
 
     def test_the_window_is_told_first(self):
         ipc, told = self.tell("seen")
@@ -72,6 +76,17 @@ class Log(unittest.TestCase):
         self.assertTrue(told["seen"])
         ipc, told = self.tell("", show_result=False)
         self.assertEqual((json.loads(ipc[7])["show"], told["seen"]), (False, False))
+
+    def test_the_window_that_started_it(self):
+        def to(**env):
+            ipc = self.tell("seen", env)[0]
+            return [ipc[i + 1:ipc.index("call", i)] for i, x in enumerate(ipc) if x == "ipc"]
+        open_now = ["--any-display", "-p", str(HERE.parent / "app")]
+        self.assertEqual(to(NIGHTDRIVE_TASKS_WINDOW="42"), [["--pid", "42"]])
+        self.assertEqual(to(NIGHTDRIVE_TASKS_WINDOW="99"), [["--pid", "99"], open_now])      # started again since
+        # A test window's, on tasks of its own: never the user's, which runs from the same folder
+        self.assertEqual(to(NIGHTDRIVE_TASKS_WINDOW="99", NIGHTDRIVE_TASKS_NO_SIGNALS="1"), [["--pid", "99"]])
+        self.assertEqual(to(NIGHTDRIVE_TASKS_NO_SIGNALS="1"), [])
 
     def test_what_it_printed_isnt_told(self):
         ipc, told = self.tell("")

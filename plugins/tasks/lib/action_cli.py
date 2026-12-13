@@ -256,6 +256,8 @@ def logged(a):
         action = action_store.by_id(a.log)
         if action:
             return action, next((l for l in store.lists() if l["id"] == action["list"]), None)
+        if action_store.ID.fullmatch(a.log):        # its notification was left till after
+            raise ValueError("That action has been removed, and its output with it.")
     lst = project(a)
     return action_state.find(lst, a.log), lst
 

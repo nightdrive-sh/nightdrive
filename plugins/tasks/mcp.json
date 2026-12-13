@@ -572,7 +572,7 @@
     {
       "name": "tasks_action_run",
       "title": "Run a project's action",
-      "description": "Runs one of a project's actions (tasks_actions lists them), when the user asks for what it does: \"publish the website to staging\". A command or a build goes on in the background, and this answers at once: a notification tells the user how it ended, and tasks_actions says it (last) and where its output is (log). A claude action starts its session, on a task of its own (number). One that runs already is refused. The user allows each run on screen.",
+      "description": "Runs one of a project's actions (tasks_actions lists them), when the user asks for what it does: \"publish the website to staging\". A command or a build goes on in the background, and this answers at once: Tasks or a notification tells the user how it ended, and tasks_actions says it (last) and where its output is (log). A claude action starts its session, on a task of its own (number). One that runs already is refused. The user allows each run on screen.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -592,7 +592,7 @@
     {
       "name": "tasks_action_set",
       "title": "Add or change a project's action",
-      "description": "Adds an action to a project in Nightdrive Tasks, or changes the one so called (only what you give): a button in the project's Actions menu for what it needs run by hand. Either a command (a script that needs no thinking: fast, no tokens, a notification at the end; test it first when that is harmless) or an instruction for a Claude session (when errors need judgement, or something is checked after), never both. Give confirm for what is hard to take back (production). It runs in the project's folder unless folder says otherwise, over ssh when that is on another computer (dir: HOST:PATH). The user sees what it will run and allows it on screen. Agree on it with the user first.",
+      "description": "Adds an action to a project in Nightdrive Tasks, or changes the one so called (only what you give): a button in the project's Actions menu for what it needs run by hand. Either a command (a script that needs no thinking: fast, no tokens, its end and output shown in Tasks; test it first when that is harmless) or an instruction for a Claude session (when errors need judgement, or something is checked after), never both. Give confirm for what is hard to take back (production). It runs in the project's folder unless folder says otherwise, over ssh when that is on another computer (dir: HOST:PATH). The user sees what it will run and allows it on screen. Agree on it with the user first.",
       "inputSchema": {
         "type": "object",
         "properties": {

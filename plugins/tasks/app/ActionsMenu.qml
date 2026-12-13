@@ -8,6 +8,7 @@ import "ActionRows.js" as Rows
 Item {
     id: root
     anchors.fill: parent
+    z: result.visible ? 1 : 0           // Show and Open come over a panel that is open, also one declared later (New task)
     required property QtObject c
     required property var app           // shell.qml: view, openNumber, focusMessage, askFolder, edits, started
     required property var cli
@@ -157,12 +158,15 @@ Item {
         c: root.c
         actions: root.actions
         toast: root.toast
-        onClosed: root.closed()
+        z: 1
+        // The keys back to the panel it came over, if one is open: the window's own take none under a panel
+        onClosed: if (focusBefore && root.app.covered()) focusBefore.forceActiveFocus(); else root.closed()
         onAgain: a => root.runAgain(a)
     }
     // Before one that asks first (a deploy to production): what it runs, and where
     AppConfirm {
         id: ask
+        z: 2
         property var what: null
         c: root.c
         visible: false

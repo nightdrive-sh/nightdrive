@@ -12,6 +12,7 @@ AppPanel {
     required property var actions       // Actions: starting
     required property var toast
     property string actionId: ""
+    property real since: 0              // when it opened: r waits a moment, as a key meant for the list may come then
     property var row: null              // `tasks action --json --log ID`: the action, output, cut
     readonly property bool going: !!actions.starting[actionId] || !!(row && row.running)
     signal closed()
@@ -55,6 +56,7 @@ AppPanel {
             if (!may || !may()) { may = null; return }
             row = d
             visible = true
+            since = Date.now()
             forceActiveFocus()
             if (toast.text === d.name + " started") toast.hide()    // it has ended, or goes on here
         } else row = d
@@ -68,7 +70,10 @@ AppPanel {
     property bool stick: false          // at the end, where it stays as the text is laid out, till the user moves
     function toEnd() { flick.contentY = Math.max(0, flick.contentHeight - flick.height) }
     function scroll(d) { stick = false; flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + d)) }
-    Timer { interval: 1000; repeat: true; running: root.visible && root.going; onTriggered: root.read() }
+    // Not while the window is hidden (closed, #3967), as Actions' reads: shown again, it reads at once
+    readonly property bool inSight: visible && actions.app.visible
+    onInSightChanged: if (inSight) read()
+    Timer { interval: 1000; repeat: true; running: root.inSight && root.going; onTriggered: root.read() }
     // Started again: at once the new run's, not the last one's output
     Connections {
         target: root.actions
@@ -85,9 +90,10 @@ AppPanel {
 
     onOutsideTapped: close()
     Keys.onPressed: e => {
-        const page = flick.height - 40
+        const page = flick.height - 40, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
         if (e.key === Qt.Key_Escape) close()
-        else if (AppSelection.isCopy(e)) { if (!AppSelection.copy() && row && row.output) copy() }
+        else if (AppSelection.isCopy(e) || e.key === Qt.Key_C) { if (!AppSelection.copy() && row && row.output) copy() }
+        else if (e.key === Qt.Key_R && !ctrl) { if (!e.isAutoRepeat && !going && row && Date.now() - since > 700) again(row) }
         else if (e.key === Qt.Key_Down || e.key === Qt.Key_J) scroll(48)
         else if (e.key === Qt.Key_Up || e.key === Qt.Key_K) scroll(-48)
         else if (e.key === Qt.Key_PageDown || e.key === Qt.Key_Space) scroll(page)
@@ -181,8 +187,8 @@ AppPanel {
         id: answers
         width: parent.width
         spacing: 8
-        AppButton { c: root.c; large: true; panelAnswer: true; visible: !!root.row && root.row.output !== ""; glyph: "copy"; label: "Copy"; onClicked: root.copy() }
-        AppButton { c: root.c; large: true; panelAnswer: true; busy: root.going; glyph: root.going ? "loader-circle" : "rotate-cw"; label: root.going ? "Running" : "Run again"; onClicked: if (!root.going) root.again(root.row) }
+        AppButton { c: root.c; large: true; panelAnswer: true; visible: !!root.row && root.row.output !== ""; glyph: "copy"; label: "Copy"; cap: "c"; onClicked: root.copy() }
+        AppButton { c: root.c; large: true; panelAnswer: true; busy: root.going; glyph: root.going ? "loader-circle" : "rotate-cw"; label: root.going ? "Running" : "Run again"; cap: root.going ? "" : "r"; onClicked: if (!root.going) root.again(root.row) }
         AppButton { c: root.c; large: true; panelAnswer: true; glyph: "file-text"; label: "Open as file"; onClicked: Qt.openUrlExternally(FileUrl.fromPath(root.row.log)) }
         AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; label: "Close"; cap: "Esc"; onClicked: root.close() }
     }

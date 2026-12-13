@@ -123,7 +123,7 @@ class Cli(unittest.TestCase):
         self.assertEqual((r["last"]["ok"], r["last"]["code"], r["last"]["tail"]), (False, 3, "no route"))
         d, = self.signals(1)
         self.assertEqual((d["result"], d["code"], d["title"], d["text"], d["log"], d["by"]),
-                         ("failed", 3, "Staging failed (exit 3)", "Website", r["log"], "claude"))
+                         ("failed", 3, "Staging failed (exit 3)", "no route", r["log"], "claude"))
         self.assertFalse(d["seen"])
         self.assertIn("(exit 3)", self.run_cli("action", "website").stdout)
 
@@ -149,6 +149,8 @@ class Cli(unittest.TestCase):
         self.ok("action", "website", "--edit", "List", "--no-terminal", "--show-result")
         self.assertFalse(self.ok("action", "website", "--edit", "List", "--ask", "Look")["show_result"])
         self.refused("on its task", "action", "website", "--edit", "List", "--show-result")
+        self.ok("action", "website", "--remove", "List")
+        self.refused("has been removed", "action", "--log", a["id"])
 
     def test_the_users_own_commands_are_found(self):
         mine = self.home / ".local/bin"

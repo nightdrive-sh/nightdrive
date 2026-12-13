@@ -71,10 +71,13 @@ ShellRoot {
             || actionsMenu.shown
         // What opens by itself (an action's result, #5050) waits while one of those or another panel is open, something
         // is being written (words in the field with the keys) or dragged
+        function covered() {
+            return overlaid || settingsPanel.visible || askMenu.shown || askEdit.visible || askRowEdit.visible || sheet.shown
+                || listEdits.busy
+        }
         function occupied() {
             const f = keyRoot.Window.activeFocusItem
-            return overlaid || settingsPanel.visible || askMenu.shown || askEdit.visible || askRowEdit.visible || sheet.shown
-                || listEdits.busy || dragging || taskPage.writing
+            return covered() || dragging || taskPage.writing
                 || !!f && f !== keyRoot && f.readOnly === false && typeof f.text === "string" && f.text !== ""
         }
         readonly property var actionPanel: actionsMenu      // TasksIpc's actionEnded and actionResult
