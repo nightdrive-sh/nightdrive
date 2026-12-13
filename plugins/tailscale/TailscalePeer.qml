@@ -37,11 +37,8 @@ Rectangle {
     onOpenChanged: menu.openRow = open ? row : menu.openRow === row ? null : menu.openRow
     Component.onDestruction: if (menu.openRow === row) menu.openRow = null   // its section closed, or it left the list
     Component.onCompleted: if (open) menu.openRow = row   // a refresh that changed the list makes the rows anew
-    // Room for three buttons side by side, whichever are there, so a fourth or a missing one never resizes the others
-    readonly property int slots: 3
-
     width: parent ? parent.width : 300
-    height: top.height + (open ? buttons.height + 10 : 0)
+    height: top.height + (open ? buttons.height + 8 : 0)
     radius: 5
     // A faint wash of the theme colour, as a tinted row's, so the buttons' own fill stands out on it
     color: open ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.10) : "transparent"
@@ -67,22 +64,25 @@ Rectangle {
         TailscaleCopy { id: copy; menu: peer.menu; ip: peer.modelData.ip; row: row }
     }
 
-    // The buttons under the open row, in line with its icon. A press closes nothing: Terminal closes the menu itself, and
-    // Wake stays open on its dots, in the button's place, so nothing under the pointer moves
+    // The buttons under the open row: small pills as wide as their text, in line with its name. A press closes nothing:
+    // Terminal closes the menu itself, and Wake stays open on its dots, in the button's place, so nothing moves
     Row {
         id: buttons
         visible: peer.open
-        y: top.height + 2
-        x: row.pad
-        width: parent.width - 2 * x
-        spacing: 6
+        y: top.height
+        x: 40   // the row's label: its padding, icon and gap
+        spacing: 8
         Repeater {
             model: peer.open ? peer.actions : []
             delegate: MenuButton {
                 required property var modelData
                 readonly property string actionId: modelData.id   // for the test
                 readonly property bool wake: modelData.id === "wake"
-                width: (buttons.width - buttons.spacing * (peer.slots - 1)) / peer.slots
+                size: 28
+                // While it waits, the width its text had, so the dots don't shrink it and nothing beside it moves
+                property real restWidth: 0
+                onContentWidthChanged: if (!busy) restWidth = contentWidth
+                width: (busy ? restWidth : contentWidth) + 36
                 icon: wake && peer.waking ? "" : modelData.icon
                 label: wake && peer.waking ? "" : modelData.label
                 busy: wake && peer.waking

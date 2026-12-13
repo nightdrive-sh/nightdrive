@@ -15,7 +15,7 @@ Column {
     id: m
     width: parent ? parent.width : 300
     spacing: 8
-    readonly property int preferredWidth: 340   // three buttons side by side under an open row (TailscalePeer.qml)
+    readonly property int preferredWidth: 340   // room for the buttons side by side under an open row (TailscalePeer.qml)
 
     property bool running: LastState.tailscale
     onRunningChanged: LastState.tailscale = running
