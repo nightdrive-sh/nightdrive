@@ -16,7 +16,7 @@ Item {
     readonly property string script: Quickshell.env("HOME") + "/.config/hypr/scripts/game-mode"
     // The script's words (status --json's mode), the rows' and what each does
     readonly property var modes: [["off", "Off", "The CPU saves power as usual"],
-                                  ["playing", "While playing", "On when a game starts, off when it ends"],
+                                  ["playing", "While playing", "On only while a game runs"],
                                   ["always", "Always", "On until you turn it off"]]
 
     property var status: null        // { state: on|off, mode, available }, null until read
