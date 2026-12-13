@@ -56,6 +56,12 @@ class StoryTest(unittest.TestCase):
         code, r, err = self.p("create", "--json", "--md5", md5, "Scene (not saved)", stdin="what I wrote\n")
         self.assertEqual(code, 0, err)
         self.assertEqual((self.root / r["id"]).read_text(), "# Scene (not saved)\n\nwhat I wrote\n")
+        # Asked again after a reload that ended the first before its answer: the same file; another text, one of its own
+        again = self.p("create", "--json", "--md5", md5, "Scene (not saved)", stdin="what I wrote\n")[1]
+        self.assertEqual(again, r)
+        other = hashlib.md5(b"more").hexdigest()
+        more = [self.p("create", "--json", "--md5", other, "Scene (not saved)", stdin="more")[1]["id"] for _ in range(2)]
+        self.assertEqual(more, ["Scene (not saved) 2.md"] * 2)
         self.assertEqual(self.p("create", "--md5", md5, "Cut", stdin="what I")[0], 1)
         self.assertFalse((self.root / "Cut.md").exists())
 

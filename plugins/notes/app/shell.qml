@@ -190,7 +190,7 @@ ShellRoot {
         property bool quitting: false
         function quit() {
             quitting = true
-            if (!place.live) return
+            if (!place.live) { place.closing(); return }
             view.leave(); view.flush(true); next()
         }
         Connections { target: view; function onBusyChanged() { win.next() } }

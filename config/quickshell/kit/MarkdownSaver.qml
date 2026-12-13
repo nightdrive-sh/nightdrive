@@ -12,7 +12,8 @@ import Quickshell.Io
 // file's text as written ("text") when that isn't the one sent; lines both changed are still a conflict (exit 3).
 // save()'s keep (Keep mine) adds --keep-mine: the same merge, the text's lines where they clash.
 // keepAside runs `COMMAND create --json --md5 MD5 [ARGS] TITLE`, the text on stdin, discard `COMMAND discard --json --expect MD5
-// ID`: an app that uses neither needn't have them.
+// ID`: an app that uses neither needn't have them. create with --md5 makes a text's file once: asked again (putBack),
+// the file that has it already is its answer, as write takes a text its file already has (#5084).
 Item {
     id: root
     // The app's command, by its path, or a list: the command and the arguments that go before each subcommand. A job

@@ -32,6 +32,9 @@ Scope {
     }
     function write() { if (_live) store.text = state === null || state === undefined ? "" : JSON.stringify(state) }
     onStateChanged: write()
+    // Not live yet, and something is already known that the next window must hear, should another reload come first
+    // (Notes closed meanwhile, #5084): put in what the last one kept. From loaded on: before it there is nothing to add to
+    function amend(more) { if (!_live && store.text) store.text = JSON.stringify(Object.assign(JSON.parse(store.text), more)) }
 
     PersistentProperties {
         id: store

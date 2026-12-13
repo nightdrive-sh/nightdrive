@@ -42,6 +42,7 @@ Scope {
             root.kept = k
             // Closed already: only what it waited for is left to do
             if (k.closing) root.win.quitting = true
+            else if (root.win.quitting) root.closing()
             if (k.closing || !k.picked) { root.putBack(); root.finish(); return }
             // Before the first list: it keeps a note picked that is there, else picks the first
             root.store.scopeFolder = k.folder || ""
@@ -94,6 +95,8 @@ Scope {
         ed.putBack(kept.unsaved || old)
         for (const r of kept.refiles || []) win.refile(r.id, r.was)
     }
+    // Closed before all is back: a reload that comes first must hear of it (#5084)
+    function closing() { keep.amend({ closing: true }) }
     // Closed before the reload, or since: now it may go
     function finish() {
         if (keep.live) return

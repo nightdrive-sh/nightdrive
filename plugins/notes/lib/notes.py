@@ -12,7 +12,8 @@ terminal and Claude's tools (mcp.json), and the three changes Claude can make, e
     notes.py create [--json] [--folder F] [--md5 MD5] TITLE
                                                  a new note: "# TITLE", then the text on stdin (in folder F, made
                                                  if it isn't there; with --md5 stdin is a whole note, kept only if it is
-                                                 that text, all of it, with # TITLE in place of its own heading)
+                                                 that text, all of it, with # TITLE in place of its own heading,
+                                                 and made once: asked again, the note that has it is the answer)
     notes.py create [--json] [--folder F] --untitled
                                                  a new note to write its title in: "Untitled.md", its text "# "
     notes.py append [--json] NOTE                the text on stdin added to the end of the note
@@ -97,22 +98,28 @@ def read(who):
     return dict(store.brief(p, text), path=str(p), text=text)
 
 
-def create(title, text, untitled=False, folder=""):
+def create(title, text, untitled=False, folder="", once=False):
     """untitled: the window's New, whose title is written in the note itself: "# " and the cursor after it, the file
     named after the heading once the window leaves the note (refile). folder: where it goes (the window's folder
-    picked in the sidebar), made if it isn't there."""
+    picked in the sidebar), made if it isn't there. once: a note made so already, with this very text, is the answer,
+    not a second one: the window asks again after a reload, which ended the first before its answer (#5084)."""
     title = " ".join(title.split())
     if not title and not untitled:
         raise NoteError("A new note needs a title.")
     where = store.ROOT / folders.checked(folder, must_exist=False)
     where.mkdir(parents=True, exist_ok=True)
     body = text.strip("\n")
+    whole = "# \n" if untitled else f"# {title}\n" + (f"\n{body}\n" if body else "")
+    if once:
+        for p in sorted(where.glob("*" + store.SUFFIX)):
+            if store.named_after(p, title) and store.holds(p, whole):
+                return dict(store.brief(p), path=str(p), text=whole)
     # "x": never onto a file or link that is already there, one made after new_path looked included (then the next name)
     while True:
         p = store.new_path(UNTITLED if untitled else title, where)
         try:
             with open(p, "x", encoding="utf-8") as f:
-                f.write("# \n" if untitled else f"# {title}\n" + (f"\n{body}\n" if body else ""))
+                f.write(whole)
             break
         except FileExistsError:
             continue
@@ -376,7 +383,7 @@ def main(argv):
             raise NoteError(f"{arg} wasn't made: its text didn't arrive whole.")
         if md5:         # the window's note kept aside: create's heading is instead of its own, not above it (#4782)
             text = renaming.split_head(text)[3].lstrip("\r\n")
-        out(create(arg, text, folder=folder), as_json, lambda n: f"Created {n['path']}")
+        out(create(arg, text, folder=folder, once=bool(md5)), as_json, lambda n: f"Created {n['path']}")
     elif command == "append":
         out(append(arg, stdin_text()), as_json, lambda n: f"Added to {n['id']}")
     elif command == "unappend":

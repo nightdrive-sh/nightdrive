@@ -112,6 +112,14 @@ def read_text(path):
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+def holds(path, text):
+    """Whether the file is this text, byte for byte; one that can't be read isn't, so a new one is made beside it."""
+    try:
+        return path.is_file() and not path.is_symlink() and path.read_bytes() == text.encode("utf-8")
+    except OSError:
+        return False
+
+
 def title_of(path, text=None):
     """The note's first heading (# …) when it starts with one, else its file name."""
     if text is None:

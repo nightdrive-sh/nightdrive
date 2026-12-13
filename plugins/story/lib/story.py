@@ -6,7 +6,8 @@ reading and writing its files, as the window's editor saves them (MarkdownSaver:
     story.py new NAME [--json]
     story.py [-p PROJECT] tree [--json]
     story.py [-p PROJECT] create TITLE [--under ID | --after ID] [--group] [--md5 MD5] [--json]
-                              with --md5 the text on stdin under its heading, only if it is that text, whole
+                              with --md5 the text on stdin under its heading, only if it is that text, whole,
+                              and once: asked again, the file that has it is the answer
     story.py [-p PROJECT] note ID [--json]                  a group's own text, made to write in
     story.py [-p PROJECT] rename ID TITLE [--json]
     story.py [-p PROJECT] move ID (--up | --down | --in | --out | --under ID [--index N]) [--json]
@@ -218,7 +219,7 @@ def tree_command(name, root, args):
         text = stdin_text() if args.md5 else ""
         if args.md5 and digest(text) != args.md5:
             raise StoryError(f"{args.title} wasn't made: its text didn't arrive whole.")
-        nid = tree.create(args.title, args.under, args.after, args.group, text)
+        nid = tree.create(args.title, args.under, args.after, args.group, text, once=bool(args.md5))
         doc = tree.doc(nid)
         return dict(brief(name, root, nid, (root / doc).read_text(encoding="utf-8")), doc=doc), f"Made {nid}"
     if args.command == "note":

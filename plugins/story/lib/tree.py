@@ -11,6 +11,7 @@ A file gets an item under it by becoming a group: "Day 1.md" becomes "Day 1/Day 
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -190,6 +191,13 @@ class Tree:
             rel, n = os.path.join(folder, f"{name} {n}{suffix}"), n + 1
         return rel
 
+    def holds(self, rel, text):
+        """Whether the file is this text, byte for byte; one that can't be read isn't, so a new one is made beside it."""
+        try:
+            return (self.path / rel).read_bytes() == text.encode("utf-8")
+        except OSError:
+            return False
+
     def relabel(self, node, new):
         """A node's id, and those under it (their paths start with a group's), after its path changed on disk."""
         old = node["id"]
@@ -222,9 +230,11 @@ class Tree:
 
     # Changes -------------------------------------------------------------------------------------------------------
 
-    def create(self, title, under=None, after=None, group=False, text=""):
+    def create(self, title, under=None, after=None, group=False, text="", once=False):
         """A new file titled so (a group with group): the last under `under` (a file there becomes a group), right
-        after `after`, or last at the top. Its text is its heading, then text."""
+        after `after`, or last at the top. Its text is its heading, then text. once: a file made so already,
+        with this very text, is the answer, not a second one: the window asks again after a reload, which ended the
+        first before its answer (#5084)."""
         title = clean_name(title, "title")
         if under:
             parent = self.node(under)[0]
@@ -235,6 +245,13 @@ class Tree:
             at, folder = siblings.index(node) + 1, os.path.dirname(node["id"])
         else:
             siblings, at, folder = self.nodes, len(self.nodes), ""
+        body = text.strip("\n")
+        whole = f"# {title}\n\n" + (f"{body}\n" if body else "")
+        if once and not group:
+            for n in siblings:
+                if self.kind(n["id"]) == "file" and re.fullmatch(re.escape(title) + r"( \d+)?", title_of(n["id"])) \
+                        and self.holds(n["id"], whole):
+                    return n["id"]
         if group:
             rel = self.free(folder, title, "")
             (self.path / rel).mkdir()
@@ -242,9 +259,8 @@ class Tree:
         else:
             rel = self.free(folder, title)
             doc, kind = rel, "file"
-        body = text.strip("\n")
         with open(self.path / doc, "x", encoding="utf-8") as f:
-            f.write(f"# {title}\n\n" + (f"{body}\n" if body else ""))
+            f.write(whole)
         self.kinds[rel] = kind
         siblings.insert(at, {"id": rel, "children": []})
         self.save()

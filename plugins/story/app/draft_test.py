@@ -16,7 +16,7 @@ class StoryDraft(draftapp.Editors, draftapp.Base):
     fields = '''
             function type(text: string): void { claude.draft = text }
             function read(): string { return JSON.stringify({ ready: store.path !== "", open: claude.draft !== "", text: claude.draft,
-                status: editor.editor.status }) }
+                status: editor.editor.status, visible: win.visible }) }
             function drop(): void { claude.draft = "" }
             function write(text: string): void { editor.editor.insert(text) }
             function page(): string { return JSON.stringify([editor.editor.fileId, editor.text, editor.editor.status]) }'''
@@ -28,10 +28,12 @@ class StoryDraft(draftapp.Editors, draftapp.Base):
         self.story.mkdir(parents=True)
 
 
-# story.py's next write, held until long after the reload: before it has written anything, or after, its answer not given
+# story.py's next write (or create, hold's second word), held until long after the reload: before it has
+# written anything, or after, its answer not given
 PYTHON = """#!/bin/bash
-if [[ " $* " == *" write "* && -e "{root}/hold" ]]; then
-    how=$(cat "{root}/hold"); rm "{root}/hold"; touch "{root}/held"
+[[ -e "{root}/hold" ]] && read -r how what < "{root}/hold"
+if [[ $how && " $* " == *" ${{what:-write}} "* ]]; then
+    rm "{root}/hold"; touch "{root}/held"
     [[ $how == after ]] && {{ "{python}" "$@" > "{root}/answer"; touch "{root}/wrote"; }}
     sleep 20 > /dev/null 2>&1
 fi
@@ -56,7 +58,7 @@ class StoryTextSaving(draftapp.Base):
         """Scene open, "being saved" written in it and its save held"""
         self.start()
         self.assertTrue(draftapp.until(lambda: "Scene.md" in self.ipc("page")), self.log())
-        (self.root / "hold").write_text(how)
+        (self.root / "hold").write_text(how + "\n")
         self.ipc("write", "being saved")
         self.assertTrue(draftapp.until((self.root / ("wrote" if how == "after" else "held")).exists), self.log())
 
@@ -92,6 +94,32 @@ class StoryTextSaving(draftapp.Base):
         self.assertEqual(texts.pop("Scene.md"), "theirs\n")
         self.assertEqual(len(texts), 1, texts)
         self.assertIn("being saved", "".join(texts.values()))
+
+    def test_kept_aside_as_it_reloads_it_is_in_one_file(self):
+        self.start()
+        self.assertTrue(draftapp.until(lambda: "Scene.md" in self.ipc("page")), self.log())
+        (self.root / "hold").write_text("after create\n")      # made, its answer not heard
+        self.ipc("write", " mine")
+        (self.story / "Scene.md").write_text("theirs\n")
+        self.ipc("quit", target="leave")
+        self.assertTrue(draftapp.until((self.root / "wrote").exists), self.log())
+        self.ipc("reload")
+        self.proc.wait(20)
+        self.assertIn("Reloading configuration", self.log())
+        texts = self.texts()
+        self.assertEqual(texts.pop("Scene.md"), "theirs\n")
+        self.assertEqual(len(texts), 1, texts)
+        self.assertIn(" mine", "".join(texts.values()))
+        self.no_errors()
+
+    def test_it_stays_out_of_sight_as_it_closes(self):
+        self.saving("before")
+        self.ipc("quit", target="leave")
+        (self.root / "hold").write_text("before\n")            # the one asked again too
+        self.ipc("reload")
+        self.assertTrue(draftapp.until(lambda: self.after_reload().get("visible") is False), self.log())
+        self.proc.wait(20)
+        self.no_errors()
 
     def test_changed_elsewhere_as_it_reloads_the_text_is_not_lost(self):
         # Held in the editor as a conflict, or in a file of its own when the save is answered before the file is open

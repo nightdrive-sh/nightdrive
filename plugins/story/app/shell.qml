@@ -21,6 +21,7 @@ ShellRoot {
         implicitWidth: 1440
         implicitHeight: 760
         color: c.bg
+        visible: !quitting      // closed over a reload too, which makes the window anew, while the last saves run
         onClosed: win.quit()
 
         AppLook { id: c; compact: win.width < 900 }

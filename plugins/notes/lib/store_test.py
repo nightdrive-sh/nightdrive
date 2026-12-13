@@ -157,6 +157,13 @@ class Discard(unittest.TestCase):
         out = self.run_notes("create", "--json", "--md5", md5, "Idea (not saved)", text=b"what I wrote")
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual((self.notes / "Idea (not saved).md").read_text(), "# Idea (not saved)\n\nwhat I wrote\n")
+        # Asked again after a reload that ended the first before its answer: the same note; another text, one of its own
+        again = self.run_notes("create", "--json", "--md5", md5, "Idea (not saved)", text=b"what I wrote")
+        self.assertEqual(json.loads(again.stdout), json.loads(out.stdout))
+        other = hashlib.md5(b"more").hexdigest()
+        for _ in range(2):
+            more = self.run_notes("create", "--json", "--md5", other, "Idea (not saved)", text=b"more")
+            self.assertEqual(json.loads(more.stdout)["id"], "Idea (not saved) 2.md")
         self.assertNotEqual(self.run_notes("create", "--md5", md5, "Cut", text=b"what I").returncode, 0)
         self.assertFalse((self.notes / "Cut.md").exists())
 

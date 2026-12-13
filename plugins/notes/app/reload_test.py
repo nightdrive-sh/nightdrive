@@ -42,9 +42,11 @@ class Reload(draftapp.Base):
         self.plugin("notes")
         self.probe()
         # Offscreen Quickshell answers no IPC after a reload: the file "close" closes the reloaded window, once all is
-        # back in it ("later") or as it starts ("at once")
-        self.put_in("shell.qml", "    AppReload {}", """    FileView { id: closeFile; path: "%s/close"; blockLoading: true; printErrors: false }
+        # back in it ("later") or as it starts ("at once", and reloads once more: "and again")
+        self.put_in("shell.qml", "    AppReload {}", """    FileView { id: closeFile; path: "%s/close"; blockLoading: true; blockWrites: true; printErrors: false }
     Timer { running: closeFile.text().trim() === "at once"; interval: 1; onTriggered: win.quit() }
+    Timer { running: closeFile.text().trim() === "and again"; interval: 1
+            onTriggered: { win.quit(); closeFile.setText("no"); Quickshell.reload(false) } }
     Timer { running: place.live && closeFile.text().trim() === "later"; interval: 300; onTriggered: win.quit() }
 """ % self.root)
         self.notes = self.root / "home/Notes"
@@ -167,6 +169,18 @@ class Reload(draftapp.Base):
         self.assertEqual(self.files(), {"Plan.md": "# Plan\n\nTheirs.\n", "Other.md": self.OTHER,
                                         "Plan (not saved).md": "# Plan (not saved)\n\nFirst. being saved\n"})
 
+    def test_kept_aside_as_it_reloads_it_is_in_one_note(self):
+        self.start()
+        self.hold("create", "after")        # made, its answer not heard
+        self.ipc("write", " mine")
+        (self.notes / "Plan.md").write_text("# Plan\n\nTheirs.\n")
+        self.ipc("quit")
+        self.held()
+        self.reload()
+        self.closes()
+        self.assertEqual(self.files(), {"Plan.md": "# Plan\n\nTheirs.\n", "Other.md": self.OTHER,
+                                        "Plan (not saved).md": "# Plan (not saved)\n\nFirst. mine\n"})
+
     def test_it_stays_out_of_sight_as_it_closes(self):
         self.saving()
         self.ipc("quit")
@@ -192,6 +206,13 @@ class Reload(draftapp.Base):
         self.saving()
         self.reload("at once")
         self.closes()
+        self.assertEqual(self.files(), {"Plan.md": "# Plan\n\nFirst. being saved\n", "Other.md": self.OTHER})
+
+    def test_closed_as_the_reloaded_window_starts_and_reloaded_again(self):
+        self.saving()
+        self.reload("and again")
+        self.closes()
+        self.assertEqual(self.log().count("Reloading configuration"), 2, self.log())
         self.assertEqual(self.files(), {"Plan.md": "# Plan\n\nFirst. being saved\n", "Other.md": self.OTHER})
 
     def test_a_new_note_left_empty_goes(self):
