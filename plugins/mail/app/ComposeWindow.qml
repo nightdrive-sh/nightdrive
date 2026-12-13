@@ -43,6 +43,7 @@ FloatingWindow {
         id: autosave
         composer: composer
         mailer: composeWin.win.mailer
+        outbox: composeWin.writer.outbox
         onFirst: composeWin.win.reload(true)
         onFailed: error => { composer.failed = true; composer.status = error }
         onSettled: writer.composeEnded()

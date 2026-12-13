@@ -10,7 +10,10 @@ A message is ~/.local/state/nightdrive/mail-outbox/ID.json, written by the windo
 a cut in the middle nobody knows whether the server took it, and starting again could send it twice, so the user
 chooses. The one at work holds a lock on it. ID.done is the result, as compose.py answers, and for a message that
 didn't go also kept: its copy in Drafts ("" when it couldn't be saved there: then ID.json is the only copy). ID.heard says that a window has the result, so no notification is needed. The window
-removes the files once it has shown or dealt with the result; trying again is a new ID."""
+removes the files once it has shown or dealt with the result; trying again is a new ID.
+
+ID.json's was: the earlier IDs of the same message, which it replaces. open: a message that failed and isn't in Drafts is
+in the writing window again (#5047), its file kept up with the writing: never started from here, only shown."""
 
 import ctypes
 import fcntl
@@ -28,6 +31,7 @@ BOX = os.path.expanduser("~/.local/state/nightdrive/mail-outbox")
 SIGNALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../config/hypr/scripts/signals")
 GRACE = 5               # seconds for a reloading or restarting Mail to take up waiting, before a notification instead
 PR_SET_PDEATHSIG = 1
+WAS_OPEN = "It was open for writing when Mail stopped: this is what was kept of it"
 
 
 def path(job, kind="json"):
@@ -54,17 +58,34 @@ def write(job, kind, value):
 
 
 def remove(job):
-    for kind in ("json", "begun", "done", "heard"):
-        try:
-            os.remove(path(job, kind))
-        except FileNotFoundError:
-            pass
+    """The message's files, those of its earlier IDs first: one left behind would offer it again."""
+    for one in earlier(read(job)) + [job]:
+        for kind in ("json", "begun", "done", "heard"):
+            try:
+                os.remove(path(one, kind))
+            except FileNotFoundError:
+                pass
+
+
+def earlier(data):
+    return list(data.get("was") or []) if isinstance(data, dict) else []
+
+
+def opened(data):
+    """The result of a message that was in the writing window when Mail stopped, and has no other (its file couldn't be
+    written before): an error as any, so that it is shown and not sent by itself."""
+    return {"kept": "", "error": data.get("error") or WAS_OPEN}
 
 
 def listing():
     """Also makes the folder, the user's alone as ~/Mail is, for the window to write in."""
     os.makedirs(BOX, exist_ok=True)
     os.chmod(BOX, 0o700)
+    # Tried again or sent from the window, with Mail stopped before the earlier one's files went
+    for name in os.listdir(BOX):
+        job, ext = os.path.splitext(name)
+        for old in earlier(read(job)) if ext == ".json" else []:
+            remove(old)
     out = []
     for name in sorted(os.listdir(BOX)):
         job, ext = os.path.splitext(name)
@@ -77,7 +98,11 @@ def listing():
                 and not compose.drafted(compose.reindexed(done["kept"])):
             remove(job)
             continue
-        if done:
+        if data.get("open"):
+            done = done or opened(data)
+            if WAS_OPEN not in done["error"]:
+                done["error"] += "\n" + WAS_OPEN
+        elif done:
             write(job, "heard", True)
         out.append(dict(data, id=job, done=done))
     return out
@@ -102,6 +127,9 @@ def claim(job):
 def run(job):
     if not os.path.exists(path(job)):
         return {"gone": True}
+    data = read(job) or {}
+    if data.get("open"):
+        return read(job, "done") or opened(data)
     fd = claim(job)
     if fd is not None:
         # A session of its own: Quickshell kills what it waits for (this process) when it reloads or quits

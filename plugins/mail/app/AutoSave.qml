@@ -12,6 +12,7 @@ Item {
     id: auto
     required property var composer      // Compose.qml
     required property var mailer        // Notmuch.qml
+    required property var outbox        // Outbox.qml: a message it holds (#5047) is kept there until a save of it succeeds
     readonly property int pause: 5000   // ms after the last edit
     readonly property int most: 30000   // ms at most between an edit and its save
 
@@ -37,7 +38,7 @@ Item {
     }
     function end() { on = false; quiet.stop(); due.stop() }
     function edited() {
-        if (!on || gone) return
+        if (!on || gone && !outbox.held) return
         quiet.restart()
         if (!due.running) due.start()
     }
@@ -46,8 +47,9 @@ Item {
 
     function save() {
         quiet.stop(); due.stop()
-        if (!on || gone) return
+        if (!on || gone && !outbox.held) return
         if (busy) { quiet.restart(); return }
+        if (gone) { outbox.keep(composer.fields()); return }
         if (snap() === saved || composer.draftId === "" && composer.untouched()) return
         const f = composer.fields(); f.autosave = true
         const firstCopy = composer.draftId === ""
@@ -67,11 +69,18 @@ Item {
             if (id) f.draft_id = id
             const mine = !!f.autosave, before = f.draft_id || ""
             const shown = Object.assign({}, f); delete shown.draft_id; delete shown.autosave
+            // Kept in the outbox first, as Drafts may fail it again; not while a save is under way, or its file would be
+            // back after that save. compose.py takes the file away once the copy is in Drafts, even if Mail is killed.
+            if (s === session && outbox.held) {
+                outbox.keep(Object.assign({ draft_id: before }, shown))
+                f.job = outbox.held.id
+            }
             busy = true
             mailer.compose(["draft"], r => {
                 busy = false
                 lastId = r.error ? "" : r.id; lastSession = s; lastAuto = mine
                 if (!r.error && s === session) {
+                    outbox.release()
                     composer.draftId = r.id; saved = JSON.stringify(shown); gone = false
                     // A copy only this file saved is still the writer's to throw away; one they saved is kept.
                     composer.autoSaved = mine && (composer.autoSaved || before === "")

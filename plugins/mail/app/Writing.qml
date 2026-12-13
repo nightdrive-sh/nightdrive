@@ -190,6 +190,7 @@ QtObject {
     function dismissCompose() {
         const d = composer.autoSaved ? composer.draftId : ""
         const first = composer.draftId === ""
+        outbox.release()
         composeWin.done = true; composeWin.visible = false
         autosave.after((id, auto) => {
             // A save under way answers with the copy to take away: this message's first, or a newer one of it.

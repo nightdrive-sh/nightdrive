@@ -69,6 +69,7 @@ Scope {
                 s.compose = { heading: root.composer.heading, fields: root.composer.fields(), replyId: root.composer.replyId,
                               forwardId: root.composer.forwardId, showCc: root.composer.showCc,
                               autoSaved: root.composer.autoSaved, saved: root.composeWin.autosave.saved,
+                              held: root.writer.outbox.held,
                               field: root.composeField, cursor: f.cursorPosition }
             }
             return s
@@ -113,6 +114,7 @@ Scope {
     // The message being written, as it was: its copy in Drafts (draft_id), what AutoSave last saved, so an edit not yet
     // saved is saved again, and the field and cursor
     function resumeCompose(c) {
+        writer.outbox.holdAgain(c.held || null)
         composer.start(c.heading, c.fields)
         composer.replyId = c.replyId || ""
         composer.forwardId = c.forwardId || ""

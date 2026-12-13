@@ -461,6 +461,13 @@ def draft(f):
     out = {"ok": True, "id": msg["Message-ID"].strip("<>")}
     if lost:
         out["warning"] = f"Saved in Drafts without {', '.join(lost)}: not a file that can be read (moved or deleted?)"
+    # It was only in the outbox until now, open in the writing window (#5047): from here on it is in Drafts alone
+    if f.get("job"):
+        import outgoing     # only here: it imports this
+        try:
+            outgoing.remove(f["job"])
+        except OSError:
+            pass            # the window removes it too
     # The new copy is kept: an error removing the old one is no failed save, which would leave the window writing on
     # a copy that is gone (and stop its autosave)
     try:
