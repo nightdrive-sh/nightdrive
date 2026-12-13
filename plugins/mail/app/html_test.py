@@ -7,7 +7,7 @@ message was opened. Each case here got a request to a test server through the re
 ones. Under Node, the output is read back with Python's HTML parser: only the kept tags and attributes, no style that
 loads. In Quickshell (offscreen), every case is drawn as Thread.qml draws it, as text (links.js), on the dark page and
 on paper, beside a local web server, which must get only the control's request; and Qt's engine must read a 100 kB
-hostile message in under 100 ms. Run with `.github/ci/check.py --test plugins/mail/app/html_test.py`."""
+hostile message in under 100 ms (more on a slower machine, by its pace). Run with `.github/ci/check.py --test plugins/mail/app/html_test.py`."""
 
 import json
 import os
@@ -25,6 +25,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 NODE = shutil.which("node")
 U = "{U}"     # the server's address, put in by each run
+QT_MS = 100       # a 100 kB hostile message in Qt's engine, on a machine whose PACE is at most PACE_FAST
+PACE_FAST = 20.0  # ms of the test's plain work; an idle desktop here (Apple M2) takes ~16, and "tags" then ~54 ms
 
 CASES = {
     "entity_name": f'<&#105;mg "src"="{U}/entity_name">',
@@ -189,6 +191,17 @@ ShellRoot {
         running: true; interval: 1
         onTriggered: {
             const took = {}
+            // The machine's own pace, measured on work that isn't html.js's: a slow or busy one (a CI runner) lifts
+            // both alike, while a regular expression going back over what it read lifts only html.js's (#5061)
+            const plain = "<p>Hello, a plain line of a letter &amp; more.</p>\n".repeat(20000)
+            let pace = 1e9
+            for (let r = 0; r < 5; r++) {
+                const t = Date.now()
+                for (let i = 0; i < 3; i++)
+                    plain.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").split("\n").map(x => x.trim()).join(" ").toLowerCase()
+                pace = Math.min(pace, (Date.now() - t) / 3)
+            }
+            console.warn("PACE " + pace)
             for (const [k, h] of Object.entries(hostile)) {
                 const t = Date.now()
                 Html.clean(h, ""); Html.clean(h, "#89f"); Html.text(h)
@@ -245,9 +258,13 @@ class Qt(unittest.TestCase):
         if not found:
             raise AssertionError("html.js didn't run:\n" + log)
         self.assertEqual(asked, ["/control"])
+        # 100 ms on a machine as quick as this one idle, more on a slower one by its pace (GitHub's took 126 ms for
+        # "tags", #5061). What the test is for, a reader going back over what it read, costs seconds: #4712's took 9 s
+        pace = float(re.search(r"PACE ([\d.]+)", log).group(1))
+        limit = QT_MS * max(1.0, pace / PACE_FAST)
         for name, ms in json.loads(found.group(1)).items():
             with self.subTest(name=name):
-                self.assertLess(ms, 100)
+                self.assertLess(ms, limit, f"pace {pace} ms (here {PACE_FAST} counts as quick)")
 
 
 if __name__ == "__main__":

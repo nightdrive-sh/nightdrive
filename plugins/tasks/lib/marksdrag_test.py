@@ -4,8 +4,8 @@ plugins/tasks/lib/marksdrag_test.py`.
 
 The whole window (app/shell.qml) runs in Quickshell offscreen on tasks of its own, with QtTest's mouse, as drag_test.py.
 Dropped on another project in the sidebar, the marked tasks all go there, in their order, with the tasks inside them,
-and one ⌘Z brings them all back; a task that isn't marked goes alone. Dropped in the list, the marked ones move together
-to the gap, and one ⌘Z puts them back too."""
+and one ⌘Z brings them all back; a task that isn't marked goes alone, and ⌘Z pressed before its move has answered
+undoes it. Dropped in the list, the marked ones move together to the gap, and one ⌘Z puts them back too."""
 
 import json
 import os
@@ -30,6 +30,11 @@ given = sys.stdin.read() if args[0] == "batch" else None
 for one in json.loads(given) if given else [args]:
     if args[0] == "batch":
         one = one[:-1] + ["--json", one[-1]]
+    # b's move answers late, as on a slow machine (GitHub's, #5061): the ⌘Z pressed meanwhile waits for it, and
+    # undoes it, not the change before
+    if one[0] == "edit" and json.loads(os.environ["IDS"])["b"] in one:
+        import time
+        time.sleep(0.8)
     if one[0] in ("move", "edit", "restore"):
         with open(os.environ["CALLS"], "a") as f:
             f.write(" ".join(one) + "\n")
@@ -98,11 +103,10 @@ DRIVER = r"""
             out.undone = until(() => names() === "a b c d e")
             out.i1Back = i1()
 
-            // Marked ones elsewhere: b, not marked, goes alone
+            // Marked ones elsewhere: b, not marked, goes alone. ⌘Z at once, before its move has answered
             mark("a", "c")
             toProject(ids.b, "Other")
             out.alone = until(() => names() === "a c d e")
-            wait(300)
             undoSteps.undo()
             out.aloneBack = until(() => names() === "a b c d e")
             wait(500)

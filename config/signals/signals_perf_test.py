@@ -33,7 +33,10 @@ POWER = os.path.realpath(os.path.join(HERE, "../hypr/scripts/power"))
 
 EMIT_MS, REQUEST_MS, MATCH_MS, DELIVER_MS = 10, 20, 1, 1
 BARE_SLOW = 7.0            # ms for `python3 -IS -c pass` past which the machine counts as slow
-OWN_EMIT, OWN_REQUEST = 3.0, 10.0
+# Our share at BARE_SLOW. emit's is ~2.1 ms here at a 5.4 ms start and was 3.3 at 7.7 on GitHub's machine, where 3.0
+# failed it by 0.03 ms on every round (#5061): the margin is what a regression adds, an import such as socket (+3.4 ms
+# here) or json (+6)
+OWN_EMIT, OWN_REQUEST = 4.0, 10.0
 RUNS = 21
 ATTEMPTS = 3             # rounds of RUNS pairs at most, check_process() says why
 PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
@@ -82,7 +85,7 @@ class PerfTest(unittest.TestCase):
             if bare <= BARE_SLOW:
                 value, limit = took, budget
             else:
-                # Our own share slows down with the machine too: 3 ms idle is 6 when Python starts twice as slowly
+                # Our own share slows down with the machine too: 4 ms idle is 8 when Python starts twice as slowly
                 value, limit = share, own * bare / BARE_SLOW
                 print(f"  a busy or slow machine: checking our own share, {share:.1f} ms ≤ {limit:.1f} "
                       f"({own} × {bare:.1f} / {BARE_SLOW})", file=sys.stderr)

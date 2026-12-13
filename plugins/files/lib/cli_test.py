@@ -43,23 +43,25 @@ class ArgsFrom(unittest.TestCase):
         self.assertEqual(cli.args_from(io.BytesIO(b"/k%E4yr%e4.txt\x00100%25 %zz")), ["/k\udce4yr\udce4.txt", "100% %zz"])
 
     def test_beyond_arg_max(self):
-        """20 000 names of 120 characters, as the review's folder: some 2.8 MB of arguments, more than argv takes"""
+        """Names of 120 characters, at least 20 000 as the review's folder (some 2.8 MB of arguments), and more where
+        argv takes that much: its limit is a quarter of the stack's, 2 MB here and 4 MB on GitHub's machine (#5061)"""
         with tempfile.TemporaryDirectory() as tmp:
             a, b = Path(tmp, "a"), Path(tmp, "b")
             a.mkdir(); b.mkdir()
+            count = max(20000, os.sysconf("SC_ARG_MAX") // 100)
             paths = []
-            for i in range(20000):
-                p = a / ("%05d-" % i + "x" * 114)
+            for i in range(count):
+                p = a / ("%06d-" % i + "x" * 113)
                 p.touch()
                 paths.append(str(p))
             size = sum(len(p) + 1 for p in paths)
             self.assertGreater(size, os.sysconf("SC_ARG_MAX"))
             d = run(["move", "--into", b, "--"] + paths)
-            self.assertEqual(len(d["moved"]), 20000)
-            self.assertEqual(len(os.listdir(b)), 20000)
+            self.assertEqual(len(d["moved"]), count)
+            self.assertEqual(len(os.listdir(b)), count)
             self.assertEqual(os.listdir(a), [])
             run(d["undo"])                     # the undo, as long, back through stdin too
-            self.assertEqual(len(os.listdir(a)), 20000)
+            self.assertEqual(len(os.listdir(a)), count)
             self.assertEqual(os.listdir(b), [])
 
     def test_odd_names(self):
