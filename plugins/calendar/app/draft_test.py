@@ -91,6 +91,27 @@ class CalendarDraft(draftapp.Forms, draftapp.Base):
         self.assertEqual(self.read()["text"], "being saved")
         self.no_errors()
 
+    def test_a_reload_as_it_closes_says_when_the_disk_fails(self):
+        bin_ = self.app.parent / "bin"
+        (bin_ / "slow").write_text("9")
+        told = self.root / "told"
+        (bin_ / "notify-send").write_text(f'#!/bin/bash\necho "$*" >> "{told}"\n')
+        (bin_ / "notify-send").chmod(0o755)
+        self.env["PATH"] = f"{bin_}:{self.env['PATH']}"
+        # A file where the drafts' folder goes: nothing can be kept
+        drafts = self.root / "home/state/nightdrive/drafts"
+        drafts.mkdir(parents=True)
+        (drafts / "calendar").write_text("")
+        self.start()
+        self.ipc("type", "nowhere to go")
+        self.ipc("save")
+        self.assertTrue(draftapp.until((bin_ / "added").exists))
+        self.ipc("quit", target="leave")
+        self.ipc("reload")
+        self.proc.wait(20)
+        self.assertTrue(draftapp.until(told.exists), self.log())
+        self.assertIn("What you were writing is lost", told.read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

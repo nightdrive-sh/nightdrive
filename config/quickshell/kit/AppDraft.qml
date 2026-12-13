@@ -86,8 +86,10 @@ Scope {
         closing = quitting = true
         if (k.value === null) store.run(["drop", k.draft].concat(k.over))
         else store.run(["keep", k.draft, "--owner", String(Quickshell.processId)].concat(k.over.length ? ["--over"] : [], k.over),
-                       null, JSON.stringify(k.value))
+                       (d, err) => { if (err) tellLost(err) }, JSON.stringify(k.value))
     }
+    // The window is gone by then, so a notification
+    function tellLost(err) { Quickshell.execDetached(["notify-send", "-a", "Nightdrive", "What you were writing is lost", err]) }
 
     function take() {
         store.run(["take", "--owner", String(Quickshell.processId)], (found, err) => {
@@ -131,7 +133,7 @@ Scope {
         const then = (d, err) => {
             // Said once, not at every try, until one goes through (a full disk)
             if (err) {
-                if (quitting) Quickshell.execDetached(["notify-send", "-a", "Nightdrive", "What you were writing is lost", err])
+                if (quitting) tellLost(err)
                 else { if (!failing) failed("What you are writing couldn't be kept on disk: " + err); soon.start() }
                 failing = true
                 return
