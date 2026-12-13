@@ -2,11 +2,12 @@ import QtQuick
 import qs
 import qs.kit
 
-// One row of the review, from Store's rows (r: the row's roles, rowIndex its place): a section's heading (its name and
-// count, no glyph: Jari 5.12.; a click shows the part whole), an item (its title with when at its right, a quieter line
-// under it: the calendar and place, the list and #N, why; Mail's and Inbox's sizes), a card's Show all or a part's "N more in Mail" (opens the app), or a note
-// (nothing there, Claude at work, an error). An event's calendar colour is a dot after its title; one already over is
-// dimmed. A quick task has its icon before its title (glyph, #4518). Used by the section's list and Overview's cards alike.
+// One row of the review, from Store's rows (r: the row's roles, rowIndex its place): a section's heading (its sidebar
+// icon in the theme's primary, its name, and its count in a faint ground, #5037; a click shows the part whole), an item (its
+// title with when at its right, a quieter line under it: the calendar and place, the list and #N, why; Mail's and
+// Inbox's sizes), a card's Show all or a part's "N more in Mail" (opens the app), or a note (nothing there, Claude at
+// work, an error). An event's calendar colour is a dot after its title; one already over is dimmed. A quick task has its
+// own icon before its title (glyph too, #4518: mark, not headMark). Used by the section's list and Overview's cards alike.
 AppRow {
     id: row
     property var r: ({})
@@ -34,11 +35,21 @@ AppRow {
     }
     HoverHandler { enabled: row.head || row.kind === "more"; cursorShape: Qt.PointingHandCursor }
 
-    // A heading: name and count
+    // A heading: its section's icon (Store's sections, the sidebar's), name and count. The icon is outside the Row, so
+    // its line height doesn't change the heading's; the name starts where a quick task's title does after its icon
+    Text {
+        id: headMark
+        visible: row.head && !!row.d.glyph
+        anchors.left: parent.left; anchors.leftMargin: row.c.rowPad
+        y: headText.y + headName.y + (headName.height - height) / 2
+        text: visible ? Icons.g(row.d.glyph) : ""
+        color: row.c.primary
+        font.family: Icons.familyLight; font.pixelSize: 16
+    }
     Row {
         id: headText
         visible: row.head
-        anchors.left: parent.left; anchors.leftMargin: row.c.rowPad
+        anchors.left: parent.left; anchors.leftMargin: row.c.rowPad + (headMark.visible ? 26 : 0)
         anchors.bottom: parent.bottom; anchors.bottomMargin: 4
         spacing: 8
         Text {
@@ -46,11 +57,21 @@ AppRow {
             text: row.head ? row.d.title : ""; color: row.c.title
             font.family: row.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
         }
-        Text {
+        // The count in a faint rounded ground, only just told from the card. No higher than the name's line, so the
+        // heading keeps its height; one digit's is as wide as it is high
+        Rectangle {
             visible: row.head && row.d.count > 0
-            text: row.head ? row.d.count : ""; color: row.c.faint
-            font.family: row.c.font; font.pixelSize: Theme.size.body
-            anchors.baseline: headName.baseline
+            anchors.verticalCenter: headName.verticalCenter
+            height: countText.implicitHeight + 2
+            width: Math.max(height, countText.implicitWidth + 12)
+            radius: 6
+            color: Qt.rgba(row.c.dim.r, row.c.dim.g, row.c.dim.b, 0.12)
+            Text {
+                id: countText
+                anchors.centerIn: parent
+                text: row.head ? row.d.count : ""; color: row.c.dim
+                font.family: row.c.font; font.pixelSize: Theme.size.small
+            }
         }
     }
 

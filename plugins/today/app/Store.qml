@@ -157,7 +157,7 @@ Item {
             const cut = view === "all" && all.length > overviewMax
             const list = cut ? all.slice(0, overviewMax) : all
             const first = rows.count
-            add(row("head", s.key, { title: s.name, count: count(s.key) }))
+            add(row("head", s.key, { title: s.name, glyph: s.glyph, count: count(s.key) }))
             for (const it of list) add(row("item", s.key, it))
             // A source that failed has no part in data, only its error: note() says it in the card (#4520)
             const total = s.key === "mail" ? (data.mail || {}).total : s.key === "inbox" ? (data.inbox || {}).unread : all.length
