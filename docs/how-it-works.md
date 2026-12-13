@@ -14,8 +14,8 @@ The menus use ordinary command-line tools such as `wpctl`, `nmcli`, `bluetoothct
 
 ## Reloads and crashes
 
-Quickshell reloads when one of its files is saved, and a short popup says so ("The top bar reloaded", "restarted", or
-"didn't reload" with the error). If it crashes, it starts again by itself and says so. After three crashes in two minutes
+Quickshell reloads when one of its files is saved, quietly; only a reload that fails says so ("The top bar didn't
+reload", with the error). If it crashes, it starts again by itself and says so. After three crashes in two minutes
 it stays off: `nightdrive restart` starts it.
 
 ## The theme

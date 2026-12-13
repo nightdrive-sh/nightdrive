@@ -59,29 +59,7 @@ ShellRoot {
         }
     }
 
-    // A reload on save or a restart only shows as the bar redrawing (an open menu closes), easy to miss: a short silent
-    // popup says it happened (urgency normal, as a low one gets no popup, and suppress-sound). Not at login: qs's PID
-    // (the parent of this Process, not of an execDetached one) kept in the runtime dir tells a reload (same PID) from a
-    // restart (another) from the session's first start (none). The sleep gives a restarted qs time to own the
-    // notification service again. NIGHTDRIVE_QS_CRASHED: hypr/scripts/desktop-shell started this qs after a crash, and
-    // this is its one notice of it (it can't notify while qs, the service, is down), with its sound.
-    Sh {
-        running: true
-        command: ["bash", "-c", `
-            prev=$(cat "$1" 2>/dev/null); echo "$PPID" > "$1"
-            [ -n "$prev" ] || exit 0
-            quiet=(-h boolean:suppress-sound:true)
-            if [ "$prev" = "$PPID" ]; then msg="The top bar reloaded"
-            elif [ -n "$NIGHTDRIVE_QS_CRASHED" ]; then msg="The top bar crashed and started again"; quiet=()
-            else msg="The top bar restarted"; fi
-            sleep 1; notify-send -e "\${quiet[@]}" -a Quickshell "$msg"`, "_", Quickshell.env("XDG_RUNTIME_DIR") + "/nightdrive-qs.pid"]
-    }
-    Connections {
-        target: Quickshell
-        function onReloadFailed(error) {
-            Quickshell.execDetached(["notify-send", "-e", "-a", "Quickshell", "The top bar didn't reload", error.split("\n")[0]])
-        }
-    }
+    ShellNotices {}   // a crash and a failed reload say so; a reload or restart doesn't
 
     onCurrentChanged: {
         navItem = null

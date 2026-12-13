@@ -111,6 +111,7 @@ LevelRing 1.0 LevelRing.qml
 BatteryBar 1.0 BatteryBar.qml
 BatteryShape 1.0 BatteryShape.qml
 BatteryWatch 1.0 BatteryWatch.qml
+ShellNotices 1.0 ShellNotices.qml
 GameWatch 1.0 GameWatch.qml
 DeviceSounds 1.0 DeviceSounds.qml
 AirPodsSettings 1.0 AirPodsSettings.qml
