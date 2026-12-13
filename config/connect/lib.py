@@ -9,6 +9,7 @@ StreamLocalBindMask) and wayvnc's there: no port listens anywhere, not on 127.0.
 computer could connect. TigerVNC's vncviewer takes the socket's path as its server.
 """
 import base64
+import collections
 import os
 import queue
 import secrets
@@ -156,17 +157,17 @@ class Session:
                 break
             if line and line.startswith("EXIT "):
                 raise ConnectError(f"{self.host}: {line[5:]}")
-            if line is None:   # stdout closed (ssh ended) or the wait ran out
-                code = self.ssh.poll()
+            if line is None:   # stdout closed (ssh ending: its exit comes just after) or the wait ran out
+                try:
+                    code = self.ssh.wait(max(0.1, min(3, end - time.monotonic())))
+                except subprocess.TimeoutExpired:
+                    code = None
                 if code is None and time.monotonic() < end:
                     continue
                 time.sleep(0.2)   # stderr's last line
                 if code is None:
                     raise ConnectError(f"{self.host} didn't start sharing its screen in {READY_WAIT} s")
                 raise ssh_error(self.host, "\n".join(self.err), code)
-        # ssh makes the socket before it runs the command; after READY it is there unless ssh failed to
-        if not os.path.exists(self.local):
-            raise ConnectError(f"ssh couldn't forward to {self.host}: is AllowStreamLocalForwarding off in its sshd?")
 
     def _read(self, stream, put):
         for line in stream:
@@ -186,9 +187,11 @@ class Session:
         """The viewer on the tunnel, until it closes or ssh ends. Returns the reason, for the user."""
         self.view = subprocess.Popen([viewer(), *args, self.local], stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        said = collections.deque(maxlen=5)   # the viewer's own last lines, read as they come (a full pipe stops it)
+        threading.Thread(target=self._read, args=(self.view.stderr, said.append), daemon=True).start()
         while True:
             if self.view.poll() is not None:
-                return "closed"
+                return self._why(self.view.returncode, said)
             if self.ssh.poll() is not None:
                 return "lost"
             try:
@@ -197,6 +200,17 @@ class Session:
                 continue
             if line and line.startswith("EXIT "):
                 return line[5:]
+
+    def _why(self, code, said):
+        """The viewer's end: "closed" by the user, or what failed. ssh may refuse to carry it (the far sshd's
+        AllowStreamLocalForwarding off): it says so only once the viewer's connection opens a channel."""
+        time.sleep(0.2)
+        if any("open failed" in e or "prohibited" in e for e in self.err):
+            return f"FAIL {self.host}'s ssh won't forward its screen: AllowStreamLocalForwarding is off in its sshd_config"
+        if code != 0:
+            last = next((ln for ln in reversed(said) if ln.strip()), f"exit {code}")
+            return f"FAIL the viewer stopped: {last.strip()[:200]}"
+        return "closed"
 
     def end(self):
         self.done.set()

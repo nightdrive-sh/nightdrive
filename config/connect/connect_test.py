@@ -37,7 +37,15 @@ if host == "down":
     sys.stderr.write("ssh: connect to host down port 22: Connection timed out\n"); sys.exit(255)
 if host == "denied":
     sys.stderr.write("jari@denied: Permission denied (publickey).\n"); sys.exit(255)
-if fwd:
+if fwd and os.environ.get("FWD_REFUSED"):
+    # A far sshd with AllowStreamLocalForwarding off: ssh listens here all the same, and says so once a channel opens
+    import socket
+    l = socket.socket(socket.AF_UNIX); l.bind(fwd[0]); l.listen(1)
+    def refuse():
+        c, _ = l.accept(); sys.stderr.write("channel 2: open failed: administratively prohibited: open failed\n")
+        sys.stderr.flush(); c.close()
+    threading.Thread(target=refuse, daemon=True).start()
+elif fwd:
     # ssh makes the local socket before the command runs: a link to the far one stands in for the tunnel
     os.symlink(fwd[1], fwd[0])
 p = subprocess.Popen(["sh", "-c", cmd])
@@ -59,6 +67,8 @@ if a[:1] == ["instances"]:
 elif "monitors" in a:
     assert os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") == "sig1"
     off = os.path.exists(T + "/dpmsoff")
+    if os.path.exists(T + "/badname"):
+        print(json.dumps([{"name": "x;touch pwned", "focused": True, "dpmsStatus": True}])); sys.exit()
     print(json.dumps([{"name": "DP-1", "focused": False, "dpmsStatus": True, "width": 2560, "height": 1440},
                       {"name": "HDMI-A-1", "focused": True, "dpmsStatus": not off, "width": 3840, "height": 2160},
                       {"name": "HEADLESS-ipad", "focused": False, "dpmsStatus": True, "width": 10, "height": 10}]))
@@ -88,7 +98,10 @@ import os, socket, sys, time
 T = os.environ["T"]
 open(T + "/viewer.args", "w").write(repr(sys.argv[1:]))
 c = socket.socket(socket.AF_UNIX); c.connect(sys.argv[-1])
-open(T + "/viewer.got", "wb").write(c.recv(12))
+got = c.recv(12)
+if not got:
+    sys.stderr.write("CConn: End of stream\n"); sys.exit(1)
+open(T + "/viewer.got", "wb").write(got)
 open(T + "/viewer.up", "w").write("")
 time.sleep(float(os.environ.get("VIEW_SECS", "1")))
 """
@@ -219,6 +232,27 @@ class Connect(unittest.TestCase):
         os.remove(os.path.join(self.t, "nodesktop"))
         os.remove(os.path.join(self.bin, "wayvnc"))
         self.assertIn("pc has no wayvnc: run `nightdrive update` there", self.connect("pc").stderr)
+
+    def test_a_refused_forward_or_a_failed_viewer_is_said(self):
+        r = self.connect("pc", env={"FWD_REFUSED": "1"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("AllowStreamLocalForwarding is off", r.stderr)
+        self.assert_clean()
+
+    def test_a_far_failure_is_said_at_once(self):
+        # Its folder taken by a file: far.py fails with a traceback, no EXIT line, and ssh ends
+        open(os.path.join(self.run_dir, "nightdrive-connect"), "w").close()
+        start = time.monotonic()
+        r = self.connect("pc")
+        self.assertEqual(r.returncode, 1)
+        self.assertLess(time.monotonic() - start, 10)
+
+    def test_a_screen_name_from_the_far_end_is_checked_too(self):
+        open(os.path.join(self.t, "badname"), "w").close()
+        r = self.connect("pc")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Its screen's name", r.stderr)
+        self.assertEqual(self.read("ssh.log").count("serve"), 0)
 
     def test_no_viewer_asks_nothing_of_the_other_computer(self):
         os.remove(os.path.join(self.bin, "vncviewer"))

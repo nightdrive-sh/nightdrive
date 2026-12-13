@@ -154,12 +154,17 @@ def cmd_connect(a):
     output = a.output or next((o["name"] for o in outs if o.get("focused")), names[0] if names else "")
     if output not in names:
         raise ConnectError(f"{name} has no screen called {output}: it has {', '.join(names)} (--output)")
+    # What the far computer answered goes back into its shell line and ssh's -L: checked as the user's own words are
+    check(output, "Its screen's name")
+    rundir = info.get("rundir") or ""
+    if not re.match(r"^/[A-Za-z0-9._/-]+$", rundir):
+        raise ConnectError(f"{name}'s runtime folder isn't a plain path: {rundir[:80]!r}")
     def say(text):
         if not a.json:
             print(text, flush=True)
     if info.get("locked"):
         say(f"{name} is locked: you'll see its lock screen")
-    session = lib.Session(name, info["rundir"], output, say)
+    session = lib.Session(name, rundir, output, say)
     # Ctrl+C, a closed terminal or a kill: the same ending as a closed window, on both sides
     def stop(*_):
         raise KeyboardInterrupt
@@ -174,6 +179,8 @@ def cmd_connect(a):
         pass
     finally:
         session.end()
+    if ended.startswith("FAIL "):
+        raise ConnectError(ended[5:])
     reason = {"closed": "Closed", "lost": f"Lost the link to {name} (its network, or it went to sleep)",
               "interrupted": "Stopped"}.get(ended, f"{name} ended it: {ended}")
     out({"name": name, "output": output, "outputs": names, "locked": bool(info.get("locked")), "woke": woke,
