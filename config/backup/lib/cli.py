@@ -10,6 +10,8 @@
     nightdrive backup excludes              the path of the file of what is left out
     nightdrive backup check [--read-data 5%]
     nightdrive backup restore [SNAPSHOT] TARGET [--include PATH]…
+    nightdrive backup versions PATH [--at SNAPSHOT] [--json]    a file's or folder's earlier versions (versions.py)
+    nightdrive backup fetch SNAPSHOT PATH [--into FOLDER] [--json]   one of them back, never over the present one
     nightdrive backup timer on|off
     nightdrive backup watch [--json]        warn when the last backup is STALE_DAYS old, timer or not (watch.py)
     nightdrive backup restic ARGS…          restic itself, on this repository (mount, find, diff…)
@@ -34,6 +36,7 @@ import restic  # noqa: E402
 import backup_signal  # noqa: E402
 import kept  # noqa: E402
 import running  # noqa: E402
+import versions  # noqa: E402
 
 DUE_HOURS = 20          # a backup a day, a little early so it doesn't drift later each day
 FIRST_WAIT_HOURS = 1    # the timer's first backup waits this long after setup (a run by hand starts at once)
@@ -515,6 +518,7 @@ def main(argv=None):
     rs.add_argument("target")
     rs.add_argument("--include", action="append", help="only this path (again for more)")
     rs.set_defaults(fn=cmd_restore)
+    versions.add_commands(sub, need_cfg)
     t = sub.add_parser("timer", help="the daily backup on or off")
     t.add_argument("state", choices=["on", "off"])
     t.set_defaults(fn=cmd_timer)

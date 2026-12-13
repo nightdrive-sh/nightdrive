@@ -39,6 +39,9 @@ def env(cfg):
     e = dict(os.environ, RESTIC_REPOSITORY=cfg["repository"], RESTIC_PASSWORD_COMMAND=cfg["password-cmd"])
     # A password left in the environment would win over the command and could open another repository by mistake
     e.pop("RESTIC_PASSWORD", None), e.pop("RESTIC_PASSWORD_FILE", None)
+    if cfg.get("password"):     # asked once for many restics (trees.session)
+        e.pop("RESTIC_PASSWORD_COMMAND")
+        e["RESTIC_PASSWORD"] = cfg["password"]
     return e
 
 
