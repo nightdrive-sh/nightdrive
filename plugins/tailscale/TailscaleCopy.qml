@@ -2,8 +2,8 @@ import QtQuick
 import qs
 
 // Tailscale's copy button: laid over a machine's row at its right edge (the row's `reserve` keeps the IP beside it), its
-// own background under the mouse so it reads as a button apart from the row (#5056; no border, the user's call). A click copies the IP without opening the
-// row; a check takes the icon's place for a moment. The arrows (⌘⇧Space) come to it after its row.
+// own background under the mouse so it reads as a button apart from the row (#5056; no border, the user's call). A click
+// copies the IP without opening the row; a check takes the icon's place for a moment. The arrows (⌘⇧Space) come to it after its row.
 Rectangle {
     id: b
     required property var menu      // TailscaleMenu: copy(), copied, mouseOk()

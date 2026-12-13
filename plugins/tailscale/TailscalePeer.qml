@@ -82,7 +82,7 @@ Rectangle {
                 // While it waits, the width its text had, so the dots don't shrink it and nothing beside it moves
                 property real restWidth: 0
                 onContentWidthChanged: if (!busy) restWidth = contentWidth
-                width: (busy ? restWidth : contentWidth) + 36
+                width: (busy ? restWidth : contentWidth) + 26   // 13 px at each side
                 icon: wake && peer.waking ? "" : modelData.icon
                 label: wake && peer.waking ? "" : modelData.label
                 busy: wake && peer.waking
