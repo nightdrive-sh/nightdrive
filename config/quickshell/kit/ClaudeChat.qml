@@ -46,11 +46,14 @@ FocusScope {
 
     // Which conversation: the same arguments again (a new array) are the same one
     readonly property string open: chat.join("\n")
-    onOpenChanged: { info = {}; read() }
+    // The conversation whose first read has come: until then the turning mark (#5060), not the empty pane's words
+    property string readFor: ""
+    onOpenChanged: { info = {}; readFor = ""; read() }
     function read() {
         const was = open, key = where
         if (!was) { info = {}; return }
         cli.run(chat.concat(["show", "--json"]), d => {
+            if (open === was) readFor = was     // read, or failed: the pane says what it has
             if (d) outbox.seen(key, d.thread || [])
             // Only something new replaces it: a new model would put a conversation scrolled back at its end again
             if (d && open === was && JSON.stringify(d) !== JSON.stringify(info)) info = d
@@ -140,6 +143,7 @@ FocusScope {
         c: pane.c
         title: "Claude"
         lines: outbox.merged(pane.where, pane.info.thread || [])
+        loading: pane.open !== "" && pane.readFor !== pane.open
         working: pane.working
         hasSession: !!pane.info.session
         emptyTitle: pane.emptyTitle

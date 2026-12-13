@@ -5,6 +5,7 @@ import qs
 // not read before takes a moment (0.2 s, more behind other reads), and meanwhile the pane said "The session has said
 // nothing yet.", or showed nothing at all. Grey rather than the primary colour of Working: nothing runs, it is only
 // being read. It shows only once the read has taken `after` ms, so a quick one doesn't flash, and fades in.
+// Also while the lines read aren't drawn yet (ClaudeFollow.drawn, #5060): the pane is never blank.
 Item {
     id: root
     required property var c

@@ -51,12 +51,16 @@ Item {
         const id = listId
         if (!id) { info = {}; return }
         cli.run(["pm", "--json", "show", "--", id], d => {
+            if (listId === id) readFor = id     // read, or failed: the pane says what it has
             if (d) outbox.seen(id, d.thread || [])
             // Only something new replaces it: a new model would put a conversation scrolled back at its end again
             if (d && listId === id && JSON.stringify(d) !== JSON.stringify(info)) info = d
         })
     }
-    onListIdChanged: { info = {}; picked = ""; read() }
+    // The project whose first read has come: until then the turning mark (#5060), not "No Project Manager yet." and
+    // Start over a manager that has a session
+    property string readFor: ""
+    onListIdChanged: { info = {}; readFor = ""; picked = ""; read() }
     // The project's account changed in its menu (#4912): a pane with no session yet starts on the new one, not on one
     // picked here before, and shows it now
     function accountSet() { picked = ""; read() }
@@ -265,6 +269,7 @@ Item {
         c: pane.c
         title: "Project Manager"
         lines: outbox.merged(pane.listId, pane.info.thread || [])
+        loading: pane.listId !== "" && pane.readFor !== pane.listId
         tasks: pane.app.tasks
         kind: pane.st.kind
         // Working as the thread's last line, as on a task's page (#4048); its heading no longer says it

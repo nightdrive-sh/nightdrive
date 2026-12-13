@@ -415,7 +415,7 @@ Rectangle {
         anchors.bottom: list.bottom; anchors.bottomMargin: 10
         onClicked: thread.toEnd()
     }
-    ClaudeLoading { anchors.centerIn: list; c: thread.c; loading: thread.loading && thread.lines.length === 0 }
+    ClaudeLoading { anchors.centerIn: list; c: thread.c; loading: thread.lines.length ? !list.follow.drawn : thread.loading }
     AppEmpty {
         anchors.centerIn: list
         visible: thread.lines.length === 0 && !thread.loading

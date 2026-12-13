@@ -8,6 +8,7 @@ import qs
 // kept here, and only the user's own scrolling changes it: the touchpad (TouchScroll.scrolled), and the wheel or a
 // finger on the screen (the view's moving).
 // The view calls hold() when a row's height changes; its own height and content are watched here.
+// drawn: a row is in sight (or there are none), for ClaudeThread's turning mark while it isn't (#5060).
 QtObject {
     id: follow
     required property ListView view
@@ -38,11 +39,22 @@ QtObject {
         if (!on && !place) place = takePlace()
         settle.restart()
     }
+    // The view at its newest end. A view whose rows all grow at once can lose them: a long conversation opened after
+    // a short one (#5060) has its replies made 0 px high (a Column's height comes at its layout), they grow by
+    // thousands of px together, and the view then has its rows but none made, at a place it takes for its start. A
+    // position it is already at refills nothing, so the pane stayed empty until a scroll: a move of 1 px refills it
+    function toBottom() {
+        view.positionViewAtBeginning()
+        if (view.count > 0 && !view.itemAtIndex(0)) {
+            view.contentY -= 1
+            view.positionViewAtBeginning()
+        }
+    }
     function toNewest() {
         glide.stop()
         on = true
         place = null
-        view.positionViewAtBeginning()
+        toBottom()
     }
     // The ↓ button and ⌘End (ClaudeToEnd, #4948): back to the newest, gliding there as a chat app does, and following
     // again. From far up the glide starts two views away: past rows the view hasn't made it would only guess the end
@@ -50,7 +62,7 @@ QtObject {
         on = true
         place = null
         const from = view.contentY
-        view.positionViewAtBeginning()
+        toBottom()
         const to = view.contentY
         if (Math.abs(to - from) < 2) return
         view.contentY = Math.abs(to - from) > view.height * 2 ? to + (from < to ? -1 : 1) * view.height * 2 : from
@@ -59,7 +71,7 @@ QtObject {
     }
     property NumberAnimation glide: NumberAnimation {
         target: follow.view; property: "contentY"; duration: 260; easing.type: Easing.OutCubic
-        onFinished: { follow.view.positionViewAtBeginning(); follow.on = true }
+        onFinished: { follow.toBottom(); follow.on = true }
     }
     // Once what changes now has changed, and before it is drawn
     function hold() { if (on || place) Qt.callLater(stick) }
@@ -68,7 +80,7 @@ QtObject {
         if (!on && !place) return
         view.forceLayout()
         if (on) {
-            if (!atNewest()) view.positionViewAtBeginning()
+            if (!atNewest()) toBottom()
             return
         }
         const row = view.itemAtIndex(view.count - 1 - place.fromOldest)
@@ -85,15 +97,27 @@ QtObject {
     // longer, as a run of steps you open moves the rows as it does
     property Timer settle: Timer { interval: 200; onTriggered: follow.place = null }
 
+    // Whether a row is in sight: the conversation's rows may come before the view has drawn them, and a pane left blank
+    // meanwhile said nothing at all (#5060). Looked for down the view, as a row may fill it or the gap between two be
+    // at a point
+    property bool drawn: true
+    function look() {
+        let seen = view.count === 0 || view.height <= 0
+        for (let y = 1; !seen && y < view.height; y += 12) seen = !!view.itemAt(1, view.contentY + y)
+        drawn = seen
+    }
+    function lookLater() { Qt.callLater(look) }
+
     property Connections ofTouch: Connections {
         target: follow.touch
         function onScrolled() { follow.scrolled() }
     }
     property Connections ofView: Connections {
         target: follow.view
-        function onContentYChanged() { if (follow.view.moving) follow.scrolled() }
+        function onContentYChanged() { if (follow.view.moving) follow.scrolled(); follow.lookLater() }
         function onMovementEnded() { follow.scrolled() }
-        function onHeightChanged() { follow.hold() }
-        function onContentHeightChanged() { follow.hold() }
+        function onHeightChanged() { follow.hold(); follow.lookLater() }
+        function onContentHeightChanged() { follow.hold(); follow.lookLater() }
+        function onCountChanged() { follow.lookLater() }
     }
 }
