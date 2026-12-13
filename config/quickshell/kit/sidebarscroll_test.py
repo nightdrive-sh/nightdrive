@@ -81,6 +81,9 @@ ShellRoot {
                 const hidden = rows.itemAt(0).mapToItem(null, 50, 10)
                 out.hiddenTakesDrop = side.overRows(hidden)
                 out.shownTakesDrop = side.overRows(rows.itemAt(19).mapToItem(null, 50, 10))
+                const over = side.clampToRows(Qt.point(50, 2)), under = side.clampToRows(Qt.point(50, 399))
+                out.clamped = side.overRows(Qt.point(50, over.y + 1)) && side.overRows(Qt.point(50, under.y - 1))
+                              && over.y === side.contentTop && under.y === topOf(foot)
                 out.first = pick(1) && pick(0)
                 out.down = [8, 9, 10, 15].every(pick)
                 out.end = pick(19)
@@ -95,6 +98,15 @@ ShellRoot {
                 win.names = Array.from({ length: 20 }, (_, i) => "Doc " + i); win.picked = 19
                 win.names = win.names.slice(); wait(100)
                 out.grown = inSight(19)                     // Text's files opened at once: it overflows only now
+                // A lower window (a taller foot here): the picked row follows if it was in sight, not if scrolled away
+                win.names = win.names.slice(0, 6); win.picked = 5; wait(100)
+                const fit = !side.overflows
+                foot.implicitHeight = 200; wait(100)
+                out.lower = fit && side.overflows && inSight(5)
+                for (let i = 0; i < 10; i++) { mouseWheel(side, 100, 100, 0, 120); wait(10) }
+                wait(400)
+                foot.implicitHeight = 220; wait(100)
+                out.leftAway = !inSight(5) && topOf(rows.itemAt(0)) === side.contentTop
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
             }
@@ -149,7 +161,15 @@ class SidebarScroll(unittest.TestCase):
 
     def test_a_row_out_of_sight_takes_no_drop(self):
         self.assertFalse(self.r["hiddenTakesDrop"])
-        self.yes("shownTakesDrop")
+        self.yes("shownTakesDrop", "clamped")
+
+    def test_a_lower_window_keeps_the_picked_row_in_sight(self):
+        self.yes("lower", "leftAway")
+
+    def test_every_drop_on_a_row_asks_if_it_shows(self):
+        for app, file in (("mail", "FolderSidebar"), ("tasks", "Sidebar"), ("notes", "NavSidebar")):
+            text = (HERE.parents[2] / f"plugins/{app}/app/{file}.qml").read_text(encoding="utf-8")
+            self.assertRegex(text, r"function dropAt\([^)]*\) \{\n[^\n]*!overRows\(", app)
 
     def test_a_mouse_drag_is_the_rows(self):
         self.yes("drag")

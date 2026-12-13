@@ -31,6 +31,7 @@ Rectangle {
     property alias foot: footColumn.data
     property bool ownList: false
     readonly property bool overflows: flick.interactive
+    readonly property alias scrolledTo: flick.contentY   // a drag over the rows looks again when they move under it
     property alias titleItems: titleRow.data
     readonly property real titleItemsWidth: titleRow.width + titleRightMargin    // a field on the title's line stops short of them
     readonly property alias titleHovered: titleHover.hovered
@@ -74,7 +75,13 @@ Rectangle {
         flickableDirection: Flickable.VerticalFlick
         // A drag with the mouse is a row's (Tasks' projects, Files' places); the wheel, the touchpad and a finger scroll
         acceptedButtons: Qt.NoButton
-        onHeightChanged: if (root.unshown) Qt.callLater(root.reveal)
+        // A lower window keeps the picked row in sight, if it was there
+        property real lastHeight: 0
+        onHeightChanged: {
+            const r = root.pickedRow, y = r ? r.mapToItem(flick, 0, 0).y : 0
+            if (root.unshown || r && height < lastHeight && y > -1 && y + r.height < lastHeight + 1) Qt.callLater(root.reveal)
+            lastHeight = height
+        }
         TouchScroll { view: flick; enabled: flick.interactive }
         ColumnLayout {
             id: column
@@ -95,16 +102,22 @@ Rectangle {
     // title or the foot, and takes no drop there
     function overRows(scenePos) { return flick.contains(flick.mapFromItem(null, scenePos.x, scenePos.y)) }
 
+    // The same point, moved to the nearest place where rows show: a drag past them goes to the first or last in sight
+    function clampToRows(scenePos) {
+        const p = flick.mapFromItem(null, scenePos.x, scenePos.y)
+        return flick.mapToItem(null, p.x, Math.max(0, Math.min(flick.height, p.y)))
+    }
+
     // The picked row into sight. fresh: the row was made picked, as when the app's model was read again: that is no new
     // pick, and doesn't take the sidebar back from where the user scrolled it.
     property string pickedLabel
     property Item pickedRow: null
     property bool unshown: false        // asked for, not scrolled to yet
     function rowPicked(row, fresh) {
+        pickedRow = row
         // made again before it was shown: the new one stands for it
         if (fresh && row.label === pickedLabel && !unshown) return
         pickedLabel = row.label
-        pickedRow = row
         unshown = true
         Qt.callLater(reveal)
     }

@@ -92,6 +92,7 @@ AppSidebar {
         y: root.contentTop - 8; width: root.width; height: root.height - y
         c: root.c; app: root.app
         scrolls: root.overflows
+        scrolledTo: root.scrolledTo
         rows: () => {
             const out = []
             const add = (item, row) => {

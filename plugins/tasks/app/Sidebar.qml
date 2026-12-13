@@ -27,7 +27,11 @@ AppSidebar {
     onSourcesChanged: if (dragging && sources !== pinRows) pinCancel()
     function pinCancel() { pinFrom = -1; pinTo = -1; pinRows = null }
     property bool pinAfter: false
-    function pinOver(scenePos) {
+    property point pinPoint
+    onScrolledToChanged: if (dragging) pinOver(pinPoint)        // the wheel moved the rows under the drag
+    function pinOver(pointer) {
+        pinPoint = pointer
+        const scenePos = clampToRows(pointer)       // never a place among rows scrolled out of sight
         let last = -1
         for (let i = 0; i < repeater.count; i++) {
             const s = sources[i], box = repeater.itemAt(i) ? repeater.itemAt(i).box : null

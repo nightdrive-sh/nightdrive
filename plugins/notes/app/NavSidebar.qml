@@ -63,6 +63,7 @@ AppSidebar {
     // The folder (path) a note dragged to pos (in the window) would land in, "\0" for none: every folder row and
     // All notes, which is the top
     function dropAt(pos) {
+        if (!overRows(pos)) return "\u0000"
         const rows = [allRow].concat(folderRows.rows())
         for (const r of rows) if (r.contains(r.mapFromItem(null, pos.x, pos.y))) return r.path
         return "\u0000"
