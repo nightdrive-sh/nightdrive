@@ -33,7 +33,7 @@ Item {
     readonly property alias listView: list
     readonly property alias searchBar: search
     // f's button (#3898) stands at the list's top right (#5052): level with the first heading (#4400), or where the view's
-    // rows have no headings (Today, Running, Needs you, Done) by the header's count line, over the list: it takes no
+    // rows have no headings (Today, Running, Needs you, Done) between the header's buttons and the list: it takes no
     // height, so the first row is right under the header (#5072). Only while there is something to filter or a filter to take off;
     // quick tasks have no type (#4489). f does as the button: nothing without it
     readonly property bool headed: list.section.property !== ""
@@ -324,9 +324,10 @@ Item {
     }
 
     // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do. With headings
-    // it is in the list's content, so it scrolls with the first one; without, in the page, by the count line (#5072): as
-    // near level with it as the header's 36 px buttons over it let, and lower than in a list to fit. Its right edge is
-    // under those buttons' (the list reaches 32 px further, for the rows' highlight)
+    // it is in the list's content, so it scrolls with the first one; without, in the page, between the header's 36 px
+    // buttons and the list (#5072): clear of New task (level with the count line it was too close to it, Jari), 3 px
+    // under the middle as the first row has room at its top, and lower than in a list to fit. Its right edge is under
+    // those buttons' (the list reaches 32 px further, for the rows' highlight)
     AppButton {
         id: filterButton
         parent: page.headed ? list.contentItem : page
@@ -335,7 +336,8 @@ Item {
         z: 3
         height: page.headed ? implicitHeight : 24
         x: (page.headed ? 0 : list.x) + list.width - 32 - width
-        y: page.headed ? list.originY + 33 - height : header.y + header.nameItem.y + header.nameItem.height / 2 + 18 + 2
+        y: page.headed ? list.originY + 33 - height : Math.round((buttonsEnd + list.y - height) / 2) + 3
+        readonly property real buttonsEnd: header.y + header.nameItem.y + header.nameItem.height / 2 + 18
         quiet: page.kindFilter === ""
         on: page.kindFilter !== ""
         glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"

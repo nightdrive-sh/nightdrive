@@ -48,10 +48,9 @@ DRIVER = r"""
             const at = (item, x, y) => item.mapToItem(taskList, x, y)
             const row = l.itemAtIndex(0), add = newTask(head), sub = texts(head).find(t => / tasks?$/.test(t.text))
             return { gap: Math.round(at(row, 0, 0).y - head.y - head.height), margin: l.anchors.topMargin,
-                     under: !add || at(b, 0, 0).y >= at(add, 0, add.height).y,
+                     under: !add || at(b, 0, 0).y - at(add, 0, add.height).y >= 8,     // not close to New task
                      over: at(b, 0, b.height).y <= at(row, 0, 0).y,
                      beside: at(b, 0, 0).x > at(sub, sub.width, 0).x,
-                     level: at(b, 0, 0).y < at(sub, 0, sub.height).y && at(b, 0, b.height).y > at(sub, 0, 0).y,
                      inside: at(b, b.width, 0).x <= taskList.width }
         }
         function header() { for (const x of taskList.children) if (x.subtitle !== undefined) return x }
@@ -152,7 +151,7 @@ DRIVER = r"""
 
 # From the list's right edge (the rows' highlight reaches 32 px past the buttons) and its top
 AT = "32,5"         # level with the first heading
-BY_COUNT = "32,-44"     # in the header, by the count line: a view without headings (#5072)
+UNDER_NEW = "32,-32"    # between New task and the list: a view without headings (#5072)
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
@@ -187,9 +186,9 @@ class FilterButton(unittest.TestCase):
         self.assertEqual({k: self.r.get(k) for k in want}, want, (self.r, self.log[-1500:]))
 
     def test_one_place_where_there_are_tasks_and_none_where_not(self):
-        with_tasks, by_count, without = [AT, AT], [BY_COUNT, BY_COUNT], ["", ""]
-        self.same(loading="", places={"needs": without, "today": by_count, "upcoming": with_tasks, "running": without,
-                                      "done": by_count, "quick": without, "full": with_tasks, "empty": without})
+        with_tasks, under_new, without = [AT, AT], [UNDER_NEW, UNDER_NEW], ["", ""]
+        self.same(loading="", places={"needs": without, "today": under_new, "upcoming": with_tasks, "running": without,
+                                      "done": under_new, "quick": without, "full": with_tasks, "empty": without})
 
     def test_f_does_as_the_button(self):
         self.same(fEmpty=False, fFull=True)
@@ -198,10 +197,10 @@ class FilterButton(unittest.TestCase):
         self.same(blankSearch="", search=AT)
 
     def test_a_filter_that_leaves_nothing_can_be_taken_off(self):
-        self.same(filtered=[[0, AT, True, True]] * 2 + [[0, BY_COUNT, True, True]], quickFiltered=["", False])
+        self.same(filtered=[[0, AT, True, True]] * 2 + [[0, UNDER_NEW, True, True]], quickFiltered=["", False])
 
     def test_the_first_task_and_the_last_one(self):
-        self.same(before="", first=[1, BY_COUNT, BY_COUNT], last=[0, ""])
+        self.same(before="", first=[1, UNDER_NEW, UNDER_NEW], last=[0, ""])
 
     def test_the_first_row_is_right_under_the_header(self):
         layouts = self.r["layouts"]
@@ -209,11 +208,11 @@ class FilterButton(unittest.TestCase):
         for name, at in layouts.items():
             with self.subTest(name):
                 self.assertEqual(at, {"gap": 14 if int(name.split()[0]) < 900 else 22, "margin": at["margin"], "under": True,
-                                      "over": True, "beside": True, "level": True, "inside": True})
+                                      "over": True, "beside": True, "inside": True})
                 self.assertEqual(at["gap"], at["margin"])
 
     def test_scrolled_away_and_back(self):
-        self.same(rows=20, away=[True, True], back=AT, doneAway=True, doneBack=BY_COUNT, next=[BY_COUNT, BY_COUNT])
+        self.same(rows=20, away=[True, True], back=AT, doneAway=True, doneBack=UNDER_NEW, next=[UNDER_NEW, UNDER_NEW])
 
 
 if __name__ == "__main__":
