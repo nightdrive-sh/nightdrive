@@ -33,7 +33,8 @@ exec %s "$@"
 
 
 class Smtp(threading.Thread):
-    """Takes mail over TLS. hold: seconds before it answers the message; refuse: says 554 to it."""
+    """Takes mail over TLS. hold: seconds before it answers the message, gate: an Event it waits for besides (a test
+    that answers once something has happened, not after a time a slow machine may not keep); refuse: says 554 to it."""
     def __init__(self, cert):
         super().__init__(daemon=True)
         self.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -41,6 +42,7 @@ class Smtp(threading.Thread):
         self.sock = socket.create_server(("127.0.0.1", 0))
         self.port = self.sock.getsockname()[1]
         self.got, self.began, self.hold, self.refuse = [], 0, 0, False
+        self.gate = None
 
     def run(self):
         while True:
@@ -81,6 +83,8 @@ class Smtp(threading.Thread):
                     data += f.readline()
                 self.began += 1
                 time.sleep(self.hold)
+                if self.gate:
+                    self.gate.wait(120)
                 if self.refuse:
                     say(b"554 no thanks")
                 else:

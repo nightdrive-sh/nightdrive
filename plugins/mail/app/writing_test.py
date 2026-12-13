@@ -5,6 +5,7 @@ runs the same steps on another checkout's Mail."""
 
 import shutil
 import sys
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -61,7 +62,10 @@ class Leaving(Base):
 
     def test_restart_while_sending_fails(self):
         """Refused once Mail has restarted: the new one says so, and the message is in Drafts."""
-        self.m.smtp.hold, self.m.smtp.refuse = 13, True     # past the 9 s `quit` gives Mail to end by itself
+        # Refused only once the new Mail is there. It was 13 s, past the 9 s `quit` gives Mail to end by itself, but
+        # `nightmail quit` took longer on a busy machine (GitHub's CI, #5061): the old Mail got the refusal itself
+        self.m.smtp.gate, self.m.smtp.refuse = threading.Event(), True
+        self.addCleanup(self.m.smtp.gate.set)
         self.m.start()
         self.write()
         self.m.js(SEND)
@@ -69,6 +73,7 @@ class Leaving(Base):
         self.m.nightmail("quit")
         self.m.ended()
         self.m.start()
+        self.m.smtp.gate.set()
         self.m.until('outbox.failedJob !== null && outbox.failedJob.kept')
         self.assertIn("All I wrote", self.drafts()[0])
 
