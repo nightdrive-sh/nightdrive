@@ -257,9 +257,14 @@ QtObject {
             cli.run(NewTask.args(parentId), (d, err) => {
                 sending = sending.filter(s => s !== under)
                 // Not added: asked again as it was, with why
-                if (!d) { toAsk = toAsk.concat([Object.assign({}, under, { under: false, hint: err })]); askNext(); return }
+                if (!d) {
+                    toAsk = toAsk.concat([Object.assign({}, under, { under: false, hint: err })])
+                    if (askNew.shown) toast.show(err, { danger: true })     // another is being typed: after that one
+                    askNext()
+                    return
+                }
                 if (!done(d, err, r => "Added #" + r.number)) return
-                if (draft && draft.id) app.inbox.made(draft.id, d.number, askNew.archive)
+                if (draft && draft.id) app.inbox.made(draft.id, d.number, under.archive)
                 if (pics.length) attachPasted(d, pics, then)
                 else if (then) then(d)
             }, NewTask.input(title, parentId ? "" : listId, due, draft ? draft.note : ""))

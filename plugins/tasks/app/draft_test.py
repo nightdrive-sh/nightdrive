@@ -27,7 +27,7 @@ class TasksDraft(draftapp.Base):
             function esc(): void { app.probeNew.esc() }
             function insideWindow(text: string): void { const w = app.probeWindows.windows[0]; w.probeEdits.add(w.openId, "", ""); w.probeNew.typedIn(text) }
             function window(n: int, text: string): void { app.probeWindows.open(app.tasks.find(t => t.number === n)); app.probeWindows.windows[0].probePage.draft = text }
-            function closeWindow(): void { app.probeWindows.windows[0].visible = false }
+            function closeWindow(): void { app.probeWindows.windows[0].probePage.Window.window.close() }
             function drop(): void { app.probePage.draft = "" }
             function read(): string { return JSON.stringify({ ready: app.opened, text: app.probePage.draft, pm: app.probePm.draft,
                 task: app.probeNew.typed ? app.probeNew.typed.title : "", windows: app.probeWindows.windows.length,
@@ -145,7 +145,8 @@ class TasksDraft(draftapp.Base):
         folder.chmod(0o555)
         self.ipc("enter")
         self.assertTrue(draftapp.until(lambda: self.task() == "no room for it"), self.log())
-        self.on_disk("no room for it")
+        self.on_disk('"hint": "')
+        self.assertNotIn('"hint": ""', self.disk()[0], "why it wasn't added stays with it")
         folder.chmod(0o755)
         self.ipc("enter")
         self.nothing_left()
@@ -158,6 +159,15 @@ class TasksDraft(draftapp.Base):
         self.kill()
         self.start()
         self.assertTrue(draftapp.until(lambda: self.task() == "typed in its window"), self.log())
+
+    def test_its_window_closed_it_is_asked_once(self):
+        self.start()
+        self.ipc("window", str(self.numbers[0]), "")
+        self.ipc("insideWindow", "typed once")
+        self.ipc("closeWindow")
+        self.assertTrue(draftapp.until(lambda: self.task() == "typed once"), self.log())
+        time.sleep(1.5)
+        self.assertEqual(self.disk()[0].count("typed once"), 1)
 
     def test_a_reload_before_the_first_read(self):
         self.start()

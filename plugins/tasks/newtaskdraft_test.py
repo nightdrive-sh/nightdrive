@@ -85,6 +85,17 @@ class NewTaskDraft(draftapp.Base):
         self.ipc("open")
         self.assertTrue(draftapp.until(self.has_it), self.read())
 
+    def test_closed_it_stays_closed_over_a_reload(self):
+        self.start()
+        self.typed()
+        self.ipc("close")
+        self.on_disk('"shelved": true')
+        self.ipc("reload")
+        self.assertTrue(draftapp.until(lambda: self.after_reload()), self.log())
+        time.sleep(1.5)
+        self.assertFalse(self.after_reload()["open"])
+        self.on_disk("buy a lamp")
+
     def test_a_reload_opens_it_again(self):
         self.start()
         self.typed()

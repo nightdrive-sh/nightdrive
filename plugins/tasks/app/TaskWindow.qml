@@ -38,8 +38,10 @@ FloatingWindow {
     function end() { if (!ended) { ended = true; taskPage.closeNotes(); visible = false; ending() } leave() }
     // Its message not sent goes on in the main window's page of the task (#5048), as do one that didn't go and a task
     // being typed. Not its note: closeNotes() has put a conflict's text in a task of its own
+    property bool handed: false
     function leave() {
-        if (!ended || busy) return
+        if (!ended || busy || handed) return
+        handed = true                       // once: a close signals twice, and destroy() comes later
         if (unsaved) main.takeUnsaved(Object.assign({}, unsaved, { page: { messages: taskPage.drafts.messages, notes: {} } }))
         left()
         destroy()

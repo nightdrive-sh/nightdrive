@@ -34,7 +34,8 @@ Item {
     // As a draft open() takes: files are the pictures already kept for it, not to be copied again as pictures are
     function entry() {
         return { title: prompt.input.text, due: due, pictures: [], files: pastes.files, id: draft ? draft.id || "" : "",
-                 note: draft ? draft.note || "" : "", archive: archive }
+                 note: draft ? draft.note || "" : "", archive: archive,
+                 hint: draft ? draft.hint || "" : "" }
     }
     property var taken: null            // the one just answered, should its add fail (TaskEdits.add)
 

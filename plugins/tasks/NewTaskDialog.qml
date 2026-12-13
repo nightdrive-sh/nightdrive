@@ -64,7 +64,7 @@ FloatingWindow {
     function hide() {
         const title = prompt.input.text
         if (open && prompt.done && title.trim() !== "")
-            shelved = shelved.concat([{ title: title, due: dueValue(), list: listId, error: "" }])
+            shelved = shelved.concat([{ title: title, due: dueValue(), list: listId, shelved: true }])
         if (prompt.done) prompt.answer(false)
         open = false
     }
@@ -106,7 +106,8 @@ FloatingWindow {
         value: win.unsaved
         put: (all, reloaded) => {
             // As failed adds are: each in the card in its turn. An add under way as the shell ended may have gone
-            win.failed = win.failed.concat(all.map(a => ({ title: a.title, due: a.due, list: a.list,
+            win.shelved = win.shelved.concat(all.filter(a => a.shelved))        // closed by the user: not by itself
+            win.failed = win.failed.concat(all.filter(a => !a.shelved).map(a => ({ title: a.title, due: a.due, list: a.list,
                 error: a.error || (a.under ? "Nightdrive closed as this was being added: look whether it is in Tasks already."
                                            : reloaded ? "" : "Not added yet: it was being written when Nightdrive closed.") })))
             if (reloaded) win.nextFailure()

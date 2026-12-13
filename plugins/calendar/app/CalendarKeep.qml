@@ -19,6 +19,7 @@ Scope {
     // An event on its way to the calendar is waited for (the window is gone by then), as it may be written already and
     // only its sync to the server left: kept as not saved, it came back to be added twice
     property bool leaving: false
+    property bool resumed: false
     function quit() { if (editor.busy) leaving = true; else draft.quit() }
     Connections { target: root.editor; enabled: root.leaving; function onBusyChanged() { Qt.callLater(draft.quit) } }
     Timer { running: root.leaving; interval: 30000; onTriggered: draft.quit() }
@@ -31,7 +32,8 @@ Scope {
         value: root.editor.changed ? root.editor.form : null
         ready: root.win.loaded && !root.editor.shown && !root.eventPanel.shown
         put: (form, reloaded) => {
-            if (root.editor.shown) return reloaded      // keep below has it
+            if (reloaded && root.resumed) return true   // keep below gave it back, and Esc may have closed it since
+            if (root.editor.shown) return false
             root.editor.resume(form)
             root.win.say("Not saved last time: " + (form.texts[0] || "an event without a title") + ". Here it is again.")
             return true
@@ -69,7 +71,7 @@ Scope {
             // An event open over the view; one opened from the search's results stays closed (its day may not be the
             // view's, and showEvent ends the search)
             else if (k.event) w.showEvent(k.event.calendar, k.event.uid, k.event.day)
-            if (k.form) Qt.callLater(() => root.editor.resume(k.form))
+            if (k.form) Qt.callLater(() => { root.editor.resume(k.form); root.resumed = true })
         }
     }
     // The calendar picked, by its id, once the calendars are read
