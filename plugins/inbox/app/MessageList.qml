@@ -11,6 +11,7 @@ import qs.kit
 // on the title's line only while it is used (/, ⌘F, the button), so a narrow list keeps its rows (#4404).
 AppSidebar {
     id: root
+    ownList: true
     required property QtObject store
     readonly property alias field: field
     readonly property alias view: list      // ↓ ↑ j k pick the row pointed at in it (AppLook.stepFrom)

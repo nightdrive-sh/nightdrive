@@ -38,36 +38,20 @@ AppSidebar {
         e.accepted = true
     }
 
-    Flickable {
-        id: flick
-        TouchScroll { view: flick }
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        clip: true
-        contentHeight: column.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-        ColumnLayout {
-            id: column
-            width: flick.width
-            spacing: 2
-
-            Repeater {
-                model: root.views
-                delegate: AppNavRow {
-                    required property var modelData
-                    required property int index
-                    c: root.c
-                    glyph: modelData.glyph; label: modelData.label
-                    // The inbox's unread count by Inbox and Unread; the archive has none to count
-                    count: modelData.key !== "archive" && root.store.unread ? String(root.store.unread) : ""
-                    countColor: root.c.primary
-                    selected: root.current === index
-                    active: root.active
-                    onClicked: { root.store.pickView(modelData.key); root.chosen() }
-                }
-            }
-
-            Item { implicitHeight: 12 }
+    Repeater {
+        model: root.views
+        delegate: AppNavRow {
+            required property var modelData
+            required property int index
+            c: root.c
+            glyph: modelData.glyph; label: modelData.label
+            // The inbox's unread count by Inbox and Unread; the archive has none to count
+            count: modelData.key !== "archive" && root.store.unread ? String(root.store.unread) : ""
+            countColor: root.c.primary
+            selected: root.current === index
+            active: root.active
+            onClicked: { root.store.pickView(modelData.key); root.chosen() }
         }
     }
+    Item { Layout.fillHeight: true }
 }

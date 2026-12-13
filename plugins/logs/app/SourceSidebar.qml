@@ -54,19 +54,6 @@ AppSidebar {
         const i = current < 0 ? (d > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, current + d))
         store.open(rows[i].id)
     }
-    // The open source's row in sight, as j k step past the sidebar's edge
-    Connections {
-        target: root.store
-        function onSourceChanged() { Qt.callLater(root.reveal) }
-    }
-    function reveal() {
-        for (const r of column.children) {
-            if (!r.modelData || r.modelData.id !== root.store.source) continue
-            if (r.y < flick.contentY) flick.contentY = r.y
-            else if (r.y + r.height > flick.contentY + flick.height) flick.contentY = r.y + r.height - flick.height
-            return
-        }
-    }
     function openAt(i) { if (i >= 0 && i < rows.length) store.open(rows[i].id) }
 
     Keys.onPressed: e => {
@@ -99,67 +86,51 @@ AppSidebar {
         onClicked: { root.store.open(modelData.id); root.chosen() }
     }
 
-    Flickable {
-        id: flick
-        TouchScroll { view: flick }
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        clip: true
-        contentHeight: column.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-        ColumnLayout {
-            id: column
-            width: flick.width
-            spacing: 2
+    Repeater { model: root.pinned; delegate: SourceRow {} }
 
-            Repeater { model: root.pinned; delegate: SourceRow {} }
-
-            AppNavSection {
-                c: root.c; text: "Files"; glyph: "plus"; tip: "Add a log file"; keys: "n"
-                Layout.topMargin: 14
-                onClicked: root.addFile()
-            }
-            Repeater { model: root.files; delegate: SourceRow {} }
-
-            AppNavSection {
-                visible: root.web.length > 0
-                c: root.c; text: "Web"; folds: true; open: root.webOpen
-                Layout.topMargin: 14
-                onToggled: root.webOpen = !root.webOpen
-            }
-            Repeater { model: root.webOpen ? root.web : []; delegate: SourceRow {} }
-
-            AppNavSection {
-                visible: root.boxes.length > 0
-                c: root.c; text: "Containers"; folds: true; open: root.containersOpen
-                Layout.topMargin: 14
-                onToggled: root.containersOpen = !root.containersOpen
-            }
-            Repeater { model: root.containersOpen ? root.boxes : []; delegate: SourceRow {} }
-
-            AppNavSection {
-                visible: root.remote.length > 0
-                c: root.c; text: "Remote"; folds: true; open: root.remoteOpen
-                Layout.topMargin: 14
-                onToggled: root.remoteOpen = !root.remoteOpen
-            }
-            Repeater { model: root.remoteOpen ? root.remote : []; delegate: SourceRow {} }
-
-            AppNavSection {
-                c: root.c; text: "Nightdrive"; folds: true; open: root.ownOpen
-                Layout.topMargin: 14
-                onToggled: root.ownOpen = !root.ownOpen
-            }
-            Repeater { model: root.ownOpen ? root.own : []; delegate: SourceRow {} }
-
-            AppNavSection {
-                c: root.c; text: "Your units"; folds: true; open: root.unitsOpen
-                Layout.topMargin: 14
-                onToggled: root.unitsOpen = !root.unitsOpen
-            }
-            Repeater { model: root.unitsOpen ? root.units : []; delegate: SourceRow {} }
-
-            Item { implicitHeight: 12 }
-        }
+    AppNavSection {
+        c: root.c; text: "Files"; glyph: "plus"; tip: "Add a log file"; keys: "n"
+        Layout.topMargin: 14
+        onClicked: root.addFile()
     }
+    Repeater { model: root.files; delegate: SourceRow {} }
+
+    AppNavSection {
+        visible: root.web.length > 0
+        c: root.c; text: "Web"; folds: true; open: root.webOpen
+        Layout.topMargin: 14
+        onToggled: root.webOpen = !root.webOpen
+    }
+    Repeater { model: root.webOpen ? root.web : []; delegate: SourceRow {} }
+
+    AppNavSection {
+        visible: root.boxes.length > 0
+        c: root.c; text: "Containers"; folds: true; open: root.containersOpen
+        Layout.topMargin: 14
+        onToggled: root.containersOpen = !root.containersOpen
+    }
+    Repeater { model: root.containersOpen ? root.boxes : []; delegate: SourceRow {} }
+
+    AppNavSection {
+        visible: root.remote.length > 0
+        c: root.c; text: "Remote"; folds: true; open: root.remoteOpen
+        Layout.topMargin: 14
+        onToggled: root.remoteOpen = !root.remoteOpen
+    }
+    Repeater { model: root.remoteOpen ? root.remote : []; delegate: SourceRow {} }
+
+    AppNavSection {
+        c: root.c; text: "Nightdrive"; folds: true; open: root.ownOpen
+        Layout.topMargin: 14
+        onToggled: root.ownOpen = !root.ownOpen
+    }
+    Repeater { model: root.ownOpen ? root.own : []; delegate: SourceRow {} }
+
+    AppNavSection {
+        c: root.c; text: "Your units"; folds: true; open: root.unitsOpen
+        Layout.topMargin: 14
+        onToggled: root.unitsOpen = !root.unitsOpen
+    }
+    Repeater { model: root.unitsOpen ? root.units : []; delegate: SourceRow {} }
+    Item { Layout.fillHeight: true }
 }

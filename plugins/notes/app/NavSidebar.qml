@@ -68,78 +68,63 @@ AppSidebar {
         return "\u0000"
     }
 
-    Flickable {
-        id: flick
-        TouchScroll { view: flick }
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        clip: true
-        contentHeight: column.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-        ColumnLayout {
-            id: column
-            width: flick.width
-            spacing: 2
+    AppNavRow {
+        id: allRow
+        readonly property string path: ""
+        c: root.c
+        glyph: "notebook-pen"; label: "All notes"
+        count: root.store.notes.length || ""
+        selected: root.current === 0
+        active: root.active
+        dropTarget: root.dropPath === ""
+        onClicked: { root.store.pickFolder(""); root.chosen() }
+    }
 
-            AppNavRow {
-                id: allRow
-                readonly property string path: ""
-                c: root.c
-                glyph: "notebook-pen"; label: "All notes"
-                count: root.store.notes.length || ""
-                selected: root.current === 0
-                active: root.active
-                dropTarget: root.dropPath === ""
-                onClicked: { root.store.pickFolder(""); root.chosen() }
+    AppNavSection { visible: root.store.folders.length > 0; c: root.c; text: "Folders" }
+    Repeater {
+        id: folderRows
+        model: root.store.folders
+        function rows() { const r = []; for (let i = 0; i < count; i++) if (itemAt(i)) r.push(itemAt(i)); return r }
+        delegate: AppNavRow {
+            id: row
+            required property var modelData
+            required property int index
+            readonly property string path: modelData.path
+            Layout.leftMargin: inset + 14 * modelData.depth   // a subfolder under its parent
+            c: root.c
+            glyph: selected ? "folder-open" : "folder"
+            label: modelData.name
+            count: trashButton.visible ? "" : modelData.count || ""
+            selected: root.current === 1 + index
+            active: root.active
+            dropTarget: root.dropPath === modelData.path
+            onClicked: { root.store.pickFolder(modelData.path); root.chosen() }
+            // An empty folder: under the pointer, its count gives way to taking it away
+            AppIconButton {
+                id: trashButton
+                visible: row.hovered && row.modelData.count === 0
+                anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+                c: root.c; glyph: "trash-2"; hoverColor: root.c.sel
+                tip: "Remove the empty folder"; keys: "d  Del"; tipSide: "right"
+                onClicked: root.removeFolder(row.modelData.path)
             }
-
-            AppNavSection { visible: root.store.folders.length > 0; c: root.c; text: "Folders" }
-            Repeater {
-                id: folderRows
-                model: root.store.folders
-                function rows() { const r = []; for (let i = 0; i < count; i++) if (itemAt(i)) r.push(itemAt(i)); return r }
-                delegate: AppNavRow {
-                    id: row
-                    required property var modelData
-                    required property int index
-                    readonly property string path: modelData.path
-                    Layout.leftMargin: inset + 14 * modelData.depth   // a subfolder under its parent
-                    c: root.c
-                    glyph: selected ? "folder-open" : "folder"
-                    label: modelData.name
-                    count: trashButton.visible ? "" : modelData.count || ""
-                    selected: root.current === 1 + index
-                    active: root.active
-                    dropTarget: root.dropPath === modelData.path
-                    onClicked: { root.store.pickFolder(modelData.path); root.chosen() }
-                    // An empty folder: under the pointer, its count gives way to taking it away
-                    AppIconButton {
-                        id: trashButton
-                        visible: row.hovered && row.modelData.count === 0
-                        anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
-                        c: root.c; glyph: "trash-2"; hoverColor: root.c.sel
-                        tip: "Remove the empty folder"; keys: "d  Del"; tipSide: "right"
-                        onClicked: root.removeFolder(row.modelData.path)
-                    }
-                }
-            }
-
-            AppNavSection { visible: root.store.tags.length > 0; c: root.c; text: "Tags" }
-            Repeater {
-                model: root.store.tags
-                delegate: AppNavRow {
-                    required property var modelData
-                    required property int index
-                    c: root.c
-                    glyph: "hash"
-                    label: modelData.name
-                    count: modelData.count
-                    selected: root.current === 1 + root.store.folders.length + index
-                    active: root.active
-                    onClicked: { root.store.pickTag(modelData.name); root.chosen() }
-                }
-            }
-            Item { implicitHeight: 12 }
         }
     }
+
+    AppNavSection { visible: root.store.tags.length > 0; c: root.c; text: "Tags" }
+    Repeater {
+        model: root.store.tags
+        delegate: AppNavRow {
+            required property var modelData
+            required property int index
+            c: root.c
+            glyph: "hash"
+            label: modelData.name
+            count: modelData.count
+            selected: root.current === 1 + root.store.folders.length + index
+            active: root.active
+            onClicked: { root.store.pickTag(modelData.name); root.chosen() }
+        }
+    }
+    Item { Layout.fillHeight: true }
 }

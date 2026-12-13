@@ -4,7 +4,7 @@ import qs
 import qs.kit
 import "Status.js" as Status
 
-// The sidebar: the app's name, Needs you, Running (#3899) and Today, the projects under their heading, and Done at the foot
+// The sidebar: the app's name, Needs you, Running (#3899) and Today, the projects under their heading, and Done last
 // (Status.sources). A click picks one; ⌃↑ ⌃↓ and 1–9 do it from the keys (shell.qml). The + by PROJECTS makes a new
 // one, a right click on a project offers its menu (ProjectMenu). The kit's sidebar, whose look came from
 // here (#3885): the name level with the page's heading (TaskList), the rows a little further under it.
@@ -47,7 +47,7 @@ AppSidebar {
     }
     // The row under a point of the window, if take(index) says it would take the drop; else -1
     function dropAt(scenePos, take) {
-        if (!visible) return -1
+        if (!visible || !overRows(scenePos)) return -1
         for (let i = 0; i < repeater.count; i++) {
             const box = repeater.itemAt(i) ? repeater.itemAt(i).box : null
             if (!box) continue
@@ -74,7 +74,6 @@ AppSidebar {
     titleY: c.top - (c.compact ? 0 : 2) - logoLift
     FontMetrics { id: name17; font.family: c.mono; font.pixelSize: 17; font.weight: Font.Bold }
     contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
-    bottomMargin: 0
 
     // Settings' gear at the title's right, only while the pointer is on the line, as Mail's (⌘, opens them too). It sits in
     // the rows' column, over Projects' + and the counts, at the +'s size, with the touch guidelines' 44 px target (#4014)

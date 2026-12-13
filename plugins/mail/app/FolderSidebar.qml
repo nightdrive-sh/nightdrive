@@ -89,9 +89,9 @@ AppSidebar {
         opacity: hovered ? 1 : sidebarHover.hovered ? 0.6 : 0.3
         onClicked: win.menus.newFolder()
     }
-    HoverHandler { id: sidebarHover }
+    HoverHandler { id: sidebarHover; parent: sidebar }      // the accounts at the foot too
     Item { Layout.fillHeight: true }
-    AppAccountBar {
+    foot: AppAccountBar {
         c: win.look
         accounts: win.accounts     // compose.py accounts: their addresses
         current: win.acct
@@ -128,6 +128,7 @@ AppSidebar {
     // The folder under a thread dragged from the list (pos in the window), if takes(i) says it takes it, -2 for New
     // folder, else -1
     function dropAt(pos, takes) {
+        if (!overRows(pos)) return -1
         let at = -1
         for (let i = 0; i < win.folders.length; i++) {
             const f = folderRows.itemAt(i)

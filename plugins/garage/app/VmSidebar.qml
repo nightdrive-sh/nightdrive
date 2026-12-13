@@ -70,5 +70,5 @@ AppSidebar {
         }
     }
     Item { Layout.fillHeight: true }
-    AppNavRow { visible: root.newShown; c: root.c; glyph: "plus"; label: "New machine"; count: "⌘N"; onClicked: root.newVm() }
+    foot: AppNavRow { visible: root.newShown; c: root.c; glyph: "plus"; label: "New machine"; count: "⌘N"; onClicked: root.newVm() }
 }

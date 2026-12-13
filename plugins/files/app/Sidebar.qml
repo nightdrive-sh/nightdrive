@@ -91,6 +91,7 @@ AppSidebar {
         parent: root                      // not the column's, which would lay it out as a row
         y: root.contentTop - 8; width: root.width; height: root.height - y
         c: root.c; app: root.app
+        scrolls: root.overflows
         rows: () => {
             const out = []
             const add = (item, row) => {

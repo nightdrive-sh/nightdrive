@@ -14,6 +14,7 @@ DropArea {
     required property var app
     required property QtObject c
     required property var rows            // () => SidebarDrop.js's rows as they are now
+    property bool scrolls: false          // the sidebar doesn't fit and scrolls (PlaceRow)
     property var target: null             // SidebarDrop.js's at()
     readonly property bool own: app.placeDrag !== ""
     keys: ["text/uri-list", "files-place"]

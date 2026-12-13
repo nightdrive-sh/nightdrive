@@ -46,6 +46,8 @@ AppNavRow {
     DragHandler {
         id: moving
         enabled: row.movable
+        // A finger scrolls a sidebar that doesn't fit; a place is dragged with it only when all are in sight
+        acceptedDevices: row.drop.scrolls ? PointerDevice.Mouse | PointerDevice.TouchPad : PointerDevice.AllDevices
         target: ghost
         xAxis.enabled: false
         onActiveChanged: {

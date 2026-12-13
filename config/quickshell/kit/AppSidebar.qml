@@ -1,12 +1,16 @@
 import QtQuick
 import QtQuick.Layouts
+import qs
 
 // The sidebar on the window's left: the app's name (AppTitle) centred in the header's height, what it holds (AppNavRow
 // rows and AppNavSection headings, typically) in a column from contentTop down, on a ground a step up from the window's
 // (Tasks', #3885). Put it first in the window's RowLayout and give it a Layout.preferredWidth. The title's line takes a
 // few small things at its right (titleItems: a spinner, a badge, a button that shows only while the pointer is on the
-// line, titleHovered); AppAccountBar goes at the foot. A line on its right; without a title it is a second pane beside the
-// first (Notes' list), with no ground of its own.
+// line, titleHovered). A line on its right; without a title it is a second pane beside the first (Notes' list), with no
+// ground of its own.
+// Rows that don't fit the window's height scroll under the title, which stays (#5040), without a scrollbar (Jari's
+// choice), and the picked one is brought into sight (AppNavRow tells: rowPicked). What stays at the bottom under them
+// goes in foot (AppAccountBar). ownList: a sidebar whose rows are a ListView of its own, which scrolls itself.
 Rectangle {
     id: root
     required property QtObject c
@@ -24,6 +28,9 @@ Rectangle {
     property bool headerLine: false
     property alias spacing: column.spacing
     default property alias content: column.data
+    property alias foot: footColumn.data
+    property bool ownList: false
+    readonly property bool overflows: flick.interactive
     property alias titleItems: titleRow.data
     readonly property real titleItemsWidth: titleRow.width + titleRightMargin    // a field on the title's line stops short of them
     readonly property alias titleHovered: titleHover.hovered
@@ -49,13 +56,70 @@ Rectangle {
             spacing: 2
         }
     }
-    ColumnLayout {
-        id: column
-        anchors.fill: parent
+    Flickable {
+        id: flick
+        readonly property bool footed: footColumn.implicitHeight > 0
+        // Under the last row: the sidebar's own margin, scrolled with the rows so they run to the window's edge; over a
+        // foot only the rows' gap
+        readonly property real under: footed ? column.spacing : root.bottomMargin
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footed ? footColumn.top : parent.bottom }
         anchors.rightMargin: 1      // left of the line
         anchors.topMargin: root.contentTop
-        anchors.bottomMargin: root.bottomMargin
-        spacing: 2
+        contentWidth: width
+        contentHeight: column.height + under
+        // Only when the rows don't fit: else they are laid out and drawn as without a Flickable, to the sidebar's foot
+        interactive: !root.ownList && column.implicitHeight + under > height + 0.5
+        clip: interactive
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        // A drag with the mouse is a row's (Tasks' projects, Files' places); the wheel, the touchpad and a finger scroll
+        acceptedButtons: Qt.NoButton
+        onHeightChanged: if (root.unshown) Qt.callLater(root.reveal)
+        TouchScroll { view: flick; enabled: flick.interactive }
+        ColumnLayout {
+            id: column
+            width: flick.width
+            height: root.ownList ? flick.height - flick.under : Math.max(implicitHeight, flick.height - flick.under)
+            spacing: 2
+        }
+    }
+    ColumnLayout {
+        id: footColumn
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        anchors.rightMargin: 1
+        anchors.bottomMargin: implicitHeight > 0 ? root.bottomMargin : 0
+        spacing: column.spacing
+    }
+
+    // Whether a point of the window is over the rows' part: one scrolled out of sight still has its place under the
+    // title or the foot, and takes no drop there
+    function overRows(scenePos) { return flick.contains(flick.mapFromItem(null, scenePos.x, scenePos.y)) }
+
+    // The picked row into sight. fresh: the row was made picked, as when the app's model was read again: that is no new
+    // pick, and doesn't take the sidebar back from where the user scrolled it.
+    property string pickedLabel
+    property Item pickedRow: null
+    property bool unshown: false        // asked for, not scrolled to yet
+    function rowPicked(row, fresh) {
+        // made again before it was shown: the new one stands for it
+        if (fresh && row.label === pickedLabel && !unshown) return
+        pickedLabel = row.label
+        pickedRow = row
+        unshown = true
+        Qt.callLater(reveal)
+    }
+    function reveal() {
+        const row = pickedRow
+        // A window still opening has no height yet, which would scroll any row to the top: once it has one
+        unshown = !!row && flick.height < row.height
+        if (!row || unshown) return
+        column.ensurePolished()         // rows just made have no place, nor the column their height, before the layout's
+        if (!flick.interactive) return
+        const y = row.mapToItem(column, 0, 0).y, end = y + row.height
+        // The last row takes the margin under it along
+        const bottom = end > column.implicitHeight - row.height / 2 ? flick.contentHeight : end
+        if (y < flick.contentY) flick.contentY = y
+        else if (end > flick.contentY + flick.height) flick.contentY = bottom - flick.height
     }
     Rectangle { visible: root.headerLine; y: root.headerHeight - 1; width: parent.width; height: 1; color: root.c.divider }
     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: root.c.divider }

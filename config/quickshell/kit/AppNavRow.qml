@@ -24,6 +24,15 @@ Rectangle {
     readonly property int inset: c.compact ? 8 : 14
     signal clicked()
     signal doubleClicked()      // after clicked: the second tap of the two clicks too
+    // Picked, or the keys come to it: its sidebar (AppSidebar) scrolls it into sight
+    property bool made: false
+    function tellPicked() {
+        if (!selected) return
+        for (let p = parent; p; p = p.parent) if (p.rowPicked) { p.rowPicked(root, !made); return }
+    }
+    onSelectedChanged: if (made) tellPicked()
+    onActiveChanged: if (made) tellPicked()
+    Component.onCompleted: { tellPicked(); made = true }
     Layout.fillWidth: true
     Layout.leftMargin: inset
     Layout.rightMargin: inset

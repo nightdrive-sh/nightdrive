@@ -11,6 +11,7 @@ import qs.kit
 // until p moves them.
 AppSidebar {
     id: root
+    ownList: true
     required property QtObject store
     required property QtObject search    // NoteSearch
     readonly property alias field: field

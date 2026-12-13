@@ -2,8 +2,8 @@ import QtQuick
 import qs
 import QtQuick.Layouts
 
-// The accounts, in a bar of their own at the sidebar's foot under a line (last in AppSidebar, after a filler, with the
-// sidebar's bottomMargin 0 so the line reaches the foot): with more than one, each one's label with its count, the one
+// The accounts, in a bar of their own at the sidebar's foot under a line (AppSidebar's foot, with the
+// sidebar's bottomMargin 0 so the line reaches the window's edge): with more than one, each one's label with its count, the one
 // shown marked; a click comes out as picked (Mail: Ctrl+Tab does it too). With one, its label alone and dimmer, so you
 // still see whose this is. Mail's is the first: an address and its inbox's unread threads.
 ColumnLayout {

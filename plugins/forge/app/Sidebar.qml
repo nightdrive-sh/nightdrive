@@ -32,7 +32,7 @@ AppSidebar {
         }
     }
     Item { Layout.fillHeight: true }
-    AppAccountBar {
+    foot: AppAccountBar {
         visible: root.store.printer.printer !== ""
         c: root.c
         current: 0

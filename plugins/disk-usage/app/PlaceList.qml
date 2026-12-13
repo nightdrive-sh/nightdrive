@@ -41,7 +41,7 @@ AppSidebar {
         onClicked: root.choose()
     }
     Item { Layout.fillHeight: true }
-    AppNavRow {
+    foot: AppNavRow {
         c: root.c
         glyph: "brush-cleaning"
         label: "Clean up"
