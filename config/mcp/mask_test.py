@@ -3,7 +3,6 @@
 must stay (order and phone numbers, dates, prices, plain links); the rest is how a tool's answer is masked."""
 
 import json
-import os
 import sys
 import time
 import unittest
@@ -54,38 +53,49 @@ class Speed(unittest.TestCase):
     """The server masks in its one thread what anyone may have written: a text made to be slow would stop every tool
     (#4730). The time of each of these once grew with the square of its length or worse: 40 000 dashes took 17 s."""
     SIZE = 1_000_000
-    LIMIT = 4.0 if os.environ.get("CI") else 1.0   # seconds of the processor's time; CI's machines are slower
+    FAST = 1.0    # seconds of the processor's time that are fine whatever the growth: short times are mostly noise
+    PART = 10     # each text is timed at a tenth of its length too, right before: the machine's pace for that very text
+    GROWTH = 30   # times the tenth's time, at most: in proportion it is 10, with the square of the length 100. A fixed
+                  # limit failed on a busy machine: "code-" takes 0.7 s idle and took 1.4 under the whole suite (#5073)
 
-    def quick(self, text):
-        took = []
+    def timed(self, text):
+        start = time.process_time()
+        mask.mask(text)
+        return time.process_time() - start
+
+    def quick(self, make, size):
+        """make(n) gives the text of about n characters."""
+        part, whole = make(size // self.PART), make(size)
+        tries = []
         for _ in range(3):   # a busy machine's slow moment isn't the text's
-            start = time.process_time()
-            out = mask.mask(text)
-            took.append(time.process_time() - start)
-            if took[-1] < self.LIMIT:
-                return out
-        self.fail(f"{len(text)} characters of {text[:20]!a} took {min(took):.1f} s")
+            pace = self.timed(part)
+            # A tenth this slow has failed already, and the whole could take hours
+            self.assertLess(pace, self.FAST, f"{len(part)} characters of {part[:20]!a}")
+            took = self.timed(whole)
+            if took < max(self.FAST, self.GROWTH * pace):
+                return
+            tries.append(f"{took:.1f} s (a tenth of it {pace:.3f} s)")
+        self.fail(f"{len(whole)} characters of {whole[:20]!a} took {', '.join(tries)}")
 
     def test_megabyte(self):
         for unit in ("-", "code-", "code 1234 "):
             with self.subTest(unit=unit):
-                out = self.quick(unit * (self.SIZE // len(unit)))
-                self.assertNotIn("1234", out)
+                self.quick(lambda n: unit * (n // len(unit)), self.SIZE)
+        self.assertNotIn("1234", mask.mask("code 1234 " * (self.SIZE // 10)))
 
     def test_runs(self):
         """One long run where a pattern has two parts that could share it, or starts again inside it."""
-        n = self.SIZE // 4
-        for text in ("password:" + " " * n + "\n\n", "use 1234" + " " * n + "x", "https://" + "." * n + "x",
-                     "password is " + "a" * n, "pass:" + "." * n + "x", "://a:b" * (n // 6), "\ufe0f" * n):
-            with self.subTest(text=ascii(text[:20])):
-                self.quick(text)
+        for make in (lambda n: "password:" + " " * n + "\n\n", lambda n: "use 1234" + " " * n + "x",
+                     lambda n: "https://" + "." * n + "x", lambda n: "password is " + "a" * n,
+                     lambda n: "pass:" + "." * n + "x", lambda n: "://a:b" * (n // 6), lambda n: "\ufe0f" * n):
+            with self.subTest(text=ascii(make(20)[:20])):
+                self.quick(make, self.SIZE // 4)
 
     def test_many(self):
         """Many finds in one line, each of which once copied or read the rest of the text."""
-        n = self.SIZE // 4
         for unit in ("pass:a\ue000", "https://a.fi ", "4242424242424242 ", "voimassa 12/27 "):
             with self.subTest(unit=ascii(unit)):
-                self.quick(unit * (n // len(unit)))
+                self.quick(lambda n: unit * (n // len(unit)), self.SIZE // 4)
 
     def test_more_marks_than_characters(self):
         """The marks' numbers go past one private-use character: each still finds its own text."""
