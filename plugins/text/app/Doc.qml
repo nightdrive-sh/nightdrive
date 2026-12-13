@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
@@ -37,11 +38,17 @@ Item {
     // The picker's suggestion: an untitled doc that has a file's name (shell.qml: rescue) keeps it
     readonly property string saveName: /^Untitled( \d+)?$/.test(name) ? name + ".txt" : name
     readonly property alias area: area
+    // The name its unsaved text is kept under on disk (TextKeep), its own from the start: by its path, two windows' texts
+    // of one file would replace each other
+    property string draft: [Quickshell.processId, Date.now(), Math.floor(Math.random() * 1e9)].join("-") + ".json"
+    property int rev: 0                         // one more for each change of what is kept: the text, its base, its file
+    property string origin: ""                  // with a conflict put back (restore): the md5 its text started from
+    onConflictedChanged: if (!conflicted) origin = ""
     signal message(string text, bool danger)
     signal saved()
     signal edited()                             // the text, the cursor or what is saved: TextKeep keeps it
-    onBaseChanged: edited()
-    onGoneChanged: edited()
+    onBaseChanged: { rev++; edited() }
+    onGoneChanged: { rev++; edited() }
 
     readonly property string status: untitled ? "Not saved yet" : gone ? "Removed elsewhere" : conflicted ? "Changed elsewhere"
         : !writable ? "Read only" : io.busy ? "Saving…" : dirty ? "Edited" : ""
@@ -77,6 +84,7 @@ Item {
             put(kept.text)
             dirty = kept.text !== base
             conflicted = dirty && Qt.md5(base) !== kept.base
+            origin = conflicted ? kept.base || "" : ""      // kept again it is still a conflict, not one with base
         }
         area.cursorPosition = Math.min(kept.cursor || 0, area.length)
     }
@@ -244,7 +252,7 @@ Item {
             selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             cursorDelegate: Rectangle { width: 2; color: root.c.primary; visible: area.cursorVisible }
             onCursorRectangleChanged: flick.follow(cursorRectangle)
-            onTextChanged: { root.dirty = text !== root.base; root.unbroken = Wrap.unbroken(text); root.edited() }
+            onTextChanged: { root.dirty = text !== root.base; root.unbroken = Wrap.unbroken(text); root.rev++; root.edited() }
             onCursorPositionChanged: root.edited()
             Keys.onPressed: e => TextKeys.key(e, area)
             FontMetrics { id: fm; font: area.font }

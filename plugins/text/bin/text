@@ -60,7 +60,7 @@ Usage: text [FILE…] | text command
   install          Text among the desktop's apps, and the text editor unless you chose one
   uninstall        take it out again
   restart          close and open again (after a change to the app)
-  quit             close Text at once (what isn't saved is lost)
+  quit             close Text at once, without asking (what isn't saved comes back)
   log              follow the app's log (QML errors show up here)
   help             this text
 USAGE
