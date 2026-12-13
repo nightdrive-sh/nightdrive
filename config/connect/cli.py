@@ -4,7 +4,7 @@
 
   connect NAME [--output SCREEN] [--wake] [--json]
                  its focused screen (or SCREEN) in a window here, scaled to fit it, in a few seconds and without a
-                 password, the ⌘ keys going to it while the window has the keyboard (view.py; TigerVNC's vncviewer
+                 password, the ⌘ keys going to it while the pointer is over the window (view.py; TigerVNC's vncviewer
                  without gtk-vnc2): ssh logs in, wayvnc shares the screen there on a Unix socket and ssh carries it
                  here. Closing the window, Ctrl+C, a lost network or either computer going to sleep ends the share on
                  both sides. A computer that doesn't answer but `nightdrive wake` knows is woken (asked first; --wake:

@@ -87,8 +87,8 @@ Wake-on-LAN on in the machine's firmware too; learned machines are kept in `~/.c
 `connect` needs the same: NAME as ssh reaches it, with a key. Someone has to be logged in to its desktop, and a locked
 one shows its lock screen; a screen that is off is turned on. Nothing listens on the network: the screen goes through
 ssh, and ends when the window closes, Ctrl+C is pressed, the network drops or either computer sleeps. Its window
-scales the screen to fit, and while it has the keyboard the ⌘ keys go to the other computer, as over a VM's window.
-The keys that move between windows stay here, and take you back: ⌘ + a number or an arrow (with ⇧ too), ⌘⇧F (full
+scales the screen to fit, and while the pointer is over it the ⌘ keys go to the other computer, as over a VM's
+window; moving the pointer away gives them back. The keys that move between windows always stay here: ⌘ + a number or an arrow (with ⇧ too), ⌘⇧F (full
 screen), ⌘⇧T, ⌘⌥− / ⌘⌥+ and dragging with ⌘. It uses gtk-vnc here and wayvnc there (`nightdrive update` installs
 both; without gtk-vnc, TigerVNC's viewer, which doesn't scale or take the ⌘ keys). A computer that is off but learned by `wake` is woken first, when you say yes.
 Tailscale's menu (*Screen*) and the Launcher (*Connect to NAME*) offer it for the computers known to run Nightdrive's
