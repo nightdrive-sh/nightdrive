@@ -29,7 +29,6 @@ REVEAL_WAIT = 450  # ms of rest before it comes
 HIDE_WAIT = 900    # ms after the pointer leaves it before it goes
 
 CSS = b"""
-.connect-view { background: black; }
 .connect-bar { background: rgba(24, 24, 28, 0.94); color: #e8e8ea; border-radius: 0 0 10px 10px;
                border: 1px solid rgba(255, 255, 255, 0.18); border-top: none; padding: 4px 8px; }
 .connect-bar button { padding: 2px 10px; min-height: 0; }
@@ -64,10 +63,10 @@ class ZoomView:
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.layout = Gtk.Layout()
-        self.layout.get_style_context().add_class("connect-view")
         self.layout.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.ENTER_NOTIFY_MASK
                                | Gdk.EventMask.LEAVE_NOTIFY_MASK)
         self.layout.put(display, 0, 0)
+        self.layout.connect("draw", self.backdrop)
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.add(self.layout)
         self.scroll.connect("size-allocate", lambda *_: GLib.idle_add(self.relayout))
@@ -80,6 +79,14 @@ class ZoomView:
         self.overlay.add_overlay(self.revealer)
         self.overlay.set_overlay_pass_through(self.revealer, True)
         self.widget = self.overlay
+
+    @staticmethod
+    def backdrop(_w, cr):
+        """Black around a picture smaller than the window: GtkLayout draws no CSS background of its own. Before the
+        layout's own drawing, which puts the screen over it."""
+        cr.set_source_rgb(0, 0, 0)
+        cr.paint()
+        return False
 
     # The bar
 
