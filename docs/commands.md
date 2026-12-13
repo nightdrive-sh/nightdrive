@@ -73,6 +73,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive printers testpage` | Prints CUPS's test page |
 | `nightdrive connect NAME` | Another computer's own screen in a window here, over ssh: its focused screen, or `--output SCREEN`. `--scale auto\|fit\|N`: how large the window shows it (remembered per computer). Closing the window ends it on both computers. `--wake` wakes a computer that is off without asking |
 | `nightdrive connect` | Your computers in Tailscale and which are on, Nightdrive's desktops first (`--json`) |
+| `nightdrive connect close NAME` | Closes NAME's screen window here, ending the share on both computers (Close in Tailscale's menu and the Launcher) |
 | `nightdrive connect viewers` | Who is looking at this computer's screen from another now (`--json`); `connect stop [ID]` ends it, every one without ID |
 | `nightdrive wake learn NAME` | While NAME is on: reads over ssh its wired card and network and says how to turn Wake-on-LAN on if it is off. `--via HOST` adds a helper for waking it from away |
 | `nightdrive wake NAME` | Starts NAME: the magic packet from here on its network, else through the helper; waits until its ssh answers (`--timeout S`, `--no-wait`, `--json`). `wake list`, `wake forget NAME` |
@@ -92,7 +93,8 @@ an edge when the screen is larger than the window. Rest the pointer on the middl
 that fits the whole screen in it, makes it smaller or larger (− +, as display scales here) or goes back to Auto; the
 choice is kept for that computer, and `--scale` gives one at the start. Only this window changes, never the other
 computer's screen. While the pointer is over the window the ⌘ keys go to the other computer, as over a VM's window;
-moving the pointer away gives them back. The keys that move between windows always stay here: ⌘ + a number or an arrow (with ⇧ too), ⌘⇧F (full
+moving the pointer away gives them back. A computer has one window: connecting to it again brings
+that one forward, and *Close* beside *Screen* in Tailscale's menu (or `connect close NAME`) ends it. The keys that move between windows always stay here: ⌘ + a number or an arrow (with ⇧ too), ⌘⇧F (full
 screen), ⌘⇧T, ⌘⌥− / ⌘⌥+ and dragging with ⌘. It uses gtk-vnc here and wayvnc there (`nightdrive update` installs
 both; without gtk-vnc, TigerVNC's viewer, which shows it pixel for pixel and doesn't take the ⌘ keys). A computer that is off but learned by `wake` is woken first, when you say yes.
 Tailscale's menu (*Screen*) and the Launcher (*Connect to NAME*) offer it for the computers known to run Nightdrive's

@@ -8,6 +8,8 @@ import Quickshell
 // Tailscale's status and files here only (known.py): no computer is asked over the network to fill it.
 // A connect runs with --detach: the session goes on by itself, so a menu closing or Quickshell restarting never ends it,
 // and its "Connecting" and error come as notifications. Here it is only waited on, for the button's dots.
+// A computer has one window (#5059): open() again brings it forward, and close() ends it (`connect close NAME`); the list
+// says which are open here (open), for Close beside Screen.
 Singleton {
     id: c
 
@@ -27,6 +29,8 @@ Singleton {
     readonly property var screens: machines.filter(x => x.connect && x.desktop)
 
     function isConnecting(name) { return connecting[name] === true }
+    function isOpen(name) { return machines.some(x => x.name === name && x.open) }
+    function close(name) { closeProc.createObject(c, { machine: name }).running = true }
     function setConnecting(name, on) {
         const next = Object.assign({}, connecting)   // a new object, so what is bound to it follows
         if (on) next[name] = true; else delete next[name]
@@ -55,6 +59,23 @@ Singleton {
                 try { r = JSON.parse(text.trim().split("\n").pop()) } catch (e) {}
                 c.setConnecting(machine, false)
                 if (r.opened) c.opened(machine)
+                c.read()   // open now: Close beside Screen
+                destroy()
+            }
+        }
+    }
+    Component {
+        id: closeProc
+        Sh {
+            property string machine: ""
+            command: ["sh", "-c", 'exec "$0" connect close "$1" --json', c.cmdPath, machine]
+            // An error (it didn't end, or it had closed already) as a notification: the menu that asked is gone
+            onResult: text => {
+                let r = {}
+                try { r = JSON.parse(text.trim().split("\n").pop()) } catch (e) {}
+                if (r.error) Quickshell.execDetached(["notify-send", "-a", "Connect", "-i", "video-display", "--",
+                                                      "Couldn't close " + machine + "'s screen", r.error])
+                c.read()
                 destroy()
             }
         }

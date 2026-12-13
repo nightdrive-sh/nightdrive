@@ -7,7 +7,7 @@ import qs
 // user's machine, an offline one that can't be woken from here) doesn't open: it isn't clickable, only its copy button is.
 Rectangle {
     id: peer
-    required property var menu          // TailscaleMenu: ssh(), copy(), sshable(), copied, openPeer, toggleRow(), mouseOk()
+    required property var menu          // TailscaleMenu: ssh(), close(), copy(), sshable(), copied, openPeer, toggleRow(), mouseOk()
     required property var modelData     // { host, dns, ip, online, os }
     property bool sshAllowed: true      // another user's machine: ssh and Wake there aren't ours to offer
     readonly property bool canSsh: sshAllowed && menu.sshable(modelData)
@@ -32,12 +32,15 @@ Rectangle {
         const a = []
         if (canSsh) a.push({ id: "ssh", icon: "terminal", label: "Terminal" })
         if (screenName !== "") a.push({ id: "screen", icon: "monitor", label: "Screen" })
+        // Its window open here (#5059): Screen brings it forward, Close ends it, as ⌘W over it goes to that computer
+        if (screenName !== "" && ConnectScreens.isOpen(screenName)) a.push({ id: "close", icon: "x", label: "Close" })
         if (wakeName !== "") a.push({ id: "wake", icon: "power", label: "Wake" })
         return a
     }
     function act(id) {
         if (id === "ssh") menu.ssh(modelData.host)
         else if (id === "screen") ConnectScreens.open(screenName)   // its window closes the menu (TailscaleMenu)
+        else if (id === "close") { ConnectScreens.close(screenName); menu.close() }
         else if (id === "wake") WakeMachines.wake(wakeName)   // does nothing while it is being woken
     }
     readonly property alias mainRow: row   // for the menu and its test

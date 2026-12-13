@@ -155,6 +155,7 @@ class Session:
         self.pidfile = os.path.join(folder, self.id + ".pid")
         self.remote = f"{rundir}/nightdrive-connect/{self.id}.sock"
         self.ssh = self.view = None
+        self.on_view = None   # called with the viewer's pid once it starts (here.py: bringing its window forward)
         self.lines = queue.Queue()
         self.err = []
         self.done = threading.Event()
@@ -215,6 +216,11 @@ class Session:
         user."""
         self.view = subprocess.Popen([*cmd, self.local], stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if self.on_view:
+            try:
+                self.on_view(self.view.pid)
+            except OSError:
+                pass
         said = collections.deque(maxlen=5)   # the viewer's own last lines, read as they come (a full pipe stops it)
         threading.Thread(target=self._read, args=(self.view.stderr, said.append), daemon=True).start()
         while True:

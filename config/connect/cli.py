@@ -24,6 +24,9 @@
                  to have a Nightdrive desktop, from files here and never asked over ssh (known.py: the computers in
                  `nightdrive sync`, and those connect has reached once); wake: off but `nightdrive wake` can start it.
                  Tailscale's menu and the Launcher offer Screen where connect and desktop are both true.
+  connect close NAME [--json]
+                 closes NAME's window here (Close in Tailscale's menu and the Launcher): the session ends on both sides.
+                 A computer has one window: `connect NAME` again brings it forward ({opened: true, already: true}).
   connect viewers [--json]
                  who is looking at this computer's screen from another now: {viewers: [{id, viewer, output, since}]}.
   connect stop [ID]
@@ -45,6 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, "..", "wake"))   # its store: the learned machines, no need for its plugin
 
+import here  # noqa: E402
 import known  # noqa: E402
 import lib  # noqa: E402
 import scale  # noqa: E402
@@ -52,7 +56,8 @@ import viewers  # noqa: E402
 from lib import ConnectError, Unreachable  # noqa: E402
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
-RESERVED = {"viewers", "stop"}   # the command's own words: a computer by such a name isn't offered (Screen, the Launcher)
+RESERVED = {"viewers", "stop", "close"}   # the command's own words: a computer by such a name isn't offered (Screen, the Launcher)
+CLOSE_WAIT = 15   # s for a closed session to end: Session.end() alone may take 9 (the viewer, ssh, its terminate)
 DETACH_WAIT = 70   # s for --detach to see the window open: a probe (25) and wayvnc's start (25), with room
 # Tailscale's OS of a computer that may run Nightdrive: a Mac, Windows or a phone has no Hyprland to share
 DESKTOP_OS = re.compile(r"^(linux|)$", re.I)
@@ -134,6 +139,12 @@ def machines():
 
 def cmd_list(a):
     rows = machines()
+    try:
+        folder = lib.local_dir()
+    except ConnectError:
+        folder = ""
+    for r in rows:   # its window open here now: Close beside Screen
+        r["open"] = bool(folder) and here.running(folder, r["name"]) is not None
     def line(r):
         state = "on, Nightdrive" if r["connect"] and r["desktop"] else "on" if r["connect"] else "off, can wake" if r["wake"] and not r["online"] else \
                 "not in Tailscale, can wake" if r["online"] is None else "off" if not r["online"] else \
@@ -167,7 +178,7 @@ def wake(name, a):
 
 
 def only_words(a, cmd):
-    """viewers and stop take no computer's options: `connect stop --detach` is a computer called stop, not ours to run"""
+    """viewers, stop and close take no computer's options: `connect stop --detach` is a computer called stop, not ours to run"""
     if a.output or a.wake or a.detach or a.scale:
         raise ConnectError(f"connect {cmd} takes no --output, --scale, --wake or --detach (a computer called {cmd}: ssh it by "
                            "its full name)")
@@ -180,6 +191,26 @@ def cmd_viewers(a):
     text = "\n".join(f"{r['id']}\t{r['viewer']}\t{r['output']}\tsince {clock(r['since'])}" for r in rows) \
         or "Nobody is looking at this screen"
     out({"viewers": rows}, a.json, text)
+    return 0
+
+
+def cmd_close(a):
+    only_words(a, "close")
+    name = check(a.extra or "", "A computer's name")
+    folder = lib.local_dir()
+    rec = here.running(folder, name)
+    if rec is None:
+        raise ConnectError(f"{name}'s screen has no window here")
+    try:
+        os.kill(rec["pid"], signal.SIGTERM)   # the lock's holder: its own ending, as Ctrl+C, the far side stops too
+    except ProcessLookupError:
+        pass   # it ended meanwhile
+    end = time.monotonic() + CLOSE_WAIT
+    while here.running(folder, name) is not None and time.monotonic() < end:
+        time.sleep(0.1)
+    if here.running(folder, name) is not None:
+        raise ConnectError(f"{name}'s screen didn't close in {CLOSE_WAIT} s")
+    out({"closed": name}, a.json, f"Closed {name}'s screen")
     return 0
 
 
@@ -220,6 +251,20 @@ def scale_choice(name, given):
     return choice
 
 
+def already(a, name, rec):
+    """NAME's screen has a window here already: that one comes forward, and no second session starts."""
+    if a.output and a.output != rec.get("output"):   # also one still starting on its focused screen
+        which = f"{name}'s screen {rec['output']}" if rec.get("output") else f"{name}'s screen"
+        raise ConnectError(f"{which} is open here already: close it first for {a.output} (nightdrive connect close "
+                           f"{name})")
+    if here.focus(rec):
+        out({"name": name, "opened": True, "already": True}, a.json, f"{name}'s screen is already open")
+    else:   # still connecting: its window is on its way
+        out({"name": name, "opened": False, "connecting": True, "already": True}, a.json,
+            f"{name}'s screen is already connecting")
+    return 0
+
+
 def cmd_detach(a):
     """connect NAME on its own, told by notifications (Tailscale's menu, the Launcher): returns once it is open."""
     name = check(a.name, "A computer's name")
@@ -228,6 +273,9 @@ def cmd_detach(a):
     if a.scale:
         scale_choice(name, a.scale)   # a wrong one said here, not in a notification
     folder = lib.local_dir()
+    rec = here.running(folder, name)
+    if rec is not None:
+        return already(a, name, rec)
     log = os.path.join(folder, f"open-{os.getpid()}.log")
     nid = notify(f"Connecting to {name}…", "Its screen opens in a window", expire=2 * DETACH_WAIT * 1000)
     # --notify: the session itself tells an error, also one after its window opened (a refused tunnel, the viewer
@@ -270,6 +318,23 @@ def cmd_connect(a):
     if a.output:
         check(a.output, "A screen's name")
     choice = scale_choice(name, a.scale)
+    folder = lib.local_dir()
+    rec = here.claim(folder, name, a.output or "")   # one window per computer
+    if rec is not None:
+        return already(a, name, rec)
+    # From the claim on, Close (`connect close`: SIGTERM), a closed terminal or Ctrl+C end it in order, while it
+    # connects too: the same ending as a closed window, on both sides
+    def stop(*_):
+        raise KeyboardInterrupt
+    for s in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(s, stop)
+    try:
+        return connect(a, name, folder, choice)
+    finally:
+        here.release(folder, name)
+
+
+def connect(a, name, folder, choice):
     lib.viewer()   # before ssh: no use sharing a screen nobody here can see
     woke = False
     try:
@@ -308,11 +373,7 @@ def cmd_connect(a):
     if info.get("locked"):
         say(f"{name} is locked: you'll see its lock screen")
     session = lib.Session(name, rundir, output, say, me())
-    # Ctrl+C, a closed terminal or a kill: the same ending as a closed window, on both sides
-    def stop(*_):
-        raise KeyboardInterrupt
-    for s in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(s, stop)
+    session.on_view = lambda pid: here.set_view(folder, name, pid, output)
     ended = "interrupted"
     try:
         session.start()
@@ -324,6 +385,8 @@ def cmd_connect(a):
     except KeyboardInterrupt:
         pass
     finally:
+        for s in (signal.SIGTERM, signal.SIGHUP):   # a second Close mustn't cut its cleanup short
+            signal.signal(s, signal.SIG_IGN)
         session.end()
     if ended.startswith("FAIL "):
         raise ConnectError(ended[5:])
@@ -355,6 +418,8 @@ def main(argv):
             return cmd_viewers(a)
         if a.name == "stop":
             return cmd_stop(a)
+        if a.name == "close":
+            return cmd_close(a)
         if a.extra:
             raise ConnectError(f"connect takes one computer's name ({a.extra!r} is one too many)")
         if a.detach and a.name:
@@ -367,7 +432,9 @@ def main(argv):
         if a.json:
             print(json.dumps({"error": str(e)}, ensure_ascii=False))
         return 1
-    except KeyboardInterrupt:
+    except KeyboardInterrupt:   # stopped before its window opened (Close while it connects)
+        if a.notify and a.name:
+            notify(f"{a.name}: Stopped", rid=a.notify, expire=1)   # takes "Connecting" away
         return 130
 
 

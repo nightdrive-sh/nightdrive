@@ -33,7 +33,7 @@ def peer(name, online=False, user=1, os_="linux", ip="0.1"):
 
 
 STATUS = {"BackendState": "Running", "Self": peer("laptop", True, ip="0.9"), "User": {"2": {"DisplayName": "Sam"}},
-          "Peer": {"a": peer("server", True, ip="0.2"), "g": peer("studio", True, ip="0.8"), "b": peer("Desk-PC", ip="0.3"), "c": peer("workstation-upstairs", ip="103.104"),
+          "Peer": {"a": peer("server", True, ip="0.2"), "g": peer("studio", True, ip="0.8"), "h": peer("den", True, ip="0.10"), "b": peer("Desk-PC", ip="0.3"), "c": peer("workstation-upstairs", ip="103.104"),
                    "d": peer("far-nas", ip="0.5"), "e": peer("phone", os_="iOS", ip="0.6"), "f": peer("sams-pc", user=2, ip="0.7")}}
 
 
@@ -46,7 +46,9 @@ MACHINES = [learned("server", True), learned("desk-pc", via="helper"), learned("
             learned("far-nas"), learned("sams-pc", True)]
 
 # `nightdrive connect --json`: studio runs Nightdrive's desktop; server is on and Linux, but a server
+# den's screen has a window here already (#5059): Close beside Screen
 CONNECT = {"machines": [{"name": "studio", "online": True, "connect": True, "desktop": True},
+                        {"name": "den", "online": True, "connect": True, "desktop": True, "open": True},
                         {"name": "server", "online": True, "connect": True, "desktop": False}]}
 
 FAKES = {
@@ -61,6 +63,7 @@ echo "$*" >> "$HOME/calls"
 sleep 1.5
 case "$1 $2" in
   "connect studio") echo '{"name": "studio", "opened": true}'; exit ;;
+  "connect close") echo '{"closed": "den"}'; exit ;;
 esac
 case $2 in
   desk-pc) echo '{"name": "desk-pc", "sent": true, "awake": true, "already": false, "seconds": 42}' ;;
@@ -156,6 +159,11 @@ FloatingWindow {
                 out.screen = { busy: b.busy, label: b.label, closes: w.closes }; shot("connecting") },
         () => {}, () => {}, () => {},
         () => { out.screen.after = ConnectScreens.isConnecting("studio"); out.screen.closed = w.closes },
+        () => { w.closes = 0; menu.active = true },
+        () => { menu.item.toggleRow(peers()["den"].key) },
+        () => { out.denShown = Object.keys(buttons(peers()["den"])); buttons(peers()["den"]).close.navActivate() },
+        () => { out.denClosed = w.closes },
+        () => { menu.active = true },
         () => { menu.item.toggleRow(peers()["server"].key) },
         () => { buttons(peers()["server"]).ssh.navActivate() },
         () => { menu.active = false },   // closed while it waits
@@ -226,9 +234,9 @@ class Menu(unittest.TestCase):
     def test_each_machine_has_the_buttons_it_can_use(self):
         s = self.r["start"]
         self.assertEqual({k: v["actions"] for k, v in s.items()},
-                         {"server": ["ssh"], "studio": ["ssh", "screen"], "Desk-PC": ["wake"], "workstation-upstairs": ["wake"], "far-nas": [],
+                         {"server": ["ssh"], "studio": ["ssh", "screen"], "den": ["ssh", "screen", "close"], "Desk-PC": ["wake"], "workstation-upstairs": ["wake"], "far-nas": [],
                           "phone": [], "sams-pc": []}, s)
-        self.assertEqual({k for k, v in s.items() if v["clickable"]}, {"server", "studio", "Desk-PC", "workstation-upstairs"},
+        self.assertEqual({k for k, v in s.items() if v["clickable"]}, {"server", "studio", "den", "Desk-PC", "workstation-upstairs"},
                          "a row with nothing to do isn't clickable")
         self.assertFalse(self.r["selfClickable"], "this machine has only its copy button")
 
@@ -261,6 +269,10 @@ class Menu(unittest.TestCase):
         self.assertEqual((sc["busy"], sc["label"], sc["closes"]), (True, "", 0), sc)
         self.assertEqual((sc["after"], sc["closed"]), (False, 1), sc)
 
+    def test_an_open_screen_has_close_which_ends_it_and_closes_the_menu(self):
+        self.assertEqual(self.r["denShown"], ["ssh", "screen", "close"])
+        self.assertEqual(self.r["denClosed"], 1)
+
     def test_keys_press_and_esc_closes_the_row_first(self):
         k = self.r["keys"]
         self.assertEqual(k["open"], ["Desk-PC"])
@@ -268,7 +280,7 @@ class Menu(unittest.TestCase):
         self.assertIs(self.r["gone"], False, "a row out of sight isn't closed by Esc: the menu is")
 
     def test_the_presses_ran_once_each(self):
-        self.assertEqual(sorted(self.calls), ["connect studio --detach --json", "terminal -- bash -c ssh \"$1\"; [ $? = 255 ] && read -rsn1 -p \"Press a key to close\" _ server",
+        self.assertEqual(sorted(self.calls), ["connect close den --json", "connect studio --detach --json", "terminal -- bash -c ssh \"$1\"; [ $? = 255 ] && read -rsn1 -p \"Press a key to close\" _ server",
                                               "wake desk-pc --json", "wake workstation-upstairs.tail1234.ts.net --json"])
 
     def test_its_end_is_told_with_the_menu_closed(self):

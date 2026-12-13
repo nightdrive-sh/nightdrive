@@ -20,20 +20,28 @@ Item {
     function shiftActivate(it) {}
     function items(level, q) { return [] }
 
+    // Its window open here (#5059): Connect brings it forward, and "Close NAME's screen" ends it
     function rootRows() {
-        return ConnectScreens.screens.map(m => ({
+        const rows = ConnectScreens.screens.map(m => ({
             item: { kind: "connectscreen", name: "Connect to " + m.name, glyph: "monitor", host: m.name, from: "Tailscale",
-                    footer: "Enter: its screen in a window" },
+                    footer: m.open ? "Enter: bring its window forward" : "Enter: its screen in a window" },
             text: "Connect to " + m.name,
             extra: m.name + " screen remote desktop vnc view share computer"
         }))
+        return rows.concat(ConnectScreens.screens.filter(m => m.open).map(m => ({
+            item: { kind: "connectclose", name: "Close " + m.name + "'s screen", glyph: "x", host: m.name, from: "Tailscale",
+                    footer: "Enter: close its window, ending the share on both computers" },
+            text: "Close " + m.name + "'s screen",
+            extra: m.name + " screen remote desktop vnc close end stop disconnect"
+        })))
     }
 
     // The Launcher closes; "Connecting" and an error come as notifications (connect --detach)
     function activate(it) {
-        if (it.kind !== "connectscreen") return false
+        if (it.kind !== "connectscreen" && it.kind !== "connectclose") return false
         launcher.open = false
-        ConnectScreens.open(it.host)
+        if (it.kind === "connectclose") ConnectScreens.close(it.host)
+        else ConnectScreens.open(it.host)
         return true
     }
 }

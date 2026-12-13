@@ -172,7 +172,9 @@ class Connect(unittest.TestCase):
                 os.kill(int(pid), 0)
         for folder in ("nightdrive/connect", "nightdrive-connect"):
             d = os.path.join(self.run_dir, folder)
-            self.assertEqual(os.listdir(d) if os.path.isdir(d) else [], [], folder)
+            self.assertEqual(sorted(set(os.listdir(d) if os.path.isdir(d) else []) - {"hosts"}), [], folder)
+        hosts = os.path.join(self.run_dir, "nightdrive", "connect", "hosts")   # only the lock files stay (here.py)
+        self.assertEqual([f for f in os.listdir(hosts) if not f.endswith(".lock")] if os.path.isdir(hosts) else [], [])
 
     def test_shares_the_focused_screen_over_sockets_and_cleans_up(self):
         r = self.connect("pc")
@@ -221,6 +223,86 @@ class Connect(unittest.TestCase):
         out, err = p.communicate(timeout=20)
         self.assertIn("Stopped", out, err)
         self.assert_clean()
+
+    def test_one_window_per_computer(self):
+        p = subprocess.Popen([sys.executable, "-I", CLI, "pc"], env=dict(self.env, VIEW_SECS="60"),
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            end = time.monotonic() + 20
+            while not os.path.exists(os.path.join(self.t, "viewer.up")) and time.monotonic() < end:
+                time.sleep(0.1)
+            for args in (["PC", "--json"], ["pc", "--detach", "--json"]):   # its name in any case, and the menu's way
+                r = self.connect(*args, timeout=10)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                j = json.loads(r.stdout.strip().splitlines()[-1])
+                self.assertEqual((j["opened"], j["already"]), (True, True))
+            self.assertEqual(self.read("ssh.log").count("serve"), 1)   # no second session
+            viewer = [ln for ln in self.read("dispatch.log").splitlines() if "pid:" in ln]
+            self.assertEqual(len(viewer), 2, self.read("dispatch.log"))   # its window brought forward each time
+            r = self.connect("pc", "--output", "DP-1")   # another of its screens: said, not quietly ignored
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("HDMI-A-1 is open here already", r.stderr)
+            with open(os.path.join(self.t, "tailscale.json"), "w") as f:
+                json.dump({"Peer": {"a": {"DNSName": "pc.ts.net.", "OS": "linux", "Online": True},
+                                    "b": {"DNSName": "lap.ts.net.", "OS": "linux", "Online": True}}}, f)
+            rows = {m["name"]: m for m in json.loads(self.connect("--json").stdout)["machines"]}
+            self.assertEqual((rows["pc"]["open"], rows["lap"]["open"]), (True, False))   # Close beside Screen
+            r = self.connect("close", "pc", "--json", timeout=20)   # Close: the session ends on both sides
+            self.assertEqual(json.loads(r.stdout), {"closed": "pc"}, r.stderr)
+            out, _ = p.communicate(timeout=20)
+            self.assertIn("Stopped", out)
+        finally:
+            if p.poll() is None:
+                p.send_signal(signal.SIGINT)
+                p.communicate(timeout=20)
+        self.assert_clean()   # its claim gone too
+        self.assertIn("has no window here", self.connect("close", "pc").stderr)
+        r = self.connect("pc")   # and the next one opens as before
+        self.assertIn("Closed", r.stdout, r.stderr)
+
+    def test_a_killed_session_never_blocks_the_next(self):
+        p = subprocess.Popen([sys.executable, "-I", CLI, "pc"], env=dict(self.env, VIEW_SECS="60"),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        end = time.monotonic() + 20
+        while not os.path.exists(os.path.join(self.t, "viewer.up")) and time.monotonic() < end:
+            time.sleep(0.1)
+        p.kill()   # no ending of its own: its record stays, its lock goes with it
+        p.wait()
+        r = self.connect("pc")
+        self.assertIn("Closed", r.stdout, r.stderr)
+
+    def test_a_session_still_starting_or_an_old_record_are_told_apart(self):
+        hosts = os.path.join(self.run_dir, "nightdrive", "connect", "hosts")
+        os.makedirs(hosts, mode=0o700)
+        # A record left by a killed session (its pid not the lock's holder): the next connect opens all the same
+        with open(os.path.join(hosts, "pc.json"), "w") as f:
+            json.dump({"pid": os.getpid(), "output": "HDMI-A-1", "view": os.getpid()}, f)
+        r = self.connect("pc")
+        self.assertIn("Closed", r.stdout, r.stderr)
+        # The lock held, its record not written yet: that session is starting, and no second one starts
+        code = ("import fcntl, os, time; fd = os.open(%r, os.O_RDWR | os.O_CREAT); fcntl.flock(fd, fcntl.LOCK_EX);"
+                "print('held', flush=True); time.sleep(30)") % os.path.join(hosts, "pc.lock")
+        p = subprocess.Popen([sys.executable, "-I", "-c", code], stdout=subprocess.PIPE, text=True)
+        try:
+            p.stdout.readline()
+            serves = self.read("ssh.log").count("serve")
+            r = self.connect("pc", "--json")
+            self.assertEqual(json.loads(r.stdout)["already"], True, r.stderr)
+            self.assertEqual(self.read("ssh.log").count("serve"), serves)
+        finally:
+            p.kill()
+            p.wait()
+
+    def test_two_at_once_open_one(self):
+        import here   # noqa: E402 - beside lib
+        folder = os.path.join(self.t, "claims")
+        os.makedirs(folder)
+        code = ("import sys; sys.path.insert(0, %r); import here, time; r = here.claim(%r, 'pc');"
+                "print('mine' if r is None else 'theirs', flush=True); time.sleep(1.5)") % (HERE, folder)
+        ps = [subprocess.Popen([sys.executable, "-I", "-c", code], stdout=subprocess.PIPE, text=True) for _ in range(6)]
+        got = sorted(p.communicate(timeout=20)[0].strip() for p in ps)
+        self.assertEqual(got, ["mine"] + ["theirs"] * 5)
+        self.assertIsNone(here.running(folder, "pc"))   # all ended: free again
 
     def test_lost_link_ends_the_viewer(self):
         r = self.connect("pc", env={"VIEW_SECS": "60", "SSH_DIES": "3"})
