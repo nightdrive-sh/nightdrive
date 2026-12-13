@@ -36,13 +36,19 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="nd5048-"))
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        # The checkout's own, but for the big preview: a layer over the screen, which offscreen has none of
+        # The checkout's own, but for the big preview: a layer over the screen, which offscreen has none of. The QML is
+        # copied, not linked: a rebase of the checkout during the run reloaded the app in the middle of a test (#5075)
         kit = self.root / "config/quickshell/kit"
         kit.mkdir(parents=True)
         for at, put in ((REPO / "config", "quickshell"), (QUICKSHELL, "kit"), (HERE, "AppImagePreview.qml")):
             for f in at.iterdir():
-                if f.name != put:
-                    (self.root / f.relative_to(REPO)).symlink_to(f)
+                if f.name == put:
+                    continue
+                to = self.root / f.relative_to(REPO)
+                if at == REPO / "config" or f.is_dir():
+                    to.symlink_to(f)
+                else:
+                    shutil.copy2(f, to)
         (kit / "AppImagePreview.qml").write_text("import QtQuick\nItem { property var c; signal dismissed(); function open(l, i) {} }\n")
         home = self.root / "home"
         home.mkdir()

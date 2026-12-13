@@ -73,6 +73,24 @@ class CalendarDraft(draftapp.Forms, draftapp.Base):
         self.start()
         self.assertTrue(draftapp.until(lambda: "look whether" in self.read().get("error", "")), self.log())
 
+    def test_a_reload_as_it_closes_still_closes_it(self):
+        # A task landing in the checkout reloads the app: closed while an event was being saved, it stayed open (#5075)
+        bin_ = self.app.parent / "bin"
+        (bin_ / "slow").write_text("9")
+        self.start()
+        self.ipc("type", "being saved")
+        self.ipc("save")
+        self.assertTrue(draftapp.until((bin_ / "added").exists))
+        self.ipc("quit", target="leave")
+        self.ipc("reload")
+        self.proc.wait(20)
+        self.assertIn("Reloading configuration", self.log())
+        self.on_disk('"saving": true')
+        self.start()
+        self.assertTrue(draftapp.until(lambda: "look whether" in self.read().get("error", "")), self.log())
+        self.assertEqual(self.read()["text"], "being saved")
+        self.no_errors()
+
 
 if __name__ == "__main__":
     unittest.main()

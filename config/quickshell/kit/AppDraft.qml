@@ -13,7 +13,8 @@ import Quickshell.Io
 // disk too. `put(value, reloaded)` gets back what the last window left, returns true once the app has it (then it is in
 // `value` from there on); false, or an error in it, leaves it on the disk for the next start. After a reload it gets
 // this window's own, reloaded true, at once: an app whose AppKeep brings the same back says only whether it has.
-// The app closes through quit(), which puts the last words on the disk first.
+// The app closes through quit(), which puts the last words on the disk first. One that waits for something before quit()
+// (Calendar for an event being saved) sets `closing` meanwhile, so a reload then closes it all the same.
 Scope {
     id: root
     required property string name               // the app's, a-z 0-9 -: its folder in ~/.local/state/nightdrive/drafts
@@ -36,6 +37,10 @@ Scope {
     property bool loaded: false
     property bool taken: false                  // the last windows' have been read
     property bool quitting: false
+    // On its way out. Kept over a reload, which came between (a task landing in the checkout) and left the app open,
+    // its window back, after the user had closed it (#5075)
+    property bool closing: false
+    onClosingChanged: keepState()
     readonly property bool live: loaded && !wait
     readonly property int pause: 1000
 
@@ -51,6 +56,7 @@ Scope {
         name: "draft:" + root.name
         wait: true
         onLoaded: k => {
+            if (k && k.closing) { root.closeNow(k); return }
             if (k) {
                 root.draft = k.draft
                 root.written = "?"              // a write under way went with the old window, done or not
@@ -70,8 +76,17 @@ Scope {
     property var own: null
     function keepState() {
         if (!live || own) return
-        keep.state = { draft: draft, over: over, waiting: waiting, taken: taken, value: value }
+        keep.state = { draft: draft, over: over, waiting: waiting, taken: taken, value: value, closing: closing }
         keep.done()
+    }
+    // The reload came as the app was closing: what it had goes to the disk for the next start, and it quits. The app
+    // gets nothing back, and `own` keeps sync() from writing the new window's nothing over it
+    function closeNow(k) {
+        own = { value: k.value }
+        closing = quitting = true
+        if (k.value === null) store.run(["drop", k.draft].concat(k.over))
+        else store.run(["keep", k.draft, "--owner", String(Quickshell.processId)].concat(k.over.length ? ["--over"] : [], k.over),
+                       null, JSON.stringify(k.value))
     }
 
     function take() {
@@ -140,7 +155,7 @@ Scope {
     // Quits once the disk has the last words; a disk that doesn't answer holds it 3 s at most
     function quit() {
         if (quitting) return
-        quitting = true
+        quitting = closing = true
         go()
     }
     property int tries: 0                       // the write under way as it was asked, then one with the last words

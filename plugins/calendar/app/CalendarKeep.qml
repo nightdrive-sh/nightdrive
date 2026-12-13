@@ -17,12 +17,12 @@ Scope {
 
     property var kept: null
     // An event on its way to the calendar is waited for (the window is gone by then), as it may be written already and
-    // only its sync to the server left: kept as not saved, it came back to be added twice
-    property bool leaving: false
+    // only its sync to the server left: kept as not saved, it came back to be added twice.
+    // draft.closing says so meanwhile, over a reload too
     property bool resumed: false
-    function quit() { if (editor.busy) leaving = true; else draft.quit() }
-    Connections { target: root.editor; enabled: root.leaving; function onBusyChanged() { Qt.callLater(draft.quit) } }
-    Timer { running: root.leaving; interval: 30000; onTriggered: draft.quit() }
+    function quit() { if (editor.busy) draft.closing = true; else draft.quit() }
+    Connections { target: root.editor; enabled: draft.closing; function onBusyChanged() { Qt.callLater(draft.quit) } }
+    Timer { running: draft.closing; interval: 30000; onTriggered: draft.quit() }
 
     AppDraft {
         id: draft
