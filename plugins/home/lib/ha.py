@@ -51,15 +51,17 @@ def dimmable(attrs):
 
 
 def light(eid, state, attrs):
-    """What the window shows of a light: {id, name, state, on, bright (0..1, 0 when off), dimmable, group}. group: a
-    light that switches others (a light group's entity_id list, a Hue room or zone's group_entities or is_hue_group)"""
+    """What the window shows of a light: {id, name, state, on, bright (0..1, 0 when off), dimmable, group,
+    members}. group: a light that switches others (a light group's entity_id list, a Hue room or zone's group_entities
+    or is_hue_group); members: their ids, as far as Home Assistant says them"""
     on = state == "on"
     b = attrs.get("brightness")
+    lists = [attrs[k] for k in ("entity_id", "group_entities") if isinstance(attrs.get(k), list)]
     return {"id": eid, "name": attrs.get("friendly_name") or eid, "state": state, "on": on,
             "bright": round(b / 255, 3) if on and isinstance(b, (int, float)) else (1.0 if on else 0.0),
             "dimmable": dimmable(attrs),
-            "group": any(isinstance(attrs.get(k), list) for k in ("entity_id", "group_entities"))
-                     or bool(attrs.get("is_hue_group"))}
+            "group": bool(lists) or bool(attrs.get("is_hue_group")),
+            "members": [m for m in (lists[0] if lists else []) if isinstance(m, str) and m.startswith("light.")]}
 
 
 def areas_of(c):

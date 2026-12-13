@@ -6,10 +6,13 @@ user's token is enough (subscribe_trigger, the signals' way, wants an admin's). 
 state first, then only what changed; this keeps the whole and prints a light again when what the window shows of it
 changed:
 
-  {"type": "light", "id", "name", "state", "on", "bright", "dimmable"}
+  {"type": "light", "id", "name", "state", "on", "bright", "dimmable", "group", "members"}
   {"type": "status", "online": true}                     connected, the first states printed
   {"type": "status", "online": false, "error": "…"}      lost or not reached; tried again after BACKOFF
   {"type": "gone", "id"}                                 Home Assistant has no such light (removed, renamed)
+
+A group's lights are followed too, in a room or not: the window works the group's brightness out from theirs
+(app/Groups.js), as Home Assistant's own for a Hue group can be just the last light's changed (#5066).
 
 The window starts it again with the new ids when its rooms change, and stops it with the window.
 """
@@ -90,6 +93,10 @@ class Lights:
                 msgs.append({"type": "light", **li})
         return msgs
 
+    def members(self):
+        """The lights of the groups among them"""
+        return {m for li in self.shown.values() for m in li["members"]}
+
 
 def session(ids):
     """One connection, until it is lost: raises what ended it"""
@@ -97,6 +104,7 @@ def session(ids):
     try:
         conn.send({"id": 1, "type": "subscribe_entities", "entity_ids": ids})
         lights, first, next_id = Lights(), True, 2
+        subs, followed = {1}, set(ids)     # the subscriptions' message ids, and the lights in them
         pinged = ponged = time.monotonic()
         while True:
             try:
@@ -109,7 +117,7 @@ def session(ids):
             elif msg and msg.get("type") == "result" and msg.get("id") == 1 and not msg.get("success"):
                 raise ws.Closed("Home Assistant refused to follow the lights: "
                                 + str((msg.get("error") or {}).get("message", "")))
-            elif msg and msg.get("type") == "event" and msg.get("id") == 1:
+            elif msg and msg.get("type") == "event" and msg.get("id") in subs:
                 event = msg.get("event") or {}
                 for m in lights.apply(event):
                     out(m)
@@ -120,6 +128,12 @@ def session(ids):
                         if eid not in lights.states:
                             out({"type": "gone", "id": eid})
                     out({"type": "status", "online": True})
+                more = sorted(lights.members() - followed)
+                if more:
+                    conn.send({"id": next_id, "type": "subscribe_entities", "entity_ids": more})
+                    subs.add(next_id)
+                    followed.update(more)
+                    next_id += 1
             if now - ponged > 2 * PING + WAIT:
                 raise ws.Closed("Home Assistant stopped answering")
             if now - pinged >= PING:

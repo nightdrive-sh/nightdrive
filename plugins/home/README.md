@@ -21,7 +21,7 @@ Your home's rooms and lights from Home Assistant in a window of their own, and o
 | ⌘B | Show or hide the rooms |
 
 - The first time it opens, Home makes your rooms from Home Assistant's areas, each with its lights (a light with no area goes to the room its name begins with). From then on the rooms are yours: a light added in Home Assistant later comes into Home only when you add it.
-- A click on a light's bulb or name turns it on or off; its slider, or the wheel over it, sets its brightness. The rooms' numbers say how many of their lights are on.
+- A click on a light's bulb or name turns it on or off; its slider, or the wheel over it, sets its brightness. A group (a Hue room or zone, a light group) shows the average of its lights that are on. The rooms' numbers say how many of their lights are on.
 - A light Home Assistant can't reach shows as Unavailable, and one it no longer has as Not in Home Assistant: take that one out with `d`.
 - Your rooms are in the shared settings (`home.json`), so `nightdrive sync` gives every computer the same ones. Removing Home leaves them there, for when it comes back.
 

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Groups.js" as Groups
 
 // The window's side of bin/nighthome (lib/cli.py): the rooms as saved, each light's state live from `nighthome watch`,
 // and the calls that switch lights or change the rooms. A light switched shows its new state at once (pending), until
@@ -14,7 +15,7 @@ QtObject {
     property string error: ""          // a call that failed, for the page's note
     property string loadError: ""      // why the rooms haven't come: tried again every loadRetry ms until they do
     readonly property int loadRetry: 10000
-    property var lights: ({})          // id → { id, name, state, on, bright, dimmable, group }: shown, a switch's at once
+    property var lights: ({})          // id → { id, name, state, on, bright, dimmable, group, members }: shown, a switch's at once
     property var real: ({})            // id → the same as the watch last had it from Home Assistant
     property var gone: ({})            // ids Home Assistant has no light of (removed or renamed there)
     property bool online: false
@@ -57,15 +58,16 @@ QtObject {
         if (fn.startsWith(rn + " ")) { const rest = full.slice(room.name.length + 1); return rest.charAt(0).toUpperCase() + rest.slice(1) }
         return full
     }
-    function stateOf(id) { return lights[id] || null }
-    function onCount(room) { return room.lights.filter(l => { const s = lights[l.id]; return s && s.on }).length }
+    // A group's is worked out from its lights (Groups.js)
+    function stateOf(id) { return Groups.shown(lights, id) }
+    function onCount(room) { return room.lights.filter(l => { const s = stateOf(l.id); return s && s.on }).length }
 
-    // Shown at once, then Home Assistant's own through the watch
+    // Shown at once (a group's lights too), then Home Assistant's own through the watch
     function setLocal(ids, on, bright) {
         const next = Object.assign({}, lights)
-        for (const id of ids) {
+        for (const id of Groups.reached(lights, ids)) {
             const l = next[id]
-            if (!l) continue
+            if (!l || l.state === "unavailable") continue
             next[id] = Object.assign({}, l, { on: on, state: on ? "on" : "off",
                                               bright: on ? (bright !== undefined ? bright : (l.bright || 1)) : 0 })
         }
@@ -77,7 +79,7 @@ QtObject {
         setLocal(ids, on)
         act([on ? "on" : "off"].concat(ids), ids)
     }
-    function toggle(id) { const l = lights[id]; if (l) switchLights([id], !l.on) }
+    function toggle(id) { const l = stateOf(id); if (l) switchLights([id], !l.on) }
     function setBright(ids, pct) {
         ids = ids.filter(id => lights[id] && lights[id].state !== "unavailable")
         if (!ids.length) return
@@ -159,7 +161,7 @@ QtObject {
     // A switch that failed shows what Home Assistant last said again: the watch prints a light only when it changes
     function revert(ids) {
         const next = Object.assign({}, lights)
-        for (const id of ids) if (real[id]) next[id] = real[id]
+        for (const id of Groups.reached(lights, ids)) if (real[id]) next[id] = real[id]
         lights = next
     }
     property Process actor: Process {
