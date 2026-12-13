@@ -167,7 +167,7 @@ key, else to the shared file. A write takes a lock and lands with a rename, so n
 | Claude writes | `claude-write.json`; the instructions in `settings/` (from `~/.config/nightdrive/claude-write.txt`) | `claude/write.txt` | – |
 | Claude in the bar | `claude-bar-mode*` | `claude/bar.json` | – (watched) |
 | Bottom bar | `claude-sessions-bar` (on or off), `bottom-bar.json` (its parts) | `bar.json` | – (watched) |
-| Home | the favorites in `settings/` (from `home-favorites`); `home.json`, `~/.config/nightdrive/home-assistant-networks`; the Home app's rooms and their pages (`rooms` in `home.json`; the scripts it runs without asking stay on each machine) | `home.json` | – (read when used) |
+| Home | the favorites in `settings/` (from `home-favorites`); `home.json`, `~/.config/nightdrive/home-assistant-networks`; the Home app's rooms and their pages (`rooms` in `home.json`; the scripts it runs without asking, and the changes ⌘Z takes back, stay on each machine) | `home.json` | – (read when used) |
 | Plugins turned off | in `settings/` (from `plugins-off/`, as this machine's own) | `plugins.json` (`{id: "off"}`) | `nightdrive plugins apply` |
 | Mail | `~/.config/nightmail/` | `mail/` | – (when it starts) |
 | Contacts | `~/.config/contacts/accounts.conf` | `contacts/` | – |

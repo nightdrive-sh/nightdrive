@@ -1,0 +1,303 @@
+"""A change of the pages given whole (#5069): what `nighthome layout set` and Claude's home_layout_set take, checked
+against the layout and Home Assistant, all of it or nothing.
+
+  {rev, pages: [page, …], order: [page id, …], remove: [page id, …]}
+
+A page has the keys `layout show` gives. One with an id changes that page: a key left out stays as it is, null takes it
+away, and lists (lights, sections) are given whole. One without an id, or with one that begins "new", is a new page;
+order can name it by that. Sections and blocks keep the id they are given back with; those without one are new.
+
+What a page holds that this can't judge stays: keys a newer Home wrote, and the blocks shown as {id, type, kept}
+(claude.py), which can be moved but not taken away, changed or copied. Nothing here decides whether opening asks:
+guard.py reads that from the entity at each press.
+
+Every problem is said at once, each with its place, so one more try is enough.
+"""
+import os
+import re
+
+import blocks
+import claude
+import history
+import layout
+import sections
+from layout import Refused
+
+MOST_SAID = 40
+KEYS = ("rev", "pages", "order", "remove")
+FLAGS = {f for spec in blocks.TYPES.values() for f in spec.get("flags", [])}
+KNOWN = {*claude.BLOCK, *FLAGS}
+ICONS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../app/Icons.qml")
+
+
+def icons():
+    with open(ICONS, encoding="utf-8") as f:
+        return set(re.findall(r'^\s+"([a-z0-9-]+)": \d+', f.read(), re.M))
+
+
+def rest(old, known):
+    """What a newer Home keeps beside the keys this one knows"""
+    return {k: v for k, v in (old or {}).items() if k not in known}
+
+
+class Change:
+    def __init__(self, rooms, asked, things):
+        self.rooms, self.things, self.wrong = {r["id"]: r for r in rooms}, things, []
+        self.ids = {}           # "new…" → the id the page got
+        self.placed = {}        # (page, block) of each kept block → where it is put
+        self.icons = icons()
+        # Already on a page: it may stay, and move, though Home Assistant has it no longer
+        self.here = {e for r in rooms for s in r.get("sections", []) for b in s["blocks"] if not claude.kept(b, things)
+                     for e in blocks.entities(b)} | {li["id"] for r in rooms for li in r["lights"]}
+        self.asked = asked if isinstance(asked, dict) else {}
+        if not isinstance(asked, dict):
+            self.no("", "give an object with rev and pages, order or remove")
+        for k in self.asked:
+            if k not in KEYS:
+                self.no("", f"no key {k!r}: it takes {', '.join(KEYS)}")
+        self.pages, self.remove = self.listed("pages"), self.listed("remove")
+        self.touched = {p["id"] for p in self.pages if isinstance(p, dict) and isinstance(p.get("id"), str)} | {
+            r for r in self.remove if isinstance(r, str)}
+
+    def no(self, where, why):
+        self.wrong.append(f"{where}: {why}" if where else why)
+
+    def listed(self, key):
+        got = self.asked.get(key)
+        if got is not None and not isinstance(got, list):
+            self.no("", f"{key} is a list")
+        return got if isinstance(got, list) else []
+
+    # The parts of a page
+
+    def text(self, where, key, value):
+        if not isinstance(value, str) or not value.strip() or len(value) > layout.MAX_NAME:
+            self.no(where, f"{key} is a text of 1–{layout.MAX_NAME} characters")
+            return ""
+        return " ".join(value.split())
+
+    def glyph(self, where, value, old):
+        if value != old and (not isinstance(value, str) or value not in self.icons):
+            self.no(where, f"no icon {value!r}: glyph is a Lucide icon's name (sofa, lamp, bed-double)")
+        return value
+
+    def extra(self, where, given, known):
+        for k in given:
+            if k not in known:
+                self.no(where, f"no key {k!r}: it takes {', '.join(known)}")
+
+    def entity(self, where, eid):
+        # The same words for one that isn't there and one Claude may not see: the difference would tell it is
+        if eid not in self.here and not self.things.has(eid):
+            self.no(where, f"no {eid} among what a page can have (home_devices lists it, sensors by search)")
+
+    def lights(self, where, given):
+        if not isinstance(given, list):
+            self.no(where, "lights is a list of {id, name?}")
+            return []
+        out = []
+        for li in given:
+            li = {"id": li} if isinstance(li, str) else li
+            lid = li.get("id") if isinstance(li, dict) else None
+            if not isinstance(lid, str) or not layout.LIGHT.match(lid) or "\n" in lid:
+                self.no(where, f"not a light: {lid!r}")
+                continue
+            self.extra(f"{where}: {lid}", li, ("id", "name"))
+            self.entity(where, lid)
+            name = self.text(f"{where}: {lid}", "name", li["name"]) if li.get("name") is not None else ""
+            out.append({"id": lid, **({"name": name} if name else {})})
+        return out
+
+    def old_block(self, rid, bid):
+        """A block given back by its id: the page's own, or one moved here from another page this change gives too"""
+        for r in [rid, *(r for r in self.rooms if r != rid)]:
+            for s in self.rooms.get(r, {}).get("sections", []):
+                for b in s["blocks"]:
+                    if b["id"] == bid:
+                        return r, b
+        return None, None
+
+    def block(self, where, rid, given, used):
+        if not isinstance(given, dict):
+            self.no(where, "a block is an object")
+            return None
+        given = {k: v for k, v in given.items() if v is not None}
+        bid, home, old = given.get("id"), None, None
+        if bid is not None:
+            home, old = self.old_block(rid, bid) if isinstance(bid, str) else (None, None)
+            if not old:
+                self.no(where, f"no block {bid!r}: leave id out of a new one")
+            elif (home, bid) in used:
+                self.no(where, f"block {bid} is given twice")
+            used.add((home, bid))
+        if old and claude.kept(old, self.things):
+            if set(given) - {"id", "type", "kept"} or given.get("type", old["type"]) != old["type"]:
+                self.no(where, f"block {bid} can be moved but not changed: give it as it came")
+            if home != rid and home not in self.touched:
+                self.no(where, f"block {bid} is on the page {home}: give that page too, without it")
+            self.placed[home, bid] = where
+            return dict(old)
+        why = blocks.problem({k: v for k, v in given.items() if k != "id"})
+        if why:
+            self.no(where, why)
+            return None
+        self.extra(where, given, (*claude.BLOCK, *blocks.TYPES[given["type"]].get("flags", [])))
+        for eid in blocks.entities(given):
+            self.entity(where, eid)
+        if "glyph" in given:
+            self.glyph(where, given["glyph"], (old or {}).get("glyph"))
+        return {**(rest(old, KNOWN) if old and old["type"] == given["type"] else {}), **given}
+
+    def sections(self, where, rid, given, used):
+        if not isinstance(given, list):
+            self.no(where, "sections is a list (or null: the page shows its lights)")
+            return []
+        olds = {s["id"]: s for s in self.rooms.get(rid, {}).get("sections", [])}
+        if len(given) > max(sections.MAX_SECTIONS, len(olds)):
+            self.no(where, f"a page has at most {sections.MAX_SECTIONS} sections")
+        out, taken, seen = [], {b for _, b in used} | set(olds), set()
+        for i, s in enumerate(given):
+            at = f"{where}, section {i + 1}"
+            if not isinstance(s, dict):
+                self.no(at, "a section is an object")
+                continue
+            s = {k: v for k, v in s.items() if v is not None}
+            self.extra(at, s, (*claude.SECTION, "blocks"))
+            old = olds.get(s.get("id")) if isinstance(s.get("id"), str) else None
+            if "id" in s and (not old or s["id"] in seen):
+                self.no(at, f"no section {s['id']!r} on the page, or it is given twice: leave id out of a new one")
+            seen.add(old["id"] if old else None)
+            sec = {**rest(old, (*claude.SECTION, "blocks")), "id": old["id"] if old else sections.fresh("s", taken)}
+            taken.add(sec["id"])
+            if "title" in s:
+                sec["title"] = self.text(at, "title", s["title"])
+            if "view" in s:
+                sec["view"] = s["view"]
+                if s["view"] not in sections.VIEWS and s["view"] != (old or {}).get("view"):
+                    self.no(at, "view is " + " or ".join(sections.VIEWS))
+            if not isinstance(s.get("closed", False), bool):
+                self.no(at, "closed is true or false")
+            elif s.get("closed"):
+                sec["closed"] = True
+            got = s.get("blocks", [])
+            if not isinstance(got, list):
+                self.no(at, "blocks is a list")
+                got = []
+            if len(got) > max(sections.MAX_BLOCKS, len(old["blocks"]) if old else 0):
+                self.no(at, f"a section holds at most {sections.MAX_BLOCKS} blocks")
+            sec["blocks"] = []
+            for j, b in enumerate(got):
+                b = self.block(f"{at}, block {j + 1}", rid, b, used)
+                if b:
+                    if "id" not in b or b["id"] in taken:      # a moved one's may be taken here
+                        b["id"] = sections.fresh("b", taken)
+                    taken.add(b["id"])
+                    sec["blocks"].append(b)
+            out.append(sec)
+        return out
+
+    def page(self, i, given, used):
+        if not isinstance(given, dict):
+            self.no(f"page {i + 1}", "a page is an object")
+            return None
+        rid = given.get("id")
+        old = self.rooms.get(rid) if isinstance(rid, str) else None
+        where = f"page {i + 1} ({given.get('name') or (old or {}).get('name') or rid})"
+        self.extra(where, given, (*claude.ROOM, "sections"))
+        if not old:
+            if rid is not None and not (isinstance(rid, str) and rid.startswith("new")):
+                self.no(where, f"no page {rid!r}: a new one has no id, or one that begins \"new\"")
+            fresh = layout.new_id([{"id": r} for r in [*self.rooms, *self.ids.values()]])
+            if isinstance(rid, str):
+                if rid in self.ids:
+                    self.no(where, f"two new pages are called {rid}")
+                self.ids[rid] = fresh
+            old = {"id": fresh, "name": "", "glyph": layout.GLYPH, "lights": []}
+            if given.get("name") is None:
+                self.no(where, "a new page needs a name")
+        new = dict(old)
+        if given.get("name") is not None:
+            new["name"] = self.text(where, "name", given["name"])
+        if "glyph" in given:
+            new["glyph"] = self.glyph(where, given["glyph"], old["glyph"]) if given["glyph"] is not None else layout.GLYPH
+        for key in ("group", "area"):
+            if key in given:
+                new.pop(key, None)
+                if given[key] is not None:
+                    new[key] = self.text(where, key, given[key])
+        if "lights" in given:
+            new["lights"] = self.lights(where, given["lights"] or [])
+        if "sections" in given:
+            new.pop("sections", None)
+            if given["sections"] is not None:
+                new["sections"] = self.sections(where, old["id"], given["sections"], used)
+        elif "sections" in old:         # its blocks stay where they are
+            for s in old["sections"]:
+                for b in s["blocks"]:
+                    if (old["id"], b["id"]) in used:
+                        self.no(where, f"block {b['id']} is given to another page and stays on this one: give its sections too")
+                    used.add((old["id"], b["id"]))
+                    if claude.kept(b, self.things):
+                        self.placed[old["id"], b["id"]] = where
+        return new
+
+    # The whole
+
+    def ordered(self, rooms):
+        given = self.asked.get("order")
+        if given is None:
+            return rooms
+        ids = [self.ids.get(i, i) if isinstance(i, str) else None for i in given] if isinstance(given, list) else []
+        missing = [r["id"] for r in rooms if r["id"] not in ids]
+        strange = [str(g) for g, i in zip(given if isinstance(given, list) else [], ids) if i not in {r["id"] for r in rooms}]
+        if missing or strange or len(ids) != len(set(ids)):
+            self.no("order", "give every page's id once" + (f", missing: {', '.join(missing)}" if missing else "")
+                    + (f", not a page: {', '.join(strange)}" if strange else ""))
+            return rooms
+        return sorted(rooms, key=lambda r: ids.index(r["id"]))
+
+    def result(self):
+        rooms, used, new = dict(self.rooms), set(), []
+        twice = [p["id"] for p in self.pages if isinstance(p, dict) and isinstance(p.get("id"), str) and p["id"] in self.rooms]
+        for rid in {r for r in twice if twice.count(r) > 1}:
+            self.no("", f"the page {rid} is given twice")
+        for rid in self.remove:
+            if not isinstance(rid, str) or rid not in self.rooms:
+                self.no("remove", f"no page {rid!r}")
+            elif rid in twice:
+                self.no("remove", f"the page {rid} is given in pages too")
+            else:
+                rooms.pop(rid, None)
+        for i, p in enumerate(self.pages):
+            got = self.page(i, p, used)
+            if got and got["id"] in self.rooms:
+                rooms[got["id"]] = got
+            elif got:
+                new.append(got)
+        out = [*rooms.values(), *new]
+        if len(out) > max(layout.MAX_ROOMS, len(self.rooms)):
+            self.no("", f"Home has at most {layout.MAX_ROOMS} pages")
+        for rid in [r for r in self.rooms if r in self.touched]:
+            for s in self.rooms[rid].get("sections", []):
+                for b in s["blocks"]:
+                    if claude.kept(b, self.things) and (rid, b["id"]) not in self.placed:
+                        self.no(f"page {self.rooms[rid]['name']}", f"block {b['id']} ({b['type']}, kept) must stay on a page: give it back "
+                                "as {id, type}, here or on another page. Only the user can take it off, in Home")
+        return self.ordered(out)
+
+
+def changed(rooms, asked, things):
+    """(the rooms with the change made, {"new…": id}); Refused with every problem, a line each"""
+    rev = asked.get("rev") if isinstance(asked, dict) else None
+    if isinstance(asked, dict) and rev != history.rev(rooms):
+        raise Refused("rev is missing: read the layout first" if rev is None else
+                      "the layout has changed since you read it, so nothing was changed: read it again")
+    c = Change(rooms, asked, things)
+    out = c.result()
+    if c.wrong:
+        more = len(c.wrong) - MOST_SAID
+        raise Refused("nothing was changed:\n" + "\n".join(c.wrong[:MOST_SAID]) + (f"\n… and {more} more" if more > 0 else ""))
+    out = layout.clean(out)
+    if out == rooms:
+        raise Refused("the pages are like that already: nothing to change")
+    return out, c.ids

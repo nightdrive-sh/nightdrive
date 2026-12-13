@@ -1,0 +1,96 @@
+{
+  "tools": [
+    {
+      "name": "home_devices",
+      "title": "What Home's pages can have",
+      "description": "What the user's Home Assistant has that a page of Home (Nightdrive's app of their rooms) can show, by area: {areas: [{area, devices: [{id, name, type}]}]}. type is the kind of block that shows it. No states: home_assistant_states has those. Sensors come only with search, as a home has hundreds (sensors says how many were left out); give a room or a part of the name or id. more: how many matches didn't fit, so search narrower.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {"type": "string", "maxLength": 100, "description": "Only those whose name, area or id has this text (any case)"}
+        },
+        "additionalProperties": false
+      },
+      "command": ["nighthome", "devices", "--by-area", ["--search", "{search}"]],
+      "class": "read",
+      "area": "home-assistant"
+    },
+    {
+      "name": "home_layout",
+      "title": "Home's pages",
+      "description": "The pages of Home, Nightdrive's app of the user's rooms, as they are now: {rev, rooms, types, limits}. Each room is a page in the sidebar, in order: {id, name, glyph, lights: [{id, name?}], group?, area?, sections?}. lights are the room's own: the sidebar's count and its All off mean them, wherever they are shown. A page without sections shows its lights as rows; with them, it shows what their blocks say and nothing else. group is the heading over neighbouring rooms in the sidebar, area Home Assistant's area when it goes by another name. A section: {id, title?, view?: rows or cards, closed?: true until opened, blocks: [{id, type, entity or entities, name?, glyph?, graph?}]}. types says which entities each type of block takes. A block with kept is one you can't see into: leave it or move it, as {id, type}. rev is what home_layout_set needs. suggested: true: nothing is saved yet, these are what Home would begin with.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nighthome", "layout", "show"],
+      "class": "read",
+      "area": "home-assistant"
+    },
+    {
+      "name": "home_layout_set",
+      "title": "Change Home's pages",
+      "description": "Changes the pages of Home (home_layout has them now, home_devices what they can have). Give only the pages that change; the others stay. In a page, a key left out stays as it is, null takes it away (sections: null shows just its lights), and lights and sections are given whole: what you leave out of them is gone from the page. A new page has no id, or one you make up that begins \"new\" (new1), which order can use; the answer's ids says what it became. Keep the ids of sections and blocks you give back, leave id out of new ones. A light shown on a page isn't one of the room's lights unless it is in lights too. A block with kept must stay on some page: give it as {id, type}. Names are the user's own for a thing: leave name out and Home shows Home Assistant's. glyph is a Lucide icon's name. Locks, doors and gates can be put on pages; opening and unlocking always ask the user in the window, and nothing here changes that. This only arranges what is shown: it switches nothing. All or nothing: on any mistake nothing is saved and the answer lists them all; if the layout changed since you read it (rev), read it again. One call for one request, as each call is one undo. The user sees it in the window at once, and can undo it there (⌘Z) or from the notification. Answers {rev (for the next change), summary, version, ids?}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "rev": {"type": "string", "title": "Layout", "maxLength": 40, "description": "home_layout's rev, or the last change's"},
+          "pages": {
+            "type": "array",
+            "title": "Pages",
+            "maxItems": 60,
+            "description": "The pages that change, and new ones",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "glyph": {"type": ["string", "null"]},
+                "group": {"type": ["string", "null"]},
+                "area": {"type": ["string", "null"]},
+                "lights": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}}, "required": ["id"]}},
+                "sections": {
+                  "type": ["array", "null"],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {"type": "string"},
+                      "title": {"type": "string"},
+                      "view": {"type": "string", "enum": ["rows", "cards"]},
+                      "closed": {"type": "boolean"},
+                      "blocks": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {"type": "string"},
+                            "type": {"type": "string"},
+                            "entity": {"type": "string"},
+                            "entities": {"type": "array", "items": {"type": "string"}, "description": "A lights block's; left out, it stands for the page's lights"},
+                            "name": {"type": "string"},
+                            "glyph": {"type": "string"},
+                            "graph": {"type": "boolean", "description": "A sensor's last 24 hours as a curve"}
+                          },
+                          "required": ["type"]
+                        }
+                      }
+                    },
+                    "required": ["blocks"]
+                  }
+                }
+              }
+            }
+          },
+          "order": {"type": "array", "title": "Order", "maxItems": 120, "items": {"type": "string"}, "description": "Every page's id in the sidebar's new order; leave it out to keep the order (new pages go last)"},
+          "remove": {"type": "array", "title": "Remove", "maxItems": 120, "items": {"type": "string"}, "description": "The ids of pages to take away; their things stay in Home Assistant"}
+        },
+        "required": ["rev"],
+        "additionalProperties": false
+      },
+      "command": ["nighthome", "layout", "set"],
+      "stdin": "json",
+      "undo": ["nighthome", "layout", "back", "{version}"],
+      "notice": "Home: {summary}",
+      "notice_many": "Changed Home's pages {count} times",
+      "class": "change",
+      "area": "home-assistant"
+    }
+  ]
+}

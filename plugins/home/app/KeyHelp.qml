@@ -33,7 +33,8 @@ QtObject {
             ["m", "What is picked: cards, sections, icons, a curve"],
             Shared.line("rename", "Its name in Home (empty: Home Assistant's)"),
             Shared.like("delete", "d  ⌘⌫", "Take it off the page (⌘Z puts it back)"),
-            ["⌘↑  ⌘↓", "Move it, into the next section too"]] },
-        Shared.group("Window", ["undo", "help", "quit"])
+            ["⌘↑  ⌘↓", "Move it, into the next section too"],
+            Shared.like("undo", "⌘Z  ⇧⌘Z", "Undo, redo: any change of the rooms")] },
+        Shared.group("Window", ["help", "quit"])
     ]
 }

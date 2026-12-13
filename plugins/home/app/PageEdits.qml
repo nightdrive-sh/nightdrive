@@ -23,22 +23,29 @@ Item {
     readonly property bool plain: !!room && !room.sections       // just its lights
     readonly property bool asking: addMenu.shown || menu.shown
     signal removeRoomAsked()
+    signal roomAsked(string id)           // a change taken back was in another room: that one shows
     signal shown(string key)              // what was added: the keys go there
     signal closed()
 
-    // ⌘Z: the last removal that can be taken back
-    property var undo: null
-    function undoLast() { const u = undo; undo = null; toast.hide(); if (u) u() }
-    // An edit that can be taken back: the room as the edit found it (the window's own copy may be older), put back if
-    // nothing else has changed it since (layout.put_back)
+    // ⌘Z and ⇧⌘Z: the last change of any room, by hand or Claude's, from the list nighthome keeps (lib/history.py), so
+    // they reach past a restart of the window. It says what it was and shows the room it was in
+    property var keyOf: ({})              // a change's id → the key of what it took away, to go back to
+    function turn(back, version) {
+        toast.hide()
+        store.turn(back, version, t => {
+            const here = room && t.rooms.indexOf(room.id) >= 0
+            const there = here ? "" : t.rooms.find(id => root.store.rooms.some(r => r.id === id)) || ""
+            if (there) roomAsked(there)
+            if (back && here && keyOf[t.id]) shown(keyOf[t.id])
+            toast.show((back ? "Undone: " : "Done again: ") + t.what)
+        }, why => toast.show(why.charAt(0).toUpperCase() + why.slice(1)))
+    }
+    // An edit that takes something away, said with Undo beside it: that very change, whatever came after
     function undoably(args, text, key) {
-        const rid = room.id
-        store.edit(args, (added, was) => {
-            const after = store.rooms.find(r => r.id === rid)
-            if (!after || !was) return
-            const before = JSON.stringify(was), now = JSON.stringify(after)
-            undo = () => root.store.edit(["room", "back", rid, before, now], () => { if (key && root.room && root.room.id === rid) root.shown(key) })
-            toast.show(text, { action: "Undo", run: () => root.undoLast() })
+        store.edit(args, (added, version) => {
+            if (!version) return
+            keyOf[version] = key
+            toast.show(text, { action: "Undo", run: () => root.turn(true, version) })
         })
     }
 

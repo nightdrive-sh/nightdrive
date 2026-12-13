@@ -363,7 +363,7 @@ a site of its own (`localhost:3000 on devbox`: [Tasks](../plugins/tasks/README.m
 | Recorder | **recordings, transcripts (`~/Recordings`)**, transcriptions under way | transcribe, rename | |
 | Deck | what plays, search, albums | play, queue, pause and skip, like, Pick for me | |
 | Ferry | whether it's on, devices, the box | send files or a text to a device † | |
-| Home Assistant | devices and sensors (presence and location: a choice) | switch a device, dim a light (with Undo), lock, close, run a scene or an automation † (unlock, open, an automation on or off: choices) | |
+| Home Assistant | devices and sensors (presence and location: a choice), [Home](../plugins/home/README.md)'s pages | arrange Home's pages (with Undo), switch a device, dim a light (with Undo), lock, close, run a scene or an automation † (unlock, open, an automation on or off: choices) | |
 | Notifications | **the latest** (without the apps you list, nor Mail's of blocked mail), reminders waiting and those that came and aren't done | send one, Do Not Disturb off, set a reminder (in minutes, at a time, on waking, at login, on arriving at or leaving a place), cancel one or mark one done (with Undo); Do Not Disturb on † | |
 | Inbox | the messages in [Inbox](inbox.md) | leave you a message, add to one it left | |
 | Signals and rules | the [signals](signals.md) there are, the latest of those the other areas let it read (Allow only), your rules, the alarms up | make a rule † (the card shows it whole; a command among its actions: †), remove one, acknowledge an alarm | |

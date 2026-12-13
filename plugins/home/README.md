@@ -20,6 +20,7 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | ⌘⇧N | New room |
 | `r` | Rename the room, or what is picked (its name in Home only; empty gives back Home Assistant's) |
 | `d` | Remove the room from Home, or take what is picked off its page (⌘Z puts it back) |
+| ⌘Z ⇧⌘Z | Take back the last change of the rooms, whichever it was, and make it again |
 | ⌘↑ ⌘↓ | Move it up or down, into the next section too; a room in the sidebar |
 | ⌘B | Show or hide the rooms |
 
@@ -45,6 +46,17 @@ In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card
 
 A page can be split into sections (`m` › New section), each with a name, as rows or cards, and closed until opened if you like. A light you add joins the room's own, which `a` and the room's number mean, unless it is another room's: then it is only shown here too. The rooms can have icons of their own, and headings over them in the sidebar (Downstairs).
 
+## Taking a change back
+
+Home keeps the last 50 changes of your rooms on this computer, yours and Claude's, also over a restart. ⌘Z takes them back one by one and says what each was. A change touches only its own rooms, and one whose room has changed since (on another computer, say) isn't taken back, so nothing newer is lost. `nighthome layout versions` lists them, and `nighthome layout back ID` takes back an older one.
+
+## With Claude
+
+Claude can arrange the rooms for you, in Ask Claude or any Claude Code session: "bring every room into the sidebar, the most important lights first". It sees what your pages can have and how they are now, and changes rooms, sections and what is in them; you see it in the window at once, and ⌘Z or the notification's Undo takes it back. Everything can be done by hand too.
+
+- Arranging switches nothing: that stays behind Nightdrive's card ([Home Assistant](../home-assistant/README.md)). Claude may put a lock or a door on a page, but opening it asks you all the same, and Claude can't take that question away.
+- What it may do is in Settings › Claude › Access › Home Assistant: Read shows it your pages, Modify lets it change them. Without Presence and location it doesn't see the sensors that tell whether anyone is home; one you put on a page is only "something" to it, which it can move but not remove.
+
 ## Opening asks first
 
 Locking and closing happen at once. Unlocking and opening always ask, with Home Assistant's own name for the door, and so does a scene, a script, a switch or a button that may open or unlock something: by what it does, as far as Home Assistant tells, or by its name (door, gate, lock). No page can turn that off.
@@ -67,6 +79,10 @@ Home talks to Home Assistant through the [Home Assistant](../home-assistant/READ
 | `nighthome room add NAME` | A new room (`rename`, `remove` and `move` change one: `nighthome room` says how) |
 | `nighthome light add ROOM ID` | A light into a room (`remove`, `rename` and `move` too) |
 | `nighthome section …`, `block …` | A page's sections and what is in them: either word alone says how |
+| `nighthome devices --by-area` | What a page can have, by area, without states (`--search TEXT` finds sensors too) |
+| `nighthome layout show` | All the pages as JSON, with their `rev` |
+| `nighthome layout set`, `check` | Change them from JSON on stdin (`{rev, pages, order, remove}`), all of it or nothing; `check` only tries it |
+| `nighthome layout versions` | The last changes; `back [ID]` takes one back, `again [ID]` makes it again |
 
 Needs: the Home Assistant plugin, set up
 Keys: Hyper H

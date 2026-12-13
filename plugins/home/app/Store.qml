@@ -36,12 +36,25 @@ QtObject {
             why => { loadError = why; error = ""; loadTimer.start() })
     }
     property Timer loadTimer: Timer { interval: root.loadRetry; onTriggered: if (!root.loaded) root.load() }
+    property string held: "[]"         // rooms, as text
+    // Changed outside this window (Claude, another window, a terminal, a sync): the rooms are read again, after the edits
+    // under way. The file holds the Home Assistant plugin's pins too, and this window's own edits land there: took() sees
+    // whether the rooms are others
+    property FileView file: FileView {
+        path: Quickshell.env("HOME") + "/.config/nightdrive/settings/home.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: { reload(); reread.restart() }
+    }
+    property Timer reread: Timer { interval: 150; onTriggered: if (root.loaded) root.run(["rooms"], text => root.took(text)) }
     function took(text) {
         try {
             const d = JSON.parse(text)
             types = d.types || {}
             things.trusted = d.trusted || []
-            rooms = d.rooms || []
+            // Only a real change: the same rooms again would build the page anew under the user's hand
+            const now = JSON.stringify(d.rooms || [])
+            if (now !== held) { held = now; rooms = d.rooms || [] }
             if (d.new) fresh = true
             loaded = true
             return d
@@ -104,8 +117,14 @@ QtObject {
     }
 
     // An edit of the rooms, as `nighthome` takes it (lib/edits.py: ["block", "rename", …]): each prints the rooms as saved
-    // after it. done: gets the id of what it added, and the room as the edit found it
-    function edit(args, done) { run(args, text => { const d = took(text); if (done) done(d.added || "", d.before || null) }) }
+    // after it. done: gets the id of what it added, and of the change itself (lib/history.py), 0 when it changed nothing
+    function edit(args, done) { run(args, text => { const d = took(text); if (done) done(d.added || "", d.version || 0) }) }
+    // A change taken back (or made again): the last one, or the one whose id is given. done: gets { id, what, rooms }, a
+    // refusal goes to failed (changed since, nothing left)
+    function turn(back, version, done, failed) {
+        run(["layout", back ? "back" : "again"].concat(version ? [String(version)] : []),
+            text => { const d = took(text); if (d.turned) done(d.turned) }, why => failed(why.replace(/^nighthome: /, "")))
+    }
 
     // Everything a page can show, for the Add menu: [{ id, name, area, domain, type, detail, on }]
     property var all: []

@@ -58,7 +58,8 @@ ShellRoot {
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; onActivated: win.newRoom() }
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+N", "Meta+N"]; onActivated: edits.add() }
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+B", "Meta+B"]; onActivated: if (win.onePane) win.inPage = !win.inPage; else win.sidebarChoice = !win.sidebarShown }
-        Shortcut { enabled: !win.asking; sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: edits.undoLast() }
+        Shortcut { enabled: !win.asking; sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: edits.turn(true) }
+        Shortcut { enabled: !win.asking; sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z"]; onActivated: edits.turn(false) }
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+Up", "Meta+Up"]; onActivated: edits.move(-1) }
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+Down", "Meta+Down"]; onActivated: edits.move(1) }
         // In a field ⌘⌫ deletes to the line's start, as TextKeys would (Garage's way): ⌘⌫ comes as Meta+Backspace and a
@@ -210,6 +211,7 @@ ShellRoot {
             inPage: win.inPage
             held: askPanel.visible
             onRemoveRoomAsked: win.removeRoom()
+            onRoomAsked: id => win.pickRoom(id)
             onShown: key => { win.inPage = true; page.goTo(key) }
             onClosed: keys.forceActiveFocus()
         }

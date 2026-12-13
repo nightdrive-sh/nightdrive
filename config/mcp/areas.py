@@ -120,8 +120,8 @@ AREAS = {
               "modify": "sends files or a text to your devices",
               "options": [SECRETS]},
     "home-assistant": {"name": "Home Assistant", "glyph": "house", "app": True,
-                       "read": "reads your devices and sensors",
-                       "modify": "switches devices, runs scenes and automations",
+                       "read": "reads your devices and sensors, and Home's pages",
+                       "modify": "switches devices, runs scenes and automations, arranges Home's pages",
                        "options": [
                            {"id": "unlock", "name": "Unlock and open",
                             "on": "Claude may also unlock a lock and open a cover (a door, a gate, blinds), on "

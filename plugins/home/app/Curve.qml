@@ -1,6 +1,6 @@
 import QtQuick
 
-// A small line of a day's values, [value or null, …] (lib/history.py): no axes, its lowest and highest at its edges, a
+// A small line of a day's values, [value or null, …] (lib/curves.py): no axes, its lowest and highest at its edges, a
 // gap where nothing was known, a dot at its end. A value that never changed is a level line in the middle.
 Canvas {
     id: root

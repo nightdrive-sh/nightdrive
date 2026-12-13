@@ -2,7 +2,6 @@
 it, and the id of what it added, or None. cli.py prints them.
 
   room, light                   as cli.py lists them
-  room back ROOM BEFORE AFTER   the room as it was (JSON), if it is still as AFTER says: the window's undo
   section add ROOM TITLE | rename ROOM SECTION [TITLE] | remove ROOM SECTION | move ROOM SECTION INDEX
   section view ROOM SECTION rows|cards | closed ROOM SECTION on|off       closed: until it is opened in the window
   block add ROOM SECTION TYPE [ENTITY…]
@@ -13,8 +12,6 @@ it, and the id of what it added, or None. cli.py prints them.
 ROOM, SECTION and BLOCK are ids; SECTION "" is the page's last. On a page that shows just its lights a BLOCK is the
 light's id, and the first edit of its sections or blocks writes those out (sections.py).
 """
-import json
-
 import layout
 import sections
 
@@ -32,13 +29,6 @@ def onoff(text):
     return text == "on"
 
 
-def given(text):
-    try:
-        return json.loads(text)
-    except ValueError:
-        raise layout.Refused("not JSON")
-
-
 def room(args):
     what, rest = (args[0], args[1:]) if args else ("", [])
     if what == "add" and len(rest) == 1:
@@ -53,8 +43,6 @@ def room(args):
         return layout.set_glyph(rest[0], rest[1] if len(rest) == 2 else ""), None
     if what == "group" and len(rest) in (1, 2):
         return layout.set_group(rest[0], rest[1] if len(rest) == 2 else ""), None
-    if what == "back" and len(rest) == 3:
-        return layout.put_back(rest[0], given(rest[1]), given(rest[2])), None
     raise layout.Refused("room add NAME | rename ROOM NAME | remove ROOM | move ROOM INDEX | glyph ROOM [ICON] | "
                          "group ROOM [HEADING]")
 

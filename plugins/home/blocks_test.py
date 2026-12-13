@@ -25,6 +25,7 @@ import layout  # noqa: E402
 import blocks  # noqa: E402
 import cli  # noqa: E402
 import edits  # noqa: E402
+import history  # noqa: E402
 import sections  # noqa: E402
 
 NEWER = {"id": "x1", "type": "hologram", "entity": "hologram.one", "depth": 3, "name": {"fi": "Yksi"}, "glyph": 7}
@@ -164,9 +165,8 @@ class Edits(Settings):
                            ("block", ["light", "r1", group, "remove", "light.a"]), ("light", ["remove", "r1", "light.a"]),
                            ("section", ["remove", "r1", before["sections"][0]["id"]])):
             edits.WORDS[word](args)
-            after = self.page()
-            self.assertNotEqual(after, before, args)
-            edits.WORDS["room"](["back", "r1", json.dumps(before), json.dumps(after)])
+            self.assertNotEqual(self.page(), before, args)
+            history.turn(None, True)
             self.assertEqual(self.page(), before, args)
 
     def test_undo_keeps_what_the_window_had_not_seen(self):
@@ -175,19 +175,8 @@ class Edits(Settings):
         with contextlib.redirect_stdout(out):
             self.assertEqual(cli.main(["light", "remove", "r1", "light.a"]), 0)
         said = json.loads(out.getvalue())
-        layout.put_back("r1", said["before"], next(r for r in said["rooms"] if r["id"] == "r1"))
+        history.turn(said["version"], True)
         self.assertEqual((self.page()["name"], self.lights()), ("Renamed elsewhere", ["light.a", "light.b"]))
-
-    def test_undo_leaves_what_came_later(self):
-        before = self.page(1)
-        layout.remove_light("r2", "light.h")
-        after = self.page(1)
-        layout.add_light("r2", "light.new")
-        with self.assertRaises(layout.Refused):
-            layout.put_back("r2", before, after)
-        with self.assertRaises(layout.Refused):
-            layout.put_back("r1", before, after)                             # another room's
-        self.assertEqual(self.lights(1), ["light.new"])
 
     def test_the_last_section_gone(self):
         _, rid = layout.add_room("Study")
@@ -222,8 +211,8 @@ class Edits(Settings):
         before = layout.stored()
         for word, *args in (["block", "add", "r1", "", "lock", "switch.a"], ["block", "add", "r1", "", "hologram", "a.b"],
                             ["block", "add", "r1", "nope", "lock", "lock.a"], ["block", "glyph", "r1", "light.a", "../x"],
-                            ["block", "graph", "r1", "light.a", "maybe"], ["room", "back", "r1", "{", "{}"],
-                            ["room", "back", "r1", "[]", "3"], ["section", "view", "r1", "", "circles"],
+                            ["block", "graph", "r1", "light.a", "maybe"], ["room", "back", "r1"],
+                            ["section", "view", "r1", "", "circles"],
                             ["room", "glyph", "r1", "A b"], ["block"], ["section", "add", "r1", " "]):
             with self.assertRaises(layout.Refused, msg=args):
                 edits.WORDS[word](args)

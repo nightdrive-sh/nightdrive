@@ -7,7 +7,8 @@
                                 Without Home Assistant's areas it saves nothing and exits 4: no rooms aren't a choice
   lights                        every light Home Assistant has, as JSON [{id, name, area, state, on, bright, dimmable}]
   devices                       everything a page can show, as JSON [{id, name, area, domain, type, detail, on}]
-  history ID…                   sensors' last 24 hours, as JSON {id: [value or null, …]} (history.py)
+                                --by-area [--search TEXT]: grouped, without states (layout_cli.py)
+  history ID…                   sensors' last 24 hours, as JSON {id: [value or null, …]} (curves.py)
   on|off ID…                    turns lights on or off, all in one call
   bright PCT ID…                sets their brightness, 0–100 (0 turns them off)
   do ENTITY ACTION [VALUE] [--yes [--trust]]
@@ -18,12 +19,15 @@
   room add NAME                 a new room at the end; prints the rooms and {added: ID}
   room rename ROOM NAME | room remove ROOM | room move ROOM INDEX
   room glyph ROOM [ICON] | room group ROOM [HEADING]
-  light add ROOM ID [INDEX]     a light into a room (at INDEX: an undo puts one back in its place)
+  light add ROOM ID [INDEX]     a light into a room
   light remove ROOM ID | light rename ROOM ID [NAME] | light move ROOM ID INDEX
   section … | block …           a page's sections and what is in them (edits.py)
+  layout show | set | check     the pages as a whole, as JSON, for Claude and scripts (layout_cli.py)
+  layout versions | back [ID] | again [ID]      the last changes; takes one back, or makes it again (history.py)
   watch ID…                     their states live, a JSON line each (watch.py)
 
-ROOM is a room's id. Every edit prints the rooms as saved after it, as `rooms` does; a refused one says why on stderr
+ROOM is a room's id. Every edit prints the rooms as saved after it, as `rooms` does, with the id of what it changed
+(version); a refused one says why on stderr
 and exits 1, a Home Assistant that isn't there exits 4.
 """
 import json
@@ -35,6 +39,7 @@ import blocks  # noqa: E402
 import edits  # noqa: E402
 import guard  # noqa: E402
 import ha  # noqa: E402
+import history  # noqa: E402
 import layout  # noqa: E402
 
 
@@ -82,13 +87,16 @@ def main(args):
             ha.switch(ha.connect(), lights_of(rest), cmd == "on")
         elif cmd == "bright" and rest:
             ha.switch(ha.connect(), lights_of(rest[1:]), True, edits.number(rest[0], "PCT"))
+        elif cmd == "devices" and rest:
+            import layout_cli
+            layout_cli.devices(rest)
         elif cmd == "devices":
             print(json.dumps(ha.devices(ha.connect()), ensure_ascii=False))
         elif cmd == "history":
-            import history
+            import curves
             if any(not blocks.entity_ok(i, "sensor") for i in rest):
                 raise layout.Refused("history takes sensors")
-            print(json.dumps(history.curves(ha.connect(), rest)))
+            print(json.dumps(curves.last_day(ha.connect(), rest)))
         elif cmd == "do":
             import act
             return act.main(rest)
@@ -96,8 +104,10 @@ def main(args):
             trust(rest)
         elif cmd in edits.WORDS:
             rooms, added = edits.WORDS[cmd](rest)
-            before = next((r for r in layout.was if r["id"] in rest[1:2]), None)      # the edited room, for an undo
-            show(rooms, **({"added": added} if added else {}), **({"before": before} if before else {}))
+            show(rooms, **({"added": added} if added else {}), **({"version": history.made[-1]} if history.made else {}))
+        elif cmd == "layout":
+            import layout_cli
+            layout_cli.main(rest, show)
         elif cmd == "watch":
             import watch
             watch.main(rest)

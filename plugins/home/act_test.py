@@ -25,7 +25,7 @@ import ha  # noqa: E402
 import act  # noqa: E402
 import cli  # noqa: E402
 import guard  # noqa: E402
-import history  # noqa: E402
+import curves  # noqa: E402
 import layout  # noqa: E402
 import things  # noqa: E402
 
@@ -243,13 +243,13 @@ class States(unittest.TestCase):
 
 class Curve(House):
     def test_averaged(self):
-        self.assertEqual(history.averaged([(0, 1.0), (5, 3.0)], 0, 10, 2), [1.0, 3.0])
-        self.assertEqual(history.averaged([(-9, 2.0), (2.5, 4.0), (5, None)], 0, 10, 2), [3.0, None])
-        self.assertEqual(history.averaged([], 0, 10, 2), [None, None])
+        self.assertEqual(curves.averaged([(0, 1.0), (5, 3.0)], 0, 10, 2), [1.0, 3.0])
+        self.assertEqual(curves.averaged([(-9, 2.0), (2.5, 4.0), (5, None)], 0, 10, 2), [3.0, None])
+        self.assertEqual(curves.averaged([], 0, 10, 2), [None, None])
 
     def test_a_day(self):
-        got = history.curves(self.c, ["sensor.outdoor", "sensor.washer"])
-        self.assertEqual((list(got), len(got["sensor.outdoor"])), (["sensor.outdoor"], history.POINTS))
+        got = curves.last_day(self.c, ["sensor.outdoor", "sensor.washer"])
+        self.assertEqual((list(got), len(got["sensor.outdoor"])), (["sensor.outdoor"], curves.POINTS))
         self.assertTrue(all(-7 < p < 0 for p in got["sensor.outdoor"]))
 
 

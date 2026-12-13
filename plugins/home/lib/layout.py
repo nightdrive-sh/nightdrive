@@ -14,7 +14,8 @@ Until `rooms` is set the window offers suggest()'s: Home Assistant's areas with 
 alone: a light added in Home Assistant later doesn't appear by itself, and an empty list stays empty.
 
 The edits take the list as it is under ndsettings' lock and give back the new one, so two windows (or a sync) between a
-read and a write don't lose each other's change. Pure functions here; cli.py does the reading and the printing.
+read and a write don't lose each other's change; each is kept, to be taken back (history.py). cli.py does the reading and
+the printing.
 """
 import copy
 import hashlib
@@ -62,16 +63,26 @@ def keep(rooms):
     return stored(), kept["yes"]
 
 
-was = []        # the rooms as the last edit found them, read under its lock: the window's undo goes back to these
-
-
-def edit(change):
-    """change(rooms) → rooms, applied under the settings' lock; the rooms as saved after it"""
+def put(change, base=()):
+    """change(rooms) → rooms, applied under the settings' lock; the rooms as saved after it. Only through edit() or
+    history.py, which keep what it changed. base: the rooms to start from while none are saved"""
     def apply(values):
-        rooms = clean(values.get(KEY)) if isinstance(values.get(KEY), list) else []
-        was[:] = copy.deepcopy(rooms)
-        return {KEY: clean(change(rooms))}
+        return {KEY: clean(change(clean(values[KEY] if isinstance(values.get(KEY), list) else list(base))))}
     return ndsettings.update(AREA, apply)[KEY]
+
+
+def edit(change, base=()):
+    """put(), kept for ⌘Z (history.py): how every change of the rooms is made, by hand or Claude's"""
+    import history      # it takes this file's names, so not at the top
+    found = []
+
+    def noted(rooms):
+        found[:] = copy.deepcopy(rooms)
+        return change(rooms)
+    with history.locked():
+        rooms = put(noted, base)
+        history.record(found, rooms)
+    return rooms
 
 
 def clean(rooms):
@@ -201,22 +212,6 @@ def set_group(rid, group):
     return edit(change)
 
 
-def put_back(rid, before, after):
-    """The room as it was before an edit (the window's undo), when it is still as the edit left it (after). Changed
-    since, here or on another machine, it stays: what came later isn't taken along"""
-    then, left = clean([before]), clean([after])
-    if not then or not left or {then[0]["id"], left[0]["id"]} != {rid}:
-        raise Refused("not that room's")
-
-    def change(rooms):
-        i = room_index(rooms, rid)
-        if rooms[i] != left[0]:
-            raise Refused(f"{rooms[i]['name']} has changed since: not undone")
-        rooms[i] = then[0]
-        return rooms
-    return edit(change)
-
-
 def remove_room(rid):
     def change(rooms):
         del rooms[room_index(rooms, rid)]
@@ -233,7 +228,7 @@ def move_room(rid, to):
 
 
 def add_light(rid, lid, at=None):
-    """lid into the room, at the end or at `at` (an undo puts a removed one back in its place); already there, it stays"""
+    """lid into the room, at the end or at `at`; already there, it stays"""
     if not LIGHT.match(lid):
         raise Refused(f"not a light: {lid}")
 
