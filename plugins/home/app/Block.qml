@@ -8,6 +8,7 @@ Item {
     required property Item page          // RoomPage
     required property var block
     property bool card: false
+    property bool grounded: false        // a row among cards: it has their ground (BlockFrame)
     readonly property string key: block.id
     readonly property QtObject c: page.c
     readonly property bool known: Page.known(page.store.types, block)
@@ -26,7 +27,7 @@ Item {
     Loader {
         id: loader
         Component.onCompleted: setSource(root.known ? root.files[root.block.type] : "UnknownBlock.qml", {
-            c: root.c, store: root.page.store, room: root.page.room, block: root.block, card: Qt.binding(() => root.card),
+            c: root.c, store: root.page.store, room: root.page.room, block: root.block, card: Qt.binding(() => root.card), grounded: Qt.binding(() => root.grounded),
             selected: Qt.binding(() => root.page.active && root.page.key === root.key), active: Qt.binding(() => root.page.active && root.page.key === root.key) })
         onLoaded: {
             item.width = Qt.binding(() => root.width)       // after it is made: AppRow has a width of its own

@@ -11,6 +11,8 @@ import qs.kit
 AppRow {
     id: root
     property bool card: false
+    // A row among cards (its own look, #5099) has their ground: without it, it stood bare between them
+    property bool grounded: false
     property string glyph
     property color glyphColor: c.dim
     property string label
@@ -42,7 +44,7 @@ AppRow {
     // A slider's or a switch's track on this ground: the window's line colour is bluish, and on the highlight, which is
     // the theme's colour, it was a dark foreign stripe (#5090)
     readonly property color track: highlighted ? Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.3) : c.line
-    color: !card || highlighted ? fill : warm ? Qt.tint(c.raised, Qt.rgba(Theme.caution.r, Theme.caution.g, Theme.caution.b, 0.14)) : c.raised
+    color: !(card || grounded) || highlighted ? fill : warm ? Qt.tint(c.raised, Qt.rgba(Theme.caution.r, Theme.caution.g, Theme.caution.b, 0.14)) : c.raised
     Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
     MouseArea {

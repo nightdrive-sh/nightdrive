@@ -69,6 +69,7 @@ Column {
                 page: root.page
                 block: modelData
                 card: root.tile(modelData)
+                grounded: !card && root.tiles
                 width: root.widths[index] || root.lineWidth      // none: a row (a row's look among cards: a line of its own)
             }
         }

@@ -14,6 +14,7 @@ Rectangle {
     required property var room
     required property var block
     property bool card: false
+    property bool grounded: false
     property bool selected: false
     property bool active: false
     property bool open: false
@@ -43,6 +44,7 @@ Rectangle {
         width: parent.width
         c: root.c
         card: root.card && !root.open
+        grounded: root.grounded && !root.open
         selected: root.selected
         active: root.active
         usable: root.now.usable

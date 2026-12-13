@@ -206,6 +206,10 @@ DRIVER = r"""
             const t = drag("d1", face("s:s3"), 0.5, 0.5)
             out.framed = t && t.mark && t.mark.frame
             out.shut = is("e f | g lights | front d")
+            // A row among cards has their ground (#5099)
+            store.edit(["block", "look", "cards", "e1", "row"]); until(() => page.sections[0].blocks[0].look === "row"); wait(200)
+            out.grounded = String(face("e1").color) === String(face("f1").color) && face("e1").color.a > 0
+            store.edit(["block", "look", "cards", "e1"]); until(() => !page.sections[0].blocks[0].look); wait(200)
             // A card as wide as the page has above and below, not sides
             store.edit(["block", "width", "cards", "e1", "full"]); until(() => page.sections[0].blocks[0].width === "full"); wait(200)
             drag("f1", face("e1"), 0.8, 0.1)
@@ -269,7 +273,7 @@ class Window(unittest.TestCase):
                 "over": "cards", "sent": "b c", "said": "Window is in Cards now", "undone": "a b c", "ownRoom": True,
                 "cards": "d e f | g lights | front", "right": "e f d | g lights | front", "left": "d e f | g lights | front",
                 "section": "e f | g d lights | front", "key": "d1", "framed": True, "shut": "e f | g lights | front d",
-                "groupRoom": True, "group": "e f | lights g | front d", "click": "g1 false", "slider": True, "rightClick": "false true light.b", "unlit": False}
+                "groupRoom": True, "group": "e f | lights g | front d", "click": "g1 false", "slider": True, "rightClick": "false true light.b", "unlit": False, "grounded": True}
         self.assertEqual(json.loads(found.group(1)), want, log[-1500:])
 
 
