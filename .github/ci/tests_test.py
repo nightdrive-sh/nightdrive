@@ -37,8 +37,12 @@ class Repo(unittest.TestCase):
 
     def start(self, args="", setup=""):
         """tests.run in a process of its own, its output in a pipe as CI's log has it."""
-        code = (f"import sys; sys.path.insert(0, {HERE!r}); import tests; {setup}\n"
-                f"sys.exit(tests.run({self.root!r}, jobs=2, {args}))")
+        return self.python(f"{setup}\nsys.exit(tests.run({self.root!r}, jobs=2, {args}))")
+
+    def python(self, code):
+        # SIGINT as in a terminal: a shell's & leaves it ignored
+        code = (f"import signal, sys; signal.signal(signal.SIGINT, signal.default_int_handler)\n"
+                f"sys.path.insert(0, {HERE!r}); import tests\n{code}")
         p = subprocess.Popen([sys.executable, "-I", "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True)
         self.addCleanup(p.stdout.close)
@@ -69,6 +73,12 @@ class Report(Repo):
         self.assertIn("the reason", out)
         self.assertIn("  a_test.py\ntest: 1 of 2 files passed", out)
 
+    def test_a_failure_shows_under_all_the_test_prints(self):
+        self.files(a=FAIL.replace("self.fail(", "[print('noise', i) for i in range(200)]; self.fail("), b=OK)
+        code, out = self.whole()
+        self.assertEqual(code, 1, out)
+        self.assertIn("AssertionError: the reason", out)
+
     def test_the_slowest_are_listed(self):
         self.files(a=OK, b=OK.replace("pass", "__import__('time').sleep(1)"), c=OK)
         code, out = self.whole("", "tests.SLOWEST = 1")
@@ -90,7 +100,7 @@ class CutShort(Repo):
         self.assertIn("1 not begun", out)
 
     def test_a_signal_does_too(self):
-        for number in signal.SIGTERM, signal.SIGINT:
+        for number in signal.SIGTERM, signal.SIGINT, signal.SIGHUP:
             with self.subTest(number):
                 self.files(a=SLOW, b=OK)
                 p = self.start()
@@ -109,6 +119,27 @@ class CutShort(Repo):
 
 
 class Processes(Repo):
+    def test_verifys_tests_end_with_it(self):
+        self.files(a=LEFT.replace("flush=True)", "flush=True); __import__('time').sleep(60)"))
+        for number in signal.SIGTERM, signal.SIGINT, signal.SIGHUP:
+            with self.subTest(number):
+                p = self.python("import concurrent.futures, threading, time\n"
+                                "def tell():\n"
+                                "    while True:\n"
+                                "        for _, _, out in running.list():\n"
+                                "            if 'pid ' in out: return print(out, flush=True)\n"
+                                "        time.sleep(0.1)\n"
+                                "with tests.ended_with_us() as running, concurrent.futures.ThreadPoolExecutor(1) as pool:\n"
+                                "    threading.Thread(target=tell, daemon=True).start()\n"
+                                f"    list(pool.map(lambda f: tests.run_one({self.root!r}, f, running), ['a_test.py']))")
+                line = ""
+                while "pid " not in line:
+                    line = p.stdout.readline()
+                p.send_signal(number)
+                p.communicate(timeout=20)
+                self.assertNotEqual(p.returncode, 0)
+                self.assertTrue(self.gone(line))
+
     def gone(self, out):
         pid = int(out.split("pid ")[1].split()[0])
         for _ in range(50):

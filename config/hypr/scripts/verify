@@ -215,8 +215,8 @@ def related_tests(root, files, all_tests):
 def run_tests(root, todo, tests):
     out = []
     todo = [t for t in todo if t not in tests.SKIP]
-    with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 2)) as pool:
-        results = list(pool.map(lambda f: tests.run_one(root, f), todo))
+    with tests.ended_with_us() as running, concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 2)) as pool:
+        results = list(pool.map(lambda f: tests.run_one(root, f, running), todo))
     for f, ok, _, summary, _, text in results:
         if not ok:
             lines = [line for line in text.rstrip().splitlines() if not line.endswith(" ... ok")]

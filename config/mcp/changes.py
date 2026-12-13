@@ -38,7 +38,9 @@ BATCH_SPAN = 600
 
 
 def now():
-    return time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    # time.time() given: strftime's own clock lags it by some ms, so a change made as a second turned was logged in the
+    # one before, and a turn's Undo (undo_turn.made) took it for an earlier turn's (#5053)
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(time.time()))
 
 
 def age(entry):

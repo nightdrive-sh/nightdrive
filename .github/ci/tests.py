@@ -15,6 +15,7 @@ emit.sock there, and a sender given a bare environment (no XDG_RUNTIME_DIR) send
 hand it has the desktop's XDG_RUNTIME_DIR, and its signals reach the user's bus and set off their rules.
 """
 import concurrent.futures
+import contextlib
 import os
 import re
 import signal
@@ -115,6 +116,34 @@ def read(path):
         return ""
 
 
+@contextlib.contextmanager
+def on_signals(handler):
+    """handler(number, frame) for the signals that end a run; one that is ignored (nohup, a shell's &) stays so."""
+    old = {}
+    for n in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(n) != signal.SIG_IGN:
+            old[n] = signal.signal(n, handler)
+    try:
+        yield old
+    finally:
+        for n, before in old.items():
+            signal.signal(n, before)
+
+
+@contextlib.contextmanager
+def ended_with_us():
+    """A Running for a caller of run_one in threads (nightdrive verify): a signal that ends the caller ends the tests
+    too, as they are in sessions of their own, where the terminal's Ctrl+C or hangup doesn't reach them."""
+    running = Running()
+
+    def end(number, _frame):
+        running.stop()   # its lock is only ever held by the threads, for a moment
+        signal.signal(number, old[number])
+        os.kill(os.getpid(), number)   # then as it would have gone
+    with on_signals(end) as old:
+        yield running
+
+
 def run_one(root, f, running=None):
     """(file, ok, seconds, summary, tests skipped, output) for one test file. -v makes unittest name each skip's reason."""
     running = running or Running()
@@ -124,7 +153,8 @@ def run_one(root, f, running=None):
     # its end after the timeout waited for that process with no limit at all (#5053)
     with (tempfile.TemporaryDirectory(prefix="ci-test-", ignore_cleanup_errors=True) as home,
           tempfile.NamedTemporaryFile(prefix="ci-test-out-") as output):
-        p = running.start(f, [sys.executable, "-I", f, "-v"], output, cwd=root, env=isolated_env(home),
+        # -u: what the test prints stays in its place, before the failures that end the output, and shows if it is cut
+        p = running.start(f, [sys.executable, "-I", "-u", f, "-v"], output, cwd=root, env=isolated_env(home),
                           stdin=subprocess.DEVNULL)
         if p:
             try:
@@ -163,39 +193,37 @@ def run_files(root, todo, jobs, deadline):
     running when the run was cut short (by the deadline or a signal), none when it wasn't."""
     running, results, cut = Running(), [], []
     signals = []   # only noted: an exception raised by a handler can land inside a lock of the pool's and break it
-    old = {n: signal.signal(n, lambda number, _: signals.append(number)) for n in (signal.SIGINT, signal.SIGTERM)}
-    pool = concurrent.futures.ThreadPoolExecutor(jobs)
-    try:
-        left = {pool.submit(run_one, root, f, running) for f in todo}
-        news = time.monotonic() + NEWS
-        while left:
-            done, left = concurrent.futures.wait(left, 0.5, concurrent.futures.FIRST_COMPLETED)
-            for future in done:
-                f, ok, seconds, summary, _, out = result = future.result()
-                results.append(result)
-                say(f"test: {'ok  ' if ok else 'FAIL'} {f} ({summary}, {seconds:.1f} s)")
-                if not ok:
-                    say(telling(out, 60))
-            if left and signals:
-                raise Cut(signal.Signals(signals[0]).name)
-            if left and deadline and time.monotonic() >= deadline:
-                raise Cut("its time limit")
-            if left and time.monotonic() >= news:
-                # For a run that ends without a word, as GitHub's own limit ends it: the container gets no signal
-                say(f"test: {len(results)} of {len(todo)} done, running now: "
-                    + ", ".join(f"{f} ({seconds:.0f} s)" for f, seconds, _ in running.list()))
-                news = time.monotonic() + NEWS
-    except Cut as why:
-        cut = running.list()
-        say(f"test: CUT SHORT by {why}: {len(results)} of {len(todo)} files done, {len(cut)} were running:")
-        for f, seconds, out in cut:
-            say(f"test: CUT  {f} (running for {seconds:.1f} s), its output so far:")
-            say(telling(out, 15))
-    finally:
-        running.stop()
-        pool.shutdown(cancel_futures=True)
-        for n, handler in old.items():
-            signal.signal(n, handler)
+    with on_signals(lambda number, _: signals.append(number)):
+        pool = concurrent.futures.ThreadPoolExecutor(jobs)
+        try:
+            left = {pool.submit(run_one, root, f, running) for f in todo}
+            news = time.monotonic() + NEWS
+            while left:
+                done, left = concurrent.futures.wait(left, 0.5, concurrent.futures.FIRST_COMPLETED)
+                for future in done:
+                    f, ok, seconds, summary, _, out = result = future.result()
+                    results.append(result)
+                    say(f"test: {'ok  ' if ok else 'FAIL'} {f} ({summary}, {seconds:.1f} s)")
+                    if not ok:
+                        say(telling(out, 60))
+                if left and signals:
+                    raise Cut(signal.Signals(signals[0]).name)
+                if left and deadline and time.monotonic() >= deadline:
+                    raise Cut("its time limit")
+                if left and time.monotonic() >= news:
+                    # For a run that ends without a word, as GitHub's own limit ends it: the container gets no signal
+                    say(f"test: {len(results)} of {len(todo)} done, running now: "
+                        + ", ".join(f"{f} ({seconds:.0f} s)" for f, seconds, _ in running.list()))
+                    news = time.monotonic() + NEWS
+        except Cut as why:
+            cut = running.list()
+            say(f"test: CUT SHORT by {why}: {len(results)} of {len(todo)} files done, {len(cut)} were running:")
+            for f, seconds, out in cut:
+                say(f"test: CUT  {f} (running for {seconds:.1f} s), its output so far:")
+                say(telling(out, 15))
+        finally:
+            running.stop()
+            pool.shutdown(cancel_futures=True)
     return results, [f for f, _, _ in cut]
 
 
