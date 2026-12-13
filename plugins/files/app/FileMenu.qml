@@ -56,7 +56,7 @@ Item {
         return {
             trash: a.trashShown, archive: a.inArchive, searching: a.searching, picker: !!a.pickRequest,
             clipFiles: clipFiles || a.clip.cut.length > 0, bookmarked: !!one && one.dir && a.places.bookmarked(one.path),
-            sortBy: a.sortBy, reversed: a.reversed, hidden: a.showHidden, empty: a.rows.length === 0
+            backup: a.versions.configured, sortBy: a.sortBy, reversed: a.reversed, hidden: a.showHidden, empty: a.rows.length === 0
         }
     }
     function list() {
@@ -108,6 +108,8 @@ Item {
         case "print": a.printing.ask(); break
         case "bookmark": acts.toggleBookmark(); break
         case "copyPath": copyPaths(a.selection()); break
+        case "versions": a.versions.ask(); break
+        case "folderVersions": a.versions.askFolder(); break
         case "info": a.info.ask(); break
         case "trash": acts.trashPicked(); break        // asks first, as d does
         case "restore": acts.restorePicked(); break

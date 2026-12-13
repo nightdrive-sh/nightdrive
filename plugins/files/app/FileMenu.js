@@ -7,9 +7,9 @@
 // what FileMenu.qml runs, through the same functions as those keys.
 //   files(rows, at) → the rows for files and folders (rows: the ones the menu acts on, { name, dir }, never empty)
 //   space(at)       → the rows for the free space (under the rows, the grid's gaps, an empty folder)
-// at: { trash, archive, searching, picker, clipFiles, bookmarked, sortBy, reversed, hidden, empty }: the trash on show,
+// at: { trash, archive, searching, picker, clipFiles, bookmarked, backup, sortBy, reversed, hidden, empty }: the trash on show,
 // inside an archive, a search's results, another app's Open or Save window, files on the clipboard, the one folder
-// clicked is a bookmark, the order, hidden files shown, the folder (or the trash) has no rows.
+// clicked is a bookmark, backup set up (Previous Versions), the order, hidden files shown, the folder (or the trash) has no rows.
 
 function row(id, text, glyph, keys) { return { id: id, text: text, glyph: glyph, keys: keys || "" } }
 
@@ -44,6 +44,7 @@ function files(rows, at) {
     if (one && one.dir) out.push(at.bookmarked ? row("bookmark", "Remove Bookmark", "bookmark-minus", "b")
                                                : row("bookmark", "Bookmark", "bookmark", "b"))
     out.push(row("copyPath", rows.length > 1 ? "Copy Paths" : "Copy Path", "clipboard-copy", ""))
+    if (one && at.backup) out.push(row("versions", "Previous Versions…", "history", "⇧V"))
     if (one) out.push(row("info", "Get Info", "info", "⌘I"))
     out.push(row("trash", "Move to Trash", "trash-2", "d"))
     return out
@@ -60,6 +61,8 @@ function space(at) {
         out.push(row("newFile", "New File", "file-plus", "n"), row("newFolder", "New Folder", "folder-plus", "⌘⇧N"))
         if (at.clipFiles) out.push(row("paste", "Paste", "clipboard-paste", "v"))
     }
+    // The folder's own: a deleted file is found in what it had before
+    if (at.backup && !at.archive && !at.searching) out.push(row("folderVersions", "Previous Versions…", "history", ""))
     out.push(row("terminal", "Open Terminal Here", "square-terminal", "⇧T"))
     // The order: the one on show has its arrow as the list's title has, and picked again turns it round (sortOn)
     for (const s of SORTS) {

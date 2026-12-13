@@ -44,6 +44,22 @@ It reads only this computer, so it opens at once, away from home too. From there
 The top bar shows a red box with a cross only when the last try failed or there has been no backup in 3 days; a click
 opens the page, as a click on the notifications does. Out of reach for less, or no backup in 3 days because you turned the daily one off yourself, shows nothing there.
 
+## Getting a file back
+
+In [Files](../plugins/files/README.md#previous-versions), `V` (Previous Versions…) on a file or folder lists its earlier
+versions: look at one, restore it beside the present one, or replace it. A deleted file is in its folder's versions.
+
+In a terminal:
+
+```sh
+nightdrive backup versions ~/Documents/budget.md     # the backups where it differs, newest first
+nightdrive backup versions ~/Documents --at 1a2b3c4d # what the folder had in that one
+nightdrive backup fetch 1a2b3c4d ~/Documents/budget.md   # back, beside the present one (--into FOLDER: elsewhere)
+```
+
+`fetch` never writes over a file: a taken name gets the backup's date. With `--json` both print an object a line, as
+they go. Everything at once (a new computer) is `restore`, below.
+
 ## What it does
 
 - **Once a day.** The timer looks every hour and backs up when the last good backup is 20 hours old, so a laptop asleep

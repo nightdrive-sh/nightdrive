@@ -13,6 +13,7 @@ Item {
     required property QtObject c
     required property var file
     required property var info
+    property string failed: ""                // why there is nothing to show
     property bool active: false               // the big preview is open: a sound or video plays only then
     clip: true
 
@@ -22,7 +23,7 @@ Item {
     readonly property string picture: !info || isAudio || isVideo ? "" : info.image ? Format.url(info.file || info.path) : info.picture ? Format.url(info.picture) : ""
     readonly property bool isText: !!info && !picture && info.text !== undefined
     // A file in an archive (Archive) isn't on disk to open: c and p take it out
-    readonly property string opens: file && file.member !== undefined ? "c, then p in a folder, takes it out" : "⏎ opens it"
+    readonly property string opens: file && file.opens !== undefined ? file.opens : file && file.member !== undefined ? "c, then p in a folder, takes it out" : "⏎ opens it"
     function page(d) { if (isText) textFlick.flick(0, -3000 * d) }
     function toggle() { if (isAudio) player.toggle(); else if (isVideo) video.toggle() }
     function skip(d) { if (isAudio) player.skip(d); else if (isVideo) video.skip(d) }
@@ -111,6 +112,15 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
         text: "p plays or pauses  ·  ← → 5 s  ·  " + root.opens
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
+    }
+    // A version on its way from the backup (VersionsPanel), or why it didn't come
+    AppEmpty {
+        visible: !root.info && (root.failed !== "" || !!root.file && root.file.waits !== undefined)
+        anchors.centerIn: parent
+        c: root.c
+        title: root.failed ? "Nothing to show" : root.file && root.file.waits || ""
+        text: root.failed || "Space or Esc stops"
+        danger: root.failed !== ""
     }
     Column {
         visible: !!root.info && root.picture === "" && !root.isText && !root.isAudio && !root.isVideo

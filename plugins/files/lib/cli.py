@@ -32,6 +32,11 @@ the window closes (detached), and one that fails partway has "error" beside what
   info PATH                    owner, permissions, size, times and type (info.py)
   executable PATH on|off       the execute bit (x wherever r is; off: for no one)   undo: set-mode
   set-mode PATH MODE           a file's mode back as it was (octal)
+  version-list PATH            its versions in the backups, a line each as they are found (versions.py)
+  version-contents SNAPSHOT PATH   what the folder had in that backup
+  version-peek SNAPSHOT PATH --slot SLOT [--size N] [--long]   peek of a version, fetched into the window's slot
+  version-restore SNAPSHOT PATH [--replace]   beside the present one, or in its place   undo: trash it; version-back
+  version-back PATH ID         the version at PATH to the trash, the one it replaced (ID) back
 
 `cli.py --args-from -` reads the command's arguments from stdin instead, separated by NUL (no NUL after the last, so
 an empty last argument stays): the window runs every change so (Ops.qml), as 20 000 paths in argv pass ARG_MAX and the
@@ -48,7 +53,7 @@ from pathlib import Path
 from urllib.parse import unquote_to_bytes
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script's folder out
-import fsops, info, members, pack, peek, pinned, places, trash, trash_signal, transfer_signal, unpack   # noqa: E402
+import fsops, info, members, pack, peek, pinned, places, trash, trash_signal, transfer_signal, unpack, versions   # noqa: E402
 from fsops import Refused                                  # noqa: E402
 
 
@@ -74,7 +79,9 @@ def progress(done, total, name, **more):
 
 def with_undo(result):
     """The undo command for a change's result, which the window keeps as it is"""
-    if result.get("made"):
+    if result.get("replaced"):
+        result["undo"] = ["version-back", "--"] + result["made"] + [result["replaced"]]
+    elif result.get("made"):
         result["undo"] = ["trash", "--"] + result["made"]
     elif result.get("moved"):
         result["undo"] = ["move-back", "--"] + [p for pair in result["moved"] for p in pair]
@@ -176,6 +183,16 @@ def run(a):
         return members.peek_member(a.archive, a.name, a.slot, a.long)
     if v == "member-clean":
         return members.clean(a.slot)
+    if v == "version-list":
+        versions.become("versions", "--json", "--", a.path)
+    if v == "version-contents":
+        versions.become("versions", "--json", "--at", a.snapshot, "--", a.path)
+    if v == "version-peek":
+        return versions.look(a.snapshot, a.path, a.slot, a.size, a.long)
+    if v == "version-restore":
+        return with_undo(versions.restore(a.snapshot, a.path, a.replace, progress))
+    if v == "version-back":
+        return versions.back(a.path, a.id)
     if v == "rename":
         return with_undo(fsops.rename(a.path, a.name))
     if v == "new":
@@ -254,6 +271,18 @@ def parser():
     sub.add_parser("info").add_argument("path")
     s = sub.add_parser("executable"); s.add_argument("path"); s.add_argument("state", choices=("on", "off"))
     s = sub.add_parser("set-mode"); s.add_argument("path"); s.add_argument("mode")
+    sub.add_parser("version-list").add_argument("path")
+    for verb in ("version-contents", "version-peek", "version-restore"):
+        s = sub.add_parser(verb)
+        s.add_argument("snapshot")
+        s.add_argument("path")
+        if verb == "version-peek":
+            s.add_argument("--slot", required=True)
+            s.add_argument("--size", type=int, default=0)
+            s.add_argument("--long", action="store_true")
+        elif verb == "version-restore":
+            s.add_argument("--replace", action="store_true")
+    s = sub.add_parser("version-back"); s.add_argument("path"); s.add_argument("id")
     return p
 
 
@@ -276,7 +305,7 @@ def main(argv=None):
     elif argv[:1] == ["--wire"]:
         argv = unwire(argv[1:])
     a = parser().parse_args(argv)
-    if a.verb in ("copy", "move", "drop"):
+    if a.verb in ("copy", "move", "drop", "version-restore"):
         return detached(lambda: answer(a))
     return answer(a)
 

@@ -123,6 +123,7 @@ QtObject {
         else if (t === "~") a.go(a.home, "")
         else if (t === "i") a.previewChoice = !a.previewShown
         else if (t === "I") a.info.ask()
+        else if (t === "V") a.versions.ask()         // earlier versions, from the backup
         else if (t === "b") a.acts.toggleBookmark()
         else return false
         return true

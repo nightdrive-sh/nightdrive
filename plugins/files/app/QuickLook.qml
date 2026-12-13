@@ -33,7 +33,12 @@ PanelWindow {
                                                                     : WlrKeyboardFocus.Exclusive
 
     function toggle() { if (open) close(); else if (file) { screen = app.screen; open = true; keys.forceActiveFocus(); read() } }
-    function close() { open = false; app.toList() }
+    function close() {
+        open = false
+        // Not for nothing: a version's fetch over the network ends with the look (asked again, it is read again)
+        if (peeker.running) { next = null; asked = ""; peeker.running = false }
+        app.toList()
+    }
 
     property var info: null
     property string asked: ""
@@ -45,12 +50,19 @@ PanelWindow {
         if (p === asked && info) return
         asked = p
         info = null
-        if (peeker.running) peeker.running = false
-        peeker.command = file.member !== undefined ? app.archive.peek(file, true) : ["python3", app.helper, "--wire", "peek", Format.wire(p), "--long"]
-        peeker.running = true
+        failed = ""
+        next = file.member !== undefined ? app.archive.peek(file, true) : ["python3", app.helper, "--wire", "peek", Format.wire(p), "--long"]
+        if (peeker.running) peeker.running = false     // the next one starts once it is gone: a fetch cleans up first
+        else start()
     }
+    function start() { peeker.command = next; next = null; peeker.running = true }
+    property var next: null
+    property string failed: ""           // a version that didn't come from the backup (VersionsPanel): why
     Process {
         id: peeker
+        onRunningChanged: if (!running && root.next) root.start()
+        stderr: StdioCollector { id: peekErr }
+        onExited: code => { if (code !== 0 && !root.next && root.open) root.failed = peekErr.text.trim().split("\n").pop() }
         stdout: StdioCollector {
             onStreamFinished: { try { const d = JSON.parse(text); if (d.path === root.asked) root.info = d } catch (e) {} }
         }
@@ -126,6 +138,7 @@ PanelWindow {
                 c: root.c
                 file: root.file
                 info: root.info
+                failed: root.failed
                 active: root.open
             }
         }

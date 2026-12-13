@@ -43,6 +43,7 @@ found by a search for "files" or "nautilus" after Files.
 | `m` | Mail the marked files, else the picked one: a new message in Mail with them attached (or the message being written takes them), at most 100. Folders can't go: compress them first |
 | ⌘P | Print the marked files, else the picked one (also Print in the preview): the printer, from those on this network with its default picked, the copies (↑ ↓ count them), the pages of one file and two-sided where the printer can. PDFs, pictures and texts print as they are (a GIF, BMP or WebP as a PNG), Office documents through LibreOffice when it is installed; folders and what isn't a document are left out. (docs/printing.md) |
 | `e` or ⏎ | Extract the picked archive (zip, tar, tar.gz, tar.bz2, tar.xz) beside it |
+| `V` | Previous versions of the picked file or folder, from the backup ([below](#previous-versions)) |
 | ⌘Z | Undo the last change (also Undo in the message at the top) |
 | `b` | Bookmark the picked folder (with a file picked, the one you're in), or take it away |
 | `Tab` | Keys between the sidebar and the list. In the sidebar ↑ ↓ `j` `k` move (`gg` `G` Home End: first, last), ⏎ → `l` go there, Esc ← `h` back to the list |
@@ -50,7 +51,7 @@ found by a search for "files" or "nautilus" after Files.
 | ⌘N | A new window, in the same folder |
 | `T` | A terminal in the folder on show (the one chosen in Settings › Apps › Default apps); in an archive, the folder it is in |
 | ⌘B ⌘R | Hide the sidebar, read the folder again |
-| Right-click, Menu or ⇧F10 | A menu of what the keys do, each row with its key: on a file or folder Open, Open With…, Quick Look, Copy, Cut, Rename, Compress, Mail, Print, Bookmark, Copy Path, Get Info, Move to Trash (only those that apply; on a marked one it acts on all the marked, on another it picks that one alone); on the free space under the rows or between tiles New File, New Folder, Paste, Open Terminal Here, the order and Hidden Files. In another app's Open or Save window, only New Folder |
+| Right-click, Menu or ⇧F10 | A menu of what the keys do, each row with its key: on a file or folder Open, Open With…, Quick Look, Copy, Cut, Rename, Compress, Mail, Print, Bookmark, Copy Path, Previous Versions, Get Info, Move to Trash (only those that apply; on a marked one it acts on all the marked, on another it picks that one alone); on the free space under the rows or between tiles New File, New Folder, Paste, Previous Versions (the folder's), Open Terminal Here, the order and Hidden Files. In another app's Open or Save window, only New Folder |
 | ⌘, | Settings (also the gear on the sidebar's title): Normal rows, taller and easy to click, or Compact |
 
 - The sidebar has two groups of folders, then the disks and the trash. The first is Files' own, home's folders to start with (`~/.config/nightdrive/files/places.json`); the second, the bookmarks, are GTK's (`~/.config/gtk-3.0/bookmarks`), the same the apps' Open dialogs list: a quick place for a project's folders. A new window opens in its first folder that is there (Downloads, if you drag it above Home). Drag a folder from the list, another window or another app between two rows, and it is kept there (a line shows where); on the free space below, or on “Drop here to bookmark it”, it becomes the last bookmark. The folder itself doesn't move on the disk, and Undo takes it out again. Drag a row to another place in its group or into the other one; its ✕ takes it out (with Undo). A USB stick shows when it is plugged in, mounts as you pick it and has an eject button. A code folder right in home (`~/Projects`, `~/Code`, `~/src` …) shows with its own icon, and so does a cloud service's sync folder (`~/Jotta`, `~/Dropbox`, `~/Nextcloud` …). Network drives (the Network Drives plugin) come after the disks, an ssh one (a Storage Box) with a server and an rclone remote with a cloud: eject disconnects one, and one not connected connects as you pick it.
@@ -63,6 +64,17 @@ found by a search for "files" or "nautilus" after Files.
 - The search of home is fd's, always up to date: what it leaves out stays out (hidden files unless `.` shows them, `.git`, and what a `.gitignore`, `.ignore` or `.fdignore` excludes), and so do other disks under the folder. It stops at 2000 files: type more to narrow it. The search in the text is ripgrep's, by the same rules, and leaves out binary files (PDFs, pictures, Office documents).
 - The grid's thumbnails (pictures, a PDF's first page, a video's frame) are kept where Nautilus and the other apps keep theirs (`~/.cache/thumbnails`), so each is drawn once and shared with them. Video frames need ffmpeg.
 - The trash is the one Nautilus and `gio trash` use (a USB stick's stays on the stick, and so does a network drive's mounted in home). `d` asks before anything goes to it, a drop on Trash too (Undo brings it back), and says so when home's own folders (Documents…), the sidebar's or home's hidden ones (`.config`…) are among them; home itself, the folders above it and the trash never go. In it, `u` puts the picked files back where they were, `d` deletes them for good after asking, and ⌘⇧⌫ or Empty empties it; what can't be deleted (no permission) stays, and the message says which.
+
+## Previous versions
+
+With [backup](../../docs/backup.md) set up, `V` or Previous Versions… in the right-click menu lists the backups that
+hold a file or folder, newest first, only those where it differs. They are read from the repository, so a far one takes
+a while: the first show at once, and Esc stops. Until then the menu has no row for it.
+
+- Space looks at a version, ⏎ restores it beside the present one with its date in the name (`budget (2026-12-12 21.11).md`). Nothing is written over.
+- ⌘⏎ (Replace…) puts it in the present one's place after asking. That one goes to the trash, and Undo trades them back.
+- **A deleted file**: open the versions of the folder it was in (right-click its free space), → into one. What isn't there now comes first, and ⏎ puts it back.
+- A path the backup leaves out says why.
 
 ## Open and Save
 

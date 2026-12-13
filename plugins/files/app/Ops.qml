@@ -115,6 +115,12 @@ QtObject {
         change(["extract-members", archive, "--into", into, "--"].concat(members), d => "Took out " + count(d.made.length, Format.base(d.made[0] || ""))
                + " from " + Format.base(archive) + (d.skipped && d.skipped.length ? " (" + count(d.skipped.length, "1 item") + " left out: unsafe paths or links)" : ""), "Extracting")
     }
+    // A version from the backup (VersionsPanel, lib/versions.py): beside the present one, or in its place, which then
+    // is in the trash and Undo trades them back
+    function restoreVersion(snapshot, path, replace) {
+        change(["version-restore"].concat(replace ? ["--replace"] : [], ["--", snapshot, path]),
+               d => d.replaced ? "Replaced " + Format.base(path) + ": the one before is in the trash" : "Restored " + Format.base(d.made[0] || ""), "Restoring")
+    }
     function trash(paths) {
         if (paths.length) change(["trash", "--"].concat(paths), "Moved " + count(paths.length, Format.base(paths[0])) + " to the trash")
     }

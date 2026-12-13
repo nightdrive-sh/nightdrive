@@ -39,7 +39,7 @@ ShellRoot {
 }
 """
 
-AT = {"trash": False, "archive": False, "searching": False, "picker": False, "clipFiles": False, "bookmarked": False,
+AT = {"trash": False, "archive": False, "searching": False, "picker": False, "clipFiles": False, "bookmarked": False, "backup": False,
       "sortBy": "name", "reversed": False, "hidden": False, "empty": False}
 PDF = {"name": "report.pdf"}
 DIR = {"name": "Projects", "dir": True}
@@ -68,6 +68,11 @@ CASES = {
     "spaceInside": {"space": True, "at": at(archive=True)},
     "spaceTrash": {"space": True, "at": at(trash=True)},
     "spaceTrashEmpty": {"space": True, "at": at(trash=True, empty=True)},
+    "fileBackup": {"rows": [PDF], "at": at(backup=True)},
+    "threeBackup": {"rows": [PDF, SONG, DIR], "at": at(backup=True)},
+    "trashBackup": {"rows": [PDF], "at": at(trash=True, backup=True)},
+    "insideBackup": {"rows": [PDF], "at": at(archive=True, backup=True)},
+    "spaceBackup": {"space": True, "at": at(backup=True)},
     "spacePicker": {"space": True, "at": at(picker=True, clipFiles=True)},
 }
 
@@ -139,6 +144,13 @@ class FileMenu(unittest.TestCase):
         self.assertEqual(self.ids("picker"), ["newFolder"])
         self.assertEqual(self.ids("spacePicker"), ["newFolder"])
 
+    def test_previous_versions_only_with_a_backup_and_of_one(self):
+        self.assertNotIn("versions", self.ids("file"))
+        self.assertIn("versions", self.ids("fileBackup"))
+        self.assertIn("folderVersions", self.ids("spaceBackup"))
+        for case in ("threeBackup", "trashBackup", "insideBackup"):
+            self.assertNotIn("versions", self.ids(case), case)
+
     def test_the_free_space(self):
         self.assertEqual(self.ids("space"), ["newFile", "newFolder", "terminal", "sort:name", "sort:modified",
                                              "sort:size", "sort:type", "hidden"])
@@ -173,7 +185,7 @@ class FileMenu(unittest.TestCase):
                 if r["id"].startswith("sort:"):
                     continue
                 self.assertIn(r["id"], handled, case)
-        keyless = {"copyPath", "pasteInto", "hidden"}
+        keyless = {"copyPath", "pasteInto", "hidden", "folderVersions"}
         for rows in self.out.values():
             for r in rows:
                 if not r["id"].startswith("sort:") and r["id"] not in keyless:
