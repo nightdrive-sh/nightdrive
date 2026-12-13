@@ -61,7 +61,7 @@ class Leaving(Base):
 
     def test_restart_while_sending_fails(self):
         """Refused once Mail has restarted: the new one says so, and the message is in Drafts."""
-        self.m.smtp.hold, self.m.smtp.refuse = 8, True
+        self.m.smtp.hold, self.m.smtp.refuse = 13, True     # past the 9 s `quit` gives Mail to end by itself
         self.m.start()
         self.write()
         self.m.js(SEND)
