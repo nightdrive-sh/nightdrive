@@ -21,6 +21,7 @@ import argparse
 import os
 import socket
 import sys
+import time
 
 import gi
 
@@ -33,6 +34,7 @@ gi.require_version("GtkVnc", "2.0")
 from gi.repository import Gdk, GLib, Gtk, GtkVnc  # noqa: E402
 
 APP_ID = "nightdrive-connect"   # the Wayland app_id: a window rule can know it
+REGRAB = 1.0                    # s at least between two keyboard grabs (inhibit())
 FIT = 0.85                      # of the screen here, for the window's first size when it floats
 
 
@@ -53,7 +55,7 @@ class View:
         d.set_allow_resize(False)
         d.set_pointer_grab(False)   # wayvnc's pointer is absolute: nothing to hold
         # gtk-vnc's own keyboard grab comes only with the pointer entering it, and goes when the pointer leaves: a
-        # window focused by keys (⌘ + an arrow) would get none. Ours (inhibit()) is asked on each focus instead.
+        # window focused by keys (⌘ + an arrow) would get none. Ours (inhibit()) is asked on the first focus instead.
         d.set_keyboard_grab(False)
         # Its grab sequence (Ctrl+Alt by default) would take the pointer, which we never want, and eat those keys
         d.set_grab_keys(GtkVnc.GrabSequence.new([Gdk.KEY_Pause, Gdk.KEY_Scroll_Lock, Gdk.KEY_Sys_Req]))
@@ -65,7 +67,10 @@ class View:
         d.connect("vnc-server-cut-text", self.server_text)
         self.clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
         self.clip.connect("owner-change", self.local_text)
+        self.grabbed = False      # our keyboard grab stands: asked once, again only if GTK says it broke
+        self.grab_at = -REGRAB
         self.win.connect("focus-in-event", self.inhibit)
+        self.win.connect("grab-broken-event", self.broken)
         self.win.add(d)
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
@@ -89,13 +94,25 @@ class View:
             self.win.resize(max(320, int(w * k)), max(200, int(h * k)))
 
     def inhibit(self, *_):
-        """A keyboard grab, which GTK 3 on Wayland turns into a shortcuts inhibitor on this window (once: asking again
-        while it stands does nothing). The compositor applies it only while the window has the keyboard, so it is never
-        released here."""
+        """A keyboard grab, which GTK 3 on Wayland turns into a shortcuts inhibitor on this window. The compositor
+        applies it only while the window has the keyboard, so it is never released here, and asked only once: a grab
+        sends a focus-in of its own, and asking on each one spun the window at full CPU, "not responding" (#5059)."""
+        # A grab broken and asked again at most every REGRAB s: even a broken one can never spin it
+        if not self.grabbed and time.monotonic() - self.grab_at > REGRAB:
+            self.grabbed = True
+            self.grab_at = time.monotonic()
+            GLib.idle_add(self.grab)   # out of the focus event's dispatch, where the grab's own events come
+        return False
+
+    def grab(self):
         gw = self.win.get_window()
         seat = gw.get_display().get_default_seat() if gw else None
         if seat:
             seat.grab(gw, Gdk.SeatCapabilities.KEYBOARD, False, None, None, None, None)
+        return False
+
+    def broken(self, *_):
+        self.grabbed = False   # the next real focus asks again
         return False
 
     def closed(self, *_):
