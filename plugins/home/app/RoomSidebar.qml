@@ -4,7 +4,7 @@ import qs.kit
 
 // The sidebar: the rooms, each with how many of its lights are on, under the headings they are given (a room's `group`:
 // neighbours with the same one share it), and New room at the foot. In a narrow window it takes the whole width while it
-// shows (shell.qml's onePane), and picking a room shows its page.
+// shows (shell.qml's onePane), and picking a room shows its page. A room drags to another place (RoomDrop).
 AppSidebar {
     id: root
     required property QtObject store
@@ -13,6 +13,7 @@ AppSidebar {
     signal picked(string id)
     signal newRoom()
     signal menuAsked(string id)
+    signal moved(string id, int to, string group)
     title: "Home"
     // The logo as Tasks' and the others' (#3977): 19 px, its top 2 px over the page's line, the rows as there
     titleSize: 19
@@ -21,6 +22,7 @@ AppSidebar {
     contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
 
     Repeater {
+        id: entries
         model: root.store.rooms
         delegate: ColumnLayout {
             id: entry
@@ -28,7 +30,7 @@ AppSidebar {
             required property int index
             readonly property string group: modelData.group || ""
             readonly property string before: index > 0 ? root.store.rooms[index - 1].group || "" : ""
-            readonly property int on: root.store.onCount(modelData)
+            readonly property alias row: roomRow
             Layout.fillWidth: true
             spacing: 0
             AppNavSection {
@@ -38,12 +40,12 @@ AppSidebar {
             }
             // After a heading's rooms, one without a heading: a little apart, so it isn't taken for theirs
             Item { visible: entry.group === "" && entry.before !== ""; Layout.preferredHeight: 14 }
-            AppNavRow {
+            RoomRow {
+                id: roomRow
                 c: root.c
-                glyph: entry.modelData.glyph || "house"
-                label: entry.modelData.name
-                count: entry.on ? String(entry.on) : ""
-                countColor: root.c.dim
+                room: entry.modelData
+                on: root.store.onCount(entry.modelData)
+                drop: dropper
                 selected: root.current === entry.modelData.id
                 active: root.active
                 onClicked: root.picked(entry.modelData.id)
@@ -53,4 +55,18 @@ AppSidebar {
     }
     Item { Layout.fillHeight: true }
     foot: AppNavRow { c: root.c; glyph: "plus"; label: "New room"; count: "⌘⇧N"; onClicked: root.newRoom() }
+
+    RoomDrop {
+        id: dropper
+        parent: root                      // not the column's, which would lay it out as a row
+        anchors.fill: parent
+        c: root.c
+        sidebar: root
+        rooms: () => root.store.rooms
+        rows: () => root.store.rooms.filter((r, i) => entries.itemAt(i)).map((r, i) => {
+            const entry = entries.itemAt(i), top = entry.row.mapToItem(dropper, 0, 0).y
+            return { id: r.id, group: r.group || "", head: entry.mapToItem(dropper, 0, 0).y, top: top, bottom: top + entry.row.height }
+        })
+        onMoved: (id, to, group) => root.moved(id, to, group)
+    }
 }

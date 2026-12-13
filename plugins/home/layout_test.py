@@ -173,6 +173,17 @@ class Undo(Base):
         with self.assertRaisesRegex(Refused, "moved since"):
             history.turn(moved, True)
 
+    def test_a_room_under_another_heading(self):
+        for rid in ("kitchen", "hall"):
+            layout.set_group(rid, "Down")
+        self.assertEqual(cli.main(["room", "move", "study", "1", "Down"]), 0)      # dragged between them (#5085)
+        self.assertEqual([(r["name"], r.get("group")) for r in layout.stored()], [("Kitchen", "Down"), ("Study", "Down"), ("Hall", "Down")])
+        history.turn(None, True)                                                   # the place and the heading in one
+        self.assertEqual([(r["name"], r.get("group")) for r in layout.stored()], [("Kitchen", "Down"), ("Hall", "Down"), ("Study", None)])
+        layout.move_room("hall", 2)                                                # without one it keeps its own
+        layout.move_room("kitchen", 2, "")
+        self.assertEqual([(r["name"], r.get("group")) for r in layout.stored()], [("Study", None), ("Hall", "Down"), ("Kitchen", None)])
+
     def test_kept_to_the_last_fifty(self):
         for i in range(history.KEEP + 3):
             layout.rename_room("hall", f"Hall {i}")

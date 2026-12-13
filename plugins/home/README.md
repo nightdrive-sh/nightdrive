@@ -22,7 +22,7 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | `r` | Rename the room, or what is picked (its name in Home only; empty gives back Home Assistant's) |
 | `d` | Remove the room from Home, or take what is picked off its page (⌘Z puts it back) |
 | ⌘Z ⇧⌘Z | Take back the last change of the rooms, whichever it was, and make it again |
-| ⌘↑ ⌘↓ | Move it up or down, into the next section too; a room in the sidebar |
+| ⌘↑ ⌘↓ | Move it up or down, into the next section too; a room in the sidebar, under the next heading too |
 | ⌘J | Arrange the pages with Claude; in its field, hide it |
 | ⌘B | Show or hide the rooms |
 
@@ -46,7 +46,9 @@ In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card
 | Covers | Blinds, garage doors, gates: open, stop, close |
 | Locks | Lock, unlock |
 
-A page can be split into sections (`m` › New section), each with a name, as rows or cards, and closed until opened if you like. A card can be 2–5 cards wide, or the whole page (`w`, or `m` › Width): its slider or curve grows with it, and in a narrow window it is as wide as fits. A light you add joins the room's own, which `a` and the room's number mean, unless it is another room's: then it is only shown here too. The rooms can have icons of their own, and headings over them in the sidebar (Downstairs).
+A page can be split into sections (`m` › New section), each with a name, as rows or cards, and closed until opened if you like. A card can be 2–5 cards wide, or the whole page (`w`, or `m` › Width): its slider or curve grows with it, and in a narrow window it is as wide as fits. A light you add joins the room's own, which `a` and the room's number mean, unless it is another room's: then it is only shown here too. The rooms can have icons of their own, and headings over them in the sidebar (`m` › Heading in the sidebar): rooms beside each other with the same one share it.
+
+Drag a room in the sidebar to another place: a line shows where, and it comes under the heading there, or under none over the first heading and on the free space below the rooms. ⌘↑ ⌘↓, and Move up and Move down in a right click's menu, do the same a step at a time.
 
 ## Taking a change back
 

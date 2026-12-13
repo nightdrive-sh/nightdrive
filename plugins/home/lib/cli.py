@@ -17,7 +17,7 @@
                                 with nothing done, until --yes; --trust: this script needn't ask again
   trust [SCRIPT on|off]         the scripts that run without asking though they can't be read, as JSON
   room add NAME                 a new room at the end; prints the rooms and {added: ID}
-  room rename ROOM NAME | room remove ROOM | room move ROOM INDEX
+  room rename ROOM NAME | room remove ROOM | room move ROOM INDEX [HEADING]
   room glyph ROOM [ICON] | room group ROOM [HEADING]
   light add ROOM ID [INDEX]     a light into a room
   light remove ROOM ID | light rename ROOM ID [NAME] | light move ROOM ID INDEX

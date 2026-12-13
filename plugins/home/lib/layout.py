@@ -219,9 +219,13 @@ def remove_room(rid):
     return edit(change)
 
 
-def move_room(rid, to):
+def move_room(rid, to, group=None):
+    """rid to the index `to` among the others, and under the heading `group` ("" for none) in the same change, so one ⌘Z
+    takes both back; None leaves its heading"""
     def change(rooms):
         r = rooms.pop(room_index(rooms, rid))
+        if group is not None:
+            r["group"] = str(group)
         rooms.insert(max(0, min(len(rooms), to)), r)
         return rooms
     return edit(change)

@@ -130,6 +130,7 @@ ShellRoot {
                 active: keys.activeFocus && !win.inPage
                 onPicked: id => { win.pickRoom(id); win.inPage = win.onePane; keys.forceActiveFocus() }
                 onNewRoom: win.newRoom()
+                onMoved: (id, to, group) => edits.moveRoom(id, to, group)
                 onMenuAsked: id => { win.pickRoom(id); win.inPage = false; keys.forceActiveFocus(); edits.openMenu(sidebar.pickedRow) }
             }
             RoomPage {

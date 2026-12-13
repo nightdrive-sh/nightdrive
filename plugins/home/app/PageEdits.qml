@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "Page.js" as Page
+import "RoomOrder.js" as Order
 
 // Changing a page by hand (#5068): Add's menu of everything Home Assistant has, the menu of what is picked (m, or a
 // right click), and the renames, moves and removals the keys do too. Everything here works without Claude. A page that
@@ -139,13 +140,15 @@ Item {
     }
     function removeSection(s) { undoably(["section", "remove", room.id, s.id], (s.title || "The section") + " is out of " + room.name, Page.sectionKey(s)) }
 
-    // ⌘↑ ⌘↓: a block among its section's, and over its edge into the next one; a section among the page's; a room
+    // ⌘↑ ⌘↓: a block among its section's, and over its edge into the next one; a section among the page's; a room,
+    // under the next heading too
+    function moveRoom(id, to, group) { store.edit(["room", "move", id, String(to), group]) }
     function move(d) {
         const p = place, r = room
         if (!r) return
         if (!p) {
-            const to = store.rooms.findIndex(x => x.id === r.id) + d
-            if (to >= 0 && to < store.rooms.length) store.edit(["room", "move", r.id, String(to)])
+            const to = Order.step(store.rooms, r.id, d)
+            if (to) moveRoom(r.id, to.to, to.group)
         } else if (p.kind === "section") {
             const to = page.sections.findIndex(s => s.id === p.section.id) + d
             if (to >= 0 && to < page.sections.length) store.edit(["section", "move", r.id, p.section.id, String(to)])
@@ -212,6 +215,9 @@ Item {
         row(r.name, "The room's icon…", "shapes", () => root.icons.ask("An icon for " + r.name, r.glyph || "house", g => edit(["room", "glyph", r.id, g])))
         row(r.name, "Heading in the sidebar…", "list", () => root.prompt.ask("The heading over " + r.name, r.group || "", name => edit(["room", "group", r.id, name]), -1,
                                                                               "Rooms beside each other with the same heading share it. Empty: none."))
+        // The sidebar's menu: what a drag does, without one
+        if (!p) for (const [d, text, glyph, keys] of [[-1, "Move up", "arrow-up", "⌘↑"], [1, "Move down", "arrow-down", "⌘↓"]])
+            if (Order.step(store.rooms, r.id, d)) row(r.name, text, glyph, () => root.move(d), { keys: keys })
         row(r.name, "Remove the room…", "trash-2", () => root.removeRoomAsked(), p ? {} : { keys: "d" })
         return out
     }

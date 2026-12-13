@@ -13,7 +13,7 @@ QtObject {
             Shared.line("newFolder", "New room"),
             Shared.line("rename", "Rename the room"),
             Shared.like("delete", "d  ⌘⌫", "Remove the room from Home (not from Home Assistant)"),
-            ["⌘↑  ⌘↓", "Move it up or down the rooms"],
+            ["⌘↑  ⌘↓", "Move it up or down, under the next heading too (or drag it)"],
             ["m", "Its icon, its heading, a new section"],
             ["a", "All the room's lights on, or off"],
             ["⌘B", "Show or hide the rooms"]] },

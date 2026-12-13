@@ -38,14 +38,14 @@ def room(args):
         return layout.rename_room(*rest), None
     if what == "remove" and len(rest) == 1:
         return layout.remove_room(rest[0]), None
-    if what == "move" and len(rest) == 2:
-        return layout.move_room(rest[0], number(rest[1], "INDEX")), None
+    if what == "move" and len(rest) in (2, 3):
+        return layout.move_room(rest[0], number(rest[1], "INDEX"), *rest[2:]), None
     if what == "glyph" and len(rest) in (1, 2):
         return layout.set_glyph(rest[0], rest[1] if len(rest) == 2 else ""), None
     if what == "group" and len(rest) in (1, 2):
         return layout.set_group(rest[0], rest[1] if len(rest) == 2 else ""), None
-    raise layout.Refused("room add NAME | rename ROOM NAME | remove ROOM | move ROOM INDEX | glyph ROOM [ICON] | "
-                         "group ROOM [HEADING]")
+    raise layout.Refused("room add NAME | rename ROOM NAME | remove ROOM | move ROOM INDEX [HEADING] | "
+                         "glyph ROOM [ICON] | group ROOM [HEADING]")
 
 
 def light(args):
