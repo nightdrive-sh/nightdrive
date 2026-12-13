@@ -21,6 +21,7 @@ Rectangle {
     signal clicked()
     signal menuAsked()
     signal openToggled()
+    signal carried(string phase, point at)
     signal memberClicked(string id)
     signal memberMenuAsked(string id)
     signal colourAsked(string id)
@@ -56,6 +57,7 @@ Rectangle {
         onPressed: root.activate()
         onClicked: root.clicked()
         onMenuAsked: root.menuAsked()
+        onCarried: (phase, at) => root.carried(phase, at)
         Brightness {
             visible: head.stretch
             c: root.c; track: head.track
@@ -87,6 +89,7 @@ Rectangle {
                 room: root.room
                 block: ({ id: modelData, type: "light", entity: modelData, name: (root.room.lights.find(l => l.id === modelData) || {}).name })
                 indent: 24
+                movable: false
                 selected: root.pickedMember === modelData
                 active: root.active && selected
                 onClicked: root.memberClicked(modelData)

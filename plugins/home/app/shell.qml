@@ -9,7 +9,8 @@ import "Page.js" as Page
 // Home, Nightdrive's window of Home Assistant's rooms, only what the user chose (#5064): the rooms in the sidebar, the
 // picked one's page of blocks beside it (#5068), live from Home Assistant (Store.qml, bin/nighthome). This file holds the
 // window together: which room is picked, whether the keys are in the sidebar or on the page, the narrow window's turns,
-// the panels that ask, and the keys themselves (their sheet: KeyHelp.qml). Changing a page is PageEdits.qml's.
+// the panels that ask, and the keys themselves (their sheet: KeyHelp.qml). Changing a page is PageEdits.qml's, and
+// with a drag BlockDrag.qml's.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -152,6 +153,7 @@ ShellRoot {
                 onButtonMenuAsked: edits.openMenu(null)
                 onColourAsked: id => edits.showColours(id)
                 onPicked: key => { win.inPage = true; page.goTo(key); keys.forceActiveFocus() }
+                onCarried: (key, phase, at) => blockDrag.took(key, phase, at)
             }
             // A card with room around it, as Forge's
             HomeClaude {
@@ -181,6 +183,8 @@ ShellRoot {
             Keys.onPressed: e => {
                 const k = e.key, t = e.text
                 if (win.asking) return
+                // While a block is dragged the keys wait, as they would change what it is dragged over; Esc lets it go
+                if (blockDrag.active) { if (e.key === Qt.Key_Escape) blockDrag.cancel(); e.accepted = true; return }
                 win.look.moved(e)
                 if (sheet.shown || k === Qt.Key_Question) { sheet.pressed(e); if (e.accepted || k === Qt.Key_Question) return }
                 if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
@@ -277,6 +281,16 @@ ShellRoot {
             onRoomAsked: id => win.pickRoom(id)
             onShown: key => { win.inPage = true; page.goTo(key) }
             onClosed: keys.forceActiveFocus()
+        }
+
+        BlockDrag {
+            id: blockDrag
+            anchors.fill: parent
+            c: win.look
+            store: store
+            page: page
+            sidebar: sidebar
+            edits: edits
         }
 
         AppPrompt {

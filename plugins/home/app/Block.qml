@@ -15,6 +15,7 @@ Item {
     readonly property bool open: group && Page.isOpen(page.open, key)
     readonly property Item face: !loader.item ? root : group ? loader.item.face : loader.item
     readonly property var part: loader.item
+    opacity: page.lifted === key ? 0.35 : 1      // dragged: the chip by the pointer stands for it
     implicitHeight: loader.item ? loader.item.implicitHeight : 52
     height: loader.item ? loader.item.height : 52
 
@@ -40,6 +41,7 @@ Item {
         function onMenuAsked() { root.page.menuAsked() }
         function onColourAsked(id) { root.page.colourAsked(id || root.block.entity) }
         function onOpenToggled() { root.page.toggleOpen(root.key) }
+        function onCarried(phase, at) { root.page.carried(root.key, phase, at) }
         function onMemberClicked(id) { root.page.picked(Page.memberKey(root.block, id)) }
         function onMemberMenuAsked(id) { root.page.menuAsked() }
     }

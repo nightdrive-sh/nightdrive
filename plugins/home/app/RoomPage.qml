@@ -22,6 +22,9 @@ Item {
     readonly property alias menuButton: menuButton
     signal colourAsked(string id)
     signal picked(string key)             // a click on it: the keys come here
+    signal carried(string key, string phase, point at)    // a block dragged: BlockDrag has it from here
+    property string lifted: ""            // the dragged block's key
+    property var mark: null               // where it would go: { x, y, width, height, frame } on the page (Carry.js)
 
     readonly property var lights: room ? room.lights : []
     readonly property int onCount: room ? store.onCount(room) : 0
@@ -64,6 +67,18 @@ Item {
         if (!p) return null
         if (p.kind === "member") { const b = placed[p.block.id]; return b && b.part && b.part.member ? b.part.member(p.id) : null }
         return placed[p.key] ? placed[p.key].face : null
+    }
+    // The sections and their blocks as they lie on the page, for a drag over them (Carry.js), and the page's own measures
+    readonly property alias view: list
+    readonly property alias ground: column
+    function laidOut() {
+        const box = i => { const o = i.mapToItem(column, 0, 0); return { x: o.x, y: o.y, width: i.width, height: i.height } }
+        return sections.map(s => {
+            const v = placed[Page.sectionKey(s)]
+            if (!v) return null
+            return { id: s.id, rect: box(v), head: v.headed ? box(v.face) : null, open: v.open, cards: v.cards, gap: v.blockGap, count: s.blocks.length,
+                     blocks: v.open ? s.blocks.map(b => placed[b.id] ? { id: b.id, rect: box(placed[b.id]) } : null).filter(b => b) : [] }
+        }).filter(s => s)
     }
     function partOf(p) { return !p || p.kind === "section" ? null : p.kind === "member" ? faceOf(p) : placed[p.key] ? placed[p.key].part : null }
     readonly property Item face: faceOf(place)        // an anchor for its menu: asked when it opens
@@ -155,6 +170,7 @@ Item {
         contentHeight: column.height
         bottomMargin: 12
         boundsBehavior: Flickable.StopAtBounds
+        acceptedButtons: Qt.NoButton          // a drag with the mouse is a block's; the wheel, the touchpad and a finger scroll
         Column {
             id: column
             width: list.width
@@ -170,6 +186,16 @@ Item {
                     first: index === 0
                 }
             }
+        }
+        // Where a dragged block would go: a line between two, or a frame around a section's heading
+        Rectangle {
+            visible: page.mark !== null
+            readonly property var at: page.mark || { x: 0, y: 0, width: 0, height: 0, frame: false }
+            x: at.x; y: at.y; width: at.width; height: at.height
+            radius: at.frame ? page.c.radius : 1.5
+            color: at.frame ? "transparent" : page.c.accent
+            border.width: at.frame ? 2 : 0
+            border.color: page.c.accent
         }
     }
 

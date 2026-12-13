@@ -14,6 +14,16 @@ AppSidebar {
     signal newRoom()
     signal menuAsked(string id)
     signal moved(string id, int to, string group)
+    // A block dragged over the rooms (BlockDrag): the room at a point of the window, "" for none, and the one it would go to
+    property string dropId: ""
+    function roomAt(scenePos) {
+        if (!visible || !overRows(scenePos)) return ""
+        for (let i = 0; i < entries.count; i++) {
+            const row = entries.itemAt(i) ? entries.itemAt(i).row : null
+            if (row && row.contains(row.mapFromItem(null, scenePos.x, scenePos.y))) return entries.itemAt(i).modelData.id
+        }
+        return ""
+    }
     title: "Home"
     // The logo as Tasks' and the others' (#3977): 19 px, its top 2 px over the page's line, the rows as there
     titleSize: 19
@@ -46,6 +56,7 @@ AppSidebar {
                 room: entry.modelData
                 on: root.store.onCount(entry.modelData)
                 drop: dropper
+                dropTarget: root.dropId === entry.modelData.id
                 selected: root.current === entry.modelData.id
                 active: root.active
                 onClicked: root.picked(entry.modelData.id)

@@ -26,6 +26,8 @@ AppRow {
     signal pressed()
     signal clicked()
     signal menuAsked()
+    property bool movable: true          // a drag moves it (BlockDrag, #5095); a light opened under its group isn't
+    signal carried(string phase, point at)   // "start", "over", "drop": a drag of it, and where in the window
     readonly property bool narrow: !card && width < 420
     readonly property bool below: narrow && stretch
     readonly property int side: card ? 14 : c.rowPad + indent
@@ -49,6 +51,16 @@ AppRow {
         cursorShape: Qt.PointingHandCursor
         // The whole card; of a row, what is left of its controls
         onClicked: e => { root.clicked(); if (root.pressable && (root.card || e.x < names.x + names.width)) root.pressed() }
+        // In the MouseArea, which would keep the press from a handler behind it: past the drag's threshold this takes the
+        // press over, so a drag is never a click. A slider keeps its own drags, and a finger scrolls the page
+        DragHandler {
+            target: null
+            enabled: root.movable
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            cursorShape: Qt.ClosedHandCursor
+            onActiveChanged: root.carried(active ? "start" : "drop", centroid.scenePosition)
+            onCentroidChanged: if (active) root.carried("over", centroid.scenePosition)
+        }
     }
     Text {
         id: mark

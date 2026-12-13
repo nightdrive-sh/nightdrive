@@ -9,6 +9,7 @@ it, and the id of what it added, or None. cli.py prints them.
   block width ROOM BLOCK 1–5|full               how many cards wide it is, in a section shown as cards
   block light ROOM BLOCK add|remove LIGHT       in a group of lights
   block move ROOM BLOCK SECTION INDEX | remove ROOM BLOCK
+  block send ROOM BLOCK TO                      to the end of another room's page, TO; a light joins its lights
 
 ROOM, SECTION and BLOCK are ids; SECTION "" is the page's last. On a page that shows just its lights a BLOCK is the
 light's id, and the first edit of its sections or blocks writes those out (sections.py).
@@ -95,11 +96,13 @@ def block(args):
         return sections.set_light(rest[0], rest[1], rest[3], rest[2] == "add"), None
     if what == "move" and len(rest) == 4:
         return sections.move_block(rest[0], rest[1], rest[2], number(rest[3], "INDEX")), None
+    if what == "send" and len(rest) == 3:
+        return sections.send_block(*rest), None
     if what == "remove" and len(rest) == 2:
         return sections.remove_block(*rest), None
     raise layout.Refused("block add ROOM SECTION TYPE [ENTITY…] | rename ROOM BLOCK [NAME] | glyph ROOM BLOCK [ICON] | "
                          "graph ROOM BLOCK on|off | width ROOM BLOCK 1-5|full | light ROOM BLOCK add|remove LIGHT | "
-                         "move ROOM BLOCK SECTION INDEX | remove ROOM BLOCK")
+                         "move ROOM BLOCK SECTION INDEX | send ROOM BLOCK TO | remove ROOM BLOCK")
 
 
 WORDS = {"room": room, "light": light, "section": section, "block": block}

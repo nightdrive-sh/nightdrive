@@ -30,6 +30,7 @@ In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card
 
 - The first time it opens, Home makes your rooms from Home Assistant's areas, each with its lights (a light with no area goes to the room its name begins with). From then on the rooms are yours: a light added in Home Assistant later comes into Home only when you add it.
 - A click on a light's bulb or name turns it on or off; its slider, or the wheel over it, sets its brightness. A group (a Hue room or zone, a light group) shows the average of its lights that are on. The rooms' numbers say how many of their lights are on.
+- Drag a light, or anything else on a page, to another place in its section, into another section (a closed one by its heading), or onto a room in the sidebar, which makes the light that room's. Esc lets go, ⌘Z takes it back. A group of lights stays in its room.
 - What Home Assistant can't reach shows as Unavailable, and what it no longer has as Not in Home Assistant: take that off with `d`.
 - Your rooms are in the shared settings (`home.json`), so `nightdrive sync` gives every computer the same ones. Removing Home leaves them there, for when it comes back.
 

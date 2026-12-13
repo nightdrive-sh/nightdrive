@@ -288,6 +288,41 @@ def move_block(rid, bid, sid, to):
     return on_page(rid, change)
 
 
+def send_block(rid, bid, to):
+    """A block to the end of another room's page (a drag onto it in the sidebar, #5095). A light goes with its name, from
+    the one room's lights into the other's, so `a` and the counts follow it; a group that lists it here still shows it.
+    One that has a block there already isn't shown twice. A page of just lights stays one, at both ends"""
+    def change(room, rooms):
+        target = rooms[layout.room_index(rooms, to)]
+        if target is room:
+            raise Refused("it is in that room already")
+        own = next((li for li in room["lights"] if li["id"] == bid), None)
+        if own and not isinstance(room.get("sections"), list):
+            b = {"type": "light", "entity": bid, **({"name": own["name"]} if own.get("name") else {})}
+        else:
+            s, i = block_at(room, bid)
+            if blocks.TYPES.get(s["blocks"][i].get("type"), {}).get("many"):
+                raise Refused("a group of lights stays in its room: move its lights")
+            b = s["blocks"].pop(i)
+        lid = b["entity"] if b.get("type") == "light" and not blocks.problem(b) else None
+        # Only shown on this page, the light is another room's, and stays that one's
+        has = lambda r: any(li["id"] == lid for li in r["lights"])  # noqa: E731
+        joins = lid and (has(room) or not any(has(r) for r in rooms))
+        # A plain list shows just the room's own lights, without icons: any other block needs the page's sections
+        if isinstance(target.get("sections"), list) or not (joins or lid and has(target)) or b.get("glyph"):
+            s = written_out(target)[section_at(target, "")]
+            there = any(x.get("type") == "light" and x.get("entity") == lid for t in target["sections"] for x in t["blocks"])
+            if not lid or not there:
+                if len(s["blocks"]) >= MAX_BLOCKS:
+                    raise Refused(f"a section holds at most {MAX_BLOCKS}: make a new one in {target['name']}")
+                s["blocks"].append({**b, "id": fresh("b", ids_of(target["sections"]))})
+        if joins:
+            room["lights"] = [li for li in room["lights"] if li["id"] != lid]
+            if not has(target):
+                target["lights"].append({"id": lid, **({"name": b["name"]} if b.get("name") else {})})
+    return on_page(rid, change)
+
+
 def remove_block(rid, bid):
     def change(room, rooms):
         s, i = block_at(room, bid)

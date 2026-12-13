@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Blocks dragged (#5095, #5096): `.github/ci/check.py --test plugins/home/drag_test.py`.
+- `block send`: a block to another room's page, a light's place among the rooms' lights with it, one undo for both.
+- The whole window (app/shell.qml) offscreen with QtTest's mouse: a light to another place among rows and among cards,
+  into another section, onto a closed one's heading, onto a room in the sidebar; a click is still a click, Esc lets go,
+  and a slider keeps its own drag.
+The settings live in a throwaway home; nothing reaches Home Assistant."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "lib"))
+import edits  # noqa: E402
+import history  # noqa: E402
+import layout  # noqa: E402
+
+
+def light(bid, eid, **more):
+    return {"id": bid, "type": "light", "entity": eid, **more}
+
+
+def lights(*ids):
+    return [{"id": "light." + i} for i in ids]
+
+
+ROOMS = [
+    {"id": "rows", "name": "Rows", "lights": [{"id": "light.a", "name": "Window"}, *lights("b", "c")]},
+    {"id": "cards", "name": "Cards", "lights": lights("d", "e", "f", "g"), "sections": [
+        {"id": "s1", "view": "cards", "blocks": [light("d1", "light.d"), light("e1", "light.e", glyph="lamp"), light("f1", "light.f")]},
+        {"id": "s2", "title": "More", "blocks": [light("g1", "light.g"), {"id": "all", "type": "lights"}]},
+        {"id": "s3", "title": "Shut", "closed": True, "blocks": [{"id": "l1", "type": "lock", "entity": "lock.front"}]}]},
+    {"id": "hall", "name": "Hall", "lights": lights("h")},
+]
+
+
+def put_rooms():
+    layout.save(json.loads(json.dumps(ROOMS)))
+
+
+def page(rid):
+    return next(r for r in layout.stored() if r["id"] == rid)
+
+
+def own(rid):
+    return [li["id"][6:] for li in page(rid)["lights"]]
+
+
+def blocks_of(rid):
+    return [[b.get("entity", b["type"]).split(".")[-1] for b in s["blocks"]] for s in page(rid)["sections"]]
+
+
+class Send(unittest.TestCase):
+    def setUp(self):
+        put_rooms()
+
+    def send(self, *args):
+        before = layout.stored()
+        edits.block(["send", *args])
+        after = layout.stored()
+        history.turn(None, True)
+        self.assertEqual(layout.stored(), before)          # one undo, both rooms
+        history.turn(None, False)
+        self.assertEqual(layout.stored(), after)
+
+    def test_between_pages_of_lights(self):
+        self.send("rows", "light.a", "hall")
+        self.assertEqual((own("rows"), page("hall")["lights"]), (["b", "c"], [{"id": "light.h"}, {"id": "light.a", "name": "Window"}]))
+        self.assertNotIn("sections", page("rows"))
+        self.assertNotIn("sections", page("hall"))
+
+    def test_into_sections_and_out(self):
+        self.send("rows", "light.a", "cards")
+        self.assertEqual(blocks_of("cards")[2], ["front", "a"])
+        self.assertEqual((own("rows"), own("cards")), (["b", "c"], ["d", "e", "f", "g", "a"]))
+        self.assertEqual(page("cards")["sections"][2]["blocks"][1]["name"], "Window")
+        self.send("cards", "d1", "hall")
+        self.assertEqual((own("cards"), own("hall")), (["e", "f", "g", "a"], ["h", "d"]))
+
+    def test_an_icon_goes_along(self):
+        self.send("cards", "e1", "hall")
+        self.assertEqual(blocks_of("hall"), [["h", "e"]])
+        self.assertEqual(page("hall")["sections"][0]["blocks"][1]["glyph"], "lamp")
+
+    def test_what_isnt_a_light(self):
+        self.send("cards", "l1", "hall")
+        self.assertEqual((blocks_of("cards")[2], blocks_of("hall"), own("hall")), ([], [["h", "front"]], ["h"]))
+
+    def test_there_already(self):
+        edits.block(["add", "cards", "s1", "light", "light.h"])            # the hall's, only shown here
+        shown = page("cards")["sections"][0]["blocks"][-1]["id"]
+        self.send("cards", shown, "rows")                                  # stays the hall's
+        self.assertEqual((own("hall"), own("rows"), blocks_of("rows")), (["h"], ["a", "b", "c"], [["a", "b", "c", "h"]]))
+        edits.block(["add", "cards", "s1", "light", "light.a"])
+        self.send("rows", page("rows")["sections"][0]["blocks"][0]["id"], "cards")       # isn't shown there twice
+        self.assertEqual((sum(s.count("a") for s in blocks_of("cards")), own("rows")), (1, ["b", "c"]))
+        self.assertIn("a", own("cards"))
+
+    def test_refused(self):
+        before = layout.stored()
+        for args in (["cards", "all", "hall"], ["cards", "d1", "cards"], ["cards", "d1", "nowhere"], ["rows", "light.z", "hall"], ["cards", "d1"]):
+            with self.assertRaises(layout.Refused, msg=args):
+                edits.block(["send", *args])
+        self.assertEqual(layout.stored(), before)
+
+
+DRIVER = r"""
+    Timer { running: true; interval: 100; onTriggered: tc.go() }
+    TestCase {
+        id: tc; when: false; name: "drag"; parent: content.parent
+        property var out: ({})
+        property point last
+        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function names() { return page.sections.map(s => s.blocks.map(b => (b.entity || b.type).split(".").pop()).join(" ")).join(" | ") }
+        // The blocks are made anew after a change: laid out before the next drag
+        function is(want) { until(() => names() === want); wait(150); return names() }
+        function to(x, y) { last = Qt.point(x, y); mouseMove(parent, x, y, 20, Qt.LeftButton) }
+        function face(key) { return page.faceOf(page.places.find(p => p.key === key)) }
+        // A point of an item, as shares of its width and height
+        function spot(item, x, y) { return item.mapToItem(parent, item.width * x, item.height * y) }
+        function grab(key) {
+            const p = spot(face(key), 0.2, 0.5)
+            mousePress(parent, p.x, p.y)
+            to(p.x + 8, p.y + 2); to(p.x + 16, p.y + 4); to(p.x + 24, p.y + 4)
+        }
+        function drop() { mouseRelease(parent, last.x, last.y) }
+        function drag(key, over, x, y) { grab(key); const p = spot(over, x, y); to(p.x, p.y - 3); to(p.x, p.y); const t = blockDrag.target; drop(); return t }
+        function named(item, test) { if (test(item)) return item; for (const k of item.children) { const f = named(k, test); if (f) return f } return null }
+        function roomRow(id) { return named(sidebar, i => i.row && i.modelData && i.modelData.id === id).row }
+        function go() {
+            try { steps() } catch (e) { out.error = String(e) + e.stack }
+            console.warn("RESULT " + JSON.stringify(out))
+            Qt.quit()
+        }
+        function show(id) { win.pickRoom(id); wait(300) }
+        function steps() {
+            until(() => store.loaded && page.places.length)
+            show("rows")
+            out.start = names()
+            drag("light.a", face("light.c"), 0.2, 0.8)
+            out.down = is("b c a")
+            out.kept = !page.room.sections && page.key
+            drag("light.a", face("light.b"), 0.2, 0.2)
+            out.up = is("a b c")
+            // Over its own place, and let go with Esc: nothing
+            grab("light.b"); out.nowhere = blockDrag.target === null && blockDrag.active; drop()
+            grab("light.b"); let p = spot(face("light.c"), 0.2, 0.9); to(p.x, p.y)
+            out.aimed = blockDrag.target !== null && page.mark !== null
+            keyClick(Qt.Key_Escape); out.letGo = !blockDrag.active && page.mark === null; drop()
+            wait(300)
+            out.still = names()
+            // Onto a room
+            grab("light.a"); p = spot(roomRow("cards"), 0.5, 0.5); to(p.x, p.y)
+            out.over = sidebar.dropId; drop()
+            out.sent = is("b c")
+            out.said = toast.text
+            toast.act()
+            out.undone = is("a b c")
+            grab("light.a"); p = spot(roomRow("rows"), 0.5, 0.5); to(p.x, p.y); out.ownRoom = blockDrag.target === null; drop()
+
+            show("cards")
+            out.cards = names()
+            drag("d1", face("f1"), 0.9, 0.5)
+            out.right = is("e f d | g lights | front")
+            drag("d1", face("e1"), 0.1, 0.5)
+            out.left = is("d e f | g lights | front")
+            drag("d1", face("g1"), 0.5, 0.8)
+            out.section = is("e f | g d lights | front")
+            out.key = page.key
+            const t = drag("d1", face("s:s3"), 0.5, 0.5)
+            out.framed = t && t.mark && t.mark.frame
+            out.shut = is("e f | g lights | front d")
+            // A group stays in its room, but moves on its page
+            grab("all"); p = spot(roomRow("hall"), 0.5, 0.5); to(p.x, p.y); out.groupRoom = blockDrag.target === null; drop()
+            drag("all", face("g1"), 0.5, 0.2)
+            out.group = is("e f | lights g | front d")
+            // A click picks, and starts no drag
+            p = spot(face("g1"), 0.2, 0.5); mouseClick(parent, p.x, p.y)
+            out.click = page.key + " " + blockDrag.active
+            // A slider keeps its drag
+            store.lights = { "light.g": { id: "light.g", name: "G", on: true, state: "on", bright: 0.2, dimmable: true, members: [] } }
+            wait(200)
+            const bar = named(face("g1"), i => i.sendEvery !== undefined)
+            p = spot(bar, 0.2, 0.5); mousePress(parent, p.x, p.y)
+            let moved = false
+            for (let i = 1; i < 6; i++) { to(p.x + 20 * i, p.y + 8 * i); moved = moved || blockDrag.active }
+            drop()
+            out.slider = !moved && store.lights["light.g"].bright > 0.3
+        }
+    }
+}
+"""
+
+
+PREVIEW = "import QtQuick\nItem { property var c; signal dismissed(); function open(list, i) {} }\n"
+
+
+@unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
+class Window(unittest.TestCase):
+    def test_dragged(self):
+        put_rooms()
+        with tempfile.TemporaryDirectory() as tmp:
+            # The app among links of its own, so its paths (the kit, ../bin/nighthome) are as in the repo
+            home = Path(tmp) / "plugins/home"
+            (home / "app").mkdir(parents=True)
+            (Path(tmp) / "config").symlink_to(HERE.parents[1] / "config")
+            for name in ("bin", "lib"):
+                (home / name).symlink_to(HERE / name)
+            for f in (HERE / "app").iterdir():
+                if f.name not in ("shell.qml", "kit"):
+                    (home / "app" / f.name).symlink_to(f.resolve())
+            # The big preview is a layer over the screen, which offscreen has none of
+            (home / "app/kit").mkdir()
+            for f in (HERE / "app/kit").resolve().iterdir():
+                if f.name != "AppImagePreview.qml":
+                    (home / "app/kit" / f.name).symlink_to(f)
+            (home / "app/kit/AppImagePreview.qml").write_text(PREVIEW)
+            shell = (HERE / "app/shell.qml").read_text().rstrip()
+            (home / "app/shell.qml").write_text("import QtTest\n" + shell[:-1].replace("    AppReload {}\n", "") + DRIVER)
+            run = subprocess.run(["qs", "-p", str(home / "app")], env=dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1"),
+                                 capture_output=True, text=True, timeout=120)
+        log = run.stdout + run.stderr
+        found = re.search(r"RESULT (\{.*\})", log)
+        self.assertTrue(found, log[-4000:])
+        want = {"start": "a b c", "down": "b c a", "kept": "light.a", "up": "a b c", "nowhere": True, "aimed": True, "letGo": True, "still": "a b c",
+                "over": "cards", "sent": "b c", "said": "Window is in Cards now", "undone": "a b c", "ownRoom": True,
+                "cards": "d e f | g lights | front", "right": "e f d | g lights | front", "left": "d e f | g lights | front",
+                "section": "e f | g d lights | front", "key": "d1", "framed": True, "shut": "e f | g lights | front d",
+                "groupRoom": True, "group": "e f | lights g | front d", "click": "g1 false", "slider": True}
+        self.assertEqual(json.loads(found.group(1)), want, log[-1500:])
+
+
+if __name__ == "__main__":
+    unittest.main()

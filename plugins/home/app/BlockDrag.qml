@@ -1,0 +1,128 @@
+import QtQuick
+import QtQuick.Effects
+import qs
+import "Carry.js" as Carry
+import "Page.js" as Page
+
+// A block dragged with the mouse (#5095, #5096): to another place in its section, into another section, or onto a room
+// in the sidebar, where it goes to the end of that room's page. BlockFrame's DragHandler tells of the drag through
+// RoomPage.carried; here is where it would go, what shows it (RoomPage.mark, RoomSidebar.dropId, the chip by the
+// pointer) and the edit it becomes: one change, which ⌘Z takes back.
+Item {
+    id: root
+    required property QtObject c
+    required property QtObject store
+    required property Item page            // RoomPage
+    required property Item sidebar         // RoomSidebar
+    required property PageEdits edits
+    property string key: ""                // the dragged block's, "" for none
+    property var block: null
+    property point at                      // the pointer, in the window
+    property var target: null              // { room } or Carry.aim's
+    readonly property bool active: key !== ""
+    // A group of lights stands for its room's, or is one of its page: it stays there
+    readonly property bool sendable: !!block && !(Page.known(store.types, block) && store.types[block.type].many)
+
+    function took(k, phase, p) {
+        if (phase === "start") start(k, p)
+        else if (!active || k !== key) return          // let go of already (Esc, the page changed under it)
+        else if (phase === "over") { at = p; aim() }
+        else drop()
+    }
+    function start(k, p) {
+        const place = page.places.find(q => q.key === k), face = page.faceOf(place)
+        if (!place || !face) return
+        block = place.block
+        chip.glyph = face.glyph; chip.tint = face.glyphColor; chip.label = face.label
+        at = p
+        key = k
+        page.lifted = k
+        aim()
+    }
+    function aim() {
+        if (!active) return
+        const room = sidebar.roomAt(at), v = page.view, p = v.mapFromItem(null, at.x, at.y)
+        if (room) target = sendable && room !== page.roomId ? { room: room } : null
+        else if (p.x < 0 || p.x > v.width) target = null
+        else {
+            const y = Math.max(0, Math.min(v.height - 1, p.y)), q = v.mapToItem(page.ground, p.x, y)
+            target = Carry.aim(q, page.laidOut(), key)
+        }
+        sidebar.dropId = target && target.room ? target.room : ""
+        page.mark = target && target.mark ? target.mark : null
+    }
+    function cancel() {
+        key = ""; block = null; target = null
+        page.lifted = ""; page.mark = null; sidebar.dropId = ""
+    }
+    function drop() {
+        const t = target, k = key, r = page.room, name = chip.label, secs = t && !t.room ? page.laidOut() : []
+        cancel()
+        if (!t) return
+        if (t.room) {
+            const to = store.rooms.find(x => x.id === t.room)
+            if (to) edits.undoably(["block", "send", r.id, k, to.id], name + " is in " + to.name + " now", k)
+            return
+        }
+        const index = String(Carry.landing(secs, k, t))
+        // A page of just its lights stays one (PageEdits): there a block's key is its light's id
+        store.edit(r.sections ? ["block", "move", r.id, k, t.section, index] : ["light", "move", r.id, k, index], () => edits.shown(k))
+    }
+
+    // The page changed under the drag (an edit of Claude's, another computer's): its blocks are made anew, and the places
+    // are others'
+    Connections { target: root.page; function onSectionsChanged() { root.cancel() } }
+    Connections { target: root.page.view; function onContentYChanged() { root.aim() } }
+    Connections { target: root.sidebar; function onScrolledToChanged() { root.aim() } }
+
+    // Near the page's top or bottom edge it scrolls under the dragged block
+    readonly property int edge: 40
+    readonly property real pull: {
+        if (!active) return 0
+        const v = page.view, p = v.mapFromItem(null, at.x, at.y), y = p.y
+        return p.x < 0 || p.x > v.width ? 0 : y < edge ? y - edge : y > v.height - edge ? y - (v.height - edge) : 0
+    }
+    Timer {
+        interval: 16; repeat: true
+        running: root.pull !== 0
+        onTriggered: {
+            const v = root.page.view, most = Math.max(0, v.contentHeight + v.bottomMargin - v.height)
+            v.contentY = Math.max(0, Math.min(most, v.contentY + Math.max(-60, Math.min(60, root.pull)) / 3))
+        }
+    }
+
+    // What is dragged, just right of the pointer, as Tasks' (TaskDrag)
+    Item {
+        id: chip
+        property string glyph
+        property string label
+        property color tint
+        visible: root.active
+        x: root.at.x + 12; y: root.at.y - height / 2
+        width: card.width; height: card.height
+        opacity: 0.95
+        RectangularShadow { anchors.fill: card; radius: card.radius; blur: 20; offset.y: 6; color: Qt.rgba(0, 0, 0, 0.6) }
+        Rectangle {
+            id: card
+            width: Math.min(280, 40 + name.implicitWidth + 14); height: 34
+            radius: 8
+            color: root.c.solid
+            Text {
+                x: 12; width: 18
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: Icons.g(chip.glyph); font.family: Icons.familyLight; font.pixelSize: 15
+                color: chip.tint
+            }
+            Text {
+                id: name
+                x: 40; width: card.width - 40 - 14
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                text: chip.label; font.family: root.c.font; font.pixelSize: Theme.size.small
+                color: root.c.title
+            }
+        }
+    }
+}
