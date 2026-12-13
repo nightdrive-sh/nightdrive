@@ -4,7 +4,8 @@ import qs
 
 // Tailscale: on/off, this machine and the other machines on the network, online and offline. A click on a machine opens a
 // terminal with `ssh MACHINE` (its MagicDNS name; the user name is ssh's own: the local one, or ~/.ssh/config's User);
-// the copy button at the row's right edge copies its IP address. Phones, tablets and offline machines copy on a click too.
+// the copy button at the row's right edge copies its IP address. Phones, tablets and offline machines copy on a click too;
+// an offline one `nightdrive wake` has learned gets a Wake button (TailscalePeer.qml).
 // A shared tailnet: other users' machines wait behind a closed row with their owner's name, and copy on a click.
 // On/off requires running this once: sudo tailscale set --operator=$USER
 // Not logged in (a new install): Log in starts the login and opens its link in the browser (./login).
@@ -18,7 +19,7 @@ Column {
     property bool needsLogin: false
     property string selfIp: ""
     property string selfName: ""
-    property var peers: []           // this user's own machines: [{ host, ip, online, os }]
+    property var peers: []           // this user's own machines: [{ host, dns, ip, online, os }]
     property var others: []          // other users' machines, by owner: [{ owner, peers: [...] }]
     property string openOwner: ""    // the other user whose machines are shown
     property bool offlineOpen: false // the offline machines wait behind a closed row, as other users' do
@@ -52,7 +53,7 @@ Column {
         m.copied = ip
         copiedTimer.restart()
     }
-    Component.onCompleted: refresh()
+    Component.onCompleted: { refresh(); WakeMachines.read() }
     Timer { interval: 3000; repeat: true; running: true; onTriggered: m.refresh() }
     Timer { id: copiedTimer; interval: 1500; onTriggered: m.copied = "" }
 
@@ -73,7 +74,7 @@ Column {
             const arr = [], byOwner = {}
             for (const k in (j.Peer || {})) {
                 const p = j.Peer[k]
-                const peer = { host: name(p), ip: (p.TailscaleIPs || [""])[0], online: !!p.Online, os: p.OS }
+                const peer = { host: name(p), dns: p.DNSName || "", ip: (p.TailscaleIPs || [""])[0], online: !!p.Online, os: p.OS }
                 if (!me || !p.UserID || p.UserID === me) { arr.push(peer); continue }
                 const u = (j.User || {})[p.UserID] || {}
                 const owner = u.DisplayName || u.LoginName || "Another user"
