@@ -1,6 +1,7 @@
 .pragma library
 // Where a block dragged over its page would go (#5095, #5096). Pure functions over the page as it lies (RoomPage.laidOut):
-// [{ id, rect, head, open, cards, gap, count, blocks: [{ id, rect }] }], a rect { x, y, width, height } on the page.
+// [{ id, rect, head, open, cards, line, gap, count, blocks: [{ id, rect }] }], a rect { x, y, width, height } on the page,
+// line how wide a line of its blocks is.
 
 function off(v, from, size) { return v < from ? from - v : v > from + size ? v - from - size : 0 }
 
@@ -22,8 +23,8 @@ function aim(p, secs, key) {
     })
     if (at < 0) return null
     // Beside a card; over or under a row, and a card that has its line to itself
-    // (the cards' widths are rounded down, so a full one is a few px short of the section's)
-    const r = s.blocks[at].rect, thick = 3, beside = s.cards && r.width < s.rect.width - s.gap - 1
+    // (the cards' widths are rounded down, so a full one is a few px short of the line's)
+    const r = s.blocks[at].rect, thick = 3, beside = s.cards && r.width < s.line - s.gap - 1
     const after = beside ? p.x > r.x + r.width / 2 : p.y > r.y + r.height / 2
     const edge = (start, size, most) => Math.max(0, Math.min(most - thick, (after ? start + size + s.gap / 2 : start - s.gap / 2) - thick / 2))
     return to(after ? at + 1 : at, beside ? { x: edge(r.x, r.width, s.rect.width), y: r.y, width: thick, height: r.height }

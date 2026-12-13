@@ -17,10 +17,14 @@ Column {
     readonly property QtObject c: page.c
     readonly property Item face: heading
     readonly property int gap: 8
+    // A card has an edge, which lines up with the page's name and the sections' names, as a row's glyph does; a row's
+    // ground, seen only when it is picked, goes out past them (#5097). On a page 320 px wide the cards need the room
+    readonly property int inset: cards && width >= 340 ? c.rowPad : 0
+    readonly property real lineWidth: width - 2 * inset
     readonly property int cardMin: 172
-    readonly property int columns: Math.max(width >= 280 ? 2 : 1, Math.floor((width + gap) / (cardMin + gap)))
+    readonly property int columns: Math.max(lineWidth >= 280 ? 2 : 1, Math.floor((lineWidth + gap) / (cardMin + gap)))
     readonly property var widths: !cards || !open ? [] : Page.widths(Array.from(section.blocks, b =>
-        b.type === "lights" && Page.known(page.store.types, b) && Page.isOpen(page.open, b.id) ? columns : Page.span(b, columns)), columns, Math.floor(width), gap)
+        b.type === "lights" && Page.known(page.store.types, b) && Page.isOpen(page.open, b.id) ? columns : Page.span(b, columns)), columns, Math.floor(lineWidth), gap)
     topPadding: first ? 0 : headed ? 14 : 10
     // The heading's ground, when it is picked, stands off the blocks as they do from each other (#5087)
     readonly property int blockGap: cards ? gap : 2
@@ -50,7 +54,8 @@ Column {
     }
     Flow {
         visible: root.open
-        width: root.width
+        x: root.inset
+        width: root.lineWidth
         spacing: root.blockGap
         Repeater {
             model: root.open ? root.section.blocks : []
@@ -60,7 +65,7 @@ Column {
                 page: root.page
                 block: modelData
                 card: root.cards
-                width: root.widths[index] || root.width      // none: a row
+                width: root.widths[index] || root.lineWidth      // none: a row
             }
         }
     }

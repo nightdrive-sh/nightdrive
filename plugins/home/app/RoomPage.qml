@@ -76,7 +76,7 @@ Item {
         return sections.map(s => {
             const v = placed[Page.sectionKey(s)]
             if (!v) return null
-            return { id: s.id, rect: box(v), head: v.headed ? box(v.face) : null, open: v.open, cards: v.cards, gap: v.blockGap, count: s.blocks.length,
+            return { id: s.id, rect: box(v), head: v.headed ? box(v.face) : null, open: v.open, cards: v.cards, line: v.lineWidth, gap: v.blockGap, count: s.blocks.length,
                      blocks: v.open ? s.blocks.map(b => placed[b.id] ? { id: b.id, rect: box(placed[b.id]) } : null).filter(b => b) : [] }
         }).filter(s => s)
     }
@@ -164,7 +164,8 @@ Item {
         anchors.top: head.bottom; anchors.topMargin: 14
         anchors.bottom: parent.bottom
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.leftMargin: page.c.pad; anchors.rightMargin: page.c.pad
+        // What the rows say starts where the page's name does, and ends where its buttons do
+        anchors.leftMargin: head.indent - page.c.rowPad; anchors.rightMargin: anchors.leftMargin
         clip: true
         contentWidth: width
         contentHeight: column.height
