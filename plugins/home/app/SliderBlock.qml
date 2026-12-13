@@ -20,7 +20,7 @@ ThingBlock {
     function set(v) { if (v !== thing.value) store.things.act(entity, "set", v) }
 
     Brightness {
-        c: root.c
+        c: root.c; track: root.track
         width: Math.min(root.card ? Infinity : 360, root.controlsWidth)
         tint: root.c.primary
         whole: false; live: false; wheelStep: 0

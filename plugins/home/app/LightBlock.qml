@@ -37,7 +37,7 @@ BlockFrame {
 
     Brightness {
         visible: root.stretch
-        c: root.c
+        c: root.c; track: root.track
         // Right next to its percentage, at most 360 wide: a long track in a wide window is a long way for the pointer. A card
         // is as wide as the user made it, and its slider fills it
         width: Math.min(root.card ? Infinity : 360, root.controlsWidth - (swatch.visible ? swatch.width + 8 : 0))

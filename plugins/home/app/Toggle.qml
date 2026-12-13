@@ -5,9 +5,10 @@ Rectangle {
     id: root
     required property QtObject c
     property bool on: false
+    property color track: c.line         // off; a highlighted block's is the theme's (BlockFrame.track)
     signal toggled()
     width: 36; height: 22; radius: 11
-    color: on ? c.primary : c.line
+    color: on ? c.primary : track
     Behavior on color { ColorAnimation { duration: 120 } }
     Rectangle {
         width: 16; height: 16; radius: 8

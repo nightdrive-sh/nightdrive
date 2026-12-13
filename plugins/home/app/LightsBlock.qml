@@ -58,7 +58,7 @@ Rectangle {
         onMenuAsked: root.menuAsked()
         Brightness {
             visible: head.stretch
-            c: root.c
+            c: root.c; track: head.track
             width: Math.min(head.card ? Infinity : 360, head.controlsWidth - fold.width - 4)
             anchors.verticalCenter: parent.verticalCenter
             value: root.now.on ? root.now.bright : 0

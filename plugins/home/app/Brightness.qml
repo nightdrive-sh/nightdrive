@@ -10,6 +10,7 @@ Item {
     required property QtObject c
     property real value: 0              // 0..1, the light's as Home Assistant has it
     property color tint: Theme.caution   // the lit part; a number's slider (SliderBlock) has the theme's colour
+    property color track: c.line         // the rest of it; a highlighted block's is the theme's (BlockFrame.track)
     property bool whole: true           // chosen gives whole per cents; false: as fine as the pointer
     property bool live: true            // sent while dragging; false: only where it is let go
     property real wheelStep: 5          // % a notch; 0: the wheel scrolls the page over it
@@ -30,7 +31,7 @@ Item {
         width: parent.width
         height: 6
         radius: 3
-        color: root.c.line
+        color: root.track
         Rectangle {
             width: knob.x + knob.width / 2
             height: parent.height

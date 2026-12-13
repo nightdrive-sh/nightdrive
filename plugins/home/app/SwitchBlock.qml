@@ -9,5 +9,5 @@ ThingBlock {
     value: usable ? (on ? "On" : "Off") : ""
     function step(d) { store.things.act(entity, d > 0 ? "on" : "off") }
 
-    Toggle { c: root.c; on: root.on; onToggled: { root.clicked(); root.activate() } }
+    Toggle { c: root.c; track: root.track; on: root.on; onToggled: { root.clicked(); root.activate() } }
 }
