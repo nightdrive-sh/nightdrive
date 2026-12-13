@@ -273,6 +273,38 @@ class Connect(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(self.t, "made")), env)
             self.assert_clean()
 
+    def test_the_same_computer_again_ends_its_look_left_behind(self):
+        """Its link lost, the far side waits for a heartbeat yet: the next one takes the workspace back first."""
+        far = os.path.join(HERE, "far.py")
+        sid = "0123abcd0123abcd"
+        p = subprocess.Popen([sys.executable, far, "serve", sid, "HDMI-A-1", "desk", "1600x900@1"], env=self.env,
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.assertEqual(p.stdout.readline(), "READY\n")
+        base = os.path.join(self.run_dir, "nightdrive-connect", sid)
+        end = time.monotonic() + 5
+        while not os.path.exists(base + ".json") and time.monotonic() < end:
+            time.sleep(0.05)
+        with open(os.path.join(self.t, "tailscale.json"), "w") as f:
+            json.dump({"Self": {"UserID": 1, "DNSName": "desk.tail.ts.net."}, "Peer": {}}, f)
+        r = self.connect("pc", env=self.ours())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("stopped sharing", p.communicate(timeout=10)[0])
+        removed = self.read("removed.log").split()
+        self.assertEqual((len(removed), removed[0]), (2, "HEADLESS-CONNECT-0123abcd"))
+        self.assert_clean()
+
+    def test_a_far_side_killed_outright_takes_wayvnc_along(self):
+        sid = "0123abcd0123abcd"
+        p = subprocess.Popen([sys.executable, os.path.join(HERE, "far.py"), "serve", sid, "HDMI-A-1", "desk",
+                              "1600x900@1"], env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.assertEqual(p.stdout.readline(), "READY\n")
+        p.kill()
+        p.communicate()
+        r = self.connect("pc", env=self.ours())   # sweeps the screen left there
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.read("removed.log").split()[0], "HEADLESS-CONNECT-0123abcd")
+        self.assert_clean()
+
     def test_screen_off_is_turned_on_by_its_own_name(self):
         open(os.path.join(self.t, "dpmsoff"), "w").close()
         r = self.connect("pc")

@@ -27,6 +27,7 @@ PREFIX = "HEADLESS-CONNECT-"   # config/hypr/connect-display.lua and Quickshell'
 SIZE_RE = re.compile(r"^(\d{3,4})x(\d{3,4})@(\d(?:\.\d{1,6})?)$")
 MAX_SIDE, SCALES = 8192, (0.5, 4)
 MAKE_WAIT = 8       # s for Hyprland to give the new output its size
+LEAVE_WAIT = 30     # s to go on taking it away while Hyprland doesn't answer (busy, the computer just awake)
 SETTLE = 0.3        # s more before wayvnc captures it (plugins/vnc-display/lib/headless.py: it dies on an earlier one)
 CROSSING = 200      # logical px from the shared edge within which a pointer there came over it, not by a jump
 APART = 20000       # logical px between two looks' screens, so one growing never overlaps the other
@@ -80,6 +81,7 @@ class Screen:
         self.shown = None     # (id, name) of the workspace on it
         self.again = 0        # when to look once more: a config reload moves workspaces a moment after it
         self.back = None      # a shown workspace something moved away: to come back
+        self.creating = False
         self.events = None
         self.rest = b""
 
@@ -145,13 +147,13 @@ class Screen:
     # Its size and place
 
     def place(self, mons):
-        """Right of the desk's rightmost screen, its top at that one's. It keeps its place while that stands: another
-        look's screen coming or going doesn't move it under the viewer's pointer."""
+        """Right of the desk's rightmost screen, its top at that one's, or further right of another look's. Once that
+        one goes this takes its place: only there the mouse gets over to the desk."""
         desk = [m for n, m in mons.items() if not n.startswith(PREFIX)]
         last = max(desk, key=lambda m: m["x"] + logical(m)[0], default=None)
-        x, y = (last["x"] + logical(last)[0], last["y"]) if last else (0, 0)
-        if self.pos and self.pos[1] == y and self.pos[0] >= x and (self.pos[0] - x) % APART == 0:
-            return self.pos
+        if not last:
+            return self.pos or (0, 0)
+        x, y = last["x"] + logical(last)[0], last["y"]
         taken = {m["x"] for n, m in mons.items() if n.startswith(PREFIX) and n != self.name}
         while x in taken:
             x += APART
@@ -179,17 +181,20 @@ class Screen:
         if not src:
             return "no screen of its own to take the workspace from"
         self.source = src["name"]
+        was = {n: m for n, m in mons.items() if not n.startswith("HEADLESS-")}
         self.listen()
         self.save()
         if not self.rule(mons):
             self.forget()
             return "its Hyprland is another version, or its config isn't Lua"
+        self.creating = True   # until it is seen: an end meanwhile waits for it, to take it away
         self.run(["hyprctl", "output", "create", "headless", self.name], self.env)
         end = time.monotonic() + MAKE_WAIT
         while True:
             time.sleep(0.15)
             mons = self.monitors()
             m = mons.get(self.name)
+            self.creating = self.creating and not m
             if m and self.right(m):
                 break
             if time.monotonic() > end:
@@ -197,6 +202,9 @@ class Screen:
                 return "its Hyprland didn't give the new screen its size"
             if m:
                 self.rule(mons)   # a headless output comes at a size of its own; an older Nightdrive's reload drops the rule
+        if any(n in mons and (mons[n]["x"], mons[n]["y"]) != (o["x"], o["y"]) for n, o in was.items()):
+            self.leave()
+            return "its config places its screens by itself, and they would move"   # position = "auto"
         if m.get("dpmsStatus") is False:
             self.eval(f'hl.dispatch(hl.dsp.dpms({{ action = "on", monitor = "{self.name}" }}))')
         ws = (mons.get(self.source) or src).get("activeWorkspace") or {}
@@ -211,7 +219,11 @@ class Screen:
         if size == self.size:
             return
         self.size = size
-        self.rule(self.monitors())
+        mons = self.monitors()
+        if not mons:
+            self.again = time.monotonic() + 1   # no answer: the next look gives it
+            return
+        self.rule(mons)
         time.sleep(0.2)
         self.fit()
 
@@ -340,7 +352,7 @@ class Screen:
             if at and at != self.name:
                 self.take(wid, name, at, self.focus == self.name)
                 return True
-        elif ws.get("id") and not self.crossed(there, left[1]):
+        elif ws.get("id") and not (self.crossed(there, left[1]) and not self.chosen(ws["id"], left[1])):
             self.take(ws["id"], ws.get("name", ""), left[0], True)
             return True
         mine = m.get("activeWorkspace") or {}
@@ -355,18 +367,44 @@ class Screen:
         edge = mon["x"] + logical(mon)[0]
         return at is not None and edge == self.pos[0] and edge - CROSSING <= at[0] <= edge + 1   # cursorpos rounds
 
+    def chosen(self, wid, at):
+        """The pointer is in the middle of a window there: warped to it as it was brought forward, a narrow one at the
+        edge too."""
+        return any(abs(c["at"][0] + c["size"][0] / 2 - at[0]) <= 2 and abs(c["at"][1] + c["size"][1] / 2 - at[1]) <= 2
+                   for c in self.get("clients") if (c.get("workspace") or {}).get("id") == wid)
+
     # The end
 
     def leave(self):
-        """Every workspace home and the output gone, however much of that Hyprland lets be done."""
-        mons = self.monitors()
-        if self.name in mons:
-            try:
-                self.home(mons, mons[self.name])
-            except (KeyError, TypeError, ValueError):
-                pass   # Hyprland itself moves what is left on an output that goes
-            self.run(["hyprctl", "output", "remove", self.name], self.env)
-        self.forget()
+        """Every workspace home and the output gone. While Hyprland doesn't answer it is tried again: a screen left
+        there keeps the workspace out of sight. False when it stayed: its files stay too, for the next share's sweep."""
+        end = time.monotonic() + LEAVE_WAIT
+        while True:
+            mons = self.monitors()
+            if self.name in mons:
+                try:
+                    self.home(mons, mons[self.name])
+                except (KeyError, TypeError, ValueError):
+                    pass   # Hyprland itself moves what is left on an output that goes
+                self.run(["hyprctl", "output", "remove", self.name], self.env)
+                mons = self.monitors()
+            if mons and self.name not in mons and not self.creating or self.ended():
+                self.forget()
+                return True
+            if time.monotonic() > end:
+                return False
+            self.creating = False
+            time.sleep(1)
+
+    def ended(self):
+        """Hyprland itself is gone, and every output with it."""
+        try:
+            self.socket(".socket.sock").close()
+        except (FileNotFoundError, ConnectionRefusedError):
+            return True
+        except OSError:
+            pass
+        return False
 
     def home(self, mons, m):
         """The workspaces to their own screens, the one shown here shown there, the floating windows where they were."""
@@ -421,8 +459,9 @@ def put(addr, mon, box):
 
 
 def sweep(run, env, base):
-    """A share killed outright left its screen: its workspaces go home and it goes."""
+    """A share killed outright left its screen: its workspaces go home and it goes. False when it couldn't be."""
     if os.path.exists(base + ".screen") or os.path.exists(base + ".home"):
         s = Screen(run, env, base)
         s.load()
-        s.leave()
+        return s.leave()
+    return True

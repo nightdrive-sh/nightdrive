@@ -36,6 +36,7 @@ import farscreen
 
 BEAT_TIMEOUT = 20   # s without a heartbeat (sent every 5): the viewer's side is gone
 START_WAIT = 8      # s for wayvnc's socket
+RELOOK_WAIT = 6     # s for this viewer's earlier look to end
 FILES = (".pid", ".sock", ".ctl", ".conf", ".log", ".json")
 READY = 0.5         # s more: a client there as wayvnc starts capturing makes it die (plugins/vnc-display/lib/listener.py)
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
@@ -171,8 +172,43 @@ def sweep(folder, env):
         except (OSError, ValueError):
             pass
         base = os.path.join(folder, f[:-4])
-        farscreen.sweep(run, env, base)
-        remove([base + e for e in FILES])
+        if farscreen.sweep(run, env, base):
+            remove([base + e for e in FILES])
+
+
+def relook(folder, viewer):
+    """The same computer's earlier look at a screen of its window's own, its link lost and not yet given up here: ended
+    first, so its workspace is back on the computer's screen for this one to take."""
+    old = []
+    for f in os.listdir(folder):
+        try:
+            if not f.endswith(".json"):
+                continue
+            with open(os.path.join(folder, f)) as fh:
+                j = json.load(fh)
+            if not j.get("window") or j.get("viewer") != viewer:
+                continue
+            with open(os.path.join(folder, f[:-5] + ".pid")) as fh:
+                pid = int(fh.read().strip())
+            with open(f"/proc/{pid}/cmdline", "rb") as fh:
+                if b"serve\0" + f[:-5].encode() + b"\0" in fh.read():   # not another program with its pid
+                    os.kill(pid, signal.SIGTERM)
+                    old.append(os.path.join(folder, f[:-5] + ".pid"))
+        except (OSError, ValueError, AttributeError):
+            pass
+    end = time.monotonic() + RELOOK_WAIT
+    while any(os.path.exists(p) for p in old) and time.monotonic() < end:
+        time.sleep(0.1)
+
+
+def die_with_us():
+    """In wayvnc before it starts: a SIGKILL here ends it too. Alone it would go on with another of the computer's
+    screens once the next share's sweep takes this one's away, with nothing in the top bar saying so."""
+    try:
+        import ctypes
+        ctypes.CDLL(None).prctl(1, signal.SIGTERM)   # PR_SET_PDEATHSIG
+    except (OSError, AttributeError, ImportError):
+        pass
 
 
 def nightdrive(*args):
@@ -225,9 +261,12 @@ def serve(sid, output, viewer="", size=""):
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
-        if screen:   # after wayvnc, which would go on with another of the computer's screens
-            screen.leave()
-        remove(files)
+        # After wayvnc, which would go on with another of the computer's screens. One that stayed keeps its files, the
+        # pid's too, for the next share to take it away by
+        if not screen or screen.leave():
+            remove(files)
+        else:
+            remove([base + e for e in FILES if e != ".pid"])
         if shared:
             told(env, viewer, output, False)
         os._exit(0)
@@ -241,6 +280,8 @@ def serve(sid, output, viewer="", size=""):
         f.writelines(f"{k}={v}\n" for k, v in keyboard(env).items() if v)
     target = output
     if farscreen.parse(size):
+        if viewer != "another computer":
+            relook(folder, viewer)
         screen = farscreen.Screen(run, env, base, farscreen.parse(size))
         try:
             why = screen.make()
@@ -261,7 +302,7 @@ def serve(sid, output, viewer="", size=""):
         # -R: the viewer's window size never resizes the computer's own screen
         proc = subprocess.Popen(["wayvnc", "-C", base + ".conf", "-o", target, "-R", "-n", os.uname().nodename,
                                  "-S", base + ".ctl", "-u", base + ".sock"],
-                                env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+                                env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, preexec_fn=die_with_us)
     except OSError:
         say("EXIT wayvnc isn't installed")
         stop()

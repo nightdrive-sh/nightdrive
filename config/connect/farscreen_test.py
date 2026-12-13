@@ -5,6 +5,7 @@ and does the few dispatches it is given. Checked: the workspace that comes and g
 mouse at the computer itself left alone, floating windows fitted and put back, a reload that drops the size, a killed
 share's screen swept, and a Hyprland that can't make one."""
 
+import json
 import os
 import re
 import socket
@@ -29,7 +30,8 @@ class Hypr:
         self.names = {}
         self.wins = {"0xa": [1, False, 12, 48, 3048, 1668], "0xb": [1, True, 2000, 900, 900, 700],
                      "0xc": [2, False, 12, 48, 3048, 1668]}
-        self.evals, self.lua, self.keeps_size = [], True, True
+        self.lua, self.keeps_size, self.auto = True, True, False
+        self.deaf = 0   # how many times hyprctl now fails to answer
         self.ours, self.theirs = socket.socketpair()
 
     @staticmethod
@@ -79,7 +81,9 @@ class Hypr:
         self.event(f"moveworkspace>>{ws},{mon}")
 
     def run(self, cmd, env, timeout=5):
-        import json
+        if self.deaf:
+            self.deaf -= 1
+            return ""
         if cmd[:2] == ["hyprctl", "eval"]:
             return self.eval(cmd[2])
         if cmd[:3] == ["hyprctl", "output", "create"]:
@@ -98,13 +102,14 @@ class Hypr:
         return ""
 
     def eval(self, code):
-        self.evals.append(code)
         if not self.lua:
             return "error: eval is only for a Lua config"
         for m in re.finditer(r'hl\.monitor\(\{ output = "(\S+)", mode = "(\d+)x(\d+)@60", scale = ([\d.]+), '
                              r'position = "(-?\d+)x(-?\d+)"', code):
             if m[1] in self.mons and self.keeps_size:
                 self.mons[m[1]].update(width=int(m[2]), height=int(m[3]), scale=float(m[4]), x=int(m[5]), y=int(m[6]))
+                if self.auto:   # Hyprland puts a screen without a place of its own right of those that have one
+                    self.mons["DP-1"]["x"] = int(m[5]) + int(int(m[2]) / float(m[4]))
         m = re.search(r"a\.id == (-?\d+)\) then hl\.dispatch\(hl\.dsp\.focus\(\{ workspace = (\d+) ", code)
         if m and not any(x["focused"] and x["activeWorkspace"]["id"] == int(m[1]) for x in self.mons.values()):
             self.go(int(m[2]))
@@ -131,12 +136,14 @@ class Looked(unittest.TestCase):
         self.addCleanup(self.h.theirs.close)
         farscreen.SETTLE = 0
         farscreen.MAKE_WAIT = 0.5
+        farscreen.LEAVE_WAIT = 3
 
     def screen(self, size="2400x1400@2"):
         s = farscreen.Screen(self.h.run, {"HYPRLAND_INSTANCE_SIGNATURE": "x"}, self.base, farscreen.parse(size))
         s.listen = lambda: setattr(s, "events", self.h.ours)
         self.at = None
         s.pointer = lambda: self.at
+        s.ended = lambda: False
         return s
 
     def made(self, **kw):
@@ -245,6 +252,47 @@ class Looked(unittest.TestCase):
         self.made()   # and nothing more of it: SIGKILL
         farscreen.sweep(self.h.run, {"HYPRLAND_INSTANCE_SIGNATURE": "x"}, self.base)
         self.assertEqual((self.where(), self.h.wins, self.files()), ({"DP-1": 1}, before, []))
+
+    def test_a_hyprland_slow_to_answer_still_loses_the_screen(self):
+        for deaf in (1, 3):
+            s = self.made()
+            self.h.deaf = deaf
+            self.assertTrue(s.leave())
+            self.assertEqual((self.where(), self.files()), ({"DP-1": 1}, []), deaf)
+        s = self.made()
+        self.h.deaf = 1
+        s.resize(farscreen.parse("1600x900@1"))   # no answer: not put over the computer's own screen
+        self.assertEqual(self.h.mons[NAME]["x"], 3072)
+        self.h.deaf = 99
+        farscreen.LEAVE_WAIT = 0
+        self.assertFalse(s.leave())
+        self.assertEqual(self.files(), [".home", ".screen"])   # what the next share's sweep goes by
+        self.h.deaf = 0
+        self.assertTrue(farscreen.sweep(self.h.run, {"HYPRLAND_INSTANCE_SIGNATURE": "x"}, self.base))
+        self.assertEqual((self.where(), self.files()), ({"DP-1": 1}, []))
+
+    def test_a_desk_that_would_move_gets_no_screen(self):
+        self.h.auto = True
+        self.assertIn("they would move", self.screen().make())
+        self.assertEqual((self.where(), self.files()), ({"DP-1": 1}, []))
+
+    def test_beside_the_desk_once_another_look_ends(self):
+        other = "HEADLESS-CONNECT-ffff0000"
+        self.h.mons[other] = self.h.monitor(other, 2400, 1400, 2, 3072, 0, 7)
+        s = self.made()
+        self.assertEqual(self.h.mons[NAME]["x"], 3072 + farscreen.APART)
+        self.h.mons.pop(other)
+        self.h.event(f"monitorremoved>>{other}")
+        self.assertTrue(s.read())
+        self.assertEqual(self.h.mons[NAME]["x"], 3072)   # where the mouse gets over to the desk
+
+    def test_a_narrow_window_at_the_edge_is_chosen_not_crossed_to(self):
+        s = self.made()
+        self.h.wins["0xc"] = [2, True, 2722, 100, 350, 600]
+        self.at = (2897, 400)   # its middle, 175 px from the edge: warped there
+        self.h.go(2)
+        self.assertTrue(s.read())
+        self.assertEqual(self.where()[NAME], 2)
 
     def test_a_name_is_never_code(self):
         self.assertEqual(farscreen.selector(3, 'x" })) os.exit('), "3")

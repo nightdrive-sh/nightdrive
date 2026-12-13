@@ -19,7 +19,7 @@ io.open = function(path)
     return text and { read = function() return text end, close = function() end }
 end
 hl = { get_monitors = function() return {} end,
-       monitor = function(r) print(r.output, r.mode, r.scale) end }
+       monitor = function(r) print(r.output, r.mode, r.scale, r.position) end }
 dofile(arg[0])({ ["Virtual-1"] = picked }, {})
 """
 
@@ -31,8 +31,8 @@ class VmDisplay(unittest.TestCase):
         args = "arg = { [0] = %s }\n" % ", ".join(f'"{a}"' for a in (LUA, size, host, picked))
         p = subprocess.run(["lua", "-e", args + STAND_IN], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr)
-        output, mode, scale = p.stdout.split()
-        self.assertEqual(output, "Virtual-1")
+        output, mode, scale, position = p.stdout.split()
+        self.assertEqual((output, position), ("Virtual-1", "0x0"))   # not auto: a screen made beside it would push it
         return mode, float(scale)
 
     def test_small_screen_gets_a_smaller_scale(self):

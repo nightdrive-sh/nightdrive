@@ -74,14 +74,19 @@ return function(scales, modes)
         local current = {}
         for _, m in ipairs(hl.get_monitors()) do current[m.name] = { m.width .. "x" .. m.height, m.scale } end
         local host = hostScale()
-        for name, size in pairs(virtualOutputs()) do
+        local outputs, n = virtualOutputs(), 0
+        for _ in pairs(outputs) do n = n + 1 end
+        -- The one screen a VM usually has is at the corner, not "auto": auto is right of every screen placed by hand, so
+        -- one made beside it (nightdrive connect, config/connect/farscreen.py) pushed it along (#5071)
+        local position = n == 1 and "0x0" or "auto"
+        for name, size in pairs(outputs) do
             if not modes[name] then
                 local scale = scales[name] or host or roomyScale(size)
                 local n = step(scale)
                 local mode = (size[1] - size[1] % n) .. "x" .. (size[2] - size[2] % n)
                 local now = current[name]
                 if not (changedOnly and now and mode == now[1] and math.abs(scale - now[2]) < 0.01) then
-                    hl.monitor({ output = name, mode = mode, position = "auto", scale = scale })
+                    hl.monitor({ output = name, mode = mode, position = position, scale = scale })
                 end
             end
         end
