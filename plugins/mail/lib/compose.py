@@ -13,7 +13,8 @@
 reply, forward and resume say which account the message came to ("account": the one whose folder under ~/Mail it is
 in), and send and draft use the account the JSON names. JSON holds account, to, cc, bcc, subject, body, attachments (file
 paths) and, for a reply, in_reply_to and references (calendar: an invitation's answer, an iTIP REPLY); draft_id is
-the copy saved in Drafts before, which a new save or sending removes. A forward's or a draft's attachments are copied
+the copy saved in Drafts before, which a new save or sending removes, with copies, those a save may have left (filing.py;
+new_id: the id a new one is to have). A forward's or a draft's attachments are copied
 out of the message into ~/.cache/nightmail/parts/ first, so a message is always built from files. Every command prints one JSON object;
 failures are {"error": "..."}, so the window can show them.
 
@@ -51,6 +52,7 @@ from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid, parseaddr, parsedate_to_datetime
 
 import blanks
+import filing
 import ids
 import newfile
 import recipients
@@ -280,7 +282,8 @@ def build(acc, f, lost=None):
     before = None
     for path in f.get("attachments") or []:
         if lost is not None and not readable(path):
-            before = earlier(f.get("draft_id")) if before is None else before
+            if before is None:
+                before = {name: data for one in filing.copies(f) for name, data in earlier(one).items()}
             data = before.get(name_of(path))
             if data is None:
                 lost.append(name_of(path))
@@ -295,7 +298,7 @@ def build(acc, f, lost=None):
 
 def file_in(folder, msg, tags):
     subprocess.run(["notmuch", "insert", "--folder=" + folder, "--create-folder", "-inbox", "-unread"] + tags,
-                   input=msg.as_bytes(), check=True)
+                   input=msg.as_bytes(), check=True, pass_fds=filing.held())
 
 
 def failure(e, doing="Sending"):
@@ -381,7 +384,8 @@ def sending(f, gone):
     except Exception as e:
         warnings.append(f"no copy was kept in Sent ({failure(e, None) or e})")
     try:
-        drop(f.get("draft_id"))
+        with filing.alone():
+            drop_copies(f)
     except Exception as e:
         warnings.append(f"its draft is still in Drafts ({failure(e, None) or e})")
     import signal_emit   # mail.sent on the signal bus (#3756); only here, the window's other commands don't need it
@@ -425,6 +429,8 @@ def drop(msgid):
     if not msgid:
         return
     paths = listed(msgid)
+    if not paths:
+        return
     if any(not os.path.exists(p) for p in paths):
         notmuch_new()
         paths = listed(msgid)
@@ -436,20 +442,44 @@ def drop(msgid):
     notmuch_new()
 
 
+def drop_copies(f, but=""):
+    """Every copy of the message there may be in Drafts, except but; an error once all have been tried."""
+    failed = None
+    for one in filing.copies(f):
+        try:
+            drop(one if one != but else "")
+        except Exception as e:
+            failed = e
+    if failed:
+        raise failed
+
+
 def drafted(paths):
     return [p for p in paths if re.search(r"/Drafts/(cur|new|tmp)/", p)]
 
 
+def left_drafts(f):
+    """Whether the message had a copy in Drafts and has none now. One whose save was cut off may never have been made:
+    then nothing has left."""
+    known = filing.copies(f)
+    return bool(f.get("draft_id") or any(files_of(one) for one in known)) \
+        and not any(drafted(files_of(one)) for one in known) and not any(drafted(reindexed(one)) for one in known)
+
+
 def draft(f):
-    """Files the message in Drafts, in place of the copy saved before (draft_id)."""
+    """Files the message in Drafts, in place of the copies saved before (draft_id, copies)."""
+    with filing.alone():
+        return drafting(f)
+
+
+def drafting(f):
     # A save while writing (autosave, #3660) whose copy has left Drafts elsewhere (sent, thrown away, or replaced by
     # Claude's mail_draft) is refused: it would bring the message back as a second draft. The window says so, and ⌘S
     # still saves it as a new one.
     # Only a copy in Drafts counts: one thrown away in Mail, or replaced by Claude (redraft.py), waits in Trash.
-    if f.get("autosave") and f.get("draft_id") and not drafted(files_of(f["draft_id"])) \
-            and not drafted(reindexed(f["draft_id"])):
+    if f.get("autosave") and left_drafts(f):
         import redraft   # only here: compose.py is the window's, redraft.py Claude's
-        if redraft.replaced_by(f["draft_id"]):
+        if any(redraft.replaced_by(one) for one in filing.copies(f)):
             return {"error": "Not saved: Claude wrote a new version of this draft, in Drafts. ⌘S keeps this one too",
                     "gone": True}
         return {"error": "Not saved: its draft was sent or changed elsewhere. ⌘S saves it again",
@@ -457,6 +487,9 @@ def draft(f):
     acc = account(f.get("account"))
     lost = []
     msg = build(acc, f, lost)
+    if ids.MESSAGE.fullmatch(f.get("new_id") or ""):
+        del msg["Message-ID"]
+        msg["Message-ID"] = f"<{f['new_id']}>"
     if f.get("job"):
         # It was only in the outbox until now, open in the writing window (#5047): from here on it is in Drafts alone
         import outgoing     # only here: it imports this
@@ -474,7 +507,7 @@ def draft(f):
     # The new copy is kept: an error removing the old one is no failed save, which would leave the window writing on
     # a copy that is gone (and stop its autosave)
     try:
-        drop(f.get("draft_id"))
+        drop_copies(f, but=out["id"])
     except Exception as e:
         out["warning"] = "; ".join(filter(None, [out.get("warning"),
                                    f"Saved, but the earlier copy is still in Drafts ({failure(e, None) or e})"]))

@@ -111,7 +111,7 @@ Scope {
     // No first read with a thread to open (an empty folder): kept as it is, a moment after
     Timer { interval: 3000; running: root.kept !== null && !keep.live; onTriggered: keep.done() }
 
-    // The message being written, as it was: its copy in Drafts (draft_id), what AutoSave last saved, so an edit not yet
+    // The message being written, as it was: its copies in Drafts (draft_id, and copies of a save cut off), what AutoSave last saved, so an edit not yet
     // saved is saved again, and the field and cursor
     function resumeCompose(c) {
         writer.outbox.holdAgain(c.held || null)
@@ -122,7 +122,7 @@ Scope {
         writer.showCompose()
         composer.autoSaved = !!c.autoSaved
         composeWin.autosave.saved = c.saved || ""
-        if (composeWin.autosave.snap() !== composeWin.autosave.saved) composeWin.autosave.edited()
+        if (composer.copies.length || composeWin.autosave.snap() !== composeWin.autosave.saved) composeWin.autosave.edited()
         composeField = c.field || "body"
         Qt.callLater(() => {
             const f = fieldItem(composeField)

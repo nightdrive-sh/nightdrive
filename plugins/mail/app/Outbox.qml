@@ -119,7 +119,7 @@ QtObject {
     function failed(id, r) {
         const f = get(id).f
         update(id, { state: "failed", error: r.error + (r.note ? "\n" + r.note : ""), kept: !!r.kept,
-                     f: r.kept ? Object.assign({}, f, { draft_id: r.kept }) : f })
+                     f: r.kept ? Object.assign({}, f, { draft_id: r.kept, copies: [] }) : f })
     }
 
     // The sidebar's and the notification's: both may be up for one job, so only one that is still failed

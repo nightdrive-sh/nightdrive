@@ -158,7 +158,7 @@ QtObject {
     // in another app stays as that app wrote it (#4711).
     function saveDraft(f, close) {
         if (close) {
-            if (!f.draft_id || autosave.gone || autosave.busy || autosave.snap() !== autosave.saved) { leave("save", f); return }
+            if (!f.draft_id || composer.copies.length || autosave.gone || autosave.busy || autosave.snap() !== autosave.saved) { leave("save", f); return }
             composeWin.done = true; composeWin.visible = false
             composeEnded()
             return
@@ -190,14 +190,17 @@ QtObject {
     function dismissCompose() {
         const d = composer.autoSaved ? composer.draftId : ""
         const first = composer.draftId === ""
+        // Those of a save whose answer never came (a reload), except ⌘S's: what the user saved stays, as below
+        const left = first || d ? composer.copies.filter(c => c.auto).map(c => c.id) : []
         outbox.release()
         composeWin.done = true; composeWin.visible = false
         autosave.after((id, auto) => {
             // A save under way answers with the copy to take away: this message's first, or a newer one of it.
-            const gone = id && auto && (first || d) ? id : d
-            if (!gone) { composeEnded(); return }
-            discarding++
-            nm.nightmail(["discard", gone], () => { discarding--; win.reload(true); composeEnded() })
+            const last = id && auto && (first || d) ? id : d
+            const gone = left.filter(c => c !== last).concat(last ? [last] : [])
+            if (!gone.length) { composeEnded(); return }
+            discarding += gone.length
+            for (const one of gone) nm.nightmail(["discard", one], () => { discarding--; win.reload(true); composeEnded() })
         })
     }
     property int discarding: 0

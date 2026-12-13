@@ -34,6 +34,7 @@ import sys
 import attach
 import blocked
 import compose
+import filing
 import ids
 import recipients
 import redraft
@@ -154,8 +155,9 @@ def again(f, text, files, accs):
 
 
 def discard(msgid):
-    is_draft(msgid)
-    compose.drop(msgid)
+    with filing.alone():        # a save cut off may still be filing it (#5049)
+        is_draft(msgid)
+        compose.drop(msgid)
     return {"discarded": msgid}
 
 

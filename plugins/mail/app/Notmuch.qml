@@ -142,13 +142,13 @@ QtObject {
     // input: text for its stdin (send's and draft's JSON: `compose.py send` with none on the command line)
     function compose(args, done, input) { python(composer, args, done, input) }
     // Mail's Python scripts each answer with one JSON object: done (when given) gets it, or { error } with what the
-    // script printed instead, or that it gave no answer (it didn't start, or died)
+    // script printed instead, or that it gave no answer (it didn't start, or died: lost, what it did isn't known)
     function python(script, args, done, input) {
         proc.createObject(nm, { command: ["python3", script].concat(args), input: input ?? null,
                                 done: t => { if (done) done(answer(t, script)) } })
     }
     function answer(t, script) {
-        try { return JSON.parse(t) } catch (e) { return { error: t.trim() || "No answer from " + script.replace(/^.*\//, "") } }
+        try { return JSON.parse(t) } catch (e) { return { error: t.trim() || "No answer from " + script.replace(/^.*\//, ""), lost: true } }
     }
 
     // Moves a query's messages to a folder of their account (lib/move.py), e.g. "Trash".

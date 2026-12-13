@@ -84,6 +84,9 @@ Item {
     }
     function detach(i) { attachments = attachments.filter((p, j) => j !== i) }
     property string draftId: ""         // the copy in Drafts, replaced by each save
+    // The copies of saves that haven't answered, [{id, auto}]: named before they are made (AutoSave.qml), as each may be in
+    // Drafts when the answer never comes (a reload, #5049). The next save and Send replace them too
+    property var copies: []
     // The copy is only one saved while writing (AutoSave.qml), not with ⌘S or taken up from Drafts: Esc still asks,
     // and throwing the message away takes it out of Drafts too.
     property bool autoSaved: false
@@ -134,7 +137,7 @@ Item {
     function fields() {
         // account itself while the accounts are still being read (a reload)
         return { account: from.id || account, to: to.text, cc: cc.text, bcc: bcc.text, subject: subject.text, body: body.text,
-                 in_reply_to: inReplyTo, references: references, draft_id: draftId, attachments: attachments }
+                 in_reply_to: inReplyTo, references: references, draft_id: draftId, copies: copies, attachments: attachments }
     }
 
     // Fills the form; a reply starts in the text, above the quote, a new message in To.
@@ -143,7 +146,7 @@ Item {
         account = f.account || ""
         to.text = f.to || ""; cc.text = f.cc || ""; bcc.text = f.bcc || ""; subject.text = f.subject || ""; body.text = f.body || ""
         inReplyTo = f.in_reply_to || ""; references = f.references || ""; replyId = ""; gen++
-        draftId = f.draft_id || ""; forwardId = ""; attachments = f.attachments || []
+        draftId = f.draft_id || ""; copies = f.copies || []; forwardId = ""; attachments = f.attachments || []
         status = ""; failed = false; armed = false
         showCc = cc.text !== ""; showBcc = bcc.text !== ""
         // Set text leaves the cursor at its end, which scrolls a long To or Cc to its last address and hides the
