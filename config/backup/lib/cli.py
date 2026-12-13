@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """`nightdrive backup`: this machine's disk, backed up with restic to a repository of your own (docs/backup.md).
 
-    nightdrive backup setup REPOSITORY [--path P]… [--password-cmd CMD] [--existing] [--no-timer]
-    nightdrive backup run [--due] [--quiet] [--json]
-    nightdrive backup status [--json]
-    nightdrive backup snapshots [--json]
+    nightdrive backup setup [REPOSITORY] [--path P]… [--password-cmd CMD] [--existing] [--no-timer]
+                                            without REPOSITORY it asks (ask_setup.py)
+    nightdrive backup run [--due] [--quiet] [--json] [--background]
+    nightdrive backup status [--json]       overview.py; never asks the network
+    nightdrive backup snapshots [--json] [--cached]
+    nightdrive backup unreadable [--json]   the files the last backup couldn't read
+    nightdrive backup excludes              the path of the file of what is left out
     nightdrive backup check [--read-data 5%]
     nightdrive backup restore [SNAPSHOT] TARGET [--include PATH]…
     nightdrive backup timer on|off
@@ -29,6 +32,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import conf  # noqa: E402
 import restic  # noqa: E402
 import backup_signal  # noqa: E402
+import kept  # noqa: E402
+import running  # noqa: E402
 
 DUE_HOURS = 20          # a backup a day, a little early so it doesn't drift later each day
 FIRST_WAIT_HOURS = 1    # the timer's first backup waits this long after setup (a run by hand starts at once)
@@ -50,7 +55,11 @@ class Busy(RuntimeError):
 
 
 class Lock:
-    """One run at a time on this machine: the timer's and one started by hand would otherwise both back up."""
+    """One run at a time on this machine: the timer's and one started by hand would otherwise both back up. While it is
+    held, running.json says what is done (running.py)."""
+
+    def __init__(self, what="backup"):
+        self.what = what
 
     def __enter__(self):
         conf.STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -60,9 +69,11 @@ class Lock:
         except BlockingIOError:
             self.f.close()
             raise Busy("A backup or check is already running.") from None
+        running.start(self.what)
         return self
 
     def __exit__(self, *exc):
+        running.stop()
         self.f.close()
 
 
@@ -124,19 +135,30 @@ def run_backup(only_if_due=False):
                 st.update(state="waiting", error="the keyring is locked")
             else:
                 restic.reachable(cfg)
-                summary = restic.backup(cfg, conf.ensure_excludes(), TAG)
+                summary = restic.backup(cfg, conf.ensure_excludes(), TAG, running.progress)
+                files = summary.pop("unreadable_files")
                 st.update(state="ok", last_ok=conf.now(), summary=summary)
-                if due(dict(last_ok=st.get("last_prune")), PRUNE_DAYS * 24):
-                    restic.forget(cfg, TAG)
-                    st["last_prune"] = conf.now()
-                if due(dict(last_ok=st.get("last_check")), CHECK_DAYS * 24):
-                    restic.check(cfg, CHECK_SUBSET)
-                    st["last_check"] = conf.now()
+                for_later(kept.save_unreadable, cfg, files)
+                for_later(kept.refresh_snapshots, cfg)
                 if summary.get("missing"):
                     # The rest went into the snapshot, but a folder left out without a word (a typo, a disk not
                     # plugged in) would be missing from every backup: an error once a day, until it is there again
                     st.update(state="error", error="%s isn't there, so it was left out (a path in %s)"
                               % (", ".join(summary["missing"]), conf.CONF))
+                # Written now too: the prune and the check may take long, and a run killed in them has backed up
+                conf.write_status(st)
+                if due(dict(last_ok=st.get("last_prune")), PRUNE_DAYS * 24):
+                    running.phase("prune")
+                    restic.forget(cfg, TAG)
+                    st["last_prune"] = conf.now()
+                    for_later(kept.refresh_snapshots, cfg)
+                    size = for_later(restic.size, cfg)
+                    if size is not None:
+                        st.update(size=size, size_at=conf.now())
+                if due(dict(last_ok=st.get("last_check")), CHECK_DAYS * 24):
+                    running.phase("check")
+                    restic.check(cfg, CHECK_SUBSET)
+                    st["last_check"] = conf.now()
     except restic.Offline as e:
         st.update(state="offline", error=str(e))
     except RuntimeError as e:        # restic missing or failing; Busy is raised to the caller
@@ -145,6 +167,34 @@ def run_backup(only_if_due=False):
         st.update(state="error", error=str(e))
     conf.write_status(st)
     return st
+
+
+def for_later(fn, *args):
+    """What the page shows later (kept.py): nice to have, so its failure isn't the backup's."""
+    try:
+        return fn(*args)
+    except (RuntimeError, OSError, ValueError, KeyError):
+        return None
+
+
+def background():
+    """`run` on its own, so it goes on when the one who asked is gone (Settings › Backup in Quickshell, which may
+    restart under it): a unit of the user's systemd at the timer's low priority, or a session of its own without one
+    (a container). This home's folders go with it, as the unit would otherwise back up by the real home's settings."""
+    argv = [sys.executable, os.path.abspath(__file__), "run", "--quiet"]
+    if not os.environ.get("NIGHTDRIVE_BACKUP_NO_TIMER"):
+        keep = ["--setenv=%s=%s" % (k, os.environ[k]) for k in ("HOME", "PATH", "XDG_CONFIG_HOME", "XDG_STATE_HOME")
+                if k in os.environ]
+        try:
+            r = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit=nightdrive-backup-now",
+                                "--property=Nice=19", "--property=IOSchedulingClass=idle"] + keep + ["--"] + argv,
+                               capture_output=True, timeout=10)
+            if r.returncode == 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
 
 
 def size(n):
@@ -177,6 +227,14 @@ def line(st):
 
 
 def cmd_run(a):
+    if a.background:
+        need_cfg()
+        if running.read():
+            print("A backup or check is already running.")
+        else:
+            background()
+            print("Started: nightdrive backup status follows it.")
+        return 0
     try:
         st = run_backup(a.due)
     except LookupError as e:
@@ -203,19 +261,19 @@ def cmd_run(a):
 
 
 def cmd_status(a):
-    cfg = conf.load()
-    st = conf.read_status()
-    out = {"configured": bool(cfg), "repository": cfg and cfg["repository"], "paths": cfg and cfg["path"],
-           "state": st.get("state"), "error": st.get("error"), "last_try": st.get("last_try"),
-           "last_ok": st.get("last_ok"), "last_prune": st.get("last_prune"), "last_check": st.get("last_check"),
-           "summary": st.get("summary"), "stale": bool(cfg) and stale(st)}
-    out["line"] = line(dict(st, repository=out["repository"]))
+    import overview     # here: it imports this file, as watch.py does
+    if not a.json:
+        conf.load()     # a broken backup.conf is this command's error; --json says it as the problem
+    out = overview.status()
     if a.json:
         print(json.dumps(out, indent=1))
-    else:
-        if cfg:
-            print("Repository: %s\nPaths: %s" % (cfg["repository"], " ".join(cfg["path"])))
-        print(out["line"])
+        return 0
+    if out["configured"]:
+        print("Repository: %s\nPaths: %s" % (out["repository"], " ".join(out["paths"])))
+    print(out["line"])
+    if out["running"]:
+        print("Running now (%s%s)." % (out["running"]["what"], ", %d %%" % out["running"]["percent"]
+                                       if out["running"].get("percent") is not None else ""))
     return 0
 
 
@@ -236,13 +294,18 @@ def keyring_clear(repository):
                    capture_output=True)
 
 
-def keyring_has(repository):
+def keyring_get(repository):
+    """The repository's password in the keyring, or None."""
     r = subprocess.run(["secret-tool", "lookup", "service", conf.KEYRING_SERVICE, "repository", repository],
                        capture_output=True, text=True)
-    return r.returncode == 0 and bool(r.stdout)
+    return r.stdout if r.returncode == 0 and r.stdout else None
 
 
 def cmd_setup(a):
+    if not a.repository:
+        import ask_setup
+        if not ask_setup.fill(a, conf.load()):
+            return 1
     restic.binary()
     old = conf.load()
     if old and old["repository"] != a.repository and not a.force:
@@ -254,6 +317,8 @@ def cmd_setup(a):
     before = conf.raw() or {}
     same = bool(old) and old["repository"] == a.repository
     password_cmd = a.password_cmd or (same and before.get("password-cmd")) or None
+    if password_cmd == conf.keyring_cmd(a.repository):
+        password_cmd = None         # the keyring's own, which a setup again may have to ask for (a lost keyring)
     keep = {k: before[k] for k in conf.KEEP if k in before}
     text = conf.render(a.repository, a.path or before.get("path"), password_cmd, keep)
     cfg = conf.parse(text)
@@ -265,24 +330,28 @@ def cmd_setup(a):
         return 1
     # A password made or typed here goes into the keyring first, as restic reads it through password-cmd; a setup
     # that fails takes it out again, and one that was there before is left as it was
-    generated, stored = None, False
-    if not password_cmd and not keyring_has(a.repository):
+    generated, stored, had = None, False, None if password_cmd else keyring_get(a.repository)
+
+    def undo():
+        if stored and had:
+            keyring_store(a.repository, had)
+        elif stored:
+            keyring_clear(a.repository)
+    if not password_cmd and (not had or (a.existing and not restic.exists(cfg))):
         password = getpass.getpass("The repository's password: ") if a.existing else new_password()
         keyring_store(a.repository, password)
         generated, stored = (None if a.existing else password), True
     if restic.exists(cfg):
         print("Using the repository at %s." % a.repository)
     elif a.existing:
-        if stored:
-            keyring_clear(a.repository)
+        undo()
         print("Can't open the repository with that password (or there is none there).", file=sys.stderr)
         return 1
     else:
         try:
             restic.init(cfg)
         except RuntimeError as e:
-            if stored:
-                keyring_clear(a.repository)
+            undo()
             # Only a repository already there takes --existing: a folder that can't be made (a Storage Box's / rather
             # than its /home) needs another path
             hint = "\nA repository already there? setup --existing asks for its password."
@@ -310,9 +379,13 @@ def cmd_setup(a):
 
 def cmd_snapshots(a):
     cfg = need_cfg()
-    snaps = restic.snapshots(cfg)
+    snaps = kept.snapshots(cfg) if a.cached else None
+    if snaps is None:
+        snaps = kept.refresh_snapshots(cfg)
     if a.json:
-        print(json.dumps(snaps, indent=1))
+        # own: this computer's, as another may share the repository
+        own = {s["id"] for s in kept.own(snaps)}
+        print(json.dumps([dict(s, own=s["id"] in own) for s in snaps], indent=1))
         return 0
     for s in snaps:
         print("%s  %s  %s  %s" % (s.get("short_id", s["id"][:8]), s["time"][:19].replace("T", " "), s.get("hostname"),
@@ -322,10 +395,34 @@ def cmd_snapshots(a):
     return 0
 
 
+def cmd_unreadable(a):
+    cfg = need_cfg()
+    files = kept.unreadable(cfg)
+    count = (conf.read_status().get("summary") or {}).get("unreadable", 0)
+    if a.json:
+        # files null: the last backup was before their names were kept
+        print(json.dumps({"count": count, "files": files}, indent=1))
+        return 0
+    for f in files or []:
+        print("%s  (%s)" % (f["path"], f["error"]))
+    if not count:
+        print("The last backup read every file.")
+    elif not files:
+        print("%d files; the next backup lists them." % count)
+    elif count > len(files):
+        print("… and %d more." % (count - len(files)))
+    return 0
+
+
+def cmd_excludes(a):
+    print(conf.ensure_excludes())
+    return 0
+
+
 def cmd_check(a):
     cfg = need_cfg()
     # Under the run's lock: a backup that read status.json before the check and wrote it after would drop last_check
-    with Lock():
+    with Lock("check"):
         restic.reachable(cfg)
         restic.check(cfg, a.read_data)
         st = conf.read_status()
@@ -384,8 +481,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="nightdrive backup", description="This machine backed up with restic.")
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("setup", help="the repository, its password in the keyring, and the daily timer")
-    s.add_argument("repository",
-                   help="e.g. sftp:backup-server:/home/%s, or a folder on another disk" % socket.gethostname())
+    s.add_argument("repository", nargs="?",
+                   help="asked if none; e.g. sftp:backup-server:/home/%s, or a folder on another disk" % socket.gethostname())
     s.add_argument("--path", action="append", help="what to back up (again for more); the home folder if none")
     s.add_argument("--password-cmd", help="a command that prints the password, instead of the keyring (op read …)")
     s.add_argument("--existing", action="store_true", help="a repository made before: ask for its password")
@@ -396,13 +493,20 @@ def main(argv=None):
     r.add_argument("--due", action="store_true", help="only if the last backup is a day old (the timer's)")
     r.add_argument("--quiet", action="store_true", help="say nothing unless it fails")
     r.add_argument("--json", action="store_true")
+    r.add_argument("--background", action="store_true", help="start it and return at once (status follows it)")
     r.set_defaults(fn=cmd_run)
     st = sub.add_parser("status", help="the last backup, and the last try's state")
     st.add_argument("--json", action="store_true")
     st.set_defaults(fn=cmd_status)
     sn = sub.add_parser("snapshots", help="the backups kept")
     sn.add_argument("--json", action="store_true")
+    sn.add_argument("--cached", action="store_true", help="as the last run saw them, without the network")
     sn.set_defaults(fn=cmd_snapshots)
+    u = sub.add_parser("unreadable", help="the files the last backup couldn't read")
+    u.add_argument("--json", action="store_true")
+    u.set_defaults(fn=cmd_unreadable)
+    ex = sub.add_parser("excludes", help="the path of the file that says what is left out")
+    ex.set_defaults(fn=cmd_excludes)
     c = sub.add_parser("check", help="verify the repository, reading back part of its data")
     c.add_argument("--read-data", default=CHECK_SUBSET, help="how much to read back (default %(default)s)")
     c.set_defaults(fn=cmd_check)

@@ -164,9 +164,10 @@ def notify_problems(n, kind, family):
         out.append("notify: urgency low, normal or critical")
     buttons = n.get("actions", [])
     if not isinstance(buttons, list) or not all(button_ok(b) for b in buttons) or len(
-            [b for b in buttons if not b.get("click")]) > MAX_BUTTONS or len([b for b in buttons if b.get("click")]) > 1:
+            [b for b in buttons if not b.get("click")]) > MAX_BUTTONS or len(
+            [b for b in buttons if b.get("click") and "if" not in b]) > 1:
         out.append(f'notify: actions are at most {MAX_BUTTONS} {{"label": …, "run": [command, args…]}} (and "if": '
-                   '"field"), and one with "click": true')
+                   '"field"), and one with "click": true (more with "if")')
     if "clear" in n and not clear_ok(n["clear"]):
         out.append('notify: clear is {"topic": "…", "match": {"field": "text"}}')
     if "when" in n:

@@ -9,7 +9,8 @@ version from before, somewhere else.
 
 ## Setting it up
 
-Install restic (`sudo dnf install restic`), then give it a repository:
+**Settings › Backup › Set up backup…** asks the place in a terminal, and installs restic if it isn't there. Or by hand:
+`sudo dnf install restic`, then give it a repository:
 
 ```sh
 nightdrive backup setup sftp:backup-box:/laptop     # an SSH host from ~/.ssh/config, a folder of its own per computer
@@ -29,6 +30,19 @@ backups only (so nothing that mounts your files can delete them), give it a host
 add your key with `ssh-copy-id -s -i KEY.pub HOST`. A sub-account writes only under `/home`:
 `sftp:backup-box:/home/laptop`. The timer backs up with no one at the screen, so its key can't ask for a passphrase or
 an agent's approval (1Password's): give the host a key of its own without one (`IdentityFile`, `IdentitiesOnly yes`).
+
+## Is it working?
+
+**Settings › Backup** in the launcher says when the last backup was, where it goes and what to do if something is wrong.
+It reads only this computer, so it opens at once, away from home too. From there:
+
+- **Back up now** runs in the background; the page shows how far it is, and you can close it.
+- **Daily backup** on or off, and when the next one is.
+- **Kept backups**: the list as of the last run (Enter copies an id for `restore`).
+- **What is left out…** opens the file, and **Files that couldn't be read** lists them.
+
+The top bar shows a red box with a cross only when the last try failed or there has been no backup in 3 days; a click
+opens the page, as a click on the notifications does. Out of reach for less, or no backup in 3 days because you turned the daily one off yourself, shows nothing there.
 
 ## What it does
 
@@ -55,9 +69,11 @@ an agent's approval (1Password's): give the host a key of its own without one (`
 ## Commands
 
 ```sh
-nightdrive backup status [--json]           # the last backup, and the last try's state
-nightdrive backup run                       # now (--json for the result)
-nightdrive backup snapshots [--json]        # the backups kept
+nightdrive backup status [--json]           # the last backup, the next one, what runs now, what is wrong
+nightdrive backup run [--background]        # now (--json for the result)
+nightdrive backup snapshots [--json]        # the backups kept (--cached: as the last run saw them, no network)
+nightdrive backup unreadable [--json]       # the files the last backup couldn't read
+nightdrive backup excludes                  # the path of the file of what is left out
 nightdrive backup restore TARGET            # this computer's latest backup into an empty folder (SNAPSHOT TARGET for another)
 nightdrive backup restore TARGET --include ~/Documents/Taxes
 nightdrive backup check [--read-data 100%]  # read back and verify the data

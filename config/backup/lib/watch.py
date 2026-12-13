@@ -43,13 +43,25 @@ def read_state():
 
 
 def timer_active():
-    """Whether the hourly timer is running: True, False, or None when systemctl can't say."""
+    """Whether the hourly timer is running: True, False, or None when systemctl can't say (or isn't asked: the tests'
+    NIGHTDRIVE_BACKUP_NO_TIMER, as in cli.timer)."""
+    if os.environ.get("NIGHTDRIVE_BACKUP_NO_TIMER"):
+        return None
     try:
         r = subprocess.run(["systemctl", "--user", "is-active", cli.TIMER], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return None
     state = r.stdout.strip()
     return True if state in ("active", "activating", "reloading") else False if state else None
+
+
+def off_by_user(active):
+    """The person turned the timer off, and hasn't turned it on again with systemctl."""
+    return conf.timer_off() and active is not True
+
+
+def timer_word(active):
+    return "off by you" if off_by_user(active) else {True: "on", False: "stopped", None: "unknown"}[active]
 
 
 def run_failing(now):
@@ -97,7 +109,7 @@ def check(now=None):
     if not cli.stale(st):
         return None, "not stale"
     active = timer_active()
-    by_user = conf.timer_off() and active is not True     # turned on again with systemctl: no longer off
+    by_user = off_by_user(active)
     last = read_state().get("notified")
     if isinstance(last, (int, float)) and days_between(last, now) < (WEEK_DAYS if by_user else 1):
         return None, "told already"
@@ -106,7 +118,7 @@ def check(now=None):
         return None, "the timer's run tells"
     summary, body = message(st, active, by_user, now)
     return {"summary": summary, "message": body, "last_ok": st.get("last_ok") or "",
-            "timer": "off by you" if by_user else {True: "on", False: "stopped", None: "unknown"}[active],
+            "timer": timer_word(active),
             "timer_stopped": active is False or by_user}, None
 
 

@@ -92,6 +92,7 @@ DictationLevels 1.0 DictationLevels.qml
 TailscaleLevels 1.0 TailscaleLevels.qml
 CompanionLevels 1.0 CompanionLevels.qml
 HubLevels 1.0 HubLevels.qml
+BackupLevels 1.0 BackupLevels.qml
 StatusLevels 1.0 StatusLevels.qml
 RegionLevels 1.0 RegionLevels.qml
 GameModeLevels 1.0 GameModeLevels.qml

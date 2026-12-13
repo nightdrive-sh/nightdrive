@@ -43,6 +43,8 @@ def handle(unit):
         error, at = uf.last_run(unit, now)
         data = {"unit": unit, "description": description, "streak": entry["count"], "notify": notify,
                 "at": uf.iso(at)}
+        if unit in uf.PAGES:
+            data["page"] = uf.PAGES[unit]
         if notify:  # the default rule's notification (#3778): shown only for these
             data["summary"], data["message"] = uf.message(unit, entry, now, description, error)
         signal("unit.failed", data)

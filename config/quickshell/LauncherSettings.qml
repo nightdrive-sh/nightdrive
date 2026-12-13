@@ -60,6 +60,8 @@ Item {
             { kind: "nav", name: "Region", glyph: "calendar-clock", target: "region", summary: Regional.name },   // dates and times (RegionLevels)
             { kind: "nav", name: "Computer name", glyph: "laptop", target: "compname", summary: lv.behave.compName }   // what phones see
         ], lv.behave.remoteLoginItems, [
+            // This computer's backup with restic: its state, back up now (BackupLevels.qml)
+            { kind: "nav", name: "Backup", glyph: "archive", target: "backup", summary: lv.backup.summary || undefined },
             { kind: "nav", name: "Update channel", glyph: "git-branch", target: "channel",
               summary: lv.behave.channel === "dev" ? "development" : (lv.behave.channel === "custom" ? lv.behave.channelBranch || "custom" : lv.behave.channel || undefined) }
         ]),
@@ -95,6 +97,7 @@ Item {
                                               "Region": "date format time clock 24 hour 12 hour am pm week starts monday sunday locale lc_time country",
                                               "Computer name": "hostname rename device localsend airplay ferry phone",
                                               "Remote login": "ssh sshd server remote access terminal sharing",
+                                              "Backup": "back up restore snapshot snapshots restic copy recover files history time machine",
                                               "Update channel": "stable development dev beta branch updates",
                                               "Home Assistant": "home automations buttons lights types",
                                               "App settings": "apps applications preferences",

@@ -8,6 +8,7 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -19,6 +20,10 @@ BACKUP_FLAGS = ["--one-file-system", "--exclude-caches"]
 # This machine's own id: two fresh installs are both "fedora", and may share a repository
 MACHINE_ID = "/etc/machine-id"
 # restic's line for a source path that isn't there (it backs up the rest and exits 3)
+# How many of the files it couldn't read keep their names: all are counted
+UNREADABLE_MAX = 200
+# restic's progress lines a second (RESTIC_PROGRESS_FPS): with --json it writes 60 otherwise
+PROGRESS_FPS = "0.5"
 MISSING = re.compile(r"^(.+) does not exist, skipping$")
 
 
@@ -100,16 +105,50 @@ def init(cfg):
     run(cfg, ["init"])
 
 
-def backup(cfg, excludes, tag):
+def streamed(cfg, args, on_line):
+    """restic ARGS with each line of its output given to on_line as it comes. Returns (exit code, stderr)."""
+    p = subprocess.Popen([binary()] + args, env=dict(env(cfg), RESTIC_PROGRESS_FPS=PROGRESS_FPS), text=True,
+                         errors="replace", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    err = []
+    # stderr in a thread of its own: thousands of unreadable files would fill its pipe and stop restic
+    reader = threading.Thread(target=lambda: err.extend(p.stderr), daemon=True)
+    reader.start()
+    try:
+        for line in p.stdout:
+            on_line(line)
+        code = p.wait()
+    except BaseException:
+        p.kill()
+        p.wait()
+        raise
+    reader.join()
+    p.stdout.close(), p.stderr.close()
+    return code, "".join(err)
+
+
+def backup(cfg, excludes, tag, progress=None):
     """One backup of the configured paths. Returns restic's summary: files_new, files_changed, data_added,
     total_files_processed, total_bytes_processed, total_duration, snapshot_id. Exit 3 (some files couldn't be read,
     a socket or a file removed mid-run, a path that isn't there) still made a snapshot, so it isn't a failure here:
     the files not read are counted in "unreadable", and the paths not there listed in "missing" (cli.py makes those
-    an error). restic 0.19 writes the errors to stderr, the summary to stdout: both are read."""
+    an error). The names of the files not read are in "unreadable_files" ([{path, error}], UNREADABLE_MAX of them).
+    restic 0.19 writes the errors to stderr, the summary to stdout: both are read. progress: called with each of
+    restic's status messages as it runs ({percent_done, bytes_done, total_bytes…})."""
     args = ["backup", "--json", "--tag", ",".join(tags(tag)), "--exclude-file", str(excludes)] + BACKUP_FLAGS
-    r = run(cfg, args + cfg["path"], check=False)
-    summary, unreadable, missing = None, 0, []
-    for line in (r.stdout or "").splitlines() + (r.stderr or "").splitlines():
+    lines = []
+
+    def on_line(line):
+        # The status lines aren't kept: a first backup of hours has thousands
+        if '"message_type":"status"' not in line:
+            lines.append(line)
+        elif progress:
+            try:
+                progress(json.loads(line))
+            except ValueError:
+                pass
+    code, stderr = streamed(cfg, args + cfg["path"], on_line)
+    summary, unreadable, files, missing, seen = None, 0, [], [], set()
+    for line in lines + stderr.splitlines():
         gone = MISSING.match(line.strip())
         if gone:
             missing.append(gone.group(1))
@@ -123,10 +162,17 @@ def backup(cfg, excludes, tag):
         if msg.get("message_type") == "summary":
             summary = msg
         elif msg.get("message_type") == "error":
+            # A folder it can't open gives two: from counting the files, and from backing them up
+            if msg.get("item") and msg["item"] in seen:
+                continue
+            seen.add(msg.get("item"))
             unreadable += 1
-    if r.returncode not in (0, 3) or not summary:
-        raise RuntimeError("restic backup: %s" % (last_error(r.stderr or "") or "exit %d" % r.returncode))
-    summary.update(unreadable=unreadable, missing=missing)
+            if len(files) < UNREADABLE_MAX and msg.get("item"):
+                # "open /home/you/x: permission denied": the path is there already
+                files.append({"path": msg["item"], "error": error_text(line.strip()).rpartition(": ")[2]})
+    if code not in (0, 3) or not summary:
+        raise RuntimeError("restic backup: %s" % (last_error(stderr) or "exit %d" % code))
+    summary.update(unreadable=unreadable, unreadable_files=files, missing=missing)
     return summary
 
 
@@ -156,6 +202,11 @@ def check(cfg, subset):
     """The repository's structure, and SUBSET (e.g. "5%") of its data read back and verified."""
     unlock_stale(cfg)
     run(cfg, ["check", "--read-data-subset", subset])
+
+
+def size(cfg):
+    """The bytes the repository takes where it is (every computer's that shares it)."""
+    return json.loads(run(cfg, ["stats", "--mode", "raw-data", "--json"]).stdout)["total_size"]
 
 
 def snapshots(cfg, *filters):

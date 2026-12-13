@@ -37,7 +37,8 @@
         "notify": "true when this is the failure Nightdrive tells you of: it keeps failing (the notification's)",
         "summary": "the notification's title, \"… keeps failing\" (only with notify)",
         "message": "how often since when, its last error and the log's command (only with notify)",
-        "at": "when the failed run's output began (ISO time): where Show the log opens Logs"
+        "at": "when the failed run's output began (ISO time): where Show the log opens Logs",
+        "page": "the launcher's level that shows the service's state, when it has one (backup): the notification opens it"
       },
       "key": "unit",
       "examples": [
@@ -59,6 +60,19 @@
           }
         ],
         "actions": [
+          {
+            "label": "Open",
+            "click": true,
+            "if": "page",
+            "run": [
+              "qs",
+              "ipc",
+              "call",
+              "launcher",
+              "openLevel",
+              "{page}"
+            ]
+          },
           {
             "label": "Show the log",
             "click": true,
@@ -176,6 +190,18 @@
         "app": "Nightdrive",
         "tag": "backup-stale",
         "actions": [
+          {
+            "label": "Open",
+            "click": true,
+            "run": [
+              "qs",
+              "ipc",
+              "call",
+              "launcher",
+              "openLevel",
+              "backup"
+            ]
+          },
           {
             "label": "Back up now",
             "run": [

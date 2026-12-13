@@ -227,6 +227,22 @@ class Command(unittest.TestCase):
                          [("unit.failed", UNIT, 1), ("unit.failed", UNIT, 2)])
         self.assertEqual(self.sent()[0][1]["description"], "Test service")
 
+    def test_backup_opens_its_page(self):
+        # #1615: the click opens Settings › Backup, and Show the log is a button beside it; other units' click is the log
+        sys.path.insert(0, os.path.join(HERE, "../../signals"))
+        import actions, catalog, rules_defaults
+        rule = rules_defaults.rules(catalog.load()[0])["unit.failed"]
+        self.run_cmd(UNIT)
+        self.run_cmd("nightdrive-backup.service")
+        (_, other), (_, backup) = self.sent()
+        self.assertNotIn("page", other)
+        shown = actions.filled(rule["do"][0], {"t": "unit.failed", "data": backup})["actions"]
+        self.assertEqual([(b["label"], b.get("click")) for b in shown], [("Open", True), ("Show the log", None)])
+        self.assertEqual(shown[0]["run"], ["qs", "ipc", "call", "launcher", "openLevel", "backup"])
+        shown = actions.filled(rule["do"][0], {"t": "unit.failed", "data": other})["actions"]
+        self.assertEqual([(b["label"], b.get("click")) for b in shown], [("Show the log", True)])
+        self.assertTrue(rule["do"][0]["actions"][1]["click"], "the rule itself isn't changed by filling it")
+
     def test_recover_ends_the_streak_once(self):
         path = os.path.join(self.tmp.name, "state.json")
         uf.save({UNIT: {"count": 4, "since": 100, "last": 200, "notified": 150}}, path)

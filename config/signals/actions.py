@@ -146,6 +146,11 @@ def filled(a, msg):
         # A button with "if": "field" only when the signal has that field, not empty (Calendar's Join, with a link)
         out["actions"] = [{k: v for k, v in b.items() if k != "if"} | {"run": [fill(x, msg) for x in b["run"]]}
                           for b in out["actions"] if "if" not in b or present(msg, b["if"])]
+        # The card's click is the first that has it; another one's is a button here (a failed backup opens its page, and
+        # Show the log, the click of the other units, stands beside it)
+        clicks = [b for b in out["actions"] if b.get("click")]
+        for b in clicks[1:]:
+            del b["click"]
     if isinstance(out.get("clear"), dict):
         out["clear"] = {**out["clear"], "match": {k: fill(v, msg) for k, v in (out["clear"].get("match") or {}).items()}}
     if isinstance(out.get("args"), dict):

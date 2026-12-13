@@ -136,9 +136,13 @@ def timer_off(off=None):
 def write_atomic(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix="." + path.name)
-    with os.fdopen(fd, "w") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except OSError:         # a full disk: each try would leave its file behind, running.py's every 2 seconds
+        os.unlink(tmp)
+        raise
 
 
 def now():

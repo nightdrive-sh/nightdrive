@@ -25,6 +25,8 @@ import time
 FAILS = 3                    # failures in a row before the notification
 NETWORK_AGE = 2 * 3600       # and, for a unit that needs the network, the streak's age
 QUIET = 24 * 3600            # at most one notification per unit per this
+# A unit whose state has a page in the launcher: its notification opens that (the level's name)
+PAGES = {"nightdrive-backup.service": "backup"}
 FORGET = 7 * 24 * 3600       # a unit that hasn't failed for this long is dropped from the state
 # The user manager's "Finished UNIT" (job done) message: a successful run (sd-messages.h SD_MESSAGE_UNIT_STARTED)
 FINISHED = "39f53479d3a045ac8e11786248231fbf"

@@ -114,6 +114,13 @@ case $kind in
     f=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/hub/status.json
     if [[ -f $f && $(jq -r '.state // ""' "$f" 2>/dev/null) == hub_changed ]]; then emit shield-alert "" critical
     else emit "" ""; fi ;;
+  backup)
+    # Only while the last backup failed or none has gone through in 3 days (#1615): nightdrive backup status decides
+    # (config/backup/lib/overview.py, problem.alert) and reads only this computer's files, never the repository. A
+    # click opens Settings › Backup. Not set up: nothing runs here
+    [[ -f ${XDG_CONFIG_HOME:-$HOME/.config}/nightdrive/backup.conf ]] || { emit "" ""; exit; }
+    if [[ $(~/.local/bin/nightdrive backup status --json 2>/dev/null | jq -r '.problem.alert // false') == true ]]; then emit archive-x "" critical
+    else emit "" ""; fi ;;
   printers)
     # Only while a job waits or prints, or a printer here has stopped with an error (a jam, a door open), from the
     # state file nightdrive-printers.service writes (config/printers/service.py). Red while a job's printer is in

@@ -5,7 +5,7 @@ import Quickshell
 // entered; the optional ones in Launcher.qml: extShift, extCtrl, extDelete, extMove, topRow, liveText). Kept apart from
 // Launcher.qml so a new Levels file goes in this list only, and the launcher's other parts reach one with
 // launcher.levels.<name> (Settings moving to an app of its own, #1833, takes its files out of here).
-// WifiLevels, BluetoothLevels, PrintersLevels, SoundLevels (Sound, Headphones), DictationLevels (Sound › Dictation), TailscaleLevels, CompanionLevels, HubLevels, StatusLevels, MirroringLevels, HomeLevels
+// WifiLevels, BluetoothLevels, PrintersLevels, SoundLevels (Sound, Headphones), DictationLevels (Sound › Dictation), TailscaleLevels, CompanionLevels, HubLevels, BackupLevels, StatusLevels, MirroringLevels, HomeLevels
 // (Home Assistant), DefaultAppsLevels, AppKeyLevels (App shortcuts), BehaviourLevels (Mouse, Launcher, Firefox, Computer
 // name, Remote login, Notifications, Crash reports, Update channel), RegionLevels, InstallLevels, ToolsLevels (Clipboard, Emoji,
 // Snippets), RemindLevels, ScheduleLevels, RulesLevels (the signal bus's), PlacesLevels, SessionsLevels (Claude Code's), AppearanceLevels (Top bar, Screensaver), BottomBarLevels, DisplayLevels (Display, Battery), GameModeLevels, RemoveLevels, PasswordLevels (with
@@ -23,6 +23,7 @@ Item {
     property alias ts: tsLv
     property alias companion: compLv
     property alias hub: hubLv
+    property alias backup: backupLv
     property alias stats: statsLv
     property alias mirror: mirrorLv
     property alias home: homeLv
@@ -60,7 +61,7 @@ Item {
     // Personal additions from a private overlay: local/LauncherExtension.qml (not in the repo, see README). It may add
     // root items and whole levels; shell.qml sets the launcher's extSource when the file exists
     readonly property var ext: extLoader.item
-    readonly property var exts: [wifiLv, btLv, printersLv, soundLv, dictLv, tsLv, compLv, hubLv, statsLv, mirrorLv, homeLv, defsLv, akeysLv, behaveLv, regionLv, instLv, toolsLv, remindLv, scheduleLv, rulesLv, placesLv, sessionsLv, lookLv, bottomLv, dispLv, gameModeLv, rmLv, pwLv, themesLv, gamesLv, cwriteLv, caccessLv, askPrefsLv, askLv, askHistLv, webLv, aboutLv].concat(pluginExts, ext ? [ext] : [])
+    readonly property var exts: [wifiLv, btLv, printersLv, soundLv, dictLv, tsLv, compLv, hubLv, backupLv, statsLv, mirrorLv, homeLv, defsLv, akeysLv, behaveLv, regionLv, instLv, toolsLv, remindLv, scheduleLv, rulesLv, placesLv, sessionsLv, lookLv, bottomLv, dispLv, gameModeLv, rmLv, pwLv, themesLv, gamesLv, cwriteLv, caccessLv, askPrefsLv, askLv, askHistLv, webLv, aboutLv].concat(pluginExts, ext ? [ext] : [])
     // A plugin's row above the search field (topRow; Deck's player): the first file that has one. ↑ from the list's first
     // row selects it, its keys then go to topKey(event), and Ctrl+Space anywhere to topPress()
     readonly property var topExt: exts.find(e => e.topRow) || null
@@ -76,6 +77,7 @@ Item {
     TailscaleLevels { id: tsLv; launcher: root.launcher }
     CompanionLevels { id: compLv; launcher: root.launcher }
     HubLevels { id: hubLv; launcher: root.launcher }
+    BackupLevels { id: backupLv; launcher: root.launcher }
     StatusLevels { id: statsLv; launcher: root.launcher }
     RegionLevels { id: regionLv; launcher: root.launcher }
     MirroringLevels { id: mirrorLv; launcher: root.launcher }
