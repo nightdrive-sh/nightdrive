@@ -36,7 +36,7 @@ the window closes (detached), and one that fails partway has "error" beside what
   version-contents SNAPSHOT PATH   what the folder had in that backup
   version-peek SNAPSHOT PATH --slot SLOT [--size N] [--long]   peek of a version, fetched into the window's slot
   version-restore SNAPSHOT PATH [--replace]   beside the present one, or in its place   undo: trash it; version-back
-  version-back PATH ID         the version at PATH to the trash, the one it replaced (ID) back
+  version-back PATH ID INODE   the version at PATH to the trash, the one it replaced (ID, INODE) back
 
 `cli.py --args-from -` reads the command's arguments from stdin instead, separated by NUL (no NUL after the last, so
 an empty last argument stays): the window runs every change so (Ops.qml), as 20 000 paths in argv pass ARG_MAX and the
@@ -80,7 +80,7 @@ def progress(done, total, name, **more):
 def with_undo(result):
     """The undo command for a change's result, which the window keeps as it is"""
     if result.get("replaced"):
-        result["undo"] = ["version-back", "--"] + result["made"] + [result["replaced"]]
+        result["undo"] = ["version-back", "--"] + result["made"] + [result["replaced"], str(result["inode"])]
     elif result.get("made"):
         result["undo"] = ["trash", "--"] + result["made"]
     elif result.get("moved"):
@@ -192,7 +192,7 @@ def run(a):
     if v == "version-restore":
         return with_undo(versions.restore(a.snapshot, a.path, a.replace, progress))
     if v == "version-back":
-        return versions.back(a.path, a.id)
+        return versions.back(a.path, a.id, a.inode)
     if v == "rename":
         return with_undo(fsops.rename(a.path, a.name))
     if v == "new":
@@ -283,6 +283,7 @@ def parser():
         elif verb == "version-restore":
             s.add_argument("--replace", action="store_true")
     s = sub.add_parser("version-back"); s.add_argument("path"); s.add_argument("id")
+    s.add_argument("inode", type=int)
     return p
 
 

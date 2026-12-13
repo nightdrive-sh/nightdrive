@@ -66,6 +66,29 @@ class Versions(unittest.TestCase):
         self.cli(*d["undo"])
         self.assertEqual((self.names(), self.file.read_text(), self.trashed()), ([self.file.name], "now", ["then"]))
 
+    def test_an_undo_after_the_trash_was_emptied_keeps_the_version(self):
+        d = self.cli("version-restore", "--replace", self.sid, self.file)[-1]
+        self.cli("trash-empty")
+        self.assertIn("isn't in the trash any more", self.cli(*d["undo"], ok=False))
+        self.assertEqual(self.file.read_text(), "then")
+        other = self.home / "Other" / self.file.name        # takes the same name in the trash
+        other.parent.mkdir()
+        other.write_text("other")
+        self.cli("trash", "--", other)
+        self.assertIn("isn't in the trash any more", self.cli(*d["undo"], ok=False))
+        self.assertEqual((self.file.read_text(), other.exists(), self.trashed()), ("then", False, ["other"]))
+
+    def test_through_a_linked_folder(self):
+        link = self.home / "link"
+        link.symlink_to(self.docs)
+        out = self.cli("version-list", link / self.file.name)
+        self.assertEqual(out[-1]["versions"], 1)
+        self.assertEqual(self.cli("version-list", f"{link}/")[-1]["versions"], 1)
+        d = self.cli("version-restore", "--replace", self.sid, link / self.file.name)[-1]
+        self.assertEqual((d["made"], self.file.read_text()), ([str(link / self.file.name)], "then"))
+        self.cli(*d["undo"])
+        self.assertEqual(self.file.read_text(), "now")
+
     def test_a_deleted_one_goes_to_its_place(self):
         self.file.unlink()
         self.assertEqual(self.cli("version-restore", self.sid, self.file)[-1]["made"], [str(self.file)])

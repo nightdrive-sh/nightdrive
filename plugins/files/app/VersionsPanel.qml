@@ -29,11 +29,11 @@ Item {
         const f = app.marked.length ? app.marked[0] : app.picked
         if (f) show(f.path); else askFolder()
     }
-    function askFolder() { if (!app.trashShown && !app.readOnly()) show(app.path) }
-    function show(p) {
+    function askFolder() { if (!app.trashShown && !app.readOnly()) show(app.path, true) }
+    function show(p, inside) {
         if (app.pickRequest) return
         if (!configured) { app.say("Backup isn't set up: Settings › Backup", true); return }
-        model.open(p, true)
+        model.open(p, !!inside)
         panel.visible = true
         focusKeys()
     }
@@ -53,7 +53,7 @@ Item {
         if (replace && !f.here) replace = false
         if (replace && !confirm.visible) {
             confirm.question = "Replace “" + f.name + "” with the one from " + Words.when(f.time, Regional.region) + "?"
-            confirm.detail = "The present one goes to the trash" + (f.dir ? ", with everything made in it since." : ".") + " Undo puts it back."
+            confirm.detail = "The present one goes to the trash" + (f.dir ? ", with what was made in it since and what the backup leaves out (caches, node_modules …)." : ".") + " Undo puts it back."
             confirm.visible = true
             return
         }
@@ -182,7 +182,7 @@ Item {
                 elide: Text.ElideRight
                 text: model.loading ? (model.slow ? "No answer for a while: the backup is far away or slow. Esc stops."
                                                   : model.of && !model.level ? model.looked + " of " + model.of + " backups" : "Asking the backup")
-                    : !model.level && model.end && model.rows.length && model.end.left_out ? "Not backed up any more: " + model.end.left_out : ""
+                    : !model.level && model.end && model.rows.length ? Words.besides(model.end) : ""
                 color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
             }
         }

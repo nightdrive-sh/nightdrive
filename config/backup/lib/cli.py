@@ -534,6 +534,9 @@ def main(argv=None):
     except (LookupError, RuntimeError, ValueError) as e:
         print(e, file=sys.stderr)
         return 1
+    except OSError as e:        # a full disk, a folder that can't be written to: in words, not a traceback
+        print("%s%s" % (e.strerror or e, ": %s" % e.filename if e.filename else ""), file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

@@ -65,6 +65,12 @@ class Names(unittest.TestCase):
         self.assertEqual(versions.dated("report.pdf", "2026-12-10 21.10", False), "report (2026-12-10 21.10).pdf")
         self.assertEqual(versions.dated("old.tar.gz", "D", False), "old (D).tar.gz")
         self.assertEqual(versions.dated("v1.2", "D", True), "v1.2 (D)")
+        for name in ("ä" * 120 + ".pdf", "x" * 255, "a" * 10 + "." + "ä" * 120):
+            long = versions.dated(name, "2026-12-10 21.10", False)
+            self.assertLessEqual(len(os.fsencode(long)), 255)
+            self.assertIn(" (2026-12-10 21.10)", long)
+            long.encode()                   # no character cut in half
+        self.assertTrue(versions.dated("ä" * 120 + ".pdf", "D", False).endswith("ä (D).pdf"))
         self.assertEqual(versions.dated(".bashrc", "D", False), ".bashrc (D)")
 
 
@@ -178,6 +184,63 @@ class Whole(unittest.TestCase):
         self.assertEqual({n: e["here"] for n, e in got.items()}, {"re*port.txt": False, os.fsdecode(b"caf\xe9"): True})
         self.assertEqual(lines("versions", self.docs + "/no", "--at", sid, "--json")[0], 1)
         self.assertEqual(len(self.versions(os.fsdecode(os.fsencode(self.docs) + b"/caf\xe9"))[0]), 1)
+        with open(os.fsencode(self.docs) + b"/b\xe2\x82x", "w") as f:     # a character cut short: two bytes, one by Python
+            f.write("x")
+        self.backup()
+        self.assertEqual(len(self.versions(os.fsdecode(os.fsencode(self.docs) + b"/b\xe2\x82x"))[0]), 1)
+
+    def test_a_snapshot_that_cant_be_read_doesnt_hide_the_others(self):
+        write(self.file, "one")
+        first = self.backup()
+        before = self.packs()
+        write(self.file, "two, gone")
+        self.backup()
+        damaged = self.packs() - before
+        write(self.file, "three, the last")
+        last = self.backup()
+        for p in damaged:
+            os.chmod(p, 0o600)
+            os.unlink(p)
+        shutil.rmtree(HOME + "/.cache/restic")
+        for path in (self.file, self.docs):
+            got, end = self.versions(path)
+            self.assertEqual([v["snapshot"] for v in got], [last, first], path)
+            self.assertEqual(end["unread"], 1)
+
+    def packs(self):
+        return {os.path.join(d, f) for d, _, fs in os.walk(self.repo + "/data") for f in fs}
+
+    def test_a_file_that_was_a_folder_and_back(self):
+        write(self.docs + "/was/x", "1")
+        write(self.docs + "/now", "1")
+        sid = self.backup()
+        shutil.rmtree(self.docs + "/was")
+        write(self.docs + "/was", "file")
+        os.unlink(self.docs + "/now")
+        os.mkdir(self.docs + "/now")
+        self.assertEqual([(v["snapshot"], v["kind"]) for v in self.versions(self.docs + "/was")[0]], [(sid, "dir")])
+        self.assertEqual([(v["snapshot"], v["kind"]) for v in self.versions(self.docs + "/now")[0]], [(sid, "file")])
+
+    def test_a_reinstalled_computer_finds_its_host_names(self):
+        write(self.file, "one")
+        sid = self.backup()
+        old, restic.machine_tag = restic.machine_tag, lambda: "machine-new"
+        try:
+            self.assertEqual([v["snapshot"] for v in self.versions(self.file)[0]], [sid])
+        finally:
+            restic.machine_tag = old
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes into a read-only folder")
+    def test_into_a_read_only_folder_says_so(self):
+        write(self.file, "one")
+        sid = self.backup()
+        os.chmod(self.docs, 0o555)
+        try:
+            code, out, err = lines("fetch", sid, self.file)
+        finally:
+            os.chmod(self.docs, 0o755)
+        self.assertEqual((code, out), (1, []))
+        self.assertIn("Nothing can be restored into", err)
 
     def test_a_deleted_one_comes_back_to_its_place(self):
         write(self.file, "one")

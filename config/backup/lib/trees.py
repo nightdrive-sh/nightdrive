@@ -78,6 +78,10 @@ class Reader:
 
     def read(self, args):
         """restic's output, or None when the path isn't in the snapshot."""
+        return self.said(args)[0]
+
+    def said(self, args):
+        """read's, with what restic said on stderr."""
         p = self._start(args)
         try:
             out, err = p.communicate()
@@ -90,9 +94,9 @@ class Reader:
         if p.returncode:
             why = restic.last_error(err)
             if ABSENT.search(why):
-                return None
+                return None, err
             raise RuntimeError("restic %s: %s" % (args[0], why or "exit %d" % p.returncode))
-        return out
+        return out, err
 
     def entries(self, snapshot, folder):
         """The folder's entries in the snapshot by name ({name: restic's node}), or None when it has no such folder."""
@@ -104,10 +108,18 @@ class Reader:
         args = ["find", "--json"]
         for s in snapshots:
             args += ["--snapshot", s]
-        found = json.loads(self.read(args + ["--", escape(path)]) or "[]")
-        # restic writes a byte that isn't UTF-8 as U+FFFD here: the pattern has matched the real name
-        want = os.fsencode(path).decode("utf-8", "replace")
-        return {f["snapshot"]: m for f in found for m in f.get("matches") or [] if m["path"] == want}
+        out, err = self.said(args + ["--", escape(path)])
+        try:
+            found = json.loads(out or "[]")
+        except ValueError:          # a damaged snapshot: words among the JSON, and exit 0 all the same
+            raise RuntimeError("restic find: %s" % (restic.last_error(err) or "unreadable answer")) from None
+
+        # restic writes bytes that aren't UTF-8 as U+FFFD here (Go one for each, Python one for a cut character): the
+        # pattern has matched the real name
+        def seen(p):
+            return re.sub("\ufffd+", "\ufffd", p)
+        want = seen(os.fsencode(path).decode("utf-8", "replace"))
+        return {f["snapshot"]: m for f in found for m in f.get("matches") or [] if seen(m["path"]) == want}
 
     def differ(self, older, newer, folder):
         """Whether anything under the folder differs between the two: what files hold, not their inode or ctime."""

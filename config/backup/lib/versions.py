@@ -9,8 +9,9 @@ A version is shown when it differs from the one after it, at the newest backup t
 and time tell, and where only its times differ, what it holds. A folder's: anything under it.
 
 --json is a JSON object a line, as they are found, since the repository may be far away: {"looked", "of"} and
-{"version": {snapshot, time, kind, size, items, modified, current}}, last {"done", "versions", "snapshots", "left_out"}.
-current: the file is the same now. left_out: why the backups don't hold the path (leftout.py), or null.
+{"version": {snapshot, time, kind, size, items, modified, current}}, last {"done", "versions", "snapshots", "unread", "left_out"}.
+The first also has "path", the one looked for: a folder above it that is a link is followed, as the backup has the file
+where it really is; with a / at its end, the path itself too. unread: snapshots that couldn't be read. current: the file is the same now. left_out: why the backups don't hold the path (leftout.py), or null.
 
 fetch never writes over anything: where the name is taken, the version goes beside with its backup's date in its name.
 It is restored under a hidden name in the folder first, so one cut short leaves nothing that looks whole.
@@ -21,6 +22,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import stat
 import sys
 import tempfile
@@ -32,6 +34,7 @@ import trees
 
 # restic runs at a time over a folder's snapshots: each is an ssh connection of its own (a Storage Box takes 10)
 AT_ONCE = 4
+NAME_MAX = 255      # bytes in a file's name
 KINDS = {"file": "file", "dir": "dir", "symlink": "link"}
 
 
@@ -53,7 +56,16 @@ def say(obj):
 
 
 def full(path):
-    return os.path.abspath(os.path.expanduser(path))
+    """The path written out, its links as they are; a / at its end stays (real)."""
+    end = "/" if path.endswith("/") else ""
+    path = os.path.abspath(os.path.expanduser(path))
+    return path if path == "/" else path + end
+
+
+def real(path):
+    """Where the backups have it: they hold a link as a link, so nothing is under ~/link in them."""
+    up, name = os.path.split(path)
+    return os.path.join(os.path.realpath(up), name) if name else os.path.realpath(path)
 
 
 def moment(stamp):
@@ -78,9 +90,32 @@ def reach(cfg):
 
 
 def holding(cfg, path):
-    """This computer's snapshots that may hold path, newest first."""
-    return [s for s in kept.own(restic.snapshots(cfg, "--no-lock"))
-            if any(leftout.inside(path, p) or leftout.inside(p, path) for p in s.get("paths") or [])]
+    """This computer's snapshots that may hold path, newest first. A reinstalled one has none of its own yet: its host
+    name's then, as restic.latest_own takes."""
+    snaps = restic.snapshots(cfg, "--no-lock")
+    own = kept.own(snaps) or sorted((s for s in snaps if s.get("hostname") == socket.gethostname()),
+                                    key=lambda s: s["time"], reverse=True)
+    return [s for s in own if any(leftout.inside(path, p) or leftout.inside(p, path) for p in s.get("paths") or [])]
+
+
+def or_error(fn, *args):
+    """fn's answer, or the RuntimeError it raised: one snapshot that can't be read doesn't hide the others."""
+    try:
+        return fn(*args)
+    except RuntimeError as e:
+        return e
+
+
+def find(reader, pool, snaps, path):
+    """{snapshot id: node or the error}. All at once; when that fails, each on its own, so the rest are still found."""
+    ids = [s["id"] for s in snaps]
+    try:
+        return reader.find(ids, path)
+    except RuntimeError:
+        out = {}
+        for sid, one in zip(ids, pool.map(lambda sid: or_error(reader.find, [sid], path), ids)):
+            out.update({sid: one} if isinstance(one, RuntimeError) else one)
+        return out
 
 
 def holds(node):
@@ -94,14 +129,17 @@ def is_folder(reader, snaps, path):
         return os.path.isdir(path) and not os.path.islink(path)
     up, name = os.path.split(path)
     for s in snaps:
-        node = (reader.entries(s["id"], up) or {}).get(name)
+        entries = or_error(reader.entries, s["id"], up)
+        node = entries.get(name) if isinstance(entries, dict) else None
         if node:
             return node["type"] == "dir"
     return None
 
 
 def file_versions(reader, pool, snaps, path):
-    found = reader.find([s["id"] for s in snaps], path)
+    found = find(reader, pool, snaps, path)
+    for sid in [sid for sid, node in found.items() if isinstance(node, RuntimeError)]:
+        yield {"unread": found.pop(sid)}
     have = [(s, found[s["id"]]) for s in snaps if s["id"] in found and found[s["id"]]["type"] in ("file", "symlink")]
     up, name = os.path.split(path)
 
@@ -117,8 +155,8 @@ def file_versions(reader, pool, snaps, path):
         if shape(x) == shape(y) and times(x) != times(y):
             unsure[a["id"]] = unsure[b["id"]] = None
     ids = list(unsure)
-    for sid, entries in zip(ids, pool.map(lambda sid: reader.entries(sid, up), ids)):
-        unsure[sid] = (entries or {}).get(name)
+    for sid, entries in zip(ids, pool.map(lambda sid: or_error(reader.entries, sid, up), ids)):
+        unsure[sid] = entries.get(name) if isinstance(entries, dict) else None
 
     def same(a, b):
         (s, x), (t, y) = a, b
@@ -145,12 +183,18 @@ def file_versions(reader, pool, snaps, path):
 def folder_versions(reader, pool, snaps, path):
     """Each as it is known: the first comes after one look, however many snapshots there are."""
     last = None
-    looks = pool.map(lambda s: reader.entries(s["id"], path), snaps)
+    looks = pool.map(lambda s: or_error(reader.entries, s["id"], path), snaps)
+
+    def deep(older, newer):
+        # Not to be told apart: shown, as a version too many loses nothing
+        return or_error(reader.differ, older, newer, path) is not False
     for i, (s, entries) in enumerate(zip(snaps, looks), 1):
-        if entries is not None:
+        if isinstance(entries, RuntimeError):
+            yield {"unread": entries}
+        elif entries is not None:
             here = {n: holds(e) for n, e in entries.items()}
             trees_ = {n: e.get("subtree") for n, e in entries.items()}
-            if last is None or here != last[1] or (trees_ != last[2] and reader.differ(s["id"], last[0], path)):
+            if last is None or here != last[1] or (trees_ != last[2] and deep(s["id"], last[0])):
                 yield {"version": {"snapshot": s["id"], "time": local(s["time"]), "kind": "dir", "size": None,
                                    "items": len(entries), "modified": None, "current": False}}
             last = (s["id"], here, trees_)
@@ -160,21 +204,31 @@ def folder_versions(reader, pool, snaps, path):
 def look(cfg, path, tell):
     """The versions of path, each given to tell as --json prints them."""
     reach(cfg)
-    cfg = trees.session(cfg)
-    snaps, reader, n = holding(cfg, path), trees.Reader(cfg), 0
-    tell({"looked": 0, "of": len(snaps)})
+    cfg, path = trees.session(cfg), real(path)
+    snaps, reader, n, unread = holding(cfg, path), trees.Reader(cfg), 0, []
+    tell({"looked": 0, "of": len(snaps), "path": path})
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
         try:
             folder = is_folder(reader, snaps, path) if snaps else None
-            if folder is not None:
-                for line in (folder_versions if folder else file_versions)(reader, pool, snaps, path):
+            # What is there now first; when no backup has it so, the other: a file that was a folder before
+            for look_as in [] if not snaps else [folder_versions, file_versions] if folder else [file_versions, folder_versions]:
+                unread = []
+                for line in look_as(reader, pool, snaps, path):
+                    if "unread" in line:
+                        unread.append(line["unread"])
+                        continue
                     n += "version" in line
                     tell(line)
+                if n or folder is None:
+                    break
+            if unread and len(unread) == len(snaps):
+                raise unread[0]
         except BaseException:
             reader.stop()                   # before the pool is waited for: its restics would run on to their end
             pool.shutdown(cancel_futures=True)
             raise
-    tell({"done": True, "versions": n, "snapshots": len(snaps), "left_out": leftout.reason(cfg, path)})
+    tell({"done": True, "versions": n, "snapshots": len(snaps), "unread": len(unread),
+          "left_out": leftout.reason(cfg, path)})
 
 
 def contents(cfg, snapshot, path):
@@ -182,7 +236,7 @@ def contents(cfg, snapshot, path):
     reach(cfg)
     reader = trees.Reader(trees.session(cfg))
     try:
-        entries = reader.entries(snapshot, path)
+        entries = reader.entries(snapshot, real(path))
     except BaseException:
         reader.stop()
         raise
@@ -194,11 +248,22 @@ def contents(cfg, snapshot, path):
 
 
 def dated(name, when, is_dir):
-    """"report (2026-12-10 21.10).pdf": sorts by time, and no region's separators that a name can't have."""
+    """"report (2026-12-10 21.10).pdf": sorts by time, and no region's separators that a name can't have. A long name is
+    cut to leave room for the date."""
     stem, suffix = (name, "") if is_dir else os.path.splitext(name)
     if stem.endswith(".tar"):
         stem, suffix = stem[:-4], ".tar" + suffix
-    return "%s (%s)%s" % (stem, when, suffix)
+    if len(os.fsencode(suffix)) > 32:       # no ending, only a dot in a long name
+        stem, suffix = stem + suffix, ""
+    end = " (%s)%s" % (when, suffix)
+    raw, room = os.fsencode(stem), NAME_MAX - len(os.fsencode(end))
+    if len(raw) > room:
+        # Not through half a character; a name that isn't UTF-8 anyway is cut by its bytes
+        cut = raw[:room]
+        while cut and raw[len(cut)] & 0xC0 == 0x80:
+            cut = cut[:-1]
+        stem = os.fsdecode(cut)
+    return stem + end
 
 
 def free(folder, name, when, is_dir):
@@ -215,7 +280,9 @@ def free(folder, name, when, is_dir):
 def fetch(cfg, snapshot, path, into=None, progress=None):
     """The path as the snapshot had it, into the folder (its own by default, made again if it is gone). Returns the
     path it got."""
-    up, name = os.path.split(path)
+    path = path.rstrip("/")
+    # Found where it really is, put where it was asked for: through a link above it, the same folder
+    here, (up, name) = os.path.dirname(path), os.path.split(real(path) if path else "/")
     if not name:
         raise RuntimeError("One file or folder at a time: / can't be brought back whole")
     reach(cfg)
@@ -223,13 +290,16 @@ def fetch(cfg, snapshot, path, into=None, progress=None):
     when = [s["time"] for s in restic.snapshots(cfg, "--no-lock") if s["id"].startswith(snapshot)]
     if len(when) != 1:
         raise RuntimeError("No backup %s (nightdrive backup snapshots lists them)" % snapshot)
-    folder, to, new = into or up, None, []
+    folder, to, new = into or here, None, []
     gone = folder
     while not os.path.lexists(gone):        # the folders made here go again if it doesn't come
         new.append(gone)
         gone = os.path.dirname(gone)
-    os.makedirs(folder, exist_ok=True)
-    part = tempfile.mkdtemp(dir=folder, prefix=".restoring-", suffix=".part")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        part = tempfile.mkdtemp(dir=folder, prefix=".restoring-", suffix=".part")
+    except OSError as e:
+        raise RuntimeError("Nothing can be restored into %s: %s" % (folder, e.strerror)) from None
 
     def on_line(line):
         try:
@@ -292,6 +362,8 @@ def print_version(line):
                                 "%d items" % v["items"] if v["kind"] == "dir" else size(v["size"]),
                                 "  (as it is now)" if v["current"] else ""), flush=True)
     elif line.get("done"):
+        if line["unread"]:
+            print("%d of the %d backups couldn't be read." % (line["unread"], line["snapshots"]), file=sys.stderr)
         if not line["versions"]:
             print("No backup holds it%s." % (": " + line["left_out"] if line["left_out"] else ""))
 

@@ -15,10 +15,17 @@ function when(iso, r, now) {
     return Dates.dayName(d.getDay(), true) + " " + Dates.format(d, "medium", r) + ", " + time
 }
 
+// Under versions found: what else there is to know of them
+function besides(end) {
+    if (end.unread) return end.unread + " of " + end.snapshots + " backups couldn't be read"
+    return end.left_out ? "Not backed up any more: " + end.left_out : ""
+}
+
 // Nothing found: why, from versions' last line ({ snapshots, left_out })
 function none(end) {
     if (!end) return ""
     if (end.left_out) return "The backup doesn't hold it: " + end.left_out + "."
+    if (end.unread) return "None of the backups that could be read has it; " + end.unread + " of " + end.snapshots + " couldn't be."
     if (!end.snapshots) return "There is no backup that could have it yet."
     return end.snapshots === 1 ? "The one backup kept doesn't have it." : "None of the " + end.snapshots + " backups kept has it."
 }

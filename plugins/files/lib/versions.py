@@ -58,7 +58,7 @@ def fetch(snapshot, path, into=None, report=None):
 
 
 def restore(snapshot, path, replace=False, report=None):
-    """{made: [path]}, replaced: the trash's id of the one it took the place of; error when it only got beside it."""
+    """{made: [path]}, replaced and inode: the trash's id and the inode of the one it took the place of; error when it only got beside it."""
     if replace and os.path.lexists(path):
         trash._refuse_kept(Path(path))     # asked before anything is fetched
     if report:
@@ -80,14 +80,24 @@ def restore(snapshot, path, replace=False, report=None):
     except OSError as e:
         trash.restore([item])
         return {"made": [made], "error": f"Not replaced ({e.strerror or e}). {beside}"}
-    return {"made": [path], "replaced": item}
+    return {"made": [path], "replaced": item, "inode": trash._parts(item)[1].lstat().st_ino}
 
 
-def back(path, item):
-    """The undo of a replace: the version to the trash, the one it replaced back."""
-    if os.path.lexists(path):
-        trash.trash_one(path)
-    return trash.restore([item])
+def back(path, item, inode):
+    """The undo of a replace: the version to the trash, the one it replaced back. Only while that one is in the trash:
+    once it has been emptied another file may have its name there, and the version is then all there is."""
+    gone = Refused(f"Not undone: the {os.path.basename(path)} from before isn't in the trash any more.")
+    try:
+        info, held = trash._parts(item)
+        if held.lstat().st_ino != inode or trash.read_info(info)[0] != path:
+            raise gone
+    except OSError:
+        raise gone
+    version = trash.trash_one(path) if os.path.lexists(path) else None
+    out = trash.restore([item])
+    if out["left"] and version:
+        trash.restore([version])
+    return out
 
 
 def look(snapshot, path, slot, size=0, long=False):

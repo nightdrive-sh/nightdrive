@@ -29,17 +29,18 @@ QtObject {
             snapshot: level.snapshot, time: level.time, here: e.here, current: false, member: "", opens: "⏎ restores it", waits: waiting }))
         : found.map(v => ({
             path: v.snapshot + ":" + path, at: path, name: Format.base(path), dir: v.kind === "dir", link: v.kind === "link", size: v.size,
-            items: v.items, snapshot: v.snapshot, time: v.time, here: present, current: v.current, member: "", opens: "⏎ restores it", waits: waiting }))
+            items: v.items, snapshot: v.snapshot, time: v.time, here: true, current: v.current, member: "", opens: "⏎ restores it", waits: waiting }))
     readonly property string waiting: "Getting it from the backup…"
-    property bool present: true           // something is at path now
+    // The folder on show rather than a row: when its path is a link, the folder it leads to is meant, not the link
+    property bool inside: false
     readonly property var picked: rows[current] || null
 
-    function open(p, there) {
+    function open(p, folder) {
         stop()
-        path = p; present = there; found = []; end = null; levels = []; looked = 0; of = 0; current = 0
-        read(["version-list", Format.wire(p)])
+        path = p; inside = folder; found = []; end = null; levels = []; looked = 0; of = 0; current = 0
+        read(["version-list", Format.wire(p) + (folder && p !== "/" ? "/" : "")])
     }
-    function again() { level ? enter(levels.length - 1) : open(path, present) }
+    function again() { level ? enter(levels.length - 1) : open(path, inside) }
     function into(row) {
         if (!row || !row.dir) return
         stop()
@@ -55,7 +56,7 @@ QtObject {
         error = ""
         levels = levels.slice(0, -1)
         current = was
-        if (!level && !end) open(path, present)
+        if (!level && !end) open(path, inside)
         return true
     }
     function stop() { next = null; loading = false; wait.stop(); slow = false; if (reader.running) reader.running = false }
@@ -72,7 +73,7 @@ QtObject {
     function took(d) {
         wait.restart(); slow = false
         if (d.version) found = found.concat([d.version])
-        else if (d.looked !== undefined) { looked = d.looked; of = d.of }
+        else if (d.looked !== undefined) { looked = d.looked; of = d.of; if (d.path && inside) path = d.path }
         else if (d.done) end = d
         else if (d.entries && level) {
             // Those that aren't here now first: they are what one looks for

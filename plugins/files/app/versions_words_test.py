@@ -22,7 +22,7 @@ ShellRoot {
             const r = { medium: "d MMM yyyy", time: "HH:mm" }, now = new Date(2026, 11, 13, 0, 10)
             console.warn("RESULT " + JSON.stringify({
                 when: ["2026-12-13T00:05:00", "2026-12-12T23:50:00", "2026-12-08T21:09:00", ""].map(t => Words.when(t, r, now)),
-                none: [{ left_out: "why", snapshots: 3 }, { snapshots: 0 }, { snapshots: 1 }, { snapshots: 7 }, null].map(Words.none) }))
+                none: [{ left_out: "why", snapshots: 3 }, { snapshots: 0 }, { snapshots: 1 }, { snapshots: 7 }, null, { snapshots: 7, unread: 2 }].map(Words.none) }))
             Qt.quit()
         }
     }
@@ -47,6 +47,7 @@ class Words(unittest.TestCase):
         self.assertIn("one backup", out["none"][2])
         self.assertIn("None of the 7", out["none"][3])
         self.assertEqual(out["none"][4], "")
+        self.assertIn("2 of 7", out["none"][5])
 
 
 if __name__ == "__main__":
