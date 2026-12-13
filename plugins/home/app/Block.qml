@@ -21,11 +21,13 @@ Item {
 
     readonly property var files: ({ light: "LightBlock.qml", lights: "LightsBlock.qml", "switch": "SwitchBlock.qml", button: "ButtonBlock.qml",
         slider: "SliderBlock.qml", climate: "ClimateBlock.qml", sensor: "SensorBlock.qml", cover: "CoverBlock.qml", lock: "LockBlock.qml" })
+    // Picked shows only while the keys are on the page: with them in the sidebar the page's first block, picked as it
+    // came, stood lit as if the keys were there (#5099)
     Loader {
         id: loader
         Component.onCompleted: setSource(root.known ? root.files[root.block.type] : "UnknownBlock.qml", {
             c: root.c, store: root.page.store, room: root.page.room, block: root.block, card: Qt.binding(() => root.card),
-            selected: Qt.binding(() => root.page.key === root.key), active: Qt.binding(() => root.page.active && root.page.key === root.key) })
+            selected: Qt.binding(() => root.page.active && root.page.key === root.key), active: Qt.binding(() => root.page.active && root.page.key === root.key) })
         onLoaded: {
             item.width = Qt.binding(() => root.width)       // after it is made: AppRow has a width of its own
             if (!root.group) return

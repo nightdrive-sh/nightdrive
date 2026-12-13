@@ -43,7 +43,7 @@ Column {
         title: root.section.title || (root.section.blocks.length ? "More" : "New section")
         count: root.open || !root.section.blocks.length ? "" : String(root.section.blocks.length)
         open: root.open
-        selected: root.page.key === root.key
+        selected: root.page.active && root.page.key === root.key      // as a block's (Block.qml)
         active: root.page.active && selected
         onClicked: root.page.picked(root.key)
         onPressed: root.page.toggleOpen(root.key)

@@ -182,6 +182,18 @@ DRIVER = r"""
             out.undone = is("a b c")
             grab("light.a"); p = spot(roomRow("rows"), 0.5, 0.5); to(p.x, p.y); out.ownRoom = blockDrag.target === null; drop()
 
+            // A right click opens the menu at the pointer and switches nothing (#5099)
+            store.lights = { "light.b": { id: "light.b", name: "B", on: false, state: "off", bright: 0, dimmable: true, members: [] } }
+            wait(200)
+            p = spot(face("light.b"), 0.1, 0.5); mouseClick(parent, p.x, p.y, Qt.RightButton)
+            wait(200)
+            out.rightClick = [store.lights["light.b"].on, edits.asking, page.key].join(" ")
+            keyClick(Qt.Key_Escape); wait(100)
+            // With the keys in the sidebar the picked block isn't lit (#5099)
+            win.inPage = false; wait(100)
+            out.unlit = face("light.b").highlighted
+            win.inPage = true
+
             show("cards")
             out.cards = names()
             drag("d1", face("f1"), 0.9, 0.5)
@@ -257,7 +269,7 @@ class Window(unittest.TestCase):
                 "over": "cards", "sent": "b c", "said": "Window is in Cards now", "undone": "a b c", "ownRoom": True,
                 "cards": "d e f | g lights | front", "right": "e f d | g lights | front", "left": "d e f | g lights | front",
                 "section": "e f | g d lights | front", "key": "d1", "framed": True, "shut": "e f | g lights | front d",
-                "groupRoom": True, "group": "e f | lights g | front d", "click": "g1 false", "slider": True}
+                "groupRoom": True, "group": "e f | lights g | front d", "click": "g1 false", "slider": True, "rightClick": "false true light.b", "unlit": False}
         self.assertEqual(json.loads(found.group(1)), want, log[-1500:])
 
 

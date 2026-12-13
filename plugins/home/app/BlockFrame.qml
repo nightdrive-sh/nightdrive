@@ -45,17 +45,24 @@ AppRow {
     color: !card || highlighted ? fill : warm ? Qt.tint(c.raised, Qt.rgba(Theme.caution.r, Theme.caution.g, Theme.caution.b, 0.14)) : c.raised
     Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
-    TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { root.clicked(); root.menuAsked(e.scenePosition) } }
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        // The whole card; of a row, what is left of its controls
-        onClicked: e => { root.clicked(); if (root.pressable && (root.card || e.x < names.x + names.width)) root.pressed() }
+        // Both buttons here: a TapHandler for the right one under this area never had it, and the right click came as a
+        // left one's click, switching the light instead of opening the menu (#5099)
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        // The whole card; of a row, what is left of its controls. The right button: the block's menu, at the pointer
+        onClicked: e => {
+            root.clicked()
+            if (e.button === Qt.RightButton) root.menuAsked(mapToItem(null, e.x, e.y))
+            else if (root.pressable && (root.card || e.x < names.x + names.width)) root.pressed()
+        }
         // In the MouseArea, which would keep the press from a handler behind it: past the drag's threshold this takes the
         // press over, so a drag is never a click. A slider keeps its own drags, and a finger scrolls the page
         DragHandler {
             target: null
             enabled: root.movable
+            acceptedButtons: Qt.LeftButton
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             cursorShape: Qt.ClosedHandCursor
             onActiveChanged: root.carried(active ? "start" : "drop", centroid.scenePosition)

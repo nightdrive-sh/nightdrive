@@ -90,7 +90,7 @@ Rectangle {
                 block: ({ id: modelData, type: "light", entity: modelData, name: (root.room.lights.find(l => l.id === modelData) || {}).name })
                 indent: 24
                 movable: false
-                selected: root.pickedMember === modelData
+                selected: root.active && root.pickedMember === modelData
                 active: root.active && selected
                 onClicked: root.memberClicked(modelData)
                 onMenuAsked: at => root.memberMenuAsked(modelData, at)
