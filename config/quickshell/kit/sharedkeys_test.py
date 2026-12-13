@@ -39,6 +39,7 @@ APPS = {
     "story": ["plugins/story/app/KeyHelp.qml", "plugins/story/app/shell.qml"],
     "text": ["plugins/text/app/KeyHelp.qml", "plugins/text/app/shell.qml"],
     "logs": ["plugins/logs/app/KeyHelp.qml", "plugins/logs/app/shell.qml"],
+    "home": ["plugins/home/app/KeyHelp.qml", "plugins/home/app/shell.qml"],
     "ask-claude": ["config/quickshell/AskClaudeWindow.qml"],
     "today": ["plugins/today/app/KeyHelp.qml", "plugins/today/app/shell.qml"],
     "displays": ["config/displays/KeyHelp.qml", "config/displays/shell.qml"],

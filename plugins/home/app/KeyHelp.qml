@@ -20,7 +20,7 @@ QtObject {
             ["⏎  Space", "Turn the light on or off"],
             ["←  →", "Dim or brighten it, 10 % a step"],
             ["⇧←  ⇧→", "Its lowest or full brightness"],
-            Shared.like("back", "h  Esc", "Back to the rooms"),
+            Shared.like(["back", "close"], "h  Esc", "Back to the rooms"),
             Shared.line("new", "Add a light from Home Assistant"),
             Shared.line("rename", "Its name in Home (empty: Home Assistant's)"),
             Shared.like("delete", "d  ⌘⌫", "Take it out of the room (⌘Z puts it back)"),

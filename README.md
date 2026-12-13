@@ -50,7 +50,7 @@ More in [The Launcher](docs/launcher.md) and [Ask Claude](docs/claude.md#ask-cla
 ### Apps of its own
 
 They fit any window: tiled narrower, the sidebar steps aside; narrower still, the list and the message take turns. All
-but Garage and Forge come with every install.
+but Garage, Forge and Home come with every install.
 
 - **[Files](plugins/files/README.md)**: your files and folders, with yazi's keys beside the ⌘ ones and a preview on Space
 - **[Mail](plugins/mail/README.md)**: any IMAP account, quiet reading, notifications you can answer from
@@ -68,6 +68,7 @@ but Garage and Forge come with every install.
 - **[Disk Usage](plugins/disk-usage/README.md)**: what takes up the space, and the caches to clean up
 - **[Garage](plugins/garage/README.md)** (optional): virtual machines, with snapshots to go back to
 - **[Forge](plugins/forge/README.md)** (optional): 3D printing without a slicer to learn, and your prints in a library
+- **[Home](plugins/home/README.md)** (optional): the rooms and lights you choose from Home Assistant
 
 ![Mail four ways: folders, list and message; list and message; and in a narrow window the list, then the message](docs/releases/0.6.0-mail-sizes.jpg)
 

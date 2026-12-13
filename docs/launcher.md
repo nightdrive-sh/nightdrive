@@ -37,7 +37,7 @@ before installing. When both have the app, Tab takes Flathub's. Browse has the 1
 
 Nightdrive's optional parts are beside it:
 
-- **Recommended**: apps Nightdrive sets up for you (1Password, Home Assistant, Garage, Forge…)
+- **Recommended**: apps Nightdrive sets up for you (1Password, Home Assistant, Garage, Forge, Home…)
 - **Webapp**: ready-made web apps with a key, or any site of your own ([Web apps](desktop.md#web-apps))
 - **Plugins**: features for the desktop
 

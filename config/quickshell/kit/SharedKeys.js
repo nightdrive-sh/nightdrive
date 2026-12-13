@@ -82,6 +82,8 @@ const DATA = (
     { "app": "story",    "key": "c",  "what": "To Claude's field",       "why": "the tree copies nothing; ⌘C is the text's while writing" },
     { "app": "story",    "key": "Esc", "what": "In the tree: write in the file", "why": "Esc goes between the tree and the text, both ways" },
     { "app": "story",    "key": "⏎",  "what": "While writing: a list's next item; in Claude's field: send", "why": "the keyboard is in the text then" },
+    { "app": "home",     "key": "⏎",  "what": "On a light: turn it on or off", "why": "a light has nothing to open: switching is what it is for" },
+    { "app": "home",     "key": "←",  "what": "On a light: dim it (→ brightens)", "why": "a light's slider goes sideways; h and Esc go back" },
     { "app": "displays", "key": "←",  "what": "Move the picked screen left (→ ↑ ↓ the other ways)", "why": "the screens are arranged in two directions; nothing goes back" },
     { "app": "claude-access", "key": "←", "what": "The area's previous column: Read, Modify, Delete (→ the next)", "why": "the areas are a grid: two directions, as Calendar's" },
     { "app": "claude-access", "key": "h", "what": "The area's previous column", "why": "the areas are a grid: hjkl, as Calendar's" },
