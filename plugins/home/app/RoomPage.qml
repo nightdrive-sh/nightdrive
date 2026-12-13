@@ -16,7 +16,10 @@ Item {
     property bool claudeAsks: false       // it waits for an answer there
     signal claudeAsked()
     signal addAsked()
-    signal menuAsked()
+    signal menuAsked()                    // a right click on what is picked
+    signal buttonMenuAsked()              // the … button
+    readonly property alias addButton: addButton        // their menus open under them
+    readonly property alias menuButton: menuButton
     signal colourAsked(string id)
     signal picked(string key)             // a click on it: the keys come here
 
@@ -114,6 +117,7 @@ Item {
             onClicked: page.store.switchRoom(page.room)
         }
         AppButton {
+            id: addButton
             visible: !!page.room
             c: page.c; large: true; strong: page.room && !page.sections.length
             glyph: "plus"; label: "Add"
@@ -122,11 +126,12 @@ Item {
             onClicked: page.addAsked()
         }
         AppButton {
+            id: menuButton
             visible: !!page.room
             c: page.c; large: true
             glyph: "ellipsis"
             tip: "Change the page"; keys: "m"
-            onClicked: page.menuAsked()
+            onClicked: page.buttonMenuAsked()
         }
         AppButton {
             visible: page.claudeButton

@@ -130,7 +130,7 @@ ShellRoot {
                 active: keys.activeFocus && !win.inPage
                 onPicked: id => { win.pickRoom(id); win.inPage = win.onePane; keys.forceActiveFocus() }
                 onNewRoom: win.newRoom()
-                onMenuAsked: id => { win.pickRoom(id); win.inPage = false; keys.forceActiveFocus(); edits.openMenu(sidebar) }
+                onMenuAsked: id => { win.pickRoom(id); win.inPage = false; keys.forceActiveFocus(); edits.openMenu(sidebar.pickedRow) }
             }
             RoomPage {
                 id: page
@@ -147,7 +147,8 @@ ShellRoot {
                 onClaudeAsked: win.showClaude(true)
                 onPlacesChanged: if (!places.length && !win.onePane) win.inPage = false
                 onAddAsked: edits.add()
-                onMenuAsked: edits.openMenu(win.inPage ? page.face : null)
+                onMenuAsked: edits.openMenu(page.face)
+                onButtonMenuAsked: edits.openMenu(null)
                 onColourAsked: id => edits.showColours(id)
                 onPicked: key => { win.inPage = true; page.goTo(key); keys.forceActiveFocus() }
             }
@@ -199,7 +200,7 @@ ShellRoot {
                 else if (t.length === 1 && t >= "1" && t <= "9") win.roomAt(Number(t) - 1)
                 else if (t === "a") { if (win.room) store.switchRoom(win.room) }
                 else if (t === "n") edits.add()
-                else if (t === "m") edits.openMenu(win.inPage ? page.face : sidebar)
+                else if (t === "m") edits.openMenu(win.inPage ? page.face : sidebar.visible ? sidebar.pickedRow : null)
                 else if (t === "r" || k === Qt.Key_F2) edits.rename()
                 else if (t === "d" || k === Qt.Key_Delete) edits.remove()
                 else if (!(win.inPage ? onPage(e) : inSidebar(e))) return

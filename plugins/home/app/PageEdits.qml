@@ -87,7 +87,7 @@ Item {
             if (r.lights.length) first.unshift({ text: "All its lights as one", glyph: "lamp-ceiling", section: "The page",
                                                  run: () => root.store.edit(["block", "add", r.id, sec, "lights"], id => root.shown(id)) })
             addMenu.title = "Add to " + r.name
-            addMenu.open(page, first.concat(rows), first.length)
+            under(addMenu, page.addButton, first.concat(rows), first.length)
         })
     }
     function put(r, sec, d) {
@@ -101,7 +101,7 @@ Item {
             const rows = sorted(store.all.filter(d => d.type === "light" && ids.indexOf(d.id) < 0)).map(rowOf)
             for (const row of rows) row.run = () => root.store.edit(["block", "light", r.id, p.block.id, "add", row.device.id])
             addMenu.title = "Add to " + nameOf(p)
-            addMenu.open(page, rows)
+            under(addMenu, page.addButton, rows)
         })
     }
 
@@ -215,12 +215,24 @@ Item {
         row(r.name, "Remove the room…", "trash-2", () => root.removeRoomAsked(), p ? {} : { keys: "d" })
         return out
     }
-    function openMenu(anchor) { if (room) menu.open(anchor || page, rows(), -1) }
+    // anchor: what is picked (a block, a room's row in the sidebar); none: the page's … button
+    function openMenu(anchor) {
+        if (!room) return
+        if (!anchor) { under(menu, page.menuButton, rows(), -1); return }
+        menu.offsetX = 24
+        menu.open(anchor, rows(), -1)
+    }
+    // Under a button of the page's header, its right edge at the button's. Never anchored to the page itself: with no
+    // room under that, the menu went to the window's top, over the header or far from the button (#5093). In a narrow window's list
+    // of rooms the page is hidden, buttons and all: in the middle then
+    function under(which, button, list, at) {
+        which.offsetX = button.width - which.menuWidth
+        which.open(button.visible ? button : null, list, at)
+    }
 
     AppMenu {
         id: addMenu
         c: root.c
-        offsetX: Math.max(24, root.page.width - 380)
         menuWidth: 360
         onPicked: item => item.run()
         onClosed: root.closed()
@@ -242,7 +254,8 @@ Item {
         }
         onPicked: item => item.run()
         onClosed: root.closed()
-    }    AppMenu {
+    }
+    AppMenu {
         id: widthMenu
         c: root.c
         menuWidth: 240
