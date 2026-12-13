@@ -100,6 +100,14 @@ class KeptTest(unittest.TestCase):
         self.assertEqual([k["text"] for k in self.kept("take", owner=self.window().pid)], ["before"])
         self.assertNotIn("a.json.tmp", os.listdir(self.folder))
 
+    def test_a_full_disk_still_shows_them(self):
+        self.kept("keep", [{"id": "a.json", "path": "/tmp/a", "text": "a", "base": "x"}])
+        code = ("import os, runpy, sys\ndef full(*a): raise OSError(28, 'No space left on device')\nos.replace = full\n"
+                "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+        r = subprocess.run([sys.executable, "-I", "-c", code, SCRIPT, "take", "--owner", str(os.getpid())],
+                           capture_output=True, env=self.env, check=True)
+        self.assertEqual([k["text"] for k in json.loads(r.stdout)], ["a"])
+
     def test_one_at_a_time(self):
         self.kept("keep", [{"id": "a.json", "path": "/tmp/a", "text": "a", "base": "x"}])
         with open(os.path.join(self.folder, ".lock")) as lock:

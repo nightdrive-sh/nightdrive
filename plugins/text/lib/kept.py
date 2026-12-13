@@ -75,6 +75,11 @@ def write(name, entry):
         f.flush()
         os.fsync(fd)                    # or a power cut could leave the new name with nothing in it
     os.replace(path + ".tmp", path)
+    settle()
+
+
+def settle():
+    """The folder's names on the disk itself: a power cut brings back neither an older text nor a dropped one"""
     folder = os.open(STATE, os.O_RDONLY)
     try:
         os.fsync(folder)
@@ -123,7 +128,8 @@ def take(owner):
             if entry.get("owner") != owner:
                 if held(entry):
                     continue
-                write(n, {**entry, "owner": owner})
+                with contextlib.suppress(OSError):      # a full disk: shown all the same, not hidden
+                    write(n, {**entry, "owner": owner})
             out.append((n, entry))
     return out
 
@@ -133,6 +139,7 @@ def drop(ids):
         for n in filter(valid, ids):
             with contextlib.suppress(FileNotFoundError):
                 os.remove(os.path.join(STATE, n))
+        settle()
 
 
 def told(entries):

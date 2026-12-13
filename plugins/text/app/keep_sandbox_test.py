@@ -40,6 +40,8 @@ PROBE = """
             }
             function save(): void { win.doc.save() }
             function discard(): void { win.close(win.doc); win.answered(false) }
+            function theirs(): void { win.doc.keepTheirs() }
+            function quitAndClose(): void { win.quit(); win.answered(false); win.closed() }
             function quitUnsaved(): void { win.quit(); win.answered(false) }
             function close(): void { win.visible = false; win.closed() }
         }
@@ -291,14 +293,14 @@ class KeepTest(unittest.TestCase):
         self.assertEqual(self.state(), [("a.txt", "before the crash", True, False)])
 
     def test_saved_or_thrown_away_does_not_come_back(self):
-        for how in ("save", "discard", "quitUnsaved"):
+        for how in ("save", "discard", "quitUnsaved", "quitAndClose"):
             self.start()
             self.open(self.file)
             self.ipc("probe", "type", how)
             self.assertTrue(until(self.texts), how)
             self.ipc("probe", how)
             self.assertTrue(until(lambda: not self.on_disk(), 3), how)
-            if how == "quitUnsaved":
+            if how.startswith("quit"):
                 self.assertEqual(self.proc.wait(10), 0)
             else:
                 time.sleep(2)                               # nor kept again by the timer
@@ -317,6 +319,51 @@ class KeepTest(unittest.TestCase):
             self.assertEqual(self.state(), [("a.txt", "MINE", True, True)])
             time.sleep(3)                                   # kept by this window by now
             self.kill()
+
+    def test_take_theirs_on_a_conflict_put_back(self):
+        self.kept({"path": self.file, "text": "MINE", "base": md5("what it was")})
+        self.start()
+        self.assertTrue(until(self.docs))
+        self.ipc("probe", "theirs")
+        self.assertTrue(until(lambda: self.state() == [("a.txt", "hello", False, False)]), self.state())
+        self.assertTrue(until(lambda: not self.on_disk()))
+
+    def test_killed_between_the_save_and_its_answer(self):
+        self.start()
+        self.open(self.file)
+        self.ipc("probe", "type", "older")
+        self.assertTrue(until(self.texts))
+        # The save is written, its answer late (its signal may take seconds)
+        script = os.path.join(self.root, "plugins/text/lib/textfile.py")
+        save(script, read(script).replace("            saved_signal(path, out)\n", "            __import__('time').sleep(5)\n"))
+        self.ipc("probe", "type", "newer")
+        self.ipc("probe", "save")
+        self.assertTrue(until(lambda: read(self.file) == "newer"))
+        self.assertTrue(until(lambda: self.texts() == ["newer"], 1), self.texts())
+        self.kill()
+        self.start()
+        self.assertTrue(until(self.docs))
+        self.assertEqual(self.state(), [("a.txt", "newer", False, False)])
+        self.assertTrue(until(lambda: not self.on_disk()))
+
+    def test_text_quit_keeps_the_last_words(self):
+        self.start()
+        self.open(self.file)
+        self.ipc("probe", "type", "last words")
+        subprocess.run([os.path.join(self.root, "plugins/text/bin/text"), "quit"], env=self.env, check=True)
+        self.proc.wait(10)
+        self.assertEqual(self.texts(), ["last words"])
+
+    def test_not_kept_is_tried_again(self):
+        self.start()
+        self.open(self.file)
+        os.makedirs(os.path.dirname(self.unsaved), exist_ok=True)
+        shutil.rmtree(self.unsaved, ignore_errors=True)
+        save(self.unsaved, "")                              # a file where the folder goes: nothing can be kept
+        self.ipc("probe", "type", "kept later")
+        time.sleep(3)
+        os.remove(self.unsaved)
+        self.assertTrue(until(lambda: self.texts() == ["kept later"]), self.texts())
 
     def test_two_windows_open_a_draft_once(self):
         self.kept({"path": self.file, "text": "DRAFT", "base": md5("hello")})

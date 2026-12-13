@@ -151,7 +151,7 @@ Item {
         })
     }
     function keepMine(then) { save(then, true) }
-    function keepTheirs() { conflicted = false; reread(true) }
+    function keepTheirs() { reread(true) }       // a conflict until theirs is here
 
     // The file changed on disk: read again, and taken in if nothing here is unsaved
     function reread(take) {
@@ -168,9 +168,10 @@ Item {
             let info
             try { info = JSON.parse(out) } catch (e) { return }
             writable = info.writable
-            if (info.text === base) return
-            if (info.text === area.text) { base = info.text; dirty = false }
-            else if (!dirty || take) replace(info.text)
+            // Taken even when it is base: a conflict put back (restore) has the file's text as its base already
+            if (info.text === base && !take) return
+            if (info.text === area.text) { base = info.text; dirty = false; conflicted = false }
+            else if (!dirty || take) { replace(info.text); conflicted = false }
             else conflicted = true
         })
     }

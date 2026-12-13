@@ -106,6 +106,8 @@ ShellRoot {
             d.choosePath = win.choosePath
             d.message.connect((t, danger) => toast.show(t, { danger: danger }))
             d.edited.connect(keep.changed)
+            // The last words before ⌘S too: killed as it saves, an older draft would come back over the newer file
+            d.savingChanged.connect(() => { if (d.saving) keep.sync() })
             d.saved.connect(keep.sync)             // its draft goes at once, not to come back after a kill
             docs = docs.concat([d])
             // After a reload the one shown before it is shown again (shown: false for the others)
@@ -206,6 +208,7 @@ ShellRoot {
             target: "text"
             function open(path: string): void { win.open(path) }
             function quit(): void { win.quit() }
+            function leave(): void { keep.leave(true) }     // `text quit`, `text restart`: unasked, what isn't saved kept
         }
 
         Shortcut { sequences: ["Ctrl+S", "Meta+S"]; enabled: !!win.doc && !confirm.visible; onActivated: win.doc.conflicted ? win.doc.keepMine() : win.doc.save() }

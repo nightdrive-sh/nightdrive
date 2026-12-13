@@ -70,7 +70,8 @@ Scope {
             root.now()
             done()
             // The last window's, after the reload's, which are on disk too and not opened twice
-            keeper.run(["python3", root.script, "take"].concat(root.owner), null, (code, out) => {
+            keeper.run(["python3", root.script, "take"].concat(root.owner), null, (code, out, err) => {
+                if (code !== 0) root.win.failed("Couldn't look for text that wasn't saved last time: " + err)
                 let kept = []
                 try { kept = JSON.parse(out) } catch (e) {}
                 const known = root.ours().concat(Object.keys(root.disk))
@@ -105,10 +106,17 @@ Scope {
         if (!docs.length) return
         const had = docs.map(d => ({ id: d.draft, rev: d.rev }))
         had.forEach(h => disk[h.id] = h.rev)
-        store(docs.map(place), code => {
-            // The next change tries again
+        store(docs.map(place), (code, out, err) => {
             if (code !== 0) had.forEach(h => { if (disk[h.id] === h.rev) disk[h.id] = -1 })
+            tried(code === 0, "What isn't saved couldn't be kept, save it: " + err)
         })
+    }
+    // Said once, not at every try, until one goes through (a full disk); tried again in a moment
+    property bool failing: false
+    function tried(ok, why) {
+        if (!ok && !failing) win.failed(why)
+        failing = !ok
+        if (!ok) soon.start()
     }
     function store(places, then) {
         keeper.run(["python3", script, "keep"].concat(owner), JSON.stringify(places.map(p => Object.assign({ id: p.draft }, p))), then)
@@ -116,8 +124,12 @@ Scope {
     function drop(ids) {
         if (!ids.length) return
         ids.forEach(id => disk[id] = "dropping")
-        keeper.run(["python3", script, "drop"].concat(ids), null, () => {
-            ids.forEach(id => { if (disk[id] === "dropping") delete disk[id] })     // kept again meanwhile: stays
+        keeper.run(["python3", script, "drop"].concat(ids), null, (code, out, err) => {
+            for (const id of ids) {
+                if (disk[id] !== "dropping") continue                               // kept again meanwhile: stays
+                if (code === 0) delete disk[id]; else disk[id] = -1
+            }
+            if (code !== 0) tried(false, "A draft no longer needed couldn't be removed: " + err)
         })
     }
 
@@ -125,10 +137,14 @@ Scope {
     // after ⌘Q's question theirs are dropped (saved, or not wanted), and only what was still to be opened stays, which
     // it couldn't ask about
     function leave(docsToo) {
+        if (quitting) return                    // ⌘W right after Don't save would keep it after all
         soon.stop()
         const left = (docsToo ? win.unsaved().map(place) : []).concat(pending().filter(p => typeof p.text === "string"))
         const stay = left.map(p => p.draft).concat(win.waiting().map(j => j.kept ? j.kept.id : ""))
-        if (left.length) store(left, null)
+        // The window is gone or going: only a notification can still say it
+        if (left.length) store(left, (code, out, err) => {
+            if (code !== 0) Quickshell.execDetached(["notify-send", "-a", "Text", "Text that wasn't saved is lost", err])
+        })
         drop(Object.keys(disk).filter(id => !stay.includes(id)))
         quitting = true
         if (!keeper.busy) Qt.quit()
