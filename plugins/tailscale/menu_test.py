@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Tailscale's menu (#5056, Wake #4832): a click on a machine opens its row with its buttons (Terminal on one's own
-online computer, Wake on an offline one `nightdrive wake` has learned), one row at a time; a row with nothing to do
+"""Tailscale's menu (#5056, Wake #4832, Screen #5058): a click on a machine opens its row with its buttons (Terminal on
+one's own online computer, Screen on one of them known to run Nightdrive's desktop, Wake on an offline one `nightdrive
+wake` has learned), one row at a time; a row with nothing to do
 doesn't open, and the copy button copies without opening. A double click's second press, after the rows moved, does
-nothing. Wake runs `nightdrive wake NAME` once, with its end in a notification even when the menu is closed meanwhile.
+nothing. Screen runs `nightdrive connect NAME --detach` once, with its dots till the window opens, which closes the
+menu. Wake runs `nightdrive wake NAME` once, with its end in a notification even when the menu is closed meanwhile.
 The real menu in Quickshell, offscreen, with stand-ins for tailscale, the terminal, nightdrive and notify-send.
 Run: .github/ci/check.py --test plugins/tailscale/menu_test.py
 (MENU_SHOTS=DIR MENU_FONTS=~/.local/share/fonts as well: the menu's pictures, with made-up machines)"""
@@ -19,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 QS = HERE.parents[1] / "config/quickshell"
 
 # What the menu is made of: not the whole shell, whose singletons need a screen to draw on
-PARTS = ["Icons", "Theme", "LastState", "Sh", "WakeMachines", "MenuPointer", "MenuHeader", "MenuRow", "MenuSection",
+PARTS = ["Icons", "Theme", "LastState", "Sh", "WakeMachines", "ConnectScreens", "MenuPointer", "MenuHeader", "MenuRow", "MenuSection",
          "MenuNote", "MenuButton", "BusyDots", "LevelRing", "Toggle"]
 # The big preview is a layer over the screen, which offscreen has none of
 PREVIEW = "import QtQuick\nItem { property var c; signal dismissed() }\n"
@@ -31,7 +33,7 @@ def peer(name, online=False, user=1, os_="linux", ip="0.1"):
 
 
 STATUS = {"BackendState": "Running", "Self": peer("laptop", True, ip="0.9"), "User": {"2": {"DisplayName": "Sam"}},
-          "Peer": {"a": peer("server", True, ip="0.2"), "b": peer("Desk-PC", ip="0.3"), "c": peer("workstation-upstairs", ip="103.104"),
+          "Peer": {"a": peer("server", True, ip="0.2"), "g": peer("studio", True, ip="0.8"), "b": peer("Desk-PC", ip="0.3"), "c": peer("workstation-upstairs", ip="103.104"),
                    "d": peer("far-nas", ip="0.5"), "e": peer("phone", os_="iOS", ip="0.6"), "f": peer("sams-pc", user=2, ip="0.7")}}
 
 
@@ -43,6 +45,10 @@ def learned(name, home=False, via=""):
 MACHINES = [learned("server", True), learned("desk-pc", via="helper"), learned("workstation-upstairs.tail1234.ts.net", True),
             learned("far-nas"), learned("sams-pc", True)]
 
+# `nightdrive connect --json`: studio runs Nightdrive's desktop; server is on and Linux, but a server
+CONNECT = {"machines": [{"name": "studio", "online": True, "connect": True, "desktop": True},
+                        {"name": "server", "online": True, "connect": True, "desktop": False}]}
+
 FAKES = {
     "bin/tailscale": '#!/bin/sh\ncat "$HOME/status.json"\n',
     "bin/wl-copy": "#!/bin/sh\n",
@@ -50,8 +56,12 @@ FAKES = {
     "bin/notify-send": '#!/bin/sh\nprintf "%s|" "$@" >> "$HOME/notes"; echo >> "$HOME/notes"\n',
     ".local/bin/nightdrive": """#!/bin/sh
 [ "$2" = list ] && exec cat "$HOME/machines.json"
+[ "$1 $2" = "connect --json" ] && exec cat "$HOME/connect.json"
 echo "$*" >> "$HOME/calls"
 sleep 1.5
+case "$1 $2" in
+  "connect studio") echo '{"name": "studio", "opened": true}'; exit ;;
+esac
 case $2 in
   desk-pc) echo '{"name": "desk-pc", "sent": true, "awake": true, "already": false, "seconds": 42}' ;;
   *) echo "no route" >&2; echo '{"error": "no route"}'; exit 1 ;;
@@ -66,6 +76,8 @@ FloatingWindow {
     id: w
     implicitWidth: 340; implicitHeight: 620
     property var out: ({})
+    property int closes: 0
+    Connections { target: menu.item; function onClose() { w.closes++ } }
     TestEvent { id: events }
     function walk(it, f) { f(it); for (const c of it.children) walk(c, f) }
     function peers() {
@@ -134,6 +146,16 @@ FloatingWindow {
             menu.item.toggleRow(peers()["workstation-upstairs"].key); menu.item.offlineOpen = false
         },
         () => { out.gone = menu.item.navEscape(); menu.item.offlineOpen = true },
+        () => { menu.item.toggleRow(peers()["studio"].key) },
+        () => shot("screen-open"),
+        () => {   // Screen, double-clicked: one connect, its dots in the button's place, and the menu closes once it opens
+            out.studioShown = Object.keys(buttons(peers()["studio"]))
+            const c = click(buttons(peers()["studio"]).screen); clickAt(c.x, c.y)
+        },
+        () => { const b = buttons(peers()["studio"]).screen
+                out.screen = { busy: b.busy, label: b.label, closes: w.closes }; shot("connecting") },
+        () => {}, () => {}, () => {},
+        () => { out.screen.after = ConnectScreens.isConnecting("studio"); out.screen.closed = w.closes },
         () => { menu.item.toggleRow(peers()["server"].key) },
         () => { buttons(peers()["server"]).ssh.navActivate() },
         () => { menu.active = false },   // closed while it waits
@@ -145,7 +167,8 @@ FloatingWindow {
         // Past a double click's time, so each step's clicks are taken as the user's next ones
         running: true; repeat: true; interval: 600
         onTriggered: {
-            if (w.at === 0 && !(menu.item && menu.item.peers.length && WakeMachines.machines.length)) return
+            if (w.at === 0 && !(menu.item && menu.item.peers.length && WakeMachines.machines.length
+                                && ConnectScreens.machines.length)) return
             if (w.at < w.steps.length) { w.steps[w.at++](); return }
             console.warn("RESULT " + JSON.stringify(w.out))
             running = false
@@ -184,6 +207,7 @@ class Menu(unittest.TestCase):
                 (home / ".local/share/fonts").symlink_to(fonts)
             (home / "status.json").write_text(json.dumps(STATUS))
             (home / "machines.json").write_text(json.dumps({"machines": MACHINES}))
+            (home / "connect.json").write_text(json.dumps(CONNECT))
             env = dict(os.environ, HOME=str(home), PATH=f"{home}/bin:{os.environ['PATH']}",
                        QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
             env.pop("WAYLAND_DISPLAY", None)
@@ -202,9 +226,9 @@ class Menu(unittest.TestCase):
     def test_each_machine_has_the_buttons_it_can_use(self):
         s = self.r["start"]
         self.assertEqual({k: v["actions"] for k, v in s.items()},
-                         {"server": ["ssh"], "Desk-PC": ["wake"], "workstation-upstairs": ["wake"], "far-nas": [],
+                         {"server": ["ssh"], "studio": ["ssh", "screen"], "Desk-PC": ["wake"], "workstation-upstairs": ["wake"], "far-nas": [],
                           "phone": [], "sams-pc": []}, s)
-        self.assertEqual({k for k, v in s.items() if v["clickable"]}, {"server", "Desk-PC", "workstation-upstairs"},
+        self.assertEqual({k for k, v in s.items() if v["clickable"]}, {"server", "studio", "Desk-PC", "workstation-upstairs"},
                          "a row with nothing to do isn't clickable")
         self.assertFalse(self.r["selfClickable"], "this machine has only its copy button")
 
@@ -231,6 +255,12 @@ class Menu(unittest.TestCase):
         self.assertEqual((w["busy"], w["label"]), (True, ""), w)
         self.assertEqual(w["after"], w["x"], "the button stays where it was")
 
+    def test_screen_connects_once_with_dots_and_its_window_closes_the_menu(self):
+        self.assertEqual(self.r["studioShown"], ["ssh", "screen"])
+        sc = self.r["screen"]
+        self.assertEqual((sc["busy"], sc["label"], sc["closes"]), (True, "", 0), sc)
+        self.assertEqual((sc["after"], sc["closed"]), (False, 1), sc)
+
     def test_keys_press_and_esc_closes_the_row_first(self):
         k = self.r["keys"]
         self.assertEqual(k["open"], ["Desk-PC"])
@@ -238,7 +268,7 @@ class Menu(unittest.TestCase):
         self.assertIs(self.r["gone"], False, "a row out of sight isn't closed by Esc: the menu is")
 
     def test_the_presses_ran_once_each(self):
-        self.assertEqual(sorted(self.calls), ["terminal -- bash -c ssh \"$1\"; [ $? = 255 ] && read -rsn1 -p \"Press a key to close\" _ server",
+        self.assertEqual(sorted(self.calls), ["connect studio --detach --json", "terminal -- bash -c ssh \"$1\"; [ $? = 255 ] && read -rsn1 -p \"Press a key to close\" _ server",
                                               "wake desk-pc --json", "wake workstation-upstairs.tail1234.ts.net --json"])
 
     def test_its_end_is_told_with_the_menu_closed(self):

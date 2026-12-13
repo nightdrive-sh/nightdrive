@@ -8,10 +8,20 @@
                  a lost network or either computer going to sleep ends the share on both sides. A computer that doesn't
                  answer but `nightdrive wake` knows is woken (asked first; --wake: without asking).
                  --json: {name, output, outputs, locked, woke, ended} once it ends. Exit 0 ended, 1 an error.
+  connect NAME --detach [--json]
+                 the same, on its own (closing the terminal leaves it open), for the top bar menu and the Launcher: a
+                 notification while it connects and with an error, and this returns once the window is open
+                 ({opened: true}) or it failed.
   connect [--json]
-                 your computers in Tailscale and those `nightdrive wake` knows: {machines: [{name, ip, os, online, wake,
-                 connect}]}. connect: on and Linux (a server too: whether it has a desktop to share, NAME tells, as
-                 the list asks nothing over ssh); wake: off but `nightdrive wake` can start it.
+                 your computers in Tailscale and those `nightdrive wake` knows, Nightdrive's desktops first: {machines:
+                 [{name, ip, os, online, wake, connect, desktop}]}. connect: on and Linux (a server too); desktop: known
+                 to have a Nightdrive desktop, from files here and never asked over ssh (known.py: the computers in
+                 `nightdrive sync`, and those connect has reached once); wake: off but `nightdrive wake` can start it.
+                 Tailscale's menu and the Launcher offer Screen where connect and desktop are both true.
+  connect viewers [--json]
+                 who is looking at this computer's screen from another now: {viewers: [{id, viewer, output, since}]}.
+  connect stop [ID]
+                 ends that look (every one without ID): the other side's window closes.
 
 NAME is the one ssh reaches it by (its Tailscale name, a Host in ~/.ssh/config). Errors are one line on stderr ({"error":
 …} on stdout too with --json).
@@ -23,15 +33,19 @@ import re
 import signal
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, "..", "wake"))   # its store: the learned machines, no need for its plugin
 
+import known  # noqa: E402
 import lib  # noqa: E402
+import viewers  # noqa: E402
 from lib import ConnectError, Unreachable  # noqa: E402
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
+DETACH_WAIT = 70   # s for --detach to see the window open: a probe (25) and wayvnc's start (25), with room
 # Tailscale's OS of a computer that may run Nightdrive: a Mac, Windows or a phone has no Hyprland to share
 DESKTOP_OS = re.compile(r"^(linux|)$", re.I)
 # vncviewer: the computer's screen keeps its size (no resize to the window), the clipboard goes both ways, and a lost
@@ -49,22 +63,37 @@ def check(name, what):
     return name
 
 
-def tailnet():
-    """This user's own machines in Tailscale: [{name, ip, os, online}], [] without Tailscale."""
+def status():
     try:
         text = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=5).stdout
-        j = json.loads(text)
+        return json.loads(text)
     except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+
+
+def me():
+    """This computer's name, for the far side's top bar to say who looks: its Tailscale name, else its host name."""
+    s = status().get("Self") or {}
+    for n in ((s.get("DNSName") or "").split(".")[0], s.get("HostName") or "", os.uname().nodename.split(".")[0]):
+        if NAME_RE.match(n):
+            return n
+    return ""
+
+
+def tailnet():
+    """This user's own machines in Tailscale: [{name, host, ip, os, online}], [] without Tailscale."""
+    j = status()
+    if not isinstance(j, dict):
         return []
-    me = (j.get("Self") or {}).get("UserID")
+    uid = (j.get("Self") or {}).get("UserID")
     rows = []
     for p in (j.get("Peer") or {}).values():
-        if me and p.get("UserID") and p.get("UserID") != me:
+        if uid and p.get("UserID") and p.get("UserID") != uid:
             continue   # another user's in a shared tailnet
         name = (p.get("DNSName") or "").split(".")[0] or p.get("HostName") or ""
         if name:
-            rows.append({"name": name, "ip": (p.get("TailscaleIPs") or [""])[0], "os": p.get("OS") or "",
-                         "online": bool(p.get("Online"))})
+            rows.append({"name": name, "host": p.get("HostName") or "", "ip": (p.get("TailscaleIPs") or [""])[0],
+                         "os": p.get("OS") or "", "online": bool(p.get("Online"))})
     return rows
 
 
@@ -77,26 +106,30 @@ def learned():
 
 
 def machines():
-    known = learned()
-    lower = {n.casefold(): n for n in known}
+    wakeable = learned()
+    lower = {n.casefold(): n for n in wakeable}
+    desks = known.desktops()
     rows = []
     for r in tailnet():
         r["wake"] = r["name"].casefold() in lower
         r["connect"] = r["online"] and bool(DESKTOP_OS.match(r["os"]))
+        # Its host name too: a sync name is the hostname unless given another, and a MagicDNS name may differ from it
+        r["desktop"] = bool(DESKTOP_OS.match(r["os"])) and known.is_desktop(desks, r["name"], r.pop("host"))
         rows.append(r)
     seen = {r["name"].casefold() for r in rows}
-    for n in known:
+    for n in wakeable:
         if n.casefold() not in seen:   # learned for wake, not in Tailscale (a Host in ~/.ssh/config)
-            rows.append({"name": n, "ip": known[n].get("ip", ""), "os": "", "online": None, "wake": True,
-                         "connect": None})
-    rows.sort(key=lambda r: (not r["connect"], r["name"].casefold()))
+            rows.append({"name": n, "ip": wakeable[n].get("ip", ""), "os": "", "online": None, "wake": True,
+                         "connect": None, "desktop": known.is_desktop(desks, n)})
+    # Nightdrive's desktops that are on, then the other computers that are on, then the rest
+    rows.sort(key=lambda r: (not (r["connect"] and r["desktop"]), not r["connect"], r["name"].casefold()))
     return rows
 
 
 def cmd_list(a):
     rows = machines()
     def line(r):
-        state = "on" if r["connect"] else "off, can wake" if r["wake"] and not r["online"] else \
+        state = "on, Nightdrive" if r["connect"] and r["desktop"] else "on" if r["connect"] else "off, can wake" if r["wake"] and not r["online"] else \
                 "not in Tailscale, can wake" if r["online"] is None else "off" if not r["online"] else \
                 f"on, not Linux ({r['os']})"
         return f"{r['name']}\t{r['ip']}\t{state}"
@@ -127,6 +160,77 @@ def wake(name, a):
     return True
 
 
+def cmd_viewers(a):
+    rows = viewers.viewers()
+    clock = lambda t: time.strftime("%H:%M", time.localtime(t))   # noqa: E731
+    text = "\n".join(f"{r['id']}\t{r['viewer']}\t{r['output']}\tsince {clock(r['since'])}" for r in rows) \
+        or "Nobody is looking at this screen"
+    out({"viewers": rows}, a.json, text)
+    return 0
+
+
+def cmd_stop(a):
+    if a.output or a.wake:
+        raise ConnectError("connect stop takes only an id (connect viewers lists them)")
+    sid = a.extra
+    if sid and not viewers.ID_RE.match(sid):
+        raise ConnectError(f"No look called {sid!r}: connect viewers lists them")
+    done = viewers.stop(sid)
+    if sid and not done:
+        raise ConnectError(f"No look {sid} now: connect viewers lists them")
+    out({"stopped": done}, a.json, f"Stopped {len(done)}" if done else "Nobody was looking")
+    return 0
+
+
+def notify(title, body="", rid="", critical=False, expire=0):
+    """A notification, replacing rid's; its id ("" when there is none: no daemon, a test)."""
+    cmd = ["notify-send", "-a", "Connect", "-i", "video-display", "-p", "-e"] + (["-r", rid] if rid.isdigit() else []) \
+        + (["-u", "critical"] if critical else []) + (["-t", str(expire)] if expire else []) + ["--", title, body]
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def cmd_detach(a):
+    """connect NAME on its own, told by notifications (Tailscale's menu, the Launcher): returns once it is open."""
+    name = check(a.name, "A computer's name")
+    if a.output:
+        check(a.output, "A screen's name")
+    folder = lib.local_dir()
+    log = os.path.join(folder, f"open-{os.getpid()}.log")
+    nid = notify(f"Connecting to {name}…", "Its screen opens in a window", expire=DETACH_WAIT * 1000)
+    cmd = [sys.executable, os.path.abspath(__file__), name] + (["--output", a.output] if a.output else []) \
+        + (["--wake"] if a.wake else [])
+    with open(log, "w") as f:
+        child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
+    end = time.monotonic() + DETACH_WAIT
+    opened = False
+    try:
+        while time.monotonic() < end and child.poll() is None:
+            with open(log) as f:
+                if "close its window to end" in f.read():
+                    opened = True
+                    break
+            time.sleep(0.2)
+        code = child.poll()
+        with open(log) as f:
+            lines = [ln.strip() for ln in f if ln.strip()]
+    finally:
+        os.remove(log)   # the session writes on into the gone file, which nobody reads any more
+    if opened or code is None:
+        notify(f"{name}'s screen is open", rid=nid, expire=1)   # takes the "Connecting" one away
+        out({"name": name, "opened": opened}, a.json, f"{name}'s screen is open" if opened else "Still connecting")
+        return 0
+    if code != 0:
+        why = lines[-1] if lines else f"exit {code}"
+        notify(f"Couldn't open {name}'s screen", why, rid=nid, critical=True)
+        raise ConnectError(why)
+    notify(f"{name}: {lines[-1] if lines else 'Closed'}", rid=nid, expire=1)
+    out({"name": name, "opened": False}, a.json, lines[-1] if lines else "Closed")
+    return 0
+
+
 def cmd_connect(a):
     name = check(a.name, "A computer's name")
     if a.output:
@@ -147,6 +251,10 @@ def cmd_connect(a):
         raise ConnectError(f"ssh to {name} has no runtime folder (XDG_RUNTIME_DIR): is systemd-logind's pam on there?")
     if err:
         raise ConnectError(f"{name}: {err}")
+    try:
+        known.remember(name)   # a desktop answered: Screen in Tailscale's menu and the Launcher from now on
+    except OSError:
+        pass
     if not info.get("wayvnc"):
         raise ConnectError(f"{name} has no wayvnc: run `nightdrive update` there, or `sudo dnf install wayvnc`")
     outs = info.get("outputs") or []
@@ -164,7 +272,7 @@ def cmd_connect(a):
             print(text, flush=True)
     if info.get("locked"):
         say(f"{name} is locked: you'll see its lock screen")
-    session = lib.Session(name, rundir, output, say)
+    session = lib.Session(name, rundir, output, say, me())
     # Ctrl+C, a closed terminal or a kill: the same ending as a closed window, on both sides
     def stop(*_):
         raise KeyboardInterrupt
@@ -194,11 +302,21 @@ def main(argv):
         return 0
     p = argparse.ArgumentParser(prog="nightdrive connect")
     p.add_argument("name", nargs="?")
+    p.add_argument("extra", nargs="?", help=argparse.SUPPRESS)   # connect stop ID
     p.add_argument("--output", metavar="SCREEN")
     p.add_argument("--wake", action="store_true")
+    p.add_argument("--detach", action="store_true")
     p.add_argument("--json", action="store_true")
     a = p.parse_args(argv)
     try:
+        if a.name == "viewers":
+            return cmd_viewers(a)
+        if a.name == "stop":
+            return cmd_stop(a)
+        if a.extra:
+            raise ConnectError(f"connect takes one computer's name ({a.extra!r} is one too many)")
+        if a.detach and a.name:
+            return cmd_detach(a)
         return cmd_connect(a) if a.name else cmd_list(a)
     except ConnectError as e:
         print(e, file=sys.stderr)

@@ -3,12 +3,17 @@ needs nothing of Nightdrive there (an older one, or none) but python3, Hyprland 
 
   probe            one line of JSON: {rundir, outputs: [{name, focused, dpms, width, height}], wayvnc, locked}
                    or {error: nodesktop|noruntime|nowayvnc, …}
-  serve ID OUTPUT  wayvnc on OUTPUT, listening only on the Unix socket RUNDIR/nightdrive-connect/ID.sock (no port, no
+  serve ID OUTPUT [VIEWER]
+                   wayvnc on OUTPUT, listening only on the Unix socket RUNDIR/nightdrive-connect/ID.sock (no port, no
                    password: the folder is the user's alone, and ssh is the way in). Prints READY once a viewer can
                    connect, WOKE first when the screen was off (DPMS) and was turned on. Then it lives on the heartbeat:
                    a line on stdin every few seconds. EOF (ssh closed), no line for BEAT_TIMEOUT (the network gone, either
                    end asleep: the boot clock counts sleep too) or a signal stop wayvnc and remove its files. wayvnc
-                   ending by itself prints EXIT and its last log line.
+                   ending by itself prints EXIT and its last log line, and a stop here (the top bar's mark: SIGTERM)
+                   EXIT that it was stopped.
+                   While it shares, ID.json says who looks ({viewer, output, since}): the top bar's mark there reads it
+                   (#5058, config/connect/viewers.py). A Nightdrive there also gets the signal screen.viewed and its
+                   bar refreshed; without one, neither.
 
 Each run has its own control socket (-S) and config (-C): wayvnc's default control socket is RUNDIR/wayvncctl, and a
 second one there would take it from VNC Display's or Companion's Desktop view. -C also keeps ~/.config/wayvnc/config
@@ -156,10 +161,25 @@ def sweep(folder):
         except (OSError, ValueError):
             pass
         base = os.path.join(folder, f[:-4])
-        remove([base + e for e in (".pid", ".sock", ".ctl", ".conf", ".log")])
+        remove([base + e for e in (".pid", ".sock", ".ctl", ".conf", ".log", ".json")])
 
 
-def serve(sid, output):
+def nightdrive(*args):
+    """A Nightdrive command there, if it has one (an older one may not know it: no matter)."""
+    cmd = os.path.expanduser("~/.local/bin/nightdrive")
+    if os.access(cmd, os.X_OK):
+        run([cmd, *args], timeout=3)
+
+
+def told(env, viewer, output, viewing):
+    """The bar's mark and the signal, as the share starts and ends."""
+    run(["qs", "ipc", "--any-display", "call", "bar", "refresh"], env, timeout=3)
+    nightdrive("signals", "emit", "-q", "--state", "--src", "connect", "--key", viewer, "screen.viewed",
+               f"viewer={viewer}", f"output={output}", f"viewing:={'true' if viewing else 'false'}")
+
+
+def serve(sid, output, viewer=""):
+    viewer = viewer if NAME_RE.match(viewer) else "another computer"
     if not ID_RE.match(sid) or not NAME_RE.match(output):
         return say("EXIT bad arguments")
     rd = rundir()
@@ -175,10 +195,14 @@ def serve(sid, output):
     os.chmod(folder, 0o700)
     sweep(folder)
     base = os.path.join(folder, sid)
-    files = [base + e for e in (".pid", ".sock", ".ctl", ".conf", ".log")]
+    files = [base + e for e in (".pid", ".sock", ".ctl", ".conf", ".log", ".json")]
     proc = None
+    shared = []   # a list: set from serve's body, read in stop()
 
-    def stop(*_):
+    def stop(sig=None, _frame=None):
+        if sig == signal.SIGTERM:
+            # The viewer's side then says why it ended, not that the link was lost
+            say(f"EXIT {os.uname().nodename} stopped sharing its screen")
         if proc and proc.poll() is None:
             proc.terminate()
             try:
@@ -187,6 +211,8 @@ def serve(sid, output):
                 proc.kill()
                 proc.wait()
         remove(files)
+        if shared:
+            told(env, viewer, output, False)
         os._exit(0)
 
     for s in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT, signal.SIGPIPE):
@@ -215,7 +241,12 @@ def serve(sid, output):
     if proc.poll() is not None or not os.path.exists(base + ".sock"):
         say("EXIT " + last_line(base + ".log", "wayvnc didn't start"))
         stop()
+    fd = os.open(base + ".json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump({"viewer": viewer, "output": output, "since": int(time.time())}, f)
+    shared.append(True)
     say("READY")
+    told(env, viewer, output, True)
     beat = time.clock_gettime(time.CLOCK_BOOTTIME)
     while True:
         ready, _, _ = select.select([0], [], [], 1.0)
@@ -242,10 +273,10 @@ def last_line(path, default):
 def main(argv):
     if argv[:1] == ["probe"]:
         probe()
-    elif argv[:1] == ["serve"] and len(argv) == 3:
-        serve(argv[1], argv[2])
+    elif argv[:1] == ["serve"] and len(argv) in (3, 4):
+        serve(*argv[1:])
     else:
-        say("EXIT usage: probe | serve ID OUTPUT")
+        say("EXIT usage: probe | serve ID OUTPUT [VIEWER]")
 
 
 if __name__ == "__main__":

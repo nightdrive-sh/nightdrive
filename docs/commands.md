@@ -72,7 +72,8 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive printers default NAME` | Sets the default and remembers it for this Wi-Fi |
 | `nightdrive printers testpage` | Prints CUPS's test page |
 | `nightdrive connect NAME` | Another computer's own screen in a window here, over ssh: its focused screen, or `--output SCREEN`. Closing the window ends it on both computers. `--wake` wakes a computer that is off without asking |
-| `nightdrive connect` | Your computers in Tailscale and which are on (`--json`) |
+| `nightdrive connect` | Your computers in Tailscale and which are on, Nightdrive's desktops first (`--json`) |
+| `nightdrive connect viewers` | Who is looking at this computer's screen from another now (`--json`); `connect stop [ID]` ends it, every one without ID |
 | `nightdrive wake learn NAME` | While NAME is on: reads over ssh its wired card and network and says how to turn Wake-on-LAN on if it is off. `--via HOST` adds a helper for waking it from away |
 | `nightdrive wake NAME` | Starts NAME: the magic packet from here on its network, else through the helper; waits until its ssh answers (`--timeout S`, `--no-wait`, `--json`). `wake list`, `wake forget NAME` |
 
@@ -89,6 +90,9 @@ ssh, and ends when the window closes, Ctrl+C is pressed, the network drops or ei
 here and wayvnc there (`nightdrive update` installs both). Limits: the screen is shown at its own size, with scroll bars
 when it is larger than the window, and ⌘ keys the desktop here uses (⌘ + a number, the arrows) stay here even in full
 screen (F8 › Full screen). A computer that is off but learned by `wake` is woken first, when you say yes.
+Tailscale's menu (*Screen*) and the Launcher (*Connect to NAME*) offer it for the computers known to run Nightdrive's
+desktop: those in [`nightdrive sync`](sync.md), and any `connect` has reached once (servers are never asked). While a
+computer's screen is looked at, its top bar has the orange screen icon: its menu says who looks and stops it.
 
 ## Reminders, notifications and rules
 

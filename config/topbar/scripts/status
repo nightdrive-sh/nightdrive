@@ -139,13 +139,19 @@ case $kind in
     elif (( ${idle:-0} > 0 )); then emit printer-x "" critical
     else emit "" ""; fi ;;
   screenshare)
-    # Only while Companion's Desktop view has this screen (config/companion/lib/vncshare.py, #4362), orange as the
-    # camera's: brighter while the app is connected. The server refreshes the bar as it starts and stops; a click
-    # (modules.jsonc) ends wayvnc, and with it the sharing
-    f=${XDG_RUNTIME_DIR:-/nonexistent}/nightdrive/companion-vnc/state.json
-    [[ -f $f ]] || { emit "" ""; exit; }
-    if [[ $(jq -r '.watched' "$f" 2>/dev/null) == true ]]; then emit screen-share "" warning
-    else emit screen-share "" off; fi ;;
+    # Only while this screen is shared: Companion's Desktop view has it (config/companion/lib/vncshare.py, #4362), or
+    # another computer looks at it through `nightdrive connect` (config/connect/far.py leaves ID.pid and ID.json while it
+    # does, #5058). Orange as the camera's while someone looks, dimmed while Companion's waits for the app. Both refresh
+    # the bar as they start and stop; a click opens ScreenshareMenu.qml: who looks, and Stop
+    rt=${XDG_RUNTIME_DIR:-/nonexistent}
+    looking=0
+    for p in "$rt"/nightdrive-connect/*.pid; do
+      [[ -f $p && -f ${p%.pid}.json ]] && kill -0 "$(<"$p")" 2>/dev/null && looking=1
+    done
+    f=$rt/nightdrive/companion-vnc/state.json
+    if (( looking )) || [[ -f $f && $(jq -r '.watched' "$f" 2>/dev/null) == true ]]; then emit screen-share "" warning
+    elif [[ -f $f ]]; then emit screen-share "" off
+    else emit "" ""; fi ;;
   microphone|camera)
     # Only while an app is recording (scripts/privacy), in orange like macOS's dot; the microphone's fills up with the
     # input level (BarModule.qml). Both poll every 2 s (modules.jsonc): one scan serves the two (cached, #3999), kept

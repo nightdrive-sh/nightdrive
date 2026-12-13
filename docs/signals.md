@@ -28,7 +28,8 @@ notification), a backup done or failed, a Nightdrive update waiting or installed
 The desktop tells how it is set, too: the keyboard layout in use (`keyboard.layout`), a theme you change
 (`theme.changed`) and Night Light (`nightlight`), and the sun rising and setting (`sun.rise`, `sun.set`) at your time
 zone's city, as Nightdrive knows no location of its own. A dictation sends `dictation.done` with its length, never its words,
-and an Ask Claude turn `askclaude.answered` as it ends.
+and an Ask Claude turn `askclaude.answered` as it ends. Another of your computers looking at this one's screen through
+`nightdrive connect` sends `screen.viewed` (who, and when it stops).
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)

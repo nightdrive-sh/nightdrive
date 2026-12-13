@@ -4,7 +4,8 @@ import qs
 
 // Tailscale: on/off, this machine and the other machines on the network, online and offline. A click on a machine opens
 // its row with the buttons for what can be done there (#5056, TailscalePeer.qml): Terminal, `ssh MACHINE` by its MagicDNS
-// name (the user name is ssh's own: the local one, or ~/.ssh/config's User), on one's own online computers; Wake on an
+// name (the user name is ssh's own: the local one, or ~/.ssh/config's User), on one's own online computers; Screen, its
+// screen in a window (`nightdrive connect`, ConnectScreens), on those known to run Nightdrive's desktop; Wake on an
 // offline one `nightdrive wake` has learned. One row is open at a time, none when the menu opens, and Esc closes it
 // before the menu. The copy button at each row's right edge copies its IP address; a row with nothing else to do
 // (a phone, another user's machine) doesn't open.
@@ -79,7 +80,8 @@ Column {
         m.copied = ip
         copiedTimer.restart()
     }
-    Component.onCompleted: { refresh(); WakeMachines.read() }
+    Component.onCompleted: { refresh(); WakeMachines.read(); ConnectScreens.read() }
+    Connections { target: ConnectScreens; function onOpened() { m.close() } }
     Timer { interval: 3000; repeat: true; running: true; onTriggered: m.refresh() }
     Timer { id: copiedTimer; interval: 1500; onTriggered: m.copied = "" }
     Timer { id: settleTimer; interval: Qt.styleHints.mouseDoubleClickInterval; onTriggered: m.settling = false }

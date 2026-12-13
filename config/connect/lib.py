@@ -120,8 +120,8 @@ class Session:
     """One look at a computer's screen: ssh with the tunnel and far.py's serve, then the viewer. end() undoes it all,
     whichever side went first, and is safe to call again."""
 
-    def __init__(self, host, rundir, output, say):
-        self.host, self.output, self.say = host, output, say
+    def __init__(self, host, rundir, output, say, viewer=""):
+        self.host, self.output, self.say, self.viewer = host, output, say, viewer
         self.id = secrets.token_hex(8)
         folder = local_dir()
         sweep(folder)
@@ -137,7 +137,8 @@ class Session:
         with open(self.pidfile, "w") as f:
             f.write(str(os.getpid()))
         cmd = ["ssh", *OWN, *ALIVE, "-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes",
-               "-L", f"{self.local}:{self.remote}", "--", self.host, far_command("serve", self.id, self.output)]
+               "-L", f"{self.local}:{self.remote}", "--", self.host, far_command("serve", self.id, self.output,
+                                                                    *([self.viewer] if self.viewer else []))]
         # A session of its own: Ctrl+C in the terminal reaches us, and we end ssh in order (the heartbeat's EOF first)
         self.ssh = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     text=True, start_new_session=True)

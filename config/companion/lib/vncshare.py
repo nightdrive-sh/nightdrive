@@ -17,7 +17,8 @@ config/hypr/virtual-display.lua reads, then the headless output), beside the des
 far off for a phone. Every stop removes it, after wayvnc: wayvnc would move to a desk screen as its output went.
 
 While it runs, STATE says so for the top bar's mark (topbar/scripts/status › screenshare), and the bar is told at
-once (refresh). The bar's mark stops it with `wayvncctl -S CONTROL wayvnc-exit`, which ends wayvnc and so this.
+once (refresh). The bar's mark's menu (ScreenshareMenu.qml) stops it with `wayvncctl -S CONTROL wayvnc-exit`, which ends wayvnc
+and so this.
 """
 import ipaddress
 import json

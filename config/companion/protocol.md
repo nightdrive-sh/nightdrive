@@ -511,7 +511,7 @@ The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.p
   picture (`-r`); the keyboard is the computer's layout (Settings › Keyboard), so keysyms such as ä land.
 - It stops by itself when no client has connected within 60 s of the start, 10 s after the last one left, or when
   wayvnc ends. While it runs, the top bar shows `screen-share` (`topbar/scripts/status screenshare`): dimmed until a
-  client is in, orange while it is; a click on it ends the sharing.
+  client is in, orange while it is; its menu's Stop ends the sharing.
 - 503 with why when it can't: no wayvnc on the computer, no Tailscale address, wayvnc didn't start; 400 for an output
   that isn't there. The demo answers 503.
 
