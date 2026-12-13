@@ -4,8 +4,8 @@ short account of the project, made from the tasks themselves (their sessions, wh
 and the previous session's last reply, with its transcript for the rest.
 
 It goes into the session's system prompt, kept with its settings (runs.remember), not into the conversation: the
-pane's thread shows what the user wrote first, and the account, dated, stays the same on every turn (a resumed
-conversation doesn't keep a system prompt)."""
+pane's thread shows what the user wrote first, and the account, dated, stays the same on every turn: each
+gives the whole system prompt again (system_prompt.py), and one that changed would be read uncached."""
 
 from datetime import datetime
 

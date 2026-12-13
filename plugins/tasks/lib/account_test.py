@@ -35,6 +35,8 @@ class Account(unittest.TestCase):
         fake.write_text(f"""#!{sys.executable}
 import json, os, sys, pathlib
 a = sys.argv[1:]
+if a == ["--help"]:                 # system_prompt.knows_flag: no turn
+    sys.exit()
 conf = os.environ.get("CLAUDE_CONFIG_DIR")
 sys.stdin.readline()                 # its prompt (turn.py writes it on stdin): one turn, then it ends
 open({str(self.log)!r}, "a").write(json.dumps({{"argv": a, "conf": conf}}) + "\\n")

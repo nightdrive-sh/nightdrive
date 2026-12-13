@@ -10,7 +10,8 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
   (runs.remember), as Claude Code finds a conversation only from there. Its folder's CLAUDE.md is read as in any
   session: the app puts what the session should know there (Story: the overview and the characters).
 - **Its rules** (--system) are added to the system prompt on every turn, so the conversation begins with what the user
-  wrote and the app can change them later.
+  wrote, and each turn has the rules given with it (system_prompt.py, #5078). A line that goes to a turn that runs,
+  or to one held for its background command, finds the rules that one began with.
 - **What it may not run** (--deny, a Claude Code permission rule such as "Bash(nightforge print:*)", once for each) is
   denied on every turn, auto mode or not (#4789), and its tools' environment has NIGHTDRIVE_CHAT=KEY, so a command
   can refuse what an app's conversation shouldn't do even when a rule misses its spelling.

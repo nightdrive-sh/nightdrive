@@ -28,6 +28,7 @@ from pathlib import Path
 import only_tools
 import plan_mode
 import private
+import system_prompt
 from message_queue import requeue, take
 from sent import Sent, recover
 
@@ -126,9 +127,8 @@ def argv(spec, resume, extras=False):
     for flag in ("model", "effort"):
         if spec.get(flag):
             a += [f"--{flag}", spec[flag]]
-    # A project manager's rules (pm.py), on every turn: a resumed conversation doesn't keep a system prompt
-    if spec.get("system"):
-        a += ["--append-system-prompt", spec["system"]]
+    # A project manager's rules (pm.py), an app's (chat.py): this turn's, not the conversation's first (#5078)
+    a += system_prompt.args(spec["claude"], spec.get("system"))
     # Auto as the user's terminal sessions, or plan for Create plan (Claude looks and asks before it changes
     # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
     denied = [] if extras else list(EXTRAS)

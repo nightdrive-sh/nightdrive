@@ -98,6 +98,11 @@ class Work(unittest.TestCase):
         fake.write_text(f"""#!{sys.executable}
 import json, os, sys, time, pathlib, queue, threading
 a = sys.argv[1:]
+if a == ["--help"]:         # system_prompt.knows_flag; FAKE_OLD: a Claude Code from before the flag
+    print("  --system-prompt <prompt>" + ("" if os.environ.get("FAKE_OLD") else "\\n  --system-prompt-snapshot <on|off>"))
+    sys.exit()
+if os.environ.get("FAKE_OLD") and "--system-prompt-snapshot" in a:
+    sys.exit("error: unknown option '--system-prompt-snapshot'")
 sid = a[a.index("--resume") + 1] if "--resume" in a else a[a.index("--session-id") + 1]
 t = pathlib.Path(os.environ["HOME"], ".claude/projects/-x", sid + ".jsonl")
 t.parent.mkdir(parents=True, exist_ok=True)

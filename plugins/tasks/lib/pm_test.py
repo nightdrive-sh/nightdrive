@@ -54,7 +54,7 @@ class Pm(unittest.TestCase):
         self.assertFalse(self.tasks("pm", "--json", "say", "Nightdrive", "Next")["queued"])
         a = self.calls(log, 2)[1]["argv"]
         self.assertEqual((a[a.index("--resume") + 1], a[-1]), (sid, "Next"))
-        self.assertIn("--append-system-prompt", a)          # on every turn: a resumed one doesn't keep it
+        self.assertIn("--append-system-prompt", a)          # on every turn: nothing of it is kept
         self.ended(sid, 2)
         # In the sessions bar as its project's: no task, the project's name
         rows = self.tasks("runs", "--sessions", "--json")
@@ -129,7 +129,7 @@ class Pm(unittest.TestCase):
         self.assertIn("Waiting for the user:\n- #1 Redesign Tasks: Pick a colour", system)
         self.assertIn(f"/{old}.jsonl", system)
         self.ended(new, 1)
-        # The same on its next turn: a resumed conversation doesn't keep a system prompt
+        # The same on its next turn, which gives it whole again
         self.tasks("pm", "say", "Nightdrive", "Next")
         a = self.calls(log, 4)[3]["argv"]
         self.assertEqual(a[a.index("--append-system-prompt") + 1], system)

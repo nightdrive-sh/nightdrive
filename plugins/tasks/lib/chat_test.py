@@ -93,7 +93,7 @@ class Chat(unittest.TestCase):
         for call in self.calls(log, 2):
             a = call["argv"]
             self.assertEqual(a[a.index("--tools") + 1:a.index("--allowedTools")], ["AskUserQuestion"])
-            self.assertEqual(a[a.index("--allowedTools") + 1:a.index("--system-prompt-snapshot")],
+            self.assertEqual(a[a.index("--allowedTools") + 1:a.index("--model")],
                              ["mcp__nightdrive__home_layout", "mcp__nightdrive__home_layout_set"])
             for flag in ("--restricted", "--strict-mcp-config", "--disable-slash-commands"):
                 self.assertIn(flag, a)
@@ -140,10 +140,34 @@ class Chat(unittest.TestCase):
         second = self.calls(log, 2)[1]
         a = second["argv"]
         self.assertEqual((a[a.index("--resume") + 1], a[-1], second["cwd"]), (sid, "And Darlene?", str(folder)))
-        self.assertIn("--append-system-prompt", a)              # on every turn: a resumed one doesn't keep it
         self.ended(sid, 2)
         # Not a task's or a PM's: the sessions bar leaves it to its app's window
         self.assertEqual(self.tasks("runs", "--sessions", "--json"), [])
+
+    def test_changed_rules_reach_a_resumed_turn(self):
+        """Claude Code sends a conversation's first system prompt again on a resume unless told not to (#5078)"""
+        log = self.fakes()
+        for n, rules in enumerate(("Size 10 mm.", "Size 20 mm."), 1):
+            sid = self.say("Draw it", system=rules)["session"]
+            a = self.calls(log, n)[n - 1]["argv"]
+            self.assertEqual("--resume" in a, n == 2)
+            self.assertEqual(a[a.index("--append-system-prompt") + 1], rules)
+            self.assertEqual(a[a.index("--system-prompt-snapshot") + 1], "off")
+            self.ended(sid, n)
+        # Nothing to keep fresh without rules: Claude Code's own way
+        self.tasks("chat", "--json", "--dir", str(self.home), "say", "story:other", "Hi")
+        self.assertNotIn("--system-prompt-snapshot", self.calls(log, 3)[2]["argv"])
+
+    def test_claude_code_without_the_flag(self):
+        """An older one ends on a flag it doesn't know: it runs without, its rules still given (#5078)"""
+        self.env["FAKE_OLD"] = "1"
+        log = self.fakes()
+        sid = self.say("Draw it")["session"]
+        a = self.calls(log, 1)[0]["argv"]
+        self.assertIn("--append-system-prompt", a)
+        self.assertNotIn("--system-prompt-snapshot", a)
+        self.ended(sid, 1)
+        self.assertEqual(self.tasks("chat", "--json", "show", KEY)["last"], "ok")
 
     def test_list_by_its_beginning(self):
         """The conversations whose key begins so, with whether each runs: an app whose record of its key is in a folder
