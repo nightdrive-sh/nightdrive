@@ -23,6 +23,9 @@ Column {
     readonly property real cardWidth: Math.floor((width - (columns - 1) * gap) / columns)
     function wide(b) { const n = Page.span(b, columns); return n * cardWidth + (n - 1) * gap }
     topPadding: first ? 0 : headed ? 14 : 10
+    // The heading's ground, when it is picked, stands off the blocks as they do from each other (#5087)
+    readonly property int blockGap: cards ? gap : 2
+    spacing: blockGap
 
     BlockHeading {
         id: heading
@@ -49,7 +52,7 @@ Column {
     Flow {
         visible: root.open
         width: root.width
-        spacing: root.cards ? root.gap : 2
+        spacing: root.blockGap
         Repeater {
             model: root.open ? root.section.blocks : []
             delegate: Block {
