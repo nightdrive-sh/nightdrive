@@ -13,6 +13,8 @@ import "Words.js" as Words
 // (plugins/keyd/app.conf) and from Hyprland (bindings.lua) alike, as the apps' lists read the same key as "to the
 // trash". So a field takes them here, whole, even with nothing to delete: a TextEdit ignores Meta+Backspace and would
 // pass it on to the list's keys, which would trash the picked row while the user edits a text.
+// A window's Shortcut on ⌘⌫ fires before the field's own keys, and one on Ctrl+Backspace would take ⌥⌫ with it: it is
+// enabled only while no field has the keys, `enabled: !TextKeys.typing(someItem.Window.activeFocusItem)` (#5091).
 Singleton {
     // Takes the key (accepted, true) when it is one of these, in a TextInput or TextEdit
     function key(e, field) {
@@ -30,6 +32,9 @@ Singleton {
         e.accepted = true
         return true
     }
+
+    // Whether the item with the keys is a field being written in (one to read alone deletes nothing)
+    function typing(item) { return !!item && typeof item.cursorPosition === "number" && item.readOnly === false }
 
     // Where the cursor goes by a word: a hidden password's words aren't shown, so it goes to the end, as macOS does
     function target(field, dir) {

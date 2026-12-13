@@ -89,15 +89,12 @@ ShellRoot {
         Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z"]; onActivated: edits.turn(false) }
         Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Ctrl+Up", "Meta+Up"]; onActivated: edits.move(-1) }
         Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Ctrl+Down", "Meta+Down"]; onActivated: edits.move(1) }
-        // In a field ⌘⌫ deletes to the line's start, as TextKeys would (Garage's way): ⌘⌫ comes as Meta+Backspace and a
-        // TextInput doesn't take it (#4806)
+        // ⌘⌫ takes the picked block off the page. In a field it is off: ⌘⌫ (to the line's start) and ⌥⌫, which comes as
+        // Ctrl+Backspace (keyd) and deletes a word, are the field's own there (the kit's TextKeys, #5091)
         Shortcut {
+            enabled: !TextKeys.typing(keys.Window.activeFocusItem)
             sequences: ["Ctrl+Backspace", "Meta+Backspace"]; autoRepeat: false
-            onActivated: {
-                const f = keys.Window.activeFocusItem
-                if (f && typeof f.cursorPosition === "number" && f.readOnly === false) TextKeys.removeLine(f, -1)
-                else if (!win.asking && !claude.activeFocus && !win.covered) edits.remove()
-            }
+            onActivated: if (!win.asking && !claude.activeFocus && !win.covered) edits.remove()
         }
         Shortcut { sequence: "Ctrl+Q"; onActivated: unsent.quit() }
 

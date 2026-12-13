@@ -64,16 +64,13 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.showNew = true }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: if (win.vm) win.showSettings = !win.showSettings }
-        // ⌘⌫ comes as Meta+Backspace (keyd or bindings.lua, #4806). A Shortcut fires before the focused field's keys and
-        // a TextInput doesn't claim Meta+Backspace, so in a field it deletes to the line's start here, as TextKeys would
-        // (Ctrl+Backspace stays the field's own word delete). Held, it acts once
+        // ⌘⌫ comes as Meta+Backspace (keyd or bindings.lua, #4806). In a field it is off: ⌘⌫ (to the line's start) and
+        // ⌥⌫, which comes as Ctrl+Backspace (keyd) and deletes a word, are the field's own there (the kit's TextKeys,
+        // #5091). Held, it acts once
         Shortcut {
+            enabled: !TextKeys.typing(page.Window.activeFocusItem)
             sequences: ["Ctrl+Backspace", "Meta+Backspace"]; autoRepeat: false
-            onActivated: {
-                const f = page.Window.activeFocusItem
-                if (f && typeof f.cursorPosition === "number" && f.readOnly === false) TextKeys.removeLine(f, -1)
-                else page.deleteKey()
-            }
+            onActivated: page.deleteKey()
         }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
