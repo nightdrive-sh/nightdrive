@@ -86,7 +86,7 @@ class Screen(connect_test.Connect):
         self.assertFalse(self.rows()[0]["desktop"])
         r = self.connect("stop", "--detach", "--json")   # what Screen would run: not a stop of every share here
         self.assertEqual(r.returncode, 1)
-        self.assertIn("takes no --output, --wake or --detach", r.stderr)
+        self.assertIn("takes no --output, --scale, --wake or --detach", r.stderr)
 
     def test_a_desktop_connect_reached_is_remembered(self):
         self.assertFalse({r["name"]: r for r in self.rows()}["pc"]["desktop"])

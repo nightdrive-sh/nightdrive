@@ -125,15 +125,16 @@ def has_gtkvnc():
         return False
 
 
-def viewer(title="Screen"):
+def viewer(title="Screen", extra=()):
     """The viewer's command line, the socket's path to come last: view.py, or TigerVNC's vncviewer without gtk-vnc
-    (until `nightdrive update` installs it), or a ConnectError saying how to get one.
+    (until `nightdrive update` installs it), or a ConnectError saying how to get one. extra: view.py's own options
+    (its scale, #5065), which TigerVNC's has none of.
     NIGHTDRIVE_CONNECT_VIEWER is for the tests: "tigervnc", or a program to run in view.py's place."""
     forced = os.environ.get("NIGHTDRIVE_CONNECT_VIEWER", "")
     if forced and forced != "tigervnc":
-        return [forced, "--title", title]
+        return [forced, "--title", title, *extra]
     if not forced and has_gtkvnc():
-        return [sys.executable, "-I", VIEW, "--title", title]
+        return [sys.executable, "-I", VIEW, "--title", title, *extra]
     v = shutil.which("vncviewer")
     if not v:
         raise ConnectError("No VNC viewer here: sudo dnf install gtk-vnc2 (nightdrive update installs it too)")

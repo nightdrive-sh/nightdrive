@@ -70,7 +70,8 @@ elif "monitors" in a:
     if os.path.exists(T + "/badname"):
         print(json.dumps([{"name": "x;touch pwned", "focused": True, "dpmsStatus": True}])); sys.exit()
     print(json.dumps([{"name": "DP-1", "focused": False, "dpmsStatus": True, "width": 2560, "height": 1440},
-                      {"name": "HDMI-A-1", "focused": True, "dpmsStatus": not off, "width": 3840, "height": 2160},
+                      {"name": "HDMI-A-1", "focused": True, "dpmsStatus": not off, "width": 3840, "height": 2160,
+                       "scale": 1.25},
                       {"name": "HEADLESS-ipad", "focused": False, "dpmsStatus": True, "width": 10, "height": 10}]))
 elif "getoption" in a:
     print(json.dumps({"str": "fi,us"}))
@@ -232,8 +233,22 @@ class Connect(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         v = eval(self.read("viewer.args"))   # noqa: S307
         self.assertEqual(v[:2], ["--title", "pc · HDMI-A-1"])   # two screens there: which one
-        self.assertTrue(v[2].startswith(os.path.join(self.run_dir, "nightdrive", "connect") + "/"))
+        # its scale from the far screen's own (#5065): auto by default
+        self.assertEqual(v[2:8], ["--scale", "auto", "--far-scale", "1.25", "--name", "pc"])
+        self.assertTrue(v[-1].startswith(os.path.join(self.run_dir, "nightdrive", "connect") + "/"))
         self.assertEqual(self.read("viewer.got"), "RFB 003.008\n")
+        self.assert_clean()
+
+    def test_a_scale_given_is_remembered_for_that_computer(self):
+        env = {"NIGHTDRIVE_CONNECT_VIEWER": os.path.join(self.bin, "vncviewer")}
+        r = self.connect("pc", "--scale", "1.50", env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(eval(self.read("viewer.args"))[2:4], ["--scale", "1.5"])   # noqa: S307
+        r = self.connect("pc", env=env)
+        self.assertEqual(eval(self.read("viewer.args"))[2:4], ["--scale", "1.5"])   # noqa: S307
+        r = self.connect("pc", "--scale", "huge", env=env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--scale: a scale is auto, fit or a number", r.stderr)
         self.assert_clean()
 
     def test_the_far_side_ending_is_said_not_the_viewer_failing(self):

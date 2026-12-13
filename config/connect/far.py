@@ -1,7 +1,7 @@
 """The far end of `nightdrive connect` (#5057): runs on the other computer, sent there whole over ssh by lib.py, so it
 needs nothing of Nightdrive there (an older one, or none) but python3, Hyprland and wayvnc. The standard library only.
 
-  probe            one line of JSON: {rundir, outputs: [{name, focused, dpms, width, height}], wayvnc, locked}
+  probe            one line of JSON: {rundir, outputs: [{name, focused, dpms, width, height, scale}], wayvnc, locked}
                    or {error: nodesktop|noruntime|nowayvnc, …}
   serve ID OUTPUT [VIEWER]
                    wayvnc on OUTPUT, listening only on the Unix socket RUNDIR/nightdrive-connect/ID.sock (no port, no
@@ -84,7 +84,7 @@ def outputs(env):
     except ValueError:
         mons = []
     return [{"name": m.get("name", ""), "focused": bool(m.get("focused")), "dpms": m.get("dpmsStatus", True) is not False,
-             "width": m.get("width", 0), "height": m.get("height", 0)}
+             "width": m.get("width", 0), "height": m.get("height", 0), "scale": m.get("scale", 1)}
             for m in mons if isinstance(m, dict) and not str(m.get("name", "")).startswith("HEADLESS-")]
 
 

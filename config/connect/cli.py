@@ -2,13 +2,17 @@
 """nightdrive connect: another Nightdrive computer's own screen in a window here, over ssh (#5057, #3467; docs/commands.md
 › Network).
 
-  connect NAME [--output SCREEN] [--wake] [--json]
-                 its focused screen (or SCREEN) in a window here, scaled to fit it, in a few seconds and without a
-                 password, the ⌘ keys going to it while the pointer is over the window (view.py; TigerVNC's vncviewer
+  connect NAME [--output SCREEN] [--scale auto|fit|N] [--wake] [--json]
+                 its focused screen (or SCREEN) in a window here, in a few seconds and without a password, the ⌘
+                 keys going to it while the pointer is over the window (view.py; TigerVNC's vncviewer
                  without gtk-vnc2): ssh logs in, wayvnc shares the screen there on a Unix socket and ssh carries it
                  here. Closing the window, Ctrl+C, a lost network or either computer going to sleep ends the share on
                  both sides. A computer that doesn't answer but `nightdrive wake` knows is woken (asked first; --wake:
                  without asking).
+                 --scale: how large the window shows it (scale.py), remembered for NAME and changed in the window
+                 too (its top edge's middle): auto (the default) this screen's scale, so its apps look as large as
+                 here's; N as at display scale N here (1, 1.5, 2); fit the whole screen in the window, scaled down.
+                 Only this window changes, never the other computer's screen. TigerVNC's viewer always fits.
                  --json: {name, output, outputs, locked, woke, ended} once it ends. Exit 0 ended, 1 an error.
   connect NAME --detach [--json]
                  the same, on its own (closing the terminal leaves it open), for the top bar menu and the Launcher: a
@@ -43,6 +47,7 @@ sys.path.append(os.path.join(HERE, "..", "wake"))   # its store: the learned mac
 
 import known  # noqa: E402
 import lib  # noqa: E402
+import scale  # noqa: E402
 import viewers  # noqa: E402
 from lib import ConnectError, Unreachable  # noqa: E402
 
@@ -163,8 +168,8 @@ def wake(name, a):
 
 def only_words(a, cmd):
     """viewers and stop take no computer's options: `connect stop --detach` is a computer called stop, not ours to run"""
-    if a.output or a.wake or a.detach:
-        raise ConnectError(f"connect {cmd} takes no --output, --wake or --detach (a computer called {cmd}: ssh it by "
+    if a.output or a.wake or a.detach or a.scale:
+        raise ConnectError(f"connect {cmd} takes no --output, --scale, --wake or --detach (a computer called {cmd}: ssh it by "
                            "its full name)")
 
 
@@ -200,18 +205,36 @@ def notify(title, body="", rid="", critical=False, expire=0):
         return ""
 
 
+def scale_choice(name, given):
+    """--scale, checked and remembered for name, or the one remembered (auto without one)."""
+    if not given:
+        return scale.remembered(name)
+    try:
+        choice = scale.parse(given)
+    except ValueError as e:
+        raise ConnectError(f"--scale: {e}") from None
+    try:
+        scale.remember(name, choice)
+    except OSError:
+        pass
+    return choice
+
+
 def cmd_detach(a):
     """connect NAME on its own, told by notifications (Tailscale's menu, the Launcher): returns once it is open."""
     name = check(a.name, "A computer's name")
     if a.output:
         check(a.output, "A screen's name")
+    if a.scale:
+        scale_choice(name, a.scale)   # a wrong one said here, not in a notification
     folder = lib.local_dir()
     log = os.path.join(folder, f"open-{os.getpid()}.log")
     nid = notify(f"Connecting to {name}…", "Its screen opens in a window", expire=2 * DETACH_WAIT * 1000)
     # --notify: the session itself tells an error, also one after its window opened (a refused tunnel, the viewer
     # failing, the other computer stopping it), when nobody reads its output any more
     cmd = [sys.executable, os.path.abspath(__file__), name, "--notify", nid or "-"] \
-        + (["--output", a.output] if a.output else []) + (["--wake"] if a.wake else [])
+        + (["--output", a.output] if a.output else []) + (["--scale", a.scale] if a.scale else []) \
+        + (["--wake"] if a.wake else [])
     with open(log, "w") as f:
         child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
     end = time.monotonic() + DETACH_WAIT
@@ -246,6 +269,7 @@ def cmd_connect(a):
     name = check(a.name, "A computer's name")
     if a.output:
         check(a.output, "A screen's name")
+    choice = scale_choice(name, a.scale)
     lib.viewer()   # before ssh: no use sharing a screen nobody here can see
     woke = False
     try:
@@ -293,7 +317,10 @@ def cmd_connect(a):
     try:
         session.start()
         say(f"{name}'s screen {output} is open; close its window to end")
-        ended = session.watch(lib.viewer(f"{name} · {output}" if len(names) > 1 else name))
+        far = next((o.get("scale") for o in outs if o["name"] == output), 1)
+        far = far if isinstance(far, (int, float)) and 0.25 <= far <= 4 else 1
+        extra = ["--scale", choice, "--far-scale", f"{far:g}", "--name", name]
+        ended = session.watch(lib.viewer(f"{name} · {output}" if len(names) > 1 else name, extra))
     except KeyboardInterrupt:
         pass
     finally:
@@ -317,6 +344,7 @@ def main(argv):
     p.add_argument("name", nargs="?")
     p.add_argument("extra", nargs="?", help=argparse.SUPPRESS)   # connect stop ID
     p.add_argument("--output", metavar="SCREEN")
+    p.add_argument("--scale", metavar="auto|fit|N")
     p.add_argument("--wake", action="store_true")
     p.add_argument("--detach", action="store_true")
     p.add_argument("--json", action="store_true")

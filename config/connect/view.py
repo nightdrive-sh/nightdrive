@@ -1,11 +1,14 @@
 #!/usr/bin/python3
-"""nightdrive connect's window (#5059): another computer's screen, scaled to fit the window, over a Unix socket.
+"""nightdrive connect's window (#5059): another computer's screen over a Unix socket.
 
-  view.py SOCKET [--title TEXT]
+  view.py SOCKET [--title TEXT] [--scale auto|fit|N] [--far-scale N] [--name HOST]
+
+--scale: how large (scale.py; auto: its apps as large as this computer's), changed in the window and then remembered
+for HOST (zoomview.py: panned at the window's edges, its bar at the top edge's middle). --far-scale: the other screen's.
 
 A native Wayland window (GTK 3 and gtk-vnc, Fedora's gtk-vnc2), not TigerVNC's X11 one, for two reasons:
-- it scales: a 4K screen fits the window (its shape kept, black around it: gtk-vnc's own), where TigerVNC showed
-  scroll bars;
+- it scales: the other computer's apps as large as this one's (#5065), or a 4K screen fit to the window, where
+  TigerVNC showed it pixel for pixel;
 - while the pointer is over it (and it has the keyboard), the ⌘ keys this desktop binds go to the other computer, as
   over a VM's window: it asks for Wayland's keyboard-shortcuts-inhibit (GTK 3 makes that request for a keyboard grab)
   as the pointer comes in, and drops it as the pointer leaves, so moving it away (the bar, another window) gives the
@@ -27,6 +30,8 @@ import gi
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clipsync import ClipSync  # noqa: E402
+import scale  # noqa: E402
+from zoomview import ZoomView  # noqa: E402
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")   # not implied by Gtk: unpinned, Gdk 4 loads and GtkVnc then fails
@@ -39,7 +44,7 @@ FIT = 0.85                      # of the screen here, for the window's first siz
 
 
 class View:
-    def __init__(self, path, title):
+    def __init__(self, path, title, choice="auto", far=1.0, name=""):
         self.code = 0
         self.closing = False
         self.up = False           # the screen came: an end after it is the far side's, not a failure here
@@ -70,10 +75,14 @@ class View:
         self.grabbed = False      # our keyboard grab (the inhibitor) stands
         self.inside = False       # the pointer is over the screen
         self.settle = 0           # the pending timeout that makes the grab follow self.inside
-        d.connect("enter-notify-event", self.crossing, True)
-        d.connect("leave-notify-event", self.crossing, False)
         self.win.connect("grab-broken-event", self.broken)
-        self.win.add(d)
+        self.zoom = ZoomView(d, choice, far, name, on_change=self.size_window)
+        # The whole picture's area, the black around a smaller picture too (the screen itself is a child window in it:
+        # crossings into it are INFERIOR and don't count). The scale bar over it is outside: the keys come back there
+        self.zoom.layout.connect("enter-notify-event", self.crossing, True)
+        self.zoom.layout.connect("leave-notify-event", self.crossing, False)
+        self.win.connect("configure-event", lambda *_: self.zoom.track_monitor(self.win.get_window()))
+        self.win.add(self.zoom.widget)
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             self.sock.connect(path)
@@ -81,14 +90,20 @@ class View:
             raise SystemExit(f"Can't reach the screen's socket: {e.strerror}") from None
         d.open_fd(self.sock.fileno())
         self.win.show_all()
+        self.zoom.track_monitor(self.win.get_window())
         d.grab_focus()
 
     def initialized(self, d):
-        """First size: the screen's shape, as large as fits here (a tile ignores it; a floating window keeps it)."""
         self.up = True
         self.sync.ready()
         self.clip.request_text(self.send_text)   # what is copied here already, now that it can go
-        w, h = d.get_width(), d.get_height()
+        self.zoom.framebuffer(d.get_width(), d.get_height())
+        self.size_window()
+
+    def size_window(self):
+        """The picture's size at its scale, or its shape when it fits, as large as fits here (a tile ignores it; a
+        floating window keeps it)."""
+        w, h = self.zoom.natural() or (self.display.get_width(), self.display.get_height())
         mon = self.win.get_display().get_monitor_at_window(self.win.get_window()) if self.win.get_window() else None
         if mon and w and h:
             area = mon.get_workarea()
@@ -166,13 +181,16 @@ def main(argv):
     p = argparse.ArgumentParser(prog="view.py")
     p.add_argument("socket")
     p.add_argument("--title", default="Screen")
+    p.add_argument("--scale", default="auto", type=scale.parse)
+    p.add_argument("--far-scale", default=1.0, type=float)
+    p.add_argument("--name", default="")
     a = p.parse_args(argv)
     GLib.set_prgname(APP_ID)
     Gtk.Window.set_default_icon_name("video-display")
     if not Gtk.init_check(None)[0]:
         print("No desktop to open a window on (WAYLAND_DISPLAY)", file=sys.stderr)
         return 1
-    view = View(os.path.abspath(a.socket), a.title)
+    view = View(os.path.abspath(a.socket), a.title, a.scale, a.far_scale, a.name)
     Gtk.main()
     return view.code
 
