@@ -32,7 +32,7 @@ class Reload(draftapp.Base):
     fields = '''
             function read(): string { const e = view.noteEditor.markdown
                 return JSON.stringify({ ready: place.live && e.open, id: e.fileId, text: e.text, status: e.status,
-                                        blank: view.noteEditor.blankNew, cursor: e.cursor }) }
+                                        blank: view.noteEditor.blankNew, cursor: e.cursor, visible: win.visible }) }
             function write(text: string): void { view.edit(); view.noteEditor.markdown.insert(text) }
             function pick(id: string): void { win.pick(id) }
             function fresh(): void { win.newNote("") }
@@ -166,6 +166,27 @@ class Reload(draftapp.Base):
         self.closes()
         self.assertEqual(self.files(), {"Plan.md": "# Plan\n\nTheirs.\n", "Other.md": self.OTHER,
                                         "Plan (not saved).md": "# Plan (not saved)\n\nFirst. being saved\n"})
+
+    def test_it_stays_out_of_sight_as_it_closes(self):
+        self.saving()
+        self.ipc("quit")
+        self.hold("write")              # the one asked again too
+        self.reload()
+        self.until(lambda: self.after_reload().get("visible") is False)
+        self.closes()
+
+    def test_the_text_a_window_from_before_kept_is_saved(self):
+        # The update that brought the saves kept reloads a window that kept the open note's text alone
+        keep = self.app / "NotesKeep.qml"
+        now = keep.read_text()
+        self.assertEqual(now.count("unsaved: e.unsaved,"), 1)
+        keep.write_text(now.replace("unsaved: e.unsaved,", "text: e.dirty ? e.text : null, base: e.base,")
+                        .replace("writing: root.view.noteEditor.writing,", ""))
+        self.saving()
+        keep.write_text(now)
+        self.reload()
+        self.until(lambda: self.files()["Plan.md"] == "# Plan\n\nFirst. being saved\n")
+        self.stays()
 
     def test_closed_as_the_reloaded_window_starts(self):
         self.saving()

@@ -70,7 +70,7 @@ Scope {
             // Its save is asked for again: load() goes on from that text, saved or a conflict as if never reloaded
             if (ed.saver.unanswered(k.note)) ed.load(k.note, store.text, k.cursor, false)
             else ed.moveTo(k.cursor)
-            view.noteEditor.goOn(k.writing)
+            if (k.writing) view.noteEditor.goOn(k.writing)
             // Enter's own placing (the end of the note, the first time) would move the cursor kept
             view.noteEditor.placed = true
         }
@@ -89,7 +89,9 @@ Scope {
     function putBack() {
         if (back) return
         back = true
-        ed.putBack(kept.unsaved || [])
+        // A window from before #5083 kept the open note's text alone: the update that brings this reloads it
+        const old = typeof kept.text === "string" ? [{ kind: "save", id: kept.note, text: kept.text, base: kept.base }] : []
+        ed.putBack(kept.unsaved || old)
         for (const r of kept.refiles || []) win.refile(r.id, r.was)
     }
     // Closed before the reload, or since: now it may go
