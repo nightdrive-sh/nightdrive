@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Home's rooms and its watch (#5064): `.github/ci/check.py --test plugins/home/home_test.py`.
+- The first rooms come from Home Assistant's areas: an area's lights in it, a light without an area in the room its
+  name begins with (as a whole word), one Home Assistant can't reach left out, a group named as the room first; the
+  same areas give the same ids, so the suggestion shown is the one saved; it is saved only while no rooms are (a sync's
+  that came meanwhile, or none chosen, stay).
+- The rooms are the user's from then on, in the shared settings' home.json beside the pinned devices, which no edit
+  touches: add, rename, remove and move a room; add (at a place too, for an undo), take out, rename and move a light.
+- The watch rebuilds each light from Home Assistant's compressed messages and prints one only when what the window
+  shows of it changed; a light group (group_entities, entity_id) is told apart.
+The settings live in a throwaway home; nothing reaches Home Assistant."""
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import ha  # noqa: E402
+import layout  # noqa: E402
+import watch  # noqa: E402
+
+LIGHTS = [
+    {"id": "light.keittio", "name": "Keittiö", "area": "", "state": "on"},
+    {"id": "light.keittio_ikkuna", "name": "Keittiö Ikkuna", "area": "", "state": "off"},
+    {"id": "light.saareke", "name": "Saareke", "area": "Keittiö", "state": "on"},
+    {"id": "light.keittiot", "name": "Keittiöt", "area": "", "state": "on"},          # not "Keittiö" as a word
+    {"id": "light.olohuone_spotti", "name": "Spotti", "area": "Olohuone", "state": "off"},
+    {"id": "light.vanha", "name": "Olohuone vanha", "area": "Olohuone", "state": "unavailable"},
+    {"id": "light.u6_led", "name": "U6 Extender LED", "area": "", "state": "on"},
+]
+
+
+class Suggest(unittest.TestCase):
+    def test_areas_with_their_lights(self):
+        rooms = layout.suggest(LIGHTS)
+        self.assertEqual([r["name"] for r in rooms], ["Keittiö", "Olohuone"])
+        self.assertEqual([li["id"] for li in rooms[0]["lights"]], ["light.keittio", "light.keittio_ikkuna", "light.saareke"])
+        self.assertEqual([li["id"] for li in rooms[1]["lights"]], ["light.olohuone_spotti"])
+
+    def test_same_areas_same_ids(self):
+        self.assertEqual([r["id"] for r in layout.suggest(LIGHTS)], [r["id"] for r in layout.suggest(list(reversed(LIGHTS)))])
+
+    def test_no_areas_no_rooms(self):
+        self.assertEqual(layout.suggest([{"id": "light.a", "name": "A", "area": "", "state": "on"}]), [])
+
+
+class Edits(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = os.environ.get("HOME")
+        os.environ["HOME"] = self.tmp.name
+        layout.ndsettings.update("home", {"favorites": ["switch.kahvinkeitin"]})
+
+    def tearDown(self):
+        os.environ["HOME"] = self.home
+        self.tmp.cleanup()
+
+    def file(self):
+        return json.loads(Path(self.tmp.name, ".config/nightdrive/settings/home.json").read_text())
+
+    def test_nothing_saved_until_kept(self):
+        self.assertIsNone(layout.stored())
+        layout.save(layout.suggest(LIGHTS))
+        self.assertEqual(len(layout.stored()), 2)
+        self.assertEqual(self.file()["favorites"], ["switch.kahvinkeitin"])     # the plugin's pins stay
+
+    def test_keep_never_writes_over_rooms_that_came_meanwhile(self):
+        rooms, kept = layout.keep(layout.suggest(LIGHTS))
+        self.assertTrue(kept)
+        self.assertEqual(len(rooms), 2)
+        layout.save([{"id": "r1", "name": "Synced", "lights": []}])        # another machine's, through sync
+        rooms, kept = layout.keep(layout.suggest(LIGHTS))
+        self.assertFalse(kept)
+        self.assertEqual([r["name"] for r in rooms], ["Synced"])
+        layout.save([])                                                      # none, chosen: stays none
+        self.assertEqual(layout.keep(layout.suggest(LIGHTS)), ([], False))
+
+    def test_rooms(self):
+        rooms, rid = layout.add_room("  Työhuone  ")
+        self.assertEqual(rooms[-1], {"id": rid, "name": "Työhuone", "glyph": "house", "lights": []})
+        layout.add_room("Sauna")
+        self.assertEqual(layout.rename_room(rid, "Studio")[0]["name"], "Studio")
+        self.assertEqual([r["name"] for r in layout.move_room(rid, 5)], ["Sauna", "Studio"])
+        self.assertEqual([r["name"] for r in layout.remove_room(rid)], ["Sauna"])
+        with self.assertRaises(layout.Refused):
+            layout.rename_room(rid, "Gone")
+        with self.assertRaises(layout.Refused):
+            layout.add_room("   ")
+
+    def test_lights(self):
+        _, rid = layout.add_room("Keittiö")
+        layout.add_light(rid, "light.a")
+        layout.add_light(rid, "light.b")
+        layout.add_light(rid, "light.a")                       # already there: once
+        ids = lambda rooms: [li["id"] for li in rooms[0]["lights"]]  # noqa: E731
+        self.assertEqual(ids(layout.stored()), ["light.a", "light.b"])
+        self.assertEqual(ids(layout.remove_light(rid, "light.a")), ["light.b"])
+        self.assertEqual(ids(layout.add_light(rid, "light.a", 0)), ["light.a", "light.b"])     # the undo's place
+        self.assertEqual(ids(layout.move_light(rid, "light.a", 1)), ["light.b", "light.a"])
+        self.assertEqual(layout.rename_light(rid, "light.a", " Ikkuna ")[0]["lights"][1], {"id": "light.a", "name": "Ikkuna"})
+        self.assertEqual(layout.rename_light(rid, "light.a", "")[0]["lights"][1], {"id": "light.a"})
+        with self.assertRaises(layout.Refused):
+            layout.add_light(rid, "switch.kahvinkeitin")         # lights only
+        with self.assertRaises(layout.Refused):
+            layout.rename_light(rid, "light.c", "C")
+
+    def test_a_hand_edited_file_is_read_as_far_as_it_makes_sense(self):
+        layout.ndsettings.update("home", {"rooms": [
+            {"id": "r1", "name": "", "lights": [{"id": "light.a"}, {"id": "light.a"}, {"id": "switch.x"}, "light.b"]},
+            {"id": "r1", "name": "Twice"}, "nonsense", {"name": "No id"}]})
+        self.assertEqual(layout.stored(), [{"id": "r1", "name": "Room", "glyph": "house", "lights": [{"id": "light.a"}]}])
+
+
+class Watch(unittest.TestCase):
+    def test_whole_then_changes(self):
+        w = watch.Lights()
+        got = w.apply({"a": {"light.a": {"s": "on", "a": {"friendly_name": "A", "brightness": 255,
+                                                          "supported_color_modes": ["brightness"]}}}})
+        self.assertEqual(got, [{"type": "light", "id": "light.a", "name": "A", "state": "on", "on": True, "bright": 1.0,
+                                "dimmable": True, "group": False}])
+        self.assertEqual(w.apply({"c": {"light.a": {"+": {"a": {"brightness": 128}}}}})[0]["bright"], 0.502)
+        self.assertEqual(w.apply({"c": {"light.a": {"+": {"lc": 1.0, "a": {"color_temp_kelvin": 2700}}}}}), [])   # unseen
+        off = w.apply({"c": {"light.a": {"+": {"s": "off"}, "-": {"a": ["brightness"]}}}})[0]
+        self.assertEqual((off["on"], off["bright"]), (False, 0.0))
+        self.assertEqual(w.apply({"r": ["light.a"]}), [{"type": "gone", "id": "light.a"}])
+
+    def test_groups_and_switches(self):
+        self.assertTrue(ha.light("light.g", "on", {"group_entities": ["light.a"]})["group"])
+        self.assertTrue(ha.light("light.g", "on", {"entity_id": ["light.a"]})["group"])
+        self.assertFalse(ha.light("light.s", "on", {"supported_color_modes": ["onoff"]})["dimmable"])
+
+
+if __name__ == "__main__":
+    unittest.main()
