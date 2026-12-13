@@ -210,6 +210,19 @@ DRIVER = r"""
             store.edit(["block", "look", "cards", "e1", "row"]); until(() => page.sections[0].blocks[0].look === "row"); wait(200)
             out.grounded = String(face("e1").color) === String(face("f1").color) && face("e1").color.a > 0
             store.edit(["block", "look", "cards", "e1"]); until(() => !page.sections[0].blocks[0].look); wait(200)
+            // A long slider has it among rows too, a plain row none
+            show("rows")
+            store.edit(["block", "look", "rows", "light.a", "slider"]); until(() => page.room.sections && page.sections[0].blocks[0].look === "slider"); wait(200)
+            const a0 = page.sections[0].blocks[0].id, b0 = page.sections[0].blocks[1].id
+            win.inPage = false; wait(100)          // nothing picked shows
+            out.slid = face(a0).color.a > 0 && face(b0).color.a === 0
+            win.inPage = true
+            show("cards")
+            // A card picked with the keys is lit; a click on the page's free space leaves it unlit, as its frame
+            win.inPage = true; page.goTo("f1"); keys.forceActiveFocus(); keyClick(Qt.Key_Left); wait(100)
+            const keyed = page.key, lit = face(keyed).highlighted
+            p = spot(page, 0.5, 0.97); mouseClick(parent, p.x, p.y); wait(100)
+            out.freeClick = [lit, face(keyed).highlighted].join(" ")
             // A card as wide as the page has above and below, not sides
             store.edit(["block", "width", "cards", "e1", "full"]); until(() => page.sections[0].blocks[0].width === "full"); wait(200)
             drag("f1", face("e1"), 0.8, 0.1)
@@ -273,7 +286,7 @@ class Window(unittest.TestCase):
                 "over": "cards", "sent": "b c", "said": "Window is in Cards now", "undone": "a b c", "ownRoom": True,
                 "cards": "d e f | g lights | front", "right": "e f d | g lights | front", "left": "d e f | g lights | front",
                 "section": "e f | g d lights | front", "key": "d1", "framed": True, "shut": "e f | g lights | front d",
-                "groupRoom": True, "group": "e f | lights g | front d", "click": "g1 false", "slider": True, "rightClick": "false true light.b", "unlit": False, "grounded": True}
+                "groupRoom": True, "group": "e f | lights g | front d", "click": "g1 false", "slider": True, "rightClick": "false true light.b", "unlit": False, "grounded": True, "slid": True, "freeClick": "true false"}
         self.assertEqual(json.loads(found.group(1)), want, log[-1500:])
 
 

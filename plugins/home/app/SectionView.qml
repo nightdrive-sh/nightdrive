@@ -69,7 +69,8 @@ Column {
                 page: root.page
                 block: modelData
                 card: root.tile(modelData)
-                grounded: !card && root.tiles
+                // A row among cards has their ground, and so has a long slider anywhere: a bar of its own, not a list's row
+                grounded: !card && (root.tiles || modelData.look === "slider")
                 width: root.widths[index] || root.lineWidth      // none: a row (a row's look among cards: a line of its own)
             }
         }

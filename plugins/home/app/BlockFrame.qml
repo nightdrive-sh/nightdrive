@@ -40,7 +40,9 @@ AppRow {
     height: implicitHeight
     // A card has a ground of its own; picked shows on it only while the keys are there, so it keeps saying what is on
     property bool warm: lit              // the ground of a card that is on; a reading or an open blind isn't
-    readonly property bool highlighted: hovered || (selected && (active || !card))
+    // A card's, as its frame, only while the keys are in use: a click on the page's free space took the frame away and
+    // left the card lit as if picked by hand (c.keyboard, AppPointer, #5099)
+    readonly property bool highlighted: hovered || (selected && (!card || active && c.keyboard))
     // A slider's or a switch's track on this ground: the window's line colour is bluish, and on the highlight, which is
     // the theme's colour, it was a dark foreign stripe (#5090)
     readonly property color track: highlighted ? Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.3) : c.line
