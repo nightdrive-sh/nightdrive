@@ -6,7 +6,8 @@ after `--`, so it never reads as an option.
 
 The tunnel joins two Unix sockets, ours in XDG_RUNTIME_DIR/nightdrive/connect (0700; ssh makes the socket 0600 by its
 StreamLocalBindMask) and wayvnc's there: no port listens anywhere, not on 127.0.0.1 either, where any user of this
-computer could connect. TigerVNC's vncviewer takes the socket's path as its server.
+computer could connect. The viewer takes the socket's path as its server: our own (view.py, gtk-vnc: it scales and
+takes the ⌘ keys, #5059) where gtk-vnc2 is installed, else TigerVNC's vncviewer.
 """
 import base64
 import collections
@@ -15,6 +16,7 @@ import queue
 import secrets
 import shutil
 import subprocess
+import sys
 import threading
 import time
 
@@ -24,6 +26,11 @@ PROBE_TIMEOUT = 25     # s for the whole probe
 READY_WAIT = 25        # s from ssh's start to wayvnc's READY
 BEAT = 5               # s between heartbeats (far.py gives up after BEAT_TIMEOUT, 20)
 ALIVE = ["-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"]   # ssh here notices a dead link in ~15 s
+FAR_WAIT = 2           # s after the viewer fails for far.py's EXIT or ssh's end, which say why better than it can
+VIEW = os.path.join(HERE, "view.py")
+# vncviewer, where gtk-vnc is missing: the computer's screen keeps its size (no resize to the window), the clipboard goes
+# both ways, and a lost link ends the viewer instead of a dialog asking to reconnect (ours ends with it)
+TIGER_ARGS = ["-RemoteResize=0", "-Shared=1", "-AlertOnFatalError=0", "-ReconnectOnError=0"]
 # Our own connection, never a ControlMaster's shared one: its end must be this session's end
 OWN = ["-o", "BatchMode=yes", "-o", f"ConnectTimeout={CONNECT_TIMEOUT}", "-o", "ControlMaster=no",
        "-o", "ControlPath=none", "-T"]
@@ -108,12 +115,29 @@ def sweep(folder):
                 pass
 
 
-def viewer():
-    """TigerVNC's vncviewer, or a ConnectError saying how to get it."""
+def has_gtkvnc():
+    """gtk-vnc's typelib, which view.py needs (Fedora's gtk-vnc2): looked up, not loaded."""
+    try:
+        import gi
+        gi.require_version("GtkVnc", "2.0")
+        return True
+    except (ImportError, ValueError):
+        return False
+
+
+def viewer(title="Screen"):
+    """The viewer's command line, the socket's path to come last: view.py, or TigerVNC's vncviewer without gtk-vnc
+    (until `nightdrive update` installs it), or a ConnectError saying how to get one.
+    NIGHTDRIVE_CONNECT_VIEWER is for the tests: "tigervnc", or a program to run in view.py's place."""
+    forced = os.environ.get("NIGHTDRIVE_CONNECT_VIEWER", "")
+    if forced and forced != "tigervnc":
+        return [forced, "--title", title]
+    if not forced and has_gtkvnc():
+        return [sys.executable, "-I", VIEW, "--title", title]
     v = shutil.which("vncviewer")
     if not v:
-        raise ConnectError("No VNC viewer here: sudo dnf install tigervnc (nightdrive update installs it too)")
-    return v
+        raise ConnectError("No VNC viewer here: sudo dnf install gtk-vnc2 (nightdrive update installs it too)")
+    return [v, *TIGER_ARGS]
 
 
 class Session:
@@ -121,6 +145,7 @@ class Session:
     whichever side went first, and is safe to call again."""
 
     def __init__(self, host, rundir, output, say, viewer=""):
+        # viewer: this computer's name, for the far side's top bar (not the program, which watch() is given)
         self.host, self.output, self.say, self.viewer = host, output, say, viewer
         self.id = secrets.token_hex(8)
         folder = local_dir()
@@ -184,15 +209,19 @@ class Session:
             except (OSError, ValueError):
                 return
 
-    def watch(self, args):
-        """The viewer on the tunnel, until it closes or ssh ends. Returns the reason, for the user."""
-        self.view = subprocess.Popen([viewer(), *args, self.local], stdin=subprocess.DEVNULL,
+    def watch(self, cmd):
+        """The viewer (viewer()'s command line) on the tunnel, until it closes or ssh ends. Returns the reason, for the
+        user."""
+        self.view = subprocess.Popen([*cmd, self.local], stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         said = collections.deque(maxlen=5)   # the viewer's own last lines, read as they come (a full pipe stops it)
         threading.Thread(target=self._read, args=(self.view.stderr, said.append), daemon=True).start()
         while True:
             if self.view.poll() is not None:
-                return self._why(self.view.returncode, said)
+                code = self.view.returncode
+                # The far side ending (stopped there, wayvnc gone, the link lost) closes the viewer's connection first:
+                # its reason comes a moment later
+                return (code and self._far_reason()) or self._why(code, said)
             if self.ssh.poll() is not None:
                 return "lost"
             try:
@@ -202,12 +231,28 @@ class Session:
             if line and line.startswith("EXIT "):
                 return line[5:]
 
+    def _far_reason(self):
+        """far.py's EXIT or ssh's end within FAR_WAIT, as watch() returns them; None when neither comes."""
+        end = time.monotonic() + FAR_WAIT
+        while time.monotonic() < end:
+            if self.ssh.poll() is not None:
+                return "lost"
+            try:
+                line = self.lines.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if line and line.startswith("EXIT "):
+                return line[5:]
+        return None
+
     def _why(self, code, said):
         """The viewer's end: "closed" by the user, or what failed. ssh may refuse to carry it (the far sshd's
         AllowStreamLocalForwarding off): it says so only once the viewer's connection opens a channel."""
         time.sleep(0.2)
         if any("open failed" in e or "prohibited" in e for e in self.err):
             return f"FAIL {self.host}'s ssh won't forward its screen: AllowStreamLocalForwarding is off in its sshd_config"
+        if code == 2:   # view.py: the connection closed from the far side, and far.py didn't say why
+            return f"FAIL {self.host} closed the connection"
         if code != 0:
             last = next((ln for ln in reversed(said) if ln.strip()), f"exit {code}")
             return f"FAIL the viewer stopped: {last.strip()[:200]}"

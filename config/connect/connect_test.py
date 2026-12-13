@@ -104,6 +104,10 @@ if not got:
 open(T + "/viewer.got", "wb").write(got)
 open(T + "/viewer.up", "w").write("")
 time.sleep(float(os.environ.get("VIEW_SECS", "1")))
+if os.environ.get("FAR_ENDS"):   # wayvnc there ends, which closes the viewer's connection before far.py says why
+    import signal
+    os.kill(int(open(T + "/wayvnc.pid").read()), signal.SIGTERM)
+    sys.exit(2)
 """
 
 TAILSCALE = r"""#!/bin/sh
@@ -125,7 +129,9 @@ class Connect(unittest.TestCase):
         # Only our stand-ins and the few tools they need: not a real wayvnc or vncviewer this computer may have
         for tool in ("sh", "python3", "cat"):
             os.symlink(shutil.which(tool), os.path.join(self.bin, tool))
-        self.env = {"PATH": self.bin, "HOME": self.t, "T": self.t,
+        # TigerVNC's vncviewer, the stand-in on PATH: not view.py, which would open a real window where gtk-vnc is
+        # installed (test_our_viewer_gets_a_title_and_the_socket puts the stand-in in view.py's place)
+        self.env = {"PATH": self.bin, "HOME": self.t, "T": self.t, "NIGHTDRIVE_CONNECT_VIEWER": "tigervnc",
                     "XDG_RUNTIME_DIR": self.run_dir, "LANG": "C.UTF-8"}
 
     def tearDown(self):
@@ -219,6 +225,41 @@ class Connect(unittest.TestCase):
         self.assertIn("Lost the link to pc", r.stdout)
         self.assert_clean()
 
+    def test_our_viewer_gets_a_title_and_the_socket(self):
+        r = self.connect("pc", env={"NIGHTDRIVE_CONNECT_VIEWER": os.path.join(self.bin, "vncviewer")})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        v = eval(self.read("viewer.args"))   # noqa: S307
+        self.assertEqual(v[:2], ["--title", "pc · HDMI-A-1"])   # two screens there: which one
+        self.assertTrue(v[2].startswith(os.path.join(self.run_dir, "nightdrive", "connect") + "/"))
+        self.assertEqual(self.read("viewer.got"), "RFB 003.008\n")
+        self.assert_clean()
+
+    def test_the_far_side_ending_is_said_not_the_viewer_failing(self):
+        # view.py exits 2 when the connection closes from there; far.py's EXIT comes a moment later and says why
+        r = self.connect("pc", env={"NIGHTDRIVE_CONNECT_VIEWER": os.path.join(self.bin, "vncviewer"),
+                                    "FAR_ENDS": "1"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("pc ended it", r.stdout)
+        self.assertNotIn("viewer stopped", r.stdout + r.stderr)
+        self.assert_clean()
+
+    def test_viewer_choice(self):
+        env = dict(os.environ)
+        try:
+            os.environ["NIGHTDRIVE_CONNECT_VIEWER"] = ""
+            os.environ["PATH"] = self.bin
+            if lib.has_gtkvnc():
+                self.assertEqual(lib.viewer("pc")[-3:], [lib.VIEW, "--title", "pc"])
+            else:   # TigerVNC's, at the screen's own size
+                self.assertIn("-RemoteResize=0", lib.viewer("pc"))
+            os.remove(os.path.join(self.bin, "vncviewer"))
+            os.environ["NIGHTDRIVE_CONNECT_VIEWER"] = "tigervnc"
+            with self.assertRaisesRegex(lib.ConnectError, "sudo dnf install gtk-vnc2"):
+                lib.viewer("pc")
+        finally:
+            os.environ.clear()
+            os.environ.update(env)
+
     def test_errors_are_one_line_saying_what_to_do(self):
         cases = [("down", "down doesn't answer"), ("denied", "run `ssh denied` once by hand")]
         for host, want in cases:
@@ -258,7 +299,7 @@ class Connect(unittest.TestCase):
         os.remove(os.path.join(self.bin, "vncviewer"))
         r = self.connect("pc", "--json")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("sudo dnf install tigervnc", json.loads(r.stdout)["error"])
+        self.assertIn("sudo dnf install gtk-vnc2", json.loads(r.stdout)["error"])
         self.assertEqual(self.read("ssh.log"), "")
 
     def test_a_learned_machine_that_is_off_is_offered_a_wake(self):

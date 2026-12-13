@@ -3,10 +3,12 @@
 › Network).
 
   connect NAME [--output SCREEN] [--wake] [--json]
-                 its focused screen (or SCREEN) in TigerVNC's window, in a few seconds and without a password: ssh logs
-                 in, wayvnc shares the screen there on a Unix socket and ssh carries it here. Closing the window, Ctrl+C,
-                 a lost network or either computer going to sleep ends the share on both sides. A computer that doesn't
-                 answer but `nightdrive wake` knows is woken (asked first; --wake: without asking).
+                 its focused screen (or SCREEN) in a window here, scaled to fit it, in a few seconds and without a
+                 password, the ⌘ keys going to it while the window has the keyboard (view.py; TigerVNC's vncviewer
+                 without gtk-vnc2): ssh logs in, wayvnc shares the screen there on a Unix socket and ssh carries it
+                 here. Closing the window, Ctrl+C, a lost network or either computer going to sleep ends the share on
+                 both sides. A computer that doesn't answer but `nightdrive wake` knows is woken (asked first; --wake:
+                 without asking).
                  --json: {name, output, outputs, locked, woke, ended} once it ends. Exit 0 ended, 1 an error.
   connect NAME --detach [--json]
                  the same, on its own (closing the terminal leaves it open), for the top bar menu and the Launcher: a
@@ -49,9 +51,6 @@ RESERVED = {"viewers", "stop"}   # the command's own words: a computer by such a
 DETACH_WAIT = 70   # s for --detach to see the window open: a probe (25) and wayvnc's start (25), with room
 # Tailscale's OS of a computer that may run Nightdrive: a Mac, Windows or a phone has no Hyprland to share
 DESKTOP_OS = re.compile(r"^(linux|)$", re.I)
-# vncviewer: the computer's screen keeps its size (no resize to the window), the clipboard goes both ways, and a lost
-# link ends the viewer instead of a dialog asking to reconnect (ours ends with it)
-VIEWER_ARGS = ["-RemoteResize=0", "-Shared=1", "-AlertOnFatalError=0", "-ReconnectOnError=0"]
 
 
 def out(data, as_json, text):
@@ -294,7 +293,7 @@ def cmd_connect(a):
     try:
         session.start()
         say(f"{name}'s screen {output} is open; close its window to end")
-        ended = session.watch(VIEWER_ARGS)
+        ended = session.watch(lib.viewer(f"{name} · {output}" if len(names) > 1 else name))
     except KeyboardInterrupt:
         pass
     finally:
