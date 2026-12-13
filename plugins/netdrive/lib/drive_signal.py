@@ -4,13 +4,16 @@ own service (nightdrive-netdrive@.service): ExecStartPost runs `netdrive mounted
 catalogue entries are in ../signals.json.
 
 A drive that keeps failing is started again every 30 s (Restart=on-failure): only its first failure is told, until it
-mounts again (a marker in the runtime dir), so a rule's "tell me" doesn't come twice a minute. A plain stop, and a
-drive waiting for its host (it doesn't fail, it waits), tell nothing. Through `signals emit`, which never waits; with
+mounts again (a marker in the runtime dir), so a rule's "tell me" doesn't come twice a minute. A plain stop, a
+drive waiting for its host (it doesn't fail, it waits) and one unmounted by another program tell nothing: that may be
+an Eject the user meant, and a rule's alarm mustn't follow it (#5054). Through `signals emit`, which never waits; with
 no bus (or no Nightdrive) nothing happens. NIGHTDRIVE_SIGNALS names another command (the tests' own).
 """
 import json
 import os
 import subprocess
+
+import state
 
 SRC = "netdrive"
 
@@ -42,7 +45,8 @@ def mounted(name, path):
 
 def reason(status_text, result, code, status):
     """In words: the service's last status line (a refusal, a key that wouldn't load) unless it only said Mounting,
-    then how rclone ended."""
+    then how rclone ended. rclone's own status, its cache's numbers, is no reason."""
+    status_text = state.own_words(status_text)
     if status_text and status_text != "Mounting" and not status_text.startswith("Waiting for"):
         return status_text
     return f"rclone stopped ({result}{': ' + code + ' ' + status if code else ''})"

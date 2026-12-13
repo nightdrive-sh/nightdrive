@@ -20,7 +20,7 @@
       "name": "netdrive.failed",
       "kind": "event",
       "area": "netdrive",
-      "summary": "A network drive failed: it couldn't mount, or its mount ended badly. Told once until it mounts again, though it tries every 30 s; a drive waiting for its host to answer hasn't failed.",
+      "summary": "A network drive failed: it couldn't mount, or its mount ended badly. Told once until it mounts again, though it tries every 30 s; a drive waiting for its host to answer, or disconnected by another program (Eject), hasn't failed.",
       "data": {
         "name": "the drive's name",
         "reason": "why, in words (its status line, or how rclone ended)"

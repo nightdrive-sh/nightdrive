@@ -32,6 +32,10 @@ UNIT = state.UNIT
 
 
 def systemctl(*a):
+    """The user's services, from their own home only: elsewhere (a test's home, testwin) a drive of the same name has
+    none, and stopping it would stop the user's"""
+    if not drives.own_home():
+        return subprocess.CompletedProcess(a, 1, "", "the drives' services run only in your own home folder")
     return subprocess.run(["systemctl", "--user", *a], capture_output=True, text=True)
 
 
@@ -51,9 +55,31 @@ def notify(text):
 
 def unmount(d):
     """Lazy: it goes at once, and a program still in the folder keeps its open files until it lets go"""
-    path = state.mounted_at(d)
+    path = state.mounted_at(d)                 # this home's drive only, whatever another's is called
     if path:
         subprocess.run(["fusermount3", "-uz", path], capture_output=True)
+
+
+def forget(f):
+    try:
+        os.unlink(f)
+    except FileNotFoundError:
+        pass
+
+
+def release(name):
+    """The service ended (ExecStopPost): a failure is told, a leftover mount taken away, and an unmount by another
+    program noted for the menu. That one is an end that went well with no job of systemd's on the unit, as a stop, a
+    restart or a logout is one. rclone's exit status doesn't tell them apart: mostly 143 after a stop, but 0 at times."""
+    r = systemctl("show", "-p", "StatusText,Job", UNIT.format(name))
+    unit = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
+    # The status line still holds what the run said last: the failure's reason, if it was one
+    drive_signal.stopped(name, status_text=unit.get("StatusText", ""))
+    d = drives.get(name)
+    if r.returncode == 0 and os.environ.get("SERVICE_RESULT") == "success" and unit.get("Job", "") in ("", "0"):
+        os.makedirs(mountcmd.runtime_dir(), mode=0o700, exist_ok=True)
+        open(mountcmd.unmounted_file(d), "w").close()
+    unmount(d)
 
 
 def prepare(d):
@@ -75,11 +101,8 @@ def prepare(d):
     if os.listdir(path):
         raise drives.Refused(f"{path} has files of its own: move them away, then netdrive start {d['name']}.")
     os.makedirs(mountcmd.runtime_dir(), mode=0o700, exist_ok=True)
-    for f in (mountcmd.rc_socket(d), mountcmd.tries_file(d)):
-        try:
-            os.unlink(f)
-        except FileNotFoundError:
-            pass
+    for f in (mountcmd.rc_socket(d), mountcmd.tries_file(d), mountcmd.unmounted_file(d)):
+        forget(f)
 
 
 def run(name):
@@ -196,6 +219,7 @@ def off(d):
     systemctl("disable", "--now", unit)
     systemctl("reset-failed", unit)
     unmount(d)
+    forget(mountcmd.unmounted_file(d))
 
 
 def cmd_switch(a):
@@ -295,10 +319,7 @@ def main(argv=None):
         if a.cmd == "run":
             run(a.name)                           # becomes rclone
         if a.cmd == "release":
-            # The status line still holds what the run said last: the failure's reason, if it was one
-            status = systemctl("show", "-p", "StatusText", "--value", UNIT.format(a.name)).stdout.strip()
-            drive_signal.stopped(a.name, status_text=status)
-            unmount(drives.get(a.name))
+            release(a.name)
             return 0
         if a.cmd == "mounted":
             drive_signal.mounted(a.name, str(drives.mountpoint(drives.get(a.name))))

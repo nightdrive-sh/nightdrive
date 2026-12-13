@@ -53,6 +53,8 @@ class Signals(unittest.TestCase):
 
     def test_reason(self):
         self.assertEqual(ds.reason("", "signal", "killed", "KILL"), "rclone stopped (signal: killed KILL)")
+        self.assertEqual(ds.reason("[18:53] vfs cache: objects 0 (was 0) in use 0", "signal", "killed", "KILL"),
+                         "rclone stopped (signal: killed KILL)", "rclone's numbers are no reason")
         self.assertEqual(ds.reason("Waiting for nas to answer", "timeout", "", ""), "rclone stopped (timeout)")
 
 

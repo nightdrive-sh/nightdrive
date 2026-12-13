@@ -11,6 +11,7 @@ instead of the Host's. The name is the unit's instance (netdrive@Files.service),
 """
 import json
 import os
+import pwd
 import re
 from pathlib import Path
 
@@ -70,6 +71,16 @@ def mountpoint(d):
     disk). The folder itself isn't resolved, as that would ask the mounted drive."""
     parent, name = os.path.split(_path(d))
     return os.path.join(os.path.realpath(parent), name)
+
+
+def own_home():
+    """Whether HOME is the user's own, as systemd has it. A throwaway one (a test's, testwin's) may have a drive of the
+    same name, but the user's services and their mounts aren't its to touch (#5054)."""
+    try:
+        home = pwd.getpwuid(os.getuid()).pw_dir
+    except KeyError:
+        return False
+    return os.path.realpath(os.path.expanduser("~")) == os.path.realpath(home)
 
 
 def _path(d):

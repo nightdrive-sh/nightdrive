@@ -124,7 +124,8 @@ class Key(unittest.TestCase):
 
 class Options(unittest.TestCase):
     def test_a_keyed_drive_uses_only_its_key_and_agent(self):
-        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": "/run/user/1000"}):
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": "/run/user/1000"}), \
+             mock.patch.object(sshkey.drives, "own_home", lambda: True):
             d = {"name": "Files", "ssh": "storage-files", "path": "~/Storage/Files", "key": "~/.ssh/netdrive"}
             ssh = mountcmd.space_list(mountcmd.ssh_command("storage-files", mountcmd.key_options(d)))
             self.assertIn(f"-i {os.path.expanduser('~/.ssh/netdrive')}", ssh)

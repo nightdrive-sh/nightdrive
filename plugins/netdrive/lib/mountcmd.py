@@ -18,6 +18,7 @@ long is cut short.
   uploaded (#4811). So an ssh drive is a remote in a config file of its own (write_config), always named REMOTE.
 lib/offline_test.py holds this to account: a mount whose connection stops answering must fail fast on every call.
 """
+import hashlib
 import os
 import socket
 import subprocess
@@ -43,7 +44,14 @@ WAIT_MAX = 60              # s: the longest pause between tries while the host d
 
 
 def runtime_dir():
-    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "netdrive")
+    """A home that isn't the user's own has a folder of its own there: the drives' files are named by the drive, and one
+    of the same name would take the user's (its socket, its config)"""
+    theirs = f"/run/user/{os.getuid()}"
+    base = os.environ.get("XDG_RUNTIME_DIR") or theirs
+    if os.path.realpath(base) == theirs and not drives.own_home():
+        home = os.path.realpath(os.path.expanduser("~"))
+        return os.path.join(base, "netdrive-" + hashlib.sha256(home.encode()).hexdigest()[:12])
+    return os.path.join(base, "netdrive")
 
 
 def breaker_flag(d):
@@ -54,6 +62,11 @@ def breaker_flag(d):
 def tries_file(d):
     """How many times each upload had been tried when its host last didn't answer (lib/uploads.py)"""
     return os.path.join(runtime_dir(), f"{d['name']}.tries")
+
+
+def unmounted_file(d):
+    """There once the drive was unmounted under its service, by another program, until it is started or stopped again"""
+    return os.path.join(runtime_dir(), f"{d['name']}.unmounted")
 
 
 def config_file(d):

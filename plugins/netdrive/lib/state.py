@@ -7,6 +7,7 @@ network, and the top bar asks every few seconds.
 import http.client
 import json
 import os
+import re
 import socket
 import subprocess
 
@@ -15,6 +16,10 @@ import mountcmd
 import uploads
 
 UNIT = "nightdrive-netdrive@{}.service"
+UNMOUNTED = "Disconnected by another program"
+# rclone's own status line, its cache's numbers once a minute: "[18:53] vfs cache: objects 0 (was 0) in use 0 …"
+RCLONE_STATUS = re.compile(r"\[\d\d:\d\d\] ")
+LINKS = 40       # a folder that is a link to a link …: the kernel's own limit
 RC_TIMEOUT = 1   # s: rclone answers its socket at once; one that doesn't is reported, not waited for
 
 
@@ -45,19 +50,28 @@ def mounts(text=None):
 
 
 def mounted_at(d, table=None):
-    """Where the drive is mounted, "" when it isn't: its folder, or wherever its device is (this user's: another's drive
-    may have the same name) when the folder is a link itself"""
-    table = mounts() if table is None else table
+    """Where the drive is mounted, "" when it isn't: its folder, or where that leads when it is a link itself. Never by
+    the device's name alone: a drive of the same name in another home (a test's) has the same one, and would be taken
+    for this one and unmounted (#5054). In a home that isn't the user's own, a folder that leads out of it isn't its."""
+    points = {p for _, p, _ in (mounts() if table is None else table)}
     path = drives.mountpoint(d)
-    if any(p == path for _, p, _ in table):
-        return path
-    mine = f"user_id={os.getuid()}"
-    return next((p for dev, p, options in table if dev == f"netdrive:{d['name']}" and mine in options), "")
+    for _ in range(LINKS):
+        if path in points:
+            inside = path.startswith(os.path.realpath(os.path.expanduser("~")) + os.sep)
+            return path if inside or drives.own_home() else ""
+        try:                                   # nothing is mounted on it, so this asks no server
+            target = os.readlink(path)
+        except OSError:
+            return ""
+        parent, name = os.path.split(os.path.normpath(os.path.join(os.path.dirname(path), target)))
+        path = os.path.join(os.path.realpath(parent), name)
+    return ""
 
 
 def units(names):
-    """{name: {ActiveState, SubState, Result, StatusText, UnitFileState}} in one systemctl call"""
-    if not names:
+    """{name: {ActiveState, SubState, Result, StatusText, UnitFileState}} in one systemctl call; none in a home that isn't
+    the user's own, whose drives have no services"""
+    if not names or not drives.own_home():
         return {}
     props = "Id,ActiveState,SubState,Result,StatusText,UnitFileState"
     r = subprocess.run(["systemctl", "--user", "show", "-p", props, *[UNIT.format(n) for n in names]],
@@ -101,16 +115,28 @@ def retrying(unit):
     return unit.get("SubState", "").startswith("auto-restart") and unit.get("Result", "success") != "success"
 
 
+def own_words(status_text):
+    """The service's status line when netdrive run wrote it, "" when it is rclone's numbers: they are no reason"""
+    return "" if RCLONE_STATUS.match(status_text) else status_text
+
+
+def unmounted_by_another(d, unit):
+    """Whether the drive should be on, but its folder was unmounted under its service (Eject in Nautilus, fusermount3):
+    netdrive release saw it end well with no one stopping it. It isn't mounted again by itself, as the Eject may have
+    been meant."""
+    return unit.get("UnitFileState") == "enabled" and os.path.exists(mountcmd.unmounted_file(d))
+
+
 def describe(d, unit, table):
     """The drive's row: {name, source, key, path, read_only, enabled, state, detail, uploads, failed_uploads}.
     state: mounted, connecting (waiting for the host, or rclone starting), failed, off, or stale (the folder still
-    mounted while the service isn't running: `netdrive start NAME` mounts it again)."""
+    mounted while the service isn't running: `netdrive start NAME` mounts it again). detail: why it isn't mounted."""
     at = mounted_at(d, table)
     active = unit.get("ActiveState", "")
     row = {"name": d["name"], "source": f"ssh {d['ssh']}" if d.get("ssh") else d.get("remote", ""),
            "key": bool(d.get("key")), "path": at or drives.mountpoint(d),
            "read_only": bool(d.get("read_only")), "enabled": unit.get("UnitFileState") == "enabled",
-           "detail": unit.get("StatusText", ""), "uploads": 0, "failed_uploads": 0}
+           "detail": own_words(unit.get("StatusText", "")), "uploads": 0, "failed_uploads": 0}
     if active == "active" and at:
         row["state"] = "mounted"
         stats = rc(d, "vfs/stats") or {}
@@ -127,7 +153,8 @@ def describe(d, unit, table):
     elif at:
         row["state"] = "stale"
     else:
-        row["state"] = "off"
+        row["state"] = "off"                   # what the service said last, before it was stopped, is no reason now
+        row["detail"] = UNMOUNTED if unmounted_by_another(d, unit) else ""
     return row
 
 
@@ -160,6 +187,8 @@ def line(rows):
     for r in rows:
         s = {"mounted": "mounted", "connecting": "connecting", "failed": "failed", "off": "off",
              "stale": "stale mount"}[r["state"]]
+        if r["state"] == "off" and r["detail"]:
+            s += f" ({r['detail'][0].lower()}{r['detail'][1:]})"
         if r["uploads"]:
             s += f", {r['uploads']} to upload"
         if r["failed_uploads"]:

@@ -4,6 +4,7 @@ answer goes to the cache at once and is uploaded by itself once it answers again
 in between with another key (#4811) or by a version with another cache name. One the server refuses counts as failed,
 one that only waits for the network doesn't. The mount and its relay are mounttest.py's."""
 import os
+import subprocess
 import sys
 import time
 import unittest
@@ -38,7 +39,7 @@ class Upload(Mounted):
         self.online()
         self.relay.dark()
         (self.mnt / "saved.txt").write_text("changed offline\n")
-        self.assertEqual(self.stop(), 143, "the unit's SuccessExitStatus")
+        self.assertIn(self.stop(), (0, 143), "the unit's SuccessExitStatus; rclone is at times done before its 143")
         self.assertEqual(cache.pending(self.drive), ["saved.txt"])
         self.assertEqual((self.served / "saved.txt").read_text(), "saved online\n")
         self.relay.is_dark = False
@@ -80,6 +81,11 @@ class Upload(Mounted):
         copy, = self.served.glob("saved (saved *).txt")
         self.assertEqual(copy.read_text(), "left behind\n")
         self.assertEqual((self.served / "saved.txt").read_text(), "saved online\n")
+
+    def test_unmounted_by_another_program(self):
+        """What Nautilus' Eject does: rclone ends well by itself, which cli.release knows it by"""
+        subprocess.run(["fusermount3", "-u", str(self.mnt)], check=True)
+        self.assertEqual(self.mount.wait(15), 0)
 
     @unittest.skipIf(os.getuid() == 0, "root may write anywhere: nothing is refused")
     def test_refused(self):

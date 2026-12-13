@@ -130,7 +130,7 @@ class Mounted(unittest.TestCase):
     """A drive mounted for each test (setUp), and the calls and checks the tests share"""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="netdrive-test-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="netdrive-test-")).resolve()
         self.served = self.tmp / "served"
         self.served.mkdir()
         (self.served / "seen.txt").write_text("listed but never opened\n")
@@ -151,6 +151,7 @@ class Mounted(unittest.TestCase):
             "-o", "LogLevel=ERROR"])
         self.mnt = self.tmp / "mnt"
         self.mnt.mkdir()
+        os.environ["HOME"] = str(self.tmp)     # the drive's folder is in its home, as netdrive add has it
         os.environ["XDG_RUNTIME_DIR"] = str(self.tmp)
         os.environ["XDG_CACHE_HOME"] = str(self.tmp / "cache")
         os.makedirs(mountcmd.runtime_dir())

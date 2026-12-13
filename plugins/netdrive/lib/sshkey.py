@@ -121,7 +121,8 @@ def agent_alive():
 
 
 def start_agent():
-    """The drives' agent, a user unit of its own; without systemd (the tests) a detached process"""
+    """The drives' agent, a user unit of its own; without systemd (the tests), or in a home that isn't the user's own
+    (whose unit of that name is the user's), a detached process"""
     sock = mountcmd.agent_socket()
     os.makedirs(os.path.dirname(sock), mode=0o700, exist_ok=True)
     try:
@@ -131,7 +132,7 @@ def start_agent():
     cmd = ["ssh-agent", "-D", "-a", sock]
     quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     r = None
-    if SYSTEMD and shutil.which("systemd-run"):
+    if SYSTEMD and drives.own_home() and shutil.which("systemd-run"):
         subprocess.run(["systemctl", "--user", "stop", AGENT_UNIT], capture_output=True)   # one whose socket died
         r = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={AGENT_UNIT}",
                             "--description=Nightdrive network drives' ssh agent", *cmd], capture_output=True)

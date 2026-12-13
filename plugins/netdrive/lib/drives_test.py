@@ -132,8 +132,8 @@ class State(Home):
         self.assertEqual([p for _, p, _ in m], [f"{self.home}/Storage/Files", f"{self.home}/Storage/My Photos"])
 
     def test_behind_a_link(self):
-        """~/Storage on another disk: /proc/self/mounts has the real path; a folder that is a link itself is known by
-        its device, of this user only"""
+        """~/Storage on another disk: /proc/self/mounts has the real path; a folder that is a link itself is
+        followed. The device's name alone is no proof: another home's drive has the same (#5054)"""
         (self.home / "disk").mkdir()
         (self.home / "Storage").symlink_to(self.home / "disk")
         d = {"name": "Files", "ssh": "a"}
@@ -141,8 +141,16 @@ class State(Home):
         self.assertEqual(drives.mountpoint(d), f"{self.home}/disk/Files")
         self.assertEqual(state.mounted_at(d, state.mounts(line.format(f"{self.home}/disk/Files", 1))),
                          f"{self.home}/disk/Files")
-        self.assertEqual(state.mounted_at(d, state.mounts(line.format("/data/f", os.getuid()))), "/data/f")
-        self.assertEqual(state.mounted_at(d, state.mounts(line.format("/data/f", os.getuid() + 1))), "")
+        real = state.mounts(line.format(f"{self.home}/data/f", os.getuid()))
+        self.assertEqual(state.mounted_at(d, real), "", "another's drive of the same name")
+        (self.home / "disk/Files").symlink_to("../hop")                          # relative, and a link again
+        (self.home / "hop").symlink_to(self.home / "data/f")
+        self.assertEqual(state.mounted_at(d, real), f"{self.home}/data/f")
+        self.assertEqual(state.mounted_at(d, []), "")
+        (self.home / "hop").unlink()
+        (self.home / "hop").symlink_to("disk/Files")                             # a loop ends
+        self.assertEqual(state.mounted_at(d, real), "")
+        (self.home / "disk/Files").unlink()
         self.assertEqual(drives.add("X", ssh="h")["path"], "~/Storage/X")      # still under home
 
     def rows(self, units, uploads=None):
@@ -186,6 +194,33 @@ class State(Home):
         self.assertIsNone(state.summary(rows))
         # Mounted with its service gone: a leftover mount
         self.assertEqual(self.rows({"Files": off, "Photos": on})[0]["state"], "stale")
+
+    RCLONE = "[18:53] vfs cache: objects 0 (was 0) in use 0, to upload 0, uploading 0, total size 0 (was 0)"
+
+    def state_of(self, **unit):
+        row = state.describe({"name": "Other", "ssh": "c"}, {"StatusText": self.RCLONE, **unit}, [])
+        return row["state"], row["detail"]
+
+    def test_disconnected_by_another_program(self):
+        """fusermount3 -u or Nautilus' Eject, as netdrive release noted it. Without the note (a systemctl stop), or
+        turned off since, it is just off"""
+        gone = {"ActiveState": "inactive", "Result": "success", "UnitFileState": "enabled"}
+        self.assertEqual(self.state_of(**gone), ("off", ""))
+        note = self.home / "run/netdrive/Other.unmounted"
+        note.parent.mkdir(parents=True)
+        note.touch()
+        self.assertEqual(self.state_of(**gone), ("off", "Disconnected by another program"))
+        self.assertEqual(self.state_of(**{**gone, "UnitFileState": "disabled"}), ("off", ""))
+        row = state.describe({"name": "Other", "ssh": "c"}, gone, [])
+        self.assertEqual(state.line([row]), "Other off (disconnected by another program).")
+        self.assertEqual(state.summary([row]), ("cloud-off", "", "warning"))
+
+    def test_rclones_numbers_are_no_reason(self):
+        on = {"ActiveState": "active", "UnitFileState": "enabled"}
+        self.assertEqual(self.state_of(**on), ("connecting", ""))
+        self.assertEqual(self.state_of(ActiveState="failed", Result="signal"), ("failed", "stopped: signal"))
+        rows = self.rows({"Files": {**on, "StatusText": self.RCLONE}, "Photos": on})
+        self.assertEqual(rows[0]["detail"], "")
 
     def test_no_drives(self):
         self.assertIn("netdrive add", state.line([]))
