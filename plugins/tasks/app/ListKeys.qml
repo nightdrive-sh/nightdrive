@@ -9,7 +9,7 @@ QtObject {
     id: root
     required property var app           // the window: shown, current, keys, pane, sources, source, openTask, marks
     required property var look          // AppLook: pointedRow, rowIndex(), stepFrom(), topRow()
-    required property var list          // TaskList: listView, filterItem
+    required property var list          // TaskList: listView, filterShown, filterItem
     required property var page          // TaskPage: editNote(), dueItem, kindItem, askItem
     required property var dueMenu
     required property var duePanel
@@ -126,9 +126,9 @@ QtObject {
         if (ts.length) dueMenu.open(anchor(page.dueItem), ts.length > 1 ? ts : ts[0])
     }
     function editDueAll(t) { if (t) duePanel.open(t) }
-    // b: the type (KindMenu, #3898); f: show one type
+    // b: the type (KindMenu, #3898); f: show one type, where the list has its button (#5052)
     function pickKind(t) { kindMenu.pick(anchor(page.kindItem), targets(t)) }
-    function pickKindFilter() { kindMenu.pickFilter(list.filterItem) }
+    function pickKindFilter() { if (list.filterShown) kindMenu.pickFilter(list.filterItem) }
     function setKindFilter(k) { kindMenu.filter = ["bug", "feature", "idea"].indexOf(k) >= 0 ? k : ""; app.unpick() }
     // a: Ask's questions about the targets (AskMenu, #3918)
     function askAbout(t) {

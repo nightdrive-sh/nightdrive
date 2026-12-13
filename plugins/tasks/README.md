@@ -254,7 +254,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
 | `!` | High priority |
 | `b` | The task's type: Bug, Feature or Idea (or none), shown as a chip on its row; the type on a task's page opens the same. With tasks marked, all of them |
-| `f` | Show only bugs, features or ideas, in every view and the search, until you pick Every type (the button at the right end of a project's first heading; by New task in Today and Needs you) |
+| `f` | Show only bugs, features or ideas, in every view and the search, until you pick Every type (the button at the list's top right, there while the view has tasks or a filter is on) |
 | `z` | Later: an hour on, or a day for a task without a time |
 | `m` on a task's page | Write to the task's session; in a project's list, to its Project Manager (to its question's buttons first, while it asks) |
 | ↑ in the empty message field | Edit your last message still queued for the next turn (↑ again: the one before); ⏎ saves it in its place, Esc cancels |

@@ -6,7 +6,7 @@ import "Kinds.js" as Kinds
 
 // A view of the sidebar: its name big, a line under it (how many, and a project's folder), New task at the right (and
 // a project's Actions and its menu: Rename, Delete, its folder; the Project Manager's toggle at the end), then the
-// tasks as thick rows (TaskLine), the type filter at the first heading's right end. ↑ ↓ or j k move, ⏎ opens
+// tasks as thick rows (TaskLine), the type filter at the list's top right. ↑ ↓ or j k move, ⏎ opens
 // (shell.qml's keys). The search shows its field (SearchBar) in the heading's place.
 Item {
     id: page
@@ -32,13 +32,15 @@ Item {
     Timer { interval: 10000; repeat: true; running: page.visible; onTriggered: page.now = Date.now() }
     readonly property alias listView: list
     readonly property alias searchBar: search
-    // f's button (#3898) sits at the right end of the list's first heading (#4400), where the list has headings (a
-    // project, Upcoming, a search); a view without them (Today, Needs you) or with no rows keeps it in the header.
-    // f's menu (KindMenu) hangs from it, or from its place at the list's top when that heading is scrolled away
-    readonly property string firstSection: tasks.length ? tasks[0].section || "" : ""
-    readonly property bool filterInHeading: list.section.property !== "" && firstSection !== ""
-    property Item headingFilter: null                  // the first heading's button while it is made (ListView's delegate)
-    readonly property Item filterItem: !filterInHeading ? filterButton : headingFilter || filterSpot
+    // f's button (#3898) has one place in every view (#5052): the list's top right, level with the first heading (#4400),
+    // or on an empty strip as high where the view's rows have no headings (Today, Running, Needs you, Done). Only while
+    // there is something to filter or a filter to take off; quick tasks have no type (#4489). f does as the button:
+    // nothing without it
+    readonly property bool headed: list.section.property !== ""
+    readonly property string firstSection: headed && tasks.length ? tasks[0].section || "" : ""
+    readonly property bool filterShown: !loading && !headOnly && !quickView && (tasks.length > 0 || kindFilter !== "")
+    // Its menu (KindMenu) hangs from it, or from its place while the list is scrolled away from its top
+    readonly property Item filterItem: filterButton.y < list.contentY ? filterSpot : filterButton
     property string kindFilter: ""                     // one type's tasks only (#3898): its button says which
     readonly property bool searching: view.kind === "search"
     // Until the first read has come (#4379): the view then is only a placeholder (Today) and its tasks not yet read,
@@ -56,12 +58,14 @@ Item {
         // waits for the drop (Reads.held); this is another view picked by a key meanwhile, and the like (#4766)
         if (dragOut && dragOut.held) { if (mover) mover.cancel(); dragOut.leave() }
         list.model = tasks
-        if (keep === null) return
+        if (keep === null) { list.positionViewAtBeginning(); return }
         list.forceLayout()
         const top = list.originY - list.topMargin
         const end = list.originY + list.contentHeight + list.bottomMargin - list.height
         list.contentY = Math.max(top, Math.min(keep, Math.max(top, end)))
     }
+    // The strip comes or goes with the view, perhaps after its tasks: the list would stay scrolled past it (#5052)
+    onHeadedChanged: list.positionViewAtBeginning()
     signal opened(var task)
     signal picked(int index)          // a Ctrl-click picks the row it marks
     signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
@@ -150,21 +154,6 @@ Item {
             width: Math.max(implicitWidth, pmButton.implicitWidth)
             // No tip (Jari, #3881): the menu it opens says what is in it
             onClicked: page.projectMenu(more)
-        }
-        // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do
-        AppButton {
-            id: filterButton
-            large: true
-            c: page.c
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !page.filterInHeading && !page.quickView     // quick tasks have no type (#4489)
-            quiet: page.kindFilter === ""
-            on: page.kindFilter !== ""
-            glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
-            label: page.kindFilter ? "Only " + Kinds.of(page.kindFilter).plural.toLowerCase() : ""
-            tip: page.kindFilter ? "" : "Only bugs, features or ideas"
-            keys: page.kindFilter ? "" : "F"
-            onClicked: page.pickFilter()
         }
         // What the project needs run by hand (#5013): a build, a deploy. Turns while one runs
         AppButton {
@@ -279,7 +268,7 @@ Item {
             height: section ? (y > 10 ? 52 : 34) : 0
             Text {
                 anchors.fill: parent
-                anchors.rightMargin: headFilter.visible ? headFilter.width + 24 : 0
+                anchors.rightMargin: page.filterShown && heading.section === page.firstSection ? filterButton.width + 24 : 0
                 leftPadding: 38
                 verticalAlignment: Text.AlignBottom
                 bottomPadding: 6
@@ -288,33 +277,33 @@ Item {
                 color: heading.section === "Overdue" ? page.c.danger : page.c.faint
                 elide: Text.ElideRight
             }
-            // f (#3898) at the first heading's right end (#4400): a quiet glyph while every type shows; the type's name
-            // in its tint while only its tasks do. Its right edge under the header's buttons' (the list reaches 32 px
-            // further, for the rows' highlight)
-            AppButton {
-                id: headFilter
-                c: page.c
-                visible: page.filterInHeading && heading.section === page.firstSection
-                anchors.right: parent.right; anchors.rightMargin: 32
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 1
-                quiet: page.kindFilter === ""
-                on: page.kindFilter !== ""
-                glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
-                label: page.kindFilter ? "Only " + Kinds.of(page.kindFilter).plural.toLowerCase() : ""
-                tip: page.kindFilter ? "" : "Only bugs, features or ideas"
-                keys: page.kindFilter ? "" : "F"
-                onClicked: page.pickFilter()
-                function claim() {
-                    if (visible) page.headingFilter = headFilter
-                    else if (page.headingFilter === headFilter) page.headingFilter = null
-                }
-                onVisibleChanged: claim()
-                Component.onCompleted: claim()
-                Component.onDestruction: if (page.headingFilter === headFilter) page.headingFilter = null
-            }
+        }
+        // As high as the first heading, by the view alone and not by its tasks: rows coming or going don't move the list
+        header: Item { width: 1; height: page.headed ? 0 : 34 }
+        // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do. In the
+        // list's content, so it scrolls with the first heading. Its right edge under the header's buttons' (the list
+        // reaches 32 px further, for the rows' highlight)
+        AppButton {
+            id: filterButton
+            parent: list.contentItem        // a ListView's child is else its own, and stays as the rows scroll
+            c: page.c
+            visible: page.filterShown
+            z: 3
+            x: list.width - 32 - width
+            y: list.originY + 33 - height
+            quiet: page.kindFilter === ""
+            on: page.kindFilter !== ""
+            glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
+            label: page.kindFilter ? "Only " + Kinds.of(page.kindFilter).plural.toLowerCase() : ""
+            tip: page.kindFilter ? "" : "Only bugs, features or ideas"
+            keys: page.kindFilter ? "" : "F"
+            onClicked: page.pickFilter()
         }
         // The picked row stays in sight as the keys move it
-        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+        onCurrentIndexChanged: {
+            if (currentIndex === 0) positionViewAtBeginning()       // what is above the first row too
+            else if (currentIndex > 0) positionViewAtIndex(currentIndex, ListView.Contain)
+        }
         Component.onCompleted: model = page.tasks
         delegate: TaskLine {
             required property var modelData
@@ -355,7 +344,7 @@ Item {
         }
     }
 
-    // f's place while the first heading is scrolled out of the list (filterItem): its menu opens at the list's top right
+    // f's place while its button is scrolled out of the list (filterItem): its menu opens at the list's top right
     Item {
         id: filterSpot
         x: list.x + list.width - 32 - width; y: list.y + 5
@@ -365,7 +354,7 @@ Item {
     // Empty: what the view says, and where a key fills it, that key as a cap and a word to click (#4038): a list's
     // "[n] New task", a type filter's "[f] Every type", as the key sheet shows keys, instead of a sentence about the key
     Column {
-        readonly property bool filtered: page.kindFilter !== "" && (!page.searching || page.query.trim() !== "")
+        readonly property bool filtered: page.kindFilter !== "" && !page.quickView && (!page.searching || page.query.trim() !== "")
         readonly property bool plain: !filtered && !page.searching && ["needs", "quick", "running", "today", "upcoming", "done"].indexOf(page.view.kind) < 0
         anchors.centerIn: list
         visible: (page.quickView ? page.quick.rows.length === 0 : page.tasks.length === 0) && !page.loading && !page.headOnly
