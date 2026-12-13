@@ -34,7 +34,8 @@ QtObject {
             Shared.line("rename", "Its name in Home (empty: Home Assistant's)"),
             Shared.like("delete", "d  ⌘⌫", "Take it off the page (⌘Z puts it back)"),
             ["⌘↑  ⌘↓", "Move it, into the next section too"],
-            Shared.like("undo", "⌘Z  ⇧⌘Z", "Undo, redo: any change of the rooms")] },
+            Shared.like("undo", "⌘Z  ⇧⌘Z", "Undo, redo: any change of the rooms, Claude's too"),
+            ["⌘J", "Arrange the pages with Claude, or hide it"]] },
         Shared.group("Window", ["help", "quit"])
     ]
 }

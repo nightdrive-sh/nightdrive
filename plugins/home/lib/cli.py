@@ -24,6 +24,7 @@
   section … | block …           a page's sections and what is in them (edits.py)
   layout show | set | check     the pages as a whole, as JSON, for Claude and scripts (layout_cli.py)
   layout versions | back [ID] | again [ID]      the last changes; takes one back, or makes it again (history.py)
+  chat can | show | say …       the conversation with Claude beside the pages (layout_chat.py)
   watch ID…                     their states live, a JSON line each (watch.py)
 
 ROOM is a room's id. Every edit prints the rooms as saved after it, as `rooms` does, with the id of what it changed
@@ -108,6 +109,9 @@ def main(args):
         elif cmd == "layout":
             import layout_cli
             layout_cli.main(rest, show)
+        elif cmd == "chat":
+            import layout_chat
+            layout_chat.main(rest)
         elif cmd == "watch":
             import watch
             watch.main(rest)

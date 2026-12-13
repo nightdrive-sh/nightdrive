@@ -138,7 +138,7 @@ def forget(sid, *keys):
                                                        ensure_ascii=False) + "\n")
 
 
-def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener="", project="", system="", config=None, env=None, mcp=None, deny=None, sandbox=False):
+def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener="", project="", system="", config=None, env=None, mcp=None, deny=None, sandbox=False, only=None):
     """A turn of session sid: a new conversation the first time, resumed after. mode: do, plan or ask (ask.py: it
     reads, and what would change something is asked). model and effort
     as claude takes them ("": Claude Code's own); opener, the session that started it, for the sessions bar;
@@ -147,7 +147,8 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
     CLAUDE_CONFIG_DIR (account.env_value: "" for the default), None for the caller's; env: more for its environment
     (connectors.env: the claude.ai connectors or not); mcp: the MCP servers it gets, {name: config}, or None for
     Claude Code's own (mcp_servers.servers); deny: permission rules it may not run, auto mode or not (chat.py).
-    sandbox: its commands in Claude Code's sandbox, held to its folder (chat.py, turn.SANDBOX).
+    sandbox: its commands in Claude Code's sandbox, held to its folder (chat.py, turn.SANDBOX). only: nothing
+    but these of Nightdrive's tools, and its questions (only_tools.py).
     Returns "turn", or "sent" or "queued" (say) when a turn had begun meanwhile and the prompt went to it. One that
     can't start is a ValueError that says why, the spec as it was: a new one reads as a turn starting (one_run.alive),
     and a Retry then went to the queue of a turn that never came (#4703)"""
@@ -157,7 +158,7 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
     f = files(sid)
     spec = {"sid": sid, "number": number, "name": name, "dir": folder, "mode": mode, "prompt": prompt,
             "model": model, "effort": effort, "opener": opener, "project": project, "system": system, "mcp": mcp,
-            "deny": list(deny or []), "sandbox": bool(sandbox),
+            "deny": list(deny or []), "sandbox": bool(sandbox), "only": list(only or []),
             "claude": str(CLAUDE), "env": {k: os.environ[k] for k in PASS if k in os.environ}}
     if config is not None:
         spec["env"].pop("CLAUDE_CONFIG_DIR", None)

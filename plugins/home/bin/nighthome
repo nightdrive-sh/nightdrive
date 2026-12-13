@@ -1,6 +1,6 @@
 #!/bin/bash
 # nighthome [open | rooms [keep] | lights | devices | history ID… | on|off ID… | bright PCT ID… | do ID ACTION … |
-# trust … | room … | light … | section … | block … | layout … | watch ID… | install | uninstall | restart | quit | log]:
+# trust … | room … | light … | section … | block … | layout … | chat … | watch ID… | install | uninstall | restart | quit | log]:
 # Home, the rooms of Home Assistant in a window of their own (app/, a Quickshell config of its own). The rooms, what is on
 # them and using it are lib/cli.py's, as JSON for the window;
 # the connection is the Home Assistant plugin's (plugins/home-assistant: its address and token).
@@ -62,7 +62,7 @@ EOF2
 }
 
 case ${1:-open} in
-  rooms|lights|devices|history|on|off|bright|do|trust|room|light|section|block|layout|watch) exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
+  rooms|lights|devices|history|on|off|bright|do|trust|room|light|section|block|layout|chat|watch) exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;

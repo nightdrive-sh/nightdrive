@@ -59,6 +59,7 @@ EXTERNAL = Path.home() / ".local/share/nightdrive/plugins"
 
 NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 ENV = re.compile(r"NIGHTDRIVE_[A-Z0-9_]{1,60}")   # a tool's `env`: only Nightdrive's own variables
+ONLY = "NIGHTDRIVE_MCP_ONLY"                     # only(): the names of the tools, with commas between
 CLASSES = ("read", "change", "act")
 HINTS = {  # MCP's annotations, from the class: what Claude Code shows and decides by
     "read": {"readOnlyHint": True, "destructiveHint": False},
@@ -237,9 +238,19 @@ def problem(spec, plugin, external=False):
     return None
 
 
+def only():
+    """The tools this server is for alone, named by whoever started it (an app's own conversation: Home's has those of
+    its pages, plugins/tasks/lib/only_tools.py, #5070), or None for all. Set and empty is none, not all. It only takes
+    away: what Access hides or asks about stays so."""
+    given = os.environ.get(ONLY)
+    return None if given is None else {n.strip() for n in given.split(",")}
+
+
 def here(tool):
     """Whether a tool is this server's: one with `env` only where that variable is set (ask_attachment on Ask
-    Claude's server, which names the conversation's attachments with it; #4439), no other session's."""
+    Claude's server, which names the conversation's attachments with it; #4439), no other session's; and one of only's."""
+    if only() is not None and tool.name not in only():
+        return False
     return not tool.spec.get("env") or bool(os.environ.get(tool.spec["env"]))
 
 
@@ -463,7 +474,7 @@ def main():
         decision = rules.decide(tool.cls, tool.area, tool.right)
         state = {"allow": "listed", "ask": "listed, asks on screen"}.get(decision, "hidden (Access: No)")
         if not here(tool):
-            state = f"hidden (no {tool.spec['env']})"
+            state = f"hidden ({ONLY})" if only() is not None and name not in only() else f"hidden (no {tool.spec['env']})"
         source = Path(tool.source)
         source = source.relative_to(REPO) if REPO in source.parents else source
         print(f"{name:28} {tool.cls:7} {tool.area:15} {tool.right:7} {state:24} {source}")

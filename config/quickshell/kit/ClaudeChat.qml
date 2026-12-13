@@ -20,6 +20,8 @@ FocusScope {
     property string startHint: ""         // the field's hint before the first message
     signal hide()
     signal leave()                        // Esc in the field: the keys back to the window
+    property alias undoes: thread.undoes  // the window has an undo: undoAsked from the empty field (ClaudeThread)
+    signal undoAsked(bool back)
     signal begin(string text)             // written while nothing is open: the app may make something for it to be about
 
     property var info: ({})               // chat show --json: session, running, ask, thread…
@@ -159,6 +161,7 @@ FocusScope {
         onRetry: line => pane.retry(line)
         onDiscard: line => outbox.discard(pane.where, line)
         onLeave: pane.leave()
+        onUndoAsked: back => pane.undoAsked(back)
         refs: pane.refs
         onOpenRef: id => pane.openRef(id)
     }

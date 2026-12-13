@@ -18,7 +18,7 @@ ShellRoot {
         implicitWidth: 860
         implicitHeight: 600
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: unsent.quit()
 
         AppLook { id: c; compact: win.width < 900 }
         Store { id: store }
@@ -41,7 +41,28 @@ ShellRoot {
         readonly property int onePaneMax: 600
         readonly property bool onePane: width < onePaneMax
         property var sidebarChoice: null
-        readonly property bool sidebarShown: onePane ? !inPage : sidebarChoice !== null ? sidebarChoice : true
+        // Claude beside the page (HomeClaude.qml): with it the rooms make way up to claudeRoom, and in one pane so does
+        // the page
+        property bool claudeShown: false
+        readonly property int claudeRoom: 860
+        readonly property bool crowded: claudeShown && width <= claudeRoom
+        readonly property bool sidebarShown: crowded ? false : onePane ? !inPage : sidebarChoice !== null ? sidebarChoice : true
+        function showClaude(on) {
+            claudeShown = on
+            if (on) Qt.callLater(claude.focusForward)
+            else keys.forceActiveFocus()
+        }
+        // ⌘J: to Claude, or away when the keys are there
+        function turnClaude() {
+            if (claude.can) { showClaude(!(claudeShown && claude.activeFocus)); return }
+            claude.look(() => { if (claude.can) showClaude(true); else toast.show(claude.why) })
+        }
+        // ⌘B where the rooms made way for Claude: they come back in its place
+        function turnSidebar() {
+            if (crowded) { showClaude(false); if (onePane) inPage = false; else sidebarChoice = true }
+            else if (onePane) inPage = !inPage
+            else sidebarChoice = !sidebarShown
+        }
 
         function newRoom() { namePanel.ask("New room", "", name => store.edit(["room", "add", name], id => win.pickRoom(id))) }
         function removeRoom() {
@@ -57,11 +78,15 @@ ShellRoot {
         readonly property bool asking: busy || askPanel.visible
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; onActivated: win.newRoom() }
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+N", "Meta+N"]; onActivated: edits.add() }
-        Shortcut { enabled: !win.asking; sequences: ["Ctrl+B", "Meta+B"]; onActivated: if (win.onePane) win.inPage = !win.inPage; else win.sidebarChoice = !win.sidebarShown }
-        Shortcut { enabled: !win.asking; sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: edits.turn(true) }
-        Shortcut { enabled: !win.asking; sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z"]; onActivated: edits.turn(false) }
-        Shortcut { enabled: !win.asking; sequences: ["Ctrl+Up", "Meta+Up"]; onActivated: edits.move(-1) }
-        Shortcut { enabled: !win.asking; sequences: ["Ctrl+Down", "Meta+Down"]; onActivated: edits.move(1) }
+        Shortcut { enabled: !win.asking; sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.turnSidebar() }
+        Shortcut { enabled: !win.asking; sequences: ["Ctrl+J", "Meta+J"]; onActivated: win.turnClaude() }
+        // While something is written to Claude ⌘Z is the field's own; from the empty one, where the keys are after asking for
+        // a change, it takes that back (undoAsked)
+        readonly property bool writing: claude.activeFocus && claude.draft !== ""
+        Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: edits.turn(true) }
+        Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z"]; onActivated: edits.turn(false) }
+        Shortcut { enabled: !win.asking && !claude.activeFocus; sequences: ["Ctrl+Up", "Meta+Up"]; onActivated: edits.move(-1) }
+        Shortcut { enabled: !win.asking && !claude.activeFocus; sequences: ["Ctrl+Down", "Meta+Down"]; onActivated: edits.move(1) }
         // In a field ⌘⌫ deletes to the line's start, as TextKeys would (Garage's way): ⌘⌫ comes as Meta+Backspace and a
         // TextInput doesn't take it (#4806)
         Shortcut {
@@ -69,10 +94,10 @@ ShellRoot {
             onActivated: {
                 const f = keys.Window.activeFocusItem
                 if (f && typeof f.cursorPosition === "number" && f.readOnly === false) TextKeys.removeLine(f, -1)
-                else if (!win.asking) edits.remove()
+                else if (!win.asking && !claude.activeFocus) edits.remove()
             }
         }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: unsent.quit() }
 
         // `nighthome` brings the window forward through the kit (app.sh waits for this target to answer)
         IpcHandler {
@@ -80,6 +105,9 @@ ShellRoot {
             function room(id: string): void { win.pickRoom(id) }
             function add(): void { edits.add() }
             function page(key: string): void { win.inPage = true; page.goTo(key) }
+            // Claude shown or hidden, and a line to it as its field sends it (tests)
+            function claude(shown: bool): void { win.showClaude(shown) }
+            function ask(text: string): void { win.showClaude(true); claude.send(text) }
         }
 
         // g starts a pair, as in every Nightdrive app: gg the first (⇧G the last)
@@ -107,7 +135,7 @@ ShellRoot {
             }
             RoomPage {
                 id: page
-                visible: !win.onePane || win.inPage || !win.sidebarShown
+                visible: !win.onePane || !win.claudeShown && (win.inPage || !win.sidebarShown)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -115,11 +143,30 @@ ShellRoot {
                 store: store
                 room: win.room
                 active: keys.activeFocus && win.inPage
+                claudeButton: claude.can && !win.claudeShown
+                onClaudeAsked: win.showClaude(true)
                 onPlacesChanged: if (!places.length && !win.onePane) win.inPage = false
                 onAddAsked: edits.add()
                 onMenuAsked: edits.openMenu(win.inPage ? page.face : null)
                 onColourAsked: id => edits.showColours(id)
                 onPicked: key => { win.inPage = true; page.goTo(key); keys.forceActiveFocus() }
+            }
+            // A card with room around it, as Forge's
+            HomeClaude {
+                id: claude
+                visible: win.claudeShown
+                Layout.fillWidth: win.onePane
+                Layout.preferredWidth: win.onePane ? -1 : Math.round(Math.min(460, (win.width - (win.sidebarShown ? sidebar.width : 0)) * 0.48))
+                Layout.fillHeight: true
+                Layout.topMargin: 14; Layout.bottomMargin: 14; Layout.rightMargin: 14; Layout.leftMargin: win.onePane ? 14 : 0
+                c: win.look
+                store: store
+                room: win.room
+                toast: toast
+                onHide: win.showClaude(false)
+                onLeave: keys.forceActiveFocus()
+                undoes: true
+                onUndoAsked: back => { if (!win.asking) edits.turn(back) }
             }
         }
 
@@ -179,9 +226,12 @@ ShellRoot {
         }
 
         AppEmpty {
+            // In the middle of what Claude leaves
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: win.claudeShown ? -(claude.width + 14) / 2 : 0
+            room: parent.width - (win.claudeShown ? claude.width + 14 : 0) - 40
             c: win.look
-            visible: store.loaded && !store.rooms.length || !store.loaded && store.loadError !== ""
+            visible: !(win.onePane && win.claudeShown) && (store.loaded && !store.rooms.length || !store.loaded && store.loadError !== "")
             danger: !store.loaded
             title: danger ? "" : "No rooms yet."
             text: danger ? store.loadError + "\n\nTrying again…" : "Press ⌘⇧N to make one, then n to add what is in it."
@@ -191,6 +241,7 @@ ShellRoot {
         AppNote {
             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
             anchors.margins: 20
+            anchors.rightMargin: (win.claudeShown && !win.onePane ? claude.width + 14 : 0) + 20
             anchors.leftMargin: (win.sidebarShown && !win.onePane ? sidebar.width : 0) + 20
             c: win.look
             text: store.error || (store.loaded && store.offline ? store.offline + " · trying again" : "")
@@ -254,6 +305,14 @@ ShellRoot {
         }
     }
 
+    // What is written to Claude and not sent, on disk until it is (#5048)
+    AppDraft {
+        id: unsent
+        name: "home"
+        value: claude.unsent
+        put: saved => { claude.putBack(saved); return true }
+        onFailed: why => toast.show(why, { danger: true })
+    }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }

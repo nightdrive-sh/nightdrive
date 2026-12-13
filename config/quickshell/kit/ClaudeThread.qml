@@ -40,6 +40,10 @@ Rectangle {
     property var pasteWhere: []       // where a pasted picture is kept (ClaudePaste.where): the task's, the project's
     signal pasted()
     signal leave()                    // Esc in the field
+    // ⌘Z (back) or ⇧⌘Z in the empty field with nothing of its own to undo, for an app whose window has an undo (Home's,
+    // #5070): a TextEdit takes the keys whether or not it can, so the window's Shortcut never had them
+    property bool undoes: false
+    signal undoAsked(bool back)
     property var ask: null            // what the turn waits to be allowed (ClaudePermit)
     signal answered(var allow, var chosen, string request)   // chosen: a question's answers; request: the ask's id (ClaudePermit)
     // A line of yours on its way (pending: sent, queued, failed; lib/pending.py, ClaudeOutbox, #3926): a failed one's
@@ -542,6 +546,10 @@ Rectangle {
                 }
                 // ⏎ sends, ⇧⏎ a new line
                 Keys.onPressed: e => {
+                    const back = e.matches(StandardKey.Undo)
+                    if (thread.undoes && field.length === 0 && (back ? !field.canUndo : e.matches(StandardKey.Redo) && !field.canRedo)) {
+                        thread.undoAsked(back); e.accepted = true; return
+                    }
                     if (TextKeys.key(e, field)) return
                     // ⌘End: the conversation to its newest line (#4948); the cursor's end of the text is End, ⌘⇧End selects
                     if (e.key === Qt.Key_End && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) && !(e.modifiers & Qt.ShiftModifier)) {

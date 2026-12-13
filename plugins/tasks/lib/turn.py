@@ -25,6 +25,7 @@ import threading
 import time
 from pathlib import Path
 
+import only_tools
 import plan_mode
 import private
 from message_queue import requeue, take
@@ -140,9 +141,12 @@ def argv(spec, resume, extras=False):
     if spec.get("sandbox"):
         denied += SANDBOX_DENIED
     a += sandbox_args(spec)
+    only = spec.get("only")                 # nothing but these of Nightdrive's tools (chat.py --only-tools, #5070)
+    if only:
+        a += only_tools.args(only, config_dirs(spec)[0] if not spec.get("model") else "")
     if denied:
         a += ["--disallowedTools", *denied]
-    if not extras:
+    if not extras or only:
         a += ["--disable-slash-commands"]
     # Claude Code gives an MCP server only the variables named here (and a few of its own): the taken log's too
     penv = {"NIGHTDRIVE_RUNS": str(RUNS), **({TAKEN_ENV: "1"} if os.environ.get(TAKEN_ENV) else {})}
@@ -236,6 +240,8 @@ def permission_mode(spec):
     auto mode would let one through that a later command, outside the sandbox, runs (#4901)"""
     if spec["mode"] in ("ask", "plan"):
         return "default" if spec["mode"] == "ask" else "plan"
+    if spec.get("only"):
+        return "default"        # what isn't one of its tools is asked: auto would judge by itself
     return "acceptEdits" if spec.get("sandbox") else plan_mode.do_mode(spec)
 
 
@@ -487,7 +493,8 @@ def started_as(spec, begun=None):
     return {"config": (s.get("env") or {}).get("CLAUDE_CONFIG_DIR") or "", "effort": s.get("effort") or "",
             "ask": s.get("mode") == "ask", "deny": sorted(s.get("deny") or []),
             # Only when it is: a hold written before there was a sandbox is as it wants still, not let go (runs.let_go_for)
-            **({"sandbox": True} if s.get("sandbox") else {})}
+            **({"sandbox": True} if s.get("sandbox") else {}),
+            **({"only": sorted(s["only"])} if s.get("only") else {})}
 
 
 def handed(claude, spec, spec_path):

@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import confirm  # noqa: E402  (after the path above)
-from registry import Registry, ToolError, UnknownTool  # noqa: E402
+from registry import Registry, ToolError, UnknownTool, only  # noqa: E402
 
 NAME = "nightdrive"
 # Newest first. A client asking for one of these gets it back; any other gets the newest, and the client decides
@@ -39,6 +39,11 @@ works, where a setting is or which command does it, then docs_read for the secti
 nightdrive_status for the version, channel, theme, displays and which apps and plugins are installed. Settings are in \
 the launcher (⌘ Space › Settings), and most have a `nightdrive` command (`nightdrive help` lists them). Answer with \
 the path a user clicks or the key they press, as the docs give it."""
+
+# A server for a few tools (registry.only): the rest the text above tells of isn't there
+ONLY_INSTRUCTIONS = """\
+A few of the tools of Nightdrive, the desktop of the person you are talking to. Tools that change something tell the \
+user, who can undo it. A refusal is the user's answer, not an error to work around."""
 
 # JSON-RPC 2.0's error codes, as MCP uses them
 PARSE_ERROR = -32700
@@ -91,7 +96,7 @@ class Server:
             # listChanged: false until Access changes reach a running server (MCP 7, #1768)
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": {"name": NAME, "title": "Nightdrive", "version": version()},
-            "instructions": INSTRUCTIONS,
+            "instructions": INSTRUCTIONS if only() is None else ONLY_INSTRUCTIONS,
         }
 
     def ping(self, params):

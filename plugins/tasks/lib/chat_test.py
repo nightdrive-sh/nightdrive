@@ -79,6 +79,35 @@ class Chat(unittest.TestCase):
         self.assertTrue(turn.started_as({"mode": "do", "sandbox": True})["sandbox"])
         self.assertEqual(a[a.index("--permission-mode") + 1], "auto")
 
+    def test_a_few_tools_alone(self):
+        """--only-tools: of Claude Code's own tools the question alone, of MCP servers Nightdrive's with the tools named, on
+        every turn, whatever the prompt asks for (#5070)"""
+        log = self.fakes()
+        conf = self.home / ".claude"
+        conf.mkdir(exist_ok=True)
+        (conf / "settings.json").write_text('{"model": "opus", "hooks": {}}')
+        chat = ("chat", "--json", "--dir", str(self.home), "--only-tools", "home_layout,home_layout_set", "say", "home:pages")
+        sid = self.tasks(*chat, "/code-review the workflow")["session"]      # would turn the extras on elsewhere
+        self.ended(sid, 1)
+        self.tasks(*chat, "Again")
+        for call in self.calls(log, 2):
+            a = call["argv"]
+            self.assertEqual(a[a.index("--tools") + 1:a.index("--allowedTools")], ["AskUserQuestion"])
+            self.assertEqual(a[a.index("--allowedTools") + 1:a.index("--system-prompt-snapshot")],
+                             ["mcp__nightdrive__home_layout", "mcp__nightdrive__home_layout_set"])
+            for flag in ("--restricted", "--strict-mcp-config", "--disable-slash-commands"):
+                self.assertIn(flag, a)
+            self.assertEqual(a[a.index("--permission-mode") + 1], "default")
+            self.assertEqual(a[a.index("--model") + 1], "opus")             # --restricted leaves the settings out
+            self.assertEqual(sorted(call["mcp"]["mcpServers"]), ["nightdrive", "tasks"])
+            self.assertEqual(call["mcp"]["mcpServers"]["nightdrive"]["env"], {"NIGHTDRIVE_MCP_ONLY": "home_layout,home_layout_set"})
+        for wrong in ("", ",", "home_layout,*", "Bash(ls)"):
+            self.assertIn("names of Nightdrive's tools", self.tasks("chat", "--dir", str(self.home), "--only-tools", wrong,
+                                                                     "say", "home:other", "Hi", ok=False).stderr)
+        import turn
+        self.assertNotIn("only", turn.started_as({"mode": "do"}))
+        self.assertNotEqual(turn.started_as({"mode": "do", "only": ["a"]}), turn.started_as({"mode": "do", "only": ["b"]}))
+
     def test_none_until_written(self):
         shown = self.tasks("chat", "--json", "show", KEY)
         self.assertEqual((shown["session"], shown["thread"], shown["running"]), ("", [], False))

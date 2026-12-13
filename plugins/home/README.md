@@ -22,6 +22,7 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | `d` | Remove the room from Home, or take what is picked off its page (⌘Z puts it back) |
 | ⌘Z ⇧⌘Z | Take back the last change of the rooms, whichever it was, and make it again |
 | ⌘↑ ⌘↓ | Move it up or down, into the next section too; a room in the sidebar |
+| ⌘J | Arrange the pages with Claude; in its field, hide it |
 | ⌘B | Show or hide the rooms |
 
 In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card, and `−` `+` dim and brighten.
@@ -52,7 +53,9 @@ Home keeps the last 50 changes of your rooms on this computer, yours and Claude'
 
 ## With Claude
 
-Claude can arrange the rooms for you, in Ask Claude or any Claude Code session: "bring every room into the sidebar, the most important lights first". It sees what your pages can have and how they are now, and changes rooms, sections and what is in them; you see it in the window at once, and ⌘Z or the notification's Undo takes it back. Everything can be done by hand too.
+Claude can arrange the rooms for you: ⌘J, or the sparkles in the page's corner, opens it beside the page. Say "bring every room into the sidebar, the most important lights first"; it asks when your request leaves something open, such as which lights matter. It sees what your pages can have and how they are now, and changes rooms, sections and what is in them; you see it in the window at once, and ⌘Z or the notification's Undo takes it back. Everything can be done by hand too.
+
+- The conversation in the window can only read and change the pages: it has no commands, files, web or devices. It goes on from where you left it, until ⋯ › New conversation. It needs Claude Code; without it the button isn't there. Ask Claude and any Claude Code session can arrange the pages too.
 
 - Arranging switches nothing: that stays behind Nightdrive's card ([Home Assistant](../home-assistant/README.md)). Claude may put a lock or a door on a page, but opening it asks you all the same, and Claude can't take that question away.
 - What it may do is in Settings › Claude › Access › Home Assistant: Read shows it your pages, Modify lets it change them. Without Presence and location it doesn't see the sensors that tell whether anyone is home; one you put on a page is only "something" to it, which it can move but not remove.
