@@ -1,9 +1,10 @@
 """Who is looking at this computer's screen through `nightdrive connect` from another (#5058), and stopping it.
 
 far.py, sent here by the other computer, leaves ID.json beside its ID.pid in XDG_RUNTIME_DIR/nightdrive-connect while
-it shares: {viewer, output, since}. The top bar's mark (config/topbar/scripts/status screenshare) and its menu
-(quickshell/ScreenshareMenu.qml) read them through `nightdrive connect viewers`; Stop sends far.py SIGTERM, which ends
-wayvnc, tells the other side and removes its files.
+it shares: {viewer, output, window, since}; window: on a screen made for its window (farscreen.py), not on output
+itself. The top bar's mark (config/topbar/scripts/status screenshare) and its menu (quickshell/ScreenshareMenu.qml)
+read them through `nightdrive connect viewers`; Stop sends far.py SIGTERM, which ends wayvnc, tells the other side and
+removes its files.
 """
 import json
 import os
@@ -32,7 +33,7 @@ def _pid(sid):
 
 
 def viewers():
-    """[{id, viewer, output, since}], the shares running now, oldest first."""
+    """[{id, viewer, output, window, since}], the shares running now, oldest first."""
     d = folder()
     try:
         files = sorted(os.listdir(d)) if d else []
@@ -50,7 +51,8 @@ def viewers():
             continue
         if isinstance(j, dict):
             rows.append({"id": sid, "viewer": str(j.get("viewer") or "another computer"),
-                         "output": str(j.get("output") or ""), "since": int(j.get("since") or 0)})
+                         "output": str(j.get("output") or ""), "window": bool(j.get("window")),
+                         "since": int(j.get("since") or 0)})
     return sorted(rows, key=lambda r: r["since"])
 
 

@@ -1,19 +1,24 @@
 #!/usr/bin/python3
-"""nightdrive connect: another Nightdrive computer's own screen in a window here, over ssh (#5057, #3467; docs/commands.md
+"""nightdrive connect: another Nightdrive computer's desktop in a window here, over ssh (#5057, #3467; docs/commands.md
 › Network).
 
   connect NAME [--output SCREEN] [--scale auto|fit|N] [--wake] [--json]
-                 its focused screen (or SCREEN) in a window here, in a few seconds and without a password, the ⌘
+                 its desktop in a window here, in a few seconds and without a password, the ⌘
                  keys going to it while the pointer is over the window (view.py; TigerVNC's vncviewer
                  without gtk-vnc2): ssh logs in, wayvnc shares the screen there on a Unix socket and ssh carries it
                  here. Closing the window, Ctrl+C, a lost network or either computer going to sleep ends the share on
                  both sides. A computer that doesn't answer but `nightdrive wake` knows is woken (asked first; --wake:
                  without asking).
-                 --scale: how large the window shows it (scale.py), remembered for NAME and changed in the window
-                 too (its top edge's middle): auto (the default) this screen's scale, so its apps look as large as
-                 here's; N as at display scale N here (1, 1.5, 2); fit the whole screen in the window, scaled down.
-                 Only this window changes, never the other computer's screen. TigerVNC's viewer always fits.
-                 --json: {name, output, outputs, locked, woke, ended} once it ends. Exit 0 ended, 1 an error.
+                 It is a screen of the window's own there (farscreen.py), as large as the window and following its
+                 size: the workspace on its focused screen moves to it, and goes back when the window closes; the
+                 computer's own screens don't change.
+                 --output: one of its own screens as it is instead (HDMI-A-1), or `own`, the focused one. So it is too
+                 with TigerVNC's viewer, and where its Hyprland can't make a screen.
+                 --scale: how large its apps are (scale.py), remembered for NAME and changed in the window too (its
+                 top edge's middle): auto (the default) this screen's scale, so they look as large as here's; N as at
+                 display scale N here (1, 1.5, 2). With --output: the picture's size, panned when larger than the
+                 window; fit the whole screen in it, scaled down. TigerVNC's viewer always fits.
+                 --json: {name, output, window, outputs, locked, woke, ended} (window: a screen of its own) once it ends. Exit 0 ended, 1 an error.
   connect NAME --detach [--json]
                  the same, on its own (closing the terminal leaves it open), for the top bar menu and the Launcher: a
                  notification while it connects and with an error, and this returns once the window is open
@@ -28,7 +33,8 @@
                  closes NAME's window here (Close in Tailscale's menu and the Launcher): the session ends on both sides.
                  A computer has one window: `connect NAME` again brings it forward ({opened: true, already: true}).
   connect viewers [--json]
-                 who is looking at this computer's screen from another now: {viewers: [{id, viewer, output, since}]}.
+                 who is looking at this computer's screen from another now: {viewers: [{id, viewer, output, window,
+                 since}]}.
   connect stop [ID]
                  ends that look (every one without ID): the other side's window closes.
 
@@ -58,6 +64,7 @@ from lib import ConnectError, Unreachable  # noqa: E402
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
 RESERVED = {"viewers", "stop", "close"}   # the command's own words: a computer by such a name isn't offered (Screen, the Launcher)
 CLOSE_WAIT = 15   # s for a closed session to end: Session.end() alone may take 9 (the viewer, ssh, its terminate)
+OWN = "own"   # --output's word for its focused screen as it is
 DETACH_WAIT = 70   # s for --detach to see the window open: a probe (25) and wayvnc's start (25), with room
 # Tailscale's OS of a computer that may run Nightdrive: a Mac, Windows or a phone has no Hyprland to share
 DESKTOP_OS = re.compile(r"^(linux|)$", re.I)
@@ -188,7 +195,7 @@ def cmd_viewers(a):
     only_words(a, "viewers")
     rows = viewers.viewers()
     clock = lambda t: time.strftime("%H:%M", time.localtime(t))   # noqa: E731
-    text = "\n".join(f"{r['id']}\t{r['viewer']}\t{r['output']}\tsince {clock(r['since'])}" for r in rows) \
+    text = "\n".join(f"{r['id']}\t{r['viewer']}\t{'its window' if r['window'] else r['output']}\tsince {clock(r['since'])}" for r in rows) \
         or "Nobody is looking at this screen"
     out({"viewers": rows}, a.json, text)
     return 0
@@ -253,10 +260,11 @@ def scale_choice(name, given):
 
 def already(a, name, rec):
     """NAME's screen has a window here already: that one comes forward, and no second session starts."""
-    if a.output and a.output != rec.get("output"):   # also one still starting on its focused screen
-        which = f"{name}'s screen {rec['output']}" if rec.get("output") else f"{name}'s screen"
-        raise ConnectError(f"{which} is open here already: close it first for {a.output} (nightdrive connect close "
-                           f"{name})")
+    has = rec.get("output")   # "" while its window has a screen of its own there
+    if a.output and a.output != has and not (a.output == OWN and has):   # also one still starting
+        which = f"{name}'s screen {has}" if has and has != OWN else f"{name}'s screen"
+        want = "its own one" if a.output == OWN else a.output
+        raise ConnectError(f"{which} is open here already: close it first for {want} (nightdrive connect close {name})")
     if here.focus(rec):
         out({"name": name, "opened": True, "already": True}, a.json, f"{name}'s screen is already open")
     else:   # still connecting: its window is on its way
@@ -334,6 +342,21 @@ def cmd_connect(a):
         here.release(folder, name)
 
 
+def first_size(choice):
+    """The screen to make there before the window here has a size: most of the focused screen here, as a tile would
+    get. The window says its own a moment later (view.py)."""
+    try:
+        mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True,
+                                         timeout=3).stdout or "[]")
+        m = next(m for m in mons if m.get("focused"))
+        s = float(m["scale"])
+        w, h = (m["height"], m["width"]) if m.get("transform", 0) % 2 else (m["width"], m["height"])
+        return scale.screen(w / s * 0.95, h / s * 0.9, s, choice)
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, StopIteration, AttributeError,
+            ZeroDivisionError):
+        return scale.screen(1280, 720, 1, choice)
+
+
 def connect(a, name, folder, choice):
     lib.viewer()   # before ssh: no use sharing a screen nobody here can see
     woke = False
@@ -359,7 +382,7 @@ def connect(a, name, folder, choice):
         raise ConnectError(f"{name} has no wayvnc: run `nightdrive update` there, or `sudo dnf install wayvnc`")
     outs = info.get("outputs") or []
     names = [o["name"] for o in outs]
-    output = a.output or next((o["name"] for o in outs if o.get("focused")), names[0] if names else "")
+    output = (a.output if a.output != OWN else "") or next((o["name"] for o in outs if o.get("focused")), names[0] if names else "")
     if output not in names:
         raise ConnectError(f"{name} has no screen called {output}: it has {', '.join(names)} (--output)")
     # What the far computer answered goes back into its shell line and ssh's -L: checked as the user's own words are
@@ -372,16 +395,21 @@ def connect(a, name, folder, choice):
             print(text, flush=True)
     if info.get("locked"):
         say(f"{name} is locked: you'll see its lock screen")
-    session = lib.Session(name, rundir, output, say, me())
-    session.on_view = lambda pid: here.set_view(folder, name, pid, output)
+    size = first_size(choice) if not a.output and lib.own_viewer() else ""
+    session = lib.Session(name, rundir, output, say, me(), size)
+    session.on_view = lambda pid: here.set_view(folder, name, pid, "" if session.size else output)
     ended = "interrupted"
     try:
         session.start()
-        say(f"{name}'s screen {output} is open; close its window to end")
+        what = f"{name}'s desktop" if session.size else f"{name}'s screen {output}"
+        say(f"{what} is open; close its window to end")
         far = next((o.get("scale") for o in outs if o["name"] == output), 1)
         far = far if isinstance(far, (int, float)) and 0.25 <= far <= 4 else 1
         extra = ["--scale", choice, "--far-scale", f"{far:g}", "--name", name]
-        ended = session.watch(lib.viewer(f"{name} · {output}" if len(names) > 1 else name, extra))
+        if session.size:
+            extra += ["--own", session.size]
+        title = f"{name} · {output}" if len(names) > 1 and not session.size else name
+        ended = session.watch(lib.viewer(title, extra))
     except KeyboardInterrupt:
         pass
     finally:
@@ -394,7 +422,7 @@ def connect(a, name, folder, choice):
               "interrupted": "Stopped"}.get(ended, f"{name} ended it: {ended}")
     if a.notify and ended not in ("closed", "interrupted"):   # the window went without the user closing it: why
         notify(f"{name}'s screen closed", reason, critical=True)
-    out({"name": name, "output": output, "outputs": names, "locked": bool(info.get("locked")), "woke": woke,
+    out({"name": name, "output": output, "window": bool(session.size), "outputs": names, "locked": bool(info.get("locked")), "woke": woke,
          "ended": ended}, a.json, reason)
     return 0
 
@@ -406,7 +434,7 @@ def main(argv):
     p = argparse.ArgumentParser(prog="nightdrive connect")
     p.add_argument("name", nargs="?")
     p.add_argument("extra", nargs="?", help=argparse.SUPPRESS)   # connect stop ID
-    p.add_argument("--output", metavar="SCREEN")
+    p.add_argument("--output", metavar="SCREEN|own")
     p.add_argument("--scale", metavar="auto|fit|N")
     p.add_argument("--wake", action="store_true")
     p.add_argument("--detach", action="store_true")

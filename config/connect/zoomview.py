@@ -6,7 +6,8 @@ gtk-vnc's own scaling always fills its widget, so the size is set by the widget'
 scales its picture to that. Fit gives it the window's size, as view.py did before.
 
 Moving the pointer to an edge of the window pans the picture that way (the wheel goes to the other computer, so it
-can't scroll here). Resting it on the middle of the top edge brings the bar down: Fit, − and +, and Auto. A key can't
+can't scroll here). With a screen made there for the window (asked, #5071) there is nothing to pan: the window's size
+goes to the other computer instead, once it has settled, and its picture comes back that large. Resting it on the middle of the top edge brings the bar down: Fit, − and +, and Auto. A key can't
 do it: while the window has the keyboard, every key goes to the other computer. The choice is remembered for the
 computer (scale.remember).
 """
@@ -26,6 +27,7 @@ PAN_SPEED = 28     # px per tick at the very edge, less further in
 TICK = 16          # ms between pan steps
 REVEAL_EDGE = 3    # px from the top, in its middle third, where resting brings the bar
 REVEAL_WAIT = 450  # ms of rest before it comes
+SIZE_WAIT = 250    # ms the window keeps a size before the other computer's screen gets it
 HIDE_WAIT = 900    # ms after the pointer leaves it before it goes
 
 CSS = b"""
@@ -47,7 +49,10 @@ def here_scales():
 
 
 class ZoomView:
-    def __init__(self, display, choice, far, name, on_change=None):
+    def __init__(self, display, choice, far, name, on_change=None, asked=""):
+        """asked: the size (scale.screen()) of the screen made there for the window, "" for one of the computer's own."""
+        self.asked = asked
+        self.size_timer = 0
         self.d, self.choice, self.far, self.name = display, choice, far, name
         self.on_change = on_change or (lambda: None)
         self.scales = here_scales()
@@ -69,7 +74,7 @@ class ZoomView:
         self.layout.connect("draw", self.backdrop)
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.add(self.layout)
-        self.scroll.connect("size-allocate", lambda *_: GLib.idle_add(self.relayout))
+        self.scroll.connect("size-allocate", lambda *_: (GLib.idle_add(self.relayout), self.size_later()))
         for w in (display, self.layout):
             w.connect("motion-notify-event", self.motion)
             w.connect("leave-notify-event", self.left)
@@ -99,7 +104,8 @@ class ZoomView:
             b.connect("clicked", lambda *_: act())
             box.pack_start(b, False, False, 0)
             return b
-        button("Fit", lambda: self.set_choice("fit"))
+        if not self.asked:   # a screen of the window's own always fits it
+            button("Fit", lambda: self.set_choice("fit"))
         button("−", lambda: self.set_choice(scale.step(self.choice, self.here, False)))
         self.label = Gtk.Label()
         box.pack_start(self.label, False, False, 0)
@@ -117,7 +123,7 @@ class ZoomView:
         return r
 
     def update_label(self):
-        c = self.choice
+        c = "auto" if self.asked and self.choice == "fit" else self.choice
         self.label.set_text("Fit" if c == "fit" else f"Auto · {self.here:g}" if c == "auto" else f"Scale {c}")
 
     def set_choice(self, choice):
@@ -129,6 +135,7 @@ class ZoomView:
         self.update_label()
         self.laid = None
         self.relayout()
+        self.size_later()
         self.on_change()
 
     def show_bar(self):
@@ -159,7 +166,31 @@ class ZoomView:
         self.laid = None
         self.relayout()
 
+    def size_later(self):
+        """The window's size or the choice changed: the screen made for it follows once that has settled."""
+        if self.asked:
+            self.cancel("size_timer")
+            self.size_timer = GLib.timeout_add(SIZE_WAIT, self.ask)
+
+    def ask(self):
+        self.size_timer = 0
+        a = self.scroll.get_allocation()
+        if a.width > 1 and self.monitor is not None:
+            size = scale.screen(a.width, a.height, self.here, self.choice)
+            if size != self.asked:
+                self.asked = size
+                print(f"SIZE {size}", flush=True)   # lib.py sends it on to far.py
+                self.laid = None
+                self.relayout()
+        return False
+
     def zoom(self):
+        if self.asked:
+            # Pixel for pixel; fitted while the new size is on its way, and in a window smaller than the least screen
+            a = self.scroll.get_allocation()
+            w, h = self.fb
+            there = self.fb == scale.pixels(self.asked)
+            return 1 / self.here if there and w / self.here <= a.width + 1 and h / self.here <= a.height + 1 else None
         return scale.zoom(self.choice, self.far, self.here)
 
     def natural(self):
@@ -177,6 +208,7 @@ class ZoomView:
         g = mon.get_geometry()
         self.here = self.scales.get((g.x, g.y)) or float(mon.get_scale_factor() or 1)
         self.update_label()
+        self.size_later()
         self.laid = None
         self.relayout()
 

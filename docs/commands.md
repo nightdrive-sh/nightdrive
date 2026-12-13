@@ -71,7 +71,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive printers jobs` | What is waiting, `--completed` what is done; `printers cancel ID` (or `--all`) cancels |
 | `nightdrive printers default NAME` | Sets the default and remembers it for this Wi-Fi |
 | `nightdrive printers testpage` | Prints CUPS's test page |
-| `nightdrive connect NAME` | Another computer's own screen in a window here, over ssh: its focused screen, or `--output SCREEN`. `--scale auto\|fit\|N`: how large the window shows it (remembered per computer). Closing the window ends it on both computers. `--wake` wakes a computer that is off without asking |
+| `nightdrive connect NAME` | Another computer's desktop in a window here, over ssh, on a screen as large as the window; `--output SCREEN` (or `own`, the focused one) shows its own screen instead. `--scale auto\|N`: how large its apps are (remembered per computer). Closing the window ends it on both computers. `--wake` wakes a computer that is off without asking |
 | `nightdrive connect` | Your computers in Tailscale and which are on, Nightdrive's desktops first (`--json`) |
 | `nightdrive connect close NAME` | Closes NAME's screen window here, ending the share on both computers (Close in Tailscale's menu and the Launcher) |
 | `nightdrive connect viewers` | Who is looking at this computer's screen from another now (`--json`); `connect stop [ID]` ends it, every one without ID |
@@ -86,13 +86,23 @@ SSH add-on, a NAS): `learn` checks that it sees the machine's card. Waking works
 Wake-on-LAN on in the machine's firmware too; learned machines are kept in `~/.config/nightdrive/wake.json`.
 
 `connect` needs the same: NAME as ssh reaches it, with a key. Someone has to be logged in to its desktop, and a locked
-one shows its lock screen; a screen that is off is turned on. Nothing listens on the network: the screen goes through
-ssh, and ends when the window closes, Ctrl+C is pressed, the network drops or either computer sleeps. Its window
-shows the other computer's apps as large as this one's (its scale and this screen's), panned by moving the pointer to
-an edge when the screen is larger than the window. Rest the pointer on the middle of the window's top edge for a bar
-that fits the whole screen in it, makes it smaller or larger (− +, as display scales here) or goes back to Auto; the
-choice is kept for that computer, and `--scale` gives one at the start. Only this window changes, never the other
-computer's screen. While the pointer is over the window the ⌘ keys go to the other computer, as over a VM's window;
+one shows its lock screen. Nothing listens on the network: the screen goes through ssh, and ends when the window closes,
+Ctrl+C is pressed, the network drops or either computer sleeps.
+
+The window has a screen of its own on the other computer, made while you look: as large as the window (it follows when
+you resize it) and at this screen's scale, so the apps there lay themselves out for it. The workspace shown on its
+focused screen moves there, and so does any you choose while looking (a number in its top bar, ⌘Tab); its sessions bar
+and notifications show there too. They all go back when the window closes. The computer's own screens don't change;
+the one the workspace came from shows another. Someone at the computer shares the pointer and keyboard with you: their
+mouse gets out over your screen's left edge, and *Stop* in their top bar's menu ends it.
+
+Rest the pointer on the middle of the window's top edge for a bar that makes the apps smaller or larger (− +, as
+display scales here) or goes back to Auto; the choice is kept for that computer, and `--scale` gives one at the start.
+`--output own` (or a screen's name) shows its own screen as it is instead, turned on if it is off: panned by moving the
+pointer to an edge when larger than the window, and *Fit* in the bar (`--scale fit`) shows all of it. So it is also when
+its Hyprland can't make a screen, and with TigerVNC's viewer.
+
+While the pointer is over the window the ⌘ keys go to the other computer, as over a VM's window;
 moving the pointer away gives them back. A computer has one window: connecting to it again brings
 that one forward, and *Close* beside *Screen* in Tailscale's menu (or `connect close NAME`) ends it. The keys that move between windows always stay here: ⌘ + a number or an arrow (with ⇧ too), ⌘⇧F (full
 screen), ⌘⇧T, ⌘⌥− / ⌘⌥+ and dragging with ⌘. It uses gtk-vnc here and wayvnc there (`nightdrive update` installs

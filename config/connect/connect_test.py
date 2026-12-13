@@ -69,10 +69,28 @@ elif "monitors" in a:
     off = os.path.exists(T + "/dpmsoff")
     if os.path.exists(T + "/badname"):
         print(json.dumps([{"name": "x;touch pwned", "focused": True, "dpmsStatus": True}])); sys.exit()
-    print(json.dumps([{"name": "DP-1", "focused": False, "dpmsStatus": True, "width": 2560, "height": 1440},
+    made = json.load(open(T + "/made")) if os.path.exists(T + "/made") else None
+    print(json.dumps([{"name": "DP-1", "focused": False, "dpmsStatus": True, "width": 2560, "height": 1440, "x": 0, "y": 0},
                       {"name": "HDMI-A-1", "focused": True, "dpmsStatus": not off, "width": 3840, "height": 2160,
-                       "scale": 1.25},
-                      {"name": "HEADLESS-ipad", "focused": False, "dpmsStatus": True, "width": 10, "height": 10}]))
+                       "scale": 1.25, "x": 2560, "y": 0, "activeWorkspace": {"id": 1, "name": "1"}},
+                      {"name": "HEADLESS-ipad", "focused": False, "dpmsStatus": True, "width": 10, "height": 10,
+                       "x": -10000, "y": 0}] + ([made] if made else [])))
+elif a[:1] == ["eval"]:
+    open(T + "/eval.log", "a").write(a[1] + "\n")
+    import re
+    m = re.search(r'output = "(\S+)", mode = "(\d+)x(\d+)@60", scale = ([\d.]+), position = "(\d+)x(\d+)"', a[1])
+    if os.path.exists(T + "/nolua"):
+        print("unknown request"); sys.exit()
+    if m:
+        json.dump({"name": m[1], "width": int(m[2]), "height": int(m[3]), "scale": float(m[4]), "x": int(m[5]),
+                   "y": int(m[6]), "focused": False, "dpmsStatus": True}, open(T + "/rule", "w"))
+        if os.path.exists(T + "/made"):
+            os.replace(T + "/rule", T + "/made")
+    print("ok")
+elif a[:2] == ["output", "create"]:
+    os.replace(T + "/rule", T + "/made")
+elif a[:2] == ["output", "remove"]:
+    os.remove(T + "/made"); open(T + "/removed.log", "a").write(a[2] + "\n")
 elif "getoption" in a:
     print(json.dumps({"str": "fi,us"}))
 elif a[:1] == ["dispatch"]:
@@ -104,6 +122,8 @@ if not got:
     sys.stderr.write("CConn: End of stream\n"); sys.exit(1)
 open(T + "/viewer.got", "wb").write(got)
 open(T + "/viewer.up", "w").write("")
+for line in os.environ.get("VIEW_SAYS", "").split("|"):   # view.py's sizes
+    print(line, flush=True); time.sleep(0.4)
 time.sleep(float(os.environ.get("VIEW_SECS", "1")))
 if os.environ.get("FAR_ENDS"):   # wayvnc there ends, which closes the viewer's connection before far.py says why
     import signal
@@ -205,6 +225,53 @@ class Connect(unittest.TestCase):
         r = self.connect("pc", "--output", "DP-9")
         self.assertEqual(r.returncode, 1)
         self.assertIn("no screen called DP-9: it has DP-1, HDMI-A-1", r.stderr)
+
+    def ours(self, **env):
+        """view.py's place taken by the stand-in: the window then has a screen of its own there (#5071)."""
+        return dict(env, NIGHTDRIVE_CONNECT_VIEWER=os.path.join(self.bin, "vncviewer"))
+
+    def shared(self):
+        a = eval(self.read("wayvnc.args"))   # noqa: S307
+        return a[a.index("-o") + 1]
+
+    def test_our_window_has_a_screen_of_its_own_size(self):
+        open(os.path.join(self.t, "dpmsoff"), "w").close()   # the computer's own screen: it may stay off
+        r = self.connect("pc", "--json", env=self.ours(VIEW_SAYS="SIZE 1600x900@2|SIZE 9x9@2; touch pwned|x"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        j = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual((j["window"], j["output"]), (True, "HDMI-A-1"))
+        name = self.shared()
+        self.assertRegex(name, r"^HEADLESS-CONNECT-[0-9a-f]{8}$")
+        rules = [ln for ln in self.read("eval.log").splitlines() if "hl.monitor(" in ln]
+        self.assertTrue(all(f'output = "{name}"' in ln for ln in rules))   # never a rule for another screen
+        # Right of the rightmost one (2560 + 3840 / 1.25), then at the size the window said
+        self.assertIn('position = "5632x0"', rules[0])
+        self.assertIn('mode = "1600x900@60", scale = 2,', rules[-1])
+        self.assertNotIn('"HDMI-A-1"', self.read("dispatch.log"))
+        self.assertEqual(self.read("removed.log"), name + "\n")
+        self.assert_clean()
+
+    def test_its_own_screen_when_asked_or_when_it_cant_make_one(self):
+        r = self.connect("pc", "--output", "own", "--json", env=self.ours())
+        j = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual((j["window"], j["output"], self.shared()), (False, "HDMI-A-1", "HDMI-A-1"), r.stderr)
+        self.assertEqual(self.read("eval.log"), "")
+        open(os.path.join(self.t, "nolua"), "w").close()   # a Hyprland with another config, or an older one
+        r = self.connect("pc", env=self.ours())
+        self.assertEqual((r.returncode, self.shared()), (0, "HDMI-A-1"), r.stderr)
+        self.assertIn("its own one instead", r.stdout)
+        self.assertNotIn("--own", self.read("viewer.args"))
+        self.assert_clean()
+
+    def test_a_far_side_stopped_or_failing_takes_its_screen_away(self):
+        for env in ({"FAR_ENDS": "1"}, {"SSH_DIES": "3", "VIEW_SECS": "60"}):
+            r = self.connect("pc", env=self.ours(**env))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            end = time.monotonic() + 10
+            while os.path.exists(os.path.join(self.t, "made")) and time.monotonic() < end:
+                time.sleep(0.1)
+            self.assertFalse(os.path.exists(os.path.join(self.t, "made")), env)
+            self.assert_clean()
 
     def test_screen_off_is_turned_on_by_its_own_name(self):
         open(os.path.join(self.t, "dpmsoff"), "w").close()
@@ -311,7 +378,12 @@ class Connect(unittest.TestCase):
         self.assert_clean()
 
     def test_our_viewer_gets_a_title_and_the_socket(self):
-        r = self.connect("pc", env={"NIGHTDRIVE_CONNECT_VIEWER": os.path.join(self.bin, "vncviewer")})
+        r = self.connect("pc", env=self.ours())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        v = eval(self.read("viewer.args"))   # noqa: S307
+        self.assertEqual(v[:2], ["--title", "pc"])   # a screen of its own: none of its screens' names
+        self.assertRegex(v[v.index("--own") + 1], r"^\d+x\d+@1$")
+        r = self.connect("pc", "--output", "own", env=self.ours())
         self.assertEqual(r.returncode, 0, r.stderr)
         v = eval(self.read("viewer.args"))   # noqa: S307
         self.assertEqual(v[:2], ["--title", "pc · HDMI-A-1"])   # two screens there: which one
@@ -421,10 +493,11 @@ class Connect(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertEqual(self.read("ssh.log"), "", args)
         # The line the far shell reads: a fixed text, the base64 alphabet and checked names only
-        line = lib.far_command("serve", "0123abcd0123abcd", "HDMI-A-1")
-        boot = "'import base64,sys;exec(base64.b64decode(sys.argv[1]))'"
-        self.assertTrue(line.startswith(f"python3 -Ic {boot} "))
-        self.assertRegex(line[len(f"python3 -Ic {boot} "):], r"^[A-Za-z0-9+/=]+ serve 0123abcd0123abcd HDMI-A-1$")
+        line = lib.far_command("serve", "0123abcd0123abcd", "HDMI-A-1", "-", "2400x1400@1.25")
+        _, boot, rest = line.split("'")
+        self.assertRegex(boot, r"^import base64,sys;[A-Za-z0-9_.,;=()\[\]\"]+$")   # nothing a shell reads inside '…'
+        self.assertRegex(rest, r"^( [A-Za-z0-9+/=]+){2} serve 0123abcd0123abcd HDMI-A-1 - 2400x1400@1\.25$")
+        self.assertLess(len(line), 128 * 1024)   # one argument of the far sshd's `sh -c`: the kernel's most
 
     def test_list_is_your_own_computers(self):
         with open(os.path.join(self.t, "tailscale.json"), "w") as f:

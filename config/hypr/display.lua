@@ -258,15 +258,19 @@ return function(machine)
     -- A session's test screen (nightdrive testwin): far off, with a workspace of its own (test-display.lua)
     local TestDisplay = require("test-display")
     TestDisplay.apply()
-    -- A screen that comes or goes: the rules again (reload), then the workspaces. Not for a test screen: it has its
+    -- A screen made for another computer's window (nightdrive connect): its size and place (connect-display.lua)
+    local ConnectDisplay = require("connect-display")
+    ConnectDisplay.apply()
+    local function apart(m) return TestDisplay.is(m and m.name) or ConnectDisplay.is(m and m.name) end
+    -- A screen that comes or goes: the rules again (reload), then the workspaces. Not for these two: each has its
     -- rules before it comes, and the reload and the arranging moved the desk's focus. The reload waits while the lock is
     -- being replaced (scripts/lid reload): one then left a screen on "lockscreen app died" (#2342, #3363)
     hl.on("monitor.added",   function (m)
-        if TestDisplay.is(m and m.name) then return end
+        if apart(m) then return end
         hl.exec_cmd(HOME .. "/.config/hypr/scripts/lid reload && hyprctl eval 'NightdriveArrangeWorkspaces(); NightdriveArrangeVirtual()'")
     end)
     hl.on("monitor.removed", function (m)
-        if TestDisplay.is(m and m.name) then return end
+        if apart(m) then return end
         hl.exec_cmd(HOME .. "/.config/hypr/scripts/lid reload")
     end)
 end

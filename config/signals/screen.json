@@ -8,7 +8,7 @@
       "data": {
         "share": "viewer/output: which look it is",
         "viewer": "the computer that looks: its Tailscale name",
-        "output": "the screen it sees (HDMI-A-1)",
+        "output": "the screen it sees, or whose workspace its window took (HDMI-A-1)",
         "viewing": "true while it looks"
       },
       "key": "share",

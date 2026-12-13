@@ -13,7 +13,7 @@ Column {
 
     readonly property string cmdPath: Quickshell.env("HOME") + "/.local/bin/nightdrive"
     readonly property string companionCtl: Quickshell.env("XDG_RUNTIME_DIR") + "/nightdrive/companion-vnc/control"
-    property var viewers: []        // connect viewers --json's: [{ id, viewer, output, since }]
+    property var viewers: []        // connect viewers --json's: [{ id, viewer, output, window, since }]
     property var companion: null    // Companion's state.json ({ watched, … }) while it shares, else null
 
     function refresh() { viewersProc.reread(); companionProc.reread() }
@@ -56,7 +56,7 @@ Column {
                 width: parent.width
                 icon: "monitor"
                 label: modelData.viewer
-                detail: modelData.output + "  ·  since " + m.clock(modelData.since)
+                detail: (modelData.window ? "Desktop in a window" : modelData.output) + "  ·  since " + m.clock(modelData.since)
                 checkIcon: "x"
                 function navActivate() { m.stop(modelData.id) }
                 onClicked: navActivate()

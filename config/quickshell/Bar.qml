@@ -60,14 +60,16 @@ Variants {
         readonly property int sideWorkspace: 11
         readonly property string sideScreen: { const w = Hyprland.workspaces.values.find(w => w.id === sideWorkspace); return w && w.monitor && !w.monitor.name.startsWith("HEADLESS-") && !w.monitor.name.startsWith("eDP") ? w.monitor.name : "" }
         // A virtual screen (HEADLESS-*: a tablet or a phone over VNC, hypr/virtual-display.lua) isn't a display at the
-        // desk: it doesn't dock the laptop (hypr/display.lua's isVirtual), and its workspace is the device's icon, not a number
-        readonly property bool isVirtual: modelData.name.startsWith("HEADLESS-")
+        // desk: it doesn't dock the laptop (hypr/display.lua's isVirtual), and its workspace is the device's icon, not a number.
+        // Not the one another computer's window looks at (nightdrive connect, #5071): it has the desk's own workspaces, and
+        // the number clicked on its bar comes to it (config/connect/farscreen.py)
+        readonly property bool isVirtual: modelData.name.startsWith("HEADLESS-") && !MainScreen.isLooked(modelData.name)
         readonly property int phoneMaxWidth: 600   // logical px: a phone is narrower (an iPhone 440), a tablet not (an iPad mini 744)
         // Workspace id -> the icon of the virtual screen it is on (2–9: virtual-display.lua never gives one 1)
         readonly property var virtualWorkspaces: {
             const out = {}
             for (const w of Hyprland.workspaces.values) {
-                const s = w.monitor && w.id > 1 && w.id < win.laptopWorkspace && Quickshell.screens.find(s => s.name === w.monitor.name && s.name.startsWith("HEADLESS-"))
+                const s = w.monitor && w.id > 1 && w.id < win.laptopWorkspace && Quickshell.screens.find(s => s.name === w.monitor.name && s.name.startsWith("HEADLESS-") && !MainScreen.isLooked(s.name))
                 // A tablet beside the desk is usually wider than tall: "tablet-wide", its icon turned on its side, so it
                 // doesn't pass for the phone's (Lucide has both upright)
                 if (s) out[w.id] = Math.min(s.width, s.height) < phoneMaxWidth ? "smartphone" : s.width > s.height ? "tablet-wide" : "tablet"

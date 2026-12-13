@@ -11,6 +11,8 @@ import Quickshell.Io
 // Hyprland drops it, and the bar went to the first screen, the laptop's (#3294).
 // It follows the file and the screens: unplugged, the Main display gives way to the next in that order, the laptop's
 // own screen when it is the only one left.
+// While another computer looks at this one (nightdrive connect) on a screen made for its window (HEADLESS-CONNECT-*,
+// config/connect/farscreen.py, #5071), that is the main one: whoever looks is the one using the desktop.
 Singleton {
     id: ms
     readonly property string arrangementFile: Quickshell.env("HOME") + "/.local/state/nightdrive/arrangement"
@@ -30,6 +32,8 @@ Singleton {
     }
 
     readonly property var screen: {
+        const looked = Quickshell.screens.find(s => isLooked(s.name))
+        if (looked) return looked
         const real = Quickshell.screens.filter(s => !s.name.startsWith("HEADLESS-"))
         const byName = n => n ? real.find(s => s.name === n) || null : null
         let s = null
@@ -43,6 +47,8 @@ Singleton {
         return s || byName(w1 && w1.monitor ? w1.monitor.name : "")
             || real.find(s => !/^(eDP|LVDS|DSI)-/.test(s.name)) || real[0] || Quickshell.screens[0] || null
     }
+    // A screen made for another computer's window: the desk's workspaces come to it, so its bar is a desk screen's
+    function isLooked(name) { return name.startsWith("HEADLESS-CONNECT-") }
     readonly property string name: screen ? screen.name : ""
     // The screens someone looks at, for what goes on each (the bar, the drawer): all but a Claude session's test screen,
     // a headless output out of sight that its test windows open on (nightdrive testwin, hypr/test-display.lua)

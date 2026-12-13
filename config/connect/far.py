@@ -1,9 +1,10 @@
 """The far end of `nightdrive connect` (#5057): runs on the other computer, sent there whole over ssh by lib.py, so it
-needs nothing of Nightdrive there (an older one, or none) but python3, Hyprland and wayvnc. The standard library only.
+needs nothing of Nightdrive there (an older one, or none) but python3, Hyprland and wayvnc. The standard library only,
+and farscreen.py, sent with it.
 
   probe            one line of JSON: {rundir, outputs: [{name, focused, dpms, width, height, scale}], wayvnc, locked}
                    or {error: nodesktop|noruntime|nowayvnc, …}
-  serve ID OUTPUT [VIEWER]
+  serve ID OUTPUT [VIEWER [WxH@SCALE]]
                    wayvnc on OUTPUT, listening only on the Unix socket RUNDIR/nightdrive-connect/ID.sock (no port, no
                    password: the folder is the user's alone, and ssh is the way in). Prints READY once a viewer can
                    connect, WOKE first when the screen was off (DPMS) and was turned on. Then it lives on the heartbeat:
@@ -11,7 +12,10 @@ needs nothing of Nightdrive there (an older one, or none) but python3, Hyprland 
                    end asleep: the boot clock counts sleep too) or a signal stop wayvnc and remove its files. wayvnc
                    ending by itself prints EXIT and its last log line, and a stop here (the top bar's mark: SIGTERM)
                    EXIT that it was stopped.
-                   While it shares, ID.json says who looks ({viewer, output, since}): the top bar's mark there reads it
+                   With WxH@SCALE (its own pixels) it shares, in OUTPUT's place, a screen of the window's own that it
+                   makes there and removes at every end (#5071, farscreen.py), and a line SIZE WxH@SCALE on stdin
+                   gives that one a new size. Where it can't make one it prints OWN and why, and shares OUTPUT.
+                   While it shares, ID.json says who looks ({viewer, output, since}): the top bar's mark there reads it (window: true with a screen of the window's own)
                    (#5058, config/connect/viewers.py). A Nightdrive there also gets the signal screen.viewed and its
                    bar refreshed; without one, neither.
 
@@ -28,15 +32,21 @@ import subprocess
 import sys
 import time
 
+import farscreen
+
 BEAT_TIMEOUT = 20   # s without a heartbeat (sent every 5): the viewer's side is gone
 START_WAIT = 8      # s for wayvnc's socket
+FILES = (".pid", ".sock", ".ctl", ".conf", ".log", ".json")
 READY = 0.5         # s more: a client there as wayvnc starts capturing makes it die (plugins/vnc-display/lib/listener.py)
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
 ID_RE = re.compile(r"^[0-9a-f]{8,32}$")
 
 
 def say(obj):
-    print(json.dumps(obj) if isinstance(obj, dict) else obj, flush=True)
+    try:
+        print(json.dumps(obj) if isinstance(obj, dict) else obj, flush=True)
+    except OSError:
+        pass   # ssh went: the ending that is under way goes on
 
 
 def run(cmd, env=None, timeout=5):
@@ -149,8 +159,8 @@ def remove(paths):
             pass
 
 
-def sweep(folder):
-    """Files of an earlier run killed outright (its machine lost power): its pid isn't alive."""
+def sweep(folder, env):
+    """Files of an earlier run killed outright (its machine lost power), and its screen: its pid isn't alive."""
     for f in os.listdir(folder):
         if not f.endswith(".pid"):
             continue
@@ -161,7 +171,8 @@ def sweep(folder):
         except (OSError, ValueError):
             pass
         base = os.path.join(folder, f[:-4])
-        remove([base + e for e in (".pid", ".sock", ".ctl", ".conf", ".log", ".json")])
+        farscreen.sweep(run, env, base)
+        remove([base + e for e in FILES])
 
 
 def nightdrive(*args):
@@ -180,7 +191,7 @@ def told(env, viewer, output, viewing):
                f"share={share}", f"viewer={viewer}", f"output={output}", f"viewing:={'true' if viewing else 'false'}")
 
 
-def serve(sid, output, viewer=""):
+def serve(sid, output, viewer="", size=""):
     viewer = viewer if NAME_RE.match(viewer) else "another computer"
     if not ID_RE.match(sid) or not NAME_RE.match(output):
         return say("EXIT bad arguments")
@@ -195,13 +206,15 @@ def serve(sid, output, viewer=""):
     folder = os.path.join(rd, "nightdrive-connect")
     os.makedirs(folder, mode=0o700, exist_ok=True)
     os.chmod(folder, 0o700)
-    sweep(folder)
+    sweep(folder, env)
     base = os.path.join(folder, sid)
-    files = [base + e for e in (".pid", ".sock", ".ctl", ".conf", ".log", ".json")]
-    proc = None
+    files = [base + e for e in FILES]
+    proc = screen = None
     shared = []   # a list: set from serve's body, read in stop()
 
     def stop(sig=None, _frame=None):
+        for s in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT, signal.SIGPIPE):
+            signal.signal(s, signal.SIG_IGN)   # a second one mustn't cut this short, with the screen half gone
         if sig == signal.SIGTERM:
             # The viewer's side then says why it ended, not that the link was lost
             say(f"EXIT {os.uname().nodename} stopped sharing its screen")
@@ -212,6 +225,8 @@ def serve(sid, output, viewer=""):
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
+        if screen:   # after wayvnc, which would go on with another of the computer's screens
+            screen.leave()
         remove(files)
         if shared:
             told(env, viewer, output, False)
@@ -224,13 +239,27 @@ def serve(sid, output, viewer=""):
     fd = os.open(base + ".conf", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         f.writelines(f"{k}={v}\n" for k, v in keyboard(env).items() if v)
-    if not outs[output]["dpms"]:
+    target = output
+    if farscreen.parse(size):
+        screen = farscreen.Screen(run, env, base, farscreen.parse(size))
+        try:
+            why = screen.make()
+        except (KeyError, TypeError, ValueError) as e:   # hyprctl's answer is another than expected
+            screen.leave()
+            why = f"hyprctl: {type(e).__name__} {e}"
+        if why:
+            say("OWN " + why)
+            screen = None
+        else:
+            target = screen.name
+    # The computer's own screen may stay off while only the window's is looked at
+    if not screen and not outs[output]["dpms"]:
         screen_on(env, output)
         say("WOKE")
     log = open(base + ".log", "w")
     try:
         # -R: the viewer's window size never resizes the computer's own screen
-        proc = subprocess.Popen(["wayvnc", "-C", base + ".conf", "-o", output, "-R", "-n", os.uname().nodename,
+        proc = subprocess.Popen(["wayvnc", "-C", base + ".conf", "-o", target, "-R", "-n", os.uname().nodename,
                                  "-S", base + ".ctl", "-u", base + ".sock"],
                                 env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     except OSError:
@@ -245,22 +274,41 @@ def serve(sid, output, viewer=""):
         stop()
     fd = os.open(base + ".json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-        json.dump({"viewer": viewer, "output": output, "since": int(time.time())}, f)
+        json.dump({"viewer": viewer, "output": output, "window": bool(screen), "since": int(time.time())}, f)
     shared.append(True)
     say("READY")
     told(env, viewer, output, True)
+    try:
+        why = watch(proc, screen, base)
+    except Exception as e:   # noqa: BLE001 - whatever it is, wayvnc and the window's screen go
+        why = f"far.py: {type(e).__name__} {e}"
+    if why:
+        say("EXIT " + why)
+    stop()
+
+
+def watch(proc, screen, base):
+    """Until the look ends: why, or "" when the viewer's side went and there is nobody to tell."""
     beat = time.clock_gettime(time.CLOCK_BOOTTIME)
+    rest = b""
     while True:
-        ready, _, _ = select.select([0], [], [], 1.0)
-        if ready:
-            if not os.read(0, 4096):
-                stop()   # EOF: ssh closed its end
+        events = [screen] if screen and screen.events else []
+        ready, _, _ = select.select([0, *events], [], [], 1.0)
+        if 0 in ready:
+            data = os.read(0, 4096)
+            if not data:
+                return ""   # EOF: ssh closed its end
             beat = time.clock_gettime(time.CLOCK_BOOTTIME)
+            *lines, rest = (rest + data).split(b"\n")
+            sizes = [farscreen.parse(ln[5:].decode(errors="replace")) for ln in lines if ln.startswith(b"SIZE ")]
+            if screen and sizes and sizes[-1]:
+                screen.resize(sizes[-1])   # only the last: a window being dragged sends many
         if proc.poll() is not None:
-            say("EXIT " + last_line(base + ".log", f"wayvnc ended ({proc.returncode})"))
-            stop()
+            return last_line(base + ".log", f"wayvnc ended ({proc.returncode})")
+        if screen and not ((screen.read() if screen in ready else True) and screen.tick()):
+            return "the screen made for the window was removed there"
         if time.clock_gettime(time.CLOCK_BOOTTIME) - beat > BEAT_TIMEOUT:
-            stop()
+            return ""
 
 
 def last_line(path, default):
@@ -275,12 +323,12 @@ def last_line(path, default):
 def main(argv):
     if argv[:1] == ["probe"]:
         probe()
-    elif argv[:1] == ["serve"] and len(argv) in (3, 4):
+    elif argv[:1] == ["serve"] and len(argv) in (3, 4, 5):
         serve(*argv[1:])
     else:
-        say("EXIT usage: probe | serve ID OUTPUT [VIEWER]")
+        say("EXIT usage: probe | serve ID OUTPUT [VIEWER [WxH@SCALE]]")
 
 
 if __name__ == "__main__":
-    # Run as `python3 -Ic 'exec(...)' B64 ARGS` (lib.py): the arguments follow the script's own
-    main(sys.argv[2:] if sys.argv[:1] == ["-c"] else sys.argv[1:])
+    # Run as `python3 -Ic 'exec(...)' B64 B64 ARGS` (lib.py): the arguments follow the two files
+    main(sys.argv[3:] if sys.argv[:1] == ["-c"] else sys.argv[1:])

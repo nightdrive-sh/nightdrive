@@ -1,7 +1,8 @@
 """ssh and the viewer for `nightdrive connect` (#5057): the probe, and a session's tunnel, heartbeat and clean ending.
 
-far.py goes to the other computer whole, base64 in the command line: the shell there (bash, zsh, fish) reads the line,
-so the line is a fixed text, the base64 alphabet, and checked names only, never a quote of anything. The host comes
+far.py and the module it needs (farscreen.py) go to the other computer whole, base64 in the command line: the shell
+there (bash, zsh, fish) reads the line, so the line is a fixed text, the base64 alphabet, and checked names and sizes
+only, never a quote of anything. The host comes
 after `--`, so it never reads as an option.
 
 The tunnel joins two Unix sockets, ours in XDG_RUNTIME_DIR/nightdrive/connect (0700; ssh makes the socket 0600 by its
@@ -13,6 +14,7 @@ import base64
 import collections
 import os
 import queue
+import re
 import secrets
 import shutil
 import subprocess
@@ -36,6 +38,9 @@ OWN = ["-o", "BatchMode=yes", "-o", f"ConnectTimeout={CONNECT_TIMEOUT}", "-o", "
        "-o", "ControlPath=none", "-T"]
 
 
+SIZE_RE = re.compile(r"^SIZE \d{3,4}x\d{3,4}@\d(\.\d{1,6})?$")
+
+
 class ConnectError(Exception):
     """Said to the user on one line: what failed and what to do."""
 
@@ -45,11 +50,15 @@ class Unreachable(ConnectError):
 
 
 def far_command(*args):
-    """The command line for ssh: far.py in base64 and its arguments (already checked: [A-Za-z0-9._-])."""
-    with open(os.path.join(HERE, "far.py"), "rb") as f:
-        code = base64.b64encode(f.read()).decode()
-    boot = "import base64,sys;exec(base64.b64decode(sys.argv[1]))"
-    return " ".join(["python3", "-Ic", f"'{boot}'", code, *args])
+    """The command line for ssh: farscreen.py and far.py in base64, and far.py's arguments (already checked:
+    [A-Za-z0-9._@-])."""
+    code = []
+    for name in ("farscreen.py", "far.py"):
+        with open(os.path.join(HERE, name), "rb") as f:
+            code.append(base64.b64encode(f.read()).decode())
+    boot = ('import base64,sys;m=type(sys)("farscreen");exec(base64.b64decode(sys.argv[1]),m.__dict__);'
+            'sys.modules["farscreen"]=m;exec(base64.b64decode(sys.argv[2]))')
+    return " ".join(["python3", "-Ic", f"'{boot}'", *code, *args])
 
 
 def ssh_error(host, stderr, code):
@@ -125,6 +134,12 @@ def has_gtkvnc():
         return False
 
 
+def own_viewer():
+    """Whether the window is ours (view.py), which says its size: the other computer can then make a screen for it."""
+    forced = os.environ.get("NIGHTDRIVE_CONNECT_VIEWER", "")
+    return forced != "tigervnc" if forced else has_gtkvnc()
+
+
 def viewer(title="Screen", extra=()):
     """The viewer's command line, the socket's path to come last: view.py, or TigerVNC's vncviewer without gtk-vnc
     (until `nightdrive update` installs it), or a ConnectError saying how to get one. extra: view.py's own options
@@ -133,7 +148,7 @@ def viewer(title="Screen", extra=()):
     forced = os.environ.get("NIGHTDRIVE_CONNECT_VIEWER", "")
     if forced and forced != "tigervnc":
         return [forced, "--title", title, *extra]
-    if not forced and has_gtkvnc():
+    if own_viewer():
         return [sys.executable, "-I", VIEW, "--title", title, *extra]
     v = shutil.which("vncviewer")
     if not v:
@@ -145,9 +160,12 @@ class Session:
     """One look at a computer's screen: ssh with the tunnel and far.py's serve, then the viewer. end() undoes it all,
     whichever side went first, and is safe to call again."""
 
-    def __init__(self, host, rundir, output, say, viewer=""):
+    def __init__(self, host, rundir, output, say, viewer="", size=""):
         # viewer: this computer's name, for the far side's top bar (not the program, which watch() is given)
-        self.host, self.output, self.say, self.viewer = host, output, say, viewer
+        # size: a screen of the window's own there, WxH@SCALE (farscreen.py); "" shares output itself, as it does
+        # when that can't be made there (start() then empties it)
+        self.host, self.output, self.say, self.viewer, self.size = host, output, say, viewer, size
+        self.sending = threading.Lock()   # the heartbeat and the window's sizes go down the same pipe
         self.id = secrets.token_hex(8)
         folder = local_dir()
         sweep(folder)
@@ -165,7 +183,7 @@ class Session:
             f.write(str(os.getpid()))
         cmd = ["ssh", *OWN, *ALIVE, "-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes",
                "-L", f"{self.local}:{self.remote}", "--", self.host, far_command("serve", self.id, self.output,
-                                                                    *([self.viewer] if self.viewer else []))]
+                                                                    self.viewer or "-", *filter(None, [self.size]))]
         # A session of its own: Ctrl+C in the terminal reaches us, and we end ssh in order (the heartbeat's EOF first)
         self.ssh = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     text=True, start_new_session=True)
@@ -180,6 +198,10 @@ class Session:
                 line = None
             if line == "WOKE":
                 self.say(f"{self.host}'s screen was off: turned it on")
+                continue
+            if line and line.startswith("OWN "):
+                self.say(f"{self.host} has no screen to make for the window ({line[4:]}): its own one instead")
+                self.size = ""
                 continue
             if line == "READY":
                 break
@@ -203,19 +225,30 @@ class Session:
         if put == self.lines.put:
             put(None)
 
-    def _beat(self):
-        while not self.done.wait(BEAT):
-            try:
-                self.ssh.stdin.write("\n")
+    def _send(self, line):
+        try:
+            with self.sending:
+                self.ssh.stdin.write(line + "\n")
                 self.ssh.stdin.flush()
-            except (OSError, ValueError):
-                return
+            return True
+        except (OSError, ValueError):
+            return False
+
+    def _beat(self):
+        while not self.done.wait(BEAT) and self._send(""):
+            pass
+
+    def _sized(self, line):
+        """A line of the viewer's: SIZE WxH@SCALE, the window's new size, for the screen made for it."""
+        if self.size and line and SIZE_RE.match(line):
+            self._send(line)
 
     def watch(self, cmd):
         """The viewer (viewer()'s command line) on the tunnel, until it closes or ssh ends. Returns the reason, for the
         user."""
         self.view = subprocess.Popen([*cmd, self.local], stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        threading.Thread(target=self._read, args=(self.view.stdout, self._sized), daemon=True).start()
         if self.on_view:
             try:
                 self.on_view(self.view.pid)

@@ -76,5 +76,32 @@ class Remember(unittest.TestCase):
         self.assertEqual(scale.remembered("pc"), "auto")
 
 
+class Screen(unittest.TestCase):
+    """The screen made on the other computer for the window (#5071)."""
+
+    def test_one_of_its_pixels_is_one_of_the_windows(self):
+        self.assertEqual(scale.screen(1200, 800, 2, "auto"), "2400x1600@2")
+        self.assertEqual(scale.screen(1200, 800, 2, "fit"), "2400x1600@2")    # it always fits
+        self.assertEqual(scale.screen(1200, 800, 2, "1"), "2400x1600@1")      # its apps half as large, twice the room
+        self.assertEqual(scale.screen(1200, 800, 1, "2"), "1200x800@2")
+
+    def test_the_scale_divides_the_size_into_whole_pixels(self):
+        for here in (1, 1.066667, 1.25, 1.333333, 1.5, 1.6, 1.666667, 1.875, 2, 3):
+            for choice in ("auto", "0.5", "1.75", "2.5"):
+                for w, h in ((1002, 554), (1499, 971), (640, 417)):
+                    size = scale.screen(w, h, here, choice)
+                    (pw, ph), s = scale.pixels(size), float(size.split("@")[1])
+                    for px, side, least in ((pw, w, 480), (ph, h, 300)):
+                        self.assertAlmostEqual(px / s, round(px / s), 2, size)
+                        # never past the window, unless the window is smaller than the least screen
+                        self.assertTrue(px <= side * here + 1 or px / s < least + 120, (size, here, choice, side))
+                    import farscreen
+                    self.assertIsNotNone(farscreen.parse(size), size)
+
+    def test_a_small_and_a_huge_window(self):
+        self.assertEqual(scale.screen(100, 80, 1, "auto"), "480x300@1")
+        self.assertEqual(scale.pixels(scale.screen(20000, 9000, 1, "auto")), (8192, 8192))
+
+
 if __name__ == "__main__":
     unittest.main()

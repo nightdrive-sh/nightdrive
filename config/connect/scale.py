@@ -6,16 +6,23 @@ screen here at that scale. "auto" is this screen's own scale, so its apps look t
 at 1.25 seen from a laptop at 2: each of its pixels takes 2 / 1.25 = 1.6 of the laptop's). "fit" scales the whole
 screen into the window, as before. Only this window changes: the other computer's screen keeps its scale.
 
+With a screen made there for the window (#5071, farscreen.py) the choice is that screen's own scale instead, and its
+size the window's (screen()): its apps lay themselves out anew, and nothing is scaled or panned here.
+
 The choices are kept in ~/.local/state/nightdrive/connect/scale.json ({NAME: choice}): which one suits depends on the
 screens of both computers, so it isn't a shared setting.
 """
 import json
+import math
 import os
 
 import known
 
 STEPS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]   # what − and + in the window go through
 LOW, HIGH = 0.25, 4
+UNIT = 120                # Hyprland's scales are whole 120ths (Wayland's fractional-scale)
+LEAST = (480, 300)        # logical px of a screen made for the window, however small the window is
+MOST = 8192               # its own px on a side
 
 
 def parse(text):
@@ -41,6 +48,27 @@ def zoom(choice, far, here):
     here = here if here and here > 0 else 1
     s = here if choice == "auto" else float(choice)
     return s / (far * here)
+
+
+def screen(width, height, here, choice):
+    """The screen to make on the other computer for a window of this size (GTK's logical px) on a screen here at scale
+    here: "WxH@SCALE" in its own pixels, one for each real one of the window's. Hyprland takes only a scale that
+    divides the size into whole logical px, so the size gives way by the few that takes."""
+    here = here if here and here > 0 else 1
+    s = here if choice in ("auto", "fit") else float(choice)
+    k = round(min(max(s, 0.5), HIGH) * UNIT)
+    whole = UNIT // math.gcd(k, UNIT)   # logical px: each multiple of this is whole real ones
+    px = []
+    for side, least in zip((width, height), LEAST):
+        n = max(math.ceil(least / whole), math.floor(min(side * here, MOST) * UNIT / k / whole + 1e-6))
+        px.append(n * whole * k // UNIT)
+    return f"{px[0]}x{px[1]}@{round(k / UNIT, 6):g}"
+
+
+def pixels(size):
+    """(width, height) of a "WxH@SCALE"."""
+    w, h = size.split("@")[0].split("x")
+    return int(w), int(h)
 
 
 def step(choice, here, up):

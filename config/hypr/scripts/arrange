@@ -52,13 +52,14 @@ NAMES = {"ipad": "iPad", "iphone": "iPhone", "macbook": "MacBook"}         # as 
 
 
 def hypr_monitors():
-    """The screens, without a Claude session's test screen (nightdrive testwin): it is far off and gone in a moment."""
+    """The screens, without those gone in a moment: a Claude session's test screen (nightdrive testwin), far off, and the
+    one made for another computer's window (nightdrive connect, config/connect/farscreen.py)."""
     try:
         mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors", "all"], capture_output=True, text=True,
                                          timeout=5).stdout or "[]")
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return []
-    return [m for m in mons if not m.get("name", "").startswith("HEADLESS-AGENT-")]
+    return [m for m in mons if not m.get("name", "").startswith(("HEADLESS-AGENT-", "HEADLESS-CONNECT-"))]
 
 
 def read_virtual():

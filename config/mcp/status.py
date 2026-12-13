@@ -65,8 +65,9 @@ def displays():
         return None
     # A field missing or of another kind leaves Displays out with a note, not the whole tool (#4731)
     try:
-        # Not the test screen Claude's own test windows open on, far off (nightdrive testwin, kept once made: #4213)
-        monitors = [m for m in monitors or [] if not str(m.get("name", "")).startswith("HEADLESS-AGENT-")]
+        # Not the test screen Claude's own test windows open on, far off (nightdrive testwin, kept once made: #4213), nor
+        # the one made for another computer's window (nightdrive connect, #5071)
+        monitors = [m for m in monitors or [] if not str(m.get("name", "")).startswith(("HEADLESS-AGENT-", "HEADLESS-CONNECT-"))]
         return [f"{m['name']}: {m['width']}×{m['height']} @ {round(m['refreshRate'])} Hz, scale {m['scale']:g}"
                 + (", focused" if m.get("focused") else "") for m in monitors] or None
     except (KeyError, TypeError, ValueError, AttributeError):

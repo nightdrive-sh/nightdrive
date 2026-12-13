@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """nightdrive connect's window (#5059): another computer's screen over a Unix socket.
 
-  view.py SOCKET [--title TEXT] [--scale auto|fit|N] [--far-scale N] [--name HOST]
+  view.py SOCKET [--title TEXT] [--scale auto|fit|N] [--far-scale N] [--name HOST] [--own WxH@SCALE]
 
 --scale: how large (scale.py; auto: its apps as large as this computer's), changed in the window and then remembered
 for HOST (zoomview.py: panned at the window's edges, its bar at the top edge's middle). --far-scale: the other screen's.
@@ -16,7 +16,10 @@ A native Wayland window (GTK 3 and gtk-vnc, Fedora's gtk-vnc2), not TigerVNC's X
   full screen, ⌘⇧T float), so the way out is the same keys as from a VM. An X11 window can't do this: Hyprland has
   no xwayland-keyboard-grab.
 
-The clipboard goes both ways as text. The other computer's screen keeps its own size (no resize to the window).
+--own: the screen looked at was made there for this window, at this size (#5071, farscreen.py): each new size of the
+window, once settled, is a line SIZE WxH@SCALE on stdout, which lib.py sends there, and the picture then comes that large.
+
+The clipboard goes both ways as text. The other computer's own screens always keep their size.
 
 Exit 0: the user closed the window. 2: the other side closed the connection (lib.py then reads why from far.py).
 1: an error, its one line on stderr.
@@ -44,14 +47,15 @@ FIT = 0.85                      # of the screen here, for the window's first siz
 
 
 class View:
-    def __init__(self, path, title, choice="auto", far=1.0, name=""):
+    def __init__(self, path, title, choice="auto", far=1.0, name="", own=""):
         self.code = 0
         self.closing = False
         self.up = False           # the screen came: an end after it is the far side's, not a failure here
         self.error = ""           # gtk-vnc's error, said when it disconnects
         self.sync = ClipSync()    # which local texts go to the other computer, and when
         self.win = Gtk.Window(title=title)
-        self.win.set_default_size(1280, 720)
+        self.own = own
+        self.win.set_default_size(*(self.first_size() if own else (1280, 720)))
         self.win.connect("delete-event", self.closed)
         d = self.display = GtkVnc.Display()
         d.set_scaling(True)
@@ -78,7 +82,7 @@ class View:
         self.inside = False       # the pointer is over the screen
         self.settle = 0           # the pending timeout that makes the grab follow self.inside
         self.win.connect("grab-broken-event", self.broken)
-        self.zoom = ZoomView(d, choice, far, name, on_change=self.size_window)
+        self.zoom = ZoomView(d, choice, far, name, on_change=self.size_window, asked=own)
         # The whole picture's area, the black around a smaller picture too (the screen itself is a child window in it:
         # crossings into it are INFERIOR and don't count). The scale bar over it is outside: the keys come back there
         self.zoom.layout.connect("enter-notify-event", self.crossing, True)
@@ -104,9 +108,18 @@ class View:
         self.zoom.framebuffer(d.get_width(), d.get_height())
         self.size_window()
 
+    @staticmethod
+    def first_size():
+        """A floating window's first size, with a screen made for it: FIT of the screen here (a tile ignores it)."""
+        mon = Gdk.Display.get_default().get_monitor(0)
+        area = mon.get_workarea() if mon else None
+        return (int(area.width * FIT), int(area.height * FIT)) if area else (1280, 720)
+
     def size_window(self):
         """The picture's size at its scale, or its shape when it fits, as large as fits here (a tile ignores it; a
         floating window keeps it)."""
+        if self.own:
+            return   # the screen follows the window, not the other way
         w, h = self.zoom.natural() or (self.display.get_width(), self.display.get_height())
         mon = self.win.get_display().get_monitor_at_window(self.win.get_window()) if self.win.get_window() else None
         if mon and w and h:
@@ -188,13 +201,14 @@ def main(argv):
     p.add_argument("--scale", default="auto", type=scale.parse)
     p.add_argument("--far-scale", default=1.0, type=float)
     p.add_argument("--name", default="")
+    p.add_argument("--own", default="")
     a = p.parse_args(argv)
     GLib.set_prgname(APP_ID)
     Gtk.Window.set_default_icon_name("video-display")
     if not Gtk.init_check(None)[0]:
         print("No desktop to open a window on (WAYLAND_DISPLAY)", file=sys.stderr)
         return 1
-    view = View(os.path.abspath(a.socket), a.title, a.scale, a.far_scale, a.name)
+    view = View(os.path.abspath(a.socket), a.title, a.scale, a.far_scale, a.name, a.own)
     Gtk.main()
     return view.code
 
