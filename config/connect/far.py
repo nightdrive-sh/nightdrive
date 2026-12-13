@@ -174,8 +174,10 @@ def nightdrive(*args):
 def told(env, viewer, output, viewing):
     """The bar's mark and the signal, as the share starts and ends."""
     run(["qs", "ipc", "--any-display", "call", "bar", "refresh"], env, timeout=3)
-    nightdrive("signals", "emit", "-q", "--state", "--src", "connect", "--key", viewer, "screen.viewed",
-               f"viewer={viewer}", f"output={output}", f"viewing:={'true' if viewing else 'false'}")
+    # One state per share: a computer may look at two screens here, and one closing says nothing of the other
+    share = f"{viewer}/{output}"
+    nightdrive("signals", "emit", "-q", "--state", "--src", "connect", "--key", share, "screen.viewed",
+               f"share={share}", f"viewer={viewer}", f"output={output}", f"viewing:={'true' if viewing else 'false'}")
 
 
 def serve(sid, output, viewer=""):

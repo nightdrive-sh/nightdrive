@@ -146,7 +146,10 @@ case $kind in
     rt=${XDG_RUNTIME_DIR:-/nonexistent}
     looking=0
     for p in "$rt"/nightdrive-connect/*.pid; do
-      [[ -f $p && -f ${p%.pid}.json ]] && kill -0 "$(<"$p")" 2>/dev/null && looking=1
+      [[ -f $p && -f ${p%.pid}.json ]] || continue
+      id=${p##*/}; id=${id%.pid}
+      # far.py's own command line names its id (as viewers.py checks): a reused pid of a share killed outright isn't it
+      tr '\0' ' ' <"/proc/$(<"$p")/cmdline" 2>/dev/null | grep -q " serve $id " && looking=1
     done
     f=$rt/nightdrive/companion-vnc/state.json
     if (( looking )) || [[ -f $f && $(jq -r '.watched' "$f" 2>/dev/null) == true ]]; then emit screen-share "" warning

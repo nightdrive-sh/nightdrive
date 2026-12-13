@@ -7,6 +7,8 @@ and its signal; and --detach, which returns once the window is open and tells an
 
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
 import unittest
@@ -15,6 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import connect_test  # noqa: E402
+
+STATUS = os.path.join(HERE, "..", "topbar", "scripts", "status")
 
 LOGGER = r"""#!/bin/sh
 echo "$*" >> "$T/{name}.log"
@@ -47,6 +51,12 @@ class Screen(connect_test.Connect):
     def rows(self):
         return json.loads(self.connect("--json").stdout)["machines"]
 
+    def mark(self):
+        """The top bar's screen-share mark here: its icon and class, or None when hidden."""
+        env = dict(self.env, PATH=self.bin + ":" + os.path.dirname(shutil.which("jq")) + ":/usr/bin:/bin")
+        j = json.loads(subprocess.run(["bash", STATUS, "screenshare"], env=env, capture_output=True, text=True).stdout)
+        return (j["icon"], j["class"]) if j["icon"] else None
+
     def wait_for(self, path, secs=20):
         end = time.monotonic() + secs
         while not os.path.exists(path) and time.monotonic() < end:
@@ -69,6 +79,15 @@ class Screen(connect_test.Connect):
         self.assertEqual(self.read("ssh.log"), "")
         self.assertIn("lap\t\ton, Nightdrive", self.connect().stdout)
 
+    def test_the_commands_own_words_are_never_a_computer_offered(self):
+        os.makedirs(self.state("sync", "bundles"))
+        open(self.state("sync", "bundles", "stop.bundle"), "w").close()
+        self.tailnet({"s": {"DNSName": "stop.tail.ts.net.", "OS": "linux", "Online": True}})
+        self.assertFalse(self.rows()[0]["desktop"])
+        r = self.connect("stop", "--detach", "--json")   # what Screen would run: not a stop of every share here
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("takes no --output, --wake or --detach", r.stderr)
+
     def test_a_desktop_connect_reached_is_remembered(self):
         self.assertFalse({r["name"]: r for r in self.rows()}["pc"]["desktop"])
         self.assertEqual(self.connect("pc").returncode, 0)
@@ -88,7 +107,9 @@ class Screen(connect_test.Connect):
         time.sleep(0.5)   # the signal comes just after READY
         seen = json.loads(self.connect("viewers", "--json").stdout)["viewers"]
         self.assertEqual([(v["viewer"], v["output"]) for v in seen], [("desk", "HDMI-A-1")])
-        self.assertIn("screen.viewed viewer=desk output=HDMI-A-1 viewing:=true", self.read("nightdrive.log"))
+        self.assertIn("--key desk/HDMI-A-1 screen.viewed share=desk/HDMI-A-1 viewer=desk output=HDMI-A-1 viewing:=true",
+                      self.read("nightdrive.log"))
+        self.assertEqual(self.mark(), ("screen-share", "warning"))
         self.assertEqual(self.connect("stop", "ffff0000ffff0000").returncode, 1)   # no such look
         r = self.connect("stop", seen[0]["id"], "--json")
         self.assertEqual(json.loads(r.stdout)["stopped"], [seen[0]["id"]])
@@ -97,6 +118,7 @@ class Screen(connect_test.Connect):
         self.assertIn("stopped sharing its screen", out)
         self.assertIn("viewing:=false", self.read("nightdrive.log"))
         self.assertEqual(json.loads(self.connect("viewers", "--json").stdout)["viewers"], [])
+        self.assertIsNone(self.mark())
         self.assert_clean()
 
     def test_a_pid_file_naming_another_program_is_never_stopped(self):
@@ -108,6 +130,7 @@ class Screen(connect_test.Connect):
             json.dump({"viewer": "x", "output": "DP-1", "since": 1}, f)
         self.assertEqual(json.loads(self.connect("viewers", "--json").stdout)["viewers"], [])
         self.assertIn("Nobody was looking", self.connect("stop").stdout)
+        self.assertIsNone(self.mark(), "a pid reused by another program isn't a share")
 
     def test_detach_returns_once_open_and_tells_an_error(self):
         r = self.connect("pc", "--detach", "--json", env={"VIEW_SECS": "60"})
@@ -116,8 +139,15 @@ class Screen(connect_test.Connect):
         notes = self.read("notify.log").splitlines()
         self.assertIn("Connecting to pc…", notes[0])
         self.assertIn("-r 7", notes[-1])   # the same notification, taken away
+        # Stopped there once the window is open: the session, on its own now, still tells why it closed
         self.assertEqual(self.connect("stop").returncode, 0)
         self.wait_for_gone(os.path.join(self.run_dir, "nightdrive-connect"))
+        end = time.monotonic() + 10
+        while "screen closed" not in self.read("notify.log") and time.monotonic() < end:
+            time.sleep(0.1)
+        last = self.read("notify.log").splitlines()[-1]
+        self.assertIn("critical", last)
+        self.assertIn("stopped sharing its screen", last)
         r = self.connect("denied", "--detach", "--json")
         self.assertEqual(r.returncode, 1)
         self.assertIn("run `ssh denied` once by hand", json.loads(r.stdout)["error"])

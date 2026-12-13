@@ -45,6 +45,7 @@ import viewers  # noqa: E402
 from lib import ConnectError, Unreachable  # noqa: E402
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
+RESERVED = {"viewers", "stop"}   # the command's own words: a computer by such a name isn't offered (Screen, the Launcher)
 DETACH_WAIT = 70   # s for --detach to see the window open: a probe (25) and wayvnc's start (25), with room
 # Tailscale's OS of a computer that may run Nightdrive: a Mac, Windows or a phone has no Hyprland to share
 DESKTOP_OS = re.compile(r"^(linux|)$", re.I)
@@ -114,13 +115,14 @@ def machines():
         r["wake"] = r["name"].casefold() in lower
         r["connect"] = r["online"] and bool(DESKTOP_OS.match(r["os"]))
         # Its host name too: a sync name is the hostname unless given another, and a MagicDNS name may differ from it
-        r["desktop"] = bool(DESKTOP_OS.match(r["os"])) and known.is_desktop(desks, r["name"], r.pop("host"))
+        r["desktop"] = bool(DESKTOP_OS.match(r["os"])) and r["name"].casefold() not in RESERVED \
+            and known.is_desktop(desks, r["name"], r.pop("host"))
         rows.append(r)
     seen = {r["name"].casefold() for r in rows}
     for n in wakeable:
         if n.casefold() not in seen:   # learned for wake, not in Tailscale (a Host in ~/.ssh/config)
             rows.append({"name": n, "ip": wakeable[n].get("ip", ""), "os": "", "online": None, "wake": True,
-                         "connect": None, "desktop": known.is_desktop(desks, n)})
+                         "connect": None, "desktop": n.casefold() not in RESERVED and known.is_desktop(desks, n)})
     # Nightdrive's desktops that are on, then the other computers that are on, then the rest
     rows.sort(key=lambda r: (not (r["connect"] and r["desktop"]), not r["connect"], r["name"].casefold()))
     return rows
@@ -160,7 +162,15 @@ def wake(name, a):
     return True
 
 
+def only_words(a, cmd):
+    """viewers and stop take no computer's options: `connect stop --detach` is a computer called stop, not ours to run"""
+    if a.output or a.wake or a.detach:
+        raise ConnectError(f"connect {cmd} takes no --output, --wake or --detach (a computer called {cmd}: ssh it by "
+                           "its full name)")
+
+
 def cmd_viewers(a):
+    only_words(a, "viewers")
     rows = viewers.viewers()
     clock = lambda t: time.strftime("%H:%M", time.localtime(t))   # noqa: E731
     text = "\n".join(f"{r['id']}\t{r['viewer']}\t{r['output']}\tsince {clock(r['since'])}" for r in rows) \
@@ -170,8 +180,7 @@ def cmd_viewers(a):
 
 
 def cmd_stop(a):
-    if a.output or a.wake:
-        raise ConnectError("connect stop takes only an id (connect viewers lists them)")
+    only_words(a, "stop")
     sid = a.extra
     if sid and not viewers.ID_RE.match(sid):
         raise ConnectError(f"No look called {sid!r}: connect viewers lists them")
@@ -199,9 +208,11 @@ def cmd_detach(a):
         check(a.output, "A screen's name")
     folder = lib.local_dir()
     log = os.path.join(folder, f"open-{os.getpid()}.log")
-    nid = notify(f"Connecting to {name}…", "Its screen opens in a window", expire=DETACH_WAIT * 1000)
-    cmd = [sys.executable, os.path.abspath(__file__), name] + (["--output", a.output] if a.output else []) \
-        + (["--wake"] if a.wake else [])
+    nid = notify(f"Connecting to {name}…", "Its screen opens in a window", expire=2 * DETACH_WAIT * 1000)
+    # --notify: the session itself tells an error, also one after its window opened (a refused tunnel, the viewer
+    # failing, the other computer stopping it), when nobody reads its output any more
+    cmd = [sys.executable, os.path.abspath(__file__), name, "--notify", nid or "-"] \
+        + (["--output", a.output] if a.output else []) + (["--wake"] if a.wake else [])
     with open(log, "w") as f:
         child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
     end = time.monotonic() + DETACH_WAIT
@@ -218,14 +229,15 @@ def cmd_detach(a):
             lines = [ln.strip() for ln in f if ln.strip()]
     finally:
         os.remove(log)   # the session writes on into the gone file, which nobody reads any more
-    if opened or code is None:
+    if opened:
         notify(f"{name}'s screen is open", rid=nid, expire=1)   # takes the "Connecting" one away
-        out({"name": name, "opened": opened}, a.json, f"{name}'s screen is open" if opened else "Still connecting")
+        out({"name": name, "opened": True}, a.json, f"{name}'s screen is open")
         return 0
-    if code != 0:
-        why = lines[-1] if lines else f"exit {code}"
-        notify(f"Couldn't open {name}'s screen", why, rid=nid, critical=True)
-        raise ConnectError(why)
+    if code is None:   # still connecting: "Connecting" stays, and an error comes from the session itself
+        out({"name": name, "opened": False, "connecting": True}, a.json, "Still connecting")
+        return 0
+    if code != 0:   # its notification is the session's own (--notify)
+        raise ConnectError(lines[-1] if lines else f"exit {code}")
     notify(f"{name}: {lines[-1] if lines else 'Closed'}", rid=nid, expire=1)
     out({"name": name, "opened": False}, a.json, lines[-1] if lines else "Closed")
     return 0
@@ -291,6 +303,8 @@ def cmd_connect(a):
         raise ConnectError(ended[5:])
     reason = {"closed": "Closed", "lost": f"Lost the link to {name} (its network, or it went to sleep)",
               "interrupted": "Stopped"}.get(ended, f"{name} ended it: {ended}")
+    if a.notify and ended not in ("closed", "interrupted"):   # the window went without the user closing it: why
+        notify(f"{name}'s screen closed", reason, critical=True)
     out({"name": name, "output": output, "outputs": names, "locked": bool(info.get("locked")), "woke": woke,
          "ended": ended}, a.json, reason)
     return 0
@@ -307,6 +321,7 @@ def main(argv):
     p.add_argument("--wake", action="store_true")
     p.add_argument("--detach", action="store_true")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--notify", metavar="ID", help=argparse.SUPPRESS)   # --detach's session: tells its errors itself
     a = p.parse_args(argv)
     try:
         if a.name == "viewers":
@@ -320,6 +335,8 @@ def main(argv):
         return cmd_connect(a) if a.name else cmd_list(a)
     except ConnectError as e:
         print(e, file=sys.stderr)
+        if a.notify and a.name:
+            notify(f"Couldn't open {a.name}'s screen", str(e), rid=a.notify, critical=True)
         if a.json:
             print(json.dumps({"error": str(e)}, ensure_ascii=False))
         return 1
