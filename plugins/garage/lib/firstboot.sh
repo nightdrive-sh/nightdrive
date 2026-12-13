@@ -17,7 +17,7 @@
 # The image's root is 3 GB whatever the disk's size: its partition (the disk's last) and filesystem grow to the disk,
 # online. Nice to have too: a layout this doesn't know (LVM) keeps its size
 GROW_ROOT='( set -e
-src=$(findmnt -no SOURCE /); dev=/dev/$(lsblk -no PKNAME "$src"); part=$(cat "/sys/class/block/${src#/dev/}/partition")
+src=$(findmnt -nvo SOURCE /); dev=/dev/$(lsblk -no PKNAME "$src"); part=$(cat "/sys/class/block/${src#/dev/}/partition")
 sfdisk --relocate gpt-bak-std "$dev"
 echo ", +" | sfdisk --no-reread -q -N "$part" "$dev"
 partx -u "$dev"

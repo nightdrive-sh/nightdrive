@@ -29,7 +29,7 @@ qv() { echo "${1//,/,,}"; }
 SCREEN=1600x1000
 screen_args() {
   if [[ -n ${GARAGE_HEADLESS:-} ]]; then
-    echo -device; echo virtio-gpu-pci; echo -display; echo none
+    echo -device; echo "$HEADLESS_GPU"; echo -display; echo none
   else
     echo -device; echo "$GPU,xres=${SCREEN%x*},yres=${SCREEN#*x},edid=on"; echo -display; echo sdl,gl=on
   fi

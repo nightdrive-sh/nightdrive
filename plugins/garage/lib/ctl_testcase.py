@@ -25,6 +25,7 @@ exit $rc
 # qemu's own name and arguments in /proc, as vmpid.sh reads them
 FAKE_QEMU = f"""#!/bin/bash
 [[ $1 == -audiodev ]] && exit 0
+[[ $1 == -device && $2 == help ]] && {{ echo 'name "virtio-vga", bus PCI'; exit 0; }}
 args=("$@")
 while (($#)); do [[ $1 == -pidfile ]] && echo $$ > "$2"; shift; done
 exec -a {QEMU} {sys.executable} -c '{SLEEPER}' "${{args[@]}}"
