@@ -68,7 +68,7 @@ but Garage, Forge and Home come with every install.
 - **[Disk Usage](plugins/disk-usage/README.md)**: what takes up the space, and the caches to clean up
 - **[Garage](plugins/garage/README.md)** (optional): virtual machines, with snapshots to go back to
 - **[Forge](plugins/forge/README.md)** (optional): 3D printing without a slicer to learn, and your prints in a library
-- **[Home](plugins/home/README.md)** (optional): the rooms and lights you choose from Home Assistant
+- **[Home](plugins/home/README.md)** (optional): your rooms from Home Assistant, with the lights, scenes, heating, locks and sensors you choose
 
 ![Mail four ways: folders, list and message; list and message; and in a narrow window the list, then the message](docs/releases/0.6.0-mail-sizes.jpg)
 

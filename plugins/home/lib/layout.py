@@ -4,15 +4,19 @@ Kept in the shared settings (config/hypr/scripts/ndsettings.py) as home.json's `
 shows the same rooms. home.json also holds the Home Assistant plugin's pinned devices (`favorites`): each key is
 written alone, so neither steps on the other.
 
-    rooms: [{id, name, glyph, lights: [{id, name?}]}]
+    rooms: [{id, name, glyph, lights: [{id, name?}], group?, area?, sections?}]
 
-A light's `name` is the user's own; without one the window shows Home Assistant's, the room's name taken off its start.
+Each is a page in the sidebar. `group` is the heading it stands under there (neighbours with the same one share it),
+`area` Home Assistant's area when it goes by another name, `sections` what the page shows when that is more than its
+lights as rows (sections.py, blocks.py). A light's `name` is the user's own; without one the window shows Home
+Assistant's, the room's name taken off its start.
 Until `rooms` is set the window offers suggest()'s: Home Assistant's areas with their lights. Once set, it is the user's
 alone: a light added in Home Assistant later doesn't appear by itself, and an empty list stays empty.
 
 The edits take the list as it is under ndsettings' lock and give back the new one, so two windows (or a sync) between a
 read and a write don't lose each other's change. Pure functions here; cli.py does the reading and the printing.
 """
+import copy
 import hashlib
 import os
 import re
@@ -20,6 +24,7 @@ import secrets
 import sys
 
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/hypr/scripts"))
+import blocks  # noqa: E402
 import ndsettings  # noqa: E402
 
 AREA = "home"
@@ -27,6 +32,7 @@ KEY = "rooms"
 GLYPH = "house"           # a room's glyph until it is given another (an Icons name)
 LIGHT = re.compile(r"^light\.[a-z0-9_]+$")
 MAX_NAME = 80
+MAX_ROOMS = 60            # what an edit may add up to, never a cut of what is there
 
 
 class Refused(Exception):
@@ -56,17 +62,22 @@ def keep(rooms):
     return stored(), kept["yes"]
 
 
+was = []        # the rooms as the last edit found them, read under its lock: the window's undo goes back to these
+
+
 def edit(change):
     """change(rooms) → rooms, applied under the settings' lock; the rooms as saved after it"""
     def apply(values):
-        rooms = values.get(KEY)
-        return {KEY: clean(change(clean(rooms) if isinstance(rooms, list) else []))}
+        rooms = clean(values.get(KEY)) if isinstance(values.get(KEY), list) else []
+        was[:] = copy.deepcopy(rooms)
+        return {KEY: clean(change(rooms))}
     return ndsettings.update(AREA, apply)[KEY]
 
 
 def clean(rooms):
     """Only what the window can show: a room with an id and a name, each light a light's id once in it. A hand-edited or
     newer file's other keys on a room stay, so an older Home doesn't drop what a newer one keeps there."""
+    import sections     # it takes this file's names, so not at the top
     out, seen = [], set()
     for r in rooms if isinstance(rooms, list) else []:
         if not isinstance(r, dict) or not isinstance(r.get("id"), str) or r["id"] in seen:
@@ -79,8 +90,18 @@ def clean(rooms):
                 ids.add(lid)
                 lights.append({"id": lid, **({"name": li["name"]} if isinstance(li.get("name"), str) and li["name"].strip() else {})})
         seen.add(r["id"])
-        out.append({**r, "name": name.strip()[:MAX_NAME], "glyph": r.get("glyph") if isinstance(r.get("glyph"), str) else GLYPH,
-                    "lights": lights})
+        room = {**r, "name": name.strip()[:MAX_NAME], "glyph": r.get("glyph") if isinstance(r.get("glyph"), str) else GLYPH,
+                "lights": lights}
+        for key in ("group", "area"):
+            text = " ".join(r[key].split())[:MAX_NAME] if isinstance(r.get(key), str) else ""
+            room.pop(key, None)
+            if text:
+                room[key] = text
+        if isinstance(r.get("sections"), list):
+            room["sections"] = sections.clean(r["sections"], r["id"])
+        else:
+            room.pop("sections", None)
+        out.append(room)
     return out
 
 
@@ -144,6 +165,8 @@ def add_room(name, glyph=GLYPH):
     added = {}
 
     def change(rooms):
+        if len(rooms) >= MAX_ROOMS:
+            raise Refused(f"Home has at most {MAX_ROOMS} rooms")
         added["id"] = new_id(rooms)
         return rooms + [{"id": added["id"], "name": name_of(name), "glyph": glyph or GLYPH, "lights": []}]
     rooms = edit(change)
@@ -155,6 +178,41 @@ def rename_room(rid, name):
 
     def change(rooms):
         rooms[room_index(rooms, rid)]["name"] = name
+        return rooms
+    return edit(change)
+
+
+def set_glyph(rid, glyph):
+    """An Icons name; an empty one is the house again"""
+    if glyph and not blocks.GLYPH.match(glyph):
+        raise Refused(f"not an icon's name: {glyph}")
+
+    def change(rooms):
+        rooms[room_index(rooms, rid)]["glyph"] = glyph or GLYPH
+        return rooms
+    return edit(change)
+
+
+def set_group(rid, group):
+    """The heading the room stands under in the sidebar; an empty one takes it out from under any"""
+    def change(rooms):
+        rooms[room_index(rooms, rid)]["group"] = str(group)      # clean() trims it, and drops an empty one
+        return rooms
+    return edit(change)
+
+
+def put_back(rid, before, after):
+    """The room as it was before an edit (the window's undo), when it is still as the edit left it (after). Changed
+    since, here or on another machine, it stays: what came later isn't taken along"""
+    then, left = clean([before]), clean([after])
+    if not then or not left or {then[0]["id"], left[0]["id"]} != {rid}:
+        raise Refused("not that room's")
+
+    def change(rooms):
+        i = room_index(rooms, rid)
+        if rooms[i] != left[0]:
+            raise Refused(f"{rooms[i]['name']} has changed since: not undone")
+        rooms[i] = then[0]
         return rooms
     return edit(change)
 
@@ -179,18 +237,25 @@ def add_light(rid, lid, at=None):
     if not LIGHT.match(lid):
         raise Refused(f"not a light: {lid}")
 
+    import sections
+
     def change(rooms):
-        lights = rooms[room_index(rooms, rid)]["lights"]
+        room = rooms[room_index(rooms, rid)]
+        lights = room["lights"]
         if all(li["id"] != lid for li in lights):
             lights.insert(len(lights) if at is None else max(0, min(len(lights), at)), {"id": lid})
+        sections.light_added(room, lid)
         return rooms
     return edit(change)
 
 
 def remove_light(rid, lid):
+    import sections
+
     def change(rooms):
         r = rooms[room_index(rooms, rid)]
         r["lights"] = [li for li in r["lights"] if li["id"] != lid]
+        sections.light_removed(r, lid)
         return rooms
     return edit(change)
 
@@ -199,9 +264,13 @@ def rename_light(rid, lid, name):
     """The user's own name for a light in this room; an empty one goes back to Home Assistant's"""
     name = " ".join(str(name).split())[:MAX_NAME]
 
+    import sections
+
     def change(rooms):
-        for li in rooms[room_index(rooms, rid)]["lights"]:
+        room = rooms[room_index(rooms, rid)]
+        for li in room["lights"]:
             if li["id"] == lid:
+                sections.light_renamed(room, lid, name)
                 if name:
                     li["name"] = name
                 else:

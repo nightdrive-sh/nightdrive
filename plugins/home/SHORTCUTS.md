@@ -1,2 +1,2 @@
 ## Home
-  Hyper H            Rooms and lights (Home)
+  Hyper H            Your home: rooms, lights, scenes, locks (Home)

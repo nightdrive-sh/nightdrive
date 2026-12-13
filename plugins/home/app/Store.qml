@@ -2,31 +2,30 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "Groups.js" as Groups
+import "Page.js" as Page
 
-// The window's side of bin/nighthome (lib/cli.py): the rooms as saved, each light's state live from `nighthome watch`,
-// and the calls that switch lights or change the rooms. A light switched shows its new state at once (pending), until
+// The window's side of bin/nighthome (lib/cli.py): the rooms as saved, each light's state live from `nighthome watch`
+// (the other things' in Things.qml), and the calls that switch lights or change the rooms. A light switched shows its new state at once (pending), until
 // Home Assistant's own comes back through the watch.
 QtObject {
     id: root
     readonly property string cmd: Quickshell.shellDir + "/../bin/nighthome"
     property var rooms: []
+    property var types: ({})           // the kinds of block, type → { domains, many, flags, label, glyph } (lib/blocks.py)
+    property Things things: Things { cmd: root.cmd; onFailed: why => root.error = why }
     property bool loaded: false        // the rooms have come: until then none doesn't mean there are none
     property bool fresh: false         // the rooms were just made from Home Assistant's areas (the first start)
     property string error: ""          // a call that failed, for the page's note
     property string loadError: ""      // why the rooms haven't come: tried again every loadRetry ms until they do
     readonly property int loadRetry: 10000
-    property var lights: ({})          // id → { id, name, state, on, bright, dimmable, group, members }: shown, a switch's at once
+    property var lights: ({})          // id → { id, name, state, on, bright, dimmable, group, members, warm, warmth, coloured, rgb }: shown, a switch's at once
     property var real: ({})            // id → the same as the watch last had it from Home Assistant
-    property var gone: ({})            // ids Home Assistant has no light of (removed or renamed there)
+    property var gone: ({})            // ids Home Assistant has nothing of (removed or renamed there)
     property bool online: false
     property string offline: ""        // why the watch has no connection now
 
-    // Every light in a room, once: what the watch follows. A change of the set starts it again
-    readonly property var ids: {
-        const seen = {}, out = []
-        for (const r of rooms) for (const l of r.lights) if (!seen[l.id]) { seen[l.id] = true; out.push(l.id) }
-        return out.sort()
-    }
+    // What the watch follows: everything on the pages. A change of the set starts it again, another edit doesn't
+    readonly property string ids: Page.followed(types, rooms).join(" ")
     onIdsChanged: if (loaded) restartWatch()
     onLoadedChanged: if (loaded) restartWatch()
 
@@ -40,19 +39,21 @@ QtObject {
     function took(text) {
         try {
             const d = JSON.parse(text)
+            types = d.types || {}
+            things.trusted = d.trusted || []
             rooms = d.rooms || []
             if (d.new) fresh = true
-            if (d.added) added(d.added)
             loaded = true
-        } catch (e) { error = "nighthome: " + text }
+            return d
+        } catch (e) { error = "nighthome: " + text; return {} }
     }
-    signal added(string room)
 
     // The name the window shows: the user's own, else Home Assistant's with the room's name off its start ("Keittiö
     // Ikkuna" in Keittiö is "Ikkuna"); a group named as the room is its All lights
     function nameOf(room, entry) {
         if (entry.name) return entry.name
-        const l = lights[entry.id], full = l ? l.name : entry.id.replace(/^light\./, "").replace(/_/g, " ")
+        const l = lights[entry.id] || things.states[entry.id]
+        const full = l ? l.name : entry.id.replace(/^[a-z_]+\./, "").replace(/_/g, " ")
         const rn = room.name.toLowerCase(), fn = full.toLowerCase()
         if (fn === rn) return l && l.group ? "All lights" : full
         if (fn.startsWith(rn + " ")) { const rest = full.slice(room.name.length + 1); return rest.charAt(0).toUpperCase() + rest.slice(1) }
@@ -90,21 +91,28 @@ QtObject {
     function roomOn(room) { return onCount(room) > 0 }
     function switchRoom(room) { switchLights(room.lights.map(l => l.id), !roomOn(room)) }
 
-    // The rooms' edits: each prints the rooms as saved after it
-    function addRoom(name) { run(["room", "add", name], took) }
-    function renameRoom(id, name) { run(["room", "rename", id, name], took) }
-    function removeRoom(id) { run(["room", "remove", id], took) }
-    function addLight(room, id, at) { run(["light", "add", room, id].concat(at === undefined ? [] : [String(at)]), took) }
-    function removeLight(room, id) { run(["light", "remove", room, id], took) }
-    function renameLight(room, id, name) { run(["light", "rename", room, id, name], took) }
-    function moveLight(room, id, to) { run(["light", "move", room, id, String(to)], took) }
+    // A light's colour ([r, g, b]) or warmth (kelvin), which turns it on
+    function setTint(id, rgb, kelvin) {
+        if (!lights[id] || lights[id].state === "unavailable") return
+        setLocal([id], true)
+        const next = Object.assign({}, lights)
+        for (const m of Groups.reached(lights, [id]))
+            if (next[m]) next[m] = Object.assign({}, next[m], rgb ? { rgb: rgb, warmth: null } : { warmth: kelvin, rgb: null })
+        lights = next
+        act(["do", id].concat(rgb ? ["colour", rgb.map(v => ("0" + Math.round(v).toString(16)).slice(-2)).join("")]
+                                  : ["warmth", String(Math.round(kelvin))]), [id])
+    }
 
-    // Every light Home Assistant has, for Add light's menu
+    // An edit of the rooms, as `nighthome` takes it (lib/edits.py: ["block", "rename", …]): each prints the rooms as saved
+    // after it. done: gets the id of what it added, and the room as the edit found it
+    function edit(args, done) { run(args, text => { const d = took(text); if (done) done(d.added || "", d.before || null) }) }
+
+    // Everything a page can show, for the Add menu: [{ id, name, area, domain, type, detail, on }]
     property var all: []
     function loadAll(done) { allDone = done || null; if (!lister.running) lister.running = true }
     property var allDone: null
     property Process lister: Process {
-        command: [root.cmd, "lights"]
+        command: [root.cmd, "devices"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.all = JSON.parse(text) } catch (e) { root.all = [] }
@@ -146,7 +154,7 @@ QtObject {
     // one waiting for the same lights is replaced by the newest, so only the last of a drag waits
     property var acts: []
     function act(args, ids) {
-        const key = args[0] === "bright" ? "bright " + args.slice(2).join(" ") : ""
+        const key = args[0] === "bright" ? "bright " + args.slice(2).join(" ") : args[0] === "do" ? args.slice(0, 3).join(" ") : ""
         const kept = key ? acts.filter(a => a.key !== key) : acts
         acts = kept.concat([{ args: args, key: key, ids: ids }])
         nextAct()
@@ -179,7 +187,7 @@ QtObject {
     function restartWatch() {
         retry.stop()
         if (watcher.running) { watcher.again = true; watcher.running = false; return }
-        watcher.command = [cmd, "watch"].concat(ids)
+        watcher.command = [cmd, "watch"].concat(ids ? ids.split(" ") : [])
         watcher.running = true
     }
     property Process watcher: Process {
@@ -191,6 +199,9 @@ QtObject {
                 if (m.type === "light") {
                     const next = Object.assign({}, root.lights); next[m.id] = m; root.lights = next
                     const r = Object.assign({}, root.real); r[m.id] = m; root.real = r
+                    if (root.gone[m.id]) { const g = Object.assign({}, root.gone); delete g[m.id]; root.gone = g }
+                } else if (m.type === "thing") {
+                    root.things.take(m)
                     if (root.gone[m.id]) { const g = Object.assign({}, root.gone); delete g[m.id]; root.gone = g }
                 } else if (m.type === "gone") {
                     const g = Object.assign({}, root.gone); g[m.id] = true; root.gone = g

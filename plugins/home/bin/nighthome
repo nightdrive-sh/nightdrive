@@ -1,7 +1,8 @@
 #!/bin/bash
-# nighthome [open | rooms [keep] | lights | on|off ID… | bright PCT ID… | room … | light … | watch ID… | install |
-# uninstall | restart | quit | log]: Home, the rooms and lights of Home Assistant in a window of their own (app/, a
-# Quickshell config of its own). The rooms, the lights and switching them are lib/cli.py's, as JSON for the window;
+# nighthome [open | rooms [keep] | lights | devices | history ID… | on|off ID… | bright PCT ID… | do ID ACTION … |
+# trust … | room … | light … | section … | block … | watch ID… | install | uninstall | restart | quit | log]: Home, the
+# rooms of Home Assistant in a window of their own (app/, a Quickshell config of its own). The rooms, what is on them
+# and using it are lib/cli.py's, as JSON for the window;
 # the connection is the Home Assistant plugin's (plugins/home-assistant: its address and token).
 set -u
 
@@ -44,17 +45,22 @@ usage() {
 nighthome                          open Home, or bring it forward
 nighthome rooms                    the rooms and their lights, as JSON
 nighthome lights                   every light Home Assistant has, as JSON
+nighthome devices                  everything a page can have, as JSON
 nighthome on|off ID…               turn lights on or off
 nighthome bright PCT ID…           set their brightness, 0–100
+nighthome do ID ACTION [VALUE]     use anything else: on, off, run, set N, open, close, stop, lock, unlock
+                                   (what opens or unlocks prints its question and exits 5, until --yes)
+nighthome trust [SCRIPT on|off]    the scripts that run without asking though they can't be read
 nighthome room add|rename|remove|move …    change the rooms (nighthome room for its words)
 nighthome light add|remove|rename|move …   change a room's lights
+nighthome section|block …          a page's sections and what is in them (alone: their words)
 nighthome install|uninstall        Home among your apps, or out of them (the rooms stay)
 nighthome restart|quit|log         after a change to Home, and its QML errors
 EOF2
 }
 
 case ${1:-open} in
-  rooms|lights|on|off|bright|room|light|watch) exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
+  rooms|lights|devices|history|on|off|bright|do|trust|room|light|section|block|watch) exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;

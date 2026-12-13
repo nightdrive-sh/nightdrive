@@ -1,19 +1,18 @@
 import QtQuick
 import Quickshell.Io
 import qs
-import qs.kit
 import "IconSearch.js" as IconSearch
 
 // Any Lucide icon of the font (#4814): a search field over a grid of all ~1900, the suggested ones first. The words a
 // search looks in (icon-words.json, built by fonts/build-icon-words.py) are read the first time the picker is shown,
-// not when the window starts. The grid is a GridView, so only the rows in sight are drawn.
+// not when the window starts. The grid is a GridView, so only the rows in sight are drawn. Part of the apps' kit (README.md).
 // Keys: typing goes to the field, ↓ into the grid, where the arrows and h j k l move; ↑ on its top row back to the
 // field, a letter other than those back to the field with it. ⏎ and Esc are the panel's (accepted, escaped); ↑ in
-// the field and Tab go on to it too (up, and the panel's own Keys). Its own part, so another app can use it later.
+// the field and Tab go on to it too (up, and the panel's own Keys). Tasks' project look, Home's rooms and blocks (#5068).
 Column {
     id: root
     required property QtObject c
-    property var suggested: []          // the names offered first (look.py's ICONS)
+    property var suggested: []          // the names offered first (Tasks: look.py's ICONS)
     property string icon: ""            // the chosen one: marked in the grid, by its glyph, so an old alias counts
     property color tint: c.accent       // the chosen one's colour
     property int rows: 5

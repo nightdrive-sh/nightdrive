@@ -3,9 +3,9 @@
 # may not have ~/.local/bin). Keywords: the launcher's search finds Home by what it is, too.
 Type=Application
 Name=Home
-GenericName=Rooms and lights
-Comment=Your rooms and lights from Home Assistant, only those you choose
-Keywords=home assistant;lights;rooms;smart home;lamp;
+GenericName=Smart home
+Comment=Your rooms from Home Assistant, only what you choose
+Keywords=home assistant;lights;scenes;heating;locks;sensors;rooms;smart home;lamp;
 Icon=nighthome
 Exec=nighthome
 Terminal=false

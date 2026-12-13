@@ -1,8 +1,8 @@
 """Home Assistant for Home (#5064), through the Home Assistant plugin's own connection: its config, token and the address
 a request may go to (plugins/home-assistant/lib/client.py, network.py's rules), so Home asks for nothing of its own.
 
-Lights only: what this file switches is a light's on, off and brightness, never a lock or a cover, so none of the
-plugin's checks for those (opens.py) is needed here. A call that was sent and got no answer isn't sent again
+What this file switches is a light's on, off and brightness, so it asks nothing first; every other entity goes through
+act.py, where what opens or unlocks asks (guard.py). A call that was sent and got no answer isn't sent again
 (client.Client.send), as the plugin's own.
 """
 import json
@@ -11,7 +11,9 @@ import sys
 
 HA_LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../home-assistant/lib")
 sys.path.insert(1, HA_LIB)
+import blocks  # noqa: E402
 import client  # noqa: E402
+import things  # noqa: E402
 
 # Area names in one request (the REST API's states don't have them): the plugin's bin/home-assistant asks the same way
 AREAS_TEMPLATE = ("{% set ns = namespace(o={}) %}{% for s in states %}{% set a = area_name(s.entity_id) %}"
@@ -50,9 +52,25 @@ def dimmable(attrs):
     return attrs.get("brightness") is not None
 
 
+COLOURED = {"hs", "xy", "rgb", "rgbw", "rgbww"}
+
+
+def tint(attrs):
+    """What a light can be and is in colour: {warm: [coldest, warmest] it takes in kelvin, or None; warmth: its kelvin
+    now; coloured: it takes a colour; rgb: the one it shows now}. Off it has neither, as Home Assistant says none"""
+    modes = attrs.get("supported_color_modes") or []
+    low, high = things.number(attrs.get("min_color_temp_kelvin")), things.number(attrs.get("max_color_temp_kelvin"))
+    rgb = attrs.get("rgb_color")
+    ok = isinstance(rgb, (list, tuple)) and len(rgb) == 3 and all(isinstance(v, (int, float)) for v in rgb)
+    return {"warm": [round(low or 2000), round(high or 6500)] if "color_temp" in modes else None,
+            "warmth": things.number(attrs.get("color_temp_kelvin")),
+            "coloured": bool(COLOURED & {m for m in modes if isinstance(m, str)}),
+            "rgb": [max(0, min(255, round(v))) for v in rgb] if ok else None}
+
+
 def light(eid, state, attrs):
     """What the window shows of a light: {id, name, state, on, bright (0..1, 0 when off), dimmable, group,
-    members}. group: a light that switches others (a light group's entity_id list, a Hue room or zone's group_entities
+    members, …tint()}. group: a light that switches others (a light group's entity_id list, a Hue room or zone's group_entities
     or is_hue_group); members: their ids, as far as Home Assistant says them"""
     on = state == "on"
     b = attrs.get("brightness")
@@ -61,7 +79,8 @@ def light(eid, state, attrs):
             "bright": round(b / 255, 3) if on and isinstance(b, (int, float)) else (1.0 if on else 0.0),
             "dimmable": dimmable(attrs),
             "group": bool(lists) or bool(attrs.get("is_hue_group")),
-            "members": [m for m in (lists[0] if lists else []) if isinstance(m, str) and m.startswith("light.")]}
+            "members": [m for m in (lists[0] if lists else []) if isinstance(m, str) and m.startswith("light.")],
+            **tint(attrs)}
 
 
 def areas_of(c):
@@ -76,6 +95,24 @@ def areas_of(c):
         return got if isinstance(got, dict) else None
     except (OSError, ValueError, Unreachable):
         return None
+
+
+def devices(c):
+    """Every entity a page can show, with the block that shows it: [{id, name, area, domain, type, detail, on}], by
+    name. detail: its state in a word or a number, so "Temperature 21.5 °C" is told from its neighbours"""
+    states, areas = call(c, "GET", "/api/states") or [], areas_of(c) or {}
+    out = []
+    for s in states:
+        eid, attrs = s.get("entity_id", ""), s.get("attributes") or {}
+        domain = eid.split(".", 1)[0]
+        if domain not in blocks.TYPE_OF or not blocks.ENTITY.match(eid):
+            continue
+        t = things.thing(eid, s.get("state", ""), attrs)
+        detail = t.get("word") or (f"{t['state']} {t['unit']}".strip() if "unit" in t else "")
+        out.append({"id": eid, "name": t["name"], "area": areas.get(eid, ""), "domain": domain,
+                    "type": blocks.TYPE_OF[domain], "detail": detail if t["ok"] else "", "on": t["state"] == "on"})
+    out.sort(key=lambda d: d["name"].casefold())
+    return out
 
 
 def lights(c, need_areas=False):

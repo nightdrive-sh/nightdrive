@@ -2,13 +2,20 @@ import QtQuick
 import qs
 
 // A light's brightness as a slider: the track, its lit part in the lamp's yellow (Theme.caution, as the top bar's Home
-// menu has a light that's on), a knob. A drag or a click sets it, sent every sendEvery ms while dragging and once more where
+// menu has a light that's on), a knob. A number's slider is the same one in the theme's colour (SliderBlock). A drag or a
+// click sets it, sent every sendEvery ms while dragging and once more where
 // it is let go; the wheel steps it by 5 %. Off, the lit part is gone and a drag turns the light on.
 Item {
     id: root
     required property QtObject c
     property real value: 0              // 0..1, the light's as Home Assistant has it
+    property color tint: Theme.caution   // the lit part; a number's slider (SliderBlock) has the theme's colour
+    property bool whole: true           // chosen gives whole per cents; false: as fine as the pointer
+    property bool live: true            // sent while dragging; false: only where it is let go
+    property real wheelStep: 5          // % a notch; 0: the wheel scrolls the page over it
     signal chosen(real pct)             // 0–100: a value chosen
+    signal dragged(real pct)            // where a drag is now, sent or not; -1 once it is let go
+    function given(v) { return whole ? Math.round(v * 100) : v * 100 }
     readonly property real shown: drag.pressed ? local : value
     property real local: 0
     readonly property int sendEvery: 150     // ms between sends during a drag
@@ -28,7 +35,7 @@ Item {
             width: knob.x + knob.width / 2
             height: parent.height
             radius: parent.radius
-            color: Theme.caution
+            color: root.tint
             visible: root.shown > 0
         }
     }
@@ -53,13 +60,20 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         preventStealing: true
-        onPressed: e => { root.local = root.at(e.x); sender.restart() }
-        onPositionChanged: e => { if (pressed) { root.local = root.at(e.x); if (!sender.running) sender.restart() } }
-        onReleased: { sender.stop(); root.chosen(Math.round(root.local * 100)) }
+        onPressed: e => { root.local = root.at(e.x); root.dragged(root.given(root.local)); if (root.live) sender.restart() }
+        onPositionChanged: e => {
+            if (!pressed) return
+            root.local = root.at(e.x)
+            root.dragged(root.given(root.local))
+            if (root.live && !sender.running) sender.restart()
+        }
+        onReleased: { sender.stop(); root.chosen(root.given(root.local)); root.dragged(-1) }
+        onCanceled: { sender.stop(); root.dragged(-1) }
         onWheel: w => {
-            const step = (w.angleDelta.y || w.angleDelta.x) > 0 ? 5 : -5
-            root.chosen(Math.max(0, Math.min(100, Math.round(root.value * 100) + step)))
+            if (!root.wheelStep) { w.accepted = false; return }
+            const step = (w.angleDelta.y || w.angleDelta.x) > 0 ? root.wheelStep : -root.wheelStep
+            root.chosen(Math.max(0, Math.min(100, root.given(root.value) + step)))
         }
     }
-    Timer { id: sender; interval: root.sendEvery; onTriggered: if (drag.pressed) root.chosen(Math.round(root.local * 100)) }
+    Timer { id: sender; interval: root.sendEvery; onTriggered: if (drag.pressed) root.chosen(root.given(root.local)) }
 }

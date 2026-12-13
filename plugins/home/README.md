@@ -1,6 +1,6 @@
 # Home
 
-Your home's rooms and lights from Home Assistant in a window of their own, and only those you choose: no list of every entity Home Assistant has, just the rooms you use and the lights in them, live as they change.
+Your home from Home Assistant in a window of its own, and only what you choose: no list of every entity Home Assistant has, just your rooms, each a page of its lights, buttons, heating, blinds, locks and sensors, live as they change.
 
 ## Using it
 
@@ -8,22 +8,48 @@ Your home's rooms and lights from Home Assistant in a window of their own, and o
 | --- | --- |
 | Hyper H | Open Home |
 | `?` | Home's keys |
-| ↑ ↓ or `j` `k` | The room, or the light, above or below (`gg` `G` Home End: first, last); `1`–`9` the room by its place in the sidebar |
-| → `l` or `Enter` | From the rooms to the room's lights, where `h` or Esc come back |
-| `Enter` or Space | On a light: turn it on or off |
-| ← → | On a light: dim or brighten it, 10 % a step (⇧← ⇧→ its lowest or full brightness) |
+| ↑ ↓ or `j` `k` | The room, or what is on its page, above or below (`gg` `G` Home End: first, last); `1`–`9` the room by its place in the sidebar |
+| → `l` or `Enter` | From the rooms to the room's page, where `h` or Esc come back |
+| `Enter` or Space | Turn it on or off, run it, lock or unlock it, open or close it |
+| ← → | Dim or brighten, colder or warmer, a step down or up (⇧← ⇧→ the lowest, the highest) |
+| `o` | Open a group's lights, or a closed section |
+| `t` | A light's colour and warmth |
 | `a` | All the room's lights off, or on when all are off |
-| `n` or ⌘N | Add a light to the room from Home Assistant: type to find it |
+| `n` or ⌘N | Add a light, or anything else, from Home Assistant: type to find it |
+| `m` or a right click | Change what is picked, its section or the page |
 | ⌘⇧N | New room |
-| `r` | Rename the room, or the light (its name in Home only; empty gives back Home Assistant's) |
-| `d` | Remove the room from Home, or take the light out of the room (⌘Z puts it back) |
-| ⌘↑ ⌘↓ | Move the light up or down the room |
+| `r` | Rename the room, or what is picked (its name in Home only; empty gives back Home Assistant's) |
+| `d` | Remove the room from Home, or take what is picked off its page (⌘Z puts it back) |
+| ⌘↑ ⌘↓ | Move it up or down, into the next section too; a room in the sidebar |
 | ⌘B | Show or hide the rooms |
+
+In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card, and `−` `+` dim and brighten.
 
 - The first time it opens, Home makes your rooms from Home Assistant's areas, each with its lights (a light with no area goes to the room its name begins with). From then on the rooms are yours: a light added in Home Assistant later comes into Home only when you add it.
 - A click on a light's bulb or name turns it on or off; its slider, or the wheel over it, sets its brightness. A group (a Hue room or zone, a light group) shows the average of its lights that are on. The rooms' numbers say how many of their lights are on.
-- A light Home Assistant can't reach shows as Unavailable, and one it no longer has as Not in Home Assistant: take that one out with `d`.
+- What Home Assistant can't reach shows as Unavailable, and what it no longer has as Not in Home Assistant: take that off with `d`.
 - Your rooms are in the shared settings (`home.json`), so `nightdrive sync` gives every computer the same ones. Removing Home leaves them there, for when it comes back.
+
+## What a page can have
+
+| | |
+| --- | --- |
+| Lights | Brightness, and colour and warmth for those that have them; several as one, its lights under it (`n` › All its lights as one, then `m` to choose which) |
+| Switches | Switches, fans, on/off helpers |
+| Buttons | Scenes, scripts, buttons |
+| Sliders | Numbers, in their own limits |
+| Heating | The temperature now, and the target with − and + |
+| Sensors | The reading, with the last 24 hours as a small curve if you like (`m`) |
+| Covers | Blinds, garage doors, gates: open, stop, close |
+| Locks | Lock, unlock |
+
+A page can be split into sections (`m` › New section), each with a name, as rows or cards, and closed until opened if you like. A light you add joins the room's own, which `a` and the room's number mean, unless it is another room's: then it is only shown here too. The rooms can have icons of their own, and headings over them in the sidebar (Downstairs).
+
+## Opening asks first
+
+Locking and closing happen at once. Unlocking and opening always ask, with Home Assistant's own name for the door, and so does a scene, a script, a switch or a button that may open or unlock something: by what it does, as far as Home Assistant tells, or by its name (door, gate, lock). No page can turn that off.
+
+A script Home Assistant doesn't let Home read (one written in YAML outside its editor, or with a token that isn't an admin's), or one that acts on a whole device or area or runs a command, asks too. If you know it opens nothing, answer Run, and don't ask again: that is kept on this computer only, and `m` takes it back.
 
 ## Setting up
 
@@ -34,11 +60,13 @@ Home talks to Home Assistant through the [Home Assistant](../home-assistant/READ
 | Command | What it does |
 | --- | --- |
 | `nighthome rooms` | The rooms and their lights, as JSON |
-| `nighthome lights` | Every light Home Assistant has, with its area, as JSON |
+| `nighthome devices` | Everything a page can have, with its area, as JSON (`lights`: the lights alone) |
 | `nighthome on ID…`, `off ID…` | Turn lights on or off |
 | `nighthome bright PCT ID…` | Set their brightness, 0–100 |
+| `nighthome do ID ACTION [VALUE]` | Use anything else: `on`, `off`, `run`, `set N`, `open`, `close`, `stop`, `lock`, `unlock`. What opens prints its question and does nothing (exit 5) without `--yes` |
 | `nighthome room add NAME` | A new room (`rename`, `remove` and `move` change one: `nighthome room` says how) |
 | `nighthome light add ROOM ID` | A light into a room (`remove`, `rename` and `move` too) |
+| `nighthome section …`, `block …` | A page's sections and what is in them: either word alone says how |
 
 Needs: the Home Assistant plugin, set up
 Keys: Hyper H

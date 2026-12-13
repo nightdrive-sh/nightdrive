@@ -123,13 +123,14 @@ class Edits(unittest.TestCase):
 
 class Watch(unittest.TestCase):
     def test_whole_then_changes(self):
-        w = watch.Lights()
+        w = watch.States()
         got = w.apply({"a": {"light.a": {"s": "on", "a": {"friendly_name": "A", "brightness": 255,
                                                           "supported_color_modes": ["brightness"]}}}})
         self.assertEqual(got, [{"type": "light", "id": "light.a", "name": "A", "state": "on", "on": True, "bright": 1.0,
-                                "dimmable": True, "group": False, "members": []}])
+                                "dimmable": True, "group": False, "members": [], "warm": None, "warmth": None,
+                                "coloured": False, "rgb": None}])
         self.assertEqual(w.apply({"c": {"light.a": {"+": {"a": {"brightness": 128}}}}})[0]["bright"], 0.502)
-        self.assertEqual(w.apply({"c": {"light.a": {"+": {"lc": 1.0, "a": {"color_temp_kelvin": 2700}}}}}), [])   # unseen
+        self.assertEqual(w.apply({"c": {"light.a": {"+": {"lc": 1.0, "a": {"effect": "none"}}}}}), [])   # unseen
         off = w.apply({"c": {"light.a": {"+": {"s": "off"}, "-": {"a": ["brightness"]}}}})[0]
         self.assertEqual((off["on"], off["bright"]), (False, 0.0))
         self.assertEqual(w.apply({"r": ["light.a"]}), [{"type": "gone", "id": "light.a"}])

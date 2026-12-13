@@ -1,0 +1,115 @@
+import QtQuick
+import qs
+import qs.kit
+
+// What every block is drawn in (#5068), as a row or, in a section shown as cards, as a card: its glyph, its name, a word
+// on its state and the block's own controls (the default content, a Row at the right). A row has the value at its right
+// end; a card has the controls at its top beside the glyph, the name and the state under them. A click on the glyph or
+// the name is pressed(), what ⏎ does; a right click asks for the block's menu.
+// A control that fills the room it gets (a slider) takes controlsWidth and says so with stretch: in a narrow row it
+// goes under the name on a line of its own (below), so a page works from 320 px up.
+AppRow {
+    id: root
+    property bool card: false
+    property string glyph
+    property color glyphColor: c.dim
+    property string label
+    property string value: ""            // the state in a word or a number
+    property string note: ""             // what else there is to say, under the name ("Unavailable", "20.6° · Heating")
+    property bool usable: true           // false: Home Assistant doesn't reach it, or has it no more: it takes nothing
+    property bool pressable: usable
+    property bool lit: false             // on: a card's ground and its value stand out
+    property bool busy: false            // something is on its way to it
+    property bool stretch: false         // a control fills controlsWidth
+    property int indent: 0               // a group's light is set in under it
+    default property alias controls: slot.data
+    signal pressed()
+    signal clicked()
+    signal menuAsked()
+    readonly property bool narrow: !card && width < 420
+    readonly property bool below: narrow && stretch
+    readonly property int side: card ? 14 : c.rowPad + indent
+    readonly property int valueRoom: 44            // the values line up at the rows' right end, "100 %" in it
+    readonly property real controlsWidth: card ? width - side - 20 - 10 - 12
+        : below ? width - names.x - c.rowPad : Math.max(0, valueText.x - 16 - names.x - names.width - 20)
+    implicitHeight: card ? 104 : below ? 80 : 52
+    height: implicitHeight
+    // A card has a ground of its own; picked shows on it only while the keys are there, so it keeps saying what is on
+    property bool warm: lit              // the ground of a card that is on; a reading or an open blind isn't
+    color: !card || (selected && active) || hovered ? fill : warm ? Qt.tint(c.raised, Qt.rgba(Theme.caution.r, Theme.caution.g, Theme.caution.b, 0.14)) : c.raised
+    Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.clicked(); root.menuAsked() } }
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        // The whole card; of a row, what is left of its controls
+        onClicked: e => { root.clicked(); if (root.pressable && (root.card || e.x < names.x + names.width)) root.pressed() }
+    }
+    Text {
+        id: mark
+        x: root.side
+        y: root.card ? 16 : (52 - height) / 2
+        textFormat: Text.PlainText
+        text: Icons.g(root.glyph)
+        font.family: Icons.familyLight
+        font.pixelSize: root.card ? 20 : 18
+        color: root.usable ? root.glyphColor : root.c.faint
+        opacity: root.busy ? 0.45 : 1
+        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on opacity { NumberAnimation { duration: 160 } }
+    }
+    Column {
+        id: names
+        x: root.card ? root.side : mark.x + 30
+        y: root.card ? root.height - height - 12 : (52 - height) / 2
+        width: root.card ? root.width - 2 * root.side
+             : root.stretch && !root.below ? Math.min(220, root.width * 0.32)
+             : Math.max(0, valueText.x - x - 10 - (root.below || !slot.width ? 0 : slot.width + 14))
+        spacing: 1
+        Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            text: root.label
+            elide: Text.ElideRight
+            color: root.usable ? root.c.text : root.c.dim
+            font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+        }
+        Text {
+            width: parent.width
+            visible: text !== ""
+            textFormat: Text.PlainText
+            text: root.note || (root.card ? root.value : "")
+            elide: Text.ElideRight
+            color: root.card && root.lit ? root.c.text : root.c.faint
+            font.family: root.c.font; font.pixelSize: Theme.size.small
+            font.features: { "tnum": 1 }
+        }
+    }
+    Row {
+        id: slot
+        spacing: 4
+        enabled: root.usable
+        visible: root.usable
+        x: root.card ? root.width - width - 12 : root.below ? names.x : valueText.x - 16 - width + (valueText.width ? 0 : 16)
+        y: root.card ? 26 - height / 2 : root.below ? 60 - height / 2 : (52 - height) / 2
+    }
+    // The room is the Item's: a Text as wide as its own words would go round in its binding
+    Item {
+        id: valueText
+        x: root.width - root.c.rowPad - width
+        width: root.card || !root.value ? 0 : Math.max(root.valueRoom, words.implicitWidth)
+        height: 52
+        visible: !root.card
+        Text {
+            id: words
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.value
+            color: root.lit ? root.c.text : root.c.faint
+            font.family: root.c.font; font.pixelSize: Theme.size.small
+            font.features: { "tnum": 1 }
+        }
+    }
+}

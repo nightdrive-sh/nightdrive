@@ -1,0 +1,321 @@
+"""A page's sections and the blocks in them, and their edits by hand (#5068): `nighthome section …`, `block …`.
+
+    sections: [{id, title?, view?: "rows"|"cards", closed?, blocks: [a block (blocks.py), …]}]
+
+A page (layout.py's room) without `sections` shows its lights as rows. The first edit that needs sections writes those
+same rows out as one section (written_out), and the page is put together from its blocks from then on.
+
+The page's `lights` stay what its count, "3 of 9 on" and `a` mean, whatever the blocks show. By hand the two go
+together: a light put on the page joins its lights, unless it is another page's already (that one is only shown here),
+and one taken off leaves them, unless another block still shows it.
+
+The ids of sections and blocks are given here. One without an id (written by hand) gets one worked out from its place,
+so it is the same at each read until an edit saves it.
+"""
+import hashlib
+import secrets
+
+import blocks
+import layout
+from layout import Refused
+
+VIEWS = ("rows", "cards")
+MAX_SECTIONS, MAX_BLOCKS = 12, 40       # on a page, in a section: what an edit may add up to, never a cut of what is there
+
+
+def worked_out(letter, taken, *place):
+    n = 0
+    while True:
+        sid = letter + hashlib.sha1("/".join([*map(str, place), str(n)]).encode()).hexdigest()[:6]
+        if sid not in taken:
+            return sid
+        n += 1
+
+
+def fresh(letter, taken):
+    while True:
+        sid = letter + secrets.token_hex(3)
+        if sid not in taken:
+            return sid
+
+
+def ids_of(sections):
+    return {x["id"] for s in sections for x in [s, *s["blocks"]]}
+
+
+def clean(sections, rid):
+    """Only what the window can show, each section and block with an id of its own; unknown keys and blocks stay
+    (blocks.clean), as a room's do"""
+    out, seen = [], set()
+    given = [s for s in sections if isinstance(s, dict)]
+    # Ids already given go first, so one worked out never takes a later section's or block's
+    for s in given:
+        for x in [s, *(s["blocks"] if isinstance(s.get("blocks"), list) else [])]:
+            if isinstance(x, dict) and isinstance(x.get("id"), str):
+                seen.add(x["id"])
+    used = set()
+
+    def own_id(x, letter, *place):
+        sid = x.get("id")
+        if not isinstance(sid, str) or not sid or sid in used:
+            sid = worked_out(letter, seen | used, rid, *place)
+        used.add(sid)
+        return sid
+    for i, s in enumerate(given):
+        sec = {**s, "id": own_id(s, "s", i)}
+        title = " ".join(s["title"].split())[:layout.MAX_NAME] if isinstance(s.get("title"), str) else ""
+        sec.pop("title", None)
+        if title:
+            sec["title"] = title
+        if not isinstance(sec.get("view"), str):       # a newer Home's stays, and shows as rows here
+            sec.pop("view", None)
+        if sec.get("closed") is not True:
+            sec.pop("closed", None)
+        sec["blocks"] = []
+        for j, b in enumerate(s["blocks"] if isinstance(s.get("blocks"), list) else []):
+            b = blocks.clean(b)
+            if b:
+                sec["blocks"].append({**b, "id": own_id(b, "b", i, j, b["type"], b.get("entity"))})
+        out.append(sec)
+    return out
+
+
+def written_out(room):
+    """The page's sections, its rows of lights made into one when it has none yet (none at all without lights)"""
+    if not isinstance(room.get("sections"), list):
+        rows = [{"type": "light", "entity": li["id"], **({"name": li["name"]} if li.get("name") else {})} for li in room["lights"]]
+        room["sections"] = clean([{"blocks": rows}] if rows else [], room["id"])
+    return room["sections"]
+
+
+def section_at(room, sid):
+    """sid's place among the page's sections; "" is the last one (a page's only, before it had any)"""
+    secs = written_out(room)
+    if not sid:
+        if not secs:
+            secs.append({"id": fresh("s", set()), "blocks": []})
+        return len(secs) - 1
+    for i, s in enumerate(secs):
+        if s["id"] == sid:
+            return i
+    raise Refused(f"no section {sid}: it may have been removed on another machine")
+
+
+def block_at(room, bid):
+    """(section, place) of a block: by its id, or, on a page that had no sections, by its light's"""
+    secs = written_out(room)
+    for match in (lambda b: b["id"] == bid, lambda b: b.get("type") == "light" and b.get("entity") == bid):
+        for s in secs:
+            for i, b in enumerate(s["blocks"]):
+                if match(b):
+                    return s, i
+    raise Refused(f"no block {bid}: it may have been removed on another machine")
+
+
+def on_page(rid, change):
+    """change(room, rooms) under the settings' lock; the rooms as saved after it"""
+    def apply(rooms):
+        change(rooms[layout.room_index(rooms, rid)], rooms)
+        return rooms
+    return layout.edit(apply)
+
+
+def join_lights(room, rooms, block):
+    """A light's block put on the page by hand: the light is the page's own too, unless another page has it"""
+    if block.get("type") != "light" or blocks.problem(block):
+        return
+    eid = block["entity"]
+    if any(li["id"] == eid for r in rooms for li in r["lights"]):
+        return
+    room["lights"].append({"id": eid, **({"name": block["name"]} if block.get("name") else {})})
+
+
+def leave_lights(room, block):
+    """The lights of a block taken off the page leave it, but for those another block still shows. A group that stands
+    for the page's lights isn't such a one for a single light: taken off, the light leaves the group with it"""
+    own = [li["id"] for li in room["lights"]]
+    alone = block.get("type") == "light"
+    left = {e for s in room.get("sections", []) for b in s["blocks"] for e in blocks.entities(b, [] if alone else own)}
+    out = set(blocks.entities(block, own)) - left if block.get("type") in ("light", "lights") else set()
+    room["lights"] = [li for li in room["lights"] if li["id"] not in out]
+
+
+# Sections
+
+def title_of(text):
+    return " ".join(str(text).split())[:layout.MAX_NAME]
+
+
+def add_section(rid, title):
+    """A new section at the page's end; its id"""
+    added = {}
+
+    def change(room, rooms):
+        secs = written_out(room)
+        if len(secs) >= MAX_SECTIONS:
+            raise Refused(f"a page has at most {MAX_SECTIONS} sections")
+        added["id"] = fresh("s", ids_of(secs))
+        secs.append({"id": added["id"], "title": layout.name_of(title), "blocks": []})
+    return on_page(rid, change), added["id"]
+
+
+def rename_section(rid, sid, title):
+    """An empty title leaves the section without a heading"""
+    def change(room, rooms):
+        s = written_out(room)[section_at(room, sid)]
+        s.pop("title", None)
+        if title_of(title):
+            s["title"] = title_of(title)
+    return on_page(rid, change)
+
+
+def set_view(rid, sid, view):
+    if view not in VIEWS:
+        raise Refused("a section shows as " + " or ".join(VIEWS))
+
+    def change(room, rooms):
+        written_out(room)[section_at(room, sid)]["view"] = view
+    return on_page(rid, change)
+
+
+def set_closed(rid, sid, closed):
+    def change(room, rooms):
+        s = written_out(room)[section_at(room, sid)]
+        s.pop("closed", None)
+        if closed:
+            s["closed"] = True
+    return on_page(rid, change)
+
+
+def move_section(rid, sid, to):
+    def change(room, rooms):
+        secs = written_out(room)
+        s = secs.pop(section_at(room, sid))
+        secs.insert(max(0, min(len(secs), to)), s)
+    return on_page(rid, change)
+
+
+def remove_section(rid, sid):
+    def change(room, rooms):
+        secs = written_out(room)
+        gone = secs.pop(section_at(room, sid))
+        for b in gone["blocks"]:
+            leave_lights(room, b)
+        if not secs:         # the last one: a page of its lights again, if it has any left
+            del room["sections"]
+    return on_page(rid, change)
+
+
+# Blocks
+
+def add_block(rid, sid, kind, ids):
+    """A new block at a section's end; its id"""
+    many = blocks.TYPES.get(kind, {}).get("many")
+    if kind in blocks.TYPES and not many and len(ids) != 1:
+        raise Refused(f"a {kind} block takes one entity")
+    new = {"type": kind, **(({"entities": ids} if ids else {}) if many else {"entity": ids[0] if ids else None})}
+    why = blocks.problem(new)
+    if why:
+        raise Refused(why)
+    added = {}
+
+    def change(room, rooms):
+        s = written_out(room)[section_at(room, sid)]
+        if len(s["blocks"]) >= MAX_BLOCKS:
+            raise Refused(f"a section holds at most {MAX_BLOCKS}: make a new one")
+        added["id"] = fresh("b", ids_of(room["sections"]))
+        s["blocks"].append({"id": added["id"], **new})
+        join_lights(room, rooms, new)
+    return on_page(rid, change), added["id"]
+
+
+def set_field(rid, bid, key, value):
+    """A block's name, glyph or flag; an empty one takes it away (Home Assistant's name, the type's glyph, off)"""
+    if key == "name":
+        value = title_of(value)
+
+    def change(room, rooms):
+        s, i = block_at(room, bid)
+        b = dict(s["blocks"][i])
+        b.pop(key, None)
+        if value:
+            b[key] = value
+        why = blocks.problem(b) if value else None
+        if why:
+            raise Refused(why)
+        s["blocks"][i] = b
+        if key == "name" and b.get("type") == "light":       # the light's name on the page is one, wherever it shows
+            for li in room["lights"]:
+                if li["id"] == b.get("entity"):
+                    li.pop("name", None)
+                    if value:
+                        li["name"] = value
+    return on_page(rid, change)
+
+
+def set_light(rid, bid, lid, on):
+    """A light into a group (a `lights` block) or out of it. One that stood for the page's lights gets a list of its own
+    from them first"""
+    def change(room, rooms):
+        s, i = block_at(room, bid)
+        b = s["blocks"][i]
+        if b.get("type") != "lights":
+            raise Refused(f"{bid} isn't a group of lights")
+        ids = [e for e in blocks.entities(b, [li["id"] for li in room["lights"]]) if e != lid]
+        if on:
+            ids.append(lid)
+        new = {**b, "entities": ids}
+        why = "a group needs a light: take the whole group off instead" if not ids else blocks.problem(new)
+        if why:
+            raise Refused(why)
+        s["blocks"][i] = new
+        own = [li["id"] for li in room["lights"]]
+        if not on and not any(lid in blocks.entities(b, own) for s in room["sections"] for b in s["blocks"]):
+            room["lights"] = [li for li in room["lights"] if li["id"] != lid]
+    return on_page(rid, change)
+
+
+def move_block(rid, bid, sid, to):
+    """A block to a place in a section of the page: its own, or another"""
+    def change(room, rooms):
+        s, i = block_at(room, bid)
+        target = written_out(room)[section_at(room, sid)]
+        if target is not s and len(target["blocks"]) >= MAX_BLOCKS:
+            raise Refused(f"a section holds at most {MAX_BLOCKS}")
+        b = s["blocks"].pop(i)
+        target["blocks"].insert(max(0, min(len(target["blocks"]), to)), b)
+    return on_page(rid, change)
+
+
+def remove_block(rid, bid):
+    def change(room, rooms):
+        s, i = block_at(room, bid)
+        leave_lights(room, s["blocks"].pop(i))
+    return on_page(rid, change)
+
+
+# layout's own light edits (a page's lights, `nighthome light …`), on a page that has sections: its blocks go along
+
+def light_added(room, lid):
+    if isinstance(room.get("sections"), list) and not shows(room, lid):
+        s = room["sections"][section_at(room, "")]
+        s["blocks"].append({"id": fresh("b", ids_of(room["sections"])), "type": "light", "entity": lid})
+
+
+def light_removed(room, lid):
+    for s in room.get("sections", []):
+        s["blocks"] = [b for b in s["blocks"] if not (b.get("type") == "light" and b.get("entity") == lid)]
+
+
+def light_renamed(room, lid, name):
+    for s in room.get("sections", []):
+        for b in s["blocks"]:
+            if b.get("type") == "light" and b.get("entity") == lid:
+                b.pop("name", None)
+                if name:
+                    b["name"] = name
+
+
+def shows(room, lid):
+    own = [li["id"] for li in room["lights"]]
+    return any(lid in blocks.entities(b, own) for s in room["sections"] for b in s["blocks"])

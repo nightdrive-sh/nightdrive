@@ -1,15 +1,17 @@
-"""`nighthome watch ID…`: the lights the window shows, live, a JSON line each on stdout (#5064).
+"""`nighthome watch ID…`: the lights and the other things the window shows, live, a JSON line each on stdout (#5064).
 
 One WebSocket to Home Assistant (the plugin's lib/ws.py, its address and token as client.py picks them) with
-subscribe_entities on exactly those lights, so a home's other changes never leave Home Assistant, and an ordinary
+subscribe_entities on exactly those entities, so a home's other changes never leave Home Assistant, and an ordinary
 user's token is enough (subscribe_trigger, the signals' way, wants an admin's). Home Assistant sends each light's whole
 state first, then only what changed; this keeps the whole and prints a light again when what the window shows of it
 changed:
 
-  {"type": "light", "id", "name", "state", "on", "bright", "dimmable", "group", "members"}
+  {"type": "light", "id", "name", "state", "on", "bright", "dimmable", "group", "members", "warm",
+   "warmth", "coloured", "rgb"}                          a light (ha.light)
+  {"type": "thing", "id", "domain", "name", "state", …}  anything else (things.thing)
   {"type": "status", "online": true}                     connected, the first states printed
   {"type": "status", "online": false, "error": "…"}      lost or not reached; tried again after BACKOFF
-  {"type": "gone", "id"}                                 Home Assistant has no such light (removed, renamed)
+  {"type": "gone", "id"}                                 Home Assistant has no such entity (removed, renamed)
 
 A group's lights are followed too, in a room or not: the window works the group's brightness out from theirs
 (app/Groups.js), as Home Assistant's own for a Hue group can be just the last light's changed (#5066).
@@ -21,8 +23,10 @@ import socket
 import sys
 import time
 
+import blocks
 import client
 import ha
+import things
 import ws
 
 PING = 30              # s between pings; a pong missing for two of them and the connection is taken for dead
@@ -60,8 +64,8 @@ def connect():
     return conn
 
 
-class Lights:
-    """Each light's state as Home Assistant's compressed messages build it: "a" adds whole ones, "c" changes ("+" sets,
+class States:
+    """Each entity's state as Home Assistant's compressed messages build it: "a" adds whole ones, "c" changes ("+" sets,
     "-" removes attributes), "r" removes"""
 
     def __init__(self):
@@ -87,15 +91,16 @@ class Lights:
             self.shown.pop(eid, None)
             msgs.append({"type": "gone", "id": eid})
         for eid in changed:
-            li = ha.light(eid, self.states[eid]["s"], self.states[eid]["a"])
-            if self.shown.get(eid) != li:      # a colour or a timestamp changed: nothing the window shows
-                self.shown[eid] = li
-                msgs.append({"type": "light", **li})
+            light = eid.startswith("light.")
+            now = (ha.light if light else things.thing)(eid, self.states[eid]["s"], self.states[eid]["a"])
+            if self.shown.get(eid) != now:     # an effect or a timestamp changed: nothing the window shows
+                self.shown[eid] = now
+                msgs.append({"type": "light" if light else "thing", **now})
         return msgs
 
     def members(self):
         """The lights of the groups among them"""
-        return {m for li in self.shown.values() for m in li["members"]}
+        return {m for li in self.shown.values() for m in li.get("members", []) if blocks.ENTITY.match(m)}
 
 
 def session(ids):
@@ -103,7 +108,7 @@ def session(ids):
     conn = connect()
     try:
         conn.send({"id": 1, "type": "subscribe_entities", "entity_ids": ids})
-        lights, first, next_id = Lights(), True, 2
+        states, first, next_id = States(), True, 2
         subs, followed = {1}, set(ids)     # the subscriptions' message ids, and the lights in them
         pinged = ponged = time.monotonic()
         while True:
@@ -115,20 +120,20 @@ def session(ids):
             if msg and msg.get("type") == "pong":
                 ponged = now
             elif msg and msg.get("type") == "result" and msg.get("id") == 1 and not msg.get("success"):
-                raise ws.Closed("Home Assistant refused to follow the lights: "
+                raise ws.Closed("Home Assistant refused to follow your things: "
                                 + str((msg.get("error") or {}).get("message", "")))
             elif msg and msg.get("type") == "event" and msg.get("id") in subs:
                 event = msg.get("event") or {}
-                for m in lights.apply(event):
+                for m in states.apply(event):
                     out(m)
                 if first:
                     first = False
-                    # An id Home Assistant didn't send at all has no such light (renamed or removed there)
+                    # An id Home Assistant didn't send at all is none of its (renamed or removed there)
                     for eid in ids:
-                        if eid not in lights.states:
+                        if eid not in states.states:
                             out({"type": "gone", "id": eid})
                     out({"type": "status", "online": True})
-                more = sorted(lights.members() - followed)
+                more = sorted(states.members() - followed)
                 if more:
                     conn.send({"id": next_id, "type": "subscribe_entities", "entity_ids": more})
                     subs.add(next_id)
@@ -144,6 +149,7 @@ def session(ids):
 
 
 def main(ids):
+    ids = [i for i in ids if blocks.ENTITY.match(i)]     # one that can't be an id would have them all refused
     if not ids:
         out({"type": "status", "online": True})
         while True:            # nothing to follow: stay, so the window doesn't take an exit for a failure

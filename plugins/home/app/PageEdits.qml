@@ -1,0 +1,223 @@
+import QtQuick
+import qs
+import qs.kit
+import "Page.js" as Page
+
+// Changing a page by hand (#5068): Add's menu of everything Home Assistant has, the menu of what is picked (m, or a
+// right click), and the renames, moves and removals the keys do too. Everything here works without Claude. A page that
+// shows just its lights keeps doing so: their edits go to `nighthome light`, and only what needs sections (another kind
+// of block, cards, a second section) writes them out (lib/sections.py).
+Item {
+    id: root
+    required property QtObject c
+    required property QtObject store
+    required property Item page           // RoomPage
+    required property AppPrompt prompt
+    required property IconPanel icons
+    required property ColourPanel colours
+    required property AppToast toast
+    property bool inPage: false           // the keys are on the page: the menu is of what is picked there too
+    property bool held: false             // a question is up: a menu whose rows come only now isn't opened over it
+    readonly property var room: page.room
+    readonly property var place: inPage ? page.place : null
+    readonly property bool plain: !!room && !room.sections       // just its lights
+    readonly property bool asking: addMenu.shown || menu.shown
+    signal removeRoomAsked()
+    signal shown(string key)              // what was added: the keys go there
+    signal closed()
+
+    // ⌘Z: the last removal that can be taken back
+    property var undo: null
+    function undoLast() { const u = undo; undo = null; toast.hide(); if (u) u() }
+    // An edit that can be taken back: the room as the edit found it (the window's own copy may be older), put back if
+    // nothing else has changed it since (layout.put_back)
+    function undoably(args, text, key) {
+        const rid = room.id
+        store.edit(args, (added, was) => {
+            const after = store.rooms.find(r => r.id === rid)
+            if (!after || !was) return
+            const before = JSON.stringify(was), now = JSON.stringify(after)
+            undo = () => root.store.edit(["room", "back", rid, before, now], () => { if (key && root.room && root.room.id === rid) root.shown(key) })
+            toast.show(text, { action: "Undo", run: () => root.undoLast() })
+        })
+    }
+
+    function nameOf(p) {
+        if (p.kind === "section") return p.section.title || "The section"
+        if (p.kind === "member") return store.nameOf(room, room.lights.find(l => l.id === p.id) || { id: p.id })
+        if (p.block.type === "lights") return p.block.name || (p.block.entities ? "Lights" : "All lights")
+        return Page.known(store.types, p.block) ? store.nameOf(room, { id: p.block.entity, name: p.block.name }) : p.block.name || p.block.type
+    }
+    function isLight(p) { return p.kind === "member" || (p.kind === "block" && p.block.type === "light") }
+    function lightOf(p) { return p.kind === "member" ? p.id : p.block.entity }
+
+    // What every block of the page shows already, left out of Add
+    function here() {
+        const have = {}
+        for (const s of page.sections) for (const b of s.blocks) if (b.type !== "lights" && b.entity) have[b.entity] = true
+        return have
+    }
+    function near(d) { return d.area !== "" && (d.area === room.area || d.area === room.name) }
+    function rowOf(d) {
+        return { text: d.name, detail: [near(d) ? "" : d.area, d.detail].filter(t => t).join(" · ") || (store.types[d.type] || {}).label || "",
+                 glyph: d.type === "light" && !d.on ? "lightbulb-off" : (store.types[d.type] || {}).glyph, tint: d.type === "light" && d.on ? Theme.caution : "",
+                 section: near(d) ? "In " + (room.area || room.name) : "Everything in Home Assistant", device: d }
+    }
+    function sorted(list) {
+        const order = Object.keys(store.types)
+        return list.sort((a, b) => (near(b) ? 1 : 0) - (near(a) ? 1 : 0) || order.indexOf(a.type) - order.indexOf(b.type) || a.name.localeCompare(b.name))
+    }
+
+    // Anything Home Assistant has that the page doesn't show yet: the room's own area first, lights before the rest
+    function add() {
+        if (!room) return
+        const r = room, sec = place ? place.section.id : ""
+        store.loadAll(() => {
+            if (root.held || !root.room || root.room.id !== r.id) return
+            const have = here(), rows = sorted(store.all.filter(d => !have[d.id])).map(rowOf)
+            for (const row of rows) row.run = () => root.put(r, sec, row.device)
+            const first = [{ text: "New section", glyph: "heading", section: "The page", run: () => root.newSection() }]
+            if (r.lights.length) first.unshift({ text: "All its lights as one", glyph: "lamp-ceiling", section: "The page",
+                                                 run: () => root.store.edit(["block", "add", r.id, sec, "lights"], id => root.shown(id)) })
+            addMenu.title = "Add to " + r.name
+            addMenu.open(page, first.concat(rows), first.length)
+        })
+    }
+    function put(r, sec, d) {
+        if (d.type === "light" && !r.sections) store.edit(["light", "add", r.id, d.id], () => root.shown(d.id))
+        else store.edit(["block", "add", r.id, sec, d.type, d.id], id => root.shown(id))
+    }
+    function addToGroup(p) {
+        const r = room, ids = Page.entities(store.types, r, p.block)
+        store.loadAll(() => {
+            if (root.held) return
+            const rows = sorted(store.all.filter(d => d.type === "light" && ids.indexOf(d.id) < 0)).map(rowOf)
+            for (const row of rows) row.run = () => root.store.edit(["block", "light", r.id, p.block.id, "add", row.device.id])
+            addMenu.title = "Add to " + nameOf(p)
+            addMenu.open(page, rows)
+        })
+    }
+
+    function rename() {
+        const p = place, r = room
+        if (!r) return
+        if (!p) { prompt.ask("Rename the room", r.name, name => root.store.edit(["room", "rename", r.id, name])); return }
+        if (p.kind === "section") { renameSection(p.section); return }
+        if (p.kind === "member" && !r.lights.some(l => l.id === p.id)) { toast.show("A light of another room: rename it there"); return }
+        const shownAs = nameOf(p), entry = p.kind === "member" ? r.lights.find(l => l.id === p.id) : p.block
+        // ⏎ on the name as it was changes nothing: Home Assistant's, shown shortened, isn't made the block's own
+        prompt.ask("Rename " + (isLight(p) ? "the light" : "it"), shownAs, name => {
+            if (!entry.name && name === shownAs) return
+            root.store.edit(p.kind === "member" || root.plainly(r, p) ? ["light", "rename", r.id, lightOf(p), name] : ["block", "rename", r.id, p.block.id, name])
+        }, -1, p.block.type === "lights" ? "" : "Empty: Home Assistant's name. It changes only in Home.")
+    }
+    function plainly(r, p) { return !r.sections && isLight(p) }
+    function newSection() {
+        const r = room
+        prompt.ask("New section", "", name => { if (name) root.store.edit(["section", "add", r.id, name], id => root.shown("s:" + id)) })
+    }
+    function renameSection(s) {
+        const r = room
+        prompt.ask("Rename the section", s.title || "", name => root.store.edit(["section", "rename", r.id, s.id, name]), -1, "Empty: no heading.")
+    }
+
+    function remove() {
+        const p = place, r = room
+        if (!r) return
+        if (!p) { removeRoomAsked(); return }
+        const name = nameOf(p)
+        if (p.kind === "section") { removeSection(p.section); return }
+        if (p.kind === "member") undoably(["block", "light", r.id, p.block.id, "remove", p.id], name + " is out of " + nameOf({ kind: "block", block: p.block }), p.key)
+        else undoably(plainly(r, p) ? ["light", "remove", r.id, p.block.entity] : ["block", "remove", r.id, p.block.id], name + " is out of " + r.name, p.key)
+    }
+    function removeSection(s) { undoably(["section", "remove", room.id, s.id], (s.title || "The section") + " is out of " + room.name, Page.sectionKey(s)) }
+
+    // ⌘↑ ⌘↓: a block among its section's, and over its edge into the next one; a section among the page's; a room
+    function move(d) {
+        const p = place, r = room
+        if (!r) return
+        if (!p) {
+            const to = store.rooms.findIndex(x => x.id === r.id) + d
+            if (to >= 0 && to < store.rooms.length) store.edit(["room", "move", r.id, String(to)])
+        } else if (p.kind === "section") {
+            const to = page.sections.findIndex(s => s.id === p.section.id) + d
+            if (to >= 0 && to < page.sections.length) store.edit(["section", "move", r.id, p.section.id, String(to)])
+        } else if (p.kind === "block") {
+            const to = Page.moved(r, p, d)
+            if (to) store.edit(plainly(r, p) ? ["light", "move", r.id, p.block.entity, String(to.index)] : ["block", "move", r.id, p.block.id, to.section, String(to.index)],
+                               () => Qt.callLater(page.reveal))
+        }
+    }
+
+    function tint() {
+        if (place && isLight(place)) showColours(lightOf(place))
+    }
+    function showColours(id) {
+        const own = room.lights.find(l => l.id === id)
+        if (!colours.show(id, store.nameOf(room, own || { id: id }))) toast.show("This light has no colours to set")
+    }
+
+    // The menu: what is picked, its section, the page
+    function rows() {
+        const r = room, p = place, out = []
+        const row = (section, text, glyph, run, more) => out.push(Object.assign({ section: section, text: text, glyph: glyph, run: run }, more || {}))
+        const edit = args => root.store.edit(args)
+        if (p && p.kind !== "section") {
+            const name = nameOf(p), b = p.block, ok = Page.known(store.types, b), light = isLight(p) ? store.stateOf(lightOf(p)) : null
+            if (ok) row(name, "Rename…", "pencil", () => root.rename(), { keys: "r" })
+            if (light && (light.coloured || light.warm)) row(name, "Colour…", "palette", () => root.tint(), { keys: "t" })
+            if (p.kind === "member") row(name, "Take it out of the group", "x", () => root.remove(), { keys: "d" })
+            else {
+                if (ok) row(name, "Icon…", "shapes", () => root.icons.ask("An icon for " + name, b.glyph || store.types[b.type].glyph, g => edit(["block", "glyph", r.id, b.id, g])))
+                if (ok && b.type === "lights") row(name, "Add a light to it…", "plus", () => root.addToGroup(p))
+                if (ok && b.type === "sensor") row(name, "Its last day as a curve", "activity", () => edit(["block", "graph", r.id, b.id, b.graph ? "off" : "on"]), { checked: !!b.graph })
+                if (store.things.trusted.indexOf(b.entity) >= 0) row(name, "Ask before it runs", "shield", () => root.store.things.distrust(b.entity), { checked: false })
+                row(name, "Take it off the page", "x", () => root.remove(), { keys: "d" })
+            }
+        }
+        if (p) {
+            const s = p.section, title = s.title ? "Section " + s.title : "This section"
+            const cards = s.view === "cards"
+            row(title, "As cards", "layout-grid", () => edit(["section", "view", r.id, s.id, cards ? "rows" : "cards"]), { checked: cards })
+            row(title, "Closed until opened", "chevrons-down-up", () => edit(["section", "closed", r.id, s.id, s.closed ? "off" : "on"]), { checked: !!s.closed })
+            row(title, s.title ? "Rename the section…" : "Name the section…", "heading", () => root.renameSection(s))
+            if (r.sections) row(title, "Remove the section", "trash-2", () => root.removeSection(s))
+        }
+        row(r.name, "Add…", "plus", () => root.add(), { keys: "n" })
+        row(r.name, "New section…", "heading", () => root.newSection())
+        row(r.name, "Rename the room…", "pencil", () => root.prompt.ask("Rename the room", r.name, name => edit(["room", "rename", r.id, name])), p ? {} : { keys: "r" })
+        row(r.name, "The room's icon…", "shapes", () => root.icons.ask("An icon for " + r.name, r.glyph || "house", g => edit(["room", "glyph", r.id, g])))
+        row(r.name, "Heading in the sidebar…", "list", () => root.prompt.ask("The heading over " + r.name, r.group || "", name => edit(["room", "group", r.id, name]), -1,
+                                                                              "Rooms beside each other with the same heading share it. Empty: none."))
+        row(r.name, "Remove the room…", "trash-2", () => root.removeRoomAsked(), p ? {} : { keys: "d" })
+        return out
+    }
+    function openMenu(anchor) { if (room) menu.open(anchor || page, rows(), -1) }
+
+    AppMenu {
+        id: addMenu
+        c: root.c
+        offsetX: Math.max(24, root.page.width - 380)
+        menuWidth: 360
+        onPicked: item => item.run()
+        onClosed: root.closed()
+    }
+    AppMenu {
+        id: menu
+        c: root.c
+        menuWidth: 300
+        maxRows: Math.max(6, Math.min(17, Math.floor((root.height - 80) / rowHeight)))     // whole, or scrolled in a low window
+        rowHeight: 32
+        search: false
+        // The app's own letters move in it as on the page
+        keyFilter: e => {
+            if (e.text === "j") menu.move(1)
+            else if (e.text === "k") menu.move(-1)
+            else if (e.text === "m") menu.close()
+            else return
+            e.accepted = true
+        }
+        onPicked: item => item.run()
+        onClosed: root.closed()
+    }
+}

@@ -11,8 +11,9 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SEARCH = os.path.join(HERE, "IconSearch.js")
-WORDS = os.path.join(HERE, "icon-words.json")
+KIT = os.path.join(HERE, "kit")      # the picker is the apps' kit's (#5068); the icons offered first are a project's
+SEARCH = os.path.join(KIT, "IconSearch.js")
+WORDS = os.path.join(KIT, "icon-words.json")
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import look  # noqa: E402
 

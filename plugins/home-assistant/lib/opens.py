@@ -10,6 +10,8 @@ one that opens, as a group that can't be read does: Claude's call is refused rat
 import re
 import urllib.parse
 
+from presence import words_of
+
 ENTITY = re.compile(r"[a-z_]+\.[a-z0-9_]+")
 # What opens or unlocks: the domains the unlock choice covers. A group of them counts as they do
 OPENS = ("lock", "cover")
@@ -24,6 +26,22 @@ OTHER_TARGETS = {"area_id", "device_id", "floor_id", "label_id"}
 # How many scenes, scripts and automations one run is followed through; past it, what's left counts as opening
 MAX_FOLLOW = 25
 UNREAD = " (can't be read)"
+
+# What a script, button or switch that may open something says in its id or name: no state shows what it does, so the
+# card says it. Whole words, or a word's start or end (etuovi, autotallinovi, garagedoor)
+# "oven" is a door's in Finnish and a kitchen's in English: only in a longer word (etuoven, OPENING_END)
+OPENING_WORDS = {"lock", "unlock", "door", "garage", "gate", "latch", "unlatch", "open", "opener", "ovi", "ovet", "lukko", "lukon", "lukot",
+                 "autotalli", "portti", "portin", "portit", "lukitus", "avaa", "avaus", "avaaja"}
+OPENING_START = ("lock", "unlock", "door", "garage", "gate", "lukk", "lukit", "autotalli", "portti")
+OPENING_END = ("door", "gate", "ovi", "lukko", "portti", "autotalli", "ovet")
+NOT_OPENING = {"outdoor", "outdoors", "indoor", "indoors", "doorbell"}    # "door" in them opens nothing
+
+
+def opening(eid, attrs):
+    """Whether its id or name says it may open or unlock something (a door, a gate, the garage)"""
+    return any(w in OPENING_WORDS or w.startswith(OPENING_START) or w.endswith(OPENING_END)
+               or w.endswith("oven") and len(w) > 5
+               for w in words_of(eid, attrs) - NOT_OPENING)
 
 
 def opens_in(c, now, seen=None):

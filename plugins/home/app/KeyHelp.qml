@@ -9,23 +9,31 @@ QtObject {
             Shared.line("move", "Move"),
             Shared.line("ends"),
             Shared.line("views", "The room by its place in the sidebar"),
-            Shared.like("open", "→  l  ⏎", "To its lights"),
+            Shared.like("open", "→  l  ⏎", "To its page"),
             Shared.line("newFolder", "New room"),
             Shared.line("rename", "Rename the room"),
             Shared.like("delete", "d  ⌘⌫", "Remove the room from Home (not from Home Assistant)"),
+            ["⌘↑  ⌘↓", "Move it up or down the rooms"],
+            ["m", "Its icon, its heading, a new section"],
             ["a", "All the room's lights on, or off"],
             ["⌘B", "Show or hide the rooms"]] },
-        { title: "Lights", keys: [
+        { title: "On a page", keys: [
             Shared.like(["move", "ends"], "j k  gg ⇧G  Home End", "Move, first, last"),
-            ["⏎  Space", "Turn the light on or off"],
-            ["←  →", "Dim or brighten it, 10 % a step"],
-            ["⇧←  ⇧→", "Its lowest or full brightness"],
-            Shared.like(["back", "close"], "h  Esc", "Back to the rooms"),
-            Shared.line("new", "Add a light from Home Assistant"),
+            ["⏎  Space", "Turn on or off, run, lock, close (opening asks first)"],
+            ["←  →", "Dim or brighten, colder or warmer, a step down or up"],
+            ["⇧←  ⇧→", "The lowest, the highest"],
+            Shared.like("open", "o  l", "A group's lights, a closed section"),
+            ["t", "A light's colour and warmth"],
+            Shared.like(["back", "close"], "h  Esc", "Back to the rooms")] },
+        { title: "Among cards", keys: [
+            ["← ↑ ↓ →  h j k l", "The card that way (from the left ones, the rooms)"],
+            ["−  +", "Dim or brighten, a step down or up (in rows too)"]] },
+        { title: "Changing a page", keys: [
+            Shared.line("new", "Add a light, or anything else from Home Assistant"),
+            ["m", "What is picked: cards, sections, icons, a curve"],
             Shared.line("rename", "Its name in Home (empty: Home Assistant's)"),
-            Shared.like("delete", "d  ⌘⌫", "Take it out of the room (⌘Z puts it back)"),
-            ["⌘↑  ⌘↓", "Move it up or down the room"],
-            ["a", "All the room's lights on, or off"]] },
+            Shared.like("delete", "d  ⌘⌫", "Take it off the page (⌘Z puts it back)"),
+            ["⌘↑  ⌘↓", "Move it, into the next section too"]] },
         Shared.group("Window", ["undo", "help", "quit"])
     ]
 }

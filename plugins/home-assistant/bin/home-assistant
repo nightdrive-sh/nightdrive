@@ -58,7 +58,7 @@ import http.client, json, os, re, sys, urllib.error
 # automation would open or unlock (#1923)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 import opens  # noqa: E402
-from opens import ENTITY  # noqa: E402
+from opens import ENTITY, opening  # noqa: E402
 # The config, the token and the address it may go to on this network (#1748)
 import client, network  # noqa: E402,E401
 from client import Client, die, load_config, request  # noqa: E402
@@ -99,14 +99,8 @@ SERVICE_DATA = {("automation", "trigger"): {"skip_condition": False}}
 NEEDS = {("lock", "unlock"): "unlock", ("cover", "open"): "unlock",
          ("automation", "on"): "automations", ("automation", "off"): "automations"}
 # What tells whether anyone is home (lib/presence.py), which Claude gets only with the presence choice
-from presence import presence, words_of  # noqa: E402
+from presence import presence  # noqa: E402
 
-# What a script, button or switch that may open something says in its id or name: no state shows what it does, so the
-# card says it. Whole words, or a word's start or end (etuovi, autotallinovi, garagedoor)
-OPENING_WORDS = {"lock", "unlock", "door", "garage", "gate", "latch", "opener", "ovi", "lukko", "autotalli", "portti",
-                 "lukitus", "avaa"}
-OPENING_START = ("lock", "unlock", "door", "garage", "gate", "lukk", "lukit", "autotalli", "portti")
-OPENING_END = ("door", "gate", "ovi", "lukko", "portti", "autotalli")
 # Whose card gets that line: what runs or switches something it doesn't name
 INDIRECT = ("script", "button", "input_button", "switch", "input_boolean")
 
@@ -126,12 +120,6 @@ def claude_options():
 def allowed(option):
     options = claude_options()
     return options is None or options.get(option) is True
-
-
-def opening(eid, attrs):
-    """Whether its id or name says it may open or unlock something (a door, a gate, the garage)"""
-    return any(w in OPENING_WORDS or w.startswith(OPENING_START) or w.endswith(OPENING_END)
-               for w in words_of(eid, attrs))
 
 
 def favorites():

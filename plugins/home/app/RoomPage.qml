@@ -1,49 +1,133 @@
 import QtQuick
 import qs
 import qs.kit
+import "Page.js" as Page
 
-// A room's page: its name, how many of its lights are on, All on / All off and Add light at the right, and its lights
-// as rows (LightRow). The keys are shell.qml's; this page moves the list's place and says what is picked.
+// A page (#5064, #5068): its name, how many of its lights are on, All on / All off, Add and the menu at the right, and
+// its sections of blocks under it (SectionView, Block). It knows where the keys are (key: a block's, a section's or a
+// group's light's, Page.places) and what a key does there; the keys themselves are shell.qml's.
 Item {
     id: page
     required property QtObject c
     required property QtObject store
     property var room: null
-    property int index: 0                 // the picked light
-    property bool active: false           // the keys are in the list, not the sidebar
-    signal addLight()
-    signal picked(int i)                  // a row clicked: the keys come here
+    property bool active: false           // the keys are on the page, not in the sidebar
+    signal addAsked()
+    signal menuAsked()
+    signal colourAsked(string id)
+    signal picked(string key)             // a click on it: the keys come here
+
     readonly property var lights: room ? room.lights : []
-    readonly property var current: lights.length ? lights[Math.max(0, Math.min(lights.length - 1, index))] : null
     readonly property int onCount: room ? store.onCount(room) : 0
+    readonly property var sections: Page.sections(room)
+    readonly property string roomId: room ? room.id : ""
+
+    // Which closed sections and groups the user has opened, and which open ones closed: until the window closes
+    property var open: ({})
+    function toggleOpen(key) {
+        const p = places.find(q => q.key === key)
+        if (!p) return
+        const o = Object.assign({}, open)
+        o[key] = !Page.isOpen(open, key, p.kind === "section" ? p.section : undefined)
+        open = o
+    }
+
+    // Where the keys are: by key, and by place for when its key goes (an edit that wrote the sections out, a block taken
+    // off). A page comes with its first block picked
+    readonly property var places: room ? Page.places(store.types, room, open) : []
+    property string key: ""
+    property int at: 0
+    readonly property var place: places.length ? places[Math.max(0, Math.min(places.length - 1, at))] : null
+    onRoomIdChanged: { open = ({}); list.contentY = 0; goFirst() }
+    onPlacesChanged: {
+        if (key === "") { goFirst(); return }
+        const i = places.findIndex(p => p.key === key)
+        go(i >= 0 ? i : Math.max(0, Math.min(places.length - 1, at)), true)
+    }
+    function go(i, quiet) {
+        at = Math.max(0, i)
+        key = places[at] ? places[at].key : ""
+        if (!quiet) Qt.callLater(reveal)
+    }
+    function goFirst() { go(Math.max(0, places.findIndex(p => p.kind !== "section")), true) }
+    function goTo(k) { const i = places.findIndex(p => p.key === k); if (i >= 0) go(i) }
+    function ends(last) { go(last ? places.length - 1 : 0) }
+
+    property var placed: ({})             // key → its Block or SectionView, each putting itself here
+    function faceOf(p) {
+        if (!p) return null
+        if (p.kind === "member") { const b = placed[p.block.id]; return b && b.part && b.part.member ? b.part.member(p.id) : null }
+        return placed[p.key] ? placed[p.key].face : null
+    }
+    function partOf(p) { return !p || p.kind === "section" ? null : p.kind === "member" ? faceOf(p) : placed[p.key] ? placed[p.key].part : null }
+    readonly property Item face: faceOf(place)        // an anchor for its menu: asked when it opens
+    function rects() {
+        return places.map(p => {
+            const f = faceOf(p)
+            if (!f) return null
+            const o = f.mapToItem(column, 0, 0)
+            return { x: o.x, y: o.y, width: f.width, height: f.height }
+        })
+    }
+    // false: nothing that way
+    function move(dx, dy) {
+        const to = Page.nearest(rects(), at, dx, dy)
+        if (to >= 0) go(to)
+        return to >= 0
+    }
+    readonly property bool inCards: !!place && place.kind === "block" && place.section.view === "cards" && !Page.isOpen(open, place.key)
+    function reveal() {
+        const r = rects()[at], room = 12
+        if (!r) return
+        const most = Math.max(0, list.contentHeight + list.bottomMargin - list.height)
+        if (at === 0) list.contentY = 0
+        else if (r.y - room < list.contentY) list.contentY = Math.max(0, r.y - room)
+        else if (r.y + r.height + room > list.contentY + list.height) list.contentY = Math.min(most, r.y + r.height + room - list.height)
+    }
+
+    function activate() {
+        if (!place) return
+        if (place.kind === "section") toggleOpen(place.key)
+        else { const b = partOf(place); if (b) b.activate() }
+    }
+    function step(d, toEnd) { const b = partOf(place); if (b) b.step(d, toEnd) }
+    // o, and → in rows: a group's lights, a section's blocks
+    function unfold() { if (place && (place.kind === "section" || (place.kind === "block" && place.block.type === "lights"))) toggleOpen(place.key) }
 
     AppPageHeader {
         id: head
         width: parent.width
         c: page.c
         title: page.room ? page.room.name : ""
-        subtitle: !page.room ? "" : !page.lights.length ? "No lights yet"
+        subtitle: !page.room ? "" : !page.lights.length ? (page.sections.length ? "" : "Nothing here yet")
                 : page.onCount === 0 ? (page.lights.length === 1 ? "Off" : "All " + page.lights.length + " off")
                 : page.onCount + " of " + page.lights.length + " on"
         AppButton {
             visible: page.lights.length > 0
             c: page.c; large: true
-            glyph: "power"; label: page.width < 480 ? "" : page.onCount ? "All off" : "All on"
-            compact: page.width < 480
+            glyph: "power"; label: page.onCount ? "All off" : "All on"
+            compact: page.width < 520
             tip: page.onCount ? "Turn the room's lights off" : "Turn the room's lights on"; keys: "a"
             onClicked: page.store.switchRoom(page.room)
         }
         AppButton {
             visible: !!page.room
-            c: page.c; large: true; strong: page.room && !page.lights.length
-            glyph: "plus"; label: page.width < 480 ? "" : "Add light"
-            compact: page.width < 480
-            tip: "A light from Home Assistant"; keys: "n"
-            onClicked: page.addLight()
+            c: page.c; large: true; strong: page.room && !page.sections.length
+            glyph: "plus"; label: "Add"
+            compact: page.width < 520
+            tip: "A light or anything else from Home Assistant"; keys: "n"
+            onClicked: page.addAsked()
+        }
+        AppButton {
+            visible: !!page.room
+            c: page.c; large: true
+            glyph: "ellipsis"
+            tip: "Change the page"; keys: "m"
+            onClicked: page.menuAsked()
         }
     }
 
-    ListView {
+    Flickable {
         id: list
         TouchScroll { view: list }
         anchors.top: head.bottom; anchors.topMargin: 14
@@ -51,35 +135,33 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right
         anchors.leftMargin: page.c.pad; anchors.rightMargin: page.c.pad
         clip: true
-        spacing: 2
+        contentWidth: width
+        contentHeight: column.height
         bottomMargin: 12
-        model: page.lights
-        currentIndex: page.index
         boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: 0
-        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-        delegate: LightRow {
-            required property var modelData
-            required property int index
-            width: ListView.view.width
-            c: page.c
-            entry: modelData
-            label: page.store.nameOf(page.room, modelData)
-            light: page.store.stateOf(modelData.id)
-            missing: !!page.store.gone[modelData.id]
-            selected: index === page.index
-            active: page.active && index === page.index
-            onClicked: page.picked(index)
-            onToggled: page.store.toggle(modelData.id)
-            onDimmed: p => page.store.setBright([modelData.id], p)
+        Column {
+            id: column
+            width: list.width
+            readonly property Item host: page        // in the delegate `page` is its own property
+            Repeater {
+                model: page.sections
+                delegate: SectionView {
+                    required property var modelData
+                    required property int index
+                    width: column.width
+                    page: column.host
+                    section: modelData
+                    first: index === 0
+                }
+            }
         }
     }
 
     AppEmpty {
         anchors.centerIn: parent
         c: page.c
-        visible: !!page.room && !page.lights.length
-        title: "No lights in " + (page.room ? page.room.name : "this room") + "."
-        text: "Press n to add one from Home Assistant."
+        visible: !!page.room && !page.sections.length
+        title: "Nothing in " + (page.room ? page.room.name : "this room") + " yet."
+        text: "Press n to add a light, or anything else, from Home Assistant."
     }
 }

@@ -35,3 +35,22 @@ function reached(lights, ids) {
     for (const id of ids) { out[id] = true; for (const m of leaves(lights, id)) out[m] = true }
     return Object.keys(out)
 }
+
+// Several lights as one block (#5068), a group among them opened to its own: { on, bright (of those on), dimmable,
+// usable (one at least can be reached), lit (how many are on), of (how many there are) }
+function together(lights, ids) {
+    const own = {}
+    for (const id of ids) for (const m of leaves(lights, id)) own[m] = lights[m]
+    const all = Object.keys(own).map(m => own[m])
+    const reach = all.filter(l => l.state !== "unavailable"), lit = reach.filter(l => l.on)
+    const dims = lit.filter(l => l.dimmable), of = dims.length ? dims : lit
+    return { on: lit.length > 0, bright: of.length ? of.reduce((sum, l) => sum + l.bright, 0) / of.length : 0,
+             dimmable: reach.some(l => l.dimmable), usable: reach.length > 0, lit: lit.length, of: all.length }
+}
+
+// The per cent a key's step takes a light (or several as one) to: 10 a step, from off → at 10; toEnd: the lowest or full
+function stepped(l, d, toEnd) {
+    if (toEnd) return d > 0 ? 100 : 1
+    const now = l.on ? Math.round(l.bright * 100) : 0
+    return Math.max(d < 0 && now > 10 ? 1 : 0, Math.min(100, now + 10 * d))
+}
