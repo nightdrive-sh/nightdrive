@@ -265,6 +265,33 @@ class Set(Base):
         self.set(pages=[{"id": "study", "sections": [{"blocks": [shown]}]}], remove=["hall"])      # moved, whole
         self.assertEqual(self.page("study")["sections"][0]["blocks"], [NEWER])
 
+    def test_made_again_it_is_the_same(self):
+        """Two of Claude's changes undone and redone from their one notification: the second fits after the first again"""
+        first = {"rev": history.rev(layout.stored()), "pages": [{"id": "study", "sections": [{"blocks": [{"type": "lights"}]}]}, {"name": "Attic"}]}
+        said = self.run_("set", stdin=first)
+        second = {"rev": said["rev"], "pages": [{"id": "kitchen", "name": "K"}]}
+        self.run_("set", stdin=second)
+        end = layout.stored()
+        history.turn(None, True)
+        history.turn(None, True)
+        self.run_("set", stdin=first)
+        self.run_("set", stdin=second)
+        self.assertEqual(layout.stored(), end)
+
+    def test_left_out_isnt_emptied(self):
+        self.assertIn("give its blocks", self.refused(pages=[{"id": "hall", "sections": [{"id": "s1", "title": "Ways in"}]}]))
+        for lights in (False, "", {}):
+            self.assertIn("lights is a list", self.refused(pages=[{"id": "kitchen", "lights": lights}]))
+
+    def test_an_id_that_is_no_text(self):
+        self.assertIn("no block ['x']", self.refused(pages=[{"id": "study", "sections": [{"blocks": [{"id": ["x"], "type": "lights"}]}]}]))
+
+    def test_the_same_id_on_two_pages_stays(self):
+        lock = {"id": "b1", "type": "lock", "entity": "lock.front_door"}
+        layout.save([{"id": p, "name": p, "lights": [], "sections": [{"id": "s", "blocks": [lock]}]} for p in ("a", "b")])
+        same = [claude.page(r, self.things()) for r in layout.stored()]
+        self.assertIn("like that already", self.refused(pages=same))
+
     def test_nothing_to_change(self):
         self.assertIn("like that already", self.refused(pages=[{"id": "hall", "name": "Hall"}]))
 
@@ -324,6 +351,18 @@ class Presence(Base):
             return self.refused(pages=[{"id": "study", "sections": [{"blocks": [{"type": kind, "entity": eid}]}]}]).replace(eid, "X")
         none = add("binary_sensor.nothing")
         self.assertEqual({add("binary_sensor.hall_eye"), add("sensor.phone_ssid"), add("input_boolean.someone_in", "switch")}, {none})
+
+    def test_a_name_that_would_hide_it(self):
+        self.assertIn("Give it another", self.refused(pages=[{"id": "study", "sections": [{"blocks": [
+            {"type": "sensor", "entity": "binary_sensor.back_door", "name": "Home back door"}]}]}]))
+
+    def test_undone_in_the_window_first(self):
+        self.set(pages=[{"id": "kitchen", "name": "K"}])
+        vid = history.made[0]
+        history.turn(None, True)
+        before = layout.stored()
+        self.assertEqual(self.run_("back", str(vid))["turned"]["id"], vid)      # the notification's Undo: no failure
+        self.assertEqual(layout.stored(), before)
 
     def test_moved_whole_or_left(self):
         self.assertIn("must stay", self.refused(pages=[{"id": "hall", "sections": [{"blocks": [{"id": "x1", "type": "hologram"}]}]}]))

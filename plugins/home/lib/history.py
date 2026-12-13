@@ -164,6 +164,10 @@ def turn(vid, undo):
             v = next((v for v in all_ if v["id"] == vid), None)
             if not v:
                 raise Refused(f"no change {vid} in the last {KEEP}")
+            if undo and v["undone"] and os.environ.get("NIGHTDRIVE_MCP") == "1":
+                # Claude's change, taken back with ⌘Z in the window already: its notification's Undo has what it wants, and
+                # goes on to the others it stands for (config/mcp/batch.py stops at one that fails)
+                return layout.stored() or [], v
             if bool(v["undone"]) == undo:
                 raise Refused(f"{v['what']}: undone already" if undo else f"{v['what']}: it isn't undone")
         elif undo:

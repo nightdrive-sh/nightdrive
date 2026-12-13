@@ -43,7 +43,11 @@ def rest(old, known):
 class Change:
     def __init__(self, rooms, asked, things):
         self.rooms, self.things, self.wrong = {r["id"]: r for r in rooms}, things, []
+        # New ids are worked out from the layout they are added to, not at random: the same change made again (the redo of
+        # Claude's notification) gives the same pages, so a later change, made to those, fits after it too
+        self.rev, self.made = history.rev(rooms), 0
         self.ids = {}           # "new…" → the id the page got
+        self.news = set()       # the ids of the new pages
         self.placed = {}        # (page, block) of each kept block → where it is put
         self.icons = icons()
         # Already on a page: it may stay, and move, though Home Assistant has it no longer
@@ -61,6 +65,10 @@ class Change:
 
     def no(self, where, why):
         self.wrong.append(f"{where}: {why}" if where else why)
+
+    def fresh(self, letter, taken):
+        self.made += 1
+        return sections.worked_out(letter, taken, self.rev, self.made)
 
     def listed(self, key):
         got = self.asked.get(key)
@@ -129,7 +137,10 @@ class Change:
                 self.no(where, f"no block {bid!r}: leave id out of a new one")
             elif (home, bid) in used:
                 self.no(where, f"block {bid} is given twice")
-            used.add((home, bid))
+            if old:
+                used.add((home, bid))
+            else:
+                del given["id"]
         if old and claude.kept(old, self.things):
             if set(given) - {"id", "type", "kept"} or given.get("type", old["type"]) != old["type"]:
                 self.no(where, f"block {bid} can be moved but not changed: give it as it came")
@@ -144,6 +155,9 @@ class Change:
         self.extra(where, given, (*claude.BLOCK, *blocks.TYPES[given["type"]].get("flags", [])))
         for eid in blocks.entities(given):
             self.entity(where, eid)
+            if "name" in given and not self.things.hides(eid) and self.things.hides(eid, given["name"]):
+                self.no(where, f"the name {given['name']!r} says whether anyone is home, which the user's Access keeps from you: "
+                        "you couldn't see the block again. Give it another")
         if "glyph" in given:
             self.glyph(where, given["glyph"], (old or {}).get("glyph"))
         return {**(rest(old, KNOWN) if old and old["type"] == given["type"] else {}), **given}
@@ -155,7 +169,9 @@ class Change:
         olds = {s["id"]: s for s in self.rooms.get(rid, {}).get("sections", [])}
         if len(given) > max(sections.MAX_SECTIONS, len(olds)):
             self.no(where, f"a page has at most {sections.MAX_SECTIONS} sections")
-        out, taken, seen = [], {b for _, b in used} | set(olds), set()
+        # A block's id that is the page's own is always that block (old_block looks there first), and stays
+        own = {b["id"] for s in olds.values() for b in s["blocks"]}
+        out, taken, seen = [], own | set(olds), set()
         for i, s in enumerate(given):
             at = f"{where}, section {i + 1}"
             if not isinstance(s, dict):
@@ -167,7 +183,7 @@ class Change:
             if "id" in s and (not old or s["id"] in seen):
                 self.no(at, f"no section {s['id']!r} on the page, or it is given twice: leave id out of a new one")
             seen.add(old["id"] if old else None)
-            sec = {**rest(old, (*claude.SECTION, "blocks")), "id": old["id"] if old else sections.fresh("s", taken)}
+            sec = {**rest(old, (*claude.SECTION, "blocks")), "id": old["id"] if old else self.fresh("s", taken)}
             taken.add(sec["id"])
             if "title" in s:
                 sec["title"] = self.text(at, "title", s["title"])
@@ -179,9 +195,9 @@ class Change:
                 self.no(at, "closed is true or false")
             elif s.get("closed"):
                 sec["closed"] = True
-            got = s.get("blocks", [])
-            if not isinstance(got, list):
-                self.no(at, "blocks is a list")
+            got = s.get("blocks")
+            if not isinstance(got, list):       # left out isn't none: that would empty the section
+                self.no(at, "give its blocks, a list, all of them")
                 got = []
             if len(got) > max(sections.MAX_BLOCKS, len(old["blocks"]) if old else 0):
                 self.no(at, f"a section holds at most {sections.MAX_BLOCKS} blocks")
@@ -189,8 +205,8 @@ class Change:
             for j, b in enumerate(got):
                 b = self.block(f"{at}, block {j + 1}", rid, b, used)
                 if b:
-                    if "id" not in b or b["id"] in taken:      # a moved one's may be taken here
-                        b["id"] = sections.fresh("b", taken)
+                    if "id" not in b or (b["id"] in taken and b["id"] not in own):      # a moved one's may be taken here
+                        b["id"] = self.fresh("b", taken)
                     taken.add(b["id"])
                     sec["blocks"].append(b)
             out.append(sec)
@@ -207,7 +223,8 @@ class Change:
         if not old:
             if rid is not None and not (isinstance(rid, str) and rid.startswith("new")):
                 self.no(where, f"no page {rid!r}: a new one has no id, or one that begins \"new\"")
-            fresh = layout.new_id([{"id": r} for r in [*self.rooms, *self.ids.values()]])
+            fresh = self.fresh("r", {*self.rooms, *self.news})
+            self.news.add(fresh)
             if isinstance(rid, str):
                 if rid in self.ids:
                     self.no(where, f"two new pages are called {rid}")
@@ -226,7 +243,7 @@ class Change:
                 if given[key] is not None:
                     new[key] = self.text(where, key, given[key])
         if "lights" in given:
-            new["lights"] = self.lights(where, given["lights"] or [])
+            new["lights"] = self.lights(where, [] if given["lights"] is None else given["lights"])
         if "sections" in given:
             new.pop("sections", None)
             if given["sections"] is not None:

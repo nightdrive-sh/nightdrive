@@ -48,7 +48,7 @@ A page can be split into sections (`m` › New section), each with a name, as ro
 
 ## Taking a change back
 
-Home keeps the last 50 changes of your rooms on this computer, yours and Claude's, also over a restart. ⌘Z takes them back one by one and says what each was. A change touches only its own rooms, and one whose room has changed since (on another computer, say) isn't taken back, so nothing newer is lost. `nighthome layout versions` lists them, and `nighthome layout back ID` takes back an older one.
+Home keeps the last 50 changes of your rooms on this computer, yours and Claude's, also over a restart. ⌘Z takes them back one by one and says what each was. A change touches only its own rooms, and one whose room has changed since (on another computer, say) isn't taken back, so nothing newer is lost: ⌘Z says so and stops there. `nighthome layout versions` lists the changes, and `nighthome layout back ID` takes back an older one.
 
 ## With Claude
 
