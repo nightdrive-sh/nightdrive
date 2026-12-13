@@ -267,7 +267,7 @@ Item {
         menuWidth: 240
         rowHeight: 32
         search: false
-        hint: "The cards on a line share its width"
+        hint: "Never wider than the page"
         // 1–5 and f pick at once
         keyFilter: e => {
             const i = items.findIndex(x => x.keys === e.text)

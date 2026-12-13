@@ -4,7 +4,7 @@ so will Claude's tool (#5069), so none of them can know a type the others don't.
 
 A block is {id, type, entity | entities, name?, glyph?, width?, …}. `name` and `glyph` are the user's own; without them
 the window shows Home Assistant's name and the type's glyph. `width` is how many cards wide it is in a section shown as
-cards (#5088), whose lines the window fills: their cards share the width by it (#5098). What a block says never decides whether opening something asks: that is read from the entity each time
+cards (#5088), whose columns fill the page's width (#5098). What a block says never decides whether opening something asks: that is read from the entity each time
 (guard.py).
 """
 import re

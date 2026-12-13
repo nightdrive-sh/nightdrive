@@ -3,8 +3,8 @@ import qs
 import "Page.js" as Page
 
 // A section of a page (#5068): its name, which folds it (one that is `closed` starts so), and its blocks, as rows or as
-// cards, two abreast even on a page 320 px wide. The cards of a line share the whole width (#5098), one that is as wide
-// as several (a block's `width`, #5088) taking as many shares of it. A group opened among cards takes a line of its own.
+// cards, two abreast even on a page 320 px wide. The cards stand on columns of the whole width (#5098, Page.widths), one
+// as wide as several (a block's `width`, #5088) taking as many of them. A group opened among cards takes a line of its own.
 Column {
     id: root
     required property Item page          // RoomPage
