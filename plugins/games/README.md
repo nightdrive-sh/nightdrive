@@ -13,11 +13,13 @@ screen and the controller.
 | ← → ↑ ↓ | d-pad, left stick | Pick a game |
 | `Enter` | A | Play it, or install one not installed |
 | `Tab`, `⇧Tab` | LB, RB | Installed · Library |
+| `M` | Y (PlayStation: triangle) | Game Mode on or off |
 | `Esc` | B, or the Xbox button again | Close |
 
 - **The games** are the apps whose category is Game (one of your own, a Flatpak game) and the games Steam has installed. A game Steam is still downloading shows how far; A opens it in Steam, which goes on downloading.
 - **Installed · Library:** the window opens in Installed. Library has every game you own in Steam too (not those you hid in Steam, nor its tools, demos and soundtracks), the ones not installed marked so; A on one opens Steam's install dialog and the window closes, and the game then shows in Installed as it downloads. Each view keeps its own picked game.
 - **A game that is running** says so under its cover, and A switches to its window instead of starting it again (from the Launcher and `nightdrive games launch` too). Games knows a window by the class in the game's `.desktop` file (`StartupWMClass`) or by having started it.
+- **Game Mode**, the switch at the top right, keeps the CPU at full speed, so games don't stutter. It is the one in Settings ([Game Mode](../../docs/desktop.md#games)), and stays on after the game until you turn it off. No switch: this computer has no performance profile (tuned-ppd).
 - **Steam games** start through Steam, which may take a while, more so on an ARM Mac, where Steam runs emulated. A notification says it is on its way.
 - **The Xbox button** works with any controller that has one (Xbox, PlayStation), over Bluetooth or a cable, also after it reconnects. While a Steam game runs, the button is Steam's. While Games shows, the controller moves only in it: a game behind it doesn't see the presses.
 - **A cover of your own** for a game that isn't Steam's: in its `.desktop` file (`~/.local/share/applications`), `X-Nightdrive-Cover=/path/cover.png`, a 2:3 picture such as 600×900, and if you like `X-Nightdrive-Hero=/path/backdrop.png`, a wide one shown behind the covers (without it, the cover is). Without them the card shows the game's icon.

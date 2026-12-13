@@ -75,7 +75,7 @@ Usage: games [command]
   (none), open     open Games, or bring it forward if it is open
   tv               open it in the controller's mode (LB RB by the tabs)
   home             the Xbox button: open in the controller's mode, or close when it is showing
-  pad BUTTON       the controller in the window: up, down, left, right, a, b, lb, rb (prints ok, or nothing when it isn't showing)
+  pad BUTTON       the controller in the window: up, down, left, right, a, b, lb, rb, y (prints ok, or nothing when it isn't showing)
   state            open while the window is showing and has the focus, else nothing
   install          Games among the desktop's apps (the installer)
   uninstall        take it out again

@@ -11,7 +11,7 @@
 #   game-mode status [--json]           on | off  ({state, available, profile})
 #   game-mode on|off|toggle [--json] [--by WHO]
 # on, off and toggle ask the signal bus first (gamemode.request {on, by}, docs/signals.md, #3759): a rule may hold or
-# cancel it (exit 1). WHO is what asked: launcher, claude, command (default). The gamemode state comes from ppd's
+# cancel it (exit 1). WHO is what asked: launcher, games, claude, command (default). The gamemode state comes from ppd's
 # profile itself (config/signals/sensors/devices.py), so a change made elsewhere is told too.
 set -uo pipefail
 by=command as_json=

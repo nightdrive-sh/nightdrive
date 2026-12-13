@@ -5,8 +5,8 @@ Run by nightdrive-gamepad.service. Reads every game controller's evdev device (a
 USB, a PlayStation one: whatever has a home button and A), picking up one that connects later or again.
 
 Why it only listens: the controller is the game's. Nothing is sent anywhere while a game plays: the d-pad, A, B and
-the bumpers (LB RB: the app's Installed · Library, #4453) go to Games (`games pad`, or the Launcher's `qs ipc call games …`: GamesLevels.qml) only after the Xbox button opened it,
-and then the controllers are grabbed (EVIOCGRAB), so a game behind it doesn't see them either. They are let go as soon
+the bumpers (LB RB: the app's Installed · Library, #4453) and Y (its Game Mode, #4589) go to Games (`games pad`, or the
+Launcher's `qs ipc call games …`: GamesLevels.qml) only after the Xbox button opened it, and then the controllers are grabbed (EVIOCGRAB), so a game behind it doesn't see them either. They are let go as soon
 as Games closes or loses the focus, by B, a game starting, Esc or a click: while grabbed, it is asked twice a second.
 While a Steam game runs the button is the Steam overlay's (games_library.steam_game_running), so nothing happens here.
   gamepad-home            run (the service)
@@ -38,9 +38,18 @@ HOME_DEBOUNCE = 0.35  # s: one press may come as both BTN_MODE and KEY_HOMEPAGE,
 HOME_KEYS = {E.BTN_MODE, E.KEY_HOMEPAGE}
 # A d-pad that comes as buttons (some controllers' drivers) rather than the hat's axes: its (x, y)
 DPAD_KEYS = {E.BTN_DPAD_UP: (0, -1), E.BTN_DPAD_DOWN: (0, 1), E.BTN_DPAD_LEFT: (-1, 0), E.BTN_DPAD_RIGHT: (1, 0)}
-# Buttons sent as they are while armed: A, B, and the bumpers, which switch the Games app's views (the Launcher's page
-# answers them with nothing)
+# Buttons sent as they are while armed: A, B, the bumpers, which switch the Games app's views, and Y, its Game Mode (the
+# Launcher's page does nothing with the last three)
 BUTTONS = {E.BTN_SOUTH: "a", E.BTN_EAST: "b", E.BTN_TL: "lb", E.BTN_TR: "rb"}
+# Y's code depends on the driver: the kernel's BTN_Y is BTN_WEST, which xpad and the Bluetooth controllers send for the
+# top button, but a PlayStation controller's triangle, in the same place, is BTN_NORTH (and its square BTN_WEST)
+SONY = 0x054C
+
+
+def button_name(code, vendor):
+    if code == (E.BTN_NORTH if vendor == SONY else E.BTN_WEST):
+        return "y"
+    return BUTTONS.get(code)
 
 
 def is_pad(dev):
@@ -163,8 +172,8 @@ class Pads:
         if ev.type == E.EV_KEY and ev.value == 1:
             if ev.code in HOME_KEYS:
                 self.home()
-            elif self.armed and ev.code in BUTTONS:
-                self.send(BUTTONS[ev.code])
+            elif self.armed and button_name(ev.code, dev.info.vendor):
+                self.send(button_name(ev.code, dev.info.vendor))
             elif self.armed and ev.code in DPAD_KEYS:
                 self.hat = DPAD_KEYS[ev.code]
                 self.direction()

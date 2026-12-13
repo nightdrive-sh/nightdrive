@@ -21,12 +21,12 @@
       "summary": "Someone asked to turn Game mode on or off: a rule may hold it (a card: Continue / Cancel, a minute at most) or cancel it; with none, it happens at once.",
       "data": {
         "on": "true to turn it on, false to turn it off",
-        "by": "what asked: launcher (Settings), claude, command"
+        "by": "what asked: launcher (Settings), games (the Games window), claude, command"
       },
       "examples": [
         "when I turn Game mode on, turn Do Not Disturb on too"
       ],
-      "source": "nightdrive game-mode (config/hypr/scripts/game-mode), Settings › Hardware, Claude (#3759)"
+      "source": "nightdrive game-mode (config/hypr/scripts/game-mode), Settings › Hardware, the Games window, Claude (#3759)"
     },
     {
       "name": "lowpower.request",

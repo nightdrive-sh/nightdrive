@@ -13,6 +13,8 @@ import qs.kit
 // Two views (#4453): Installed, what plays now (and what Steam downloads), where it opens, and Library, every game you
 // own in Steam too, the uninstalled ones dimmed; A on one of those opens Steam's install dialog. Tab, or LB and RB,
 // switch them (ViewTabs.qml), and each keeps its own picked game.
+// At the top right Game Mode's switch (#4589; GameMode.qml its state, GameModeSwitch.qml its looks): M, or the
+// controller's Y. On a machine without the performance profile it isn't there.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -33,6 +35,10 @@ ShellRoot {
                 closeTimer.restart()
             }
             onErrorChanged: if (error !== "") toast.show(error, { danger: true })
+        }
+        GameMode {
+            id: gameMode
+            onFailed: why => toast.show(why, { danger: true })
         }
         // A moment for the toast, then away: the game's window comes up in the window's place
         Timer { id: closeTimer; interval: 900; onTriggered: Qt.quit() }
@@ -92,12 +98,13 @@ ShellRoot {
             target: "games"
             // `games tv`: the controller's mode, with LB and RB by the tabs
             function tv(on: bool): void { win.tv = on; grid.forceActiveFocus() }
-            // The controller (gamepad-home): up, down, left, right, a, b, lb, rb (the views). "ok"
+            // The controller (gamepad-home): up, down, left, right, a, b, lb, rb (the views), y (Game Mode). "ok"
             function pad(button: string): string {
                 if (button === "a") win.play()
                 else if (button === "b") Qt.quit()
                 else if (button === "lb") win.setView(win.view - 1)
                 else if (button === "rb") win.setView(win.view + 1)
+                else if (button === "y") gameMode.toggle()
                 else win.move(button)
                 return "ok"
             }
@@ -133,6 +140,7 @@ ShellRoot {
             anchors { left: parent.left; top: parent.top; leftMargin: win.margin; topMargin: Math.round(22 * win.k) }
         }
         ViewTabs {
+            id: tabs
             anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: title.verticalCenter }
             visible: store.loaded
             c: win.look
@@ -141,6 +149,17 @@ ShellRoot {
             current: win.view
             options: [{ label: "Installed", count: store.installed.length }, { label: "Library", count: store.library.length }]
             onPicked: i => win.setView(i)
+        }
+        GameModeSwitch {
+            anchors { right: parent.right; rightMargin: win.margin; verticalCenter: title.verticalCenter }
+            visible: gameMode.available
+            c: win.look
+            k: win.k
+            tv: win.tv
+            on: gameMode.on
+            busy: gameMode.busy
+            room: win.width - win.margin - (tabs.x + tabs.width) - Math.round(16 * win.k)
+            onToggled: gameMode.toggle()
         }
 
         GridView {
@@ -191,6 +210,11 @@ ShellRoot {
             Keys.onRightPressed: win.move("right")
             Keys.onUpPressed: win.move("up")
             Keys.onDownPressed: win.move("down")
+            Keys.onPressed: e => {
+                if (e.key !== Qt.Key_M || e.modifiers & ~Qt.ShiftModifier || e.isAutoRepeat) return
+                gameMode.toggle()
+                e.accepted = true
+            }
             Keys.onTabPressed: win.setView((win.view + 1) % win.views.length)
             Keys.onBacktabPressed: win.setView((win.view + win.views.length - 1) % win.views.length)
         }
