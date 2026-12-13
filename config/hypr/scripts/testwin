@@ -137,13 +137,13 @@ def make_home(name, args):
         print("testwin: --real-home: the program runs on your real files and session: opening it, keys sent to it and "
               "closing it may change or lose your data", file=sys.stderr)
         return {**os.environ, "NIGHTDRIVE_TESTWIN": name}
+    def note(root):     # first of all, so close() removes one left half made
+        with open(state_path(name) + ".home", "w") as f:
+            f.write(root + "\n")
     try:
-        root, env = testwin_home.make(args.copy, args.fill, window=name)
+        return testwin_home.make(args.copy, args.fill, window=name, made=note)[1]
     except testwin_home.HomeRefused as e:
         die(str(e), 2)
-    with open(state_path(name) + ".home", "w") as f:
-        f.write(root + "\n")
-    return env
 
 
 def outputs():

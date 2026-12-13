@@ -59,7 +59,7 @@ test's own in CMD: `-- env NOTES_DIR=… qs -p …`). Data for a picture:
 
 - `--fill DIR`: made-up data, DIR laid out as a home (`DIR/.local/share/nightdrive/inbox/…`)
 - `--copy PATH`: a file or folder of yours, copied to the same place (repeatable). The Hub's address, Claude's login and
-  ssh keys are never copied. A full path inside copied data still leads to your file: don't save there.
+  ssh keys are never copied, and `claude` and `ssh` refuse to run there. A full path inside copied data still leads to your file: don't save there.
 - `--real-home`: your real files and session, which the app may change or lose
 
 `nightdrive verify` runs `sandbox check` and the shots for a change together with the repo's other checks (size guard,

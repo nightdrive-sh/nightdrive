@@ -6,7 +6,8 @@ its own, gone once the window is closed:
 
   home/  its HOME, with every XDG folder at its default place in it. It starts empty but for the look: the theme, the
          shared settings, the region, the fonts' and GTK's settings (LOOK), all copies, and the commands the desk has in
-         ~/.local/bin, as this checkout's. `claude` there is a stand-in that refuses.
+         ~/.local/bin, as this checkout's. `claude` there is a stand-in that refuses, and so is `ssh` with those that use
+         it (REFUSED): ssh takes its keys from the user's real home whatever HOME says.
   run/   its XDG_RUNTIME_DIR: no signal bus, session bus, systemd, sound, Hyprland socket or Quickshell of the user's.
          Only Wayland's socket is reached, by its full path (WAYLAND_DISPLAY).
 
@@ -33,15 +34,20 @@ XDG = {"XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": ".local/share", "XDG_STATE
 LOOK = (".cache/nightdrive/theme.json", ".config/nightdrive/settings", ".config/locale.conf", ".config/gtk-3.0",
         ".config/gtk-4.0", ".config/qt6ct", ".config/kdeglobals", ".config/dconf/user")
 # Never copied, whatever --copy names: the Hub's address and key, Claude's login and runs, keys to other machines. A
-# name ending in * matches any that starts so. The settings' .git is there for its remote (nightdrive sync)
+# name ending in * matches any that starts so. The settings' .git is there for its remote (nightdrive sync), and
+# .local/bin for the real claude: commands() makes the window's own
 NEVER = (".config/nightdrive/hub.json", ".config/nightdrive/settings/.git", ".local/state/nightdrive/hub", ".claude*",
-         ".config/anthropic", ".ssh", ".gnupg", ".local/share/keyrings")
+         ".config/anthropic", ".ssh", ".gnupg", ".local/share/keyrings", ".local/bin")
+# Nor a file of these names: a run's pid in copied Tasks data is the user's own live one, which Stop would end
+NEVER_NAMES = (".pid", ".hold")
 # A Claude session's and the user's session's, which name no path of theirs (those that do go by their value: inside()).
 # CLAUDECODE stays: our commands take it as "not the user's own" and leave their windows alone (#4445)
 DROP = ("HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "NIGHTDRIVE_TASK", "NIGHTDRIVE_PM", "NIGHTDRIVE_MCP",
         "NIGHTDRIVE_RUNS", "NIGHTDRIVE_CHAT", "NIGHTDRIVE_TASKS_BY", "NIGHTDRIVE_SIGNALS")
 DROP_PREFIXES = ("CLAUDE_", "ANTHROPIC_")
-NO_CLAUDE = "#!/bin/sh\necho 'Claude is not run from a test window (nightdrive testwin)' >&2\nexit 1\n"
+DROP_SUFFIXES = ("_TOKEN", "_API_KEY")
+REFUSED = ("claude", "ssh", "scp", "sftp", "rsync")     # commands that would act as the user
+STAND_IN = "#!/bin/sh\necho \"${0##*/} isn't run from a test window (nightdrive testwin)\" >&2\nexit 1\n"
 
 
 class HomeRefused(Exception):
@@ -84,13 +90,19 @@ def never(path, env):
 
 class Copier:
     """Files and folders copied as plain ones: a link becomes what it leads to, so nothing in the throwaway home leads
-    back. Sockets, pipes and dangling links are left out, and what NEVER names."""
-    def __init__(self, env):
-        self.env, self.left = env, MAX_COPY
+    back. Sockets, pipes and dangling links are left out, and what NEVER and NEVER_NAMES name; with made_up (--fill,
+    which may itself lie in a folder of those) only where a link leads there."""
+    def __init__(self, env, made_up=False):
+        self.env, self.made_up, self.left = env, made_up, MAX_COPY
+
+    def skip(self, src, real):
+        if self.made_up and not os.path.islink(src):
+            return False
+        return src.endswith(NEVER_NAMES) or never(src, self.env) or never(real, self.env)
 
     def copy(self, src, dst, above=()):
         real = os.path.realpath(src)
-        if never(src, self.env) or never(real, self.env):
+        if self.skip(src, real):
             return
         try:
             st = os.stat(src)
@@ -142,33 +154,37 @@ def repo_commands(repo):
 
 
 def commands(home, env, repo):
-    """home's ~/.local/bin: the commands the user has in theirs (what is installed shows as on the desk), each as this
+    """home's ~/.local/bin, made after every copy, which would write through these links: the commands the user has in theirs (what is installed shows as on the desk), each as this
     checkout's, so the window runs the code it tests, or the system's (deck). One of neither is left out: it may have
-    the user's login beside it."""
+    the user's login beside it. A made-up one of --fill's stays."""
     folder, theirs = os.path.join(home, ".local/bin"), os.path.join(env["HOME"], ".local/bin")
-    os.makedirs(folder, mode=0o700)
+    os.makedirs(folder, mode=0o700, exist_ok=True)
     ours = repo_commands(repo)
-    for n in {"nightdrive", *(os.listdir(theirs) if os.path.isdir(theirs) else ())} - {"claude"}:
+    for n in {"nightdrive", *(os.listdir(theirs) if os.path.isdir(theirs) else ())} - {*REFUSED, *os.listdir(folder)}:
         real = os.path.realpath(os.path.join(theirs, n))
         if n in ours:
             os.symlink(ours[n], os.path.join(folder, n))
         elif os.path.isfile(real) and not inside(real, os.path.realpath(env["HOME"])):
             os.symlink(real, os.path.join(folder, n))
-    write(os.path.join(folder, "claude"), NO_CLAUDE, 0o755)
+    for n in REFUSED:
+        if n == "claude" or not os.path.exists(os.path.join(folder, n)):
+            write(os.path.join(folder, n), STAND_IN, 0o755)
     # The apps run the desktop's scripts by this path (NdSettings, Games)
     os.makedirs(os.path.join(home, ".config/hypr"), mode=0o700, exist_ok=True)
-    os.symlink(os.path.join(repo, "config/hypr/scripts"), os.path.join(home, ".config/hypr/scripts"))
+    scripts = os.path.join(home, ".config/hypr/scripts")
+    shutil.rmtree(scripts, ignore_errors=True)      # a copy of the live ones (--copy .config/hypr)
+    os.symlink(os.path.join(repo, "config/hypr/scripts"), scripts)
 
 
 def environment(root, env):
-    """The test program's environment, from env (the caller's). A variable that leads into the user's home or runtime
-    folder is dropped (NOTES_DIR, CLAUDE_CONFIG_DIR, SSH_AUTH_SOCK): one meant for the test goes in its command,
+    """The test program's environment, from env (the caller's). A variable that names the user's home or runtime folder
+    is dropped (NOTES_DIR, SSH_AUTH_SOCK, PULSE_SERVER=unix:/run/user/…), and a token: one meant for the test goes in its command,
     `-- env NOTES_DIR=… CMD`."""
     real, run = env["HOME"], env.get("XDG_RUNTIME_DIR")
-    ours = lambda v: inside(v, real) or bool(run) and inside(v, run)
+    ours = lambda v: any(d and d != "/" and (v == d or d.rstrip("/") + "/" in v) for d in (real, run))
     out = {k: v for k, v in env.items()
-           if k not in DROP and not k.startswith(DROP_PREFIXES) and (k in ("PWD", "XAUTHORITY") or
-                                                                     not (v.startswith("/") and ours(v)))}
+           if k not in DROP and not k.startswith(DROP_PREFIXES) and not k.endswith(DROP_SUFFIXES) and
+           (k in ("PWD", "XAUTHORITY") or not ours(v))}
     home, rundir = os.path.join(root, "home"), os.path.join(root, "run")
     out.update(HOME=home, XDG_RUNTIME_DIR=rundir, **{var: os.path.join(home, d) for var, d in XDG.items()})
     # An address that leads nowhere, not none: without one D-Bus finds or starts a bus by DISPLAY (#4751)
@@ -184,13 +200,15 @@ def environment(root, env):
     return out
 
 
-def make(copy=(), fill=None, env=None, repo=REPO, window=None):
+def make(copy=(), fill=None, env=None, repo=REPO, window=None, made=None):
     """A throwaway home: (its folder, the environment for the program in it). copy: the user's own paths, full or from
-    their home; fill: a folder laid out as a home. window: the test window's name. HomeRefused when it can't be made, with
-    nothing left behind."""
+    their home; fill: a folder laid out as a home. window: the test window's name. made: called with its folder before
+    anything is in it, to note what to remove. HomeRefused when it can't be made, with nothing left behind."""
     env = dict(os.environ if env is None else env)
     root = tempfile.mkdtemp(prefix=PREFIX)     # 0700
     try:
+        if made:
+            made(root)
         home, run = os.path.join(root, "home"), os.path.join(root, "run")
         # AppTestKeys writes its NAME.quiet here, and Quickshell's FileView makes no folders
         os.makedirs(os.path.join(run, "nightdrive/testwin"), mode=0o700)
@@ -201,8 +219,6 @@ def make(copy=(), fill=None, env=None, repo=REPO, window=None):
         look = Copier(env)
         for rel in LOOK:
             look.copy(source(rel, env), os.path.join(home, rel))
-        write(os.path.join(home, ".config/fontconfig/fonts.conf"), fonts_conf(env))
-        commands(home, env, repo)
         more = Copier(env)
         for given in copy:
             src = os.path.normpath(os.path.join(env["HOME"], os.path.expanduser(given)))
@@ -210,15 +226,19 @@ def make(copy=(), fill=None, env=None, repo=REPO, window=None):
             if rel in (None, "."):
                 raise HomeRefused(f"--copy {given}: a file or folder in your home (made-up data: --fill DIR)")
             if never(src, env) or never(os.path.realpath(src), env):
-                raise HomeRefused(f"--copy {given}: never copied, it would let the test reach the Hub, Claude or "
-                                  "another machine as you")
+                raise HomeRefused(f"--copy {given}: never copied: it would let the test reach the Hub, Claude or "
+                                  "another machine as you (the commands in ~/.local/bin are there already)")
             if not os.path.exists(src):
                 raise HomeRefused(f"--copy {given}: no such file or folder")
             more.copy(src, os.path.join(home, rel))
         if fill:
             if not os.path.isdir(fill):
                 raise HomeRefused(f"--fill {fill}: no such folder")
-            more.copy(os.path.abspath(fill), home)
+            if inside(os.path.realpath(env["HOME"]), os.path.realpath(fill)):
+                raise HomeRefused(f"--fill {fill}: your own home is in it (--copy PATH for a part of it)")
+            Copier(env, made_up=True).copy(os.path.realpath(fill), home)
+        write(os.path.join(home, ".config/fontconfig/fonts.conf"), fonts_conf(env))
+        commands(home, env, repo)
         child = environment(root, env)
         if window:
             child["NIGHTDRIVE_TESTWIN"] = window
@@ -226,7 +246,7 @@ def make(copy=(), fill=None, env=None, repo=REPO, window=None):
     except OSError as e:
         remove(root)
         raise HomeRefused(f"no throwaway home: {e}") from e
-    except HomeRefused:
+    except BaseException:       # testwin's SystemExit on a signal too: a copy of the user's data stays nowhere
         remove(root)
         raise
 

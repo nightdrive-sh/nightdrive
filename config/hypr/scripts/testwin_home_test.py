@@ -80,10 +80,12 @@ class ThrowawayHome(unittest.TestCase):
         root, home, env = self.make(
             CLAUDE_CODE_MESSAGING_TOKEN="t", ANTHROPIC_API_KEY="k", NIGHTDRIVE_TASK="1", NIGHTDRIVE_RUNS="x",
             HYPRLAND_INSTANCE_SIGNATURE="h", NOTES_DIR=f"{self.home}/Notes", SSH_AUTH_SOCK=f"{self.run}/ssh",
+            PULSE_SERVER=f"unix:{self.run}/pulse", GH_TOKEN="t",
             XDG_STATE_HOME=f"{self.home}/state", DBUS_SESSION_BUS_ADDRESS=f"unix:path={self.run}/bus",
             CLAUDECODE="1", NIGHTDRIVE_LOCK_PREVIEW="1", DECK_BIN="/opt/deck")
         for name in ("CLAUDE_CODE_MESSAGING_TOKEN", "ANTHROPIC_API_KEY", "NIGHTDRIVE_TASK", "NIGHTDRIVE_RUNS",
-                     "HYPRLAND_INSTANCE_SIGNATURE", "NOTES_DIR", "SSH_AUTH_SOCK"):
+                     "HYPRLAND_INSTANCE_SIGNATURE", "NOTES_DIR", "SSH_AUTH_SOCK",
+                     "PULSE_SERVER", "GH_TOKEN"):
             self.assertNotIn(name, env)
         for name in ("HOME", "XDG_RUNTIME_DIR", *th.XDG):
             self.assertTrue(env[name].startswith(root + "/"), name)
@@ -141,7 +143,8 @@ class ThrowawayHome(unittest.TestCase):
             for n in dirs + names:
                 self.assertFalse(th.inside(os.path.realpath(os.path.join(d, n)), real), n)
         bin_ = os.path.join(home, ".local/bin")
-        self.assertEqual(sorted(os.listdir(bin_)), ["claude", "deck", "nightdrive", "text"])   # no nightmail: not installed
+        self.assertEqual(sorted(os.listdir(bin_)), ["claude", "deck", "nightdrive", "rsync", "scp", "sftp", "ssh",
+                                                    "text"])   # no nightmail: not installed
         self.assertEqual(os.path.realpath(os.path.join(bin_, "text")),
                          os.path.realpath(os.path.join(self.repo, "plugins/text/bin/text")))
         self.assertEqual(subprocess.run([os.path.join(bin_, "claude")], capture_output=True).returncode, 1)
@@ -158,6 +161,48 @@ class ThrowawayHome(unittest.TestCase):
             with self.assertRaises(th.HomeRefused):
                 self.make(fill="/nonexistent")
         self.assertEqual(os.listdir(tmp), [])
+
+    def test_copies_never_write_through_the_links(self):
+        """The window's commands and scripts are links to the checkout: a copy to the same place went through them."""
+        for rel in ("bin/nightdrive", "config/hypr/scripts/x"):
+            self.put(rel, "the checkout's own", self.repo, 0o755)
+        self.put(".config/hypr/scripts/x", "the live one")
+        self.put("fill/.local/bin/nightdrive", "made up", self.tmp, 0o755)
+        self.put("fill/.local/bin/claude", "made up", self.tmp, 0o755)
+        self.put("fill/.config/hypr/scripts/x", "made up", self.tmp)
+        before = snapshot(self.repo)
+        _, home, _ = self.make(".config/hypr", ".config", fill=os.path.join(self.tmp, "fill"))
+        self.assertEqual(snapshot(self.repo), before)
+        with open(os.path.join(home, ".config/hypr/scripts/x")) as f:
+            self.assertEqual(f.read(), "the checkout's own")
+        with open(os.path.join(home, ".local/bin/nightdrive")) as f:
+            self.assertEqual(f.read(), "made up")
+        with open(os.path.join(home, ".local/bin/claude")) as f:
+            self.assertEqual(f.read(), th.STAND_IN)
+
+    def test_no_live_runs_nor_the_real_claude(self):
+        self.put(".local/state/nightdrive/tasks/runs/s.pid", "1")
+        self.put(".local/state/nightdrive/tasks/runs/s.jsonl", "{}")
+        self.put(".local/bin/claude", "the real one", mode=0o755)
+        _, home, env = self.make(".local")
+        self.assertEqual(os.listdir(os.path.join(home, ".local/state/nightdrive/tasks/runs")), ["s.jsonl"])
+        for n in th.REFUSED:
+            self.assertEqual(subprocess.run([n], env=env, capture_output=True).returncode, 1, n)
+
+    def test_a_signal_while_copying_leaves_nothing(self):
+        noted = []
+        with mock.patch.object(th, "commands", side_effect=SystemExit(143)), self.assertRaises(SystemExit):
+            th.make([".local/state"], None, self.env, self.repo, made=noted.append)
+        self.assertEqual(len(noted), 1)
+        self.assertFalse(os.path.exists(noted[0]))
+
+    def test_fill_from_under_a_never_copied_folder(self):
+        self.put(".claude/jobs/1/fill/a.txt", "made up")
+        os.symlink(os.path.join(self.home, ".ssh"), os.path.join(self.home, ".claude/jobs/1/fill/keys"))
+        _, home, _ = self.make(fill=os.path.join(self.home, ".claude/jobs/1/fill"))
+        self.assertTrue(self.has(home, "a.txt"))
+        self.assertFalse(self.has(home, "keys"))
+        self.assertRaises(th.HomeRefused, self.make, fill=self.home)
 
     def test_fill(self):
         self.put("fill/.local/share/nightdrive/inbox/m.json", "made up", self.tmp)
