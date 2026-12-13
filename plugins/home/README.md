@@ -54,7 +54,7 @@ Home keeps the last 50 changes of your rooms on this computer, yours and Claude'
 
 ## With Claude
 
-Claude can arrange the rooms for you: ⌘J, or the sparkles in the page's corner, opens it beside the page. Say "bring every room into the sidebar, the most important lights first"; it asks when your request leaves something open, such as which lights matter. It sees what your pages can have and how they are now, and changes rooms, sections and what is in them; you see it in the window at once, and ⌘Z or the notification's Undo takes it back. Everything can be done by hand too.
+Claude can arrange the rooms for you: ⌘J, or the robot in the page's corner, opens it beside the page. Say "bring every room into the sidebar, the most important lights first"; it asks when your request leaves something open, such as which lights matter. It sees what your pages can have and how they are now, and changes rooms, sections and what is in them; you see it in the window at once, and ⌘Z or the notification's Undo takes it back. Everything can be done by hand too.
 
 - The conversation in the window can only read and change the pages: it has no commands, files, web or devices. It goes on from where you left it, until ⋯ › New conversation. It needs Claude Code; without it the button isn't there. Ask Claude and any Claude Code session can arrange the pages too.
 

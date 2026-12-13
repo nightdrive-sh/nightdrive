@@ -131,7 +131,7 @@ Item {
         AppButton {
             visible: page.claudeButton
             c: page.c; large: true
-            glyph: "sparkles"; label: page.claudeAsks ? "Claude asks" : ""
+            glyph: "bot"; label: page.claudeAsks ? "Claude asks" : ""
             strong: page.claudeAsks
             tip: "Arrange the pages with Claude"; keys: "⌘J"; tipAlign: "right"
             onClicked: page.claudeAsked()
