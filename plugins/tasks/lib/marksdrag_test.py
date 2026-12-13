@@ -30,11 +30,14 @@ given = sys.stdin.read() if args[0] == "batch" else None
 for one in json.loads(given) if given else [args]:
     if args[0] == "batch":
         one = one[:-1] + ["--json", one[-1]]
-    # b's move answers late, as on a slow machine (GitHub's, #5061): the ⌘Z pressed meanwhile waits for it, and
-    # undoes it, not the change before
+    # b's move answers late, as on a slow machine (GitHub's, #5061), once the window has had its ⌘Z and e's move
+    # after it (CALLS.go): the ⌘Z waits for b's and undoes it, not the change before nor e's
     if one[0] == "edit" and json.loads(os.environ["IDS"])["b"] in one:
         import time
-        time.sleep(0.8)
+        for _ in range(600):
+            if os.path.exists(os.environ["CALLS"] + ".go"):
+                break
+            time.sleep(0.05)
     if one[0] in ("move", "edit", "restore"):
         with open(os.environ["CALLS"], "a") as f:
             f.write(" ".join(one) + "\n")
@@ -110,6 +113,7 @@ DRIVER = r"""
             undoSteps.undo()
             // e dragged away after the ⌘Z, before b's move has answered: the ⌘Z is still b's, e stays in Other
             toProject(ids.e, "Other")
+            Quickshell.execDetached(["touch", Quickshell.env("CALLS") + ".go"])
             out.aloneBack = until(() => names() === "a b c d")
             wait(300)
             undoSteps.undo()

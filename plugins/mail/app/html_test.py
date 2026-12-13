@@ -202,10 +202,14 @@ ShellRoot {
                 pace = Math.min(pace, (Date.now() - t) / 3)
             }
             console.warn("PACE " + pace)
+            // The best of three, as the pace: a busy machine's stray slow moment isn't html.js's
             for (const [k, h] of Object.entries(hostile)) {
-                const t = Date.now()
-                Html.clean(h, ""); Html.clean(h, "#89f"); Html.text(h)
-                took[k] = (Date.now() - t) / 3
+                took[k] = 1e9
+                for (let r = 0; r < 3; r++) {
+                    const t = Date.now()
+                    Html.clean(h, ""); Html.clean(h, "#89f"); Html.text(h)
+                    took[k] = Math.min(took[k], (Date.now() - t) / 3)
+                }
             }
             // As Thread.qml draws a message: its text with links (links.js), the dark page and the paper
             for (const h of Object.values(cases)) {
