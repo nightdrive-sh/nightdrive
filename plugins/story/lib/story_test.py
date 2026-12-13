@@ -160,6 +160,10 @@ class StoryTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(r["md5"], md5)
         self.assertEqual((self.root / "Overview.md").read_text(), text)
+        # Asked again after a reload of the window that came before the answer: the file has it, no conflict (#5080)
+        code, r, _ = self.p("write", "Overview.md", "--json", "--md5", md5, "--expect",
+                            hashlib.md5(old.encode()).hexdigest(), stdin=text)
+        self.assertEqual((code, r["md5"]), (0, md5))
         # Saved elsewhere since: exit 3, nothing written
         code, _, _ = self.p("write", "Overview.md", "--json", "--expect", "0" * 32, stdin="mine")
         self.assertEqual(code, 3)

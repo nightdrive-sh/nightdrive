@@ -72,11 +72,12 @@ def brief(name, root, nid, text=None):
 
 def write(root, nid, text, expect=None, md5=None):
     """The file's whole text replaced, from the window's editor: only the text that arrived whole (md5), only over the
-    text the editor started from (expect: else Conflict, exit 3), through a hidden file beside it and one rename."""
+    text the editor started from (expect: else Conflict, exit 3) or this text itself (a save asked again after a reload
+    of the window, which the first had written before its answer was heard), through a hidden file beside it and one rename."""
     if md5 is not None and digest(text) != md5:
         raise StoryError(f"{nid} wasn't saved: the text didn't arrive whole, so the file was left as it was.")
     target = file_path(root, nid)
-    if expect is not None and digest(target.read_bytes().decode("utf-8", "replace")) != expect:
+    if expect is not None and digest(target.read_bytes().decode("utf-8", "replace")) not in (expect, digest(text)):
         raise Conflict(f"{nid} was saved elsewhere since you began writing: your text wasn't written over it.")
     fd, tmp = tempfile.mkstemp(prefix=".", suffix=".tmp", dir=target.parent)
     try:

@@ -190,6 +190,17 @@ Item {
         else if (dirty && !conflicted) saver.save(fileId, text, base)
     }
     function stopSaving() { autosave.stop() }
+    // What isn't known to be in its file, as plain values: the saves not answered, then what is written since (or held
+    // in a conflict). An app keeps it over a reload, which ends a save under way and empties the field, and the new
+    // window's putBack(unsaved) saves it, whatever is open there by then: load() goes on from a save not answered (#5080)
+    readonly property var unsaved: {
+        const jobs = saver.pending
+        if (!dirty) return jobs
+        const now = { kind: "save", id: fileId, command: [].concat(fileCommand), text: text, base: base }
+        const last = jobs.filter(j => saver.sameFile(j, now)).pop()      // an earlier one may hold a text gone back to
+        return last && last.text === text ? jobs : jobs.concat([now])
+    }
+    function putBack(unsaved) { saver.putBack(unsaved) }
     function aside() { keepAside(fileId, text) }
     function keepAside(id, text) { saver.keepAside(id, asideTitle(id, text), text, asideArgs(id)) }
 

@@ -35,6 +35,13 @@ Item {
 
     property var queue: []                   // the jobs waiting, in turn
     property var current: null               // the process of the one running
+    // The jobs not answered yet, the running one first. Its process goes with the window a reload replaces, the file
+    // written or not, so an app keeps these over it (MarkdownEditor.unsaved, AppKeep) and the new window asks again (#5080)
+    property var pending: []
+    function putBack(jobs) {
+        // In their order: the first may be written already, and the one after it in the same file then starts from that
+        for (const j of jobs) ask(Object.assign({}, j, j.kind === "save" && j.expect === undefined ? { expect: Qt.md5(j.base) } : {}))
+    }
     function save(id, text, base, keep) {
         ask({ kind: "save", id: id, text: text, base: base, expect: base === null ? null : Qt.md5(base), keep: !!keep })
     }
@@ -59,7 +66,7 @@ Item {
     function same(a, b) { return a.kind === b.kind && sameFile(a, b) }
 
     function ask(job) {
-        job.command = [].concat(command)
+        if (!job.command) job.command = [].concat(command)     // one put back has its own
         if (job.kind === "aside") {
             // Each text is kept, once: asked again for the same one (⌘Q twice) it would be in two files
             if ((current ? [current.job] : []).concat(queue).some(j => same(j, job) && j.text === job.text)) return
@@ -73,18 +80,20 @@ Item {
             }
         }
         queue.push(job)
-        if (!writing) { writing = true; next() }
+        if (!writing) { writing = true; next() } else tell()
     }
+    function tell() { pending = (current ? [current.job] : []).concat(queue) }
 
     function next() {
         const job = queue.shift()
-        if (!job) { current = null; writing = false; return }
+        if (!job) { current = null; tell(); writing = false; return }
         // --md5: the command writes only this text, whole; a stdin cut short is refused, not written
         const args = job.kind === "discard" ? ["discard", "--json", "--expect", job.expect, job.id]
             : job.kind === "aside" ? ["create", "--json", "--md5", Qt.md5(job.text)].concat(job.args, [job.title])
             : ["write", "--json", "--md5", Qt.md5(job.text)]
                 .concat(job.expect === null ? [] : ["--expect", job.expect], merging(job) ? ["--with-base"].concat(job.keep ? ["--keep-mine"] : []) : [], [job.id])
         current = runner.createObject(root, { job: job, command: job.command.concat(args) })
+        tell()
         limit.restart()
         current.running = true
     }

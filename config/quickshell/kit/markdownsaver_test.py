@@ -153,6 +153,20 @@ class Saver(Case):
             saver.save("a.md", "other story", "A"); w.quit()''', {"a.md": "A"})
         self.assertEqual(files, {"a.md": "A2"})
 
+    def test_unsaved_is_each_files_saves_under_way_and_what_is_written_since(self):
+        # Kept over a reload and put back in their order (#5080). "A" is gone back to: still the last of its file
+        log, files = self.play("ed", '''const said = () => w.log.push(ed.unsaved.map(j => j.id + " " + j.text).join(", "))
+            said(); ed.load("a.md", "A", 1); said(); ed.insert("1"); said(); ed.flush(); said()
+            ed.insert("2"); ed.flush(); said(); ed.edit([[2, -1]], 2); said()
+            const kept = JSON.parse(JSON.stringify(ed.unsaved))
+            kept.forEach(j => j.id = "c.md")        // ed goes on saving its own
+            saver.save("b.md", "B1", "B"); saver.putBack(kept)
+            w.after(3000, () => { w.log.push("then " + ed.unsaved.length + saver.pending.length); w.quit() })''',
+            {"a.md": "A", "b.md": "B", "c.md": "A"})
+        self.assertEqual([l for l in log if not l.startswith("saved")],
+                         ["", "", "a.md A1", "a.md A1", "a.md A1, a.md A12", "a.md A1, a.md A12, a.md A1", "then 00"])
+        self.assertEqual(files, {"a.md": "A1", "b.md": "B1", "c.md": "A1"})
+
     def test_a_command_that_cant_start_fails(self):
         log, _ = self.play("saver", 'saver.save("a.md", "A1", "A"); saver.save("b.md", "B1", "B"); w.quit()', {},
                            ["/nonexistent/cmd"])

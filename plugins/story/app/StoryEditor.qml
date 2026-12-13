@@ -31,6 +31,8 @@ Item {
     readonly property string characters: "Characters"     // lib/projects.py CHARACTERS: whose files get a row of pictures
 
     function flush(close) { ed.flush(close) }
+    readonly property var unsaved: ed.unsaved  // over a reload (shell.qml's AppKeep)
+    function putBack(unsaved) { ed.putBack(unsaved) }
     // The keyboard in the text: now, or once the file picked has been read
     function focusText() { if (ed.open && ed.fileId === want) ed.focusText(); else focusNext = true }
     // Before a rename or move of the open file: its place is kept when it comes back under its new id
