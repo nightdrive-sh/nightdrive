@@ -106,6 +106,7 @@ Item {
             pastes.paste(field)
             return true
         }
+        hold: pasteRunner.busy
         // The field passes on the keys it doesn't use: Tab opens the due's days
         Keys.onPressed: e => {
             if (e.key !== Qt.Key_Tab) return
@@ -156,6 +157,7 @@ Item {
             cli: pasteRunner
             c: root.c
             toast: root.toast
+            onPasted: if (!root.shown) discard()    // Esc came before it
         }
     }
     Cli { id: pasteRunner }

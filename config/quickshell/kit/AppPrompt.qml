@@ -21,7 +21,8 @@ import qs.kit
 // AppField's, and the answers the kit's large pill AppButtons with their keys as caps (⏎, ⇧⏎, Ctrl⇧⏎, Esc).
 //
 // paste, a function(field, e) set by the app, sees ⌘V first and returns true when it took it (Tasks' New task keeps a
-// pasted picture with the task, #3937); without it, or when it returns false, the field pastes as before.
+// pasted picture with the task, #3937); without it, or when it returns false, the field pastes as before. While hold is
+// true (that paste still on its way, #5094) an answer waits for it, so a quick ⌘V ⏎ has what was pasted; Esc doesn't.
 AppPanel {
     id: root
     property var done: null
@@ -34,6 +35,11 @@ AppPanel {
     property string thirdLabel: ""
     property bool buttons: false
     property var paste: null
+    property bool hold: false
+    property var held: null                  // the answer waiting: answer()'s second and which
+    // Later: an AppCli is no longer busy a moment before its caller has the result
+    onHoldChanged: if (!hold) Qt.callLater(answerHeld)
+    function answerHeld() { if (held && !hold) answer(true, held.second, held.which) }
     readonly property alias input: field
     visible: done !== null
     cardWidth: Math.min(560, width - 80)     // Tasks': 40 px from a narrow window's sides
@@ -49,6 +55,7 @@ AppPanel {
     function ask(title, initial, then, pickTo, hint, alt, third) {
         root.alt = alt || null
         root.third = third || null
+        held = null
         root.title = title
         root.hint = hint || ""
         field.text = initial || ""
@@ -60,6 +67,8 @@ AppPanel {
     signal closed()
     // second: the alt answer (Shift+Return), when the panel has one; which: "third" for the third (Ctrl+Shift+Return)
     function answer(ok, second, which) {
+        if (ok && hold) { held = { second: second, which: which }; return }
+        held = null
         // no alt or third given: their keys answer as Return
         const d = which === "third" && third ? third : second && alt ? alt : done
         done = null

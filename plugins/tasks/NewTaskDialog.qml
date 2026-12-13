@@ -20,6 +20,8 @@ import "app/Status.js" as Status
 // `tasks …` as it is: nothing is worked out here. A failed add opens the card again with the text and cli.py's error.
 // What is typed is on disk until it is added or Esc closes the card (#5048, the kit's AppDraft): after a crash of the
 // shell, a kill or a power cut the next New task opens with it, and after the shell's reload the card opens again.
+// A picture or files pasted (⌘V) show under the field, as in the window's New task (#5094, the kit's ClaudePaste): kept
+// in Tasks' own folder until the task is added, then attached to it, before Do task starts; Esc takes them away again.
 //   qs ipc call newTask open | toggle | close
 FloatingWindow {
     id: win
@@ -47,8 +49,9 @@ FloatingWindow {
         dayPicker.set(when)
         due = "pick"
     }
-    function show(text, error) {
+    function show(text, error, files) {
         if (!error) { due = "today"; dayPicker.set("") }
+        pastes.files = files || []
         open = true
         prompt.ask("New task", text || "", t => win.add(t, ""), -1, error || "", t => win.add(t, "do"),
                    t => win.add(t, "task"))
@@ -60,11 +63,18 @@ FloatingWindow {
         shelved = []
         if (failed.length) nextFailure(); else show("", "")
     }
+    // Something in the card that would be lost with it
+    readonly property bool written: open && (prompt.input.text.trim() !== "" || pastes.files.length > 0)
+    // The pictures go on with their task: the row empties without removing them
+    function takeFiles() {
+        const f = pastes.files
+        pastes.files = []
+        return f
+    }
     // Not Esc's doing (that is the prompt's own): what is typed waits for the next time (#5048)
     function hide() {
-        const title = prompt.input.text
-        if (open && prompt.done && title.trim() !== "")
-            shelved = shelved.concat([{ title: title, due: dueValue(), list: listId, shelved: true }])
+        if (written && prompt.done)
+            shelved = shelved.concat([{ title: prompt.input.text, due: dueValue(), list: listId, files: takeFiles(), shelved: true }])
         if (prompt.done) prompt.answer(false)
         open = false
     }
@@ -95,8 +105,8 @@ FloatingWindow {
     property var sending: []
     property var shelved: []                // typed as the card was closed, by ⌘W say: there as it is opened next
     readonly property var unsaved: {
-        const all = failed.concat(shelved, waiting.map(w => ({ title: w.title, due: w.due, list: listId })), sending)
-        if (open && prompt.input.text.trim() !== "") all.unshift({ title: prompt.input.text, due: dueValue(), list: listId })
+        const all = failed.concat(shelved, waiting.map(w => ({ title: w.title, due: w.due, list: listId, files: w.files })), sending)
+        if (written) all.unshift({ title: prompt.input.text, due: dueValue(), list: listId, files: pastes.files })
         return all.length ? all : null
     }
     AppDraft {
@@ -107,7 +117,7 @@ FloatingWindow {
         put: (all, reloaded) => {
             // As failed adds are: each in the card in its turn. An add under way as the shell ended may have gone
             win.shelved = win.shelved.concat(all.filter(a => a.shelved))        // closed by the user: not by itself
-            win.failed = win.failed.concat(all.filter(a => !a.shelved).map(a => ({ title: a.title, due: a.due, list: a.list,
+            win.failed = win.failed.concat(all.filter(a => !a.shelved).map(a => ({ title: a.title, due: a.due, list: a.list, files: a.files,
                 error: a.error || (a.under ? "Nightdrive closed as this was being added: look whether it is in Tasks already."
                                            : reloaded ? "" : "Not added yet: it was being written when Nightdrive closed.") })))
             if (reloaded) win.nextFailure()
@@ -117,11 +127,11 @@ FloatingWindow {
     }
     function add(title, then) {
         if (!title) return
-        if (!loaded) { waiting = waiting.concat([{ title: title, then: then, due: dueValue() }]); return }
-        send(title, then, listId, dueValue())
+        if (!loaded) { waiting = waiting.concat([{ title: title, then: then, due: dueValue(), files: takeFiles() }]); return }
+        send(title, then, listId, dueValue(), takeFiles())
     }
-    function send(title, then, list, when) {
-        const under = { title: title, due: when, list: list, under: true }
+    function send(title, then, list, when, files) {
+        const under = { title: title, due: when, list: list, files: files, under: true }
         sending = sending.concat([under])
         // "--" before the title: one that starts with "-" is no option
         adder.run(["add", "--json"].concat(list ? ["--list", list] : []).concat(when !== "none" ? ["--due", when] : [])
@@ -129,24 +139,34 @@ FloatingWindow {
             win.sending = win.sending.filter(s => s !== under)
             // err: cli.py's own words, its last line on stderr (AppCli)
             if (!x || !x.number) {
-                win.failed = win.failed.concat([{ title: title, due: when, list: list, error: err || "Couldn't add the task." }])
+                win.failed = win.failed.concat([{ title: title, due: when, list: list, files: files, error: err || "Couldn't add the task." }])
                 win.nextFailure()
                 return
             }
             keep.command = ["bash", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/quick-add-list"', "sh",
                             win.stateDir, x.list_id || list]
             keep.running = true
-            if (then) Quickshell.execDetached([win.app, then, String(x.number)])
+            const go = () => { if (then) Quickshell.execDetached([win.app, then, String(x.number)]) }
+            if (files.length) win.attach(x, files.map(f => f.path), go); else go()
+        })
+    }
+    // The pictures to the task added, then out of Tasks' own folder; go after that, so Do task's session finds them
+    // among the attachments. The card is closed by then, so a failure is a notification
+    function attach(task, paths, go) {
+        adder.run(["attach", "--json", "--", String(task.number)].concat(paths), (d, err) => {
+            if (d) adder.run(["unpaste", "--json", "--"].concat(paths))
+            else Quickshell.execDetached(["notify-send", "-a", "Tasks", "#" + task.number + " was added without what you pasted", err])
+            go()
         })
     }
     // Failed adds, each shown with its own title, error and due in turn: only in a card closed or still empty, so a
     // second failure or one coming in while something new is typed never replaces what the field has (#4768)
     property var failed: []
     function nextFailure() {
-        if (!failed.length || open && prompt.input.text.trim() !== "") return
+        if (!failed.length || written) return
         const f = failed[0]
         failed = failed.slice(1)
-        show(f.title, f.error)
+        show(f.title, f.error, f.files)
         setDue(f.due)
         if (f.list) listId = f.list
     }
@@ -154,7 +174,7 @@ FloatingWindow {
         loaded = true
         const w = waiting
         waiting = []
-        for (const a of w) send(a.title, a.then, listId, a.due)
+        for (const a of w) send(a.title, a.then, listId, a.due, a.files)
     }
 
     visible: open
@@ -181,7 +201,14 @@ FloatingWindow {
         okLabel: "Add"
         altLabel: "Add and do"
         thirdLabel: "Add and open"
-        onClosed: { win.open = false; Qt.callLater(win.nextFailure) }
+        // Added or closed as a window they are taken by now: left are Esc's
+        onClosed: { win.open = false; pastes.discard(); Qt.callLater(win.nextFailure) }
+        paste: (field, e) => {
+            if (!pastes.isPaste(e)) return false
+            pastes.paste(field)
+            return true
+        }
+        hold: paster.busy
         // Tab and ⇧Tab go round the field, Project and Due; the field passes on the keys it doesn't use, and so do the chips
         Keys.onPressed: e => {
             if (e.key !== Qt.Key_Tab && e.key !== Qt.Key_Backtab) return
@@ -241,6 +268,14 @@ FloatingWindow {
             onAccepted: prompt.input.forceActiveFocus()
             onEscaped: prompt.answer(false)
         }
+        ClaudePaste {
+            id: pastes
+            width: parent.width
+            cli: paster
+            c: look
+            toast: QtObject { function show(text) { prompt.hint = text } }      // no toasts here: the hint line
+            onPasted: if (!win.open) discard()      // Esc came before it
+        }
         // The answers' footer (AppPrompt's Add, Add and do and Add and open) is its own last child: these go above it
     }
 
@@ -262,5 +297,7 @@ FloatingWindow {
         }
     }
     Sh { id: keep }
+    // Its own, so a paste doesn't wait for an add under way
+    AppCli { id: paster; command: [win.app]; failure: "Couldn't paste it." }
     AppCli { id: adder; command: [win.app]; failure: "Couldn't add the task." }
 }
