@@ -19,13 +19,14 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
      never a problem. Needed past a number of lines of code or on a risky path (verify_review.py); REVIEW.md says how
 
   nightdrive verify [--base REV] [--sandbox | --no-sandbox] [--name ID] [--shot NAME[=IPC…]]… [--win NAME=CMD]…
-                    [--win-size W[xH]] [--all-tests] [--json]
+                    [--win-size W[xH]] [--win-copy PATH]… [--win-fill DIR] [--all-tests] [--json]
 
 The change is what differs from --base, by default where this branch left dev (in a Tasks worktree: the task's commits),
 plus the uncommitted and new files. On dev itself that is only what isn't committed yet.
   --shot NAME                  a screenshot of the sandbox as it is, NAME.png
   --shot 'NAME=launcher openLevel settings'   IPC calls first (qs ipc call …; several split by ';'), then the shot
-  --win 'NAME=CMD'             CMD's window on a headless screen (nightdrive testwin), its picture NAME.png
+  --win 'NAME=CMD'             CMD's window on a headless screen (nightdrive testwin), its picture NAME.png. It runs
+                               in a throwaway home: --win-copy and --win-fill give it data (testwin's --copy, --fill)
   --name ID                    the sandbox of that name (nightdrive sandbox --name ID)
 The output is one line per finding, a line per picture (shot: PATH) and a last line "verify: ok …" or
 "verify: N problems …"; exit 1 on a problem. --json gives the same as one object.
@@ -270,7 +271,7 @@ def shots(root, name, wanted):
     return out, paths
 
 
-def windows(root, wanted, size):
+def windows(root, wanted, size, data=()):
     out, paths = [], []
     folder = os.path.join(SHOT_DIR, os.path.basename(root))
     os.makedirs(folder, exist_ok=True)
@@ -280,7 +281,7 @@ def windows(root, wanted, size):
             out.append(f"win {shot}: no command (--win 'NAME=CMD')")
             continue
         path = os.path.join(folder, shot + ".png")
-        args = [os.path.join(root, "config/hypr/scripts/testwin"), *(["--size", size] if size else []),
+        args = [os.path.join(root, "config/hypr/scripts/testwin"), *(["--size", size] if size else []), *data,
                 "--shot", path, "--", "sh", "-c", cmd]
         r = subprocess.run(args, cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
         if r.returncode or not os.path.isfile(path):
@@ -300,6 +301,8 @@ def main():
     ap.add_argument("--shot", action="append", default=[], metavar="NAME[=IPC…]", help="a screenshot in the sandbox")
     ap.add_argument("--win", action="append", default=[], metavar="NAME=CMD", help="an app window's picture (testwin)")
     ap.add_argument("--win-size", metavar="W[xH]", help="testwin's size for --win")
+    ap.add_argument("--win-copy", metavar="PATH", action="append", default=[], help="testwin's --copy for --win")
+    ap.add_argument("--win-fill", metavar="DIR", help="testwin's --fill for --win")
     ap.add_argument("--all-tests", action="store_true", help="every unit test, not only the change's")
     ap.add_argument("--json", action="store_true", help="the result as one JSON object")
     args = ap.parse_args()
@@ -340,7 +343,8 @@ def main():
         p, got = shots(root, args.name, args.shot)
         problems += p; paths += got
     if args.win:
-        p, got = windows(root, args.win, args.win_size)
+        p, got = windows(root, args.win, args.win_size, [a for c in args.win_copy for a in ("--copy", c)] +
+                         (["--fill", os.path.abspath(args.win_fill)] if args.win_fill else []))
         problems += p; paths += got
 
     rv = verify_review.review(root, base)

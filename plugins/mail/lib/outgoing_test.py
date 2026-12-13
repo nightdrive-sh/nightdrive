@@ -67,6 +67,41 @@ class Box(unittest.TestCase):
             self.assertEqual([j["id"] for j in outgoing.listing()], ["2-b"])
         self.assertFalse((self.box / "1-a.json").exists())
 
+    def test_only_the_newest_counts(self):
+        """Mail stopped between writing the new attempt and removing the ones before it (#5047)."""
+        self.put("1-a")
+        outgoing.write("1-a", "done", {"error": "no", "kept": ""})
+        outgoing.write("2-b", "json", {"what": "send", "f": {"body": "newer"}, "was": ["0-z", "1-a"]})
+        self.assertEqual([(j["id"], j["done"]) for j in outgoing.listing()], [("2-b", None)])
+        self.assertEqual([p.name for p in self.box.iterdir()], ["2-b.json"])
+
+    def test_removed_with_its_earlier_ones(self):
+        self.put("1-a")
+        outgoing.write("2-b", "json", {"what": "send", "f": {}, "was": ["1-a"]})
+        outgoing.remove("2-b")
+        self.assertEqual(list(self.box.iterdir()), [])
+
+    def test_lock_left_by_a_killed_save(self):
+        self.put("1-a")
+        (self.box / "1-a.saving").touch()
+        self.assertEqual([j["id"] for j in outgoing.listing()], ["1-a"])
+        self.assertFalse((self.box / "1-a.saving").exists())
+
+    def test_failed_save_leaves_the_message(self):
+        self.put("1-a")
+        with self.assertRaises(OSError), outgoing.saving("1-a"):
+            raise OSError("disk full")
+        self.assertEqual([p.name for p in self.box.iterdir()], ["1-a.json"])
+
+    def test_open_is_never_started(self):
+        """In the writing window when Mail stopped: shown as failed, though nothing says it was begun."""
+        outgoing.write("1-a", "json", {"what": "send", "f": {}, "open": True, "error": "refused"})
+        with mock.patch.object(outgoing.subprocess, "Popen") as started:
+            [job] = outgoing.listing()
+            self.assertEqual(outgoing.run("1-a"), {"kept": "", "error": "refused"})
+        started.assert_not_called()
+        self.assertEqual(job["done"]["error"], "refused\n" + outgoing.WAS_OPEN)
+
     def test_neither_sent_nor_saved(self):
         with mock.patch.object(compose, "send", lambda f: {"error": "refused"}), \
                 mock.patch.object(compose, "draft", mock.Mock(side_effect=OSError("disk full"))):

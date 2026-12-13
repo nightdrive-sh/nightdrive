@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import qs
 
@@ -8,8 +9,8 @@ import qs
 // few small things at its right (titleItems: a spinner, a badge, a button that shows only while the pointer is on the
 // line, titleHovered). A line on its right; without a title it is a second pane beside the first (Notes' list), with no
 // ground of its own.
-// Rows that don't fit the window's height scroll under the title, which stays (#5040), without a scrollbar (Jari's
-// choice), and the picked one is brought into sight (AppNavRow tells: rowPicked). What stays at the bottom under them
+// Rows that don't fit the window's height scroll up under the title, which stays, and fade out in the room below it
+// (#5040), without a scrollbar (Jari's choices), and the picked one is brought into sight (AppNavRow tells: rowPicked). What stays at the bottom under them
 // goes in foot (AppAccountBar). ownList: a sidebar whose rows are a ListView of its own, which scrolls itself.
 Rectangle {
     id: root
@@ -57,19 +58,40 @@ Rectangle {
             spacing: 2
         }
     }
+    // Scrolled rows fade out through a mask (the ground is see-through, so no overlay in its colour): none at the title,
+    // whole from contentTop down
+    Item {
+        id: fadeMask
+        anchors.fill: flick
+        visible: false
+        layer.enabled: flick.faded
+        Rectangle {
+            width: parent.width; height: flick.rise
+            gradient: Gradient {
+                GradientStop { position: 0; color: "transparent" }
+                GradientStop { position: 1; color: "black" }
+            }
+        }
+        Rectangle { y: flick.rise; width: parent.width; height: parent.height - y; color: "black" }
+    }
     Flickable {
         id: flick
+        // The room between the title and the first row, which scrolled rows pass through
+        readonly property real rise: root.title === "" || root.ownList ? 0 : Math.max(0, Math.round(root.contentTop - root.titleBottom - 2))
+        readonly property bool faded: interactive && rise > 0 && contentY > 0
+        layer.enabled: faded
+        layer.effect: MultiEffect { maskEnabled: true; maskSource: fadeMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
         readonly property bool footed: footColumn.implicitHeight > 0
         // Under the last row: the sidebar's own margin, scrolled with the rows so they run to the window's edge; over a
         // foot only the rows' gap
         readonly property real under: footed ? column.spacing : root.bottomMargin
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footed ? footColumn.top : parent.bottom }
         anchors.rightMargin: 1      // left of the line
-        anchors.topMargin: root.contentTop
+        anchors.topMargin: root.contentTop - rise
         contentWidth: width
-        contentHeight: column.height + under
+        contentHeight: rise + column.height + under
         // Only when the rows don't fit: else they are laid out and drawn as without a Flickable, to the sidebar's foot
-        interactive: !root.ownList && column.implicitHeight + under > height + 0.5
+        interactive: !root.ownList && rise + column.implicitHeight + under > height + 0.5
         clip: interactive
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
@@ -79,14 +101,16 @@ Rectangle {
         property real lastHeight: 0
         onHeightChanged: {
             const r = root.pickedRow, y = r ? r.mapToItem(flick, 0, 0).y : 0
-            if (root.unshown || r && height < lastHeight && y > -1 && y + r.height < lastHeight + 1) Qt.callLater(root.reveal)
+            if (root.unshown || r && height < lastHeight && y > rise - 1 && y + r.height < lastHeight + 1) Qt.callLater(root.reveal)
             lastHeight = height
         }
         TouchScroll { view: flick; enabled: flick.interactive }
         ColumnLayout {
             id: column
+            y: flick.rise
             width: flick.width
-            height: root.ownList ? flick.height - flick.under : Math.max(implicitHeight, flick.height - flick.under)
+            readonly property real room: flick.height - flick.rise - flick.under
+            height: root.ownList ? room : Math.max(implicitHeight, room)
             spacing: 2
         }
     }
@@ -100,12 +124,15 @@ Rectangle {
 
     // Whether a point of the window is over the rows' part: one scrolled out of sight still has its place under the
     // title or the foot, and takes no drop there
-    function overRows(scenePos) { return flick.contains(flick.mapFromItem(null, scenePos.x, scenePos.y)) }
+    function overRows(scenePos) {
+        const p = flick.mapFromItem(null, scenePos.x, scenePos.y)
+        return p.y >= flick.rise && flick.contains(p)
+    }
 
     // The same point, moved to the nearest place where rows show: a drag past them goes to the first or last in sight
     function clampToRows(scenePos) {
         const p = flick.mapFromItem(null, scenePos.x, scenePos.y)
-        return flick.mapToItem(null, p.x, Math.max(0, Math.min(flick.height, p.y)))
+        return flick.mapToItem(null, p.x, Math.max(flick.rise, Math.min(flick.height, p.y)))
     }
 
     // The picked row into sight. fresh: the row was made picked, as when the app's model was read again: that is no new
@@ -128,11 +155,11 @@ Rectangle {
         if (!row || unshown) return
         column.ensurePolished()         // rows just made have no place, nor the column their height, before the layout's
         if (!flick.interactive) return
-        const y = row.mapToItem(column, 0, 0).y, end = y + row.height
+        const y = row.mapToItem(column, 0, 0).y, end = y + row.height       // at contentY y it is whole, under the fade
         // The last row takes the margin under it along
-        const bottom = end > column.implicitHeight - row.height / 2 ? flick.contentHeight : end
+        const bottom = end > column.implicitHeight - row.height / 2 ? flick.contentHeight : flick.rise + end
         if (y < flick.contentY) flick.contentY = y
-        else if (end > flick.contentY + flick.height) flick.contentY = bottom - flick.height
+        else if (flick.rise + end > flick.contentY + flick.height) flick.contentY = bottom - flick.height
     }
     Rectangle { visible: root.headerLine; y: root.headerHeight - 1; width: parent.width; height: 1; color: root.c.divider }
     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: root.c.divider }

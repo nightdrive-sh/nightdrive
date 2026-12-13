@@ -37,7 +37,7 @@ For a window of an app, not the desktop itself, there is a lighter way on a runn
 `nightdrive testwin [--size W[xH]] [--scale S] [--shot FILE] -- CMD` opens what CMD starts on a headless screen far
 off the desk, at that size and without the keyboard, takes its picture with `--shot` and closes it. The screen is made
 once and kept, the sessions' windows side by side on it (one waits while it's full), so the desk's screens don't
-change with each test. `--keep` leaves it open (`testwin shot NAME FILE`, `close NAME`, `list`). Only a program it starts goes there: a new
+change with each test. `--keep` leaves it open (`testwin shot NAME FILE`, `ipc NAME call …`, `close NAME`, `list`). Only a program it starts goes there: a new
 window of one that already runs (a browser, Ghostty) opens where that one is. `testwin keys NAME KEY…` types into a
 kept one (`j`, `Return`, `ctrl+s`, `shift+Tab`: xkb key names). A window of Nightdrive's apps gets them with no focus
 moved (the kit's `AppTestKeys`), so the window you are in never blinks inactive. A Qt app reads keys only in its active
@@ -51,9 +51,20 @@ Look does: its keys then go to the app's window. `testwin check` says whether Qt
 not). While the session is locked (the login screen after a start too) no window is drawn there: a shot, keys and
 check exit 4 saying so. A picture all of one colour (a window not drawn yet) gets a warning, and `"blank"` in `--json`.
 
+Whatever CMD is (an app, a terminal), it runs in a throwaway home, gone once the window is closed, so opening and
+killing it changes nothing of yours. It gets copies of the theme, the shared settings, the region and GTK's settings,
+your fonts and icons, and the commands you have installed, from the checkout testwin is in. It has none of your data,
+signal or session bus, keyring, sound, Hub or Claude, and a variable that leads into your home is dropped (give a
+test's own in CMD: `-- env NOTES_DIR=… qs -p …`). Data for a picture:
+
+- `--fill DIR`: made-up data, DIR laid out as a home (`DIR/.local/share/nightdrive/inbox/…`)
+- `--copy PATH`: a file or folder of yours, copied to the same place (repeatable). The Hub's address, Claude's login and
+  ssh keys are never copied, and `claude` and `ssh` refuse to run there. A full path inside copied data still leads to your file: don't save there.
+- `--real-home`: your real files and session, which the app may change or lose
+
 `nightdrive verify` runs `sandbox check` and the shots for a change together with the repo's other checks (size guard,
 syntax, the changed files' tests, a load of each changed app: offscreen, or here when it has a layer-shell window) and prints only the findings and the pictures' paths, e.g. `nightdrive verify --shot
-'settings=launcher openLevel settings' --win 'tasks=qs -p plugins/tasks/app'`; its `--help` says the rest.
+'settings=launcher openLevel settings' --win 'tasks=qs -p plugins/tasks/app'` (`--win-fill`, `--win-copy`: testwin's data); its `--help` says the rest.
 
 ## One per checkout
 

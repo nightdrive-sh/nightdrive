@@ -8,8 +8,8 @@ import qs.kit
 // Text, Nightdrive's editor for plain text: what opens a .txt, .csv, .json, a config file or a script that no code
 // editor was chosen for (Settings › Apps › Default apps). The files open beside each other, listed in the sidebar once
 // there are two; each keeps its own text, undo and place (Doc.qml). Saved on ⌘S only, never by itself (Doc.qml says why),
-// and nothing unsaved is lost: closing a file or quitting asks first, and a closed window keeps it for the next time, a
-// reload over itself (TextKeep.qml).
+// and nothing unsaved is lost: closing a file or quitting asks first, and it is kept for the next time while it is
+// written, a close, a crash or a reload aside (TextKeep.qml).
 ShellRoot {
     FloatingWindow {
         id: win
@@ -50,7 +50,7 @@ ShellRoot {
         property var reading: null                 // the job whose file is being read
         function waiting() { return (reading ? [reading] : []).concat(queue) }
         function open(path) { queue.push({ path: path, kept: null }); next() }
-        // kept: one a reload or the closed window left (TextKeep.place; with an id it came from disk), its unsaved text
+        // kept: one a reload or the last window left (TextKeep.place; with an id it came from disk), its unsaved text
         // put back over the file's
         function openKept(kept) { queue.push({ path: kept.path || "", kept: kept }); next() }
         function next() {
@@ -76,7 +76,7 @@ ShellRoot {
         function add(info, kept) {
             const d = docComp.createObject(stack, { c: c, script: script })
             d.load(info)
-            if (kept) d.restore(kept)
+            if (kept) { d.restore(kept); keep.opened(d, kept) }
             put(d, kept)
             if (kept) came(d, kept)
         }
@@ -87,6 +87,7 @@ ShellRoot {
             if (!kept || typeof kept.text !== "string") { show(i); return }
             if (d.dirty && d.area.text !== kept.text) { rescue(kept, d.name + " has other changes"); return }
             d.restore(kept)
+            keep.opened(d, kept)
             show(i)
             came(d, kept)
         }
@@ -98,13 +99,16 @@ ShellRoot {
             failed(why + ": what you wrote is in an untitled file")
         }
         function came(d, kept) {
-            keep.opened(kept)
-            if (kept.id && !kept.rescued) toast.show("Not saved when the window closed: " + d.name + " is as you left it")
+            // Not dirty: it was saved, and the window killed before it forgot the draft
+            if (kept.id && !kept.rescued && d.dirty) toast.show("Not saved when the window closed: " + d.name + " is as you left it")
         }
         function put(d, kept) {
             d.choosePath = win.choosePath
             d.message.connect((t, danger) => toast.show(t, { danger: danger }))
             d.edited.connect(keep.changed)
+            // The last words before ⌘S too: killed as it saves, an older draft would come back over the newer file
+            d.savingChanged.connect(() => { if (d.saving) keep.sync() })
+            d.saved.connect(keep.sync)             // its draft goes at once, not to come back after a kill
             docs = docs.concat([d])
             // After a reload the one shown before it is shown again (shown: false for the others)
             if (!kept || kept.shown !== false) show(docs.length - 1)
@@ -123,7 +127,7 @@ ShellRoot {
         function newDoc(kept) {
             const d = docComp.createObject(stack, { c: c, script: script })
             d.startUntitled(untitledName(kept ? kept.untitled : "Untitled"), kept ? kept.dir || home : doc ? doc.dir : home)
-            if (kept) d.restore(kept)
+            if (kept) { d.restore(kept); keep.opened(d, kept) }
             put(d, kept)
             if (kept) came(d, kept)
         }
@@ -160,6 +164,7 @@ ShellRoot {
         function drop(d) {
             const i = docs.indexOf(d)
             docs = docs.filter(x => x !== d)
+            keep.sync()                            // saved or thrown away: its draft goes
             d.destroy()
             if (current >= docs.length || i < current) current = Math.max(-1, current - 1)
             show(Math.max(docs.length ? 0 : -1, current))
@@ -203,6 +208,7 @@ ShellRoot {
             target: "text"
             function open(path: string): void { win.open(path) }
             function quit(): void { win.quit() }
+            function leave(): void { keep.leave(true) }     // `text quit`, `text restart`: unasked, what isn't saved kept
         }
 
         Shortcut { sequences: ["Ctrl+S", "Meta+S"]; enabled: !!win.doc && !confirm.visible; onActivated: win.doc.conflicted ? win.doc.keepMine() : win.doc.save() }

@@ -457,7 +457,17 @@ def draft(f):
     acc = account(f.get("account"))
     lost = []
     msg = build(acc, f, lost)
-    file_in(acc["drafts"], msg, ["+draft"])
+    if f.get("job"):
+        # It was only in the outbox until now, open in the writing window (#5047): from here on it is in Drafts alone
+        import outgoing     # only here: it imports this
+        with outgoing.saving(f["job"]):
+            file_in(acc["drafts"], msg, ["+draft"])
+            try:
+                outgoing.remove(f["job"])
+            except OSError:
+                pass        # the window removes it too
+    else:
+        file_in(acc["drafts"], msg, ["+draft"])
     out = {"ok": True, "id": msg["Message-ID"].strip("<>")}
     if lost:
         out["warning"] = f"Saved in Drafts without {', '.join(lost)}: not a file that can be read (moved or deleted?)"

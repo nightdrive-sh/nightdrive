@@ -8,13 +8,17 @@ import Quickshell.Io
 // error, kept (it is in Drafts), asked (a notification with buttons is up) }.
 // A job is on disk before its window is gone, and lib/outgoing.py does it in a process of its own: Mail may reload, quit
 // or crash meanwhile (#4711), and the next one takes the jobs up again (load). A message that fails is saved in Drafts; if
-// that fails too, its file stays until it goes or is opened, and "kept in Drafts" is never said of it.
+// that fails too, its file stays until it goes, and "kept in Drafts" is never said of it: opened in the writing window, it
+// is held, its file kept up with the writing, until it is in Drafts, sent or thrown away (#5047).
 // The main window's sidebar (SendStatus.qml) offers Try again and Open, and with only the writing window (a mailto:
 // link, `nightmail new`) a notification does: mail.send.failed's default rule, which the user can mute or replace.
 QtObject {
     id: box
     required property QtObject nm
     property var jobs: []
+    // The job whose message is in the writing window and only on disk here, not among jobs: it can't be opened or tried
+    // again beside its window
+    property var held: null
     readonly property var failedJob: jobs.find(j => j.state === "failed") ?? null
     // Mail doesn't quit under these. A failed one is in Drafts or on disk, so it doesn't hold Mail, only its buttons do
     readonly property bool busy: jobs.some(j => j.state !== "failed" || j.asked)
@@ -38,26 +42,49 @@ QtObject {
     function newId() { return Date.now() + "-" + Math.random().toString(36).slice(2, 10) }
     function get(id) { return jobs.find(j => j.id === id) }
     function update(id, change) { jobs = jobs.map(j => j.id === id ? Object.assign({}, j, change) : j) }
-    function drop(id) { forget(id); jobs = jobs.filter(j => j.id !== id); settled() }
+    function drop(id) { forget(get(id)); jobs = jobs.filter(j => j.id !== id); settled() }
     function settled() { if (!busy) idle() }
 
     // Written before this returns: the window that held the message may be gone right after
     readonly property Component file: Component { FileView { blockWrites: true; atomicWrites: true; preload: false } }
+    // was: the jobs this one is the newer version of. Their files go with its own, not before, as writing this one may
+    // have failed; meanwhile outgoing.py counts only the newest. open: held, so never started by itself
     function store(job) {
         const v = file.createObject(box, { path: dir + job.id + ".json" })
-        v.setText(JSON.stringify({ what: job.what, f: job.f, heading: job.heading, replyId: job.replyId, forwardId: job.forwardId }))
+        v.setText(JSON.stringify({ what: job.what, f: job.f, heading: job.heading, replyId: job.replyId, forwardId: job.forwardId,
+                                  was: job.was, open: !!job.open, error: job.open ? job.error : "" }))
         v.destroy()
     }
     // Detached: Mail may quit on the same turn
-    function forget(id) { Quickshell.execDetached(["rm", "-f"].concat(["json", "begun", "done", "heard"].map(x => dir + id + "." + x))) }
+    function forget(job) {
+        if (!job) return
+        const files = []
+        for (const id of job.was.concat([job.id])) for (const x of ["json", "begun", "done", "heard", "saving"]) files.push(dir + id + "." + x)
+        Quickshell.execDetached(["rm", "-f"].concat(files))
+    }
+
+    // The writing window's, for the job it holds: f is what is written now, before each save of it (AutoSave.qml)
+    function keep(f) {
+        if (!held) return
+        held = Object.assign({}, held, { f: f })
+        store(held)
+    }
+    function release() { forget(held); held = null }        // in Drafts, or thrown away
+    // After Quickshell's reload the window is back with its message (MailKeep.qml), before or after load's answer
+    function holdAgain(job) {
+        held = job
+        if (job) jobs = jobs.filter(j => j.id !== job.id)
+    }
 
     // The sent sound plays as Send is pressed, not once the message has gone: a failure says so on its own ("Not sent").
     // The job waits for start(), when a save of it is under way: it must replace the copy that save makes.
+    // It takes the place of the one held: the window had that message.
     function add(what, f, heading, replyId, forwardId) {
         if (what === "send") chime()
         const job = { id: newId(), what: what, f: f, heading: heading, replyId: replyId, forwardId: forwardId,
-                      state: "waiting", error: "", kept: false, asked: false }
+                      state: "waiting", error: "", kept: false, asked: false, was: held ? held.was.concat([held.id]) : [] }
         store(job)
+        held = null
         jobs = jobs.concat([job])
         return job.id
     }
@@ -99,16 +126,20 @@ QtObject {
     function retry(job) {
         const j = job && get(job.id)
         if (!j || j.state !== "failed") return
-        const next = Object.assign({}, j, { id: newId(), state: "sending", asked: false, loaded: false })
+        const next = Object.assign({}, j, { id: newId(), state: "sending", asked: false, loaded: false, was: j.was.concat([j.id]) })
         store(next)
         jobs = jobs.map(x => x.id === j.id ? next : x)
-        forget(j.id)
         run(next.id)
     }
     function open(job, byItself) {
         const j = job && get(job.id)
         if (!j || j.state !== "failed" || !take(j, !!byItself)) return false
-        drop(j.id)
+        if (j.kept) { drop(j.id); return true }
+        // Its file is the only copy of the message as it is now: it stays until the window has saved it in Drafts
+        held = Object.assign({}, j, { open: true, asked: false })
+        store(held)
+        jobs = jobs.filter(x => x.id !== j.id)
+        settled()
         return true
     }
     // The main window closes, or a notification is dismissed: what is in Drafts waits there, the rest here
@@ -126,9 +157,10 @@ QtObject {
         nm.python(outgoing, ["list"], list => {
             if (!Array.isArray(list)) return
             for (const j of list) {
-                if (get(j.id)) continue
+                if (get(j.id) || held && held.id === j.id) continue
                 jobs = jobs.concat([{ id: j.id, what: j.what, f: j.f, heading: j.heading || "", replyId: j.replyId || "",
-                                      forwardId: j.forwardId || "", state: "sending", error: "", kept: false, asked: false, loaded: true }])
+                                      forwardId: j.forwardId || "", state: "sending", error: "", kept: false, asked: false, loaded: true,
+                                      was: j.was || [] }])
                 if (j.done && j.done.error) failed(j.id, j.done)
                 else run(j.id)
             }
