@@ -140,9 +140,10 @@ dnf-data
 cups
 cups-filters
 ipp-usb
-# nightdrive connect (config/connect): another computer's screen in our own viewer here (view.py, on gtk-vnc2's GtkVnc:
-# it scales and takes the ⌘ keys; TigerVNC's without it), shared by wayvnc there (0.10 from the Hyprland COPR,
+# nightdrive connect (config/connect): another computer's screen in our own viewer here (view.py, on GTK 3, with
+# libturbojpeg for its picture), shared by wayvnc there (0.10 from the Hyprland COPR,
 # setup-hyprland-repo.sh); also Companion's Desktop view's wayvnc. TigerVNC also for the sandbox's VNC (Try in Tasks)
-gtk-vnc2
+gtk3
+turbojpeg
 tigervnc
 wayvnc

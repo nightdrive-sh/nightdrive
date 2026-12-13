@@ -71,7 +71,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive printers jobs` | What is waiting, `--completed` what is done; `printers cancel ID` (or `--all`) cancels |
 | `nightdrive printers default NAME` | Sets the default and remembers it for this Wi-Fi |
 | `nightdrive printers testpage` | Prints CUPS's test page |
-| `nightdrive connect NAME` | Another computer's desktop in a window here, over ssh, on a screen as large as the window; `--output SCREEN` (or `own`, the focused one) shows its own screen instead. `--scale auto\|N`: how large its apps are (remembered per computer). Closing the window ends it on both computers. `--wake` wakes a computer that is off without asking |
+| `nightdrive connect NAME` | Another computer's desktop in a window here, over ssh, on a screen as large as the window; `--output SCREEN` (or `own`, the focused one) shows its own screen instead. `--scale auto\|N`: how large its apps are (remembered per computer). Closing the window ends it on both computers. `--wake` wakes a computer that is off without asking, `--stats` says each second how fast the picture is |
 | `nightdrive connect` | Your computers in Tailscale and which are on, Nightdrive's desktops first (`--json`) |
 | `nightdrive connect close NAME` | Closes NAME's screen window here, ending the share on both computers (Close in Tailscale's menu and the Launcher) |
 | `nightdrive connect viewers` | Who is looking at this computer's screen from another now (`--json`); `connect stop [ID]` ends it, every one without ID |
@@ -105,9 +105,14 @@ its Hyprland can't make a screen, and with TigerVNC's viewer.
 While the pointer is over the window the ⌘ keys go to the other computer, as over a VM's window;
 moving the pointer away gives them back. A computer has one window: connecting to it again brings
 that one forward, and *Close* beside *Screen* in Tailscale's menu (or `connect close NAME`) ends it. The keys that move between windows always stay here: ⌘ + a number or an arrow (with ⇧ too), ⌘⇧F (full
-screen), ⌘⇧T, ⌘⌥− / ⌘⌥+ and dragging with ⌘. It uses gtk-vnc here and wayvnc there (`nightdrive update` installs
-both; without gtk-vnc, TigerVNC's viewer, which shows it pixel for pixel and doesn't take the ⌘ keys). A computer that is off but learned by `wake` is woken first, when you say yes.
-Tailscale's menu (*Screen*) and the Launcher (*Connect to NAME*) offer it for the computers known to run Nightdrive's
+screen), ⌘⇧T, ⌘⌥− / ⌘⌥+ and dragging with ⌘. The other computer needs wayvnc
+(`nightdrive update` installs it).
+
+What moves comes as JPEG, as sharp as the network carries in time, and gets its exact pixels a moment after it stops. If
+the picture lags, `--stats` tells where: *unpacked* is a picture's way over the network and through this computer,
+*answered* the time from a key or click to the next picture, the other computer's own work included.
+
+A computer that is off but learned by `wake` is woken first, when you say yes. Tailscale's menu (*Screen*) and the Launcher (*Connect to NAME*) offer it for the computers known to run Nightdrive's
 desktop: those in [`nightdrive sync`](sync.md), and any `connect` has reached once (servers are never asked). While a
 computer's screen is looked at, its top bar has the orange screen icon: its menu says who looks and stops it.
 

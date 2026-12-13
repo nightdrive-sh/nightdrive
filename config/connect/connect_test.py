@@ -129,7 +129,7 @@ if os.environ.get("FAR_ENDS"):   # wayvnc there ends, which closes the viewer's 
     import signal
     os.kill(int(open(T + "/wayvnc.pid").read()), signal.SIGTERM)
     sys.exit(2)
-if os.environ.get("VIEW_FAIL2"):   # view.py's own end after the screen came: gtk-vnc's error, the far side silent
+if os.environ.get("VIEW_FAIL2"):   # view.py's own end after the screen came: an error, the far side silent
     sys.stderr.write(os.environ["VIEW_FAIL2"] + "\n"); sys.exit(2)
 """
 
@@ -152,7 +152,7 @@ class Connect(unittest.TestCase):
         # Only our stand-ins and the few tools they need: not a real wayvnc or vncviewer this computer may have
         for tool in ("sh", "python3", "cat"):
             os.symlink(shutil.which(tool), os.path.join(self.bin, tool))
-        # TigerVNC's vncviewer, the stand-in on PATH: not view.py, which would open a real window where gtk-vnc is
+        # TigerVNC's vncviewer, the stand-in on PATH: not view.py, which would open a real window where GTK 3 is
         # installed (test_our_viewer_gets_a_title_and_the_socket puts the stand-in in view.py's place)
         self.env = {"PATH": self.bin, "HOME": self.t, "T": self.t, "NIGHTDRIVE_CONNECT_VIEWER": "tigervnc",
                     "XDG_RUNTIME_DIR": self.run_dir, "LANG": "C.UTF-8"}
@@ -425,6 +425,16 @@ class Connect(unittest.TestCase):
         self.assertEqual(self.read("viewer.got"), "RFB 003.008\n")
         self.assert_clean()
 
+    def test_stats_are_shown_as_they_come(self):
+        says = {"VIEW_SAYS": "STATS 58 fps, 90 Mb/s|"}
+        r = self.connect("pc", "--stats", env=self.ours(**says))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("\n58 fps, 90 Mb/s\n", r.stdout)
+        self.assertIn("--stats", eval(self.read("viewer.args")))   # noqa: S307
+        a = eval(self.read("wayvnc.args"))   # noqa: S307
+        self.assertEqual(a[a.index("-f") + 1], "60")   # wayvnc's own ceiling is 30
+        self.assert_clean()
+
     def test_a_scale_given_is_remembered_for_that_computer(self):
         env = {"NIGHTDRIVE_CONNECT_VIEWER": os.path.join(self.bin, "vncviewer")}
         r = self.connect("pc", "--scale", "1.50", env=env)
@@ -458,13 +468,13 @@ class Connect(unittest.TestCase):
         try:
             os.environ["NIGHTDRIVE_CONNECT_VIEWER"] = ""
             os.environ["PATH"] = self.bin
-            if lib.has_gtkvnc():
+            if lib.has_gtk():
                 self.assertEqual(lib.viewer("pc")[-3:], [lib.VIEW, "--title", "pc"])
             else:   # TigerVNC's, at the screen's own size
                 self.assertIn("-RemoteResize=0", lib.viewer("pc"))
             os.remove(os.path.join(self.bin, "vncviewer"))
             os.environ["NIGHTDRIVE_CONNECT_VIEWER"] = "tigervnc"
-            with self.assertRaisesRegex(lib.ConnectError, "sudo dnf install gtk-vnc2"):
+            with self.assertRaisesRegex(lib.ConnectError, "sudo dnf install gtk3"):
                 lib.viewer("pc")
         finally:
             os.environ.clear()
@@ -509,7 +519,7 @@ class Connect(unittest.TestCase):
         os.remove(os.path.join(self.bin, "vncviewer"))
         r = self.connect("pc", "--json")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("sudo dnf install gtk-vnc2", json.loads(r.stdout)["error"])
+        self.assertIn("sudo dnf install gtk3", json.loads(r.stdout)["error"])
         self.assertEqual(self.read("ssh.log"), "")
 
     def test_a_learned_machine_that_is_off_is_offered_a_wake(self):

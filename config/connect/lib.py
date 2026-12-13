@@ -7,8 +7,8 @@ after `--`, so it never reads as an option.
 
 The tunnel joins two Unix sockets, ours in XDG_RUNTIME_DIR/nightdrive/connect (0700; ssh makes the socket 0600 by its
 StreamLocalBindMask) and wayvnc's there: no port listens anywhere, not on 127.0.0.1 either, where any user of this
-computer could connect. The viewer takes the socket's path as its server: our own (view.py, gtk-vnc: it scales and
-takes the ⌘ keys, #5059) where gtk-vnc2 is installed, else TigerVNC's vncviewer.
+computer could connect. The viewer takes the socket's path as its server: our own (view.py: it scales, takes
+the ⌘ keys, #5059, and unpacks the picture in several threads, #5074) where GTK 3 is, else TigerVNC's vncviewer.
 """
 import base64
 import collections
@@ -30,7 +30,7 @@ BEAT = 5               # s between heartbeats (far.py gives up after BEAT_TIMEOU
 ALIVE = ["-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"]   # ssh here notices a dead link in ~15 s
 FAR_WAIT = 2           # s after the viewer fails for far.py's EXIT or ssh's end, which say why better than it can
 VIEW = os.path.join(HERE, "view.py")
-# vncviewer, where gtk-vnc is missing: the computer's screen keeps its size (no resize to the window), the clipboard goes
+# vncviewer, where GTK 3 is missing: the computer's screen keeps its size (no resize to the window), the clipboard goes
 # both ways, and a lost link ends the viewer instead of a dialog asking to reconnect (ours ends with it)
 TIGER_ARGS = ["-RemoteResize=0", "-Shared=1", "-AlertOnFatalError=0", "-ReconnectOnError=0"]
 # Our own connection, never a ControlMaster's shared one: its end must be this session's end
@@ -124,11 +124,11 @@ def sweep(folder):
                 pass
 
 
-def has_gtkvnc():
-    """gtk-vnc's typelib, which view.py needs (Fedora's gtk-vnc2): looked up, not loaded."""
+def has_gtk():
+    """GTK 3's typelib, which view.py needs: looked up, not loaded."""
     try:
         import gi
-        gi.require_version("GtkVnc", "2.0")
+        gi.require_version("Gtk", "3.0")
         return True
     except (ImportError, ValueError):
         return False
@@ -137,12 +137,11 @@ def has_gtkvnc():
 def own_viewer():
     """Whether the window is ours (view.py), which says its size: the other computer can then make a screen for it."""
     forced = os.environ.get("NIGHTDRIVE_CONNECT_VIEWER", "")
-    return forced != "tigervnc" if forced else has_gtkvnc()
+    return forced != "tigervnc" if forced else has_gtk()
 
 
 def viewer(title="Screen", extra=()):
-    """The viewer's command line, the socket's path to come last: view.py, or TigerVNC's vncviewer without gtk-vnc
-    (until `nightdrive update` installs it), or a ConnectError saying how to get one. extra: view.py's own options
+    """The viewer's command line, the socket's path to come last: view.py, or TigerVNC's vncviewer without GTK 3, or a ConnectError saying how to get one. extra: view.py's own options
     (its scale, #5065), which TigerVNC's has none of.
     NIGHTDRIVE_CONNECT_VIEWER is for the tests: "tigervnc", or a program to run in view.py's place."""
     forced = os.environ.get("NIGHTDRIVE_CONNECT_VIEWER", "")
@@ -152,7 +151,7 @@ def viewer(title="Screen", extra=()):
         return [sys.executable, "-I", VIEW, "--title", title, *extra]
     v = shutil.which("vncviewer")
     if not v:
-        raise ConnectError("No VNC viewer here: sudo dnf install gtk-vnc2 (nightdrive update installs it too)")
+        raise ConnectError("No VNC viewer here: sudo dnf install gtk3 python3-gobject (nightdrive update installs them too)")
     return [v, *TIGER_ARGS]
 
 
@@ -239,7 +238,10 @@ class Session:
             pass
 
     def _sized(self, line):
-        """A line of the viewer's: SIZE WxH@SCALE, the window's new size, for the screen made for it."""
+        """A line of the viewer's: SIZE WxH@SCALE, the window's new size, for the screen made for it; STATS, how fast
+        it is, for the user."""
+        if line and line.startswith("STATS "):
+            self.say(line[6:])
         if self.size and line and SIZE_RE.match(line):
             self._send(line)
 

@@ -1,9 +1,8 @@
 """The other computer's screen at a chosen size in view.py's window (#5065): scrolled and panned when it is larger than
 the window, and a small bar to change the size while looking.
 
-gtk-vnc's own scaling always fills its widget, so the size is set by the widget's: the display sits in a Gtk.Layout
-(scrollable, black around it) at the size its zoom gives (scale.py), centred when smaller than the window, and gtk-vnc
-scales its picture to that. Fit gives it the window's size, as view.py did before.
+The picture always fills its widget (farview.py), so the size is set by the widget's: the display sits in a Gtk.Layout
+(scrollable, black around it) at the size its zoom gives (scale.py), centred when smaller than the window. Fit gives it the window's size, as view.py did before.
 
 Moving the pointer to an edge of the window pans the picture that way (the wheel goes to the other computer, so it
 can't scroll here). With a screen made there for the window (asked, #5071) there is nothing to pan: the window's size
@@ -217,7 +216,9 @@ class ZoomView:
         vw, vh = a.width, a.height
         w, h = self.fb
         z = self.zoom()
-        cw, ch = (round(w * z), round(h * z)) if z and w and h else (vw, vh)
+        if not z and w and h:
+            z = min(vw / w, vh / h)   # fit: all of it, in its own shape
+        cw, ch = (round(w * z), round(h * z)) if z else (vw, vh)
         key = (vw, vh, cw, ch)
         if key == self.laid or vw <= 1:
             return False
@@ -230,9 +231,10 @@ class ZoomView:
     # Pointer: pan at the edges, the bar at the top
 
     def motion(self, widget, event):
-        ok, x, y = widget.translate_coordinates(self.scroll, int(event.x), int(event.y))
-        if not ok:
+        at = widget.translate_coordinates(self.scroll, int(event.x), int(event.y))   # (x, y), or None
+        if not at:
             return False
+        x, y = at
         a = self.scroll.get_allocation()
         # Only toward where there is more to see: in Fit, or a picture smaller than the window, nothing pans
         self.pan = (self.edge(x, a.width, self.scroll.get_hadjustment()),
@@ -246,7 +248,7 @@ class ZoomView:
             self.cancel("reveal_timer")
             if y > self.revealer.get_allocated_height() + EDGE:
                 self.hide_later()
-        return False   # gtk-vnc gets it too
+        return False   # the other computer gets it too
 
     @staticmethod
     def edge(pos, size, adj):

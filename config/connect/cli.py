@@ -2,10 +2,10 @@
 """nightdrive connect: another Nightdrive computer's desktop in a window here, over ssh (#5057, #3467; docs/commands.md
 › Network).
 
-  connect NAME [--output SCREEN] [--scale auto|fit|N] [--wake] [--json]
+  connect NAME [--output SCREEN] [--scale auto|fit|N] [--wake] [--stats] [--json]
                  its desktop in a window here, in a few seconds and without a password, the ⌘
                  keys going to it while the pointer is over the window (view.py; TigerVNC's vncviewer
-                 without gtk-vnc2): ssh logs in, wayvnc shares the screen there on a Unix socket and ssh carries it
+                 without GTK 3): ssh logs in, wayvnc shares the screen there on a Unix socket and ssh carries it
                  here. Closing the window, Ctrl+C, a lost network or either computer going to sleep ends the share on
                  both sides. A computer that doesn't answer but `nightdrive wake` knows is woken (asked first; --wake:
                  without asking).
@@ -18,6 +18,7 @@
                  top edge's middle): auto (the default) this screen's scale, so they look as large as here's; N as at
                  display scale N here (1, 1.5, 2). With --output: the picture's size, panned when larger than the
                  window; fit the whole screen in it, scaled down. TigerVNC's viewer always fits.
+                 --stats: how fast it is, a line a second while the picture changes (stats.py).
                  --json: {name, output, window, outputs, locked, woke, ended} (window: a screen of its own) once it ends. Exit 0 ended, 1 an error.
   connect NAME --detach [--json]
                  the same, on its own (closing the terminal leaves it open), for the top bar menu and the Launcher: a
@@ -186,7 +187,7 @@ def wake(name, a):
 
 def only_words(a, cmd):
     """viewers, stop and close take no computer's options: `connect stop --detach` is a computer called stop, not ours to run"""
-    if a.output or a.wake or a.detach or a.scale:
+    if a.output or a.wake or a.detach or a.scale or a.stats:
         raise ConnectError(f"connect {cmd} takes no --output, --scale, --wake or --detach (a computer called {cmd}: ssh it by "
                            "its full name)")
 
@@ -408,6 +409,8 @@ def connect(a, name, folder, choice):
         extra = ["--scale", choice, "--far-scale", f"{far:g}", "--name", name]
         if session.size:
             extra += ["--own", session.size]
+        if a.stats:
+            extra.append("--stats")
         title = f"{name} · {output}" if len(names) > 1 and not session.size else name
         ended = session.watch(lib.viewer(title, extra))
     except KeyboardInterrupt:
@@ -437,6 +440,7 @@ def main(argv):
     p.add_argument("--output", metavar="SCREEN|own")
     p.add_argument("--scale", metavar="auto|fit|N")
     p.add_argument("--wake", action="store_true")
+    p.add_argument("--stats", action="store_true")
     p.add_argument("--detach", action="store_true")
     p.add_argument("--json", action="store_true")
     p.add_argument("--notify", metavar="ID", help=argparse.SUPPRESS)   # --detach's session: tells its errors itself

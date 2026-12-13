@@ -37,6 +37,7 @@ import farscreen
 BEAT_TIMEOUT = 20   # s without a heartbeat (sent every 5): the viewer's side is gone
 START_WAIT = 8      # s for wayvnc's socket
 RELOOK_WAIT = 6     # s for this viewer's earlier look to end
+FPS = "60"          # pictures a second at most: the screens' own rate, made ones too (farscreen.py)
 FILES = (".pid", ".sock", ".ctl", ".conf", ".log", ".json")
 READY = 0.5         # s more: a client there as wayvnc starts capturing makes it die (plugins/vnc-display/lib/listener.py)
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
@@ -299,8 +300,8 @@ def serve(sid, output, viewer="", size=""):
         say("WOKE")
     log = open(base + ".log", "w")
     try:
-        # -R: the viewer's window size never resizes the computer's own screen
-        proc = subprocess.Popen(["wayvnc", "-C", base + ".conf", "-o", target, "-R", "-n", os.uname().nodename,
+        # -R: the viewer's window size never resizes the computer's own screen. -f: wayvnc's own ceiling is 30 (#5074)
+        proc = subprocess.Popen(["wayvnc", "-C", base + ".conf", "-o", target, "-R", "-f", FPS, "-n", os.uname().nodename,
                                  "-S", base + ".ctl", "-u", base + ".sock"],
                                 env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, preexec_fn=die_with_us)
     except OSError:
