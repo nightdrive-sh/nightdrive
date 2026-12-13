@@ -61,7 +61,7 @@ qemu_cmd() {
                        -drive "if=none,id=cd,media=cdrom,readonly=on,format=raw,file=$(qv "$ISO")")
   local screen=(); mapfile -t screen < <(screen_args)
   local sound=(); mapfile -t sound < <(sound_args "$name")
-  # A disk image's first boot: its user and the rest, until they have run (lib/firstboot.sh)
+  # A disk image's first boot: its user and the rest, and a grown disk's root, until they have run (lib/firstboot.sh)
   local firstboot=(); mapfile -t firstboot < <(firstboot_args "$name")
   local pin=(); [[ -n $PIN ]] && pin=(taskset -c "$PIN")
   QEMU_CMD=("${pin[@]}" "$QEMU"
@@ -135,9 +135,10 @@ stop() {
   need "$1"; running "$1" || return 0
   # Paused, the guest agent can't answer and the power button does nothing: it goes on first
   [[ $(vm_state "$1") == paused* ]] && qmp "$1" cont >/dev/null
-  # The agent answering means the first boot's scripts have run (lib/firstboot.sh): their credentials can go
+  # The agent answering means the first boot's scripts, and a grown disk's, have run (lib/firstboot.sh): their
+  # credentials can go
   if qga "$1" guest-shutdown '{"mode": "powerdown"}' >/dev/null 2>&1; then
-    state_set "$1" stopping; rm -rf "$(dir "$1")/firstboot"; return 0
+    state_set "$1" stopping; rm -rf "$(dir "$1")/firstboot" "$(dir "$1")/grow"; return 0
   fi
   qmp "$1" system_powerdown >/dev/null
   state_set "$1" stopping acpi

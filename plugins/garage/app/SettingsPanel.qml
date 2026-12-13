@@ -4,7 +4,7 @@ import qs.kit
 
 // A VM's settings (⌘,): its memory, CPUs and disk, the ISO in its drive, its ssh user, whether the clipboard goes to
 // it on focus, and deleting it. They change while it is stopped (garage-ctl set, one call each for what changed), but for
-// the user, which only ssh's config reads, and the clipboard, which the overlay asks about each time (lib/clip.sh); while it runs the rest show, and a click on what would change them says why it can't. The disk only grows, and the guest then sees the new space unpartitioned: the line under the fields says so.
+// the user, which only ssh's config reads, and the clipboard, which the overlay asks about each time (lib/clip.sh); while it runs the rest show, and a click on what would change them says why it can't. The disk only grows, and the guest's root with it at its next start (lib/firstboot.sh: grow_creds): the line under the fields says so.
 // The display has no setting: SDL gives the guest its window's size, and its scale is the guest's own (Nightdrive's:
 // Settings › Display, hypr/vm-display.lua). Kit parts in today's style, as Files' Print panel (#4927, #4972): the sizes
 // AppSteppers, the problem an AppNote, the answers AppButtons with their keys as caps.
@@ -80,7 +80,7 @@ AppPanel {
         width: parent.width
         wrapMode: Text.Wrap
         text: "The disk only grows" + (root.vm && root.vm.used !== undefined ? " (" + root.vm.used + " GB of it in use)" : "")
-            + ". The guest sees the new space unpartitioned: grow its partition inside it."
+            + ". Its root partition grows to it at the next start (a Linux with systemd 256 or newer); another guest grows it itself."
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption; lineHeight: 1.3
     }
 

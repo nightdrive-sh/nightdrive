@@ -12,6 +12,7 @@
 #   copying      while a snapshot is copied: how to take the disk back, if that is cut short (lib/snapshots.sh)
 #   state, state.lock  booting, stopping or paused, since when (lib/state.sh)
 #   firstboot/   a disk image's first boot: its user, until it has run (lib/firstboot.sh)
+#   grow/        a grown disk's: the guest's root grows to it at the next start, until it has run (lib/firstboot.sh)
 # What differs between an Asahi Mac and a PC is lib/arch.sh's; qemu itself, its command line and its sockets, are
 # lib/qemu.sh's; the ready-made images are lib/images.sh's, making and deleting a VM lib/newvm.sh's.
 # Beside the VMs, hidden: .locks/NAME (one command at a time on a VM: lib/lock.sh), and .new-NAME and .gone-NAME, one being
@@ -151,7 +152,8 @@ conf() {
 }
 
 # What the window's Settings change, one at a time, while the VM is stopped. The disk grows only (qemu-img won't
-# shrink one without losing what is past its new end); the guest then sees the new space unpartitioned
+# shrink one without losing what is past its new end), and the guest's root partition with it at the next start
+# (lib/firstboot.sh: grow_creds)
 settings() {
   [[ $# -ge 3 ]] || die "set NAME mem GB | cpus N | disk GB | iso PATH | port N | user USER | clip on|off"
   lock_vm "$1"
@@ -180,7 +182,8 @@ settings() {
       [[ $v =~ ^[0-9]+$ ]] || die "Disk: a size in GB"
       ((v == now)) && return 0
       ((v > now)) || die "The disk only grows: more than $now GB"
-      qemu-img resize -q "$d/disk.qcow2" "${v}G" ;;
+      qemu-img resize -q "$d/disk.qcow2" "${v}G"
+      grow_creds "$name" "$v" ;;
     iso)
       [[ -z $v || -f $v ]] || die "No such ISO: $v"
       if [[ -z $v ]]; then conf "$name" ISO '""'; else iso_check "$v"; v=$(iso_path "$v"); conf "$name" ISO "$v"; fi ;;

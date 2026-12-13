@@ -102,10 +102,27 @@ firstboot_rename() {
   cred nightdrive-vm.user "$script"
 }
 
+# grow_creds NAME GB: a disk grown in Settings (garage-ctl set NAME disk) grows the guest's root at its next start too
+# (#5055): GROW_ROOT again, by a unit that comes the same way as the first boot's (grow/ in the VM's folder), once per
+# size (its mark is the size's). Not through the guest agent's guest-exec, which Fedora's agent refuses; and no agent
+# is needed, only systemd 256+ in the guest. Passed at each start until the agent has shut the VM down once (lib/qemu.sh:
+# stop), as the first boot's: a guest without systemd's credentials (Ubuntu 24.04, Windows) grows it itself
+grow_creds() {
+  local id=grow-$2 c; c=$(dir "$1")/grow
+  rm -rf "$c"; mkdir -m 700 "$c"
+  cred "nightdrive-vm.$id" "$GROW_ROOT
+mkdir -p /var/lib/nightdrive-vm
+touch /var/lib/nightdrive-vm/$id"
+  cred systemd.extra-unit.nightdrive-vm-grow.service "$(unit "$id" "the root partition grown to the disk's $2 GB" \
+    'After=local-fs.target')"
+  # A drop-in of its own (~): the first boot's for multi-user.target may come beside it
+  cred 'systemd.unit-dropin.multi-user.target~nightdrive-vm-grow' $'[Unit]\nWants=nightdrive-vm-grow.service'
+}
+
 # qemu's options for them, a file each; none once they're gone
 firstboot_args() {
   local f
-  for f in "$(dir "$1")"/firstboot/*; do
+  for f in "$(dir "$1")"/firstboot/* "$(dir "$1")"/grow/*; do
     [[ -f $f ]] && printf '%s\n' -smbios "type=11,path=$(qv "$f")"
   done
   return 0
