@@ -79,6 +79,14 @@ function widths(spans, columns, width, gap) {
     return out
 }
 
+// How a block is drawn (#5099): its own look, when its type has that one, else as its section shows them
+function look(types, s, b) {
+    const spec = types[b.type]
+    return spec && b.look && (spec.looks || []).indexOf(b.look) >= 0 ? b.look : s.view === "cards" ? "tile" : "row"
+}
+// The looks the block may take, in their order: [] for one this Home can't show
+function looks(types, b) { return known(types, b) ? Array.from(types[b.type].looks || []) : [] }
+
 function sectionKey(s) { return "s:" + s.id }
 function memberKey(b, id) { return b.id + "/" + id }
 // A section has a heading when it has a name, or when it must have one to be opened or filled

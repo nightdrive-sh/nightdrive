@@ -25,7 +25,7 @@ AppRow {
     default property alias controls: slot.data
     signal pressed()
     signal clicked()
-    signal menuAsked()
+    signal menuAsked(point at)           // a right click, where in the window: the menu opens there
     property bool movable: true          // a drag moves it (BlockDrag, #5095); a light opened under its group isn't
     signal carried(string phase, point at)   // "start", "over", "drop", "cancel": a drag of it, and where in the window
     readonly property bool narrow: !card && width < 420
@@ -45,7 +45,7 @@ AppRow {
     color: !card || highlighted ? fill : warm ? Qt.tint(c.raised, Qt.rgba(Theme.caution.r, Theme.caution.g, Theme.caution.b, 0.14)) : c.raised
     Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
-    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.clicked(); root.menuAsked() } }
+    TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { root.clicked(); root.menuAsked(e.scenePosition) } }
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor

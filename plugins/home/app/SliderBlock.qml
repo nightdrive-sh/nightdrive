@@ -21,7 +21,7 @@ ThingBlock {
 
     Brightness {
         c: root.c; track: root.track
-        width: Math.min(root.card ? Infinity : 360, root.controlsWidth)
+        width: Math.min(root.card || root.block.look === "slider" ? Infinity : 360, root.controlsWidth)     // a long slider: across the row (#5099)
         tint: root.c.primary
         whole: false; live: false; wheelStep: 0
         value: root.usable && root.thing.max > root.thing.min ? Math.max(0, Math.min(1, ((root.thing.value === null ? root.thing.min : root.thing.value) - root.thing.min) / (root.thing.max - root.thing.min))) : 0

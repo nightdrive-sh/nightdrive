@@ -1,6 +1,6 @@
 """nighthome's own commands (bin/nighthome passes them here): the rooms, what is on them, and using it (#5064, #5068).
 
-  rooms                         the rooms as JSON {rooms: [...], suggested: bool, types: the kinds of block (blocks.py),
+  rooms                         the rooms as JSON {rooms: [...], suggested: bool, types: the kinds of block and looks: what their looks are called (blocks.py),
                                 trusted: the scripts that don't ask (guard.py)}: the saved ones, or until there are any
                                 Home Assistant's areas with their lights (suggested: true, not saved yet)
   rooms keep                    the same, the suggestion saved as the rooms (new: true): the window's first start.
@@ -45,7 +45,7 @@ import layout  # noqa: E402
 
 
 def show(rooms, **more):
-    print(json.dumps({"rooms": rooms, "suggested": False, "types": blocks.TYPES, "trusted": guard.trusted(), **more},
+    print(json.dumps({"rooms": rooms, "suggested": False, "types": blocks.TYPES, "looks": blocks.LOOKS, "trusted": guard.trusted(), **more},
                      ensure_ascii=False))
 
 

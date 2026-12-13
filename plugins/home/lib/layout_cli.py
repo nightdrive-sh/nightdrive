@@ -31,7 +31,7 @@ def say(what):
 
 def types():
     return {t: {"takes": spec["domains"], **({"entities": "a list, or left out: the page's own lights"} if spec.get("many") else {}),
-                **({"flags": spec["flags"]} if spec.get("flags") else {})} for t, spec in blocks.TYPES.items()}
+                "looks": spec["looks"], **({"flags": spec["flags"]} if spec.get("flags") else {})} for t, spec in blocks.TYPES.items()}
 
 
 def show(things):

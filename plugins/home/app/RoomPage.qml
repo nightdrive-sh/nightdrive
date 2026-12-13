@@ -16,7 +16,7 @@ Item {
     property bool claudeAsks: false       // it waits for an answer there
     signal claudeAsked()
     signal addAsked()
-    signal menuAsked()                    // a right click on what is picked
+    signal menuAsked(point at)            // a right click on what is picked, where in the window (-1, -1: a key)
     signal buttonMenuAsked()              // the … button
     readonly property alias addButton: addButton        // their menus open under them
     readonly property alias menuButton: menuButton
@@ -76,7 +76,7 @@ Item {
         return sections.map(s => {
             const v = placed[Page.sectionKey(s)]
             if (!v) return null
-            return { id: s.id, rect: box(v), head: v.headed ? box(v.face) : null, open: v.open, cards: v.cards, line: v.lineWidth, gap: v.blockGap, count: s.blocks.length,
+            return { id: s.id, rect: box(v), head: v.headed ? box(v.face) : null, open: v.open, cards: v.tiles, line: v.lineWidth, gap: v.blockGap, count: s.blocks.length,
                      blocks: v.open ? s.blocks.map(b => placed[b.id] ? { id: b.id, rect: box(placed[b.id]) } : null).filter(b => b) : [] }
         }).filter(s => s)
     }
@@ -96,7 +96,7 @@ Item {
         if (to >= 0) go(to)
         return to >= 0
     }
-    readonly property bool inCards: !!place && place.kind === "block" && place.section.view === "cards" && !Page.isOpen(open, place.key)
+    readonly property bool inCards: !!place && place.kind === "block" && Page.look(store.types, place.section, place.block) === "tile" && !Page.isOpen(open, place.key)
     function reveal() {
         const r = rects()[at], room = 12
         if (!r) return

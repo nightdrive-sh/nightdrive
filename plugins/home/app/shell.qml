@@ -109,6 +109,8 @@ ShellRoot {
             // Claude shown or hidden, and a line to it as its field sends it (tests)
             function claude(shown: bool): void { win.showClaude(shown) }
             function ask(text: string): void { win.showClaude(true); claude.send(text) }
+            // A right click's menu on the block with this key, at x y in the window (tests: testwin has no pointer)
+            function menuAt(key: string, x: int, y: int): void { win.inPage = true; page.goTo(key); edits.openMenu(page.face, Qt.point(x, y)) }
         }
 
         // g starts a pair, as in every Nightdrive app: gg the first (⇧G the last)
@@ -150,7 +152,7 @@ ShellRoot {
                 onClaudeAsked: win.showClaude(true)
                 onPlacesChanged: if (!places.length && !win.onePane) win.inPage = false
                 onAddAsked: edits.add()
-                onMenuAsked: edits.openMenu(page.face)
+                onMenuAsked: at => edits.openMenu(page.face, at)
                 onButtonMenuAsked: edits.openMenu(null)
                 onColourAsked: id => edits.showColours(id)
                 onPicked: key => { win.inPage = true; page.goTo(key); keys.forceActiveFocus() }

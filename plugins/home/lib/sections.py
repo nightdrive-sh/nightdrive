@@ -230,8 +230,8 @@ def add_block(rid, sid, kind, ids):
 
 
 def set_field(rid, bid, key, value):
-    """A block's name, glyph, width or flag; an empty one takes it away (Home Assistant's name, the type's glyph, one
-    card, off)"""
+    """A block's name, glyph, width, look or flag; an empty one takes it away (Home Assistant's name, the type's glyph, one
+    card, as its section shows them, off)"""
     if key == "name":
         value = title_of(value)
 

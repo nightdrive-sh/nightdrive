@@ -10,9 +10,9 @@ AppRow {
     property bool open: true
     signal pressed()
     signal clicked()
-    signal menuAsked()
+    signal menuAsked(point at)
     implicitHeight: 34
-    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.clicked(); root.menuAsked() } }
+    TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { root.clicked(); root.menuAsked(e.scenePosition) } }
     TapHandler { onTapped: { root.clicked(); root.pressed() } }
     Text {
         id: name

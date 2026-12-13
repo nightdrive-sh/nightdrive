@@ -11,7 +11,8 @@ QtObject {
     id: root
     readonly property string cmd: Quickshell.shellDir + "/../bin/nighthome"
     property var rooms: []
-    property var types: ({})           // the kinds of block, type → { domains, many, flags, label, glyph } (lib/blocks.py)
+    property var types: ({})           // the kinds of block, type → { domains, many, flags, looks, label, glyph } (lib/blocks.py)
+    property var looks: ({})           // a look → its name in the menus: { tile: "Tile", … }
     property Things things: Things { cmd: root.cmd; onFailed: why => root.error = why }
     property bool loaded: false        // the rooms have come: until then none doesn't mean there are none
     property bool fresh: false         // the rooms were just made from Home Assistant's areas (the first start)
@@ -51,6 +52,7 @@ QtObject {
         try {
             const d = JSON.parse(text)
             types = d.types || {}
+            looks = d.looks || {}
             things.trusted = d.trusted || []
             // Only a real change: the same rooms again would build the page anew under the user's hand
             const now = JSON.stringify(d.rooms || [])

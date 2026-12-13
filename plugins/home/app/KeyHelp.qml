@@ -28,10 +28,10 @@ QtObject {
         { title: "Among cards", keys: [
             ["← ↑ ↓ →  h j k l", "The card that way (from the left ones, the rooms)"],
             ["−  +", "Dim or brighten, a step down or up (in rows too)"],
-            ["w", "How wide the card is: 1–5 cards, the whole page"]] },
+            ["w", "How wide the tile is: 1–5 cards, the whole page"]] },
         { title: "Changing a page", keys: [
             Shared.line("new", "Add a light, or anything else from Home Assistant"),
-            ["m", "What is picked: cards, sections, icons, a curve"],
+            ["m", "What is picked: its look (tile, row, long slider), sections, icons; a right click opens it at the pointer"],
             Shared.line("rename", "Its name in Home (empty: Home Assistant's)"),
             Shared.like("delete", "d  ⌘⌫", "Take it off the page (⌘Z puts it back)"),
             ["⌘↑  ⌘↓", "Move it, into the next section too"],

@@ -19,11 +19,11 @@ Rectangle {
     property bool open: false
     property string pickedMember: ""     // the light of it the keys are on
     signal clicked()
-    signal menuAsked()
+    signal menuAsked(point at)
     signal openToggled()
     signal carried(string phase, point at)
     signal memberClicked(string id)
-    signal memberMenuAsked(string id)
+    signal memberMenuAsked(string id, point at)
     signal colourAsked(string id)
     readonly property var ids: Page.entities(store.types, room, block)
     readonly property var now: Groups.together(store.lights, ids)      // { on, bright, dimmable, usable, lit, of }
@@ -56,12 +56,12 @@ Rectangle {
         stretch: root.now.usable && root.now.dimmable
         onPressed: root.activate()
         onClicked: root.clicked()
-        onMenuAsked: root.menuAsked()
+        onMenuAsked: at => root.menuAsked(at)
         onCarried: (phase, at) => root.carried(phase, at)
         Brightness {
             visible: head.stretch
             c: root.c; track: head.track
-            width: Math.min(head.card ? Infinity : 360, head.controlsWidth - fold.width - 4)
+            width: Math.min(head.card || root.block.look === "slider" ? Infinity : 360, head.controlsWidth - fold.width - 4)
             anchors.verticalCenter: parent.verticalCenter
             value: root.now.on ? root.now.bright : 0
             onChosen: p => { root.clicked(); root.store.setBright(root.lit(), p) }
@@ -93,7 +93,7 @@ Rectangle {
                 selected: root.pickedMember === modelData
                 active: root.active && selected
                 onClicked: root.memberClicked(modelData)
-                onMenuAsked: root.memberMenuAsked(modelData)
+                onMenuAsked: at => root.memberMenuAsked(modelData, at)
                 onColourAsked: root.colourAsked(modelData)
             }
         }

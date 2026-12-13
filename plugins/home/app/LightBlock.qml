@@ -14,6 +14,7 @@ BlockFrame {
     readonly property var light: store.stateOf(entity)
     readonly property bool missing: !!store.gone[entity]
     readonly property bool on: usable && light.on
+    readonly property bool long: block.look === "slider"     // a long slider: across the row (#5099)
     readonly property bool tinted: usable && (light.coloured || !!light.warm)
     signal colourAsked()
     usable: !!light && light.state !== "unavailable" && !missing
@@ -39,8 +40,8 @@ BlockFrame {
         visible: root.stretch
         c: root.c; track: root.track
         // Right next to its percentage, at most 360 wide: a long track in a wide window is a long way for the pointer. A card
-        // is as wide as the user made it, and its slider fills it
-        width: Math.min(root.card ? Infinity : 360, root.controlsWidth - (swatch.visible ? swatch.width + 8 : 0))
+        // is as wide as the user made it, and its slider fills it, as a long slider's fills its row
+        width: Math.min(root.card || root.long ? Infinity : 360, root.controlsWidth - (swatch.visible ? swatch.width + 8 : 0))
         value: root.on ? root.light.bright : 0
         onChosen: p => { root.clicked(); root.store.setBright([root.entity], p) }
     }

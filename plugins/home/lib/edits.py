@@ -7,6 +7,7 @@ it, and the id of what it added, or None. cli.py prints them.
   block add ROOM SECTION TYPE [ENTITY…]
   block rename ROOM BLOCK [NAME] | glyph ROOM BLOCK [ICON] | graph ROOM BLOCK on|off
   block width ROOM BLOCK 1–5|full               how many cards wide it is, in a section shown as cards
+  block look ROOM BLOCK [tile|row|slider]       how it is drawn (its type's looks); none: as its section shows them
   block light ROOM BLOCK add|remove LIGHT       in a group of lights
   block move ROOM BLOCK SECTION INDEX | remove ROOM BLOCK
   block send ROOM BLOCK TO                      to the end of another room's page, TO; a light joins its lights
@@ -92,6 +93,8 @@ def block(args):
     if what == "width" and len(rest) == 3:
         wide = rest[2] if rest[2] == "full" else number(rest[2], "a width other than full")
         return sections.set_field(rest[0], rest[1], "width", None if wide == 1 else wide), None
+    if what == "look" and len(rest) in (2, 3):
+        return sections.set_field(rest[0], rest[1], "look", rest[2] if len(rest) == 3 else ""), None
     if what == "light" and len(rest) == 4 and rest[2] in ("add", "remove"):
         return sections.set_light(rest[0], rest[1], rest[3], rest[2] == "add"), None
     if what == "move" and len(rest) == 4:
@@ -101,7 +104,7 @@ def block(args):
     if what == "remove" and len(rest) == 2:
         return sections.remove_block(*rest), None
     raise layout.Refused("block add ROOM SECTION TYPE [ENTITY…] | rename ROOM BLOCK [NAME] | glyph ROOM BLOCK [ICON] | "
-                         "graph ROOM BLOCK on|off | width ROOM BLOCK 1-5|full | light ROOM BLOCK add|remove LIGHT | "
+                         "graph ROOM BLOCK on|off | width ROOM BLOCK 1-5|full | look ROOM BLOCK [LOOK] | light ROOM BLOCK add|remove LIGHT | "
                          "move ROOM BLOCK SECTION INDEX | send ROOM BLOCK TO | remove ROOM BLOCK")
 
 

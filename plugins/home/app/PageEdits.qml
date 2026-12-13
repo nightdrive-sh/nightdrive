@@ -22,7 +22,7 @@ Item {
     readonly property var room: page.room
     readonly property var place: inPage ? page.place : null
     readonly property bool plain: !!room && !room.sections       // just its lights
-    readonly property bool asking: addMenu.shown || menu.shown || widthMenu.shown
+    readonly property bool asking: addMenu.shown || menu.shown || widthMenu.shown || lookMenu.shown
     signal removeRoomAsked()
     signal roomAsked(string id)           // a change taken back was in another room: that one shows
     signal shown(string key)              // what was added: the keys go there
@@ -171,15 +171,36 @@ Item {
     function widen(anchor) {
         const p = place, r = room
         if (!p) return
-        if (p.section.view !== "cards") { toast.show("Only a card has a width: m › As cards makes the section cards"); return }
-        if (p.kind !== "block") { toast.show("Pick a card to change its width"); return }
+        if (p.kind !== "block") { toast.show(p.section.view === "cards" ? "Pick a card to change its width" : "Only a tile has a width: m › Look, or As cards"); return }
         if (!Page.known(store.types, p.block)) { toast.show("It needs a newer Home to be changed"); return }
+        if (Page.look(store.types, p.section, p.block) !== "tile") { toast.show("Only a tile has a width: m › Look makes it one"); return }
         const now = p.block.width || 1
         const row = (w, text, key) => ({ text: text, keys: key, width: w, dot: w === now ? "" : "transparent", glyph: "check",
                                          run: () => { if (w !== now) root.store.edit(["block", "width", r.id, p.block.id, String(w)], () => Qt.callLater(page.reveal)) } })
         const rows = [1, 2, 3, 4, 5].map(n => row(n, n === 1 ? "One card" : n + " cards", String(n))).concat([row("full", "The whole page", "f")])
         widthMenu.title = "How wide " + nameOf(p) + " is"
         widthMenu.open(anchor || page, rows, rows.findIndex(x => x.width === now))
+    }
+
+    // How the picked block is drawn (#5099): the looks its type may take, the one it has checked. The section's own
+    // is kept as none, so the block follows a change of the section's view; a sensor's curve is chosen here too
+    function restyle(anchor) {
+        const p = place, r = room
+        if (!p || p.kind !== "block" || !Page.known(store.types, p.block)) return
+        const b = p.block, now = Page.look(store.types, p.section, b), plain = p.section.view === "cards" ? "tile" : "row"
+        const edit = args => root.store.edit(args, () => Qt.callLater(page.reveal))
+        // A check before the one it has, as Width's: the dot's place stays empty before the rest
+        const sensor = b.type === "sensor"
+        const rows = Page.looks(store.types, b).map(l => ({ text: store.looks[l] || l, glyph: "check", section: sensor ? "Drawn as" : "",
+            dot: l === now ? "" : "transparent", look: l,
+            run: () => { if (l !== now) edit(["block", "look", r.id, b.id].concat(l === plain ? [] : [l])) } }))
+        if (sensor) for (const text of ["The value", "Its last day as a curve"]) {
+            const on = text !== "The value"
+            rows.push({ text: text, glyph: "check", section: "Shows", dot: !!b.graph === on ? "" : "transparent",
+                        run: () => { if (!!b.graph !== on) edit(["block", "graph", r.id, b.id, on ? "on" : "off"]) } })
+        }
+        lookMenu.title = "How " + nameOf(p) + " looks"
+        lookMenu.open(anchor || page, rows, Math.max(0, rows.findIndex(x => x.look === now)))
     }
 
     // The menu: what is picked, its section, the page
@@ -195,8 +216,9 @@ Item {
             else {
                 if (ok) row(name, "Icon…", "shapes", () => root.icons.ask("An icon for " + name, b.glyph || store.types[b.type].glyph, g => edit(["block", "glyph", r.id, b.id, g])))
                 if (ok && b.type === "lights") row(name, "Add a light to it…", "plus", () => root.addToGroup(p))
+                if (ok) row(name, "Look…", "layout-template", () => root.restyle(root.anchor))
                 if (ok && b.type === "sensor") row(name, "Its last day as a curve", "activity", () => edit(["block", "graph", r.id, b.id, b.graph ? "off" : "on"]), { checked: !!b.graph })
-                if (ok && p.section.view === "cards") row(name, "Width…", "move-horizontal", () => root.widen(root.page.face), { keys: "w" })
+                if (ok && Page.look(store.types, p.section, b) === "tile") row(name, "Width…", "move-horizontal", () => root.widen(root.anchor), { keys: "w" })
                 if (store.things.trusted.indexOf(b.entity) >= 0) row(name, "Ask before it runs", "shield", () => root.store.things.distrust(b.entity), { checked: false })
                 row(name, "Take it off the page", "x", () => root.remove(), { keys: "d" })
             }
@@ -221,13 +243,22 @@ Item {
         row(r.name, "Remove the room…", "trash-2", () => root.removeRoomAsked(), p ? {} : { keys: "d" })
         return out
     }
-    // anchor: what is picked (a block, a room's row in the sidebar); none: the page's … button
-    function openMenu(anchor) {
+    // anchor: what is picked (a block, a room's row in the sidebar); none: the page's … button. at: a right click's place
+    // in the window, where the menu opens, its corner at the pointer, and Look's and Width's after it (#5099)
+    property Item anchor: null
+    function openMenu(anchor, at) {
         if (!room) return
         if (!anchor) { under(menu, page.menuButton, rows(), -1); return }
+        if (at && at.x >= 0) {
+            const p = root.mapFromItem(null, at.x, at.y)
+            spot.x = p.x - 24; spot.y = p.y         // AppMenu puts its card 24 px right of the anchor's left (offsetX)
+            anchor = spot
+        }
+        root.anchor = anchor
         menu.offsetX = 24
         menu.open(anchor, rows(), -1)
     }
+    Item { id: spot; width: 0; height: 0 }
     // Under a button of the page's header, its right edge at the button's. Never anchored to the page itself: with no
     // room under that, the menu went to the window's top, over the header or far from the button (#5093). In a narrow window's list
     // of rooms the page is hidden, buttons and all: in the middle then
@@ -255,6 +286,21 @@ Item {
             if (e.text === "j") menu.move(1)
             else if (e.text === "k") menu.move(-1)
             else if (e.text === "m") menu.close()
+            else return
+            e.accepted = true
+        }
+        onPicked: item => item.run()
+        onClosed: root.closed()
+    }
+    AppMenu {
+        id: lookMenu
+        c: root.c
+        menuWidth: 260
+        rowHeight: 32
+        search: false
+        keyFilter: e => {
+            if (e.text === "j") lookMenu.move(1)
+            else if (e.text === "k") lookMenu.move(-1)
             else return
             e.accepted = true
         }

@@ -38,12 +38,12 @@ Item {
         target: loader.item
         ignoreUnknownSignals: true
         function onClicked() { root.page.picked(root.key) }
-        function onMenuAsked() { root.page.menuAsked() }
+        function onMenuAsked(at) { root.page.menuAsked(at) }
         function onColourAsked(id) { root.page.colourAsked(id || root.block.entity) }
         function onOpenToggled() { root.page.toggleOpen(root.key) }
         function onCarried(phase, at) { root.page.carried(root.key, phase, at) }
         function onMemberClicked(id) { root.page.picked(Page.memberKey(root.block, id)) }
-        function onMemberMenuAsked(id) { root.page.menuAsked() }
+        function onMemberMenuAsked(id, at) { root.page.menuAsked(at) }
     }
     Component.onCompleted: page.placed[key] = root
     Component.onDestruction: if (page.placed[key] === root) delete page.placed[key]

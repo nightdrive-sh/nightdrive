@@ -75,7 +75,7 @@ def kept(b, things):
 
 ROOM = ("id", "name", "glyph", "group", "area", "lights")
 SECTION = ("id", "title", "view", "closed")
-BLOCK = ("id", "type", "entity", "entities", "name", "glyph", "width")
+BLOCK = ("id", "type", "entity", "entities", "name", "glyph", "width", "look")
 
 
 def block(b, things):

@@ -4,7 +4,8 @@ import "Page.js" as Page
 
 // A section of a page (#5068): its name, which folds it (one that is `closed` starts so), and its blocks, as rows or as
 // cards, two abreast even on a page 320 px wide. The cards stand on columns of the whole width (#5098, Page.widths), one
-// as wide as several (a block's `width`, #5088) taking as many of them. A group opened among cards takes a line of its own.
+// as wide as several (a block's `width`, #5088) taking as many of them. A group opened among cards takes a line of its own,
+// as does a block whose own look (#5099) is a row; one whose look is a tile is a card among rows too.
 Column {
     id: root
     required property Item page          // RoomPage
@@ -14,6 +15,9 @@ Column {
     readonly property bool headed: Page.headed(section)
     readonly property bool open: Page.isOpen(page.open, key, section)
     readonly property bool cards: section.view === "cards"
+    // Any block drawn as a tile, by the section's view or its own look (#5099): the gaps are the cards' then
+    readonly property bool tiles: section.blocks.some(b => tile(b))
+    function tile(b) { return Page.look(page.store.types, section, b) === "tile" }
     readonly property QtObject c: page.c
     readonly property Item face: heading
     readonly property int gap: 8
@@ -23,11 +27,11 @@ Column {
     readonly property real lineWidth: width - 2 * inset
     readonly property int cardMin: 172
     readonly property int columns: Math.max(lineWidth >= 280 ? 2 : 1, Math.floor((lineWidth + gap) / (cardMin + gap)))
-    readonly property var widths: !cards || !open ? [] : Page.widths(Array.from(section.blocks, b =>
+    readonly property var widths: !tiles || !open ? [] : Page.widths(Array.from(section.blocks, b => !tile(b) ||
         b.type === "lights" && Page.known(page.store.types, b) && Page.isOpen(page.open, b.id) ? columns : Page.span(b, columns)), columns, Math.floor(lineWidth), gap)
     topPadding: first ? 0 : headed ? 14 : 10
     // The heading's ground, when it is picked, stands off the blocks as they do from each other (#5087)
-    readonly property int blockGap: cards ? gap : 2
+    readonly property int blockGap: tiles ? gap : 2
     spacing: blockGap
 
     BlockHeading {
@@ -43,7 +47,7 @@ Column {
         active: root.page.active && selected
         onClicked: root.page.picked(root.key)
         onPressed: root.page.toggleOpen(root.key)
-        onMenuAsked: root.page.menuAsked()
+        onMenuAsked: at => root.page.menuAsked(at)
     }
     Text {
         visible: root.open && !root.section.blocks.length
@@ -64,8 +68,8 @@ Column {
                 required property int index
                 page: root.page
                 block: modelData
-                card: root.cards
-                width: root.widths[index] || root.lineWidth      // none: a row
+                card: root.tile(modelData)
+                width: root.widths[index] || root.lineWidth      // none: a row (a row's look among cards: a line of its own)
             }
         }
     }

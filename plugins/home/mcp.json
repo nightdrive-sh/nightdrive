@@ -66,7 +66,8 @@
                             "entities": {"type": "array", "items": {"type": "string"}, "description": "A lights block's; left out, it stands for the page's lights"},
                             "name": {"type": "string"},
                             "glyph": {"type": "string"},
-                            "width": {"enum": [1, 2, 3, 4, 5, "full"], "description": "How many cards wide, in a section shown as cards; full: the whole page. Left out: one"},
+                            "width": {"enum": [1, 2, 3, 4, 5, "full"], "description": "How many cards wide a tile is (a block in a section shown as cards, or of look tile); full: the whole page. Left out: one"},
+                            "look": {"enum": ["tile", "row", "slider"], "description": "How it is drawn, whatever its section's view: a tile (a card), a row, or a row whose slider runs across the page (slider: lights and sliders only; types gives each type's looks). Left out: as its section shows them"},
                             "graph": {"type": "boolean", "description": "A sensor's last 24 hours as a curve"}
                           },
                           "required": ["type"]

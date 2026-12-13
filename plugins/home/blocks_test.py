@@ -36,14 +36,15 @@ class Blocks(unittest.TestCase):
         for good in ({"type": "light", "entity": "light.a"}, {"type": "lights"}, {"type": "lights", "entities": ["light.a"]},
                      {"type": "sensor", "entity": "binary_sensor.a", "graph": True, "name": "Ovi", "glyph": "door-open"},
                      {"type": "button", "entity": "script.x"}, {"type": "lights", "width": 5}, {"type": "lights", "width": "full"},
-                     {"type": "lights", "width": 1}):
+                     {"type": "lights", "width": 1}, {"type": "lights", "look": "slider"}, {"type": "lock", "entity": "lock.a", "look": "row"}):
             self.assertIsNone(blocks.problem(good), good)
         for bad in (None, {}, {"type": "hologram"}, {"type": "light"}, {"type": "light", "entity": "switch.a"},
                     {"type": "light", "entity": "light.a\n"}, {"type": "light", "entity": ["light.a"]}, {"type": []},
                     {"type": "lights", "entities": []}, {"type": "lights", "entities": ["light.a", "lock.b"]},
                     {"type": "lights", "entity": "light.a"}, {"type": "switch", "entity": "switch.a", "name": " "},
                     {"type": "switch", "entity": "switch.a", "glyph": "<b>"}, {"type": "sensor", "entity": "sensor.a", "graph": "yes"},
-                    *({"type": "lights", "width": w} for w in (0, 6, 2.5, "2", "wide", None, [2]))):
+                    *({"type": "lights", "width": w} for w in (0, 6, 2.5, "2", "wide", None, [2])),
+                    *({"type": "lock", "entity": "lock.a", "look": w} for w in ("slider", "gauge", "", None, True))):
             self.assertIsInstance(blocks.problem(bad), str, bad)
 
     def test_every_type_is_drawn_and_done(self):
@@ -236,6 +237,30 @@ class Edits(Settings):
             with self.assertRaises(layout.Refused, msg=said):
                 edits.block(["width", "r1", bid, said])
         self.assertEqual(self.page()["sections"][0]["blocks"][0]["width"], 5)
+
+    def test_a_look(self):
+        """Look in the window's menu (#5099): one edit, which ⌘Z takes back, and what Claude's tools see of the page"""
+        import claude
+        bid = "light.a"           # a page of just its lights: its first look writes the sections out
+        before = self.page()
+        edits.block(["look", "r1", bid, "slider"])
+        b = self.page()["sections"][0]["blocks"][0]
+        self.assertEqual((b["entity"], b["look"]), ("light.a", "slider"))
+        self.assertEqual(claude.block(b, type("Things", (), {"hides": lambda *a: False})())["look"], "slider")
+        history.turn(None, True)
+        self.assertEqual(self.page(), before)
+        history.turn(None, False)
+        bid = self.page()["sections"][0]["blocks"][0]["id"]
+        edits.block(["look", "r1", bid, "tile"])
+        self.assertEqual(self.page()["sections"][0]["blocks"][0]["look"], "tile")
+        edits.block(["look", "r1", bid])               # none: as the section shows them
+        self.assertNotIn("look", self.page()["sections"][0]["blocks"][0])
+        sections.add_block("r1", "", "lock", ["lock.front"])
+        lock = self.page()["sections"][0]["blocks"][-1]["id"]
+        for said in ("slider", "gauge"):
+            with self.assertRaises(layout.Refused, msg=said):
+                edits.block(["look", "r1", lock, said])
+        self.assertNotIn("look", self.page()["sections"][0]["blocks"][-1])
 
     def test_limits_refuse_and_never_cut(self):
         many = [{"type": "switch", "entity": f"switch.s{i}"} for i in range(sections.MAX_BLOCKS + 5)]
