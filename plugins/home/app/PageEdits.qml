@@ -248,7 +248,8 @@ Item {
     property Item anchor: null
     function openMenu(anchor, at) {
         if (!room) return
-        if (!anchor) { under(menu, page.menuButton, rows(), -1); return }
+        // From the … button, Look and Width open at what is picked, not where an earlier right click was
+        if (!anchor) { root.anchor = page.face; under(menu, page.menuButton, rows(), -1); return }
         if (at && at.x >= 0) {
             const p = root.mapFromItem(null, at.x, at.y)
             spot.x = p.x - 24; spot.y = p.y         // AppMenu puts its card 24 px right of the anchor's left (offsetX)
