@@ -48,8 +48,8 @@ DRIVER = r"""
             const at = (item, x, y) => item.mapToItem(taskList, x, y)
             const row = l.itemAtIndex(0), add = newTask(head), sub = texts(head).find(t => / tasks?$/.test(t.text))
             return { gap: Math.round(at(row, 0, 0).y - head.y - head.height), margin: l.anchors.topMargin,
-                     under: !add || at(b, 0, 0).y - at(add, 0, add.height).y >= 8,     // not close to New task
-                     over: at(b, 0, b.height).y <= at(row, 0, 0).y,
+                     under: !add || at(b, 0, 0).y - at(add, 0, add.height).y >= 12,    // not close to New task
+                     over: at(b, 0, b.height).y <= at(row, 0, 3).y,     // the row's ground starts 3 px down
                      beside: at(b, 0, 0).x > at(sub, sub.width, 0).x,
                      inside: at(b, b.width, 0).x <= taskList.width }
         }
@@ -151,7 +151,7 @@ DRIVER = r"""
 
 # From the list's right edge (the rows' highlight reaches 32 px past the buttons) and its top
 AT = "32,5"         # level with the first heading
-UNDER_NEW = "32,-32"    # between New task and the list: a view without headings (#5072)
+UNDER_NEW = "32,-22"    # between New task and the list: a view without headings (#5072)
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
