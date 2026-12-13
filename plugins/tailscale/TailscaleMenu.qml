@@ -2,17 +2,20 @@ import QtQuick
 import Quickshell
 import qs
 
-// Tailscale: on/off, this machine and the other machines on the network, online and offline. A click on a machine opens a
-// terminal with `ssh MACHINE` (its MagicDNS name; the user name is ssh's own: the local one, or ~/.ssh/config's User);
-// the copy button at the row's right edge copies its IP address. Phones, tablets and offline machines copy on a click too;
-// an offline one `nightdrive wake` has learned gets a Wake button (TailscalePeer.qml).
-// A shared tailnet: other users' machines wait behind a closed row with their owner's name, and copy on a click.
+// Tailscale: on/off, this machine and the other machines on the network, online and offline. A click on a machine opens
+// its row with the buttons for what can be done there (#5056, TailscalePeer.qml): Terminal, `ssh MACHINE` by its MagicDNS
+// name (the user name is ssh's own: the local one, or ~/.ssh/config's User), on one's own online computers; Wake on an
+// offline one `nightdrive wake` has learned. One row is open at a time, none when the menu opens, and Esc closes it
+// before the menu. The copy button at each row's right edge copies its IP address; a row with nothing else to do
+// (a phone, another user's machine) doesn't open.
+// A shared tailnet: other users' machines wait behind a closed row with their owner's name.
 // On/off requires running this once: sudo tailscale set --operator=$USER
 // Not logged in (a new install): Log in starts the login and opens its link in the browser (./login).
 Column {
     id: m
     width: parent ? parent.width : 300
     spacing: 8
+    readonly property int preferredWidth: 340   // three buttons side by side under an open row (TailscalePeer.qml)
 
     property bool running: LastState.tailscale
     onRunningChanged: LastState.tailscale = running
@@ -25,7 +28,28 @@ Column {
     property bool offlineOpen: false // the offline machines wait behind a closed row, as other users' do
     property string message: ""
     property string copied: ""
+    property string openPeer: ""     // the machine whose row is open (TailscalePeer's key), "" for none
+    property var openRow: null       // its row (set by it, made anew too), which the arrows come back to when Esc closes it
+    // A click that opens or closes something moves the rows under it: the second press of a double click would land on
+    // whatever came under the pointer (a Terminal button). Till a double click's time has passed, clicks wait (mouseOk)
+    property bool settling: false
     signal close()
+
+    function toggleRow(key) {
+        m.openPeer = m.openPeer === key ? "" : key
+        m.settle()
+    }
+    function settle() { m.settling = true; settleTimer.restart() }
+    // A mouse click may act; a key always may (it was aimed at what is selected now)
+    function mouseOk() { return !m.settling || MenuPointer.pointerAway }
+    // Esc (shell.qml): an open row closes first, its row selected again; false when nothing was open
+    function navEscape() {
+        if (m.openPeer === "") return false
+        const row = m.openRow
+        m.openPeer = ""
+        m.openRow = null
+        return row || true
+    }
 
     function refresh() { statusProc.running = true }
     function toggle() {
@@ -56,6 +80,7 @@ Column {
     Component.onCompleted: { refresh(); WakeMachines.read() }
     Timer { interval: 3000; repeat: true; running: true; onTriggered: m.refresh() }
     Timer { id: copiedTimer; interval: 1500; onTriggered: m.copied = "" }
+    Timer { id: settleTimer; interval: Qt.styleHints.mouseDoubleClickInterval; onTriggered: m.settling = false }
 
     Sh {
         id: statusProc
@@ -82,8 +107,10 @@ Column {
             }
             const order = (a, b) => (b.online - a.online) || a.host.localeCompare(b.host)
             arr.sort(order)
-            m.peers = arr
-            m.others = Object.keys(byOwner).sort().map(o => ({ owner: o, peers: byOwner[o].sort(order) }))
+            // Only a change: a new list makes the rows anew, and the arrows' selection and an open row's buttons with them
+            const others = Object.keys(byOwner).sort().map(o => ({ owner: o, peers: byOwner[o].sort(order) }))
+            if (JSON.stringify(arr) !== JSON.stringify(m.peers)) m.peers = arr
+            if (JSON.stringify(others) !== JSON.stringify(m.others)) m.others = others
         }
     }
     Sh {
@@ -104,17 +131,20 @@ Column {
         onToggled: m.toggle()
     }
 
+    // This machine: nothing to open, only its copy button, in line with the other machines' ones
     MenuRow {
+        id: selfRow
         visible: m.running && m.selfIp !== ""
         width: parent.width
         height: visible ? 34 : 0
         icon: "laptop-minimal-check"   // this machine, connected
         tinted: true
-        label: m.selfName        // this machine
+        interactive: false
+        padded: true
+        label: m.selfName
         detail: m.copied === m.selfIp ? "copied" : m.selfIp
-        checkIcon: m.copied === m.selfIp ? "check" : "copy"   // in line with the other machines' copy buttons
-        checkIconSize: 13
-        onClicked: m.copy(m.selfIp)
+        reserve: selfCopy.reserve
+        TailscaleCopy { id: selfCopy; menu: m; ip: m.selfIp; row: selfRow }
     }
     MenuNote {
         visible: !m.running
@@ -146,7 +176,7 @@ Column {
                 label: sec.list.length + (sec.list.length === 1 ? " offline device" : " offline devices")
                 checkIcon: m.offlineOpen ? "chevron-down" : "chevron-right"
                 checkIconSize: 13
-                onClicked: m.offlineOpen = !m.offlineOpen
+                onClicked: if (m.mouseOk()) { m.offlineOpen = !m.offlineOpen; m.settle() }
             }
             Repeater {
                 model: sec.modelData.online || m.offlineOpen ? sec.list : []
@@ -176,7 +206,7 @@ Column {
                     detail: other.modelData.peers.length + (other.modelData.peers.length === 1 ? " device" : " devices")
                     checkIcon: other.open ? "chevron-down" : "chevron-right"
                     checkIconSize: 13
-                    onClicked: m.openOwner = other.open ? "" : other.modelData.owner
+                    onClicked: if (m.mouseOk()) { m.openOwner = other.open ? "" : other.modelData.owner; m.settle() }
                 }
                 Repeater {
                     model: other.open ? other.modelData.peers : []

@@ -157,6 +157,9 @@ calendar's grid, Ferry's drop zone and QR code are all fine).
 - **Rows are `MenuRow`**: `icon`, `label`, `detail` (dimmed, on the right), `onClicked`. `danger: true` red,
   `active: true` the selected one, `interactive: false` an information row. Rows get keyboard navigation (⌘⇧Space) for
   free.
+- **Esc closes what is open inside the menu first** (a row opened to show its buttons, as Tailscale's machines): give
+  the menu `function navEscape()`, which closes it and returns the row the arrows go back to (or `true`), or `false`
+  when nothing was open, and the menu closes.
 - **Buttons are `MenuButton`** (Open …, Settings…, Send): a round-ended pill, `icon`, `label`, `onClicked`; `usable:
   false` dims it, `busy` adds animated dots, `danger` makes it red and `gap` gives it more room above (10 where no
   `Divider` sets it apart). Keyboard navigation comes with it too.

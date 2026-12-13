@@ -5,8 +5,8 @@ A private network between your own devices: reach your home server, NAS or Home 
 ![Tailscale's menu in the top bar](tailscale.jpg)
 
 - The icon in the top bar shows whether you're connected, and a right click turns Tailscale on or off.
-- Its menu lists your devices: a click on a computer opens a terminal with `ssh` to it (by its Tailscale name, with your own user name or the `User` in `~/.ssh/config`), and the copy button beside it copies its address. Phones, tablets and offline devices copy on a click; offline ones wait behind a closed row (*6 offline devices*). On a shared tailnet, other people's devices wait under their owner's name; a click there copies too. Launcher › Settings › Tailscale lists them too.
-- *Wake* on an offline computer starts it over the network (Wake-on-LAN), and a notification tells when it answers. It is there once the computer has been learned, while it was on, with `nightdrive wake learn NAME`, NAME being its Tailscale name ([Commands](../../docs/commands.md#network-and-printers)), and only where it can work: on its network, or anywhere through a helper (`--via HOST`).
+- Its menu lists your devices. A click on one opens it, with buttons under it: *Terminal* on a computer that is on opens a terminal with `ssh` to it (by its Tailscale name, with your own user name or the `User` in `~/.ssh/config`), and *Wake* on one that is off starts it. Another click closes it, Esc too. The copy button at each row's right edge copies the device's address; phones and other people's devices have only that. Offline devices wait behind a closed row (*6 offline devices*); on a shared tailnet, other people's devices wait under their owner's name. Launcher › Settings › Tailscale lists them too.
+- *Wake* starts an offline computer over the network (Wake-on-LAN), and a notification tells when it answers. It is there once the computer has been learned, while it was on, with `nightdrive wake learn NAME`, NAME being its Tailscale name ([Commands](../../docs/commands.md#network-and-printers)), and only where it can work: on its network, or anywhere through a helper (`--via HOST`).
 
 ## Setting up
 

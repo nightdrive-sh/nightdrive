@@ -162,9 +162,20 @@ ShellRoot {
         else if (a === "up")    navMove(-1)
         else if (a === "down")  navMove(1)
         else if (a === "enter") { if (navItem) navItem.navActivate() }
-        else if (a === "esc")   current = ""
+        else if (a === "esc")   menuEscape()
         else return false
         return true
+    }
+    // Esc: a menu with something open inside it (Tailscale's machine) closes that first. Its navEscape() returns the row
+    // the arrows select then (or true), false when there was nothing to close
+    function menuEscape() {
+        const back = loader.item && typeof loader.item.navEscape === "function" ? loader.item.navEscape() : false
+        if (!back) { current = ""; return }
+        if (navMode && typeof back === "object" && typeof back.navActivate === "function") {
+            if (navItem) navItem.navSelected = false
+            navItem = back
+            back.navSelected = true
+        }
     }
     function navKey(event) {
         const a = { [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Return]: "enter", [Qt.Key_Enter]: "enter", [Qt.Key_Escape]: "esc" }[event.key]
@@ -334,7 +345,7 @@ ShellRoot {
 
         // Clicking outside the menu closes it
         MouseArea { anchors.fill: parent; onClicked: root.current = "" }
-        Item { id: keyItem; anchors.fill: parent; focus: true; Keys.onEscapePressed: root.current = ""; Keys.onPressed: event => { MenuPointer.moved(event); root.navKey(event) } }
+        Item { id: keyItem; anchors.fill: parent; focus: true; Keys.onEscapePressed: root.menuEscape(); Keys.onPressed: event => { MenuPointer.moved(event); root.navKey(event) } }
 
         Rectangle {
             id: card
@@ -353,7 +364,7 @@ ShellRoot {
             radius: 10
             color: bare ? "transparent" : Theme.bg
             border.width: 0   // no border (the dividers inside the menu stay)
-            Keys.onEscapePressed: root.current = ""
+            Keys.onEscapePressed: root.menuEscape()
 
             MouseArea { anchors.fill: parent }   // a click inside the card doesn't close the menu
             // A real move of the mouse over the menu brings back its hover colour a key put away (MenuPointer.qml)

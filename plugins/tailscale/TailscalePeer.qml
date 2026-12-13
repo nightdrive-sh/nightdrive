@@ -1,94 +1,92 @@
 import QtQuick
 import qs
 
-// One machine in Tailscale's menu: a click opens ssh to it (sshAllowed and an online computer), else copies its IP; the
-// copy button at the right edge always copies. An offline one `nightdrive wake` has learned has a Wake button too.
-Item {
+// One machine in Tailscale's menu (#5056). A click on its row opens it: the row gets the open background and its buttons
+// come under it (Terminal, Wake); a second click closes it, and opening another closes this one (menu.openPeer). The copy
+// button at the row's right edge copies the IP without opening anything. A row with nothing to do (a phone, another
+// user's machine, an offline one that can't be woken from here) doesn't open: it isn't clickable, only its copy button is.
+Rectangle {
     id: peer
-    required property var menu          // TailscaleMenu: ssh(), copy(), sshable(), copied
-    required property var modelData     // { host, dns, ip, online, os, owner }
-    property bool sshAllowed: true      // another user's machine copies on a click: ssh there isn't ours to offer
+    required property var menu          // TailscaleMenu: ssh(), copy(), sshable(), copied, openPeer, toggleRow(), mouseOk()
+    required property var modelData     // { host, dns, ip, online, os }
+    property bool sshAllowed: true      // another user's machine: ssh and Wake there aren't ours to offer
     readonly property bool canSsh: sshAllowed && menu.sshable(modelData)
     readonly property bool copied: menu.copied === modelData.ip
-    // Its name in `nightdrive wake`, "" when it can't be woken from here (another user's isn't ours to wake either)
+    // Its name in `nightdrive wake`, "" when it can't be woken from here
     readonly property string wakeName: {
         const m = sshAllowed && !modelData.online ? WakeMachines.find(modelData.host, modelData.dns) : null
         return m ? m.name : ""
     }
     readonly property bool waking: wakeName !== "" && WakeMachines.isWaking(wakeName)
+    readonly property string key: modelData.dns || modelData.host + " " + modelData.ip
 
-    height: row.height
+    // What can be done with it, in the buttons' order. Another (#3467's Screen) is one more entry here and its case in act()
+    readonly property var actions: {
+        const a = []
+        if (canSsh) a.push({ id: "ssh", icon: "terminal", label: "Terminal" })
+        if (wakeName !== "") a.push({ id: "wake", icon: "power", label: "Wake" })
+        return a
+    }
+    function act(id) {
+        if (id === "ssh") menu.ssh(modelData.host)
+        else if (id === "wake") WakeMachines.wake(wakeName)   // does nothing while it is being woken
+    }
+    readonly property alias mainRow: row   // for the menu and its test
+    readonly property alias copyButton: copy
+    readonly property bool open: actions.length > 0 && menu.openPeer === key
+    onOpenChanged: if (open) menu.openRow = row
+    Component.onCompleted: if (open) menu.openRow = row   // a refresh that changed the list makes the rows anew
+    // Room for three buttons side by side, whichever are there, so a fourth or a missing one never resizes the others
+    readonly property int slots: 3
 
-    // Dimmed when offline; Wake is beside it, not in it, so it keeps its full colour
-    MenuRow {
-        id: row
+    width: parent ? parent.width : 300
+    height: top.height + (open ? buttons.height + 10 : 0)
+    radius: 5
+    // A faint wash of the theme colour, as a tinted row's, so the buttons' own fill stands out on it
+    color: open ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.10) : "transparent"
+
+    Item {
+        id: top
         width: parent.width
-        icon: /mac|ios/i.test(peer.modelData.os) ? "laptop" : /android/i.test(peer.modelData.os) ? "smartphone" : "server"
-        label: peer.modelData.host
-        // Beside Wake only the check tells of a copy: the shorter "copied" would give a long name more room and move Wake
-        // under the pointer, where a double click on the IP would press it
-        detail: peer.copied && peer.wakeName === "" ? "copied" : peer.modelData.ip
-        reserve: peer.wakeName !== "" ? wake.width : 0
-        opacity: peer.modelData.online ? 1 : 0.5
-        // The copy icon takes the check's place at the right edge, so the IP stays beside it; smaller than a row's icon
-        checkIcon: peer.copied ? "check" : "copy"
-        checkIconSize: 13
-        onClicked: peer.canSsh ? peer.menu.ssh(peer.modelData.host) : peer.menu.copy(peer.modelData.ip)
-
-        // The copy button over the icon: its own faint background under the mouse, above the row's own MouseArea (z),
-        // so a click there copies instead of opening ssh
-        Rectangle {
-            z: -1   // under the icon, over the row's background
-            anchors { right: parent.right; rightMargin: row.pad - 6; verticalCenter: parent.verticalCenter }
-            width: 25; height: 24; radius: 5
-            color: copyArea.containsMouse && !MenuPointer.pointerAway ? Theme.sel : "transparent"
+        height: row.height
+        // Dimmed when offline; the copy button beside it, not in it, keeps its full colour
+        MenuRow {
+            id: row
+            width: parent.width
+            icon: /^(ios|android)$/i.test(peer.modelData.os || "") ? "smartphone" : /mac/i.test(peer.modelData.os || "") ? "laptop" : "server"
+            label: peer.modelData.host
+            detail: peer.copied ? "copied" : peer.modelData.ip
+            reserve: copy.reserve
+            opacity: peer.modelData.online ? 1 : 0.5
+            interactive: peer.actions.length > 0
+            padded: true   // in line with the rows that open, whose padding a clickable row has
+            onClicked: if (peer.menu.mouseOk()) peer.menu.toggleRow(peer.key)
         }
-        MouseArea {
-            id: copyArea
-            z: 1
-            anchors { right: parent.right; rightMargin: row.pad - 6; verticalCenter: parent.verticalCenter }
-            width: 25; height: 24
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: peer.menu.copy(peer.modelData.ip)
-        }
+        TailscaleCopy { id: copy; menu: peer.menu; ip: peer.modelData.ip; row: row }
     }
 
-    // Wake: a small round-ended button, as Reminders' Done and Later, beside the name: the IP and its copy button stay
-    // together at the right edge. The arrows (⌘⇧Space) come to it after its row
-    Rectangle {
-        id: wake
-        property bool navSelected: false
-        readonly property bool navEnabled: visible
-        function navActivate() { WakeMachines.wake(peer.wakeName) }
-        readonly property bool lit: navSelected || wakeArea.containsMouse && !MenuPointer.pointerAway
-
-        visible: peer.wakeName !== "" && !peer.waking
-        x: row.labelEnd + 8
-        anchors.verticalCenter: parent.verticalCenter
-        width: wakeText.implicitWidth + 18; height: 22; radius: 11
-        color: lit ? Theme.sel : "transparent"
-        border { width: 1; color: lit ? Theme.primary : Theme.border }
-        Text {
-            id: wakeText
-            anchors.centerIn: parent
-            text: "Wake"
-            color: Theme.accent
-            font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
+    // The buttons under the open row, in line with its icon. A press closes nothing: Terminal closes the menu itself, and
+    // Wake stays open on its dots, in the button's place, so nothing under the pointer moves
+    Row {
+        id: buttons
+        visible: peer.open
+        y: top.height + 2
+        x: row.pad
+        width: parent.width - 2 * x
+        spacing: 6
+        Repeater {
+            model: peer.open ? peer.actions : []
+            delegate: MenuButton {
+                required property var modelData
+                readonly property string actionId: modelData.id   // for the test
+                readonly property bool wake: modelData.id === "wake"
+                width: (buttons.width - buttons.spacing * (peer.slots - 1)) / peer.slots
+                icon: wake && peer.waking ? "" : modelData.icon
+                label: wake && peer.waking ? "" : modelData.label
+                busy: wake && peer.waking
+                usable: !busy
+                onClicked: if (peer.menu.mouseOk()) peer.act(modelData.id)
+            }
         }
-    }
-    BusyDots {   // in the button's place, so nothing else on the row moves
-        visible: peer.waking
-        anchors.centerIn: wake
-    }
-    // Beside the button, not in it: it stays while the button is away, so a double click's second press isn't the row's,
-    // which would copy the IP over the clipboard
-    MouseArea {
-        id: wakeArea
-        visible: peer.wakeName !== ""
-        anchors.fill: wake
-        hoverEnabled: true
-        cursorShape: peer.waking ? Qt.ArrowCursor : Qt.PointingHandCursor
-        onClicked: WakeMachines.wake(peer.wakeName)   // does nothing while it is being woken
     }
 }

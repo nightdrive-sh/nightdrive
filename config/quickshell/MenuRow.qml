@@ -20,8 +20,8 @@ Rectangle {
     property bool action: false        // action button (Open …): uppercase, smaller font
     property bool centered: false      // icon and label centred (buttons side by side, e.g. Ferry's)
     property bool busy: false          // in progress (connecting …): animated dots instead of the detail text
-    property real reserve: 0           // room after the label for a button laid over the row at labelEnd (Tailscale's Wake)
-    readonly property real labelEnd: lbl.x + Math.min(lbl.implicitWidth, lbl.width)
+    property real reserve: 0           // room at the right edge, after the detail, for a button laid over the row there
+                                       // (Tailscale's copy button, TailscaleCopy.qml)
     property bool interactive: true    // false: an information row (no hover, not clickable, skipped by the keyboard, no side padding)
     readonly property bool navEnabled: interactive
     property bool padded: interactive  // side padding like a clickable row (an information row among clickable ones)
@@ -93,7 +93,6 @@ Rectangle {
         id: trailing
         anchors { right: parent.right; rightMargin: row.pad; verticalCenter: parent.verticalCenter }
         spacing: 8
-        Item { visible: row.reserve > 0; width: row.reserve; height: 1 }
         BusyDots {
             visible: row.busy
             anchors.verticalCenter: parent.verticalCenter
@@ -139,6 +138,7 @@ Rectangle {
                 Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
             }
         }
+        Item { visible: row.reserve > 0; width: row.reserve; height: 1 }   // the spacing comes before it
     }
     // A hover icon without a check: over the right edge, where the detail fades out (hoverOnly)
     Text {
