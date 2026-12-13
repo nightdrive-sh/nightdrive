@@ -145,6 +145,7 @@ Column {
             border.width: grid.activeFocus && ic.index === grid.currentIndex ? 2 : 0
             border.color: root.c.primary
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: Icons.g(ic.modelData)
                 font.family: Icons.familyLight; font.pixelSize: 20
