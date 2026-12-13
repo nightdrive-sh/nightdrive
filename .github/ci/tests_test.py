@@ -1,0 +1,160 @@
+"""tests.py's report: each file's result as it ends, also into a pipe, the failures' output and the slowest; a run cut
+short names the files that were running, and nothing a test starts outlives it (#5053).
+
+Run through .github/ci/check.py --test .github/ci/tests_test.py."""
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import check  # noqa: E402
+import tests  # noqa: E402
+
+OK = "import unittest\nclass T(unittest.TestCase):\n    def test_fine(self): pass\nunittest.main()\n"
+FAIL = OK.replace("pass", "self.fail('the reason')")
+SLOW = OK.replace("pass", "__import__('time').sleep(60)").replace("test_fine", "test_stuck")
+# Leaves a process behind that holds the output open and says its pid
+LEFT = OK.replace("pass", "print('pid', __import__('subprocess').Popen(['sleep', '60']).pid, flush=True)")
+
+
+class Repo(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="tests-test-")
+        self.addCleanup(tmp.cleanup)
+        self.root = tmp.name
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+
+    def files(self, **texts):
+        for name, text in texts.items():
+            with open(os.path.join(self.root, name + "_test.py"), "w") as fh:
+                fh.write(text)
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+
+    def start(self, args="", setup=""):
+        """tests.run in a process of its own, its output in a pipe as CI's log has it."""
+        code = (f"import sys; sys.path.insert(0, {HERE!r}); import tests; {setup}\n"
+                f"sys.exit(tests.run({self.root!r}, jobs=2, {args}))")
+        p = subprocess.Popen([sys.executable, "-I", "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        return p
+
+    def whole(self, *args):
+        p = self.start(*args)
+        out = p.communicate(timeout=50)[0]
+        return p.returncode, out
+
+
+class Report(Repo):
+    def test_a_result_comes_while_others_run(self):
+        self.files(a=SLOW, b=OK)
+        p = self.start()
+        self.assertIn("test: ok   b_test.py (1 tests", p.stdout.readline())
+        self.assertIsNone(p.poll())
+        p.terminate()
+        p.stdout.read()
+
+    def test_a_failure_has_its_output_and_is_named_at_the_end(self):
+        self.files(a=FAIL, b=OK)
+        code, out = self.whole()
+        self.assertEqual(code, 1, out)
+        self.assertIn("test: FAIL a_test.py", out)
+        self.assertIn("the reason", out)
+        self.assertIn("  a_test.py\ntest: 1 of 2 files passed", out)
+
+    def test_the_slowest_are_listed(self):
+        self.files(a=OK, b=OK.replace("pass", "__import__('time').sleep(1)"), c=OK)
+        code, out = self.whole("", "tests.SLOWEST = 1")
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"the slowest:\n +\d+\.\d s  b_test.py\ntest: 3 of 3")
+
+
+class CutShort(Repo):
+    def test_the_limit_names_the_running_file_and_its_test(self):
+        self.files(a=SLOW, b=OK, c=SLOW, d=OK)
+        start = time.monotonic()
+        code, out = self.whole("limit=4")
+        self.assertLess(time.monotonic() - start, 30)
+        self.assertIn("CUT SHORT by its time limit", out)
+        self.assertRegex(out, r"CUT  a_test.py \(running for \d")
+        self.assertIn("test_stuck", out)
+        self.assertNotIn("CUT  b_test.py", out)
+        self.assertEqual(code, 3, out)   # a, c and d have no result, and that is no pass
+        self.assertIn("1 not begun", out)
+
+    def test_a_signal_does_too(self):
+        for number in signal.SIGTERM, signal.SIGINT:
+            with self.subTest(number):
+                self.files(a=SLOW, b=OK)
+                p = self.start()
+                p.stdout.readline()   # b's result: the run is under way
+                p.send_signal(number)
+                out = p.communicate(timeout=30)[0]
+                self.assertIn(f"CUT SHORT by {number.name}", out)
+                self.assertIn("CUT  a_test.py", out)
+                self.assertNotEqual(p.returncode, 0)
+
+    def test_a_line_names_the_running_files_now_and_then(self):
+        self.files(a=SLOW, b=OK)
+        p = self.start("", "tests.NEWS = 2")
+        lines = [p.stdout.readline(), p.stdout.readline()]
+        self.assertRegex(lines[1], r"test: 1 of 2 done, running now: a_test.py \(\d+ s\)")
+
+
+class Processes(Repo):
+    def gone(self, out):
+        pid = int(out.split("pid ")[1].split()[0])
+        for _ in range(50):
+            try:
+                with open(f"/proc/{pid}/stat") as fh:
+                    if fh.read().rpartition(")")[2].split()[0] == "Z":   # ended, not yet reaped by its new parent
+                        return True
+            except OSError:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def test_one_left_behind_holds_nothing_up_and_ends(self):
+        self.files(a=LEFT)
+        _, ok, seconds, _, _, out = tests.run_one(self.root, "a_test.py")
+        self.assertTrue(ok, out)
+        self.assertLess(seconds, 30)
+        self.assertTrue(self.gone(out))
+
+    def test_the_timeout_ends_the_test_and_what_it_started(self):
+        self.files(a=LEFT.replace("flush=True)", "flush=True); __import__('time').sleep(60)"))
+        self.addCleanup(setattr, tests, "TIMEOUT", tests.TIMEOUT)
+        tests.TIMEOUT = 3
+        _, ok, seconds, _, _, out = tests.run_one(self.root, "a_test.py")
+        self.assertFalse(ok)
+        self.assertIn("timed out after 3 s", out)
+        self.assertLess(seconds, 30)
+        self.assertTrue(self.gone(out))
+
+
+class Shards(Repo):
+    def test_together_they_take_every_file_once(self):
+        self.files(**{n: OK for n in "abcdefg"})
+        seen = []
+        for n in 1, 2, 3:
+            code, out = self.whole(f"shard=({n}, 3)")
+            self.assertEqual(code, 0, out)
+            seen += [line.split()[2] for line in out.splitlines() if line.startswith("test: ok")]
+        self.assertEqual(sorted(seen), [f"{n}_test.py" for n in "abcdefg"])
+
+    def test_a_wrong_share_is_refused(self):
+        self.assertEqual(check.shard("2/3"), (2, 3))
+        for text in "0/3", "4/3", "x", "1":
+            with self.assertRaises(ValueError):
+                check.shard(text)
+
+
+if __name__ == "__main__":
+    unittest.main()

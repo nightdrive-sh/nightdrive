@@ -89,9 +89,10 @@ class SnippetsSyncTest(unittest.TestCase):
             f.write("[]\n")
         os.symlink("/tmp", os.path.join(self.sa.folder, "elsewhere"))
         closed = os.path.join(self.sa.folder, "vnc-display")
-        os.makedirs(closed)
-        os.chmod(closed, 0)
-        self.addCleanup(os.chmod, closed, 0o700)
+        if os.geteuid():   # root, as in CI's container, reads it all the same
+            os.makedirs(closed)
+            os.chmod(closed, 0)
+            self.addCleanup(os.chmod, closed, 0o700)
         self.join()
         self.assertEqual(self.sb.all(), {"@@": "me@example.com"})
         self.assertEqual(self.on_hub(), ["snippets.json"])

@@ -93,10 +93,14 @@ class LockTest(unittest.TestCase):
             return ""
 
     def up(self, kind="lock", secure=True, unlocked=False):
-        """A process that pgrep lists as a lock: a real one (a sleep), so a kill reaches only it. Not the test's child,
-        whose zombie kill -0 would still find: its pid."""
-        pid = int(subprocess.run(["sh", "-c", "/usr/bin/sleep 60 >/dev/null 2>&1 & echo $!"], capture_output=True,
-                                 text=True, check=True).stdout)
+        """A process that pgrep lists as a lock: a real one (a sleep), so a kill reaches only it. Its pid. Not the
+        test's child, whose zombie kill -0 would still find, but a shell's that waits for it: left to process 1, a
+        container's may never reap it (GitHub's is a tail)."""
+        sh = subprocess.Popen(["sh", "-c", "/usr/bin/sleep 60 >/dev/null 2>&1 & echo $!; wait"],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.addCleanup(sh.wait)
+        with sh.stdout:
+            pid = int(sh.stdout.readline())
         self.addCleanup(lambda: gone(pid, wait=0) or os.kill(pid, signal.SIGKILL))
         with open(os.path.join(self.fake, "locks"), "a") as f:
             f.write(f"{pid}\n")

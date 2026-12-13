@@ -2,6 +2,7 @@
 """What is written in Tasks and not sent or added outlives its window (#5048):
 `.github/ci/check.py --test plugins/tasks/app/draft_test.py`."""
 import json
+import os
 import subprocess
 import sys
 import time
@@ -137,6 +138,7 @@ class TasksDraft(draftapp.Base):
         self.start()
         self.assertTrue(draftapp.until(lambda: self.task() == "inside the first"), self.log())
 
+    @unittest.skipIf(os.geteuid() == 0, "root writes into a read-only folder")
     def test_an_add_that_fails_is_asked_again(self):
         self.start()
         self.ipc("ask", "no room for it")

@@ -17,9 +17,11 @@ hand it has the desktop's XDG_RUNTIME_DIR, and its signals reach the user's bus 
 import concurrent.futures
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -28,7 +30,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # Dashboard task). Each is printed as skipped on every run.
 SKIP = {}
 
-TIMEOUT = 120  # seconds per file; the slowest (mail/lib/ids_test.py) takes ~20
+TIMEOUT = 300    # seconds per file; the slowest (config/backup/lib/versions_test.py) takes 112 alone on a fast machine
+NEWS = 60        # seconds between the lines that name the files running now
+SLOWEST = 15     # files in the list of the slowest at the end
 # The desktop's variables, left out so a test can't reach the user's live session or tell it is on one.
 DESKTOP_ENV = ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "DBUS_SESSION_BUS_ADDRESS",
                "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME",
@@ -61,18 +65,76 @@ def isolated_env(home):
     return env
 
 
-def run_one(root, f):
+class Running:
+    """The test files running now, so that a run cut short can say which they were and end them."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.now = {}         # file: (started, process, its output's file)
+        self.stopped = False  # no new file starts: the run was cut short
+
+    def start(self, f, cmd, output, **kw):
+        """The file's process, in a session of its own so that what it starts can be ended with it. None once stopped."""
+        with self.lock:
+            if self.stopped:
+                return None
+            p = subprocess.Popen(cmd, stdout=output, stderr=subprocess.STDOUT, start_new_session=True, **kw)
+            self.now[f] = time.monotonic(), p, output.name
+            return p
+
+    def end(self, f):
+        with self.lock:
+            self.now.pop(f, None)
+
+    def list(self):
+        """(file, seconds so far, output so far), the longest running first."""
+        with self.lock:
+            now = sorted(self.now.items(), key=lambda x: x[1][0])
+        return [(f, time.monotonic() - started, read(path)) for f, (started, _, path) in now]
+
+    def stop(self):
+        with self.lock:
+            self.stopped = True
+            for _, p, _ in self.now.values():
+                kill_group(p)
+
+
+def kill_group(p):
+    """End a test's process and those it started: one left behind would outlive its throwaway home."""
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:   # it ended in between
+        return ""
+
+
+def run_one(root, f, running=None):
     """(file, ok, seconds, summary, tests skipped, output) for one test file. -v makes unittest name each skip's reason."""
-    with tempfile.TemporaryDirectory(prefix="ci-test-") as home:
-        env = isolated_env(home)
-        start = time.monotonic()
-        try:
-            r = subprocess.run([sys.executable, "-I", f, "-v"], cwd=root, env=env, capture_output=True, text=True,
-                               timeout=TIMEOUT, stdin=subprocess.DEVNULL)
-            out, ok = r.stdout + r.stderr, r.returncode == 0
-        except subprocess.TimeoutExpired as e:
-            out = (e.stdout or b"").decode(errors="replace") + (e.stderr or b"").decode(errors="replace")
-            out, ok = out + f"\ntimed out after {TIMEOUT} s", False
+    running = running or Running()
+    start = time.monotonic()
+    ok, out = False, ""
+    # The output goes to a file, not a pipe: a process the test left behind would hold a pipe open, and reading it to
+    # its end after the timeout waited for that process with no limit at all (#5053)
+    with (tempfile.TemporaryDirectory(prefix="ci-test-", ignore_cleanup_errors=True) as home,
+          tempfile.NamedTemporaryFile(prefix="ci-test-out-") as output):
+        p = running.start(f, [sys.executable, "-I", f, "-v"], output, cwd=root, env=isolated_env(home),
+                          stdin=subprocess.DEVNULL)
+        if p:
+            try:
+                ok, late = p.wait(TIMEOUT) == 0, ""
+            except subprocess.TimeoutExpired:
+                late = f"\ntimed out after {TIMEOUT} s"
+            kill_group(p)
+            p.wait()
+            running.end(f)
+            out = read(output.name) + late
     seconds = time.monotonic() - start
     ran = re.findall(r"^Ran (\d+) tests?", out, re.M)
     skipped = re.findall(r"skipped=(\d+)", out)
@@ -81,34 +143,98 @@ def run_one(root, f):
     return f, ok, seconds, summary, int(skipped[-1]) if skipped else 0, out
 
 
-def run(root, jobs=None, only=None):
-    """Run every test file (or only those, paths relative to root), report each, and return the number that failed."""
+def say(line):
+    """Print at once: a log is no terminal, so Python would keep the lines, and a run cut short would lose them."""
+    print(line, flush=True)
+
+
+def telling(out, most):
+    """The output's last lines, without -v's line for each test that passed: the failures and their tracebacks."""
+    lines = [line for line in out.rstrip().splitlines() if not line.endswith(" ... ok")]
+    return "\n".join("  " + line for line in lines[-most:])
+
+
+class Cut(Exception):
+    """The run ends before its tests: its time limit, or a signal."""
+
+
+def run_files(root, todo, jobs, deadline):
+    """Run the files side by side and say each one's result as it ends. Returns the results, and the files that were
+    running when the run was cut short (by the deadline or a signal), none when it wasn't."""
+    running, results, cut = Running(), [], []
+    signals = []   # only noted: an exception raised by a handler can land inside a lock of the pool's and break it
+    old = {n: signal.signal(n, lambda number, _: signals.append(number)) for n in (signal.SIGINT, signal.SIGTERM)}
+    pool = concurrent.futures.ThreadPoolExecutor(jobs)
+    try:
+        left = {pool.submit(run_one, root, f, running) for f in todo}
+        news = time.monotonic() + NEWS
+        while left:
+            done, left = concurrent.futures.wait(left, 0.5, concurrent.futures.FIRST_COMPLETED)
+            for future in done:
+                f, ok, seconds, summary, _, out = result = future.result()
+                results.append(result)
+                say(f"test: {'ok  ' if ok else 'FAIL'} {f} ({summary}, {seconds:.1f} s)")
+                if not ok:
+                    say(telling(out, 60))
+            if left and signals:
+                raise Cut(signal.Signals(signals[0]).name)
+            if left and deadline and time.monotonic() >= deadline:
+                raise Cut("its time limit")
+            if left and time.monotonic() >= news:
+                # For a run that ends without a word, as GitHub's own limit ends it: the container gets no signal
+                say(f"test: {len(results)} of {len(todo)} done, running now: "
+                    + ", ".join(f"{f} ({seconds:.0f} s)" for f, seconds, _ in running.list()))
+                news = time.monotonic() + NEWS
+    except Cut as why:
+        cut = running.list()
+        say(f"test: CUT SHORT by {why}: {len(results)} of {len(todo)} files done, {len(cut)} were running:")
+        for f, seconds, out in cut:
+            say(f"test: CUT  {f} (running for {seconds:.1f} s), its output so far:")
+            say(telling(out, 15))
+    finally:
+        running.stop()
+        pool.shutdown(cancel_futures=True)
+        for n, handler in old.items():
+            signal.signal(n, handler)
+    return results, [f for f, _, _ in cut]
+
+
+def run(root, jobs=None, only=None, shard=None, limit=None):
+    """Run every test file (or only those, paths relative to root), report each as it ends, and return the number that
+    failed. shard (n, of) takes every of-th file, for CI's jobs side by side; limit ends the run after that many
+    seconds, saying what was running."""
+    start = time.monotonic()
     files = tracked = discover(root)
     for f in SKIP:
         if f not in tracked:
-            print(f"test: SKIP lists {f}, which is no longer tracked: remove it there")
+            say(f"test: SKIP lists {f}, which is no longer tracked: remove it there")
     if only:
         missing = [f for f in only if f not in tracked]
         for f in missing:
-            print(f"test: {f} is not a tracked *_test.py")
+            say(f"test: {f} is not a tracked *_test.py")
         if missing:
             return len(missing)
         files = list(only)
+    if shard:
+        files = files[shard[0] - 1::shard[1]]
     todo = [f for f in files if f not in SKIP]
-    start = time.monotonic()
-    with concurrent.futures.ThreadPoolExecutor(jobs or min(8, os.cpu_count() or 2)) as pool:
-        results = list(pool.map(lambda f: run_one(root, f), todo))
-    bad = 0
-    for f, ok, seconds, summary, _, out in results:
-        print(f"test: {'ok  ' if ok else 'FAIL'} {f} ({summary}, {seconds:.1f} s)")
-        if not ok:
-            bad += 1
-            # -v's line for each test that passed says nothing here; the failures and their tracebacks do
-            lines = [line for line in out.rstrip().splitlines() if not line.endswith(" ... ok")]
-            print("\n".join("  " + line for line in lines[-60:]))
+    results, cut = run_files(root, todo, jobs or min(8, os.cpu_count() or 2), limit and start + limit)
     for f in sorted(SKIP):
         if f in files:
-            print(f"test: skip {f}: {SKIP[f]}")
-    print(f"test: {len(todo) - bad} of {len(todo)} files passed, {sum(r[4] for r in results)} tests skipped by "
-          f"their own check, {len(set(SKIP) & set(files))} files left out by SKIP ({time.monotonic() - start:.0f} s)")
-    return bad + sum(1 for f in SKIP if f not in tracked)
+            say(f"test: skip {f}: {SKIP[f]}")
+    if len(results) > SLOWEST:
+        say("test: the slowest:")
+        for f, _, seconds, _, _, _ in sorted(results, key=lambda r: -r[2])[:SLOWEST]:
+            say(f"  {seconds:6.1f} s  {f}")
+    failed = sorted(r[0] for r in results if not r[1])
+    if failed and len(results) > 1:   # their output is above, where each ended
+        say("test: failed (the output is at its FAIL line above):")
+        for f in failed:
+            say(f"  {f}")
+    say(f"test: {len(results) - len(failed)} of {len(todo)} files passed, {sum(r[4] for r in results)} tests skipped by "
+        f"their own check, {len(set(SKIP) & set(files))} files left out by SKIP ({time.monotonic() - start:.0f} s)")
+    unrun = len(todo) - len(results)
+    if unrun:
+        say(f"test: {unrun} files have no result, as the run was cut short: {', '.join(cut) or 'none'} running, "
+            f"{unrun - len(cut)} not begun")
+    return len(failed) + unrun + sum(1 for f in SKIP if f not in tracked)

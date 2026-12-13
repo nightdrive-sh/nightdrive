@@ -51,7 +51,10 @@ name = " ".join([sys.argv[1]] + [os.path.basename(a) for a in sys.argv[2:3]])
 with open(os.environ["CALLS"], "a", errors="surrogateescape") as f:
     f.write(name + "\\n")
 time.sleep(json.loads(os.environ["SLOW"]).get(name, 0))
-os.execv(sys.executable, [sys.executable, "-B", os.environ["SCAN"]] + sys.argv[1:])
+args = sys.argv[1:]
+if args[0] == "scan" and len(args) == 2:
+    args.append("2000000")   # the total to expect: else the disk's, and on a full disk these small files are one "other"
+os.execv(sys.executable, [sys.executable, "-B", os.environ["SCAN"]] + args)
 '''
 CLEAN = '''
 import json, os, sys

@@ -97,6 +97,7 @@ class Setup(unittest.TestCase):
         self.assertEqual(len([f for f in os.listdir(share) if f.startswith("wallpapers.bak")]), 1)
 
     @unittest.skipUnless(shutil.which("git"), "needs git")
+    @unittest.skipIf(os.geteuid() == 0, "running as root: bootstrap.sh refuses before it looks at the clone")
     def test_a_clone_cut_off_says_so(self):
         d = f"{self.home}/dotfiles"
         subprocess.run(["git", "init", "-q", d], check=True)

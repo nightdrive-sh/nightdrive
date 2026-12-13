@@ -7,6 +7,8 @@
   check.py --no-tests         without the unit tests
   check.py --tests-only       only the unit tests (tests.py says how they run)
   check.py --test FILE…       only these test files, as the whole run has them: the way to run one by hand
+  check.py --tests-only --shard 1/3 --limit 600
+                              a third of the test files, ended after 600 s naming those still running: CI's jobs
   check.py --update-baseline  write the shellcheck findings there are now as the baseline
 
 Shellcheck runs at severity warning against a baseline (shellcheck-baseline.txt): the findings that were there when
@@ -128,19 +130,30 @@ def secrets():
     return 1 if r.returncode else 0
 
 
+def shard(text):
+    """N/OF as a pair: the share of the test files this run takes."""
+    n, of = map(int, text.split("/"))   # argparse says a ValueError as a usage error
+    if not 1 <= n <= of:
+        raise ValueError(text)
+    return n, of
+
+
 def main():
+    sys.stdout.reconfigure(line_buffering=True)   # in order with gitleaks' own lines, and kept when a run is cut short
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--secrets", action="store_true", help="also scan the history for secrets with gitleaks")
     ap.add_argument("--update-baseline", action="store_true", help="accept the shellcheck findings there are now")
     ap.add_argument("--no-tests", action="store_true", help="leave out the unit tests")
     ap.add_argument("--tests-only", action="store_true", help="run only the unit tests")
     ap.add_argument("--test", nargs="+", metavar="FILE", help="run only these *_test.py files")
+    ap.add_argument("--shard", type=shard, metavar="N/OF", help="only the Nth of OF shares of the test files")
+    ap.add_argument("--limit", type=int, metavar="SECONDS", help="end the tests after this long, saying what was running")
     args = ap.parse_args()
     if args.test:
         only = [os.path.relpath(os.path.abspath(f), ROOT) for f in args.test]
         return 1 if tests.run(ROOT, only=only) else 0
     if args.tests_only:
-        return 1 if tests.run(ROOT) else 0
+        return 1 if tests.run(ROOT, shard=args.shard, limit=args.limit) else 0
     if not shutil.which("shellcheck"):
         sys.exit("shellcheck is not installed (sudo dnf install ShellCheck)")
 
@@ -170,7 +183,7 @@ def main():
     if args.secrets:
         bad += secrets()
     if not args.no_tests:
-        bad += tests.run(ROOT)
+        bad += tests.run(ROOT, shard=args.shard, limit=args.limit)
     print(f"{len(sh)} shell and {len(py)} Python scripts: " + ("ok" if not bad else f"{bad} problems"))
     return 1 if bad else 0
 

@@ -2,8 +2,8 @@ name: CI
 
 # The checks in .github/ci/check.py: bash -n and ast.parse on every script, shellcheck against its baseline, the
 # plugin check (nightdrive plugin check; lua's luac parses their Lua), a secret scan of the whole history with
-# gitleaks, and the unit tests (every *_test.py, .github/ci/tests.py). Run them locally the same way:
-# .github/ci/check.py --secrets.
+# gitleaks, and the unit tests (every *_test.py, .github/ci/tests.py), in shares side by side. Run it all locally
+# with .github/ci/check.py --secrets.
 on:
   push:
     branches: [dev, main]
@@ -17,8 +17,22 @@ concurrency:
 
 jobs:
   check:
+    name: ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # GitHub ends a container's job without a signal, so nothing says what was running: --limit below ends the tests
+    # first, naming them. It leaves the job 3 minutes for the install (~45 s) and the clean-up.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # a failure in one share doesn't hide another's
+      matrix:
+        # The tests take 4 shares: 677 files were 41 minutes of one worker's time, 10.5 of a machine's 4 workers, so
+        # ~3 each. When a share nears 8 minutes, add one here and to every OF (#5053).
+        include:
+          - { part: scripts and secrets, args: --no-tests --secrets }
+          - { part: tests 1/4, args: --tests-only --shard 1/4 --limit 720 }
+          - { part: tests 2/4, args: --tests-only --shard 2/4 --limit 720 }
+          - { part: tests 3/4, args: --tests-only --shard 3/4 --limit 720 }
+          - { part: tests 4/4, args: --tests-only --shard 4/4 --limit 720 }
     permissions:
       contents: read
     # Fedora, as users run: its Python parses the scripts, and ShellCheck and gitleaks come as its signed packages,
@@ -46,4 +60,6 @@ jobs:
       - name: Check
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          .github/ci/check.py --secrets
+          .github/ci/check.py $ARGS
+        env:
+          ARGS: ${{ matrix.args }}
