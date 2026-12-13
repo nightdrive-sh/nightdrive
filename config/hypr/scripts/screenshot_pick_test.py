@@ -48,6 +48,13 @@ class Windows(unittest.TestCase):
                             client(0, 0, 30, 30)], [monitor(drawer="special:drawer")])
         self.assertEqual([r[2] for r in got], [30, 20, 10])
 
+    def test_only_what_is_allowed_shows_over_full_screen(self):
+        for floating in (False, True):
+            got = pick.windows([client(0, 0, 10, 10, floating=True, allowedOverFullscreen=False),
+                                client(0, 0, 20, 20, floating=True, allowedOverFullscreen=True),
+                                client(0, 0, 1500, 1000, floating=floating, fullscreen=2)], [monitor()])
+            self.assertEqual([r[2] for r in got], [1500, 20])
+
     def test_cut_to_the_display(self):
         self.assertEqual(pick.windows([client(1400, 0, 400, 100)], [monitor()]), [(1400, 0, 1500, 100)])
 
@@ -75,6 +82,7 @@ class Picked(unittest.TestCase):
 
     def test_a_click_that_moves_a_little_is_a_click(self):
         self.assertEqual(pick.picked("450 250 3 2", [self.LOW, self.BIG]), ("window", self.BIG))
+        self.assertEqual(pick.picked("298 500 3 1", [self.BIG]), ("window", self.BIG))   # drifted off its left edge
         self.assertIsNone(pick.picked("1300 950 3 2", [self.LOW, self.BIG]))
 
 

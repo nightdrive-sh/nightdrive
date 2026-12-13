@@ -10,7 +10,7 @@ local NAMESPACE = "selection"   -- slurp's layers, one on each display
 local MARK = "screenshot-region"
 local RIGHT = "mouse:273"       -- a two-finger click or tap too
 
-local open = {}    -- the addresses of our slurp's layers
+local open = {}    -- our slurp's layers: address -> its pid
 local bind = nil
 
 local function ours(pid)
@@ -21,14 +21,27 @@ local function ours(pid)
     return cmd:find(MARK, 1, true) ~= nil
 end
 
+-- The key pressed twice before slurp was up leaves two of them: one takes the picture, the other ends with nothing
+local function click()
+    local taker
+    for _, pid in pairs(open) do
+        if not taker then
+            taker = pid
+        elseif pid ~= taker then
+            hl.dispatch(hl.dsp.exec_cmd("kill -TERM " .. pid))
+        end
+    end
+    if taker then hl.dispatch(hl.dsp.exec_cmd("kill -USR1 " .. taker)) end
+end
+
 hl.on("layer.opened", function (l)
     if not l or l.namespace ~= NAMESPACE then return end
     local pid = math.floor(tonumber(l.pid) or 0)
     if pid <= 0 or not ours(pid) then return end
-    open[l.address] = true
+    open[l.address] = pid
     if bind then return end
     -- ignore_mods: ⌘⇧ may still be down from the key that started it
-    bind = hl.bind(RIGHT, hl.dsp.exec_cmd("kill -USR1 " .. pid), { ignore_mods = true })
+    bind = hl.bind(RIGHT, click, { ignore_mods = true })
 end)
 
 hl.on("layer.closed", function (l)

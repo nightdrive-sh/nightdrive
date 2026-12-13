@@ -63,6 +63,8 @@ def windows(clients, monitors):
     """The windows on the screens, the lowest first, each cut to its display (a scrolled one reaches past its edge,
     where another display may be)."""
     found = []
+    # A window in full screen (or maximized) covers its workspace but for those allowed over it: a dialog opened since
+    full = {c["workspace"]["name"] for c in clients if c["fullscreen"]}
     for i, c in enumerate(clients):
         m = next((m for m in monitors if m["id"] == c["monitor"]), None)
         if not m or not c["mapped"] or c["hidden"] or not c.get("visible", True):
@@ -71,12 +73,17 @@ def windows(clients, monitors):
         drawer = ws == m["specialWorkspace"]["name"]
         if not (drawer or c["pinned"] or ws == m["activeWorkspace"]["name"]):
             continue
+        level = int(c["floating"])
+        if ws in full and not c["pinned"]:
+            if not (c["fullscreen"] or c.get("allowedOverFullscreen")):
+                continue
+            level = 0 if c["fullscreen"] else 1
         x, y = c["at"]
         rect = overlap((x, y, x + c["size"][0], y + c["size"][1]), display_rect(m))
         if rect:
-            # The order Hyprland draws them in: the drawer over the workspace, floating over full screen over tiled,
-            # and within each the list's own order, where a raised window comes last
-            found.append(((drawer, c["pinned"], bool(c["floating"]), c["fullscreen"] > 0, i), rect))
+            # The order Hyprland draws them in: the drawer over the workspace, floating over tiled, and within each the
+            # list's own order, where a raised window comes last
+            found.append(((drawer, c["pinned"], level, i), rect))
     return [rect for _, rect in sorted(found)]
 
 
@@ -109,7 +116,9 @@ def picked(line, rects):
     box = (x, y, x + w, y + h)
     clicked = boxes(rects).get(box)   # a click on a box answers with the box itself
     if not clicked and w <= CLICK_SLOP + 1 and h <= CLICK_SLOP + 1:   # slurp counts both ends: a still pointer is 1x1
-        clicked = at(rects, x, y)
+        # Which corner the button went down at isn't told, so at a window's edge the others are tried too
+        corners = [(x, y), (x + w - 1, y), (x, y + h - 1), (x + w - 1, y + h - 1)]
+        clicked = next(filter(None, (at(rects, *c) for c in corners)), None)
         if not clicked:
             return None
     return ("window", clicked) if clicked else ("region", box)
