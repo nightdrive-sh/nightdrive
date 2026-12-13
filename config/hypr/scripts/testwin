@@ -11,12 +11,19 @@ it was is in hypr/test-display.lua; the window goes there by NIGHTDRIVE_TESTWIN 
 (hypr/agent-windows.lua), so only a program this starts goes there: not a new window of a program that already runs
 (a browser, Ghostty), which would open its window from the running one.
 
-    nightdrive testwin [--size WxH] [--scale S] [--shot FILE] [--wait SEC] [--keep] [--json] -- CMD [ARG…]
+    nightdrive testwin [--size WxH] [--scale S] [--shot FILE] [--wait SEC] [--keep] [--json]
+                       [--copy PATH]… [--fill DIR] [--real-home] -- CMD [ARG…]
     nightdrive testwin shot NAME FILE     # another picture of a kept one (after IPC calls to it, say)
     nightdrive testwin keys NAME KEY…     # keys to a kept one: a, Return, ctrl+s, shift+Tab (xkb key names)
+    nightdrive testwin ipc NAME call TARGET FUNCTION [ARG…]   # Quickshell IPC to a kept one (or `ipc NAME show`)
     nightdrive testwin close NAME|--all
     nightdrive testwin list [--json]
     nightdrive testwin check [--json]     # do Qt's timers, animations and keys work on a test screen? (exit 1 if not)
+
+The program runs in a throwaway home, whatever it is (#5044, testwin_home.py): an app opened on the user's real state
+changes it (Text took a kept draft, Inbox marked a message read). It has the desk's look and none of its data, bus,
+keyring, Hub or Claude. --copy PATH (repeatable; full, or from your home) copies data of yours into it, --fill DIR
+made-up data laid out as a home (DIR/.local/share/nightdrive/inbox/…). --real-home runs it on the real one.
 
 --size takes a width alone too (the height is then DEFAULT_HEIGHT). Without --keep the window is closed once the
 picture is taken; with it, its name (TESTWIN-<pid>) is printed for shot, keys and close. A window waits for room on
@@ -56,6 +63,7 @@ from testwin_slots import (DIR, PREFIX, WINDOW, Lock, free_spot, read_slot, scre
 from testwin_shot import LOCKED, blank, covering, locked  # noqa: E402
 from testwin_keys import KeyRefused, lua, quiet_keys, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
+import testwin_home  # noqa: E402
 
 KIT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "quickshell", "kit")   # the apps' kit
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 1400, 900
@@ -112,6 +120,30 @@ def state_path(name):
     """A test screen's state file ("<width> <height> <scale> 0", read by test-display.lua), or a test window's log and
     keys file (NAME.log, NAME.keys)."""
     return os.path.join(DIR, name)
+
+
+def home_of(name):
+    """A test window's throwaway home (testwin_home.make's folder), or None with --real-home."""
+    try:
+        with open(state_path(name) + ".home") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def make_home(name, args):
+    """The environment for test window name's program, in a throwaway home of its own unless --real-home."""
+    if args.real_home:
+        print("testwin: --real-home: the program runs on your real files and session: opening it, keys sent to it and "
+              "closing it may change or lose your data", file=sys.stderr)
+        return {**os.environ, "NIGHTDRIVE_TESTWIN": name}
+    try:
+        root, env = testwin_home.make(args.copy, args.fill, window=name)
+    except testwin_home.HomeRefused as e:
+        die(str(e), 2)
+    with open(state_path(name) + ".home", "w") as f:
+        f.write(root + "\n")
+    return env
 
 
 def outputs():
@@ -281,7 +313,10 @@ def close(name):
                 break
     for c in clients_on(name):
         hyprctl("dispatch", f'hl.dsp.window.close({{ window = "address:{c["address"]}" }})')
-    for path in (slot_path(name), *(state_path(name) + ext for ext in (".log", ".keys", ".layer", ".quiet"))):
+    root = home_of(name)
+    if root:
+        testwin_home.remove(root)
+    for path in (slot_path(name), *(state_path(name) + ext for ext in (".log", ".keys", ".layer", ".quiet", ".home"))):
         try:
             os.unlink(path)
         except FileNotFoundError:
@@ -370,7 +405,9 @@ def send_keys(name, keys):
         die(f"no window on {name}")
     os.makedirs(DIR, mode=0o700, exist_ok=True)
     done = state_path(name) + ".keys"
-    quiet = quiet_keys(state_path(name) + ".quiet", wins[0].get("pid"))
+    root = home_of(name)    # the app writes NAME.quiet in its own runtime folder
+    quiet = quiet_keys(os.path.join(root, "run/nightdrive/testwin", name) + ".quiet" if root else
+                       state_path(name) + ".quiet", wins[0].get("pid"))
     end = time.monotonic() + KEYS_TIMEOUT
     while True:
         try:
@@ -422,13 +459,25 @@ def stale():
             remove_output(name)
 
 
-def start(name, cmd, w, h, scale, timeout):
-    """cmd on the test screen name (made already): its process once its window is there. Its output goes to NAME.log."""
+def ipc(name, args):
+    """`qs ipc` to the test window's app: its Quickshell is in its own runtime folder, so a plain `qs ipc` finds none."""
+    wins = clients_on(name)
+    if not wins:
+        layer_closed(name)
+        die(f"no window on {name}")
+    root = home_of(name)
+    env = {**os.environ, "XDG_RUNTIME_DIR": os.path.join(root, "run")} if root else None
+    return subprocess.run(["qs", "ipc", "--pid", str(wins[0]["pid"]), *args], env=env).returncode
+
+
+def start(name, cmd, env, w, h, timeout):
+    """cmd in env (make_home's) as test window name, its slot taken already: its process once its window is there. Its
+    output goes to NAME.log."""
     log = open(os.path.join(DIR, f"{name}.log"), "w")
     try:
         # A process group of its own, so close() ends all it started
-        proc = subprocess.Popen(cmd, env={**os.environ, "NIGHTDRIVE_TESTWIN": name},
-                                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+        proc = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                start_new_session=True)
     except OSError as e:
         die(f"{cmd[0]}: {e.strerror}")
     write_slot(name, {**read_slot(name), "pid": proc.pid})
@@ -474,7 +523,7 @@ def run(args):
     screen = place(name, w, h, args.scale)
     kept = False
     try:
-        proc = start(name, args.cmd, w, h, args.scale, args.timeout)
+        proc = start(name, args.cmd, make_home(name, args), w, h, args.timeout)
         time.sleep(args.wait)
         layer_closed(name)
         shot, colour = shoot(name, args.shot) if args.shot else (None, None)
@@ -488,7 +537,7 @@ def run(args):
     if args.json:
         # "output" is the name shot, keys and close take, as when each window had an output of its own
         print(json.dumps({"output": name, "screen": screen, "pid": proc.pid, "shot": shot, "blank": colour,
-                          "kept": kept}))
+                          "kept": kept, "home": home_of(name) if kept else None}))
     else:
         if shot:
             print(shot)
@@ -511,7 +560,8 @@ def check(as_json):
             f.write(PROBE % {"tick": CHECK_TICK})
         os.symlink(KIT, os.path.join(tmp, "kit"))
         try:
-            start(name, ["env", "NO_COLOR=1", "qs", "-p", tmp], 300, 200, 1.0, WINDOW_TIMEOUT)
+            env = make_home(name, argparse.Namespace(real_home=False, copy=(), fill=None))
+            start(name, ["env", "NO_COLOR=1", "qs", "-p", tmp], env, 300, 200, WINDOW_TIMEOUT)
             time.sleep(CHECK_TIME)
             typed = send_keys(name, [chord(k) for k in CHECK_KEYS]) == "typed"
             time.sleep(0.3)
@@ -573,6 +623,12 @@ def main(argv):
                   file=sys.stderr)
             sys.exit(3)
         return
+    if argv[:1] == ["ipc"]:
+        if len(argv) < 3:
+            die("nightdrive testwin ipc NAME call TARGET FUNCTION [ARG…]", 2)
+        if not read_slot(argv[1]):
+            die(f"no test window {argv[1]} (nightdrive testwin list)")
+        sys.exit(ipc(argv[1], argv[2:]))
     if argv[:1] == ["close"]:
         if argv[1:] == ["--all"]:
             with Lock():
@@ -600,6 +656,11 @@ def main(argv):
     p.add_argument("--timeout", type=float, default=WINDOW_TIMEOUT, help=f"seconds for the window to come ({WINDOW_TIMEOUT})")
     p.add_argument("--keep", action="store_true", help="leave it open: shot and close take its name")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--copy", metavar="PATH", action="append", default=[],
+                   help="a file or folder of yours copied into its throwaway home (repeatable; full, or from your home)")
+    p.add_argument("--fill", metavar="DIR", help="made-up data for its throwaway home: DIR's contents, laid out as a home")
+    p.add_argument("--real-home", action="store_true",
+                   help="run it on your real files and session, which it may change or lose")
     p.add_argument("cmd", nargs=argparse.REMAINDER)
     args = p.parse_args(argv)
     if args.cmd[:1] == ["--"]:

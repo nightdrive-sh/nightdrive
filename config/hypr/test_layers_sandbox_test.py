@@ -132,8 +132,8 @@ class Layers(unittest.TestCase):
         self.vnc.type(ch)
         self.assertEqual(self.keys()[-1:], [ch], "the key didn't reach the desk's window")
 
-    def keep(self, *cmd):
-        r = run(TESTWIN, "--keep", "--", *cmd)
+    def keep(self, *cmd, options=()):
+        r = run(TESTWIN, "--keep", *options, "--", *cmd)
         self.assertEqual(r.returncode, 0, r.stderr)
         name = r.stdout.split()[0]
         self.addCleanup(run, TESTWIN, "close", name)
@@ -161,11 +161,11 @@ class Layers(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_files_quick_look(self):
-        home = os.path.expanduser("~")
+        home = os.path.join(self.tmp, "home")       # what Files shows: the test window's own home (#5044)
+        os.makedirs(home)
         with open(os.path.join(home, "test4261.txt"), "w") as f:
             f.write("Quick Look on the test screen (#4261)\n")
-        self.addCleanup(os.unlink, os.path.join(home, "test4261.txt"))
-        name = self.keep("qs", "-p", FILES_APP)
+        name = self.keep("qs", "-p", FILES_APP, options=("--fill", home))
         time.sleep(2)
         for key in ("j", "space"):
             r = run(TESTWIN, "keys", name, key)

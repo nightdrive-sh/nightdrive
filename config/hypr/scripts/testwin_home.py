@@ -1,0 +1,238 @@
+"""testwin's throwaway home (#5044): what a test window's program gets instead of the user's own files and session.
+
+An app's test window ran on the user's real state: Text took a kept unsaved draft into the window and dropped its file,
+then was killed with the only copy of it, and Inbox marked the newest message read. So each test window has a folder of
+its own, gone once the window is closed:
+
+  home/  its HOME, with every XDG folder at its default place in it. It starts empty but for the look: the theme, the
+         shared settings, the region, the fonts' and GTK's settings (LOOK), all copies, and the commands the desk has in
+         ~/.local/bin, as this checkout's. `claude` there is a stand-in that refuses.
+  run/   its XDG_RUNTIME_DIR: no signal bus, session bus, systemd, sound, Hyprland socket or Quickshell of the user's.
+         Only Wayland's socket is reached, by its full path (WAYLAND_DISPLAY).
+
+Nothing in it links to the user's data, as an app may follow a link and write there. Fonts and icons are found where
+they are, by fontconfig's configuration and XDG_DATA_DIRS, which programs only read.
+
+More comes with --copy PATH (the user's own, copied to the same place) and --fill DIR (made-up data laid out as a home).
+What lets a program reach the Hub, Claude or another machine as the user is never copied (NEVER). What this can't hold:
+a full path inside copied data (a kept draft of /home/me/notes.txt) still leads to the original.
+"""
+import os
+import shutil
+import stat
+import tempfile
+from xml.sax.saxutils import escape
+
+REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", ".."))
+PREFIX = "nd-testwin-"
+MAX_COPY = 1 << 30       # bytes of --copy and --fill: /tmp is in memory
+# The XDG folders, and their places in a home when their variable isn't set
+XDG = {"XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": ".local/share", "XDG_STATE_HOME": ".local/state",
+       "XDG_CACHE_HOME": ".cache"}
+# Copied from the user's home for the look, each when it is there
+LOOK = (".cache/nightdrive/theme.json", ".config/nightdrive/settings", ".config/locale.conf", ".config/gtk-3.0",
+        ".config/gtk-4.0", ".config/qt6ct", ".config/kdeglobals", ".config/dconf/user")
+# Never copied, whatever --copy names: the Hub's address and key, Claude's login and runs, keys to other machines. A
+# name ending in * matches any that starts so. The settings' .git is there for its remote (nightdrive sync)
+NEVER = (".config/nightdrive/hub.json", ".config/nightdrive/settings/.git", ".local/state/nightdrive/hub", ".claude*",
+         ".config/anthropic", ".ssh", ".gnupg", ".local/share/keyrings")
+# A Claude session's and the user's session's, which name no path of theirs (those that do go by their value: inside()).
+# CLAUDECODE stays: our commands take it as "not the user's own" and leave their windows alone (#4445)
+DROP = ("HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "NIGHTDRIVE_TASK", "NIGHTDRIVE_PM", "NIGHTDRIVE_MCP",
+        "NIGHTDRIVE_RUNS", "NIGHTDRIVE_CHAT", "NIGHTDRIVE_TASKS_BY", "NIGHTDRIVE_SIGNALS")
+DROP_PREFIXES = ("CLAUDE_", "ANTHROPIC_")
+NO_CLAUDE = "#!/bin/sh\necho 'Claude is not run from a test window (nightdrive testwin)' >&2\nexit 1\n"
+
+
+class HomeRefused(Exception):
+    """A --copy or --fill that can't be done, said for the one who ran testwin."""
+
+
+def inside(path, folder):
+    """path is folder or in it, by name and not by what links lead to."""
+    path, folder = os.path.normpath(path), os.path.normpath(folder)
+    return folder != "/" and (path == folder or path.startswith(folder + "/"))
+
+
+def xdg(env, var):
+    """The user's own XDG folder: its variable's, or its default."""
+    return env.get(var) or os.path.join(env["HOME"], XDG[var])
+
+
+def place(path, env):
+    """Where in a home the user's path is (".config/deck"), also from an XDG folder they keep elsewhere, or None."""
+    for var, default in XDG.items():
+        if inside(path, xdg(env, var)):
+            return os.path.normpath(os.path.join(default, os.path.relpath(path, xdg(env, var))))
+    return os.path.relpath(path, env["HOME"]) if inside(path, env["HOME"]) else None
+
+
+def source(rel, env):
+    """place()'s other way: the user's own file for a place in a home."""
+    for var, default in XDG.items():
+        if inside(rel, default):
+            return os.path.normpath(os.path.join(xdg(env, var), os.path.relpath(rel, default)))
+    return os.path.join(env["HOME"], rel)
+
+
+def never(path, env):
+    rel = place(path, env)
+    if rel is None:
+        return False
+    return any(rel.startswith(n[:-1]) if n.endswith("*") else inside(rel, n) for n in NEVER)
+
+
+class Copier:
+    """Files and folders copied as plain ones: a link becomes what it leads to, so nothing in the throwaway home leads
+    back. Sockets, pipes and dangling links are left out, and what NEVER names."""
+    def __init__(self, env):
+        self.env, self.left = env, MAX_COPY
+
+    def copy(self, src, dst, above=()):
+        real = os.path.realpath(src)
+        if never(src, self.env) or never(real, self.env):
+            return
+        try:
+            st = os.stat(src)
+        except OSError:
+            return
+        if stat.S_ISDIR(st.st_mode):
+            if real in above:    # a link back up the tree
+                return
+            os.makedirs(dst, mode=0o700, exist_ok=True)
+            for name in os.listdir(src):
+                self.copy(os.path.join(src, name), os.path.join(dst, name), (*above, real))
+        elif stat.S_ISREG(st.st_mode):
+            self.left -= st.st_size
+            if self.left < 0:
+                raise HomeRefused(f"more than {MAX_COPY >> 20} MB to copy: name only what the picture needs")
+            os.makedirs(os.path.dirname(dst), mode=0o700, exist_ok=True)
+            shutil.copy2(src, dst)
+            os.chmod(dst, stat.S_IMODE(st.st_mode) | stat.S_IRUSR | stat.S_IWUSR)
+
+
+def fonts_conf(env):
+    """The throwaway home's fontconfig: the user's own configuration and fonts, read where they are."""
+    conf = os.path.join(xdg(env, "XDG_CONFIG_HOME"), "fontconfig")
+    data = xdg(env, "XDG_DATA_HOME")
+    lines = [f"<dir>{escape(d)}</dir>" for d in (os.path.join(data, "fonts"), os.path.join(env["HOME"], ".fonts"))]
+    lines += [f'<include ignore_missing="yes">{escape(os.path.join(conf, n))}</include>' for n in ("conf.d", "fonts.conf")]
+    return '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n<fontconfig>\n  ' \
+        + "\n  ".join(lines) + "\n</fontconfig>\n"
+
+
+def write(path, text, mode=0o600):
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+    os.chmod(path, mode)
+
+
+def repo_commands(repo):
+    """This checkout's commands by name: bin/ and each plugin's bin/."""
+    out = {}
+    plugins = os.path.join(repo, "plugins")
+    folders = [os.path.join(plugins, p, "bin") for p in sorted(os.listdir(plugins))] if os.path.isdir(plugins) else []
+    for d in (os.path.join(repo, "bin"), *folders):
+        for n in os.listdir(d) if os.path.isdir(d) else ():
+            path = os.path.join(d, n)
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                out.setdefault(n, path)
+    return out
+
+
+def commands(home, env, repo):
+    """home's ~/.local/bin: the commands the user has in theirs (what is installed shows as on the desk), each as this
+    checkout's, so the window runs the code it tests, or the system's (deck). One of neither is left out: it may have
+    the user's login beside it."""
+    folder, theirs = os.path.join(home, ".local/bin"), os.path.join(env["HOME"], ".local/bin")
+    os.makedirs(folder, mode=0o700)
+    ours = repo_commands(repo)
+    for n in {"nightdrive", *(os.listdir(theirs) if os.path.isdir(theirs) else ())} - {"claude"}:
+        real = os.path.realpath(os.path.join(theirs, n))
+        if n in ours:
+            os.symlink(ours[n], os.path.join(folder, n))
+        elif os.path.isfile(real) and not inside(real, os.path.realpath(env["HOME"])):
+            os.symlink(real, os.path.join(folder, n))
+    write(os.path.join(folder, "claude"), NO_CLAUDE, 0o755)
+    # The apps run the desktop's scripts by this path (NdSettings, Games)
+    os.makedirs(os.path.join(home, ".config/hypr"), mode=0o700, exist_ok=True)
+    os.symlink(os.path.join(repo, "config/hypr/scripts"), os.path.join(home, ".config/hypr/scripts"))
+
+
+def environment(root, env):
+    """The test program's environment, from env (the caller's). A variable that leads into the user's home or runtime
+    folder is dropped (NOTES_DIR, CLAUDE_CONFIG_DIR, SSH_AUTH_SOCK): one meant for the test goes in its command,
+    `-- env NOTES_DIR=… CMD`."""
+    real, run = env["HOME"], env.get("XDG_RUNTIME_DIR")
+    ours = lambda v: inside(v, real) or bool(run) and inside(v, run)
+    out = {k: v for k, v in env.items()
+           if k not in DROP and not k.startswith(DROP_PREFIXES) and (k in ("PWD", "XAUTHORITY") or
+                                                                     not (v.startswith("/") and ours(v)))}
+    home, rundir = os.path.join(root, "home"), os.path.join(root, "run")
+    out.update(HOME=home, XDG_RUNTIME_DIR=rundir, **{var: os.path.join(home, d) for var, d in XDG.items()})
+    # An address that leads nowhere, not none: without one D-Bus finds or starts a bus by DISPLAY (#4751)
+    out["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={rundir}/no-bus"
+    if run and env.get("WAYLAND_DISPLAY"):
+        out["WAYLAND_DISPLAY"] = os.path.join(run, env["WAYLAND_DISPLAY"])
+    path = [p for p in env.get("PATH", "/usr/local/bin:/usr/bin").split(":") if p and not inside(p, real)]
+    out["PATH"] = ":".join([os.path.join(home, ".local/bin"), *path])
+    # The user's icons and apps: programs read these folders and never write there
+    dirs = env.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    out["XDG_DATA_DIRS"] = f'{xdg(env, "XDG_DATA_HOME")}:{dirs}'
+    out["PYTHONDONTWRITEBYTECODE"] = "1"    # no __pycache__ beside the code it runs
+    return out
+
+
+def make(copy=(), fill=None, env=None, repo=REPO, window=None):
+    """A throwaway home: (its folder, the environment for the program in it). copy: the user's own paths, full or from
+    their home; fill: a folder laid out as a home. window: the test window's name. HomeRefused when it can't be made, with
+    nothing left behind."""
+    env = dict(os.environ if env is None else env)
+    root = tempfile.mkdtemp(prefix=PREFIX)     # 0700
+    try:
+        home, run = os.path.join(root, "home"), os.path.join(root, "run")
+        # AppTestKeys writes its NAME.quiet here, and Quickshell's FileView makes no folders
+        os.makedirs(os.path.join(run, "nightdrive/testwin"), mode=0o700)
+        os.chmod(run, 0o700)
+        os.mkdir(home, 0o700)
+        for d in XDG.values():
+            os.makedirs(os.path.join(home, d), mode=0o700)
+        look = Copier(env)
+        for rel in LOOK:
+            look.copy(source(rel, env), os.path.join(home, rel))
+        write(os.path.join(home, ".config/fontconfig/fonts.conf"), fonts_conf(env))
+        commands(home, env, repo)
+        more = Copier(env)
+        for given in copy:
+            src = os.path.normpath(os.path.join(env["HOME"], os.path.expanduser(given)))
+            rel = place(src, env)
+            if rel in (None, "."):
+                raise HomeRefused(f"--copy {given}: a file or folder in your home (made-up data: --fill DIR)")
+            if never(src, env) or never(os.path.realpath(src), env):
+                raise HomeRefused(f"--copy {given}: never copied, it would let the test reach the Hub, Claude or "
+                                  "another machine as you")
+            if not os.path.exists(src):
+                raise HomeRefused(f"--copy {given}: no such file or folder")
+            more.copy(src, os.path.join(home, rel))
+        if fill:
+            if not os.path.isdir(fill):
+                raise HomeRefused(f"--fill {fill}: no such folder")
+            more.copy(os.path.abspath(fill), home)
+        child = environment(root, env)
+        if window:
+            child["NIGHTDRIVE_TESTWIN"] = window
+        return root, child
+    except OSError as e:
+        remove(root)
+        raise HomeRefused(f"no throwaway home: {e}") from e
+    except HomeRefused:
+        remove(root)
+        raise
+
+
+def remove(root):
+    """The throwaway home gone (rmtree takes links away, never what they lead to). Only one that make() made: its path
+    was read from a file."""
+    if os.path.basename(root).startswith(PREFIX) and os.path.isdir(root) and not os.path.islink(root):
+        shutil.rmtree(root, ignore_errors=True)
