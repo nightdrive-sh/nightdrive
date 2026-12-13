@@ -1,13 +1,13 @@
-# ipptool request for nightdrive-printers.service (outcome.py), sent to a printer: the jobs it has finished, with how
-# it says they went and how much of each it read (#5082).
+# ipptool request for nightdrive-printers.service (outcome.py), sent to a printer: the jobs it has finished or not
+# ($which), with how it says they went and how much of each it read (#5082).
 {
-	NAME "Finished jobs"
+	NAME "The printer's jobs"
 	OPERATION Get-Jobs
 	GROUP operation-attributes-tag
 	ATTR charset attributes-charset utf-8
 	ATTR naturalLanguage attributes-natural-language en
 	ATTR uri printer-uri $uri
 	ATTR name requesting-user-name $user
-	ATTR keyword which-jobs completed
-	ATTR keyword requested-attributes job-id,job-name,job-state,job-state-reasons,job-k-octets,time-at-completed,job-printer-up-time
+	ATTR keyword which-jobs $which
+	ATTR keyword requested-attributes job-id,job-name,job-state,job-state-reasons,job-k-octets,time-at-creation,job-printer-up-time
 }

@@ -6,6 +6,7 @@ is what service.py holds: the rules, this, the memory of low toner told (MEMORY)
 isn't answering. "Printed" waits for the printer's own record of the job (outcome.py), read in a thread of its own."""
 import json
 import os
+import queue
 import subprocess
 import tempfile
 import threading
@@ -114,20 +115,34 @@ class Teller:
             log(f"no session bus, no notifications: {e.message}")
             self.notifier = None
         self.timer = 0
+        self.asking = {}  # {printer: the queue of its completed jobs to ask it about}
 
     def event(self, member, args):
         show, gone = self.rules.event(member, args, time.monotonic())
         done = [n for n in show if n.kind == "done"]
         if done and self.notifier:
-            threading.Thread(target=self._check_printed, args=(done, args), daemon=True).start()
+            self._ask_printer(done, args)
             show = [n for n in show if n.kind != "done"]
         self._apply(show, gone)
 
-    def _check_printed(self, done, args):
-        """In a thread, as the printer takes seconds to answer: what it says of the job decides what is shown."""
+    def _ask_printer(self, done, args):
+        """Has the printer's thread find out about the job: one thread for each printer, its jobs in their order, as
+        outcome.failure() may wait long (no paper) and tells jobs of one name apart by that order. A daemon: the
+        service doesn't wait for it to stop."""
+        if args[2] not in self.asking:
+            self.asking[args[2]] = queue.Queue()
+            threading.Thread(target=self._answers, args=(self.asking[args[2]],), daemon=True).start()
+        self.asking[args[2]].put((done, args))
+
+    def _answers(self, jobs):
+        judged = set()
+        while True:
+            self._check_printed(*jobs.get(), judged)
+
+    def _check_printed(self, done, args, judged):
         why = None
         try:
-            why = outcome.failure(args[2], args[6], args[9])
+            why = outcome.failure(args[2], args[6], args[9], judged)
         except Exception as e:  # whatever goes wrong here, the job is still told of, as CUPS tells it
             log(f"couldn't ask {args[2]} about job {args[6]}: {e}")
         show = [self.rules.failed(args, why)] if why else done
