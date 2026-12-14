@@ -133,10 +133,10 @@ def forget():
 
 
 def rights():
-    """{read, modify} of Access › Calendar"""
+    """{read, modify, delete} of Access › Calendar"""
     import access   # config/mcp's: here, as only these lines need it
     rules = access.load()
-    return {r: rules.value("calendar", r) for r in ("read", "modify")}
+    return {r: rules.value("calendar", r) for r in ("read", "modify", "delete")}
 
 
 def can():

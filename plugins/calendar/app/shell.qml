@@ -249,7 +249,8 @@ ShellRoot {
         Shortcut { sequence: "Ctrl+Q"; onActivated: keep.quit() }
         // The toast's Undo (a colour, Claude's changes), or Claude's last changes once it has gone
         Shortcut { sequence: "Ctrl+Z"; onActivated: win.undo() }
-        function undo() { if (!toast.act()) claude.undoLast() }
+        // Only while its toast shows: a ⌘Z later, meant for something else, mustn't take Claude's changes away
+        function undo() { toast.act() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: settingsPanel.visible ? settingsPanel.close() : settingsPanel.open() }
         // ⌘J: Claude (CalendarClaude.qml), every app's key: shows it, goes to it, and from there hides it

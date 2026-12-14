@@ -38,7 +38,6 @@ ClaudeChat {
                 "--calendar=" + ((win.sources[win.source] || {}).id || "")]
     }
     function takeKeys() { focusForward() }
-    function undoLast() { return acts.undoLast() }
 
     // ⇧Tab from the field: to the cards' keys, as Mail's
     Shortcut { sequence: "Shift+Tab"; enabled: pane.visible && pane.activeFocus && pane.typing && pane.proposed.length > 0; onActivated: cards.takeKeys() }

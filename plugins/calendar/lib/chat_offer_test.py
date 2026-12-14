@@ -72,6 +72,7 @@ class Proposals(unittest.TestCase):
         r = self.propose({"action": "add", "title": "Focus", "calendar": "Work", "start": self.d(1, "13:00")},
                          {"action": "move", "calendar": "icloud/home", "uid": "dentist", "start": self.d(2, "10:00"), "to_start": self.d(9, "10:00")})
         o = self.offer()
+        self.assertTrue(self.run_cal("chat", "settle", r["proposal"], "0", "accepting")["settled"])
         added = self.accept(o["items"][0])
         self.run_cal("chat", "settle", r["proposal"], "0", "accepted")
         self.assertEqual(self.offer()["items"][0]["state"], "accepted")
@@ -149,6 +150,39 @@ class Proposals(unittest.TestCase):
         self.assertEqual(files(self.home), before)
         self.assertEqual(r["changes"], len(many))
         self.assertIn("Give 1–20", self.fails("chat", "propose", stdin={"changes": many * 3}))
+
+    def test_a_change_is_made_once(self):
+        # The window claims a change before making it: a second press, or a card not read again, makes nothing
+        r = self.propose({"action": "add", "title": "Focus", "calendar": "Work", "start": self.d(1, "13:00")})
+        claim = ["chat", "settle", r["proposal"], "0", "accepting"]
+        self.assertTrue(self.run_cal(*claim)["settled"])
+        self.assertFalse(self.run_cal(*claim)["settled"], "claimed already")
+        # Nor may Claude replace it meanwhile, which would show the same add to be made again
+        self.assertIn("accepting that proposal now", self.fails("chat", "propose", stdin={
+            "changes": [{"action": "add", "title": "Focus", "calendar": "Work", "start": self.d(1, "13:00")}], "replaces": r["proposal"]}))
+        self.run_cal("chat", "settle", r["proposal"], "0", "accepted")
+        self.assertEqual(self.run_cal("chat", "offers")["offers"], [])
+        # A replaced proposal can't be claimed
+        a = self.propose({"action": "add", "title": "A", "calendar": "Work", "start": self.d(1, "13:00")})
+        self.run_cal("chat", "propose", stdin={"changes": [{"action": "add", "title": "B", "calendar": "Work", "start": self.d(1, "14:00")}],
+                                               "replaces": a["proposal"]})
+        self.assertFalse(self.run_cal("chat", "settle", a["proposal"], "0", "accepting")["settled"])
+
+    def test_all_day_move_keeps_its_days(self):
+        chat_fixture.event(self.home / ".local/share/calendar/icloud/home", "trip", chat_fixture.monday() + dt.timedelta(days=1),
+                           None, None, "Trip")
+        path = self.home / ".local/share/calendar/icloud/home/trip.ics"
+        path.write_text(path.read_text().replace(f"DTEND;VALUE=DATE:{self.d(2).replace('-', '')}", f"DTEND;VALUE=DATE:{self.d(4).replace('-', '')}"))
+        self.find()
+        self.propose({"action": "move", "calendar": "icloud/home", "uid": "trip", "start": self.d(1), "to_start": self.d(8)})
+        self.assertEqual(self.offer()["items"][0]["to"]["end"], self.d(10), "three days still")
+
+    def test_no_removals_when_access_says_no_deleting(self):
+        access = self.home / ".config/nightdrive/claude-access.json"
+        access.parent.mkdir(parents=True, exist_ok=True)
+        access.write_text(json.dumps({"version": 2, "level": "normal", "areas": {"calendar": {"delete": "no"}}}))
+        self.assertIn("propose no removals", self.fails("chat", "propose", stdin={"changes": [
+            {"action": "remove", "calendar": "icloud/home", "uid": "dentist", "start": self.d(2, "10:00")}]}))
 
     def test_replaces(self):
         a = self.propose({"action": "add", "title": "A", "calendar": "Work", "start": self.d(1, "13:00")})

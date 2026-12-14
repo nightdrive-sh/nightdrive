@@ -111,6 +111,20 @@ Rectangle {
                         text: root.line(row.modelData)
                         color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     }
+                    // What an added event carries besides: written as it is when accepted, so seen first
+                    Repeater {
+                        model: row.modelData.action === "add" ? [row.modelData.location, row.modelData.notes].filter(t => t) : []
+                        delegate: Text {
+                            required property string modelData
+                            textFormat: Text.PlainText
+                            width: words.width
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 6
+                            elide: Text.ElideRight
+                            text: modelData
+                            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.caption
+                        }
+                    }
                     Repeater {
                         model: row.warn
                         delegate: Text {

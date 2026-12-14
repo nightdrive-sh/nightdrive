@@ -11,7 +11,7 @@ Item {
     required property var win
     property var command: []
     property string busy: ""                // the proposal under way
-    property var last: []                   // the last accept's undos, for ⌘Z once its toast has gone
+    property var last: []                   // the last accept's undos, for its toast's Undo (⌘Z while it shows)
     function undoLast() { if (!last.length || busy) return false; const u = last; last = []; undo(u); return true }
     signal done()
     AppCli { id: cli; command: acts.command }
@@ -41,14 +41,19 @@ Item {
         const go = i => {
             if (i === items.length) { finish(offer, made, undos, failed, unsynced); return }
             const it = items[i]
-            cli.run(it.run.argv, (r, why) => {
-                if (!r) { failed.push(it.title + ": " + why); go(i + 1); return }
-                made++
-                if (r.synced === false) unsynced = true
-                const u = undoOf(it, r)
-                if (u) undos.unshift(u)
-                settle(offer, it.n, "accepted", () => go(i + 1))
-            }, JSON.stringify(it.run.stdin))
+            // Claimed first, under the tools' lock: a change replaced, dropped or made meanwhile (a card not yet read
+            // again, a second press) is made by no one
+            cli.run(["chat", "settle", offer.id, String(it.n), "accepting"], (claim, why) => {
+                if (!claim || !claim.settled) { failed.push(it.title + ": " + (why || "answered already, or replaced")); go(i + 1); return }
+                cli.run(it.run.argv, (r, why2) => {
+                    if (!r) { failed.push(it.title + ": " + why2); settle(offer, it.n, "open", () => go(i + 1)); return }
+                    made++
+                    if (r.synced === false) unsynced = true
+                    const u = undoOf(it, r)
+                    if (u) undos.unshift(u)
+                    settle(offer, it.n, "accepted", () => go(i + 1))
+                }, JSON.stringify(it.run.stdin))
+            })
         }
         go(0)
     }

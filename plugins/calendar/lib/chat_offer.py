@@ -57,7 +57,7 @@ def span(start_text, end_text, length=None):
         end, end_all = parse(end_text, "end")
         if end_all != all_day:
             raise ChatError("start and end are both days, or both times")
-    elif length is not None and not all_day:
+    elif length is not None:
         end = start + length
     else:
         end = start if all_day else start + dt.timedelta(hours=1)
@@ -132,8 +132,9 @@ def move(args):
     item = existing(args, "move")
     old_start, _ = parse(item["start"], "start")
     old_end, _ = parse(item["end"], "end")
-    start, end, all_day = span(args.get("to_start"), args.get("to_end"),
-                               old_end - old_start if isinstance(old_start, dt.datetime) and not item["all_day"] else None)
+    # Without to_end it keeps its length, a multi-day all-day one its days, while it stays timed or all-day
+    keeps = parse(args.get("to_start"), "to_start")[1] == item["all_day"]
+    start, end, all_day = span(args.get("to_start"), args.get("to_end"), old_end - old_start if keeps else None)
     to = {"start": start, "end": end, "all_day": all_day, "calendar": item["calendar"], "calendar_name": item["calendar_name"]}
     if args.get("move_to"):
         if item.get("scope") == "this":
@@ -170,9 +171,12 @@ def propose(args):
     if not isinstance(changes, list) or not 1 <= len(changes) <= MOST:
         raise ChatError(f"Give 1–{MOST} changes")
     items = []
+    deletes = cal_chat.rights().get("delete") != "no"
     for n, c in enumerate(changes):
         if not isinstance(c, dict) or c.get("action") not in ("add", "move", "remove"):
             raise ChatError(f"Change {n + 1}: action is add, move or remove")
+        if c["action"] == "remove" and not deletes:
+            raise ChatError("Settings › Claude › Access › Calendar keeps deleting from you: propose no removals. Nothing proposed.")
         try:
             item = {"add": add, "move": move, "remove": lambda a: existing(a, "remove")}[c["action"]](c)
         except ChatError as error:
@@ -198,6 +202,8 @@ def put(offer, replaces=""):
     offers = cal_chat.load("offers").get("offers", [])
     if replaces and not any(o["id"] == replaces and o["state"] == "open" for o in offers):
         raise ChatError(f"No proposal {replaces!r} waits: the user has answered it, or it isn't there. Propose without replaces.")
+    if any(o["id"] == replaces and any(i["state"] == "accepting" for i in o["items"]) for o in offers):
+        raise ChatError("The user is accepting that proposal now: propose without replaces, after calendar_here shows what was made.")
     for o in offers:
         if o["id"] == replaces:
             o["state"] = "replaced"
@@ -226,18 +232,25 @@ def window():
 
 
 def settle(oid, which, state):
-    """The user's answer to one change (its n) or to all that still wait: accepted (the window has made it) or dropped"""
-    if state not in ("accepted", "dropped"):
-        raise ChatError("accepted or dropped")
+    """The user's answer to one change (its n) or to all that still wait. The window claims a change (accepting) before
+    it makes it, and only one that still waits in a proposal that still waits: one replaced, dropped or being made
+    meanwhile is made by no one (settled false). Then accepted once made, or open again when it couldn't be; dropped"""
+    if state not in ("accepting", "accepted", "open", "dropped"):
+        raise ChatError("accepting, accepted, open or dropped")
+    was = {"accepting": "open", "accepted": "accepting", "open": "accepting", "dropped": "open"}[state]
+    if state != "dropped" and which == "all":
+        raise ChatError("one change at a time")
     with cal_chat.alone():
         offers = cal_chat.load("offers").get("offers", [])
         hit = next((o for o in offers if o["id"] == oid and o["state"] == "open"), None)
         if hit is None:
             return {"settled": False}
-        for i in hit["items"]:
-            if i["state"] == "open" and (which == "all" or str(i["n"]) == which):
-                i["state"] = state
-        if all(i["state"] != "open" for i in hit["items"]):
+        found = [i for i in hit["items"] if i["state"] == was and (which == "all" or str(i["n"]) == which)]
+        if not found:
+            return {"settled": False}
+        for i in found:
+            i["state"] = state
+        if all(i["state"] not in ("open", "accepting") for i in hit["items"]):
             hit["state"] = "accepted" if any(i["state"] == "accepted" for i in hit["items"]) else "dropped"
             offers[offers.index(hit)] = brief(hit)
         cal_chat.store("offers", {"offers": offers})
