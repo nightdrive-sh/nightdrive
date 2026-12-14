@@ -10,8 +10,8 @@ guestclip.py's file: what the two clipboards last had in common. --if-changed (t
 automatic one, which leaves the host's clipboard alone when
   - the text is the one they had in common ("same"): the host sent it itself, or it was taken already
   - the host's has changed since the window got the keyboard, or while this ran ("kept"): a screenshot taken meanwhile
-    isn't in the guest, so it would be lost, while the guest's text is still there. One that was emptied since (a password
-    manager does) holds nothing to lose
+    isn't in the guest, so it would be lost, while the guest's text is still there. That text counts as seen then, or it
+    would come at the next leave instead. One that was emptied since (a password manager does) holds nothing to lose
 By hand it always comes.
 
 Through the guest agent, the ways guestclip.py has:
@@ -170,12 +170,14 @@ def take(agent, known=lambda text: False, unshared=False):
 def stop(agent):
     """No more of the guest's copies into BACK_FILE, if it has one"""
     agent.sync()
-    if read_file(agent, gc.BACK_FILE) is not None:
+    if read_file(agent, gc.BACK_FILE) not in (None, OFF):
         agent.write(gc.BACK_FILE, OFF)
 
 
 def changed_here(sent, key, mark):
-    """Whether the host's clipboard (mark, gc.host_mark's) has something copied since the window got the keyboard"""
+    """Whether the host's clipboard (mark, gc.host_mark's) has something copied since the window got the keyboard, or may"""
+    if mark == gc.UNKNOWN:
+        return True
     try:
         with open(gc.mark_file(sent)) as f:
             was_key, _, was = f.read().rstrip("\n").partition(" ")
@@ -200,8 +202,10 @@ def to_host_if_unchanged(text, sent, key, mark):
     """The automatic one: what it says it did"""
     if gc.already_sent(sent, key, text):
         return "same"
-    if gc.host_mark() not in ("", mark):
-        return "kept"       # copied here while the guest was asked
+    # Asked again, as the guest took its time to answer
+    if changed_here(sent, key, mark) or gc.host_mark() not in ("", mark):
+        gc.remember(sent, key, text)
+        return "kept"
     to_host(text)
     gc.remember(sent, key, text)
     # Two leaves may come with no focus's send between them (overlay/ClipSync.qml): this text is no change of the user's
@@ -219,11 +223,7 @@ def main(argv):
     auto = "--if-changed" in flags
     mon = gc.load_monitor()
     try:
-        if auto:
-            mark = gc.host_mark()
-            if changed_here(rest[1], rest[2], mark):
-                print("kept")
-                return
+        mark = gc.host_mark() if auto else ""
         mon.deadline = time.monotonic() + mon.DEADLINE
         s = socket.socket(socket.AF_UNIX)
         s.settimeout(mon.TIMEOUT)

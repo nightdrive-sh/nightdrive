@@ -21,10 +21,12 @@ clip_set() {
   need "$1"
   [[ ${2:-} == on || ${2:-} == off ]] || die "set NAME clip on|off"
   conf "$1" CLIP "$2"
-  # Off, the guest needn't write what is copied there where the agent takes it (lib/guesttake.py); quiet without an agent
-  [[ $2 == on ]] || ! running "$1" || [[ $(vm_state "$1") == paused* ]] ||
-    (cd "$(dir "$1")" && python3 -I "$GUESTTAKE" qga.sock "$1" --stop) >/dev/null 2>&1 || true
+  [[ $2 == on ]] || ! running "$1" || [[ $(vm_state "$1") == paused* ]] || clip_stop "$1"
 }
+
+# clip_stop NAME: its setting is off, so the guest needn't write what is copied there where the agent takes it
+# (lib/guesttake.py). Quiet without an agent: each leave says it again (clip_back)
+clip_stop() { (cd "$(dir "$1")" && python3 -I "$GUESTTAKE" qga.sock "$1" --stop) >/dev/null 2>&1 || true; }
 
 # guestclip, guesttake NAME ARGS…: guestclip.py or guesttake.py on its guest agent's socket, what went remembered by qemu's pid (a VM started again
 # has an empty clipboard: the same text goes again)
@@ -80,7 +82,7 @@ clip_quietly() {
   for d in "$ROOT"/*/; do
     [[ $(vm_pid "${d%/}") == "$pid" ]] && { name=$(basename "$d"); break; }
   done
-  [[ -n $name ]] && clip_on "$name" || return 0
-  [[ $(vm_state "$name") == paused* ]] && return 0
+  [[ -n $name && $(vm_state "$name") != paused* ]] || return 0
+  clip_on "$name" || { [[ $what != guesttake ]] || clip_stop "$name"; return 0; }
   "$what" "$name" "$@" --if-changed >/dev/null 2>&1 || true
 }

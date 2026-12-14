@@ -33,6 +33,7 @@ CLIP_FILE = "/run/nightdrive-host-clipboard"
 BACK_FILE = "/run/nightdrive-guest-clipboard"    # the way back's (guesttake.py), made by the agent, filled by the guest
 CLIP_HEADER = b"nightdrive-clipboard"
 SECRET_HINT = "x-kde-passwordManagerHint"
+UNKNOWN = "unknown"             # host_mark's, no hash
 # The host clipboard's text types, best first
 TEXT_TYPES = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"]
 NO_WL_COPY, NO_DESKTOP, CONFINED = 4, 5, 6      # the guest scripts' exit codes
@@ -90,21 +91,21 @@ def host_clipboard():
 
 
 def host_mark():
-    """What the host's clipboard holds, as a hash to compare later, "" for nothing: so that a guest's text doesn't replace
-    what was copied here since (guesttake.py). A picture counts by its contents too, as two screenshots have the same
-    types; a password manager's secret only as one, as a password's hash could be guessed back"""
+    """What the host's clipboard holds, as a hash to compare later, "" for nothing, UNKNOWN when the program that holds it
+    doesn't answer in time (a big picture made on demand): so that a guest's text doesn't replace
+    what was copied here since (guesttake.py). It counts by its contents too, as two screenshots have the same types; a password manager's secret only as one, as a password's hash could be guessed back"""
     try:
         types = subprocess.run(["wl-paste", "-l"], capture_output=True, timeout=2).stdout
         names = [t.strip() for t in types.decode("utf-8", "replace").split("\n") if t.strip()]
         if not names:
             return ""
         h = hashlib.sha256(types)
-        kind = next((t for t in TEXT_TYPES + ["image/png"] if t in names), None)
-        if kind and SECRET_HINT not in names:
+        kind = next((t for t in TEXT_TYPES + ["image/png"] if t in names), next((t for t in names if "/" in t), names[0]))
+        if SECRET_HINT not in names:
             h.update(subprocess.run(["wl-paste", "-n", "-t", kind], capture_output=True, timeout=2).stdout)
         return h.hexdigest()
     except (OSError, subprocess.TimeoutExpired):
-        return ""
+        return UNKNOWN
 
 
 def mark_file(sent):

@@ -121,6 +121,10 @@ class FileWay(Guest):
         a.files[gc.BACK_FILE] = back(b"copied")
         self.ok("set", "vm", "clip", "off")
         self.assertEqual(a.files[gc.BACK_FILE], gt.OFF)
+        # One that missed it (paused then) is told as its window is left
+        a.files[gc.BACK_FILE] = back(b"copied")
+        self.ok("clip-back", self.pid)
+        self.assertEqual((a.files[gc.BACK_FILE], self.host()), (gt.OFF, b"host's own"))
         # By hand: opened for the while it takes
 
         def fill(path, mode):
@@ -173,12 +177,34 @@ class ExecWay(Guest):
         self.write("host", "a newer one, while the window had the keyboard")
         self.ok("clip-back", self.pid)
         self.assertEqual(self.host(), b"a newer one, while the window had the keyboard")
+        # Nor does the guest's text come at the next leave, with nothing copied there since
+        self.write("path/wl-paste", self.owner("image/png"), 0o755)
+        self.ok("clip-auto", self.pid)
+        self.ok("clip-back", self.pid)
+        self.assertEqual(self.host(), b"a newer one, while the window had the keyboard")
         # One that only went away (a password manager empties it) has nothing to lose
         self.ok("clip-auto", self.pid)
         self.write("path/wl-paste", "#!/bin/sh\nexit 1\n", 0o755)
         a.output = b"guest again"
         self.ok("clip-back", self.pid)
         self.assertEqual(self.host(), b"guest again")
+
+    def owner(self, types, slow=0):
+        """A wl-paste whose clipboard offers types, its contents after a while"""
+        return f"#!/bin/sh\n[ \"$1\" = -l ] && exec echo {types}\nsleep {slow}\ncat {self.path('host')}\n"
+
+    def test_other_kinds_copied_here_stay(self):
+        self.agent(EXEC, output=b"in the guest")
+        for types, slow in (("image/jpeg", 0), ("text/uri-list", 0), ("image/png", 3)):
+            self.write("path/wl-paste", self.owner(types), 0o755)
+            self.write("host", "before")
+            self.ok("clip-auto", self.pid)
+            shutil.rmtree(self.path("run/nightdrive-garage-clip"))      # the guest's text as new each time
+            self.ok("clip-auto", self.pid)
+            self.write("path/wl-paste", self.owner(types, slow), 0o755)
+            self.write("host", "since")
+            self.ok("clip-back", self.pid)
+            self.assertEqual(self.host(), b"since", types)
 
     def test_leaves_with_no_focus_between(self):
         a = self.agent(EXEC, output=b"one")
@@ -238,9 +264,9 @@ class Publish(Ctl):
         self.file = self.path("back")
         self.write("vm-clipboard", VM_CLIPBOARD.read_text().replace(gc.BACK_FILE, self.file), 0o755)
 
-    def publish(self, types, text):
+    def publish(self, types, text, slow=0):
         self.write("text", text)
-        self.write("path/wl-paste", f"#!/bin/sh\n[ \"$1\" = -l ] && {{ printf '%s\\n' {types}; exit; }}\ncat {self.path('text')}\n",
+        self.write("path/wl-paste", f"#!/bin/sh\n[ \"$1\" = -l ] && {{ printf '%s\\n' {types}; exit; }}\nsleep {slow}\ncat {self.path('text')}\n",
                    0o755)
         subprocess.run([self.path("vm-clipboard"), "publish"], input=b"as piped", timeout=20, check=True,
                        env={**self.env, "XDG_RUNTIME_DIR": self.path("run")})
@@ -266,6 +292,11 @@ class Publish(Ctl):
         self.assertEqual(Path(self.file).read_bytes(), back(b"hei", b"1234"))
         Path(self.file).write_bytes(gt.OFF)
         self.publish("text/plain", "not shared")
+        self.assertEqual(Path(self.file).read_bytes(), gt.OFF)
+        # Turned off while it was reading the clipboard
+        Path(self.file).write_bytes(b"")
+        threading.Timer(0.4, Path(self.file).write_bytes, [gt.OFF]).start()
+        self.publish("text/plain", "late", slow=1)
         self.assertEqual(Path(self.file).read_bytes(), gt.OFF)
 
 

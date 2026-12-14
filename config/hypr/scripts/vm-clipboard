@@ -53,7 +53,9 @@ publish() {
     done
   fi
   size=$(stat -c %s "$tmp")
-  if ((size > 0 && size <= MAX_BYTES)); then { echo "$HEADER $size $time"; cat "$tmp"; } > "$BACK_FILE"
+  # Turned off while the program copied from took its time: "off" stays
+  if ! shared; then :
+  elif ((size > 0 && size <= MAX_BYTES)); then { echo "$HEADER $size $time"; cat "$tmp"; } > "$BACK_FILE"
   else : > "$BACK_FILE"
   fi
   rm -f "$tmp"
