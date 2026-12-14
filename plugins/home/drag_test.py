@@ -254,40 +254,49 @@ DRIVER = r"""
 PREVIEW = "import QtQuick\nItem { property var c; signal dismissed(); function open(list, i) {} }\n"
 
 
+def run_window(driver, width=None):
+    """The whole window (app/shell.qml) offscreen with DRIVER's TestCase, WIDTH px wide (offscreen it keeps the size it
+    starts with), and what it printed as RESULT, with the log"""
+    with tempfile.TemporaryDirectory() as tmp:
+        # The app among links of its own, so its paths (the kit, ../bin/nighthome) are as in the repo
+        home = Path(tmp) / "plugins/home"
+        (home / "app").mkdir(parents=True)
+        (Path(tmp) / "config").symlink_to(HERE.parents[1] / "config")
+        for name in ("bin", "lib"):
+            (home / name).symlink_to(HERE / name)
+        for f in (HERE / "app").iterdir():
+            if f.name not in ("shell.qml", "kit"):
+                (home / "app" / f.name).symlink_to(f.resolve())
+        # The big preview is a layer over the screen, which offscreen has none of
+        (home / "app/kit").mkdir()
+        for f in (HERE / "app/kit").resolve().iterdir():
+            if f.name != "AppImagePreview.qml":
+                (home / "app/kit" / f.name).symlink_to(f)
+        (home / "app/kit/AppImagePreview.qml").write_text(PREVIEW)
+        shell = (HERE / "app/shell.qml").read_text().rstrip()
+        if width:
+            shell = shell.replace("implicitWidth: 860", f"implicitWidth: {width}", 1)
+        (home / "app/shell.qml").write_text("import QtTest\n" + shell[:-1].replace("    AppReload {}\n", "") + driver)
+        run = subprocess.run(["qs", "-p", str(home / "app")], env=dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1"),
+                             capture_output=True, text=True, timeout=120)
+    log = run.stdout + run.stderr
+    found = re.search(r"RESULT (\{.*\})", log)
+    return (json.loads(found.group(1)) if found else None), log
+
+
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
 class Window(unittest.TestCase):
     def test_dragged(self):
         put_rooms()
-        with tempfile.TemporaryDirectory() as tmp:
-            # The app among links of its own, so its paths (the kit, ../bin/nighthome) are as in the repo
-            home = Path(tmp) / "plugins/home"
-            (home / "app").mkdir(parents=True)
-            (Path(tmp) / "config").symlink_to(HERE.parents[1] / "config")
-            for name in ("bin", "lib"):
-                (home / name).symlink_to(HERE / name)
-            for f in (HERE / "app").iterdir():
-                if f.name not in ("shell.qml", "kit"):
-                    (home / "app" / f.name).symlink_to(f.resolve())
-            # The big preview is a layer over the screen, which offscreen has none of
-            (home / "app/kit").mkdir()
-            for f in (HERE / "app/kit").resolve().iterdir():
-                if f.name != "AppImagePreview.qml":
-                    (home / "app/kit" / f.name).symlink_to(f)
-            (home / "app/kit/AppImagePreview.qml").write_text(PREVIEW)
-            shell = (HERE / "app/shell.qml").read_text().rstrip()
-            (home / "app/shell.qml").write_text("import QtTest\n" + shell[:-1].replace("    AppReload {}\n", "") + DRIVER)
-            run = subprocess.run(["qs", "-p", str(home / "app")], env=dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1"),
-                                 capture_output=True, text=True, timeout=120)
-        log = run.stdout + run.stderr
-        found = re.search(r"RESULT (\{.*\})", log)
-        self.assertTrue(found, log[-4000:])
+        got, log = run_window(DRIVER)
+        self.assertTrue(got, log[-4000:])
         want = {"start": "a b c", "down": "b c a", "kept": "light.a", "up": "a b c", "nowhere": True, "aimed": True, "letGo": True, "still": "a b c",
                 "elsewhere": True, "held": True, "letGoThere": True, "stillThere": "a b c", "above": "f e | g lights | front d", "below": "e f | g lights | front d",
                 "over": "cards", "sent": "b c", "said": "Window is in Cards now", "undone": "a b c", "ownRoom": True,
                 "cards": "d e f | g lights | front", "right": "e f d | g lights | front", "left": "d e f | g lights | front",
                 "section": "e f | g d lights | front", "key": "d1", "framed": True, "shut": "e f | g lights | front d",
                 "groupRoom": True, "group": "e f | lights g | front d", "click": "g1 false", "slider": True, "rightClick": "false true light.b", "unlit": False, "grounded": True, "slid": True, "freeClick": "true false"}
-        self.assertEqual(json.loads(found.group(1)), want, log[-1500:])
+        self.assertEqual(got, want, log[-1500:])
 
 
 if __name__ == "__main__":

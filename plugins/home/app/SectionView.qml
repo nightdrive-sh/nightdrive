@@ -21,9 +21,10 @@ Column {
     readonly property QtObject c: page.c
     readonly property Item face: heading
     readonly property int gap: 8
-    // A card has an edge, which lines up with the page's name and the sections' names, as a row's glyph does; a row's
-    // ground, seen only when it is picked, goes out past them (#5097). On a page 320 px wide the cards need the room
-    readonly property int inset: cards && width >= 340 ? c.rowPad : 0
+    // Every block's edge lines up with the page's name and the sections' names (#5097), a card's and a row's alike, its
+    // ground plain, picked or a long slider's: a row's alone went out past them by its padding (#5100). Only a section's
+    // heading, which is no block, keeps the width. On a page 320 px wide the cards need the room
+    readonly property int inset: width >= 340 ? c.rowPad : 0
     readonly property real lineWidth: width - 2 * inset
     readonly property int cardMin: 172
     readonly property int columns: Math.max(lineWidth >= 280 ? 2 : 1, Math.floor((lineWidth + gap) / (cardMin + gap)))

@@ -164,7 +164,7 @@ Item {
         anchors.top: head.bottom; anchors.topMargin: 14
         anchors.bottom: parent.bottom
         anchors.left: parent.left; anchors.right: parent.right
-        // What the rows say starts where the page's name does, and ends where its buttons do
+        // A section's heading says its name where the page's does; its blocks are set in from there (SectionView.inset)
         anchors.leftMargin: head.indent - page.c.rowPad; anchors.rightMargin: anchors.leftMargin
         clip: true
         contentWidth: width
