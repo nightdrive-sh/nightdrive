@@ -1,0 +1,66 @@
+{
+  "_": "The networks Chat knows (#5149): each a key (soju's network name), the name shown, and a server whose TLS certificate verifies (checked 14.12.2026). Left out for now: EFnet (self-signed) and QuakeNet (no TLS), #5148; IRCnet (open.ircnet.net and irc.ircnet.com: the certificate names another host) and Undernet (no TLS on irc.undernet.org). address: what others on it see of the computer by default (shown, partly: the provider's name, hidden; README: Who sees your address). suggested: the first start's places.",
+  "networks": {
+    "libera": {
+      "name": "Libera",
+      "host": "irc.libera.chat",
+      "port": 6697,
+      "tls": true,
+      "address": "shown"
+    },
+    "oftc": {
+      "name": "OFTC",
+      "host": "irc.oftc.net",
+      "port": 6697,
+      "tls": true,
+      "address": "shown"
+    },
+    "rizon": {
+      "name": "Rizon",
+      "host": "irc.rizon.net",
+      "port": 6697,
+      "tls": true,
+      "address": "partly"
+    },
+    "dalnet": {
+      "name": "DALnet",
+      "host": "irc.dal.net",
+      "port": 6697,
+      "tls": true,
+      "address": "hidden"
+    },
+    "hackint": {
+      "name": "hackint",
+      "host": "irc.hackint.org",
+      "port": 6697,
+      "tls": true,
+      "address": "shown"
+    }
+  },
+  "suggested": [
+    {
+      "network": "libera",
+      "name": "#nightdrive",
+      "picked": true,
+      "why": "Nightdrive's own: questions, ideas, people who use it"
+    },
+    {
+      "network": "libera",
+      "name": "#fedora",
+      "picked": false,
+      "why": "Help with Fedora, from the people who use it"
+    },
+    {
+      "network": "libera",
+      "name": "##linux",
+      "picked": false,
+      "why": "Help with Linux, for any question"
+    },
+    {
+      "network": "libera",
+      "name": "#python",
+      "picked": false,
+      "why": "Python, for beginners and old hands"
+    }
+  ]
+}

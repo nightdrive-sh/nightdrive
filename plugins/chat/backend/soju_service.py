@@ -1,0 +1,105 @@
+"""Chat's soju on this computer (#5149): unmodified, as the user's own service, its data in Chat's folder.
+
+The folder (~/.local/share/nightdrive/chat/soju, 0700) holds soju's config, its database (the history, the networks,
+the read markers), its sockets and the account Chat logs in with (`account`, 0600: soju listens only on a Unix socket
+in this folder, so the password guards nothing the folder's mode doesn't). soju runs as a transient user unit
+(systemd-run), so it stays on the networks when the window closes and a message that comes meanwhile is kept; without
+systemd it is started in a session of its own. Nothing starts it at login yet: opening Chat does.
+"""
+
+import os
+import secrets
+import shutil
+import socket
+import subprocess
+import time
+
+UNIT = "nightdrive-chat-soju"
+CACHE_BIN = os.path.expanduser("~/.cache/nightdrive/chat/bin")
+USER = "me"          # soju's user: one person per soju (the Hub's will have its own)
+
+
+def find(name):
+    """soju and sojuctl: $CHAT_BIN, then build-poc.sh's folder, then PATH."""
+    for d in (os.environ.get("CHAT_BIN", ""), CACHE_BIN):
+        p = os.path.join(d, name)
+        if d and os.access(p, os.X_OK):
+            return p
+    return shutil.which(name)
+
+
+class Soju:
+    def __init__(self, home):
+        self.dir = os.path.join(home, "soju")
+        self.conf = os.path.join(self.dir, "config")
+        self.sock = os.path.join(self.dir, "irc.sock")
+        self.admin = os.path.join(self.dir, "admin.sock")
+        self.account = os.path.join(self.dir, "account")
+        self.addr = "unix:" + self.sock
+
+    def missing(self):
+        """Why soju can't run here ('' when it can)."""
+        lost = [n for n in ("soju", "sojuctl") if not find(n)]
+        return f"no {' and '.join(lost)}: plugins/chat/backend/build-poc.sh builds it" if lost else ""
+
+    def answering(self, path=None):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.connect(path or self.sock)
+            return True
+        except OSError:
+            return False
+        finally:
+            s.close()
+
+    def ensure(self):
+        """soju running and Chat's account in it; returns (user, password)."""
+        os.makedirs(self.dir, mode=0o700, exist_ok=True)
+        os.chmod(self.dir, 0o700)
+        if not self.answering():
+            self._write_config()
+            self._start()
+            self._wait(lambda: self.answering() and self.answering(self.admin), "soju")
+        if not os.path.exists(self.account):
+            password = secrets.token_urlsafe(24)
+            subprocess.run([find("sojuctl"), "-config", self.conf, "user", "create", "-username", USER,
+                            "-password", password], check=True, capture_output=True, timeout=20)
+            fd = os.open(self.account, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(f"{USER}\n{password}\n")
+        with open(self.account) as f:
+            user, password = f.read().split("\n")[:2]
+        return user, password
+
+    def _write_config(self):
+        with open(self.conf, "w") as f:
+            f.write(f"listen unix://{self.sock}\n"
+                    f"listen unix+admin://{self.admin}\n"
+                    "hostname localhost\n"
+                    f"db sqlite3 {self.dir}/soju.db\n"
+                    "message-store db\n")
+        for p in (self.sock, self.admin):         # a socket left by a soju that died
+            if os.path.exists(p):
+                os.unlink(p)
+
+    def _start(self):
+        cmd = [find("soju"), "-config", self.conf]
+        if shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR"):
+            # A unit of the user's own: it outlives the window and shows in `systemctl --user status`
+            r = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit", UNIT,
+                                "-p", "Description=Chat's IRC bouncer (soju)", *cmd],
+                               capture_output=True, text=True, timeout=20)
+            if r.returncode == 0:
+                return
+        log = open(os.path.join(self.dir, "log"), "a")
+        subprocess.Popen(cmd, cwd=self.dir, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                         start_new_session=True)
+
+    @staticmethod
+    def _wait(cond, what, timeout=20):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if cond():
+                return
+            time.sleep(0.1)
+        raise RuntimeError(f"{what} didn't start")

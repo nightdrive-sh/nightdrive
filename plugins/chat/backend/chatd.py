@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Chat's connection (#5149): the window (IrcChat.qml) runs this and talks to it in JSON lines.
+
+It speaks to one soju (soju_service.py starts it on this computer), with one thread per network (network.py). The
+window sends commands on stdin, one JSON object a line ({"cmd": "join", "network": "libera", "name": "#fedora"});
+what happens comes back on stdout the same way ({"event": "msg", "network": …}). The window keeps nothing of its own:
+opened again, it gets the channels, the people and their history from soju anew.
+
+Commands: start {nick, picks}, join/part {network, name}, send {network, target, text}, seen {network, target, time},
+talk/close {network, nick}, directory {}.
+Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, marker,
+conversation, failed, directory (README.md, the backend's).
+
+Kept in its folder (~/.local/share/nightdrive/chat, or --home): state.json (the nickname, the conversations closed)
+and directory.json (the networks' channels for the search, fetched at most once a day).
+
+For tests and trials, another soju and other networks: --addr, --user, $CHAT_PASSWORD, --networks (testnet.py's).
+"""
+
+import argparse
+import json
+import os
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ircclient  # noqa: E402
+import network  # noqa: E402
+from soju_service import Soju  # noqa: E402
+
+HOME = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "nightdrive", "chat")
+NETWORKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "networks.json")
+DIRECTORY_AGE = 24 * 3600     # the channel list is fetched at most once a day (#5148: ~45 s, 3 MB, nine networks)
+DIRECTORY_MIN = 3             # a channel with fewer people isn't worth searching: most are someone's own
+TOPIC_MAX = 160
+
+
+class Chatd:
+    def __init__(self, home, known, addr=None, user=None, password=None):
+        self.home, self.known = home, known
+        os.makedirs(home, mode=0o700, exist_ok=True)
+        self.statefile = os.path.join(home, "state.json")
+        self.state = self._load(self.statefile, {"nick": "", "closed": {}})
+        self.nick = self.state["nick"]
+        self.addr, self.user, self.password = addr, user, password
+        self.soju = None if addr else Soju(home)
+        self.nets = {}
+        self._out = threading.Lock()
+        self._fetching = False
+        self.suggested = []
+
+    # -- out
+    def emit(self, _event, **kw):
+        line = json.dumps({"event": _event, **kw}, ensure_ascii=False)
+        with self._out:
+            sys.stdout.write(line + "\n")
+            sys.stdout.flush()
+
+    # -- state
+    @staticmethod
+    def _load(path, default):
+        try:
+            with open(path) as f:
+                return {**default, **json.load(f)}
+        except (OSError, ValueError):
+            return default
+
+    def _save(self):
+        tmp = self.statefile + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(self.state, f)
+        os.replace(tmp, self.statefile)
+
+    def closed(self, key, nick, latest):
+        """A conversation the user closed stays closed until someone writes in it again."""
+        at = self.state["closed"].get(f"{key}/{nick.lower()}")
+        return bool(at) and latest <= at
+
+    def info(self, key):
+        return self.known.get(key) or {"name": key}
+
+    # -- start
+    def hello(self):
+        self.emit("hello", nick=self.nick, suggested=self.suggested,
+                  networks={k: {"name": v["name"], "address": v.get("address", "shown")}
+                            for k, v in self.known.items()})
+        if self.nick:
+            self.connect()
+
+    def connect(self):
+        if self.soju:
+            why = self.soju.missing()
+            if why:
+                self.emit("status", text="Chat can't connect: " + why)
+                return False
+            try:
+                self.user, self.password = self.soju.ensure()
+            except (OSError, RuntimeError, ValueError) as e:
+                self.emit("status", text=f"Chat can't connect: soju didn't start ({e})")
+                return False
+            self.addr = self.soju.addr
+        try:
+            b = ircclient.Bouncer(self.addr, self.user, self.password)
+            keys = [n.get("name") for n in b.networks()]
+            b.close()
+        except (OSError, ircclient.IRCError) as e:
+            self.emit("status", text=f"Chat can't connect: {e}")
+            return False
+        for k in keys:
+            self.network(k)
+        return True
+
+    def network(self, key):
+        net = self.nets.get(key)
+        if not net:
+            net = self.nets[key] = network.Network(key, self.info(key), self)
+            net.start()
+        return net
+
+    # -- commands
+    def start(self, nick, picks=()):
+        self.nick = self.state["nick"] = nick
+        self._save()
+        if self.connect():
+            for p in picks:
+                self.join(p["network"], p["name"])
+
+    def join(self, key, name):
+        if key not in self.known and key not in self.nets:
+            self.emit("parted", network=key, channel=name, why=f"Chat doesn't know the network {key}")
+            return
+        self.network(key).do(self.nets[key].join, name)
+
+    def part(self, key, name):
+        if key in self.nets:
+            self.nets[key].do(self.nets[key].part, name)
+
+    def send(self, key, target, text):
+        action = text.startswith("/me ")
+        for ln in text.split("\n"):         # a line each: IRC has no line breaks in a message
+            if ln.strip():
+                self.nets[key].do(self.nets[key].send, target, ln[4:] if action else ln, action)
+                action = False
+
+    def seen(self, key, target, stamp):
+        if key in self.nets and stamp:
+            self.nets[key].do(self.nets[key].seen, target, stamp)
+
+    def talk(self, key, nick):
+        if self.state["closed"].pop(f"{key}/{nick.lower()}", None):
+            self._save()
+        if key in self.nets:
+            self.nets[key].do(self.nets[key].talk, nick)
+
+    def close(self, key, nick):
+        self.state["closed"][f"{key}/{nick.lower()}"] = time.strftime("%Y-%m-%dT%H:%M:%S.999Z", time.gmtime())
+        self._save()
+
+    # -- the search's directory
+    def directory(self):
+        path = os.path.join(self.home, "directory.json")
+        cached = self._load(path, {"fetched": 0, "channels": [], "notes": []})
+        if cached["channels"]:
+            self.emit("directory", **cached)
+        if time.time() - cached["fetched"] < DIRECTORY_AGE or self._fetching:
+            return
+        self._fetching = True
+        if not cached["channels"]:
+            self.emit("directory", fetched=0, channels=[], notes=[], fetching=True)
+        threading.Thread(target=self._fetch, args=(path,), daemon=True).start()
+
+    def _fetch(self, path):
+        def one(item):
+            key, n = item
+            try:
+                chans, _ = ircclient.list_direct(n["host"], int(n["port"]), tls=n.get("tls", True))
+                return key, chans, ""
+            except (OSError, ircclient.IRCError) as e:
+                return key, [], f"{n['name']}: {e}"
+        out, notes = [], []
+        with ThreadPoolExecutor(len(self.known) or 1) as pool:
+            for key, chans, note in pool.map(one, self.known.items()):
+                notes += [note] if note else []
+                out += [{"network": key, "name": c["name"], "people": c["users"],
+                         "topic": network.plain(c["topic"])[:TOPIC_MAX]}
+                        for c in chans if c["users"] >= DIRECTORY_MIN and c["name"] != "*"]
+        out.sort(key=lambda c: -c["people"])
+        got = {"fetched": time.time(), "channels": out, "notes": notes}
+        if out:         # nothing at all (offline): the next search tries again
+            with open(path + ".tmp", "w") as f:
+                json.dump(got, f, ensure_ascii=False)
+            os.replace(path + ".tmp", path)
+        self._fetching = False
+        self.emit("directory", **got)
+
+    # -- in
+    def serve(self, stream):
+        for raw in stream:
+            try:
+                c = json.loads(raw)
+            except ValueError:
+                continue
+            cmd = c.get("cmd")
+            try:
+                if cmd == "start":
+                    self.start(c["nick"], c.get("picks", []))
+                elif cmd == "join":
+                    self.join(c["network"], c["name"])
+                elif cmd == "part":
+                    self.part(c["network"], c["name"])
+                elif cmd == "send" and c["network"] in self.nets:
+                    self.send(c["network"], c["target"], c["text"])
+                elif cmd == "seen":
+                    self.seen(c["network"], c["target"], c.get("time", ""))
+                elif cmd == "talk":
+                    self.talk(c["network"], c["nick"])
+                elif cmd == "close":
+                    self.close(c["network"], c["nick"])
+                elif cmd == "directory":
+                    self.directory()
+            except (KeyError, TypeError) as e:
+                self.emit("failed", why=f"bad command {cmd}: {e}")
+
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--home", default=os.environ.get("CHAT_HOME") or HOME)
+    ap.add_argument("--networks", default=os.environ.get("CHAT_NETWORKS") or NETWORKS)
+    ap.add_argument("--addr", default=os.environ.get("CHAT_ADDR"), help="another soju (tests): unix:PATH")
+    ap.add_argument("--user", default=os.environ.get("CHAT_USER"))
+    a = ap.parse_args(argv)
+    with open(a.networks) as f:
+        conf = json.load(f)
+    d = Chatd(a.home, conf["networks"], a.addr, a.user, os.environ.get("CHAT_PASSWORD", "") if a.addr else None)
+    d.suggested = conf.get("suggested", [])
+    d.hello()
+    d.serve(sys.stdin)      # the window closed its end: Chat closed, soju stays on the networks
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,287 @@
+"""One network of Chat's (#5149): a thread with a Session bound to it in soju, which tells the window what happens there.
+
+Everything the window sees comes as an event (chatd.py's emit): a channel joined or left, its topic, who is in it, a
+message, a read marker, whether a person is here. The lines are read in Session._track, so a line that arrives while
+another call waits (a JOIN's reply, a send's echo) is told all the same; a chathistory batch's lines aren't (they are
+history, sent whole). The window's commands come in a queue and run between reads, on this thread only: a Session
+isn't shared.
+"""
+
+import queue
+import re
+import threading
+import time
+
+import ircclient
+
+READ_WAIT = 0.2          # seconds a read waits before the queue is looked at again
+CONNECT_WAIT = 120.0     # a network's first connection: IRCnet took 36 s in #5148's measures
+HISTORY = 100            # lines of history per channel or person, on connecting
+_FORMAT = re.compile(r"\x03(\d{1,2}(,\d{1,2})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]")   # mIRC colours and styles
+
+
+def plain(text):
+    return _FORMAT.sub("", text)
+
+
+class Tracked(ircclient.Session):
+    """A Session that tells chatd of every line that changes what the window shows."""
+
+    def __init__(self, net, *a, **kw):
+        self.net = net
+        self.topics, self.names, self.away = {}, {}, set()
+        self._names_in = {}         # channel -> nicks of a NAMES reply still coming
+        super().__init__(*a, **kw)
+
+    def ischannel(self, t):
+        return t[:1] in self.isupport.get("CHANTYPES", "#&") if t else False
+
+    def _track(self, m):
+        super()._track(m)
+        if "batch" in m.tags:       # history and search: sent whole by their callers
+            return
+        net, c, p = self.net, m.command, m.params
+        own = m.nick == self.nick
+        if c in ("PRIVMSG", "NOTICE") and len(p) > 1 and p[0] != "*" and m.nick:
+            line = net.line(m, self)
+            if line:
+                net.emit("msg", **line)
+        elif c == "JOIN" and p:
+            if own:
+                self.names.setdefault(p[0], [])
+                net.emit("joined", channel=p[0])
+            else:
+                self._member(p[0], m.nick, True)
+        elif c == "PART" and p:
+            if own:
+                net.emit("parted", channel=p[0])
+            else:
+                self._member(p[0], m.nick, False)
+        elif c == "KICK" and len(p) > 1:
+            if p[1] == self.nick:
+                net.emit("parted", channel=p[0], why=f"You were removed from {p[0]}" + (f": {p[2]}" if len(p) > 2 else ""))
+            else:
+                self._member(p[0], p[1], False)
+        elif c == "QUIT" and not own:
+            for ch in [ch for ch, ns in self.names.items() if m.nick in ns]:
+                self._member(ch, m.nick, False)
+        elif c == "NICK" and p and not own:
+            for ch, ns in self.names.items():
+                if m.nick in ns:
+                    ns[ns.index(m.nick)] = p[0]
+                    net.emit("names", channel=ch, nicks=self._shown(ns), away=sorted(self.away))
+        elif c in ("332", "TOPIC") and len(p) > 1:
+            ch = p[1] if c == "332" else p[0]
+            self.topics[ch] = plain(p[-1])
+            net.emit("topic", channel=ch, topic=self.topics[ch])
+        elif c == "353" and len(p) > 3:
+            prefixes = "~&@%+"
+            self._names_in.setdefault(p[2], []).extend(n.lstrip(prefixes).split("!")[0] for n in p[-1].split())
+        elif c == "366" and len(p) > 1:
+            self.names[p[1]] = self._names_in.pop(p[1], [])
+            net.emit("names", channel=p[1], nicks=self._shown(self.names[p[1]]), away=sorted(self.away))
+        elif c == "AWAY" and m.nick:
+            (self.away.add if p and p[-1] else self.away.discard)(m.nick)
+            net.emit("away", nick=m.nick, away=bool(p and p[-1]))
+        elif c in ("730", "731") and p:         # MONITOR: on, off
+            for who in p[-1].split(","):
+                if who:
+                    net.emit("here", nick=who.split("!")[0], here=c == "730")
+        elif c == "MARKREAD" and len(p) > 1 and p[1] != "*":
+            net.emit("marker", target=self.conversation(p[0], ""), time=p[1].removeprefix("timestamp="))
+
+    def _member(self, channel, nick, joined):
+        ns = self.names.setdefault(channel, [])
+        if joined and nick not in ns:
+            ns.append(nick)
+        elif not joined and nick in ns:
+            ns.remove(nick)
+        self.net.emit("member", channel=channel, nick=nick, kind="join" if joined else "part")
+
+    def _shown(self, nicks):
+        """One's own name as the window knows it, whatever the network made of it (a _ added)."""
+        return [self.net.me if n == self.nick else n for n in nicks]
+
+    def conversation(self, target, sender):
+        """A message's place: the channel, or the other person of a private one, whichever way it went."""
+        if self.ischannel(target):
+            return target
+        return target if sender in ("", self.nick) else sender
+
+
+class Network(threading.Thread):
+    def __init__(self, key, info, chatd):
+        super().__init__(daemon=True, name="net-" + key)
+        self.key, self.info, self.d = key, info, chatd
+        self.q = queue.Queue()
+        self.sess = None
+        self.monitored = set()
+
+    @property
+    def me(self):
+        return self.d.nick
+
+    def emit(self, _event, **kw):
+        self.d.emit(_event, network=self.key, **kw)
+
+    def do(self, fn, *args):
+        """A command from the window, run on this thread."""
+        self.q.put((fn, args))
+
+    def line(self, m, sess):
+        text, kind = plain(m.params[-1]), "msg"
+        if text.startswith("\x01"):
+            body = text.strip("\x01")
+            if not body.startswith("ACTION "):
+                return None         # VERSION, PING and the rest of CTCP: nothing to show
+            text, kind = body[7:], "action"
+        if m.command == "NOTICE" and not m.nick or "." in m.nick and not sess.ischannel(m.params[0]):
+            return None             # the server's own notices
+        return {"target": sess.conversation(m.params[0], m.nick), "from": self.me if m.nick == sess.nick else m.nick,
+                "text": text, "time": m.tags.get("time", ""), "id": m.tags.get("msgid", ""), "kind": kind}
+
+    # -- the thread
+    def run(self):
+        try:
+            self._connect()
+        except Exception as e:      # noqa: BLE001: whatever stops a network is told, not a crash of chatd
+            self.emit("down", why=str(e) or type(e).__name__)
+            return
+        while True:
+            try:
+                while True:
+                    fn, args = self.q.get_nowait()
+                    try:
+                        fn(*args)
+                    except (ircclient.IRCError, ValueError) as e:
+                        self.emit("failed", target=args[0] if args else "", why=str(e))
+                    except OSError:
+                        self._reconnect()
+            except queue.Empty:
+                pass
+            try:
+                self.sess.recv(READ_WAIT)
+            except ircclient.IRCError as e:
+                if str(e) != "no reply":
+                    self.emit("status", text=f"Lost the connection to {self.info.get('name', self.key)}, connecting again…")
+                    self._reconnect()
+            except OSError:
+                self._reconnect()
+            self.sess.events.clear()        # told already in _track
+
+    def _connect(self):
+        d = self.d
+        b = ircclient.Bouncer(d.addr, d.user, d.password)
+        try:
+            net = next((n for n in b.networks() if n.get("name") == self.key), None)
+            if not net:
+                self.emit("status", text=f"Connecting to {self.info.get('name', self.key)}…")
+                attrs = {"name": self.key, "host": self.info["host"], "port": str(self.info["port"]),
+                         "tls": "1" if self.info.get("tls", True) else "0", "nickname": d.nick, "realname": d.nick}
+                net = {"id": b.add_network(**attrs)}
+            end = time.monotonic() + CONNECT_WAIT
+            while time.monotonic() < end:
+                state = next((n.get("state") for n in b.networks() if n["id"] == net["id"]), "")
+                if state == "connected":
+                    break
+                time.sleep(0.5)
+            else:
+                raise ircclient.IRCError(f"{self.info.get('name', self.key)} didn't answer")
+            self.netid = net["id"]
+        finally:
+            b.close()
+        self._open()
+        self.emit("status", text="")
+
+    def _open(self):
+        d = self.d
+        self.sess = Tracked(self, d.addr, d.user, d.password, self.netid, nick=d.nick)
+        self.emit("connected", nick=self.sess.nick)
+        for ch in self.sess.channels():
+            self.sess.send(f"NAMES {ch}")       # soju.im/no-implicit-names: who is here only when asked
+            self._history(ch)
+        for t in self.sess.people():
+            if self.d.closed(self.key, t["target"], t["latest"]):
+                continue
+            self.emit("conversation", nick=t["target"], latest=t["latest"])
+            self._history(t["target"])
+            self.watch(t["target"])
+
+    def _reconnect(self):
+        try:
+            self.sess.sock.close()
+        except OSError:
+            pass
+        delay = 2
+        while True:
+            time.sleep(delay)
+            try:
+                self.monitored.clear()
+                self._open()
+                self.emit("status", text="")
+                return
+            except (OSError, ircclient.IRCError):
+                delay = min(delay * 2, 60)
+
+    def _history(self, target):
+        lines = []
+        for m in self.sess._batch(f"CHATHISTORY LATEST {target} * {HISTORY}", "chathistory"):
+            if m.command in ("PRIVMSG", "NOTICE"):
+                ln = self.line(m, self.sess)
+                if ln:
+                    lines.append(ln)
+        marker = self.sess.joined.get(target, "") if self.sess.ischannel(target) else self.sess.read_marker(target)
+        self.emit("history", target=target, lines=lines, marker=marker)
+
+    # -- the window's commands (run on this thread through do())
+    def join(self, channel):
+        try:
+            self.sess.join(channel)
+        except ircclient.IRCError as e:
+            self.emit("parted", channel=channel, why=f"Couldn't join {channel}: {str(e).split(':', 1)[-1].strip()}")
+            return
+        self.sess.send(f"NAMES {channel}")
+        self._history(channel)
+
+    def part(self, channel):
+        self.sess.part(channel)
+
+    def send(self, target, text, action=False):
+        """One message, split where it is too long for one line; someone not here is told (401)."""
+        for chunk in split(text, ircclient.MAX_TEXT - (9 if action else 0)):
+            body = f"\x01ACTION {chunk}\x01" if action else chunk
+            try:
+                self.sess.send_message(target, body)
+            except ircclient.IRCError as e:
+                if str(e).startswith(ircclient.ERR_NOSUCHNICK):
+                    self.emit("here", nick=target, here=False)
+                    self.emit("failed", target=target, why=f"{target} isn't here, the message wasn't delivered")
+                else:
+                    self.emit("failed", target=target, why=f"Couldn't send to {target}: {str(e).split(':', 1)[-1].strip()}")
+                return
+
+    def seen(self, target, stamp):
+        if stamp:
+            self.sess.mark_read(target, stamp)
+
+    def watch(self, nick):
+        """Whether a person is here, now and as it changes (MONITOR), where the network has it."""
+        if "MONITOR" in self.sess.isupport and nick.lower() not in self.monitored:
+            self.monitored.add(nick.lower())
+            self.sess.send(f"MONITOR + {nick}")
+
+    def talk(self, nick):
+        self.watch(nick)
+        self._history(nick)
+
+
+def split(text, limit):
+    """Text in pieces of at most limit bytes, at a space where there is one."""
+    out = []
+    while len(text.encode()) > limit:
+        cut = text.encode()[:limit].decode("utf-8", "ignore")
+        at = cut.rfind(" ")
+        piece = cut[:at] if at > limit // 2 else cut
+        out.append(piece)
+        text = text[len(piece):].lstrip(" ")
+    return out + [text] if text else out
