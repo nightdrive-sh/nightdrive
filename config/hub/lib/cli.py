@@ -5,6 +5,9 @@
                                             one (setup.py, remote.py)
     nightdrive hub setup here|USER@HOST ask on|off [--limit N] [--new-token]
                                             Ask Claude on the Hub's machine while the computer is off (../ask)
+    nightdrive hub setup here|USER@HOST chat on|off
+                                            Chat's soju on the Hub's machine, and mentions to the phone
+                                            (plugins/chat/hub/hubsetup.py)
     nightdrive hub join [URL] [--no-timer] [--yes]
                                             remember the Hub, sync once, and on every change from then on; without
                                             URL, one of the person's own Hubs found in the tailnet (find.py). Again
@@ -322,6 +325,16 @@ def cmd_find(a):
 
 
 def cmd_setup(a):
+    if a.rest and a.rest[0] == "chat":
+        # `setup WHERE chat on|off`: Chat's soju on the Hub's machine (plugins/chat/hub/hubsetup.py, #5164)
+        if len(a.rest) != 2 or a.rest[1] not in ("on", "off") or not a.where:
+            print("nightdrive hub setup USER@HOST|here chat on|off", file=sys.stderr)
+            return 2
+        # realpath: ~/.config/hub is a link into the checkout, where the plugin is
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..",
+                                        "plugins/chat/hub"))
+        import hubsetup
+        return hubsetup.main(a.where, a.rest[1])
     if a.rest:
         # `setup WHERE ask on|off`: Ask Claude on the Hub's machine (config/hub/ask/install.py, #4421)
         if len(a.rest) != 2 or a.rest[0] != "ask" or a.rest[1] not in ("on", "off") or not a.where:
@@ -359,7 +372,7 @@ def main(argv=None):
     su.add_argument("where", nargs="?", help="here, USER@HOST (ssh), or a running Hub's address")
     su.add_argument("--port", type=tcp_port, help="the Hub's HTTPS port on the tailnet (default 8470)")
     su.add_argument("--owner", help="whose Hub it is, on a tagged machine")
-    su.add_argument("rest", nargs="*", metavar="ask on|off", help="Ask Claude on the Hub's machine while your "
+    su.add_argument("rest", nargs="*", metavar="ask|chat on|off", help="Ask Claude on the Hub's machine while your "
                     "computer is off (docs/hub.md)")
     su.add_argument("--limit", type=int, default=30, help="ask on: requests a day (default 30)")
     su.add_argument("--new-token", action="store_true", help="ask on: a new Claude token even when one is set")

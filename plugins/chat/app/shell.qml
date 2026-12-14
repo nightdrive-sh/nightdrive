@@ -22,7 +22,7 @@ ShellRoot {
 
         AppLook { id: c; compact: win.width < 900 }
         readonly property QtObject look: c
-        IrcChat { id: chat }
+        IrcChat { id: chat; focused: win.active }
         Store { id: store; chat: chat }
         KeyHelp { id: keyHelp }
         Panes { id: panes; width: win.width; channel: store.channel !== null }
@@ -62,9 +62,19 @@ ShellRoot {
         property string draftOf: ""
         // The first row open once soju has told the rows, as the window opens
         property bool firstPicked: false
+        // A notification's Open (#5164) for a channel not told yet (the window just started): opened when it comes
+        property string pendingOpen: ""
+        function openConversation(network, target) {
+            const id = chat.idOf(network, target)
+            win.pendingOpen = ""
+            if (store.rows.some(r => r.id === id)) { win.firstPicked = true; win.open(id, false) }
+            else if (!chat.isChannel(target) && chat.loaded) { win.firstPicked = true; win.open(chat.talkTo(target, network), false) }
+            else win.pendingOpen = network + "\n" + target
+        }
         Connections {
             target: store
             function onRowsChanged() {
+                if (win.pendingOpen) { const p = win.pendingOpen.split("\n"); win.openConversation(p[0], p[1]); return }
                 if (win.firstPicked || !chat.started || store.picked || !store.rows.length) return
                 win.firstPicked = true
                 store.pickAt(0)
@@ -161,6 +171,11 @@ ShellRoot {
             // The password of a name Chat reserved there, only when asked (#5158)
             const net = store.channel ? store.channel.network : store.conversation ? store.conversation.network : ""
             const name = chat.nameOn ? chat.nameOn(net) : null
+            // Mentions and private lines notify, here and on the phone, unless muted: on every computer (#5164)
+            if (chat.isMuted && store.picked) {
+                const m = chat.isMuted(store.picked)
+                rows.push({ text: m ? "Unmute notifications" : "Mute notifications", glyph: m ? "bell" : "bell-off", act: "mute", line: rows.length > 0 })
+            }
             if (name && name.reserved) rows.push({ text: "Show the password", glyph: "key-round", detail: chat.networkName(net), act: "password", net: net, line: rows.length > 0 })
             rows.push({ text: store.channel ? "Leave the channel" : "Close the conversation", glyph: "log-out", detail: "d", act: "leave", line: rows.length > 0 })
             menu.open(anchor, rows)
@@ -173,6 +188,8 @@ ShellRoot {
                 if (!chat.demo) { store.picked = ""; chat.showDemo(nick || "aurora") }
                 store.pickAt(0); win.toSide()
             }
+            // A notification's Open (#5164): that channel or person, once Chat has it
+            function conversation(network: string, target: string): void { win.openConversation(network, target) }
             function open(name: string): void {
                 const id = store.rows.map(r => r.id).find(x => x.endsWith("/" + name.toLowerCase()))
                 if (id) win.open(id, false)
@@ -350,6 +367,7 @@ ShellRoot {
                 else if (item.act === "mention") { win.toField(); conv.field.text = nick + ": " + conv.field.text }
                 else if (item.act === "leave") win.leave()
                 else if (item.act === "password") chat.showPassword(item.net)
+                else if (item.act === "mute") chat.mute(store.picked, !chat.isMuted(store.picked))
                 else if (item.act === "bubbles" || item.act === "lines") store.personLook = item.act
             }
             // The keys back to the window's, unless a pick has put them in the field (picked comes after closed)

@@ -10,6 +10,7 @@ systemd it is started in a session of its own. Nothing starts it at login yet: o
 import os
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import time
@@ -29,7 +30,8 @@ def find(name):
 
 
 class Soju:
-    def __init__(self, home):
+    def __init__(self, home, listen=()):
+        self.listen = listen    # more listeners (the Hub's: a loopback port behind tailscale serve, ../hub/service.py)
         self.dir = os.path.join(home, "soju")
         self.conf = os.path.join(self.dir, "config")
         self.sock = os.path.join(self.dir, "irc.sock")
@@ -82,6 +84,7 @@ class Soju:
         with open(self.conf, "w") as f:
             f.write(f"listen unix://{self.sock}\n"
                     f"listen unix+admin://{self.admin}\n"
+                    + "".join(f"listen {x}\n" for x in self.listen) +
                     "hostname localhost\n"
                     f"db sqlite3 {self.dir}/soju.db\n"
                     "message-store db\n")
@@ -103,6 +106,26 @@ class Soju:
         log = open(os.path.join(self.dir, "log"), "a")
         self.proc = subprocess.Popen(cmd, cwd=self.dir, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                          start_new_session=True)
+        with open(os.path.join(self.dir, "pid"), "w") as f:
+            f.write(f"{self.proc.pid}\n")
+
+    def stop(self):
+        """soju stopped, as the unit or as the process started without systemd (its pid kept, and checked to be this
+        folder's soju before it is stopped: a pid is reused)."""
+        if shutil.which("systemctl") and os.environ.get("XDG_RUNTIME_DIR"):
+            subprocess.run(["systemctl", "--user", "stop", UNIT], capture_output=True, timeout=20)
+        try:
+            with open(os.path.join(self.dir, "pid")) as f:
+                pid = int(f.read().strip())
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                ours = self.conf.encode() in f.read().split(b"\0")
+        except (OSError, ValueError):
+            ours = False
+        if ours:
+            os.kill(pid, signal.SIGTERM)
+            self._wait(lambda: not os.path.exists(f"/proc/{pid}") or _zombie(pid), "soju's stop", 10)
+        if self.proc:
+            self.proc.wait(5)
 
     @staticmethod
     def _wait(cond, what, timeout=20):
@@ -112,3 +135,11 @@ class Soju:
                 return
             time.sleep(0.1)
         raise RuntimeError(f"{what} didn't start")
+
+
+def _zombie(pid):
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] == "Z"
+    except OSError:
+        return True

@@ -207,6 +207,7 @@ case ${1:-} in
   low-power) exec "$scripts/low-power" "${@:2}" ;;                    # Settings › Battery, the battery menu
   game-mode) exec "$scripts/game-mode" "${@:2}" ;;                    # Settings › Hardware
   games) exec "$scripts/games" "${@:2}" ;;                            # Launcher › Games, the Xbox button
+  chat) exec "$repo/plugins/chat/bin/chat" "${@:2}" ;;                # a prototype, its command not linked yet (#5164)
   companion) exec "$repo/bin/companion" "${@:2}" ;;                   # Settings › Companion (docs/companion.md)
   dictation)                                                          # Sound › Dictation (docs/dictation.md)
     if [[ ${2:-} == media ]]; then

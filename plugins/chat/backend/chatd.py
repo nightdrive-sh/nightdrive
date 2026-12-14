@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Chat's connection (#5149): the window (IrcChat.qml) runs this and talks to it in JSON lines.
 
-It speaks to one soju (soju_service.py starts it on this computer), with one thread per network (network.py). The
+It speaks to one soju, with one thread per network (network.py): the Hub's, where `hub setup … chat on` put one
+(hubconf.py's hub.json, synced to every computer, #5164), else its own on this computer (soju_service.py starts it).
+The first time it finds the Hub's, a soju of this computer's own is moved there (move.py). The
 window sends commands on stdin, one JSON object a line ({"cmd": "join", "network": "libera", "name": "#fedora"});
 what happens comes back on stdout the same way ({"event": "msg", "network": …}). The window keeps nothing of its own:
 opened again, it gets the channels, the people and their history from soju anew.
 
 Commands: start {nick, picks}, join/part {network, name}, send {network, target, text}, seen {network, target, time},
-talk/close {network, nick}, directory {}; one's name on a network (#5158): reserve {network, value: e-mail},
+talk/close {network, nick}, directory {}, focus {on}: whether the window has the keyboard (a mention or a
+private line notifies only without it), mute {network, target, on}; one's name on a network (#5158): reserve {network, value: e-mail},
 code {network, value}, dismiss {network}, password {network}, rename {network, value: nick}.
 Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, marker,
-conversation, failed, directory, reserve, account, password, nick (README.md, the backend's).
+conversation, failed, directory, reserve, account, password, nick, muted, notify (README.md, the backend's).
 
 Kept in its folder (~/.local/share/nightdrive/chat, or --home): state.json (the nickname, the conversations closed,
 the name on each network and its reservation's state), names.json (0600: the passwords Chat made, reserve.py) and
@@ -29,7 +32,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hubconf  # noqa: E402
 import ircclient  # noqa: E402
+import mention  # noqa: E402
+import move  # noqa: E402
 import network  # noqa: E402
 from soju_service import Soju  # noqa: E402
 
@@ -40,6 +46,22 @@ DIRECTORY_MIN = 3             # a channel with fewer people isn't worth searchin
 TOPIC_MAX = 160
 DIRECTORY_RETRY = 3600        # a network that didn't answer is asked again after an hour
 NAME_CMDS = {"reserve", "code", "dismiss", "password", "rename"}
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+HUB_JOINED = os.path.expanduser("~/.config/nightdrive/hub.json")      # config/hub/lib/settings.py's: a Hub joined
+HUB_SYNC_WAIT = 30            # seconds the first sync of Chat's shared folder may take, on a computer new to it
+
+
+def signal(topic, data):
+    """The desktop's notification, as a signal's default rule (plugins/chat/signals.json): muted or replaced by the
+    user's rules, and shown in Do not disturb's way. $CHAT_NO_SIGNALS (the tests): only told on stdout."""
+    if os.environ.get("CHAT_NO_SIGNALS"):
+        return
+    sys.path.insert(0, os.path.join(REPO, "config/signals"))
+    try:
+        import rules_defaults
+        rules_defaults.emit_or_notify(topic, data, src="chat")
+    except Exception as e:      # noqa: BLE001: a notification that can't go mustn't stop the chat
+        print(f"chatd: {topic}: {e}", file=sys.stderr)
 
 
 class Chatd:
@@ -50,7 +72,10 @@ class Chatd:
         self.state = self._load(self.statefile, {"nick": "", "closed": {}})
         self.nick = self.state["nick"]
         self.addr, self.user, self.password = addr, user, password
+        self.hub = None
         self.soju = None if addr else Soju(home)
+        self.focused = False
+        self.muted = hubconf.muted()
         self.nets = {}
         self._out = threading.Lock()
         self.lock = threading.RLock()       # state.json and names.json: changed and saved from the networks' threads
@@ -95,10 +120,39 @@ class Chatd:
         self.emit("hello", nick=self.nick, suggested=self.suggested,
                   networks={k: {"name": v["name"], "address": v.get("address", "shown")}
                             for k, v in self.known.items()})
+        self.emit("muted", keys=sorted(self.muted))
         if self.nick:
             self.connect()
 
+    def find_hub(self):
+        """The Hub's soju, when `hub setup … chat on` made one. On a computer joined to a Hub, Chat's shared folder is
+        made and synced once first, so a computer new to Chat finds the Hub's soju rather than starting one of its own."""
+        if self.addr and not self.hub:
+            return None         # another soju given (tests, trials)
+        if os.path.exists(HUB_JOINED) and not os.path.isdir(hubconf.folder()):
+            os.makedirs(hubconf.folder(), mode=0o700, exist_ok=True)
+            try:
+                subprocess.run([os.path.join(REPO, "bin/nightdrive"), "hub", "sync"], capture_output=True,
+                               timeout=HUB_SYNC_WAIT)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        return hubconf.hub()
+
     def connect(self):
+        hub = self.find_hub()
+        if hub:
+            self.hub, self.soju = hub, None
+            self.addr, self.user, self.password = hubconf.addr(hub), hub["user"], hub["password"]
+            if os.path.exists(HUB_JOINED):
+                hubconf.share_push()        # the phone's notifications from the Hub, with this computer's key
+            if move.needed(self.home):
+                try:
+                    moved = move.move(self.home, self.addr, self.user, self.password,
+                                      tell=lambda t: self.emit("status", text=t))
+                    self.emit("status", text=f"Your channels are on the Hub now ({', '.join(moved)})" if moved else "")
+                except (OSError, ircclient.IRCError, RuntimeError, subprocess.SubprocessError) as e:
+                    # Tried again at the next start; the Hub's soju is used meanwhile all the same
+                    self.emit("status", text=f"Couldn't move your channels to the Hub yet: {e}")
         if self.soju:
             why = self.soju.missing()
             if why:
@@ -124,6 +178,26 @@ class Chatd:
     def forget(self, net):
         if self.nets.get(net.key) is net:
             del self.nets[net.key]
+
+    # -- notifications (#5164): a mention or a private line while the window doesn't have the keyboard
+    def notice(self, net, line, sess):
+        if self.focused or line["kind"] not in ("msg", "action"):
+            return
+        what = mention.kind(line["target"], line["from"], line["text"], (self.nick, sess.nick), sess.ischannel)
+        if not what:
+            return
+        self.muted = hubconf.muted()        # read again: another computer may have changed it (the Hub syncs it)
+        if f"{net.key}/{line['target']}".lower() in self.muted:
+            return
+        data = {"network": net.key, "network_name": net.info.get("name", net.key), "target": line["target"],
+                "from": line["from"], "text": mention.body(line["text"]),
+                "where": line["target"] if what == "mention" else line["from"]}
+        self.emit("notify", kind=what, **data)
+        signal("chat." + what, data)
+
+    def mute(self, key, target, on):
+        self.muted = hubconf.set_muted(f"{key}/{target}", on)
+        self.emit("muted", keys=sorted(self.muted))
 
     def network(self, key):
         net = self.nets.get(key)
@@ -251,6 +325,10 @@ class Chatd:
                     self.close(c["network"], c["nick"])
                 elif cmd == "directory":
                     self.directory()
+                elif cmd == "focus":
+                    self.focused = bool(c.get("on"))
+                elif cmd == "mute":
+                    self.mute(c["network"], c["target"], bool(c.get("on")))
                 elif cmd in NAME_CMDS and c["network"] in self.nets:
                     self.name_cmd(cmd, c["network"], c.get("value", ""))
             except (KeyError, TypeError) as e:

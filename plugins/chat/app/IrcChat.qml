@@ -19,6 +19,13 @@ QtObject {
     property var channels: []
     property var conversations: []
     property int revision: 0
+    // Whether the window has the keyboard: chatd notifies a mention or a private line only without it (#5164)
+    property bool focused: false
+    onFocusedChanged: cmd({ cmd: "focus", on: focused })
+    // Channels and people muted on every computer (network/target, lower case): no notifications from them
+    property var muted: []
+    function isMuted(id) { return muted.indexOf(id) >= 0 }
+    function mute(id, on) { const l = log[id]; if (l) cmd({ cmd: "mute", network: l.network, target: l.target, on: on }) }
     signal arrived(string id, string from, string text)
     signal failed(string text)
     signal passwordShown(string network, string account, string password)
@@ -90,8 +97,10 @@ QtObject {
         const net = e.network
         switch (e.event) {
         case "hello":
-            nets = e.networks; suggested = e.suggested; me = e.nick; loaded = true; break
+            nets = e.networks; suggested = e.suggested; me = e.nick; loaded = true
+            cmd({ cmd: "focus", on: focused }); break
         case "status": status = e.text; break
+        case "muted": muted = e.keys; break
         case "down":       // never came up: the rows added for it would wait for ever
             channels = channels.filter(c => c.network !== net)
             failed("Couldn't connect to " + networkName(net) + ": " + e.why)

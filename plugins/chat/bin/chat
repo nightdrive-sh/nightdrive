@@ -42,6 +42,7 @@ usage() {
 Usage: chat [command]
 
   (none), open       open Chat, or bring it forward if it is open
+  open NETWORK TARGET  open that channel or conversation (a notification's Open)
   demo [NICK]        open it with a made-up world, as after a while of use (the connection stops until restart)
   restart            close and open again (after a change to the app)
   quit               close Chat
@@ -58,6 +59,8 @@ case ${1:-open} in
   demo)      open_ready; ipc demo "${2:-}" ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;
+  open)      [[ -n ${2:-} && -n ${3:-} ]] || { open_window; exit; }
+             open_ready; ipc conversation "$2" "$3" ;;
   help|-h|--help) usage ;;
   *)
     app_command "$@"; status=$?        # open (the default), settings, restart, quit, log

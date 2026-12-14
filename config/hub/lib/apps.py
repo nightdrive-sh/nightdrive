@@ -222,8 +222,9 @@ def plugin_module(lib, name):
 
 def rules():
     """{collection: rule} of the apps this computer has: Tasks (#3395) and Snippets (#4575) always, Notes (#3399), Inbox
-    (#3513), Recorder (#3400) and Deck (#3412) where they are on, and the settings' bundles once `nightdrive sync join`
-    ran (#3359)."""
+    (#3513), Recorder (#3400) and Deck (#3412) where they are on, the settings' bundles once `nightdrive sync join`
+    ran (#3359), and Chat's shared files once Chat made their folder (#5164)."""
+    import chat_rule
     import deck_rule
     import inbox_rule
     import notes_rule
@@ -233,7 +234,7 @@ def rules():
     import tasks_rule
     found = [tasks_rule.TasksRule(), snippets_rule.SnippetsRule()]
     for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule"),
-                     (deck_rule, "DeckRule"), (settings_rule, "SettingsRule")):
+                     (deck_rule, "DeckRule"), (settings_rule, "SettingsRule"), (chat_rule, "ChatRule")):
         if mod.wanted():
             found.append(getattr(mod, cls)())
     # A copy that isn't a person's computer names the apps it syncs at most (the Hub's Ask: config/hub/ask/turn.py):

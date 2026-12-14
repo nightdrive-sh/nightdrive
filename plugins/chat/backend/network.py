@@ -51,6 +51,7 @@ class Tracked(ircclient.Session):
             line = net.line(m, self)
             if line:
                 net.emit("msg", **line)
+                net.d.notice(net, line, self)
         elif c == "JOIN" and p:
             if own:
                 self.names.setdefault(p[0], [])

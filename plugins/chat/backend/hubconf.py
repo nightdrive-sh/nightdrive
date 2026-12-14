@@ -1,0 +1,105 @@
+"""Chat's files that every computer shares through the Hub (#5164): the Hub's collection `chat`.
+
+The folder (~/.local/share/nightdrive/chat-hub, or $CHAT_HUB_DIR) is synced by the Hub client (config/hub/lib/
+chat_rule.py) once it exists, and read on the Hub's machine straight from the Hub's data folder by the notifier
+(../hub/notifier.py), which needs no Hub client of its own. Every file is written 0600: they hold passwords and keys.
+
+- hub.json: the Hub's soju ({host, port, user, password}), written by `nightdrive hub setup … chat on`. With it Chat
+  connects there instead of to a soju on this computer, on every computer that syncs with the Hub.
+- settings.json: what the user chose for every computer ({muted: ["network/#channel"]}: no notifications from those).
+- push/<host>.json: this computer's Companion push key and its phones' subscriptions ({key: PEM, subs: {device:
+  {endpoint, p256dh, auth, name, at}}}), so the Hub can notify the phone while the computer is off. The relay binds an
+  address to the key it was made for (protocol.md › Push), so the Hub signs with this computer's own key.
+"""
+
+import json
+import os
+import socket
+
+PORT = 6697           # the Hub's soju on the tailnet: tailscale serve's TLS in front of soju's plain loopback port
+
+
+def folder():
+    return os.environ.get("CHAT_HUB_DIR") or os.path.join(
+        os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "nightdrive", "chat-hub")
+
+
+def _read(name, default, base=None):
+    try:
+        with open(os.path.join(base or folder(), name)) as f:
+            got = json.load(f)
+    except (OSError, ValueError):
+        return default
+    return got if isinstance(got, type(default)) else default
+
+
+def write(name, data, base=None):
+    """name (a path in the folder) written whole, the user's alone; False when it was the same already."""
+    path = os.path.join(base or folder(), name)
+    text = json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+    try:
+        with open(path) as f:
+            if f.read() == text:
+                return False
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+    return True
+
+
+def hub(base=None):
+    """The Hub's soju, or None without one (Chat uses its own soju on this computer then)."""
+    h = _read("hub.json", {}, base)
+    if all(isinstance(h.get(k), str) and h[k] for k in ("host", "user", "password")):
+        return {**h, "port": int(h.get("port") or PORT)}
+    return None
+
+
+def addr(h):
+    """ircclient's address of the Hub's soju: TLS, as the password and the chat cross the tailnet."""
+    return f"tls:{h['host']}:{h['port']}"
+
+
+def muted(base=None):
+    return {m.lower() for m in _read("settings.json", {}, base).get("muted", []) if isinstance(m, str)}
+
+
+def set_muted(key, on, base=None):
+    """key: network/target. Returns the muted set as it is now."""
+    s = _read("settings.json", {}, base)
+    now = {m for m in s.get("muted", []) if isinstance(m, str) and m.lower() != key.lower()}
+    if on:
+        now.add(key.lower())
+    s["muted"] = sorted(now)
+    write("settings.json", s, base)
+    return set(s["muted"])
+
+
+def host():
+    return socket.gethostname().split(".")[0] or "computer"
+
+
+def companion_push(state=None):
+    """This computer's Companion key (PEM text) and subscriptions, or None when it has neither (no Companion)."""
+    state = state or os.path.expanduser("~/.local/state/nightdrive")
+    try:
+        with open(os.path.join(state, "companion-vapid.pem")) as f:
+            key = f.read()
+        with open(os.path.join(state, "companion-push.json")) as f:
+            subs = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return {"key": key, "subs": subs} if isinstance(subs, dict) and subs else None
+
+
+def share_push(state=None, base=None):
+    """push/<host>.json brought up to date: written only when it changed, so a sync isn't started for nothing."""
+    p = companion_push(state)
+    if not p:
+        return False
+    return write(os.path.join("push", host() + ".json"), p, base)
