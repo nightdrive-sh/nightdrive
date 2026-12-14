@@ -5,7 +5,7 @@ import qs.kit
 import "Format.js" as Format
 
 // Over the list: back and forward, where the window is, as a path whose parts are clicked to go up to them (home is
-// its glyph) and take files dropped on them, level with the sidebar's title, and the buttons: Filter, New folder, the list, grid or columns, the preview;
+// its glyph) and take files dropped on them, centred over the header's line (FilesWindow's headerRoom), and the buttons: Filter, New folder, the list, grid or columns, the preview;
 // in the trash, Put back and Empty. With the filter open (/ or ⌘F) the field takes the path's place: typing narrows
 // the list at once, ⏎ or ↓ go back to the rows with it kept, Esc ends it; its scope at its end turns it into a search of
 // all of home (Search). In a narrow window the buttons give up their
@@ -235,7 +235,7 @@ RowLayout {
     // While Claude asks it says so in words and lit, as ClaudeButton's asks does
     AppBarButton {
         visible: root.app.claudeHere
-        c: root.c; glyph: "bot"; glyphSize: 17
+        c: root.c; glyph: "bot"; glyphSize: 19      // 2 px over its neighbours: the robot is drawn smaller in its box (Jari)
         label: "Claude asks"; compact: !root.app.claudeAsks || root.compact; strong: root.app.claudeAsks
         tip: "Ask Claude about these files"; keys: "⌘J"; tipAlign: "right"
         onClicked: root.app.showClaude(true)

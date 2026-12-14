@@ -104,8 +104,12 @@ FloatingWindow {
     readonly property string helper: Quickshell.shellDir + "/../lib/cli.py"
     readonly property string home: Quickshell.env("HOME")
     readonly property int headerHeight: 30
-    // Below the header's row, over its line (above it, the sidebar's logo sets the bar's place, #4137)
-    readonly property int headerPad: 12
+    // The header's line stays where the sidebar's logo puts it (#4137), and the row is centred between the window's top
+    // edge and that line, not level with the logo: Files' header has a line under it, where the other apps' have none,
+    // so its row read low (Jari, #5168). room is the space above and below the row together
+    readonly property int headerRoom: look.top - (look.compact ? 0 : 2) - 4 + 11
+    readonly property int headerTop: Math.floor(headerRoom / 2)
+    readonly property int headerPad: headerRoom - headerTop + 1     // below the row, the line's pixel counted
 
     // Where the window is: a folder, or the trash (its own rows, from cli.py trash-list)
     // Empty until the first folder is known, when startFirst: home shown first would flash by (#3819)
@@ -474,8 +478,8 @@ FloatingWindow {
                     id: header
                     Layout.fillWidth: true
                     Layout.leftMargin: 10; Layout.rightMargin: 16      // the back arrow near the sidebar's edge
-                    // Level with the sidebar's logo (its titleY - 2 centres the 30 px bar on it), as Disk Usage's (#4137)
-                    Layout.topMargin: win.look.top - (win.look.compact ? 0 : 2) - 4
+                    // Centred over its line (headerRoom)
+                    Layout.topMargin: win.headerTop
                     Layout.preferredHeight: win.headerHeight
                     Layout.fillHeight: false        // a layout in a layout fills by default
                     c: win.look
