@@ -1,6 +1,6 @@
 # Home
 
-Your home from Home Assistant in a window of its own, and only what you choose: no list of every entity Home Assistant has, just your rooms, each a page of its lights, buttons, heating, blinds, locks and sensors, live as they change.
+Your home from Home Assistant in a window of its own, and only what you choose: no list of every entity Home Assistant has, just your rooms, each a page of its lights, buttons, heating, blinds, locks and sensors, live as they change. Launcher › Home shows the same rooms, to switch from the keyboard without opening the window.
 
 ## Using it
 

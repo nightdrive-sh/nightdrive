@@ -97,6 +97,7 @@ StatusLevels 1.0 StatusLevels.qml
 RegionLevels 1.0 RegionLevels.qml
 GameModeLevels 1.0 GameModeLevels.qml
 MirroringLevels 1.0 MirroringLevels.qml
+HomeAppLayout 1.0 HomeAppLayout.qml
 HomeLevels 1.0 HomeLevels.qml
 DefaultAppsLevels 1.0 DefaultAppsLevels.qml
 AppKeyLevels 1.0 AppKeyLevels.qml
