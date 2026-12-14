@@ -101,7 +101,9 @@ Item {
                 spacing: 10
                 Head { text: "Material" }
                 MaterialList {
-                    width: parent.width
+                    // Out of the column by its rows' inset: side.pad (20, or head.indent stacked) leaves room, so the
+                    // flickable's clip doesn't cut the highlight in a narrow window either
+                    x: -inset; width: parent.width + 2 * inset
                     c: page.c; store: page.store
                     current: page.draft.material
                     onPicked: id => page.draft.setMaterial(id)
