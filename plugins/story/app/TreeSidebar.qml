@@ -18,6 +18,8 @@ AppSidebar {
     signal storyMenu(Item anchor)            // the story's name clicked: the stories to switch to
     signal rowMenu(Item anchor, var row)     // a right click on a row
     signal newFile()
+    property bool claudeButton: false        // one pane: the robot at the window's corner, as beside the text
+    signal claudeAsked()
     readonly property Item storyAnchor: storyRow   // the stories' menu opens under it, from the keys too
     readonly property alias view: list      // ↓ ↑ j k pick the row pointed at in it (AppLook.stepFrom)
     ownList: true
@@ -26,11 +28,18 @@ AppSidebar {
     titleY: c.top - (c.compact ? 0 : 2) - 2
     FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
     contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
-    titleItems: AppIconButton {
-        c: root.c; glyph: "file-plus"; tip: "New file"; keys: "n"; tipAlign: "right"
-        visible: root.store.project !== ""
-        onClicked: root.newFile()
-    }
+    titleItems: [
+        AppIconButton {
+            c: root.c; glyph: "file-plus"; tip: "New file"; keys: "n"; tipAlign: "right"
+            visible: root.store.project !== ""
+            onClicked: root.newFile()
+        },
+        AppIconButton {
+            visible: root.claudeButton
+            c: root.c; glyph: "bot"; glyphSize: 16; tip: "Ask Claude about the story"; keys: "⌘J"; tipAlign: "right"
+            onClicked: root.claudeAsked()
+        }
+    ]
 
     // The story open, and the way to another
     AppNavRow {

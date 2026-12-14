@@ -43,7 +43,7 @@ QtObject {
             Shared.line("claude", "Into Claude's field; in it, hide it"),
             ["⌘End {in the field}", "The conversation to its newest line (or its round ↓)"]] },
         { title: "Window", keys: [
-            ["⌘\\", "Show or hide the tree"],
+            ["⌘\\", "Show or hide the tree (narrow: in Claude's or the text's place)"],
             Shared.line("help"),
             Shared.line("quit")] }
     ]

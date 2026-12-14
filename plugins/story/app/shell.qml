@@ -10,7 +10,7 @@ import "Drafts.js" as Drafts
 // left (TreeSidebar: chapters, days, their files), the one picked written in the middle (StoryEditor, Notes' Markdown
 // editing from the kit), and the story's own Claude on the right (StoryClaude, #4117: the kit's ClaudeThread). This
 // file holds the window together: the tree's keys (their sheet: KeyHelp.qml), the changes to the tree through story.py
-// (Actions), the IPC, and quitting once what was written is saved.
+// (Actions), the IPC, and quitting once what was written is saved. In a narrow window the three take turns: Panes.qml.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -33,27 +33,32 @@ ShellRoot {
         // Files made, renamed or removed elsewhere (Files, Claude) show within a few seconds: no folder watcher
         Timer { interval: 5000; running: true; repeat: true; onTriggered: store.refresh() }
 
-        property bool sidebarShown: true            // ⌘\ hides the tree for writing alone
-        // ⌘J or the robot in the corner hides the story's Claude, and the choice is kept (story prefs)
-        property bool claudeShown: true
+        // What shows of the tree, the text and Claude at this width. ⌘J or the robot in the corner hides the story's
+        // Claude, and the choice is kept (story prefs)
+        Panes { id: panes; width: win.width; can: claude.can }
         Process {
             id: prefsReader
             command: store.command.concat(["prefs", "--json"])
             running: true
-            stdout: StdioCollector { onStreamFinished: { try { win.claudeShown = JSON.parse(text).claude !== "hidden" } catch (e) {} } }
+            stdout: StdioCollector { onStreamFinished: { try { panes.claudeWanted = JSON.parse(text).claude !== "hidden" } catch (e) {} } }
         }
         function showClaude(on, focus) {
-            if (on !== claudeShown) {
-                claudeShown = on
+            // One pane: hiding it is only going back to where one was, not a choice about a wide window
+            if (!on && panes.onePane) {
+                if (panes.at === "claude") { if (panes.from === "text") toText(); else toTree() }
+                return
+            }
+            if (on !== panes.claudeWanted) {
+                panes.claudeWanted = on
                 Quickshell.execDetached(store.command.concat(["prefs", "--claude", on ? "shown" : "hidden"]))
             }
-            if (on && focus) Qt.callLater(claude.focusField)
-            else if (!on && claude.activeFocus) toTree()
+            if (on && (focus || !panes.claude)) { panes.go("claude"); Qt.callLater(claude.focusField) }
+            else if (!on && panes.at === "claude") toTree()
         }
         // c in the tree, ⌘J: the keys into Claude's field (its question card when one waits), the pane shown
         function toClaude() {
             if (!claude.can) { toast.show(claude.why); return }
-            showClaude(true, false); Qt.callLater(claude.focusForward)
+            showClaude(true, false); panes.go("claude"); Qt.callLater(claude.focusForward)
         }
         function failed(message) { toast.show(message, { danger: true }) }
 
@@ -78,10 +83,28 @@ ShellRoot {
         }
 
         // The tree's keyboard, and back to the text
-        function toTree() { tree.forceActiveFocus() }
+        function toTree() { panes.go("tree"); tree.forceActiveFocus() }
+        function toText() { panes.go("text"); editor.focusText() }
+        // A panel closed: the keys to where they were, in one pane too
+        function back() {
+            if (editor.writing) return
+            if (panes.onePane && panes.at === "text" && store.file) toText()
+            else if (panes.onePane && panes.at === "claude") claude.focusField()
+            else toTree()
+        }
+        // ⌘\: where the tree made way, it comes back in the others' place
+        function turnTree() {
+            if (panes.onePane) { if (panes.tree && store.file) toText(); else if (!panes.tree) toTree() }
+            else if (panes.tree) panes.treeWanted = false
+            else {
+                panes.treeWanted = true
+                if (claude.activeFocus && panes.turns) toTree()
+                else panes.side = "tree"
+            }
+        }
         // ⏎: the text picked written in; a group without a text of its own gets one (its note, its heading in it)
         function write() {
-            if (store.file) return editor.focusText()
+            if (store.file) return toText()
             const row = store.row
             if (row && row.kind === "group") win.whenSaved(() => actions.note(row.id, r => {
                 editor.focusNext = true
@@ -160,7 +183,7 @@ ShellRoot {
             return ids
         }
         function openDraft(id) {
-            if (editor.showDraft(id)) return
+            if (editor.showDraft(id)) { panes.go("text"); return }
             const d = store.drafts.find(x => x.id === id)
             const row = d ? store.rows.find(r => r.doc === d.file) : null
             if (!row || row.id === store.picked) {
@@ -168,6 +191,7 @@ ShellRoot {
                 return
             }
             editor.seekDraft(id)
+            panes.go("text")
             store.reveal(row.id)
             store.pick(row.id)
         }
@@ -230,11 +254,11 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; enabled: !namePanel.visible; onActivated: win.newFile(true) }
         Shortcut { sequence: "F2"; enabled: !namePanel.visible; onActivated: win.rename() }
         Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !namePanel.visible; onActivated: win.storyMenu(null) }
-        Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; onActivated: win.sidebarShown = !win.sidebarShown }
+        Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; onActivated: win.turnTree() }
         // Shown and in it: hidden; else into its field
         Shortcut {
             sequences: ["Ctrl+J", "Meta+J"]
-            onActivated: claude.turn(win.claudeShown, on => { if (on) win.toClaude(); else win.showClaude(false) })
+            onActivated: claude.turn(panes.claude, on => { if (on) win.toClaude(); else win.showClaude(false) })
         }
 
         RowLayout {
@@ -245,8 +269,9 @@ ShellRoot {
 
             TreeSidebar {
                 id: tree
-                visible: win.sidebarShown
-                Layout.preferredWidth: win.width < 1000 ? 210 : 250
+                visible: panes.tree
+                Layout.preferredWidth: panes.onePane ? -1 : win.width < 1000 ? 210 : 250
+                Layout.fillWidth: panes.onePane
                 z: 1
                 c: win.look
                 store: store
@@ -255,6 +280,9 @@ ShellRoot {
                 onStoryMenu: anchor => win.storyMenu(anchor)
                 onRowMenu: (anchor, row) => win.rowMenu(anchor, row)
                 onNewFile: win.newFile(false)
+                claudeButton: panes.onePane && claude.can
+                onClaudeAsked: win.toClaude()
+                onActiveFocusChanged: if (activeFocus) panes.go("tree")
 
                 Keys.onPressed: e => {
                     const k = e.key, shift = e.modifiers & Qt.ShiftModifier
@@ -292,32 +320,38 @@ ShellRoot {
 
             StoryEditor {
                 id: editor
+                visible: panes.text
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 c: win.look
                 store: store
                 corner: claudeButton.visible ? claudeButton.width + 32 : 0
+                onePane: panes.onePane
+                onWritingChanged: if (writing) panes.go("text")     // a new file's text too, once it has been read
                 onDone: win.toTree()
                 onMessage: (text, danger) => toast.show(text, { danger: danger })
             }
             // The story's Claude, on the right (#4117): a card with room around it, as Tasks' PM pane
             Item {
-                visible: win.claudeShown && claude.can
+                visible: panes.claude
                 // 45% of what the sidebar leaves, at every width (#4194, Jari): a fixed width read too narrow in a wide
                 // window, and at 720 its 360 left the editor ~150 px
-                Layout.preferredWidth: (win.width - (tree.visible ? tree.width : 0)) * 0.45
+                Layout.fillWidth: panes.onePane
+                Layout.preferredWidth: panes.onePane ? -1 : (win.width - (tree.visible ? tree.width : 0)) * 0.45
                 Layout.fillHeight: true
                 StoryClaude {
                     id: claude
                     anchors.fill: parent
                     anchors.topMargin: 14; anchors.bottomMargin: 14; anchors.rightMargin: 14
+                    anchors.leftMargin: panes.onePane ? 14 : 0
                     c: win.look
                     store: store
                     toast: toast
                     onHide: win.showClaude(false)
                     onLeave: win.toTree()
-                    onAskChanged: if (ask && !win.claudeShown) toast.show("Claude asks you something", { action: "Answer", run: () => win.toClaude(), duration: 8000 })
+                    onActiveFocusChanged: if (activeFocus) panes.go("claude")
+                    onAskChanged: if (ask && !panes.claude) toast.show("Claude asks you something", { action: "Answer", run: () => win.toClaude(), duration: 8000 })
                     refs: win.draftIds.length ? new RegExp("\\b(" + win.draftIds.join("|") + ")\\b", "g") : null
                     onOpenRef: id => win.openDraft(id)
                 }
@@ -327,7 +361,7 @@ ShellRoot {
         // While Claude is hidden: in the window's corner, as in every app that has it (#5131)
         ClaudeButton {
             id: claudeButton
-            visible: claude.can && !win.claudeShown
+            visible: claude.can && panes.text && !panes.claude     // one pane: the tree has its own
             anchors.right: parent.right; anchors.rightMargin: 24
             anchors.top: parent.top; anchors.topMargin: 20
             c: win.look
@@ -341,7 +375,7 @@ ShellRoot {
             behind: content
             c: win.look
             okLabel: "OK"
-            onClosed: if (!editor.writing) win.toTree()
+            onClosed: win.back()
         }
 
         AppMenu {

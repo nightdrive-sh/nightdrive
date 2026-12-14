@@ -26,6 +26,8 @@ Item {
     // Room on the left for a draft line's ✓ and ✕ (DraftLayer)
     property real corner: 0       // what the window's Claude button takes of the top right corner (#5131)
     readonly property int margin: Math.max(c.compact ? 24 : 64, (width - ed.maxWidth) / 2)
+    property bool onePane: false  // a narrow window shows the text alone: ← before its title goes to the tree (#5135)
+    readonly property real start: onePane ? Math.max(margin, backButton.x + backButton.width + 8) : margin   // the title's left
     readonly property string text: ed.text
     readonly property var editor: ed           // for its overlay, whose own ed would hide the id
     property string seek: ""                   // a draft to show once the file it is in has been read (openDraft)
@@ -102,8 +104,8 @@ Item {
             visible: root.file !== null
             Text {
                 id: title
-                x: root.margin; anchors.verticalCenter: parent.verticalCenter
-                readonly property real room: Math.min(ed.maxWidth, parent.width - 2 * root.margin) - status.pushed - status.width - 16
+                x: root.start; anchors.verticalCenter: parent.verticalCenter
+                readonly property real room: Math.min(ed.maxWidth, parent.width - 2 * root.margin) - (root.start - root.margin) - status.pushed - status.width - 16
                 width: Math.min(implicitWidth, room * 0.7)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
@@ -188,6 +190,15 @@ Item {
             hideComments: true                 // the draft markers: DraftLayer's card shows them (#4208)
             overlay: Component { DraftLayer { ed: root.editor; c: root.c } }
         }
+    }
+
+    // Outside the header, which a group without a text has none of
+    AppIconButton {
+        id: backButton
+        visible: root.onePane
+        x: 16; y: (head.implicitHeight - height) / 2
+        c: root.c; glyph: "arrow-left"; tip: "The tree"; keys: "Esc"; tipAlign: "left"
+        onClicked: root.done()
     }
 
     // Pictures dropped from Files on a character's title or its row of pictures are its own; the text below is left
