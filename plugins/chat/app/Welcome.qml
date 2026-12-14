@@ -86,7 +86,7 @@ Rectangle {
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
                 text: root.stepAt === 0
-                    ? "Channels are open conversations, each about one thing. Anyone can join, read along and write. First, a name for you."
+                    ? "First, let's pick a nickname for you."
                     : "Pick a few to join. You can find more any time, and leave whenever you like."
                 font.family: root.c.font; font.pixelSize: Theme.size.text
                 lineHeight: 1.35
