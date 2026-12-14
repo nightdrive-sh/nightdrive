@@ -41,7 +41,7 @@ class Soju:
     def missing(self):
         """Why soju can't run here ('' when it can)."""
         lost = [n for n in ("soju", "sojuctl") if not find(n)]
-        return f"no {' and '.join(lost)}: plugins/chat/backend/build-poc.sh builds it" if lost else ""
+        return f"no {' and '.join(lost)}: install Chat again (Launcher › System › Install, or plugins/chat/install.sh) to build it" if lost else ""
 
     def answering(self, path=None):
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
