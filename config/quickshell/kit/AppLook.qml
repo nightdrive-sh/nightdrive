@@ -35,15 +35,17 @@ QtObject {
     // A row's ground (AppRow, and a ground of an app's own, as Files' grid tile), in one place: checked has the bar,
     // the keys' row its fill, or only cursorLine while others are checked; marked is the keys' place in a list they
     // aren't in, hovered the pointer's row. frame: the keys' 2 px frame is on (selected and the list active)
-    function rowFill(isChecked, selected, marked, hovered) {
+    // apart: the row's list never has marks (AppMenu's, #5107), so the window's marks elsewhere don't change it: a menu
+    // opened over a list with marks had no row lit, and its ↑ ↓ seemed to do nothing
+    function rowFill(isChecked, selected, marked, hovered, apart) {
         if (isChecked) return selected ? checkedPicked : checked
-        if ((selected || marked) && marking) return hovered ? hover : "transparent"
+        if ((selected || marked) && marking && !apart) return hovered ? hover : "transparent"
         return selected ? sel : marked || hovered ? hover : "transparent"
     }
     function rowFramed(selected, active) { return selected && active && keyboard }
-    function rowLine(isChecked, selected, marked, active) {
+    function rowLine(isChecked, selected, marked, active, apart) {
         if (rowFramed(selected, active)) return frame
-        return (selected || marked) && !isChecked && marking && keyboard ? cursorLine : "transparent"
+        return (selected || marked) && !isChecked && marking && !apart && keyboard ? cursorLine : "transparent"
     }
     // The keys are in use: the picked row's frame and the cursor's outline show (AppPointer.qml). A key that moves
     // (moved) turns it on; the pointer moving (track) or pressed anywhere in the window (pressed) turns it off
