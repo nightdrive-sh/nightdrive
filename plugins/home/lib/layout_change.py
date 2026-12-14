@@ -165,6 +165,9 @@ class Change:
         for eid in blocks.entities(given):
             self.entity(where, eid)
             self.telling(where, eid, given)
+        # A sensor Claude may not see gets entity's words alone
+        if given.get("days") and not (old and old.get("days") and old.get("entity") == given["entity"]) and self.things.has(given["entity"]) and not self.things.counts(given["entity"]):
+            self.no(where, f"{given['entity']} has no days in Home Assistant's statistics (home_devices says days: true of those that do): graph shows its last day")
         if "glyph" in given:
             self.glyph(where, given["glyph"], (old or {}).get("glyph"))
         return {**(rest(old, KNOWN) if old and old["type"] == given["type"] else {}), **given}

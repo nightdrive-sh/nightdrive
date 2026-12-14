@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import zoneinfo
 from pathlib import Path
 
 TOKEN = "made-up"
@@ -64,6 +65,9 @@ STATES = {
     "lock.front_door": ("locked", {"friendly_name": "Front door"}),
     "lock.cellar": ("unlocked", {"friendly_name": "Cellar"}),
     "sensor.living": ("21.4", {"friendly_name": "Living room Temperature", "unit_of_measurement": "°C", "device_class": "temperature"}),
+    "sensor.electricity": ("48210.4", {"friendly_name": "Electricity", "unit_of_measurement": "kWh", "device_class": "energy", "state_class": "total_increasing"}),
+    "sensor.water": ("812.31", {"friendly_name": "Water", "unit_of_measurement": "m³", "device_class": "water", "state_class": "total"}),
+    "sensor.unkept": ("5", {"friendly_name": "Not recorded", "unit_of_measurement": "kWh", "state_class": "total"}),
     "alarm_control_panel.house": ("armed_home", {"friendly_name": "House alarm"}),
     "binary_sensor.leak": ("unavailable", {"friendly_name": "Dishwasher leak", "device_class": "moisture"}),
 }
@@ -75,6 +79,10 @@ SCRIPTS = {     # unread isn't here: 404, as one made in YAML
     "night_light": {"sequence": [{"action": "switch.turn_on", "target": {"entity_id": "switch.garage_relay"}}]},
     "lock_up": {"sequence": [{"action": "lock.lock", "target": {"entity_id": "lock.front_door"}}]},
 }
+# Statistics by day, oldest first, today's so far last, None: a day without any; the reading where they end, what it has
+# counted since is in its state
+SUMS = {"sensor.electricity": ([14.2, 11.8, None, 22.5, 9.1, 0, 6.3], 48209.0), "sensor.water": ([0.41, 0.38, 0.52, 0.2, 0.44, 0.61, 0.12], 812.28)}
+ZONE = "Europe/Helsinki"
 AUTOMATIONS = {}                # an automation's id attribute → its config
 
 
@@ -114,6 +122,14 @@ ROOMS = [
             {"id": "f7", "type": "switch", "entity": "fan.bathroom"}, {"id": "f8", "type": "switch", "entity": "switch.nowhere"},
             {"id": "f9", "type": "hologram", "entity": "hologram.one"}]}]},
     {"id": "hall", "name": "Hall", "glyph": "door-open", "group": "Downstairs", "lights": [{"id": "light.hall"}]},
+    {"id": "energy", "name": "Energy", "glyph": "zap", "lights": [], "sections": [
+        {"id": "u1", "view": "cards", "blocks": [
+            {"id": "g1", "type": "sensor", "entity": "sensor.electricity", "days": True}, {"id": "g2", "type": "sensor", "entity": "sensor.water", "days": True},
+            {"id": "g3", "type": "sensor", "entity": "sensor.living"},
+            {"id": "g4", "type": "sensor", "entity": "sensor.electricity", "days": True, "width": 2}, {"id": "g5", "type": "sensor", "entity": "sensor.outdoor", "graph": True},
+            {"id": "g6", "type": "sensor", "entity": "sensor.electricity", "days": True, "width": 3}]},
+        {"id": "u2", "title": "As rows", "blocks": [{"id": "g7", "type": "sensor", "entity": "sensor.electricity", "days": True},
+                                                    {"id": "g8", "type": "sensor", "entity": "sensor.outdoor", "graph": True}]}]},
     {"id": "study", "name": "Study", "glyph": "lamp-desk", "group": "Upstairs", "lights": []},
 ]
 
@@ -122,6 +138,7 @@ class House:
     def __init__(self, port=0):
         self.states = {e: {"state": s, "attributes": dict(a)} for e, (s, a) in copy.deepcopy(STATES).items()}
         self.calls, self.lock, self.watchers = [], threading.RLock(), []
+        self.sums, self.zone, self.refuses = copy.deepcopy(SUMS), ZONE, set()      # refuses: the WebSocket's questions it won't answer
         self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
         self.srv.daemon_threads, self.srv.house = True, self
         self.port = self.srv.server_address[1]
@@ -185,6 +202,35 @@ class House:
             rows[0]["entity_id"] = eid
             out.append(rows)
         return out
+
+
+    def count(self, eid, reading):
+        """A meter's new reading, told to the watchers"""
+        with self.lock:
+            self.states[eid]["state"] = str(reading)
+            for watcher in self.watchers:
+                watcher(eid)
+
+    def statistics(self, msg):
+        """recorder/statistics_during_period by day: a row for each day there is something of, days beginning in its zone"""
+        tz = zoneinfo.ZoneInfo(self.zone)
+        today, start, out = datetime.datetime.now(tz).date(), datetime.datetime.fromisoformat(msg["start_time"]), {}
+        begins = lambda n: datetime.datetime.combine(today - datetime.timedelta(days=n), datetime.time(), tz)  # noqa: E731
+        for eid in msg["statistic_ids"]:
+            days, last = self.sums.get(eid, ([], 0))
+            rows = [{"start": round(begins(n).timestamp() * 1000), "end": round(begins(n - 1).timestamp() * 1000),
+                     "change": v, "state": last, "last_reset": None}
+                    for n, v in zip(range(len(days) - 1, -1, -1), days) if v is not None and begins(n) >= start]
+            if rows:
+                out[eid] = rows
+            elif eid in self.states:         # a mean's row says nothing of a sum
+                out[eid] = [{"start": round(begins(0).timestamp() * 1000), "end": round(begins(-1).timestamp() * 1000), "change": None, "state": None}]
+        return out
+
+    def asked(self, msg):
+        """A question's result on the WebSocket"""
+        return {"get_config": lambda: {"time_zone": self.zone}, "recorder/statistics_during_period": lambda: self.statistics(msg),
+                "recorder/list_statistic_ids": lambda: [{"statistic_id": e, "has_sum": True} for e in self.sums]}[msg["type"]]()
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -276,6 +322,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.frame({"type": "auth_ok" if msg["access_token"] == TOKEN else "auth_invalid"})
                 elif msg["type"] == "ping":
                     self.frame({"id": msg["id"], "type": "pong"})
+                elif msg["type"] in self.house.refuses:
+                    self.frame({"id": msg["id"], "type": "result", "success": False, "error": {"message": "no"}})
+                elif msg["type"] == "get_config" or msg["type"].startswith("recorder/"):
+                    self.frame({"id": msg["id"], "type": "result", "success": True, "result": self.house.asked(msg)})
                 elif msg["type"] == "subscribe_entities":
                     subs[msg["id"]] = msg["entity_ids"]
                     self.frame({"id": msg["id"], "type": "result", "success": True})

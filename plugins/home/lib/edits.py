@@ -9,6 +9,7 @@ it, and the id of what it added, or None. cli.py prints them.
   section view ROOM SECTION rows|cards | closed ROOM SECTION on|off       closed: until it is opened in the window
   block add ROOM SECTION TYPE [ENTITY…]
   block rename ROOM BLOCK [NAME] | glyph ROOM BLOCK [ICON] | graph ROOM BLOCK on|off
+  block days ROOM BLOCK on|off              a counting sensor's last 7 days as bars, in the curve's place
   block width ROOM BLOCK 1–5|full               how many cards wide it is, in a section shown as cards
   block look ROOM BLOCK [tile|row|slider]       how it is drawn (its type's looks); none: as its section shows them
   block light ROOM BLOCK add|remove LIGHT       in a group of lights
@@ -103,8 +104,8 @@ def block(args):
     if what in ("rename", "glyph") and len(rest) in (2, 3):
         return sections.set_field(rest[0], rest[1], "name" if what == "rename" else "glyph",
                                   rest[2] if len(rest) == 3 else ""), None
-    if what == "graph" and len(rest) == 3:
-        return sections.set_field(rest[0], rest[1], "graph", onoff(rest[2])), None
+    if what in sections.SHOWS and len(rest) == 3:
+        return sections.set_field(rest[0], rest[1], what, onoff(rest[2])), None
     if what == "width" and len(rest) == 3:
         wide = rest[2] if rest[2] == "full" else number(rest[2], "a width other than full")
         return sections.set_field(rest[0], rest[1], "width", None if wide == 1 else wide), None
@@ -119,7 +120,7 @@ def block(args):
     if what == "remove" and len(rest) == 2:
         return sections.remove_block(*rest), None
     raise layout.Refused("block add ROOM SECTION TYPE [ENTITY…] | rename ROOM BLOCK [NAME] | glyph ROOM BLOCK [ICON] | "
-                         "graph ROOM BLOCK on|off | width ROOM BLOCK 1-5|full | look ROOM BLOCK [LOOK] | light ROOM BLOCK add|remove LIGHT | "
+                         "graph ROOM BLOCK on|off | days ROOM BLOCK on|off | width ROOM BLOCK 1-5|full | look ROOM BLOCK [LOOK] | light ROOM BLOCK add|remove LIGHT | "
                          "move ROOM BLOCK SECTION INDEX | send ROOM BLOCK TO | remove ROOM BLOCK")
 
 

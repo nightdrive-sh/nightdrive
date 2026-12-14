@@ -54,6 +54,14 @@ function graphs(types, room) {
     return out
 }
 
+// Those that show their last days as bars
+function daily(types, room) {
+    const out = []
+    for (const s of sections(room)) for (const b of s.blocks)
+        if (b.type === "sensor" && b.days && known(types, b) && out.indexOf(b.entity) < 0) out.push(b.entity)
+    return out
+}
+
 // How many cards wide a block is among `columns` of them: never more than the page has room for. A width
 // this Home doesn't know (a newer Home's block comes as it was written) is one card, so the block still shows
 function span(b, columns) { return b.width === "full" ? columns : Number.isInteger(b.width) ? Math.max(1, Math.min(columns, b.width)) : 1 }

@@ -334,6 +334,7 @@ ShellRoot {
         AppToast { id: toast; c: win.look }
 
         Binding { target: store.things; property: "graphs"; value: win.room ? Page.graphs(store.types, win.room) : [] }
+        Binding { target: store.things.daily; property: "ids"; value: win.room ? Page.daily(store.types, win.room) : [] }
 
         // The first start: the rooms were made from Home Assistant's areas, said once
         Connections {

@@ -20,7 +20,7 @@ QtObject {
         { title: "On a page", keys: [
             Shared.like(["move", "ends"], "j k  gg ⇧G  Home End", "Move, first, last"),
             ["⏎  Space", "Turn on or off, run, lock, close (opening asks first)"],
-            ["←  →", "Dim or brighten, colder or warmer, a step down or up"],
+            ["←  →", "Dim or brighten, colder or warmer, a step down or up; the day before or after in a sensor's bars"],
             ["⇧←  ⇧→", "The lowest, the highest"],
             Shared.like("open", "o  l", "The lights under several as one, a closed section"),
             ["t", "A light's colour and warmth"],
@@ -28,7 +28,7 @@ QtObject {
             Shared.like(["back", "close"], "h  Esc", "Back to the groups")] },
         { title: "Among cards", keys: [
             ["← ↑ ↓ →  h j k l", "The card that way (from the left ones, the groups)"],
-            ["−  +", "Dim or brighten, a step down or up (in rows too)"],
+            ["−  +", "Dim or brighten, a step down or up, a day back or on (in rows too)"],
             ["w", "How wide the tile is: 1–5 cards, the whole section; on a section's name, its column"]] },
         { title: "Changing a page", keys: [
             Shared.line("new", "Add a light, or anything else from Home Assistant"),

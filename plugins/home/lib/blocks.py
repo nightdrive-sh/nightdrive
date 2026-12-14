@@ -30,7 +30,7 @@ TYPES = {
     "button": {"domains": ["scene", "script", "button", "input_button"], "looks": PLAIN, "label": "Button", "glyph": "circle-play"},
     "slider": {"domains": ["number", "input_number"], "looks": SLID, "label": "Slider", "glyph": "sliders-horizontal"},
     "climate": {"domains": ["climate"], "looks": PLAIN, "label": "Heating", "glyph": "thermometer"},
-    "sensor": {"domains": ["sensor", "binary_sensor"], "flags": ["graph"], "looks": PLAIN, "label": "Sensor", "glyph": "activity"},
+    "sensor": {"domains": ["sensor", "binary_sensor"], "flags": ["graph", "days"], "looks": PLAIN, "label": "Sensor", "glyph": "activity"},
     "cover": {"domains": ["cover"], "looks": PLAIN, "label": "Cover", "glyph": "blinds"},
     "lock": {"domains": ["lock"], "looks": PLAIN, "label": "Lock", "glyph": "lock"},
 }
@@ -78,6 +78,10 @@ def problem(b):
     for flag in spec.get("flags", []):
         if flag in b and not isinstance(b[flag], bool):
             return f"{flag} is true or false"
+    if kind == "sensor" and b.get("days") and b.get("graph"):
+        return "a sensor shows its last day (graph) or its days (days), not both"
+    if kind == "sensor" and b.get("days") and not b["entity"].startswith("sensor."):
+        return "days is for a sensor that counts up (kWh, m³, litres)"
     return None
 
 
@@ -102,6 +106,9 @@ def clean(b):
         del out["width"]
     if "look" in out and out["look"] not in TYPES[b["type"]]["looks"]:
         del out["look"]
+    # An older Home, which doesn't know days, may have turned the curve on beside it
+    if b["type"] == "sensor" and out.get("days"):
+        out.pop("graph" if str(out.get("entity")).startswith("sensor.") else "days", None)
     return out
 
 

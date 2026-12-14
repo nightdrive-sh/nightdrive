@@ -11,8 +11,10 @@ import os
 
 import blocks
 import chips
+import days
 import ha
 import layout
+from things import counts
 from presence import presence       # the Home Assistant plugin's lib, which ha has put in the path
 
 SEARCHED = ("sensor", "binary_sensor")      # a home has hundreds: listed only by a search
@@ -39,6 +41,7 @@ class Things:
 
     def __init__(self, connect=ha.connect):
         self.connect, self.limited, self.got = connect, limited(), None
+        self.summed = False          # days.summed, once asked
 
     def read(self):
         if self.got is None:
@@ -63,6 +66,15 @@ class Things:
 
     def has(self, eid):
         return eid in self.read() and not self.hides(eid)
+
+    def counts(self, eid):
+        """Whether it is a sensor that counts up, whose days can be shown as bars (days.py): one left out of Home
+        Assistant's recorder has none. When that can't be asked, its state_class alone decides"""
+        if not eid.startswith("sensor.") or not counts(self.read().get(eid) or {}):
+            return False
+        if self.summed is False:
+            self.summed = days.summed(self.connect())
+        return self.summed is None or eid in self.summed
 
     def suggestion(self):
         """The rooms the window would begin with, while none are saved"""
@@ -113,7 +125,7 @@ def page(r, things):
 
 
 def devices(things, search=""):
-    """What a page can have, by area: {areas: [{area, devices: [{id, name, type}]}], sensors: how many were left out, more:
+    """What a page can have, by area: {areas: [{area, devices: [{id, name, type, days?}]}], sensors: how many were left out, more:
     how many past MOST}"""
     find, rows, sensors = search.casefold().strip(), [], 0
     for eid, attrs in things.read().items():
@@ -127,7 +139,8 @@ def devices(things, search=""):
         if not find and domain in SEARCHED:
             sensors += 1
             continue
-        rows.append((area == "", area.casefold(), name.casefold(), area, {"id": eid, "name": name, "type": blocks.TYPE_OF.get(domain, "chip")}))
+        rows.append((area == "", area.casefold(), name.casefold(), area, {"id": eid, "name": name, "type": blocks.TYPE_OF.get(domain, "chip"),
+                                                                            **({"days": True} if things.counts(eid) else {})}))
     rows.sort(key=lambda r: r[:3])
     out = {}
     for *_, area, d in rows[:MOST]:

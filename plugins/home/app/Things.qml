@@ -3,7 +3,7 @@ import Quickshell.Io
 import "Blocks.js" as Blocks
 
 // Everything on the pages that isn't a light (#5068): each one's state from the watch (lib/things.py), what is done to it
-// (`nighthome do`, lib/act.py), and the sensors' curves. What opens or unlocks isn't done at once: nighthome answers with
+// (`nighthome do`, lib/act.py), and the sensors' curves and days. What opens or unlocks isn't done at once: nighthome answers with
 // a question, which comes out as `asked` and is done with yes(). A switch, a number or a heating shows its new value at
 // once, until Home Assistant's own comes; a lock, a cover, and what is named as a door wait for that.
 QtObject {
@@ -14,6 +14,7 @@ QtObject {
     property var busy: ({})             // ids with something on its way
     property var ran: ({})              // id → true for a moment after a scene, a script or a button ran
     property var curves: ({})           // id → a sensor's last day, [value or null, …]
+    property DayStats daily: DayStats { cmd: root.cmd }      // the sensors shown as bars
     property var trusted: []            // the scripts that don't ask
     signal failed(string why)
     signal asked(var ask, var job)      // ask: { id, name, action, why, trustable } (lib/guard.py); job: for yes()

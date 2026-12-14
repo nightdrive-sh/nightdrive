@@ -110,7 +110,7 @@ Item {
     // Where ← → go to the one beside: among tiles, and along the chips
     readonly property bool inCards: !!place && (place.kind === "chip" || place.kind === "block" && Page.look(store.types, place.section, place.block) === "tile" && !Page.isOpen(open, place.key))
     // Whether ← → change it; on what has nothing to set they go to the column beside
-    readonly property bool steps: !!place && (place.kind === "member" || place.kind === "block" && ["button", "sensor"].indexOf(place.block.type) < 0 && Page.known(store.types, place.block))
+    readonly property bool steps: !!place && (place.kind === "member" || place.kind === "block" && (place.block.type === "sensor" ? !!place.block.days && !!store.things.daily.sensors[place.block.entity] && store.things.usable(place.block.entity) : place.block.type !== "button") && Page.known(store.types, place.block))
     function reveal() {
         const r = rects()[at], room = 12
         if (!r) return

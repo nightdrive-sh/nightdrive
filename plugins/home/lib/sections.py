@@ -23,6 +23,7 @@ import rows
 from layout import Refused
 
 VIEWS = ("rows", "cards")
+SHOWS = ("graph", "days")
 MAX_SECTIONS, MAX_BLOCKS = 24, 40       # on a page, in a section: what an edit may add up to, never a cut of what is there
 
 
@@ -295,6 +296,8 @@ def set_field(rid, bid, key, value):
         b.pop(key, None)
         if value is not None and value is not False and value != "":     # 0 is a width to refuse, not none
             b[key] = value
+            if key in SHOWS:                 # a sensor shows one of them: its last day or its days
+                b.pop(SHOWS[1 - SHOWS.index(key)], None)
         why = blocks.problem(b) if key in b else None
         if why:
             raise Refused(why)

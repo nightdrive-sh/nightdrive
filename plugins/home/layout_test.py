@@ -70,6 +70,7 @@ class Base(unittest.TestCase):
     def things(self):
         c = ha.client.Client.__new__(ha.client.Client)
         c.cfg, c.tok, c.host, c.base = {}, fakehouse.TOKEN, None, f"http://127.0.0.1:{self.house.port}"
+        c.pick = lambda: (c.base, None)
         return claude.Things(lambda: c)
 
     def run_(self, *args, stdin=None):

@@ -10,6 +10,7 @@
                                 "chip": an alarm panel, which only a chip shows
                                 --by-area [--search TEXT]: grouped, without states (layout_cli.py)
   history ID…                   sensors' last 24 hours, as JSON {id: [value or null, …]} (curves.py)
+  days ID…                      counting sensors' last 7 days from Home Assistant's statistics, as JSON (days.py)
   on|off ID…                    turns lights on or off, all in one call
   bright PCT ID…                sets their brightness, 0–100 (0 turns them off)
   do ENTITY ACTION [VALUE] [--yes [--trust]]
@@ -103,6 +104,11 @@ def main(args):
             if any(not blocks.entity_ok(i, "sensor") for i in rest):
                 raise layout.Refused("history takes sensors")
             print(json.dumps(curves.last_day(ha.connect(), rest)))
+        elif cmd == "days":
+            import days
+            if any(not blocks.entity_ok(i, "sensor") for i in rest):
+                raise layout.Refused("days takes sensors")
+            print(json.dumps(days.last_days(rest)))
         elif cmd == "do":
             import act
             return act.main(rest)

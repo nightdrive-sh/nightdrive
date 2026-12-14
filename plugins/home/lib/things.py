@@ -7,12 +7,15 @@
   switch, input_boolean, fan     on
   number, input_number           value, min, max, step, unit
   climate                        current, target, min, max, step, doing ("heating"); target null with a range or off
-  sensor                         value (a number, or null), unit, kind (its device class)
+  sensor                         value (a number, or null), unit, kind (its device class); one that counts up also
+                                 counts (its state_class: total, total_increasing) and reset (its last_reset, ms, or null)
   binary_sensor                  on, kind, word ("Open")
   cover                          position (0–100 or null), kind; state says open, closed, opening, closing
   lock                           state alone: locked, unlocked, locking, unlocking, jammed
   alarm_control_panel            state alone: disarmed, armed_home, armed_away, …, arming, pending, triggered (a chip's)
 """
+import datetime
+
 import opens
 
 # A binary sensor's on and off in words, by its device class
@@ -25,6 +28,7 @@ BINARY = {"door": ("Open", "Closed"), "window": ("Open", "Closed"), "opening": (
           "tamper": ("Tampered", "OK"), "vibration": ("Vibration", "Still"), "cold": ("Cold", "Normal"),
           "heat": ("Hot", "Normal"), "safety": ("Unsafe", "Safe"), "sound": ("Sound", "Quiet")}
 AWAY = ("unavailable",)
+COUNTS = ("total", "total_increasing")      # the state classes Home Assistant keeps sums of: kWh, m³, litres
 
 
 def number(v):
@@ -43,6 +47,20 @@ def or_else(v, other):
 
 def text(v):
     return v if isinstance(v, str) else ""
+
+
+def counts(attrs):
+    """The state_class of a sensor that counts up, else \"\""""
+    kind = attrs.get("state_class")
+    return kind if isinstance(kind, str) and kind in COUNTS else ""
+
+
+def moment(v):
+    """A time Home Assistant gives as text, in ms, or None"""
+    try:
+        return round(datetime.datetime.fromisoformat(v).timestamp() * 1000)
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def thing(eid, state, attrs):
@@ -65,6 +83,8 @@ def thing(eid, state, attrs):
                    step=step if step > 0 else 0.5, doing=text(attrs.get("hvac_action")))
     elif domain == "sensor":
         out.update(value=number(state), unit=text(attrs.get("unit_of_measurement")), kind=kind)
+        if counts(attrs):
+            out.update(counts=counts(attrs), reset=moment(attrs.get("last_reset")))
     elif domain == "binary_sensor":
         words = BINARY.get(kind, ("On", "Off"))
         out.update(on=state == "on", kind=kind, word=words[0] if state == "on" else words[1] if state == "off" else "")

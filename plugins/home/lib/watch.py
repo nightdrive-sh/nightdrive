@@ -8,7 +8,8 @@ changed:
 
   {"type": "light", "id", "name", "state", "on", "bright", "dimmable", "group", "members", "warm",
    "warmth", "coloured", "rgb"}                          a light (ha.light)
-  {"type": "thing", "id", "domain", "name", "state", …}  anything else (things.thing)
+  {"type": "thing", "id", "domain", "name", "state", …}  anything else (things.thing); a sensor whose days
+                                                         Home Assistant has sums of (days.py): "daily": true
   {"type": "status", "online": true}                     connected, the first states printed
   {"type": "status", "online": false, "error": "…"}      lost or not reached; tried again after BACKOFF
   {"type": "gone", "id"}                                 Home Assistant has no such entity (removed, renamed)
@@ -38,9 +39,10 @@ def out(msg):
     print(json.dumps(msg, ensure_ascii=False), flush=True)
 
 
-def connect():
-    """The plugin's address and token, authenticated; Unreachable or ws.Closed when that fails"""
-    c = ha.connect()
+def connect(c=None):
+    """The plugin's address and token (c: its client, when there is one), authenticated; Unreachable or ws.Closed when
+    that fails"""
+    c = c or ha.connect()
     base, host = c.pick()
     conn = ws.Conn.open(base, host)
     conn.settimeout(10)
@@ -70,6 +72,7 @@ class States:
 
     def __init__(self):
         self.states, self.shown = {}, {}
+        self.daily, self.asked = set(), set()      # sensors with sums of their days; the counting ones asked about
 
     def apply(self, event):
         changed = []
@@ -85,18 +88,38 @@ class States:
             for k in minus.get("a") or []:
                 s["a"].pop(k, None)
             changed.append(eid)
-        msgs = []
+        gone = []
         for eid in event.get("r") or []:
             self.states.pop(eid, None)
             self.shown.pop(eid, None)
-            msgs.append({"type": "gone", "id": eid})
-        for eid in changed:
+            gone.append({"type": "gone", "id": eid})
+        return gone + self.told(changed)
+
+    def told(self, ids):
+        """A message for each of them that the window would show otherwise than before"""
+        msgs = []
+        for eid in ids:
             light = eid.startswith("light.")
             now = (ha.light if light else things.thing)(eid, self.states[eid]["s"], self.states[eid]["a"])
+            if eid in self.daily:
+                now["daily"] = True
             if self.shown.get(eid) != now:     # an effect or a timestamp changed: nothing the window shows
                 self.shown[eid] = now
                 msgs.append({"type": "light" if light else "thing", **now})
         return msgs
+
+    def unasked(self):
+        """Whether a sensor that counts up has come since Home Assistant was last asked which have sums"""
+        counting = {eid for eid, t in self.shown.items() if t.get("counts")}
+        new = counting - self.asked
+        self.asked |= counting
+        return bool(new)
+
+    def sums(self, listed):
+        """Home Assistant's list of those (recorder/list_statistic_ids): one left out of its recorder isn't there"""
+        had = {i["statistic_id"] for i in listed or [] if isinstance(i, dict) and isinstance(i.get("statistic_id"), str)}
+        self.daily = had & self.asked
+        return self.told(sorted(eid for eid in self.asked if eid in self.states))
 
     def members(self):
         """The lights of the groups among them"""
@@ -109,6 +132,7 @@ def session(ids):
     try:
         conn.send({"id": 1, "type": "subscribe_entities", "entity_ids": ids})
         states, first, next_id = States(), True, 2
+        listing = None                     # the question on which sensors have sums
         subs, followed = {1}, set(ids)     # the subscriptions' message ids, and the lights in them
         pinged = ponged = time.monotonic()
         while True:
@@ -122,6 +146,9 @@ def session(ids):
             elif msg and msg.get("type") == "result" and msg.get("id") == 1 and not msg.get("success"):
                 raise ws.Closed("Home Assistant refused to follow your things: "
                                 + str((msg.get("error") or {}).get("message", "")))
+            elif msg and msg.get("type") == "result" and msg.get("id") == listing:
+                for m in states.sums(msg.get("result")) if msg.get("success") else []:
+                    out(m)
             elif msg and msg.get("type") == "event" and msg.get("id") in subs:
                 event = msg.get("event") or {}
                 for m in states.apply(event):
@@ -139,6 +166,9 @@ def session(ids):
                     subs.add(next_id)
                     followed.update(more)
                     next_id += 1
+                if states.unasked():
+                    conn.send({"id": next_id, "type": "recorder/list_statistic_ids", "statistic_type": "sum"})
+                    listing, next_id = next_id, next_id + 1
             if now - ponged > 2 * PING + WAIT:
                 raise ws.Closed("Home Assistant stopped answering")
             if now - pinged >= PING:

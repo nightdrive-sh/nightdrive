@@ -23,7 +23,7 @@ function keyStep(t) { return Math.max(t.step, Math.round((t.max - t.min) / 20 / 
 function word(s) { const t = String(s || "").replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1) }
 
 const DOORS = ["door", "garage", "garage_door", "gate", "opening"]
-const SENSORS = { temperature: "thermometer", humidity: "droplets", moisture: "droplets", power: "zap", energy: "zap", battery: "battery",
+const SENSORS = { temperature: "thermometer", humidity: "droplets", moisture: "droplets", water: "droplets", power: "zap", energy: "zap", battery: "battery",
     illuminance: "sun", motion: "eye", occupancy: "eye", presence: "user", smoke: "flame", gas: "flame", wind_speed: "wind",
     pressure: "gauge", lock: "lock", window: "app-window", carbon_dioxide: "wind", sound: "volume-2", problem: "triangle-alert" }
 
@@ -48,6 +48,22 @@ function reading(t) {
     if (t.value !== null && t.value !== undefined) return withUnit(t.value, t.unit)
     return word(t.state)
 }
+// A counting sensor's days, today's last, with what it has counted since Home Assistant's statistics of them end: s is
+// { days, last, reset } (lib/days.py). A meter that began again from nothing meanwhile has counted all it shows, told
+// as Home Assistant tells it: a total_increasing by its drop, a total by its last_reset
+function days(t, s) {
+    const out = Array.from(s.days), end = out.length - 1
+    if (s.last === null || t.value === null || t.value === undefined) return out
+    const again = t.counts === "total_increasing" ? t.value < 0.9 * s.last : t.reset !== null && t.reset !== undefined && Math.abs(t.reset - (s.reset || 0)) > 1000
+    out[end] = (out[end] || 0) + (again ? t.value : t.value - s.last)
+    return out
+}
+// "2026-12-14" → "Mon"
+function weekday(date) {
+    const p = String(date || "").split("-").map(Number)
+    return p.length === 3 ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(p[0], p[1] - 1, p[2], 12).getDay()] : ""
+}
+
 // Under a heating's name: the temperature now and what it does ("20.6° · Heating")
 function heating(t) {
     const doing = t.state === "off" ? "Off" : word(t.doing && t.doing !== "idle" ? t.doing : t.doing === "idle" ? "idle" : t.state)

@@ -217,7 +217,7 @@ Item {
     }
 
     // How the picked block is drawn (#5099): the looks its type may take, the one it has checked. The section's own
-    // is kept as none, so the block follows a change of the section's view; a sensor's curve is chosen here too
+    // is kept as none, so the block follows a change of the section's view; a sensor's curve or its days are chosen here too
     function restyle(anchor) {
         const p = place, r = room
         if (!p || p.kind !== "block" || !Page.known(store.types, p.block)) return
@@ -228,14 +228,18 @@ Item {
         const rows = Page.looks(store.types, b).map(l => ({ text: store.looks[l] || l, glyph: "check", section: sensor ? "Drawn as" : "",
             dot: l === now ? "" : "transparent", look: l,
             run: () => { if (l !== now) edit(["block", "look", r.id, b.id].concat(l === plain ? [] : [l])) } }))
-        if (sensor) for (const text of ["The value", "Its last day as a curve"]) {
-            const on = text !== "The value"
-            rows.push({ text: text, glyph: "check", section: "Shows", dot: !!b.graph === on ? "" : "transparent",
-                        run: () => { if (!!b.graph !== on) edit(["block", "graph", r.id, b.id, on ? "on" : "off"]) } })
+        const shows = b.days ? "days" : b.graph ? "graph" : ""
+        if (sensor) for (const [what, text] of [["", "The value"], ["graph", "Its last day as a curve"], ["days", "Its last 7 days as bars"]]) {
+            if (what === "days" && !counts(b)) continue
+            rows.push({ text: text, glyph: "check", section: "Shows", dot: shows === what ? "" : "transparent",
+                        run: () => { if (shows !== what) edit(["block", what || shows, r.id, b.id, what ? "on" : "off"]) } })
         }
         lookMenu.title = "How " + nameOf(p) + " looks"
         lookMenu.open(anchor || page, rows, Math.max(0, rows.findIndex(x => x.look === now)))
     }
+
+    // Whether its days can be shown: Home Assistant has sums of them (the watch's `daily`), or they are already
+    function counts(b) { const t = store.things.states[b.entity]; return !!b.days || !!t && !!t.daily }
 
     // The menu: what is picked, its section, the page
     function rows() {
@@ -253,6 +257,7 @@ Item {
                 if (ok && b.type === "lights") row(name, "Add a light to it…", "plus", () => root.addToGroup(p))
                 if (ok) row(name, "Look…", "layout-template", () => root.restyle(root.anchor))
                 if (ok && b.type === "sensor") row(name, "Its last day as a curve", "activity", () => edit(["block", "graph", r.id, b.id, b.graph ? "off" : "on"]), { checked: !!b.graph })
+                if (ok && b.type === "sensor" && counts(b)) row(name, "Its last 7 days as bars", "chart-column", () => edit(["block", "days", r.id, b.id, b.days ? "off" : "on"]), { checked: !!b.days })
                 if (ok && Page.look(store.types, p.section, b) === "tile") row(name, "Width…", "move-horizontal", () => root.widen(root.anchor), { keys: "w" })
                 if (store.things.trusted.indexOf(b.entity) >= 0) row(name, "Ask before it runs", "shield", () => root.store.things.distrust(b.entity), { checked: false })
                 row(name, "Take it off the page", "x", () => root.remove(), { keys: "d" })

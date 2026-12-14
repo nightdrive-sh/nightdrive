@@ -233,6 +233,7 @@ QtObject {
                 } else if (m.type === "gone") {
                     const g = Object.assign({}, root.gone); g[m.id] = true; root.gone = g
                 } else if (m.type === "status") {
+                    if (m.online && !root.online) root.things.daily.back()
                     root.online = m.online
                     root.offline = m.online ? "" : (m.error || "Home Assistant doesn't answer")
                 }
