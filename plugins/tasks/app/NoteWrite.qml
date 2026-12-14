@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs
 import qs.kit
+import "kit/ListEdit.js" as ListEdit
 
 // A task's note on its page, written in where it shows (#5003): the kit's MarkdownEditor, as Notes' (the note formatted
 // as it reads, the format bar over a selection, ⌘B ⌘I ⌘K, Ctrl+1 … 6), saving by itself a moment after typing stops
@@ -25,6 +26,7 @@ Item {
     signal openNumber(int n)                    // ⌘ and a click on a #number
     signal caretMoved(real top, real bottom)    // in this item's coordinates
     signal leftNote(string id, string before, string text)     // written in and left: the note then and now
+    signal swapPane()                           // ⇧Tab off an indented list line: over to Claude's side (#5159)
 
     readonly property string taskId: task.id || ""
     // The note as the window read it, with \n line ends as the editor gives them back (else it reads as changed)
@@ -70,6 +72,16 @@ Item {
         if (ed.conflicted) ed.keepMine()
         else { ed.flush(); message("Saved", false) }
         done()
+        return true
+    }
+    // ⇧Tab (#5159): on an indented list line (or a selection with one) it outdents, as the editor's own; anywhere
+    // else, where it did nothing, it goes over to Claude's side of the page. Asked of ListEdit as the editor asks it
+    function backtab(e) {
+        const shifted = e.key === Qt.Key_Backtab || (e.key === Qt.Key_Tab && (e.modifiers & Qt.ShiftModifier))
+        if (!shifted || (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier))) return false
+        const changes = ListEdit.shift(ed.text, ed.selectionStart, ed.selectionEnd, true)
+        if (changes && changes.length) return false
+        swapPane()
         return true
     }
     function settle() {
@@ -123,7 +135,7 @@ Item {
         fit: true
         merges: true
         numberLinks: true
-        keyFilter: e => root.saveKey(e)
+        keyFilter: e => root.saveKey(e) || root.backtab(e)
         asideTitle: (id, text) => "Note of " + root.numberOf(id)
         fileName: id => root.numberOf(id)
         asideArgs: id => ["--parent", id]

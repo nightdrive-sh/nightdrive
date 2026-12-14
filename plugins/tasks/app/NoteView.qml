@@ -30,6 +30,7 @@ Flickable {
     readonly property bool dragging: innerList.dragging     // a task inside is dragged: the reads wait (Reads.held)
     signal moveInside(var task, var where, var failed)
     signal leaveNote()                  // Esc in the note: the keys back to the page
+    signal swapPane()                   // ⇧Tab off an indented list line: to Claude's side (NoteWrite.backtab, #5159)
     signal noteWritten(string id, string text)
     signal noteLeft(string id, string before, string text)
     signal tickStep(int k, bool on)     // a step of the user's own ticked or opened again (UserSteps, #4205)
@@ -138,6 +139,7 @@ Flickable {
                     onLeftNote: (id, before, text) => view.noteLeft(id, before, text)
                     onFocusedChanged: if (focused) view.toggleMore(true)       // written in: open whole
                     onDone: view.leaveNote()
+                    onSwapPane: view.swapPane()
                     onMessage: (text, danger) => { if (view.toast) view.toast.show(text, { danger: danger }) }
                     onWritten: (id, text) => view.noteWritten(id, text)
                     onOpenNumber: n => view.openNumber(n)

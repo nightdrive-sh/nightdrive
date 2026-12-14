@@ -84,6 +84,8 @@ QtObject {
         // A task's page: its buttons' keys, and back to the list
         if (a.openTask) {
             if (a.innerKey(e)) {}                          // ↓ ↑ j k among the tasks inside, ⏎ → l o open one (#4165)
+            // ⇧Tab: the note or Claude, the keys into it (#5159); Tab is left as it was
+            else if (a.swapKey(e)) {}
             else if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
             else if (enter) a.work.enterKey()              // the strong button: Do task, Continue, Go to session or Stop (none while Claude asks, #4056)
             else if (t === "P") a.work.start("plan")       // ⇧P: p is to paste, as in Files (#4097)
@@ -259,6 +261,7 @@ QtObject {
                                   ["⇧P", "Create plan: Claude asks first"],
                                   ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
                                   ["m  i", "Write to the session (Esc, or ← in an empty field: back to the keys)"],
+                                  ["⇧Tab {on a page}", "Note or Claude, the keys into it: from the page, the note or the field"],
                                   Shared.like("open", "→  l {on a page}", "To Claude's question (← → a button: Allow, Allow for this session, Deny; Space presses, ⏎ picks an option, ↓ the field, Esc back), else the field"), ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["⇧S {in a project}", "Start its Project Manager: it reviews where the project stands"],
                                   Shared.line("claude", "To the Project Manager beside its project; in its field, hide it"),

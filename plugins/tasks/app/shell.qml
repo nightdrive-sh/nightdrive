@@ -334,6 +334,8 @@ ShellRoot {
         }
         function innerKey(e) { return taskPage.innerKey(e) }
         function toggleNote() { taskPage.toggleNote() }
+        // ⇧Tab on the page (#5159): false for any other key
+        function swapKey(e) { if (!taskPage.isSwapKey(e)) return false; taskPage.swapPane(); return true }
         function dropOnPage(paths) { return openTask ? taskPage.dropFiles(paths) : false }
         function editNote(t) { listKeys.editNote(t) }
         function editDue(t) { listKeys.editDue(t) }
@@ -368,6 +370,8 @@ ShellRoot {
             focus: true
             Keys.onPressed: e => {
                 if (win.overlaid || taskPage.writing || listEdits.busy || taskList.searchBar.typing) return
+                // ⇧Tab in the page's message field: over to the note (#5159), before the field keeps the keys it left unused
+                if (win.openTask && taskPage.messaging && taskPage.isSwapKey(e)) { taskPage.swapPane(); e.accepted = true; return }
                 if (win.fieldKey(e)) return
                 c.moved(e)                     // Tab and the arrows show the keys' frame (AppPointer)
                 sheet.pressed(e)

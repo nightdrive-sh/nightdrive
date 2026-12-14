@@ -5,7 +5,7 @@
 var group = { title: "Writing the note", keys: [["⌘B  ⌘I", "Bold, italic (again: no longer)"],
                     ["⌘K", "Link to a copied address; on a link, its address changed, or the link gone"],
                     ["Ctrl+1 … 6  Ctrl+0", "Heading of that level; plain text"],
-                    ["Tab  ⇧Tab", "Nest a list item under the one above, and back"],
+                    ["Tab  ⇧Tab", "Nest a list item under the one above, and back; ⇧Tab off an indented item: to Claude"],
                     ["⌘⇧M", "Show the Markdown as it is, and back"],
                     ["{Select text}", "A bar over it: heading, bold, italic, code, link, lists, quote"],
                     ["{Click a box}", "Tick or untick it"], ["{⌘ Click a #42}", "Open that task"],

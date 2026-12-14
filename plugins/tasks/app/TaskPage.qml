@@ -85,6 +85,19 @@ Item {
         note.toggleMore()
     }
 
+    // ⇧Tab (#5159): from the note, the message field or the page itself over to the other side, the keys going into
+    // it (the note's text or the message field), so ⇧Tab ⇧Tab is back where it was. On a wide page, where both show,
+    // the keys move between them all the same
+    readonly property bool messaging: thread.typing
+    function isSwapKey(e) {
+        return (e.key === Qt.Key_Backtab || (e.key === Qt.Key_Tab && (e.modifiers & Qt.ShiftModifier)))
+            && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier))
+    }
+    function swapPane() {
+        if (!task.id) return
+        if (!thread.typing && (writing || pane === 0)) focusMessage()
+        else editNote()
+    }
     // m: the keys into the message field, on the conversation's side of a narrow page
     function focusMessage() { pane = 1; thread.focusField() }
     // ↑ in the empty field, over IPC (TasksIpc.editQueued): the queued message's words, "" when none
@@ -384,8 +397,10 @@ Item {
         c: page.c
         x: page.panesBeside ? parent.width - page.side - width : page.side
         y: head.y + (page.panesBeside ? metaRow.y + (metaRow.height - height) / 2 : panesLine.y)
-        options: [{ label: "Note", glyph: "notebook-text" }, { label: "Claude", glyph: "message-circle" }]
+        options: [{ label: "Note", glyph: "notebook-text", tip: "The note", keys: "⇧Tab" },
+                  { label: "Claude", glyph: "message-circle", tip: "Claude's conversation", keys: "⇧Tab" }]
         current: page.pane
+        tipAlign: page.panesBeside ? "right" : "left"     // at the page's right edge its tip would go past it
         onPicked: i => page.pane = i
     }
     // The note beside the conversation
@@ -411,6 +426,7 @@ Item {
         onLeaveNote: page.leaveField()
         onNoteWritten: (id, text) => page.noteWritten(id, text)
         onNoteLeft: (id, before, text) => page.noteLeft(id, before, text)
+        onSwapPane: page.swapPane()
         onTickStep: (k, on) => page.tickStep(k, on)
         onRunStep: k => page.runStep(k)
     }

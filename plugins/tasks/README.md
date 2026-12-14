@@ -257,6 +257,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `f` | Show only bugs, features or ideas, in every view and the search, until you pick Every type (the button at the list's top right, there while the view has tasks or a filter is on) |
 | `z` | Later: an hour on, or a day for a task without a time |
 | `m` on a task's page | Write to the task's session; in a project's list, to its Project Manager (to its question's buttons first, while it asks) |
+| `⇧Tab` on a task's page | Note or Claude: the other side, the keys into it (the note's text or the message field), from the page, the note or the field. In the note, on an indented list item it outdents instead |
 | ↑ in the empty message field | Edit your last message still queued for the next turn (↑ again: the one before); ⏎ saves it in its place, Esc cancels |
 | → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
 | `⇧M` | Show or hide the Project Manager (`⌘J`: to its field, as every app's Claude) |

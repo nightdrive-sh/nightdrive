@@ -199,6 +199,7 @@ FloatingWindow {
         if (task && taskPage.innerKey(e)) {}               // ↓ ↑ j k among the tasks inside, ⏎ → l o open one (#4165)
         else if (k === Qt.Key_Escape || ((k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") && trail.length)) back()
         else if (!task) return false
+        else if (taskPage.isSwapKey(e)) taskPage.swapPane()     // ⇧Tab: the note or Claude, the keys into it (#5159)
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) taskRuns.enterKey()     // none while Claude asks (#4056)
         else if (t === "P") taskRuns.start("plan")         // ⇧P (#4097)
         else if (t === "x") cutTasks.cut(task)
@@ -232,6 +233,8 @@ FloatingWindow {
             if (ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown
                 || kindMenu.shown || taskPage.writing) return
             // A key a message field left unused stays there; Esc takes the keys back (ListKeys' fieldKey, #4045)
+            // ⇧Tab in the message field: over to the note (#5159), before the field keeps the keys it left unused
+            if (taskPage.messaging && taskPage.isSwapKey(e)) { taskPage.swapPane(); e.accepted = true; return }
             const f = keyRoot.Window.activeFocusItem
             if (f && f !== keyRoot && f.readOnly === false && typeof f.cursorPosition === "number") {
                 if (e.key === Qt.Key_Escape) tw.keysBack()
@@ -338,7 +341,8 @@ FloatingWindow {
             groups: [
                 { title: "This window", keys: [Shared.line("close", "Close it (or back to the task before)"), ["⌘W", "Close it"], ["⌘R", "Read the tasks again"]] },
                 { title: "Claude", keys: [["⏎", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task of the task inside picked (j k)"], ["⇧P", "Create plan"], ["a", "Ask"],
-                                          ["m  i", "Write to the session (Esc: back to the keys)"], Shared.like("open", "→  l", "To Claude's question, else the field"),
+                                          ["m  i", "Write to the session (Esc: back to the keys)"],
+                                          ["⇧Tab", "Note or Claude, the keys into it: from the page, the note or the field"], Shared.like("open", "→  l", "To Claude's question, else the field"),
                                           ["t", "Try its change"], ["⇧T", "The session in a terminal of its own"]] },
                 { title: "Changing", keys: [["Ctrl D", "Done (closes the window), or open again"], ["⇧N", "A task inside it"],
                                             Shared.line("copy", "Copy the number"), ["⇧C", "Copy the note"], Shared.line("rename"), Shared.like("delete", "d  ⌘⌫", "To the trash"),
