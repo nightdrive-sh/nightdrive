@@ -137,7 +137,7 @@ Item {
             root.app.whenRead(() => root.app.sideMenu(root.app.sources.findIndex(
                 s => s.kind === "list" && s.name.toLowerCase() === name.toLowerCase())))
         }
-        // A project's "Folder on another computer…" question, as its menu's row (#4232): for tests and screenshots,
+        // A project's "On another computer…" question, as its menu's row under Folder (#4232): for tests and screenshots,
         // which can't right-click in a test window
         function remote(name: string): void {
             root.app.whenRead(() => {

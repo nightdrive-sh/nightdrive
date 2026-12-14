@@ -59,12 +59,12 @@ it proposes (done, split, a note) waits there with Allow and Deny. Do task later
 told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
 first time, in Files' Open window when Files is installed, else typed; `tasks folder LIST PATH`), and goes on when the window closes. Closing only hides the window: Tasks stays running (~300 MB, its polling resting), so a
 bottom bar chip opens its page at once; `tasks quit` ends it. A change to its files (a task landed in dev) reloads the window where it was: the same view, task and unsent text, the field you were typing in, a task's own windows, still hidden if it was. After a crash or a kill the messages you hadn't sent, those that didn't go and a task being typed (Hyper Space's too) are back as well. With more than one Claude account, the
-project's ⋯ menu (or a right click on it in the sidebar) › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
+project's ⋯ menu (or a right click on it in the sidebar) › **Claude in this project** › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
 by the Hub, by name), and Do task and Create plan can pick another for a task (`tasks start --account NAME ID`); a
 session stays on the account it began on. Runs and the project manager start without the account's claude.ai
 connectors (Gmail, Drive, Slack…), whose tools and instructions cost tokens on nearly every turn; Nightdrive's own
 tools and the project's `.mcp.json` stay. A project that needs them: `tasks folder LIST --connectors on`, for its
-sessions' next turns. The project's ⋯ menu › **MCP servers** picks which servers its runs, Ask and project manager get
+sessions' next turns. **Claude in this project** › **MCP servers** in the ⋯ menu picks which servers its runs, Ask and project manager get
 at all (`tasks mcp LIST --on|--off NAME…`, `--reset`; the PM's `tasks_project_mcp_set`): the account's, the folder's
 and its `.mcp.json`'s (one Claude Code hasn't approved starts off), and the connectors. Once a project picks, its
 sessions run with only those (`--strict-mcp-config`) and Tasks' own; without `nightdrive` they have no `tasks_*`
@@ -106,7 +106,7 @@ nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<r
 the branch your checkout has out (`dev` in Nightdrive). Claude commits there without asking; landing it is yours, and
 the run doesn't ask: it ends, and the task waits in Needs you (its state named for the button, *Vie deviin?*) with
 **Try** and **Land** on its row and page for as long as it takes. Land (named for the branch, "Vie deviin" /
-"Vie main-haaraan"; the ⋯ menu's **Land button's word…** gives the project one of its own, `tasks folder LIST
+"Vie main-haaraan"; the ⋯ menu's **Claude in this project** › **Land button's word…** gives the project one of its own, `tasks folder LIST
 --land-word TEXT`) lands it and leaves the task in Review for your Done (`tasks land --ready ID`); on a conflict its session
 is told to resolve it and land. A run that also changed another repo has a worktree there too (`<that repo>-N`): each
 repo whose branch waits gets its own Land, named with the repo ("Vie main-haaraan · nightdrive-companion"), and a
@@ -118,7 +118,7 @@ that would come out different rebased (a fix made in a merge commit) lands as on
 landed) gets its new hash. Landing shows no notification; `tasks unland ID`, or Claude's undo of the change, reverts it there (a commit per landing, on the card), and the task waits to land again: its next Land brings
 the work back with what came since. Either
 reloads Hyprland when it changed its config in the desktop's own checkout (a `.lua` in `config/hypr/` or a plugin). On
-a conflict Claude resolves it, or asks. A project's ⋯ menu › **Land without asking** switched on lets its runs land by themselves
+a conflict Claude resolves it, or asks. **Land without asking** under a project's ⋯ menu › **Claude in this project**, switched on, lets its runs land by themselves
 once their tests pass, saying so in the thread (`tasks folder LIST --land auto|ask`). Once the task is done and its
 branch landed, the worktree goes once nothing works in it any more (a turn, Try's window or terminal, a shell there) (`tasks worktrees` lists them, `--tidy` removes those and says why it kept the rest). A worktree has only what git tracks (submodules checked out): an ignored file the run makes there (a build, a local setting) goes with it unsaid. Switching off **A worktree for each task**
 in the same menu has runs work in the folder itself (`tasks folder LIST --worktree off`); sessions begun before keep their folder.
@@ -158,7 +158,7 @@ background; its end shows as any action's. Done, each task it took in gets a lin
 and the count starts again; failed, the tasks stay new. Runs aren't told to add a step to send such a build. `tasks build [REPO]` says what is new
 (`--json`, Claude's `tasks_build`), `--start` builds, `--mark-built` counts from now, `--remove` takes it away.
 
-A project's folder can be on another computer: ⋯ menu › **Folder on another computer…**, or `tasks folder LIST
+A project's folder can be on another computer: ⋯ menu › **Claude in this project** › **Folder** › **On another computer…**, or `tasks folder LIST
 HOST:PATH` (HOST as ssh knows it: a `Host` in `~/.ssh/config`, or `user@host`). Its runs then work there, in a systemd
 user unit of their own, and go on when the connection drops or this computer sleeps; Tasks mirrors them over one ssh
 connection, catching up once it is back, so the thread, Allow and Deny, Stop and your messages work as for a folder here.
@@ -284,6 +284,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it. Under 640 px it hides: ⌘B, `h` or the list's sidebar button opens it in the list's place, and a view picked (or Esc) brings the list back |
 
 - A project's ⋯ menu (or a right click on it in the sidebar) › **Icon and colour…** gives it an icon and a colour of the theme's, so projects tell apart: in the sidebar, by its name, beside its tasks in Today and Upcoming, and on a task's page (also `tasks list-look LIST --icon NAME --color NAME`; `""` goes back to the plain folder). Any [Lucide](https://lucide.dev/icons) icon: typing searches them by name and Lucide's English tags ("ship", "email"), the usual ones first. ↓ goes into the icons, ↑ back, Tab round the colours, the search and the icons; the arrows or h j k l move, ⏎ saves, Esc cancels.
+- **Claude in this project** in a project's ⋯ menu has how Claude works in it: its folder (here or on another computer), worktrees and landing, the account and the MCP servers. Switches keep the menu open; ←, ⌫, Esc or a click on ‹ at its top goes back, a click outside closes it.
 - **Pin** in a project's ⋯ menu keeps it in the sidebar: with more than 5 projects and one pinned, the pinned come first and the rest fold under the **More** heading (a click or Space in the sidebar opens it; it stays as you left it). Both are in your order: drag a project, or ⌥↑ ⌥↓ in the sidebar. Dragged over the More heading it is pinned or unpinned. Those you haven't moved come last under More, by name. A new project is pinned last, so it shows. ⌘K finds every project. Also `tasks list-pin LIST` (`--to up|down|top|bottom`; `--off` unpins, `--off --to …` moves it under More).
 - **Archive** in a project's ⋯ menu takes it out of the sidebar and its tasks out of Today and Upcoming (Needs you, Running and search still show them). ⌘K finds it under Archived, and its ⋯ menu has Unarchive. Also `tasks list-archive LIST` (`--off`).
 - A task's **type** (bug, feature or idea) is a small fixed set, not free tags: Claude gives one to each task it makes, so bugs, new work and ideas for later tell apart. It is kept in the task's standard `CATEGORIES`, which the Hub and CalDAV sync as they are; another app's categories there stay.

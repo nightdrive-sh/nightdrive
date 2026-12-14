@@ -20,6 +20,12 @@ import qs
 // adds to it or edits it); it is no row, and isn't drawn where the search leaves nothing above it. The menu knows nothing of what the rows are: the app does.
 // Like Tip and AppDatePicker's grid, what shows moves up to the window's content item, so a pane that comes later in
 // the tree or a parent that clips can't cover or cut it. Part of the apps' kit (README.md).
+//
+// Levels (Tasks' project menu, #5140): a row with opens: true leads to another list in this menu's place (a chevron at
+// its right; a click, ⏎ or → gives picked and the menu stays open), and the app answers with turn(rows, at). backable says there is a list
+// behind this one: the title gets a ‹ and is a button, and it, ←, ⌫ and Esc give wentBack(), the app's to turn back. A
+// click outside closes the whole menu from any level. stay: true keeps the menu open on a pick without leading
+// anywhere, for switches set in a row: the app gives the same rows as they now stand with refresh(rows).
 Item {
     id: root
     required property QtObject c
@@ -45,6 +51,8 @@ Item {
     signal picked(var item, int modifiers)
     signal asidePicked(var item)
     signal closed()
+    property bool backable: false         // a list behind this one: see Levels above
+    signal wentBack()
 
     property var items: []
     // query → rows put first, whatever the search: what the typed text names that isn't among the items (Tasks' ⌘K:
@@ -69,6 +77,7 @@ Item {
     // (Tasks' actions, where a stray ⏎ would run one, #5013)
     function open(anchor, list, at) {
         items = list
+        turnedY = -1; turnedAt = 0
         asideRooms = {}         // after the rows: the same list again makes no new ones, and they say theirs anew
         field.text = ""
         current = at === -1 ? -1 : Math.max(0, Math.min(list.length - 1, at || 0))
@@ -92,9 +101,36 @@ Item {
         shown = false
         closed()
     }
+    // Other rows in the open menu's place, the keys on the at-th
+    property double turnedAt: 0
+    property real turnedY: -1           // the card's top since the first turn: the ‹ stays put however long each list is
+    function turn(list, at) {
+        if (turnedY < 0) turnedY = card.y
+        asideRooms = {}
+        field.text = ""
+        items = list
+        current = Math.max(0, Math.min(list.length - 1, at || 0))
+        turnedAt = Date.now()
+        Qt.callLater(() => rows.positionViewAtIndex(current, ListView.Contain))
+    }
+    // The same list as it now stands (a switch set): the keys stay on the row they are on, told by its text, and the
+    // search and the scroll where they are, so the next press lands where it was aimed, an answer that comes late too
+    function refresh(list) {
+        const on = (shownItems[current] || {}).text, was = current, y = rows.contentY
+        items = list
+        const i = shownItems.findIndex(r => r.text === on)
+        current = Math.max(0, Math.min(shownItems.length - 1, i < 0 ? was : i))
+        rows.forceLayout()
+        rows.contentY = Math.max(rows.originY, Math.min(y, rows.originY + rows.contentHeight - rows.height))
+    }
+    // The second click of a double click lands on what came under the pointer, a switch perhaps: not meant for it
+    function justTurned() { return Date.now() - turnedAt < 350 }
     function pick(i, modifiers) {
         const it = shownItems[i]
         if (!it) return
+        // Later: the app turns the rows, and this one would go while its press is still being handled.
+        // Not one that a pick just before it took away
+        if (it.opens || it.stay) { Qt.callLater(() => { if (shown && shownItems.some(r => r.text === it.text)) picked(it, modifiers) }); return }
         close()
         picked(it, modifiers)
     }
@@ -134,6 +170,7 @@ Item {
     }
     readonly property real cardY: {
         if (!over) return 0
+        if (turnedY >= 0) return Math.max(edge, Math.min(turnedY, over.height - card.height - edge))
         if (!anchorItem) return Math.max(edge, Math.min(over.height / 3, over.height - card.height - edge))
         const below = anchorAt.y + anchorHeight + 2
         return below + card.height <= over.height - edge ? below
@@ -173,14 +210,35 @@ Item {
                 width: parent.width - 2 * root.inset
                 spacing: 4
                 Text {
+                    id: heading
                     textFormat: Text.PlainText
                     visible: root.title !== ""
                     width: parent.width
-                    leftPadding: 8; topPadding: 4
+                    height: root.backable ? 30 : implicitHeight       // a button then: a row to press
+                    verticalAlignment: root.backable ? Text.AlignVCenter : Text.AlignTop
+                    leftPadding: root.backable ? 36 : 8; topPadding: root.backable ? 0 : 4; rightPadding: root.backable ? 44 : 0
                     text: root.title; elide: Text.ElideMiddle
                     // The title and the headings in capitals in the theme's colour: apart from the rows at a glance
                     color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     font.capitalization: Font.AllUppercase; font.letterSpacing: 0.6
+                    Rectangle {
+                        visible: root.backable; z: -1
+                        anchors.fill: parent; radius: root.rowRadius
+                        color: backHover.hovered ? root.c.hover : "transparent"
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        visible: root.backable
+                        x: 8; anchors.verticalCenter: parent.verticalCenter
+                        text: Icons.g("chevron-left"); font.family: Icons.family; font.pixelSize: 16; color: root.c.primary
+                    }
+                    KeyCap {
+                        visible: root.backable
+                        anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                        c: root.c; keys: "←"; capSize: 18
+                    }
+                    HoverHandler { id: backHover; enabled: root.backable; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { enabled: root.backable; onTapped: if (!root.justTurned()) root.wentBack() }
                 }
                 // Out of sight with search off but still there: the field holds the keys (↑ ↓, ⏎, Esc) either way
                 Item {
@@ -218,7 +276,13 @@ Item {
                             // In a search → goes through the text first
                             else if (k === Qt.Key_Right && !(e.modifiers & ~Qt.KeypadModifier) && field.cursorPosition === field.length
                                      && (root.shownItems[root.current] || {}).aside) { if (!e.isAutoRepeat) root.pickAside(root.current) }
-                            else if (k === Qt.Key_Escape) root.close()
+                            else if (k === Qt.Key_Right && !(e.modifiers & ~Qt.KeypadModifier) && field.cursorPosition === field.length
+                                     && (root.shownItems[root.current] || {}).opens) { if (!e.isAutoRepeat) root.pick(root.current, e.modifiers) }
+                            // ← and ⌫ go through the text first too; a held key goes back one list, not all the way out
+                            else if (root.backable && (k === Qt.Key_Escape || !field.text && (k === Qt.Key_Left || k === Qt.Key_Backspace))) {
+                                if (!e.isAutoRepeat) root.wentBack()
+                            }
+                            else if (k === Qt.Key_Escape) { if (!e.isAutoRepeat) root.close() }
                             else return
                             e.accepted = true
                         }
@@ -278,6 +342,7 @@ Item {
                             TapHandler {
                                 id: tap
                                 onTapped: {
+                                    if (root.justTurned()) return
                                     const x = tap.point.pressPosition.x
                                     if (!aside.visible || x < row.width - root.keepRoom(entry.index, aside.width) - 12) root.pick(entry.index, tap.point.modifiers)
                                     else if (x >= aside.x) root.pickAside(entry.index)
@@ -313,6 +378,13 @@ Item {
                             readonly property bool keyed: !!entry.modelData.keys
                             // What stands at the row's right: the text's room ends before it
                             readonly property Item side: switched ? toggle : keyed ? caps : aside.visible ? aside : detail
+                            readonly property bool opens: !!entry.modelData.opens && !switched && !keyed && !aside.visible
+                            Text {
+                                textFormat: Text.PlainText
+                                visible: row.opens
+                                anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                                text: Icons.g("chevron-right"); font.family: Icons.family; font.pixelSize: 14; color: root.c.faint
+                            }
                             KeyCap {
                                 id: caps
                                 visible: row.keyed && !row.switched
@@ -324,7 +396,7 @@ Item {
                                 z: 1                // over its button's ground (aside)
                                 textFormat: Text.PlainText
                                 visible: !row.switched && !row.keyed
-                                anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                                anchors.right: parent.right; anchors.rightMargin: row.opens ? 28 : 10; anchors.verticalCenter: parent.verticalCenter
                                 text: entry.modelData.detail || ""
                                 color: entry.modelData.detailTint || (aside.visible && aside.near ? root.c.dim : root.c.faint)
                                 font.family: root.c.font; font.pixelSize: Theme.size.small

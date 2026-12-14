@@ -3,8 +3,10 @@ import qs.kit
 import Quickshell
 import Quickshell.Io
 
-// A project's folder on this computer and its menu (the ⋯ by its name, or a right click on it in the sidebar): rename,
-// icon and colour, Pin / Unpin (#3908), the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), its MCP servers (#3966), delete. Split from shell.qml (#3932).
+// A project's folder on this computer and its menu (the ⋯ by its name, or a right click on it in the sidebar). The menu
+// is what one does to the project, short enough to need no search and the same for every one (#5140): Pin / Unpin
+// (#3908), rename, icon and colour; how Claude works in it, a menu of its own in this one's place (ProjectClaude); archive (#3945) and
+// delete last, apart from the rest. Split from shell.qml (#3932).
 Item {
     id: root
     required property QtObject c
@@ -20,17 +22,10 @@ Item {
     property bool worktree: false
     property bool landsItself: false
     property var menuList: null
-    property var accounts: []
-    property string account: ""
-    property Item menuAnchor: null
     readonly property bool shown: menu.shown
     // Its Claude account changed: the PM pane and an open task's page show the account a new session starts on, read
     // until now only at their next read of the tasks (#4912)
     signal accountSet(string listId)
-    // Every row in sight, as Files' menu: at the kit's 9 rows a project with worktrees ended evenly at "Land
-    // button's word…", with Claude account and the rest scrolled out of sight and nothing to tell of them (#4516). The
-    // window's height, less the card's title, search, padding and the room AppMenu adds for a heading
-    readonly property int fitRows: Math.max(6, Math.floor((app.height - 124) / menu.rowHeight))
 
     function readFolder() {
         const view = app.view
@@ -100,155 +95,62 @@ Item {
     }
     function open(anchor, list) {
         menuList = list
-        menuAnchor = anchor
-        // Its settings are this computer's, read now. A setting's row names the setting and shows its state as a
-        // switch, with a line on what that means, not the action a click would take (#3946); each row its own icon.
+        // Its settings are this computer's, read now: Claude's row says where it works, so one without a folder shows it
         cli.run(["folder", "--json", list.id], d => {
-            const on = !!(d && d.worktree)
-            const items = [{ text: "Rename…", act: "rename", glyph: "pencil" },
-                           { text: "Icon and colour…", act: "look", glyph: "palette" },
-                           list.archived ? { text: "Unarchive", act: "unarchive", glyph: "archive-restore" }
-                           : list.pinned > 0 ? { text: "Unpin", act: "unpin", glyph: "pin-off" } : { text: "Pin", act: "pin", glyph: "pin" },
-                           { text: "Set folder for Claude…", act: "folder", glyph: "folder" },
-                           { text: "Folder on another computer…", act: "remote", glyph: "server",
-                             detail: d && d.host ? d.host : "" }]
-            if (d && d.folder && !d.host)
-                items.push({ text: "A worktree for each task", act: on ? "worktree-off" : "worktree-on", glyph: "git-branch",
-                             checked: on, note: on ? "Each run on a branch of its own, until it lands"
-                                                   : "Runs work in the folder itself" })
-            // Land: yours (Try and Land wait in Needs you, #4066) or auto (lands once its tests pass), #3921
-            if (on) {
-                const auto = d.land === "auto"
-                items.push({ text: "Land without asking", act: auto ? "land-ask" : "land-auto", glyph: "git-merge",
-                             checked: auto, note: auto ? "A run lands by itself once its tests pass"
-                                                       : "Land waits for you in Needs you" })
-                // The Land button's word (#3991): the project's own, else made from its branch
-                if (!auto)
-                    items.push({ text: "Land button's word…", act: "land-word", glyph: "type",
-                                 detail: d.land_word || root.defaultWord(d.base) })
-            }
-            // The account its new sessions start on, with more than one (synced by the Hub, as its icon)
-            accounts = d && d.accounts ? d.accounts : []
-            account = d ? d.account || "" : ""
-            // Neither for a project on another computer: its runs are the host's Claude Code's, with its own (#4203)
-            const here = !(d && d.host)
-            if (accounts.length > 1 && here)
-                items.push({ text: "Claude account…", act: "account", glyph: "user", detail: account || "not set" })
-            // The MCP servers its sessions get (#3966): read when picked, as they come from its folder and account
-            if (here) items.push({ text: "MCP servers…", act: "mcp", glyph: "plug" })
-            // Out of the sidebar, Today and Upcoming; ⌘K finds it under Archived (#3945)
-            if (!list.archived) items.push({ text: "Archive", act: "archive", glyph: "archive" })
-            items.push({ text: "Delete…", act: "delete", glyph: "trash" })
-            menu.open(anchor, items)
+            claude.begin(list, d)
+            menu.open(anchor, rows())
         })
     }
-    function setWorktree(l, on) {
-        cli.run(["folder", "--json", "--worktree", on ? "on" : "off", l.id], (d, err) => {
-            if (err) { toast.show(err, { danger: true }); return }
-            toast.show(on ? l.name + "'s tasks run in worktrees of their own" : l.name + "'s tasks run in its folder")
-            readFolder()
-        })
+    function rows() {
+        const l = menuList, d = claude.now, items = []
+        if (!l.archived)
+            items.push(l.pinned > 0 ? { text: "Unpin", act: "unpin", glyph: "pin-off" } : { text: "Pin", act: "pin", glyph: "pin" })
+        items.push({ text: "Rename…", act: "rename", glyph: "pencil" },
+                   { text: "Icon and colour…", act: "look", glyph: "palette" })
+        // Not read (the command failed): nothing to show of it, and the rest still works
+        if (d) items.push({ text: "Claude in this project", act: "claude", glyph: "bot", line: true, opens: true, detail: where(d) })
+        // Out of the sidebar, Today and Upcoming; ⌘K finds it under Archived (#3945)
+        items.push(l.archived ? { text: "Unarchive", act: "unarchive", glyph: "archive-restore", line: true }
+                              : { text: "Archive", act: "archive", glyph: "archive", line: true },
+                   { text: "Delete…", act: "delete", glyph: "trash" })
+        return items
     }
-    function setAccount(l, name) {
-        cli.run(["folder", "--json", "--account", name, l.id], (d, err) => {
-            if (err) { toast.show(err, { danger: true }); return }
-            toast.show(name ? l.name + "'s new sessions run on the " + name + " account" : l.name + " has no account of its own")
-            accountSet(l.id)
-        })
+    // The other computer's name, or the folder: its own name alone when the path would squeeze the row's words
+    function where(d) {
+        if (!d.folder) return "no folder"
+        if (d.host) return d.host
+        const path = claude.short(d.folder)
+        return path.length <= 16 ? path : path.split("/").pop()
     }
-    // Each server a switch: a pick turns it the other way and opens the menu again on the same row, so several are
-    // set in a row. "Claude Code's own" leaves the choice to Claude Code again (all but unapproved .mcp.json ones).
-    function openMcp(l, at) {
-        cli.run(["mcp", "--json", l.id], (d, err) => {
-            if (!d) { toast.show(err, { danger: true }); return }
-            const scope = { "claude.ai": "connectors (Gmail, Drive…)", user: "your account's", local: "this folder's",
-                            project: "the project's .mcp.json", missing: "not found here" }
-            const items = d.servers.map(s => ({ text: s.name, act: s.name, glyph: "server", checked: s.on,
-                                                note: scope[s.scope] || s.scope }))
-            if (!d.own)
-                items.push({ text: "Claude Code's own choice", act: "", glyph: "rotate-ccw",
-                             note: "Every server Claude Code would load" })
-            mcpMenu.open(root.menuAnchor, items)
-            if (at > 0) mcpMenu.current = Math.min(at, items.length - 1)
-        })
-    }
-    function toggleMcp(l, item) {
-        const at = mcpMenu.items.findIndex(i => i.act === item.act)
-        const args = item.act ? ["mcp", "--json", item.checked ? "--off" : "--on", item.act, "--", l.id]
-                              : ["mcp", "--json", "--reset", "--", l.id]
-        cli.run(args, (d, err) => {
-            if (!d) { toast.show(err, { danger: true }); return }
-            toast.show(item.act ? l.name + "'s sessions " + (item.checked ? "leave out " : "get ") + item.act
-                                : l.name + "'s sessions get what Claude Code loads")
-            Qt.callLater(() => root.openMcp(l, at))
-        })
-    }
-    // As landing.default_word makes it: the Land button's when the project has no word of its own
-    function defaultWord(base) {
-        return !base ? "Land" : base === "dev" ? "Vie deviin" : "Vie " + base + "-haaraan"
-    }
-    function askWord(l) {
-        cli.run(["folder", "--json", l.id], d => {
-            if (!d) return
-            // ask.ask, not open(): an empty answer is one here, the word made from the branch again
-            ask.okLabel = "Save"
-            ask.ask("The Land button's word in " + l.name, d.land_word || "", text => root.setWord(l, text), -1,
-                    "What Needs you's Land button says for landing in " + (d.base || "its branch") + ". Empty: "
-                    + root.defaultWord(d.base) + ", made from the branch.")
-        })
-    }
-    function setWord(l, text) {
-        // "=": a word that starts with "-" is no option to argparse (#4768)
-        cli.run(["folder", "--json", "--land-word=" + text, l.id], (d, err) => {
-            if (!d) { toast.show(err, { danger: true }); return }
-            toast.show(l.name + "'s Land button says “" + (d.land_word || root.defaultWord(d.base)) + "”")
-        })
-    }
-    function setLand(l, auto) {
-        cli.run(["folder", "--json", "--land", auto ? "auto" : "ask", l.id], (d, err) => {
-            if (err) { toast.show(err, { danger: true }); return }
-            toast.show(auto ? l.name + "'s runs land by themselves once their tests pass" : l.name + "'s runs ask before they land")
-            readFolder()
-        })
-    }
+    function back() { claude.level = ""; const r = rows(); menu.turn(r, r.findIndex(i => i.act === "claude")) }
 
     AppMenu {
         id: menu
         c: root.c
-        title: root.menuList ? root.menuList.name : ""
-        maxRows: root.fitRows
+        title: claude.level ? claude.title : root.menuList ? root.menuList.name : ""
+        hint: claude.hint
+        backable: claude.level !== ""
+        // Short enough to read at a glance; only a long list of MCP servers is worth typing into
+        search: claude.level === "mcp" && claude.servers > 8
+        // Every row in sight, as Files' menu (#4516): the window's height, less the card's title, search, padding and
+        // hint, and the room AppMenu adds for a heading
+        maxRows: Math.max(6, Math.floor((root.app.height - 168) / rowHeight))
+        onWentBack: claude.back()
         onPicked: item => {
             const l = root.menuList
-            if (item.act === "rename") root.listEdits.rename(l)
+            if (claude.level) claude.pick(item)
+            else if (item.act === "claude") claude.show()
+            else if (item.act === "rename") root.listEdits.rename(l)
             else if (item.act === "look") root.projectLook.open(l)
             else if (item.act === "pin" || item.act === "unpin") root.app.pinner.pin(l, item.act === "pin")
             else if (item.act === "archive" || item.act === "unarchive") root.app.pinner.archive(l, item.act === "archive")
             else if (item.act === "delete") root.listEdits.remove(l)
-            else if (item.act === "folder") root.askFolder(l.id, l.name, null)
-            else if (item.act === "remote") Qt.callLater(() => root.cli.run(["folder", "--json", l.id], cur =>
-                root.askRemote({ listId: l.id, name: l.name, then: null, remote: cur && cur.host ? cur.folder : "" })))
-            else if (item.act === "worktree-on" || item.act === "worktree-off") root.setWorktree(l, item.act === "worktree-on")
-            else if (item.act === "land-auto" || item.act === "land-ask") root.setLand(l, item.act === "land-auto")
-            else if (item.act === "land-word") Qt.callLater(() => root.askWord(l))
-            else if (item.act === "mcp") Qt.callLater(() => root.openMcp(l, 0))
-            else if (item.act === "account")
-                Qt.callLater(() => accountMenu.open(root.menuAnchor, root.accounts.map(n => ({ text: n, act: n, glyph: n === root.account ? "check" : "bot" }))
-                    .concat([{ text: "None: the default account", act: "", glyph: root.account ? "circle" : "check" }])))
         }
     }
-    AppMenu {
-        id: accountMenu
-        c: root.c
-        title: root.menuList ? root.menuList.name + "'s Claude account" : ""
-        hint: "New sessions start on it; Do task can pick another"
-        onPicked: item => root.setAccount(root.menuList, item.act)
-    }
-    AppMenu {
-        id: mcpMenu
-        c: root.c
-        title: root.menuList ? root.menuList.name + "'s MCP servers" : ""
-        hint: "Its sessions get those on, from their next turn"
-        maxRows: root.fitRows - 1       // the hint's line
-        onPicked: item => root.toggleMcp(root.menuList, item)
+    ProjectClaude {
+        id: claude
+        menu: menu; cli: root.cli; toast: root.toast; ask: root.ask; folders: root
+        onLeft: root.back()
+        onAccountSet: listId => root.accountSet(listId)
     }
 }
