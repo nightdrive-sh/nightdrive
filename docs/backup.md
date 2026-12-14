@@ -81,7 +81,7 @@ they go. Everything at once is the next section.
 
 ## A new computer
 
-The files, the settings, the passwords in the keyring and the programs come back; about half an hour and the download.
+The files, settings, keyring passwords and programs come back, in the time of an install and the download.
 You need the repository's password and the server's, both from your password manager: the old computer's keyring and SSH
 keys are inside the backup.
 
@@ -128,6 +128,8 @@ keys are inside the backup.
    sudo reboot
    ```
 
+   rsync's *failed to remove* is about a read-only folder: its files were copied all the same.
+
 6. **Install the programs** you had and this computer doesn't. Look through `missing.txt` first: on a different kind
    of computer, take out kernels and drivers.
 
@@ -139,7 +141,12 @@ keys are inside the backup.
    ```
 
    dnf names those it can't find: they came from a repository of their own (RPM Fusion, a COPR), which you add first.
-7. **Look around**, then remove `~/restored` and turn the daily backup on: `nightdrive backup timer on`.
+7. **Look around**, then remove what is left of the restore and turn the daily backup on:
+
+   ```sh
+   chmod -R u+w ~/restored && rm -rf ~/restored
+   nightdrive backup timer on
+   ```
 
 **What doesn't come back**: `/etc` (Wi-Fi networks, printers, other dnf repositories, a plugin's part there: run
 `nightdrive plugins install ID` again), and what the backup leaves out: caches, Steam's games, Garage's VMs, speech and
