@@ -18,6 +18,7 @@ Item {
     required property AppPrompt prompt
     required property IconPanel icons     // a block's
     required property RoomLook roomLook   // a group's, with its colour
+    property ListSlide roomSlide: null    // the sidebar's: a room moved with the keys slides there (#5162)
     required property ColourPanel colours
     required property AppToast toast
     property bool inPage: false           // the keys are on the page: the menu is of what is picked there too
@@ -160,7 +161,9 @@ Item {
         if (!r) return
         if (!p) {
             const to = Order.step(store.rooms, r.id, d)
-            if (to) moveRoom(r.id, to.to, to.group)
+            if (!to) return
+            if (roomSlide) roomSlide.remember(r.id)
+            moveRoom(r.id, to.to, to.group)
         } else if (p.kind === "section") {
             sections.step(p.section, 0, d)
         } else if (p.kind === "block") {

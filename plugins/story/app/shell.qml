@@ -167,6 +167,7 @@ ShellRoot {
             const row = store.row
             if (!row) return
             if (store.file) editor.keepPlace()
+            if (how === "up" || how === "down") tree.slide.remember(tree.slideKey(row))
             win.whenSaved(() => actions.move(row.id, how, win.moved, win.failed))
         }
         // No question first: the trash keeps it, and the toast's Undo (⌘Z in the tree) puts it back in its place

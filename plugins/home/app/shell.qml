@@ -278,6 +278,7 @@ ShellRoot {
 
         PageEdits {
             id: edits
+            roomSlide: sidebar.slide
             anchors.fill: parent
             c: win.look
             store: store

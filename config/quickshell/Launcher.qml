@@ -310,7 +310,8 @@ PanelWindow {
     // Tab on an extension level without a form, if its file has a use for it (tabPressed: Translate's direction)
     function extTab(dir) { const t = extOf(level); return !!(t && t.tabPressed && t.tabPressed(dir)) }
     function extDelete() { const t = extOf(level); return !!(t && t.deleteSelected && t.deleteSelected()) }
-    function extMove(dir) { const t = extOf(level); return !!(t && t.moveSelected && t.moveSelected(dir)) }   // Ctrl+Up/Down
+    // Ctrl+Up/Down; the row and the one it passes slide into their places (LauncherList.slide, #5162)
+    function extMove(dir) { const t = extOf(level); return !!(t && t.moveSelected && list.slide.moveSoon(list.slideKey(results[selIndex]), () => t.moveSelected(dir))) }
     // ⌘⌫ / ⌥⌫ in the query (or Ask Claude's field): a selection goes first, otherwise to the line start (word = only the
     // word before the cursor)
     function deleteBack(word) { Words.deleteBack(win.field, word) }

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.kit
 
 // The launcher's list of rows (LauncherRow.qml) and how tall it is: as tall as its rows, up to maxRows or the room the
 // screen leaves. A row's height depends on its kind and on how many lines its description wraps to, so the list measures
@@ -56,4 +57,11 @@ ListView {
     spacing: list.launcher.rowGap
     TouchScroll { view: list; step: list.launcher.rowHeight + list.launcher.rowGap }
     delegate: LauncherRow { launcher: list.launcher }
+    // A row moved with Ctrl+↑ ↓ (Launcher.extMove: Settings' orders) slides there (#5162)
+    function slideKey(it) { return it ? it.kind + ":" + (it.key !== undefined ? it.key : it.value !== undefined ? it.value : it.name) : undefined }
+    readonly property ListSlide slide: ListSlide {
+        rows: list.contentItem
+        layout: () => list.forceLayout()
+        key: item => item.modelData ? list.slideKey(item.modelData) : undefined
+    }
 }

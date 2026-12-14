@@ -14,6 +14,7 @@ QtObject {
     required property var cli
     required property var toast
     required property var undos
+    property var slide: null            // the sidebar's ListSlide: ⌥↑ ⌥↓ slide the project there (#5162)
     property bool open: false
     property string keep: ""
     readonly property var fold: ({ open: open, keep: keep })
@@ -79,6 +80,7 @@ QtObject {
         if (v.archived) { toast.show("An archived project has no place in the sidebar"); return }
         // Under a closed More it shows alone (keep): it would move among rows out of sight
         if (!v.pinned && app.sources.some(s => s.kind === "more" && !s.open)) { toast.show("Open More to move it"); return }
+        if (slide) slide.remember("list:" + v.id)
         run((v.pinned ? [] : ["--off"]).concat(["--to", d < 0 ? "up" : "down", "--", v.id]), null)
     }
     // A project's row dropped in the sidebar: to is Status.dropPlace's. Said only when it was pinned or unpinned by it

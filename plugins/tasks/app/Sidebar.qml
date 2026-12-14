@@ -24,7 +24,17 @@ AppSidebar {
     property var pinRows: null        // the rows it began in
     readonly property bool dragging: pinFrom >= 0
     // Replaced, the dragged row is gone, and Qt may or may not say the drag ended: it ends here, with nothing moved (#4766)
-    onSourcesChanged: if (dragging && sources !== pinRows) pinCancel()
+    onSourcesChanged: {
+        if (dragging && sources !== pinRows) pinCancel()
+        Qt.callLater(rowSlide.play)          // a project moved with ⌥↑ ⌥↓ slides to its new place (#5162)
+    }
+    // ProjectPins.step remembers the rows before its command; the read after it brings them moved
+    ListSlide {
+        id: rowSlide
+        rows: repeater.parent
+        key: item => item.modelData ? item.modelData.kind + ":" + (item.modelData.id || "") : undefined
+    }
+    readonly property var slide: rowSlide
     function pinCancel() { pinFrom = -1; pinTo = -1; pinRows = null }
     property bool pinAfter: false
     property point pinPoint

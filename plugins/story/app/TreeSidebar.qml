@@ -24,6 +24,15 @@ AppSidebar {
     property bool onePane: false             // opening a file shows it in the tree's place
     readonly property Item storyAnchor: storyRow   // the stories' menu opens under it, from the keys too
     readonly property alias view: list      // ↓ ↑ j k pick the row pointed at in it (AppLook.stepFrom)
+    // ⌥↑ ⌥↓ (shell.qml's move) remember the rows; the read after the move brings them moved, and they slide there (#5162).
+    // By depth and title, as a move renames the files and so changes their ids
+    function slideKey(r) { return r.depth + "|" + r.kind + "|" + r.title }
+    readonly property ListSlide slide: ListSlide {
+        rows: list.contentItem
+        layout: () => list.forceLayout()
+        key: item => item.modelData ? root.slideKey(item.modelData) : undefined
+    }
+    Connections { target: root.store; function onShownChanged() { Qt.callLater(root.slide.play) } }
     ownList: true
     title: "Story"
     titleSize: 19

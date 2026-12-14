@@ -603,7 +603,7 @@ ShellRoot {
             }
             ProjectLook { id: projectLook; c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps }
             TaskRuns { id: taskRuns; c: win.look; app: win; cli: cli; toast: toast; page: taskPage }
-            ProjectPins { id: projectPins; app: win; cli: cli; toast: toast; undos: undoSteps }
+            ProjectPins { id: projectPins; app: win; cli: cli; toast: toast; undos: undoSteps; slide: side.slide }
             ProjectMenu {
                 id: projectMenu
                 c: win.look; app: win; cli: cli; toast: toast; ask: ask; listEdits: listEdits; projectLook: projectLook

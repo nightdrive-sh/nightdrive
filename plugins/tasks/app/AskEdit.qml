@@ -90,8 +90,10 @@ AppPanel {
         const list = questions.slice()
         list.splice(to, 0, list.splice(i, 1)[0])
         current = to
-        save(list, "")
+        // It and the one it passes slide into their places (#5162)
+        slide.move(JSON.stringify(list[to]), () => save(list, ""))
     }
+    ListSlide { id: slide; rows: rowColumn; key: item => item.modelData ? JSON.stringify(item.modelData) : undefined }
     function reset() {
         const before = questions
         cli.run(["ask", "--json", "--reset-questions"], (d, err) => {
@@ -126,6 +128,7 @@ AppPanel {
     }
 
     Column {
+        id: rowColumn
         width: parent.width
         spacing: 2
         Repeater {

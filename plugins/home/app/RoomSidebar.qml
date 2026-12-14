@@ -38,6 +38,13 @@ AppSidebar {
     FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
     contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
 
+    // A room moved with ⌥↑ ⌥↓ (PageEdits.move) slides to its new place once the rooms are read again (#5162)
+    readonly property ListSlide slide: ListSlide {
+        rows: entries.parent
+        key: item => item.modelData ? item.modelData.id : undefined
+    }
+    Connections { target: root.store; function onRoomsChanged() { Qt.callLater(root.slide.play) } }
+
     Repeater {
         id: entries
         model: root.store.rooms

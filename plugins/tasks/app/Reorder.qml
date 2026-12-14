@@ -1,4 +1,5 @@
 import QtQuick
+import qs.kit
 
 // A task moved in its project or in Today (#3874, as the old window's Reorder, #3507): ⌥↑ ⌥↓ the picked one, or a row
 // dragged to another place (TaskLine's DragHandler). Tasks with a due go by it (Status.byDue, Jari 29.11.), so a task
@@ -75,8 +76,10 @@ Item {
         to = near(from, d)
         if (!together(from, to)) return
         const id = app.shown[from].id
-        send(d < 0 ? ["--before", app.shown[to].id] : ["--after", app.shown[to].id], id, from)
+        // It and the row it passes slide into their places (#5162); a drag's drop doesn't, it is there already
+        slide.move(id, () => send(d < 0 ? ["--before", app.shown[to].id] : ["--after", app.shown[to].id], id, from))
     }
+    ListSlide { id: slide; rows: root.view.contentItem; layout: () => root.view.forceLayout(); key: item => item.task ? item.task.id : undefined }
 
     // The rows with the one at `from` (and those open under it) before or after the other, picked, before the files say
     // so; then cli.py writes it
