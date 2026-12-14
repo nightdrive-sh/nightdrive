@@ -99,7 +99,9 @@ the ids it has offered are kept in
 user removed afterwards is never installed again. Whether a new app comes with Nightdrive or would be bloat there (then
 it is `recommended`) is decided for each app. An app that most users wouldn't want on every install, but that is still
 one of Nightdrive's own (built on the apps' kit, Settings › Apps once installed), has `bundled=no`: `install.sh` lists
-it unticked, `nightdrive update` never installs it, and it waits in Install › Recommended (Garage, Forge, Home). Only the repo's own plugins can be apps: `nightdrive update` doesn't
+it unticked, `nightdrive update` never installs it, and it waits in Install › Recommended (Garage, Forge, Home). One
+not ready to recommend yet has `bundled=no` and a description starting with `Preview:` (Chat): it waits in Install ›
+Plugins instead, tagged PREVIEW. Only the repo's own plugins can be apps: `nightdrive update` doesn't
 install an external plugin by its group.
 
 Pick `installed` so it follows what the installer did: a unit that is enabled, a command that exists. A plugin with

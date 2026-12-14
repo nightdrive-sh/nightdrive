@@ -159,10 +159,18 @@ Rectangle {
         color: Theme.caution
         font { family: Theme.font; pixelSize: row.launcher.fontSize - 7; letterSpacing: 1 }
     }
+    Text {      // PREVIEW after an app's name: one of Nightdrive's apps not ready to recommend yet (InstallLevels)
+        id: preTag
+        visible: !!row.modelData.preview && !row.armedNow
+        anchors { left: nameText.left; leftMargin: nameText.contentWidth + 10 + (expTag.visible ? expTag.implicitWidth + 10 : 0); baseline: nameText.baseline }
+        text: "PREVIEW"
+        color: Theme.caution
+        font { family: Theme.font; pixelSize: row.launcher.fontSize - 7; letterSpacing: 1 }
+    }
     Text {      // EXTERNAL: a plugin from elsewhere (nightdrive plugins add), not one of Nightdrive's own
         id: extTag
         visible: !!row.modelData.external && !row.armedNow
-        anchors { left: nameText.left; leftMargin: nameText.contentWidth + 10 + (expTag.visible ? expTag.implicitWidth + 10 : 0); baseline: nameText.baseline }
+        anchors { left: nameText.left; leftMargin: nameText.contentWidth + 10 + (expTag.visible ? expTag.implicitWidth + 10 : 0) + (preTag.visible ? preTag.implicitWidth + 10 : 0); baseline: nameText.baseline }
         text: "EXTERNAL"
         color: Theme.primary
         font { family: Theme.font; pixelSize: row.launcher.fontSize - 7; letterSpacing: 1 }
@@ -171,7 +179,8 @@ Rectangle {
                 // right side keeps its installed / off like the group's own rows
         visible: row.modelData.groupTag !== undefined && !row.armedNow
         anchors { left: nameText.left; baseline: nameText.baseline
-                  leftMargin: nameText.contentWidth + 10 + (expTag.visible ? expTag.implicitWidth + 10 : 0) + (extTag.visible ? extTag.implicitWidth + 10 : 0) }
+                  leftMargin: nameText.contentWidth + 10 + (expTag.visible ? expTag.implicitWidth + 10 : 0) + (preTag.visible ? preTag.implicitWidth + 10 : 0)
+                              + (extTag.visible ? extTag.implicitWidth + 10 : 0) }
         text: visible ? row.modelData.groupTag.toUpperCase() : ""
         color: Theme.primary
         font { family: Theme.font; pixelSize: row.launcher.fontSize - 7; letterSpacing: 1 }

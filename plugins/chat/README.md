@@ -1,17 +1,17 @@
 # Chat
 
 Channels and conversations with one person in one window: talk with people about what you like, without knowing
-anything about IRC, servers or commands. **A prototype**, on real networks (#5149): a
+anything about IRC, servers or commands. **A preview**, on real networks (#5149): a
 [soju](https://codeberg.org/emersion/soju) on this computer stays on them for you, keeps the history, and keeps
-receiving while the window is closed. It has no `plugin.conf` yet, so it is offered nowhere and its command isn't
-linked: open it with `plugins/chat/bin/chat`; `chat demo` shows a made-up world instead, for pictures.
+receiving while the window is closed. It isn't installed by itself: install it from Launcher › System › Install ›
+Plugins (tagged PREVIEW), which builds soju from source (Go 1.26 or later, a few minutes) and puts Chat among the
+apps; `chat demo` shows a made-up world instead, for pictures.
 
 - The sidebar has your channels in one list, whatever network each is on, then a small divider and your conversations with one person. A count is unread lines; a filled badge, a line naming you (or anything from one person). A network's name shows small only beside two channels with the same name.
 - A channel reads quietly, its messages as a feed's posts (a round mark with the initial, the name bold and how long ago, a line between people): joins and leaves folded into one line, one person's lines under one name, a New line where you left off, a divider for each day. Who is here is a panel on the right (`w`), and a click on a name messages that person.
 - A conversation with one person shows as bubbles, as a phone's messages; ⋯ › As a channel shows it as a channel does, to compare. It says when the other one isn't here (a message wouldn't reach them), and that it isn't end-to-end encrypted.
 - Find a channel (`/`, the + by the title): one search over every network, the biggest first, from a list of their channels fetched at most once a day (the first time takes up to a minute). Channels with fewer than three people aren't listed. Add a server… is last, and not there yet.
-- The first start asks for a nickname, then offers #nightdrive and a few more to join; reserving the name comes
-  later, where it matters (Your name on a network). soju joins a network only once you join a channel on it; Find a channel asks every network for its list straight from this computer.
+- The first start asks for a nickname, then offers #nightdrive and a few more to join; reserving the name comes later, where it matters (Your name on a network). soju joins a network only once you join a channel on it; Find a channel asks every network for its list straight from this computer.
 - A message to someone who isn't on the network isn't kept for them: Chat says it wasn't delivered.
 - In a narrow window the parts take turns: up to 1000 px who is here comes in the sidebar's place, and below 620 px one part shows at a time (`Esc` back to the list).
 
@@ -39,18 +39,13 @@ dal.net/kb 450 (read 14.12.2026).
 
 ### Your name on a network
 
-- **Reserving it.** The first time you join a channel on a network, a card above the field offers to reserve your
-  name there, so no one else uses it while you're away; on Libera it also hides your address, and from a VPN or a
-  cloud computer Libera lets in only reserved names. You give an e-mail address, then:
+- **Reserving it.** The first time you join a channel on a network, a card above the field offers to reserve your name there, so no one else uses it while you're away; on Libera it also hides your address, and from a VPN or a cloud computer Libera lets in only reserved names. You give an e-mail address, then:
   - Libera, Rizon: type the code from the mail into the card.
   - DALnet: open the link in the mail.
   - OFTC: one step is on its web page, which the card opens.
   - hackint: not in Chat yet. IRCnet and EFnet (not in the list yet) have no way to reserve a name at all.
-- Chat makes the password and soju keeps it, so every connection after that logs in by itself. You never type it:
-  ⋯ › Show the password shows it when you need it (another app, a phone). Not now on the offer means it isn't asked
-  again; on the code, it is asked again the next time Chat opens, as the mail may still be on its way.
-- **A name someone else has.** Chat says so where it happens: on that network you're `aurora_` for the moment, and
-  the card offers to pick another name there or keep that one. Your other networks keep the name you chose.
+- Chat makes the password and soju keeps it, so every connection after that logs in by itself. You never type it: ⋯ › Show the password shows it when you need it (another app, a phone). Not now on the offer means it isn't asked again; on the code, it is asked again the next time Chat opens, as the mail may still be on its way.
+- **A name someone else has.** Chat says so where it happens: on that network you're `aurora_` for the moment, and the card offers to pick another name there or keep that one. Your other networks keep the name you chose.
 
 ## Keys
 
@@ -73,10 +68,14 @@ dal.net/kb 450 (read 14.12.2026).
 | `chat` | Open Chat, or bring it forward |
 | `chat demo [NICK]` | Open it with a made-up world, as after a while of use (for pictures): the connection stops until `chat restart` |
 | `chat restart`, `chat quit`, `chat log` | After a change to the app; quit; its log |
+| `chat install`, `chat uninstall` | Chat among the apps (the installer's last step), or out of them and off the networks |
 
 ## Where things are
 
 `backend/chatd.py` is the window's connection (its README); soju's data, the nickname, the passwords of the names
 Chat reserved (`names.json`, readable only by you) and the search's list are in `~/.local/share/nightdrive/chat`. soju runs as the user unit `nightdrive-chat-soju`, started by opening Chat (not at
 login yet): `systemctl --user stop nightdrive-chat-soju` takes Chat off the networks. soju and sojuctl are built by
-`backend/build-poc.sh` into `~/.cache/nightdrive/chat/bin`; without them Chat says so.
+`backend/build-poc.sh` (the installer runs it with `--soju-only`) into `~/.cache/nightdrive/chat/bin`; without them
+Chat says so. `chat uninstall` takes Chat out of the apps and off the networks, and leaves its history.
+
+Needs: Go 1.26 or later and a C compiler, to build soju

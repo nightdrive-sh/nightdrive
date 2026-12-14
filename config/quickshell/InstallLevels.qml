@@ -87,11 +87,16 @@ Item {
             // "experimental" in the description becomes a tag after the name (plugins.txt keeps it in the text for install.sh)
             const exp = /\bexperimental\b/i
             const plain = d => d.replace(/\s*\(experimental\)/i, "").replace(/,\s*experimental(?=[;)])/i, "").replace(/\(experimental;\s*/i, "(")
+            // "Preview: …" in an app's description (Chat, #5165): one of Nightdrive's apps not ready to recommend yet. It
+            // becomes a PREVIEW tag, and the app waits in Plugins rather than Recommended while it isn't installed
+            const pre = /^Preview:\s*/i
+            const preview = p => p.group === "app" && pre.test(p.desc)
             // Recommended also has Nightdrive's apps while one isn't installed (as the App Store has Apple's own once removed)
             const inGroup = (p, group) => group === "ndapps" ? p.group === "app" && p.installed
-                                                             : p.group === group || (group === "recommended" && p.group === "app" && !p.installed)
-            const rows = (group, from) => pluginList.filter(p => inGroup(p, group)).map(p => ({ item: { kind: "action", name: p.name, glyph: p.icon, sub: plain(p.desc), installed: p.installed,
-                                                 experimental: exp.test(p.desc), external: p.external,
+                                        : !p.installed && preview(p) ? group === "plugin"
+                                        : p.group === group || (group === "recommended" && p.group === "app" && !p.installed)
+            const rows = (group, from) => pluginList.filter(p => inGroup(p, group)).map(p => ({ item: { kind: "action", name: p.name, glyph: p.icon, sub: plain(p.desc.replace(pre, "")), installed: p.installed,
+                                                 experimental: exp.test(p.desc), preview: preview(p), external: p.external,
                                                  src: "plugin", id: p.id, rerun: true, groupTag: from,
                                                  summary: p.installed ? (p.off ? "off" : group === "ndapps" ? "on" : "installed") : undefined,
                                                  cmd: l.term('"$HOME/.local/bin/nightdrive" plugins install "$1"', p.id) },
