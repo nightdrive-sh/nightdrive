@@ -59,6 +59,28 @@ class ClaudeBeside(unittest.TestCase):
         self.assertEqual(out["about"], ["--note=Work/Plan.md", "--conflict=1"])
         self.assertEqual(files["Work/Plan.md"], out["text"])
 
+    def test_a_heading_changed_elsewhere_stays(self):
+        """The list has the old title a moment longer: the new heading isn't text of the note, so ⌘Z doesn't take it out"""
+        out, files = self.play('''
+            then(() => true, () => { out.old = view.titleLength("# Plan\\n\\nx"); out.fresh = view.titleLength("# Better\\n\\nx")
+                                     out.none = view.titleLength("#tag\\nx")
+                sh("sh", "-c", 'printf "# Better\\n\\nShort.\\n" > "$1"', "sh", ''' + PATH + ''') })
+            then(() => ed.text.includes("Short."), () => { out.head = ed.head; view.undoOutside(false) })
+            then(() => !ed.dirty && still, () => {})
+        ''')
+        self.assertEqual(out, {"old": 8, "fresh": 10, "none": 0, "head": "# Better\n\n"})
+        self.assertEqual(files["Work/Plan.md"], PLAN.replace("# Plan", "# Better"))
+
+    def test_a_file_written_in_two_goes_is_one_step(self):
+        """Emptied and then filled, as a program that writes in place does it: ⌘Z never stops at the empty text"""
+        out, files = self.play('''
+            then(() => true, () => { ed.outside(""); ed.outside("# Plan\\n\\nShort.\\n"); out.now = ed.text
+                                     view.undoOutside(false); out.back = ed.text; ed.keepMine() })
+            then(() => !ed.dirty && still, () => {})
+        ''')
+        self.assertEqual(out, {"now": "# Plan\n\nShort.\n", "back": PLAN})
+        self.assertEqual(files["Work/Plan.md"], PLAN)
+
     def test_a_line_goes_once_the_note_is_saved(self):
         out, files = self.play('''
             then(() => true, () => {

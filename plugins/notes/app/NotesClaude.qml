@@ -19,6 +19,7 @@ ClaudeChat {
     watches: true
     undoes: true
     sayWith: about
+    answerPlaced: true
     emptyTitle: "Ask Claude about your notes"
     emptyText: "It can shorten or tidy the open note, or what you select in it, go on from where you are, and find what you "
                + "have written before. You see a change at once, and ⌘Z takes it back. It deletes nothing."

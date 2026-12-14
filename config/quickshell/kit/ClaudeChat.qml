@@ -19,6 +19,8 @@ FocusScope {
     // Options for say: what the app's command adds to the turn (Forge: its fields), or a function giving them as it goes
     property var sayWith: []
     function extra() { return typeof sayWith === "function" ? sayWith() : sayWith }
+    // The same for an answer to its question, for an app whose window says what "this" is (Notes)
+    property bool answerPlaced: false
     property var toast: null
     property string emptyTitle: ""
     property string emptyText: ""
@@ -139,12 +141,14 @@ FocusScope {
         if (request) answers.push("--request=" + request)
         const sent = said ? outbox.add(key, said, info.thread || [], { said: true, request: request })
                    : chosen && chosen.length ? outbox.answer(key, info.thread || [], ask, chosen, request) : 0
-        cli.run(chat.concat(["permit", "--json"], answers, ["--", (allow === "session" ? "session" : allow ? "allow" : "deny")]), (d, err) => {
+        const to = chat, placed = answerPlaced && answers.length > (request ? 1 : 0)
+        const go = () => cli.run(to.concat(["permit", "--json"], placed ? extra() : [], answers, ["--", (allow === "session" ? "session" : allow ? "allow" : "deny")]), (d, err) => {
             if (sent) outbox.set(key, sent, d ? "sent" : "failed", err)
             else if (!d && toast) toast.show(err, { danger: true })
             if (!d) outbox.answerLost(key)      // the card's buttons work again (#4773)
             read()
         })
+        if (placed) ready(go); else go()
     }
     function retry(line) {
         const again = outbox.again(where, line)

@@ -62,6 +62,8 @@ QtObject {
     readonly property int keep: 200
     readonly property int pause: 1200           // ms: typing after a pause this long is a step of its own
 
+    readonly property int writing: 500          // ms: changes from elsewhere this close are one write of the file
+
     onRawChanged: render(anchor(), area.cursorPosition)
     onCChanged: render(anchor(), area.cursorPosition)
     onWordsChanged: render(anchor(), area.cursorPosition)
@@ -127,7 +129,10 @@ QtObject {
     }
     function step(kind, at) {
         const now = Date.now()
-        const goesOn = kind && kind !== "outside" && kind === lastKind && at === lastEnd && now - lastTime < pause
+        // A program that writes a file in place empties it first, and both were read in: one step, or ⌘Z would stop at
+        // the empty text and save it
+        const goesOn = kind === "outside" ? kind === lastKind && now - lastTime < writing
+                     : kind && kind === lastKind && at === lastEnd && now - lastTime < pause
         lastKind = kind; lastTime = now
         if (goesOn) return
         const u = undos.concat([{ text: text, anchor: anchor(), cursor: area.cursorPosition, kind: kind }])

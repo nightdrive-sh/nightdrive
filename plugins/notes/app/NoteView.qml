@@ -94,10 +94,12 @@ Item {
     }
 
     // The heading the note starts with is its title, which the header shows already: how long it is, with the blank
-    // lines after it, or 0 for none (kept out of the text the editor shows, NoteEditor.split)
+    // lines after it, or 0 for none (kept out of the text the editor shows, NoteEditor.split). As store.title_of reads
+    // it, not compared with the list's title: a heading changed elsewhere comes here before the list has it, and would go
+    // into the text, where ⌘Z took it out of the note (#5131)
     function titleLength(t) {
-        const m = t.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*(\n|$)/)
-        if (!m || !note || m[1] !== note.title) return 0
+        const m = t.match(/^\s*#{1,6}[ \t]+\S[^\n]*(\n|$)/)
+        if (!m) return 0
         return m[0].length + t.slice(m[0].length).match(/^(?:[ \t]*\n)*/)[0].length
     }
     function scroll(d) { editor.scroll(d) }

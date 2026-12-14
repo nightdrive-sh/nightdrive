@@ -24,6 +24,7 @@ Item {
     property int carry: -1                     // the cursor to keep when the open file comes back under a new id
     property bool focusNext: false             // the keyboard into the next file once it has been read
     // Room on the left for a draft line's ✓ and ✕ (DraftLayer)
+    property real corner: 0       // what the window's Claude button takes of the top right corner (#5131)
     readonly property int margin: Math.max(c.compact ? 24 : 64, (width - ed.maxWidth) / 2)
     readonly property string text: ed.text
     readonly property var editor: ed           // for its overlay, whose own ed would hide the id
@@ -102,7 +103,7 @@ Item {
             Text {
                 id: title
                 x: root.margin; anchors.verticalCenter: parent.verticalCenter
-                readonly property real room: Math.min(ed.maxWidth, parent.width - 2 * root.margin) - status.width - 16
+                readonly property real room: Math.min(ed.maxWidth, parent.width - 2 * root.margin) - status.pushed - status.width - 16
                 width: Math.min(implicitWidth, room * 0.7)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
@@ -131,7 +132,8 @@ Item {
             Row {
                 id: status
                 anchors.verticalCenter: parent.verticalCenter
-                x: root.margin + Math.min(ed.maxWidth, parent.width - 2 * root.margin) - width     // at the column's right
+                x: root.margin + Math.min(ed.maxWidth, parent.width - 2 * root.margin) - pushed - width     // at the column's right
+                readonly property real pushed: Math.max(0, root.corner - Math.max(root.margin, parent.width - root.margin - ed.maxWidth))
                 spacing: 8
                 // A character without pictures: its first one added here (with pictures, ＋ ends their row)
                 AppIconButton {

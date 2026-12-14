@@ -297,6 +297,7 @@ ShellRoot {
                 clip: true
                 c: win.look
                 store: store
+                corner: claudeButton.visible ? claudeButton.width + 32 : 0
                 onDone: win.toTree()
                 onMessage: (text, danger) => toast.show(text, { danger: danger })
             }
@@ -325,6 +326,7 @@ ShellRoot {
 
         // While Claude is hidden: in the window's corner, as in every app that has it (#5131)
         ClaudeButton {
+            id: claudeButton
             visible: claude.can && !win.claudeShown
             anchors.right: parent.right; anchors.rightMargin: 24
             anchors.top: parent.top; anchors.topMargin: 20

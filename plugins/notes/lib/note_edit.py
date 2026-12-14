@@ -3,8 +3,8 @@ notes_edit, which no other session has (mcp.json's env).
 
     notes current [--json]                      the note on show as the user last wrote: its text under the title, rev
                                                 (what a change of it is checked against), the selection, the cursor
-    notes change [--json]                       {note, rev, and one of edits, selected, text} on stdin: the note changed,
-                                                in one write
+    notes change [--json]                       {note, rev, and one of edits, selected (with selection,
+                                                its id), text} on stdin: the note changed, in one write
     notes unchange [--json] --expect MD5 ID BACK   a change's undo, while the note is still as it left it
 
 Nothing of the user's is written over: only a note that was on show as they wrote may be changed, only while its file is
@@ -18,6 +18,7 @@ import os
 import re
 import secrets
 import sys
+from collections import Counter
 from pathlib import Path
 
 import note_chat
@@ -52,13 +53,25 @@ def under_title(text):
 
 
 def selected(state, text):
-    """(start, end) of the selection in the text now, or None: where it was, else the only place that has its words"""
+    """(start, end) of the selection in the text now, or None: where it was, else the place of its words, when they were
+    nowhere else in the text it was made in and aren't now (a like line the user didn't select must not become it)"""
     if not state.get("selection"):
         return None
-    start, end, words = state["selection"]
+    start, end, words, once = state["selection"]
     if words and text[start:end] == words:
         return start, end
-    return (text.index(words), text.index(words) + len(words)) if words and text.count(words) == 1 else None
+    return (text.index(words), text.index(words) + len(words)) if once and text.count(words) == 1 else None
+
+
+def selection_id(state):
+    """Names this selection to notes_edit: a line sent while a turn runs brings another, which that turn hasn't read"""
+    return store.digest(json.dumps([state["note"], *state["selection"][:3]]))[:12]
+
+
+def hidden_body(text):
+    """The text under the title as Claude may see it. Masked whole, as the title may be what tells a code ("Bank PIN")"""
+    masked = mask.mask(text)
+    return masked[under_title(masked):] if under_title(text) else masked
 
 
 def current():
@@ -68,15 +81,15 @@ def current():
         return {"note": None, "about": "No note is open in the window."}
     p, text = read(nid)
     at = under_title(text)
-    # As Claude may see it. A piece given apart must be in the whole as hidden: "4821" alone isn't known for a PIN
-    body = mask.mask(text[at:])
+    # A piece given apart must be in the whole as hidden: "4821" alone isn't known for a PIN
+    body = hidden_body(text)
     out = {"note": nid, "title": store.title_of(p, text), "rev": store.digest(text), "text": body, "selection": None}
     span = selected(state, text)
     if state.get("lost") or state.get("selection") and not span:
         out["selection_lost"] = True
     elif span:
         words = text[max(span[0], at):span[1]]
-        out["selection"] = {"text": words} if words in body else {"hidden": True}
+        out["selection"] = {"id": selection_id(state), "text": words} if words in body else {"hidden": True}
     pos = state.get("cursor")
     if pos is not None and not span and at <= pos <= len(text):
         before, after = text[max(at, pos - AROUND):pos], text[pos:pos + AROUND]
@@ -102,12 +115,21 @@ def edited(body, edits):
     return body
 
 
-def guarded(old, new):
-    """Refuses a text that has more of the marks that hide something than the note itself has written in it"""
+def marks(text):
+    return Counter(HIDDEN.findall(mask.mask(text)))
+
+
+def guarded(old, new, head):
+    """Refuses a text that has more of the marks that hide something than the note itself has written in it, and one
+    without a place they hide: Claude can't know what it took out. Also when only the word that tells it is a code went"""
     for m in set(HIDDEN.findall(new)):
         if new.count(m) > old.count(m):
             raise NoteError(f"Nothing was changed: {m} would be written over what it hides from you. Change the text around "
                             "that place with edits, and leave it as it is.")
+    gone = marks(head + old) - marks(head + new)
+    if gone:
+        raise NoteError(f"Nothing was changed: that takes out {', '.join(gone)}, a place hidden from you, or the words that "
+                        "tell what it is. Change the text around it with edits; the user can take it out themselves.")
 
 
 def change(asked):
@@ -134,6 +156,9 @@ def change(asked):
         span = selected(state, text) if nid == state.get("note") else None
         if not span or span[0] < at:
             raise NoteError("Nothing was changed: there is no selection in this note now. Ask the user which part they mean.")
+        if asked.get("selection") != selection_id(state):
+            raise NoteError("Nothing was changed: the user has something else selected now than what you read (selection is "
+                            "its id). notes_open gives it; for the earlier place, use edits.")
         new = plain(text[at:span[0]]) + asked["selected"] + plain(text[span[1]:])
     else:
         new = untitled(asked["text"], head)
@@ -141,7 +166,7 @@ def change(asked):
         raise NoteError("That would empty the note, which isn't done from here: the user can move it to the trash.")
     if body.endswith("\n") and not new.endswith("\n"):
         new += "\n"
-    guarded(body, new)
+    guarded(body, new, head)
     if crlf:
         new = new.replace("\n", "\r\n")
     if head and not body:                       # its heading was all there was
@@ -149,7 +174,10 @@ def change(asked):
     if head + new == text:
         raise NoteError("That leaves the note as it is.")
     back = put_aside(text)
-    return dict(written(nid, head + new, asked["rev"]), back=back)
+    done = dict(written(nid, head + new, asked["rev"]), back=back)
+    if ways == ["selected"]:
+        note_chat.select(state["selection"], span[0], len(new) - len(body) + span[1], head + new)
+    return done
 
 
 def untitled(text, head):
@@ -199,7 +227,7 @@ def main(command, rest, out):
             asked = json.loads(sys.stdin.read())
         except ValueError:
             asked = None
-        if not isinstance(asked, dict) or not all(isinstance(asked.get(k, ""), str) for k in ("note", "rev", "selected", "text")):
+        if not isinstance(asked, dict) or not all(isinstance(asked.get(k, ""), str) for k in ("note", "rev", "selected", "selection", "text")):
             raise NoteError("change takes {note, rev, and one of edits, selected, text} as JSON on stdin.")
         return out(change(asked), as_json, lambda r: f"Changed {r['id']}")
     if len(words) != 4 or words[0] != "--expect":

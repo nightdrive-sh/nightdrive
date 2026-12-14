@@ -83,6 +83,13 @@ class Limits(Case):
         with self.assertRaises(NoteError):
             note_chat.argv("list", [])
 
+    def test_an_answer_says_what_is_on_show(self):
+        a = note_chat.argv("permit", ["--json", "--note=Other.md", "--answer=This one", "--", "allow"])
+        self.assertEqual(a[-6:], ["--json", "--answer=This one", "permit", "notes", "--", "allow"])
+        self.assertEqual(note_chat.showing()["note"], "Other.md")
+        note_chat.argv("permit", ["--json", "--", "allow"])          # a card's Allow: what was on show stays
+        self.assertEqual(note_chat.showing()["note"], "Other.md")
+
     def test_its_tools(self):
         self.assertEqual({t for t in note_chat.TOOLS if not t.startswith("notes_")}, {"tasks_add"})
         tools, problems = {}, []
@@ -135,9 +142,9 @@ class Reads(Case):
     def test_selection_past_an_emoji(self):
         start = PLAN.index("before Friday")
         now = self.show(selection=f"{start}:{start + 13}:{md5(PLAN)}")
-        self.assertEqual(now["selection"], {"text": "before Friday"})
+        self.assertEqual(now["selection"]["text"], "before Friday")
         self.plan.write_text(PLAN.replace("Book", "First, book"))       # the user wrote on above it
-        self.assertEqual(note_edit.current()["selection"], {"text": "before Friday"})
+        self.assertEqual(note_edit.current()["selection"], now["selection"])
         self.plan.write_text(PLAN.replace("before Friday", "soon"))
         now = note_edit.current()
         self.assertEqual((now["selection"], now["selection_lost"]), (None, True))
@@ -179,8 +186,34 @@ class Changes(Case):
     def test_selected(self):
         start = PLAN.index("The summer")
         self.show(selection=f"{start}:{start + 24}:{md5(PLAN)}")
-        self.change(selected="Trip: open.")
+        self.change(selected="Trip: open.", selection=note_edit.current()["selection"]["id"])
         self.assertEqual(self.plan.read_text(), PLAN.replace("The summer trip is open.", "Trip: open."))
+
+    def select(self, text, words):
+        self.plan.write_text(text)
+        at = text.index(words)
+        return self.show(selection=f"{at}:{at + len(words)}:{md5(text)}")["selection"]
+
+    def test_another_selection_meanwhile(self):
+        """A line sent while a turn runs brings its own selection: the turn's text doesn't go there"""
+        text = "# Plan\n\nAlpha long.\n\nBeta.\n"
+        read = self.select(text, "Alpha long.")
+        self.select(text, "Beta.")
+        self.refused("something else selected", selected="Alpha.", selection=read["id"])
+        self.refused("something else selected", selected="Alpha.")
+
+    def test_the_selection_stays_the_users(self):
+        """After a change it is Claude's text, never a like line elsewhere"""
+        text = "# Plan\n\n- milk\n- eggs\n- milk\n"
+        self.change(selected="- oat milk\n", selection=self.select(text, "- milk\n")["id"])
+        now = note_edit.current()["selection"]
+        self.assertEqual(now["text"], "- oat milk\n")
+        self.change(selected="", selection=now["id"])
+        self.assertEqual(self.plan.read_text(), "# Plan\n\n- eggs\n- milk\n")
+        self.assertIsNone(note_edit.current()["selection"])
+        self.select(text, "- milk\n")
+        self.plan.write_text("# Plan\n\n- eggs\n- milk\n")         # taken out elsewhere
+        self.assertTrue(note_edit.current()["selection_lost"])
 
     def test_the_title_stays(self):
         self.show()
@@ -227,6 +260,20 @@ class Changes(Case):
         self.refused("hides from you", text=now["text"].replace(" today", ""))
         self.change(edits=[{"old": " today", "new": ""}])
         self.assertEqual(self.plan.read_text(), "# Door\n\nPIN 4821\n\nCall the janitor.\n")
+
+    def test_a_hidden_code_is_never_taken_out(self):
+        text = "# Plan\n\nLong, long.\nPassword: hunter2xyz\nMore.\n"
+        self.plan.write_text(text)
+        self.show()
+        self.refused("hidden from you", text="Short.\n")
+        self.refused("hidden from you", edits=[{"old": "Password: ", "new": ""}])
+        read = self.select(text, "Password: hunter2xyz\nMore.")
+        self.assertEqual(read, {"hidden": True})
+        self.refused("something else|hidden from you", selected="More.", selection="")
+
+    def test_a_code_the_title_tells(self):
+        self.plan.write_text("# Bank PIN\n\n4821\n")
+        self.assertNotIn("4821", json.dumps(self.show()))
 
     def test_never_emptied(self):
         self.show()
