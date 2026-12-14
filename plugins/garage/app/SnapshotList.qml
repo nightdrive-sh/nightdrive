@@ -26,6 +26,11 @@ ColumnLayout {
     signal askConfirm(string question, string detail, string action, string glyph, var done)
     signal leave()
     spacing: 10
+    // A row's text starts this far inside its ground, and the list goes as far out of the page's column on both sides:
+    // the names line up with the title and the page's other text, and the highlight reaches past them. The page's own
+    // margin (VmPage.indent, 32 at its smallest) is wider, so nothing cuts the highlight, in a narrow window either
+    readonly property int inset: 14
+    readonly property int rowHeight: 36
 
     onVmNameChanged: current = 0
     onSnapsChanged: {
@@ -117,20 +122,21 @@ ColumnLayout {
     Item {
         visible: root.savingHere
         Layout.fillWidth: true
-        Layout.preferredHeight: 32
+        Layout.leftMargin: -root.inset; Layout.rightMargin: -root.inset
+        Layout.preferredHeight: root.rowHeight
         Layout.bottomMargin: 2 - root.spacing   // as close to the rows under it as they are to each other
         Row {
-            x: 14; anchors.verticalCenter: parent.verticalCenter
+            x: root.inset; anchors.verticalCenter: parent.verticalCenter
             spacing: 12
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.saving ? root.saving.name : ""
-                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Saving snapshot…"
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
             }
         }
     }
@@ -140,7 +146,8 @@ ColumnLayout {
         TouchScroll { view: list }
         visible: root.snaps.length > 0
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, 260)
+        Layout.leftMargin: -root.inset; Layout.rightMargin: -root.inset
+        Layout.preferredHeight: Math.min(contentHeight, 290)    // 7 rows and a part of the next: there is more
         // Only while it scrolls: clipped, the rows' tips would be cut off at its edges
         clip: contentHeight > height
         z: 2
@@ -175,7 +182,7 @@ ColumnLayout {
             required property var modelData
             required property int index
             c: root.c
-            height: 32
+            height: root.rowHeight
             // Over the next row, which its tips reach (below it; the last row's above it, into the one before)
             z: hovered || selected ? 1 : 0
             readonly property string tipSide: index === root.snaps.length - 1 && index > 0 ? "above" : "below"
@@ -189,20 +196,20 @@ ColumnLayout {
             }
             // Its name, then when it was taken and the space it alone keeps (garage-ctl list's size), close after it
             Row {
-                x: 14; anchors.verticalCenter: parent.verticalCenter
+                x: root.inset; anchors.verticalCenter: parent.verticalCenter
                 spacing: 12
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, tools.x - 40 - about.implicitWidth)
                     elide: Text.ElideRight
                     text: row.modelData.name
-                    color: row.selected ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
+                    color: row.selected ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
                 }
                 Text {
                     id: about
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.when(row.modelData.date) + (row.modelData.size != null ? "  ·  " + root.bytes(row.modelData.size) : "")
-                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
+                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
             }
             // Under the pointer or picked; kept in place while hidden
@@ -211,22 +218,22 @@ ColumnLayout {
                 anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
                 opacity: row.hovered || row.selected ? 1 : 0
                 AppIconButton {
-                    c: root.c; glyph: "rotate-ccw"; glyphSize: 12; tip: "Restore"; keys: "⏎"; tipSide: row.tipSide; tipAlign: "right"
+                    c: root.c; glyph: "rotate-ccw"; glyphSize: 14; tip: "Restore"; keys: "⏎"; tipSide: row.tipSide; tipAlign: "right"
                     enabled: parent.opacity > 0
                     onClicked: root.restore(row.index)
                 }
                 AppIconButton {
-                    c: root.c; glyph: "pencil"; glyphSize: 12; tip: "Rename"; keys: "r"; tipSide: row.tipSide; tipAlign: "right"
+                    c: root.c; glyph: "pencil"; glyphSize: 14; tip: "Rename"; keys: "r"; tipSide: row.tipSide; tipAlign: "right"
                     enabled: parent.opacity > 0
                     onClicked: root.rename(row.index)
                 }
                 AppIconButton {
-                    c: root.c; glyph: "copy"; glyphSize: 12; tip: "Duplicate"; keys: "c"; tipSide: row.tipSide; tipAlign: "right"
+                    c: root.c; glyph: "copy"; glyphSize: 14; tip: "Duplicate"; keys: "c"; tipSide: row.tipSide; tipAlign: "right"
                     enabled: parent.opacity > 0
                     onClicked: root.duplicate(row.index)
                 }
                 AppIconButton {
-                    c: root.c; glyph: "trash-2"; glyphSize: 12; tip: "Delete"; keys: "d"; tipSide: row.tipSide; tipAlign: "right"
+                    c: root.c; glyph: "trash-2"; glyphSize: 14; tip: "Delete"; keys: "d"; tipSide: row.tipSide; tipAlign: "right"
                     enabled: parent.opacity > 0
                     onClicked: root.remove(row.index)
                 }
