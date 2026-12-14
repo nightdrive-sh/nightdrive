@@ -7,8 +7,8 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
   1. size guard: each commit since the base (as its commit-msg hook would, Size-guard: trailers pass) and the working tree
   2. syntax: bash -n, ast.parse and JSON for the changed scripts and data; shellcheck against check.py's baseline
   3. secrets: gitleaks over the commits since the base, as CI has it over the whole history (#4572)
-  4. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, or a test naming the file),
-     each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
+  4. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, a test naming the file, or
+     one whose "# verify-scans:" line has a glob matching it: a test of every file of a folder, #5150), each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
   5. plugin check, when a plugin changed (in a throwaway home, as CI)
   6. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
   7. app load: each app (plugins/*/app) whose QML the change touches, the kit's through its links too, started
@@ -174,10 +174,37 @@ def area(f):
     return "/".join(parts[:2]) if parts[0] in ("plugins", "config") and len(parts) > 2 else parts[0]
 
 
+# A test that checks every file of a folder (each kit Text says its textFormat) names none of them, so neither its
+# name nor the file's finds it: it says what it scans in a line of its own, globs from the repo's root (#5150)
+SCANS = re.compile(r"(?m)^#\s*verify-scans:(.*)$")
+
+
+def glob_re(pattern):
+    """A glob as a regex on a repo path: * and ? stay within a folder, **/ is any number of them"""
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif pattern[i] == "?":
+            out, i = out + "[^/]", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return re.compile(out)
+
+
+def scans(text):
+    """The globs a test's "# verify-scans:" lines name"""
+    return [glob_re(g) for line in SCANS.findall(text) for g in line.split()]
+
+
 def related_tests(root, files, all_tests):
-    """The tests of the changed files: changed tests, X_test.py beside a changed X, and tests that name a changed file."""
+    """The tests of the changed files: changed tests, X_test.py beside a changed X, tests that name a changed file, and
+    tests whose verify-scans globs match one."""
     tracked = set(all_tests)
     picked = {f for f in files if f in tracked}
+    code = [f for f in files if f not in tracked and not f.endswith(".md")]
     wanted = []   # (regex for the file's name, the area a test must be in or None for any)
     for f in files:
         if f in tracked or f.endswith(".md"):
@@ -200,14 +227,14 @@ def related_tests(root, files, all_tests):
         if t in picked:
             continue
         pats = [p for p, a in wanted if a is None or t.startswith(a + "/")]
-        if not pats:
+        if not pats and not code:
             continue
         try:
             with open(os.path.join(root, t), encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
         except OSError:
             continue
-        if any(p.search(text) for p in pats):
+        if any(p.search(text) for p in pats) or any(g.fullmatch(f) for g in scans(text) for f in code):
             picked.add(t)
     return sorted(picked)
 

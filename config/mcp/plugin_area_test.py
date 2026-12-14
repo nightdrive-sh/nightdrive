@@ -3,6 +3,7 @@
 In `nightdrive` its reads would run even on Strict, in `mail` under the rules the user set for Mail, and Access would
 show them on that row. The repository's own plugins (Mail's tools in `mail`) are as before."""
 
+# verify-scans: config/mcp/tools/*.json plugins/*/mcp.json
 import json
 import re
 import sys

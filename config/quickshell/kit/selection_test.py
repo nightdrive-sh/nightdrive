@@ -8,6 +8,7 @@ shows on any surface (#4001). An app's own TextEdit or TextInput sets them itsel
 QML and names each TextEdit and TextInput that doesn't take them. Mail's HTML on light paper has a light selection of
 its own (`paperSelection`, from the theme's colour too) beside them."""
 
+# verify-scans: plugins/*/app/**/*.qml config/quickshell/kit/*.qml config/welcome/*.qml config/claude-access/*.qml config/displays/*.qml
 import re
 import unittest
 from pathlib import Path

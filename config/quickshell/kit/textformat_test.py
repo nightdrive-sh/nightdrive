@@ -9,6 +9,7 @@ request to their server: the message was opened. Each says what it shows, PlainT
 
 Run through `.github/ci/check.py --test config/quickshell/kit/textformat_test.py`."""
 
+# verify-scans: config/quickshell/kit/*.qml
 import re
 import unittest
 from pathlib import Path

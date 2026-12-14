@@ -67,6 +67,7 @@ AppPanel {
     Row {
         spacing: 12
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(root.icon || root.plain)
             font.family: Icons.familyLight; font.pixelSize: 26
@@ -82,6 +83,7 @@ AppPanel {
         }
     }
     Text {
+        textFormat: Text.PlainText
         text: "COLOUR"
         font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold; font.letterSpacing: 1.1
         color: root.c.faint
@@ -98,6 +100,7 @@ AppPanel {
         onClicked: i => { root.forceActiveFocus(); root.colorAt = i; root.color = root.swatches[i].color }
     }
     Text {
+        textFormat: Text.PlainText
         text: "ICON"
         font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold; font.letterSpacing: 1.1
         color: root.c.faint

@@ -3,6 +3,7 @@
 -- came before it in the template, or it is the value of a group's [option, {name}] pair (#1930); and every tool's
 templates, the core's and every plugin's, still expand with values they take."""
 
+# verify-scans: config/mcp/tools/*.json plugins/*/mcp.json
 import json
 import sys
 import unittest

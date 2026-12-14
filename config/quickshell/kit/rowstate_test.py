@@ -7,6 +7,7 @@ With nothing marked the cursor keeps its plain fill. The marks count in and out 
 Real AppRows in a Quickshell window, offscreen, the answers back as JSON. Run it with
 `.github/ci/check.py --test config/quickshell/kit/rowstate_test.py`."""
 
+# verify-scans: plugins/*/app/**/*.qml
 import json
 import os
 import re

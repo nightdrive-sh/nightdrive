@@ -9,6 +9,7 @@ and PENDING may only shrink. A Shared.like row may hold some of its ids' keys an
 other shared key. The list's body is JSON between two marker lines, read here without Quickshell; the helpers
 run in Quickshell (offscreen) when it is there."""
 
+# verify-scans: plugins/**/*.qml config/**/*.qml
 import json
 import os
 import re

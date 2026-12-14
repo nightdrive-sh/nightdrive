@@ -2,6 +2,7 @@
 
 Without one, `nightdrive testwin keys` has to give the window Hyprland's focus for its keys, and the window the user is
 in blinks inactive each time a session types into its test window (kit/AppTestKeys.qml)."""
+# verify-scans: plugins/*/app/*.qml config/welcome/*.qml config/displays/*.qml config/claude-access/*.qml
 import pathlib
 import re
 import unittest

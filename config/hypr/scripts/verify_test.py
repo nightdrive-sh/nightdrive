@@ -26,6 +26,8 @@ TESTS = {
     "config/hypr/scripts/arrange_layout_test.py": "SCRIPT = 'arrange-layout'\n",
     "config/hypr/scripts/other_test.py": "runs scripts/arrange-layout and says verify\n",
     "config/inbox/store_test.py": "nothing\n",
+    "config/quickshell/kit/textformat_test.py": '"""doc"""\n# verify-scans: config/quickshell/kit/*.qml\nimport re\n',
+    "config/quickshell/kit/rowstate_test.py": "# verify-scans: plugins/*/app/**/*.qml config/welcome/*.qml\n",
 }
 
 
@@ -61,6 +63,28 @@ class RelatedTestsTest(unittest.TestCase):
 
     def test_docs_pick_none(self):
         self.assertEqual(self.related("plugins/tasks/README.md"), [])
+
+    def test_a_folder_scan_runs_for_a_file_of_its_folder(self):
+        # A kit Text without textFormat (#5127) is textformat_test's, which names no kit file (#5150)
+        self.assertEqual(self.related("config/quickshell/kit/AppIconPanel.qml"),
+                         ["config/quickshell/kit/textformat_test.py"])
+
+    def test_a_scan_glob_keeps_to_its_folders(self):
+        self.assertEqual(self.related("config/quickshell/kit/sub/Deeper.qml"), [])
+        self.assertEqual(self.related("config/quickshell/kit/Theme.js"), [])
+        self.assertEqual(self.related("config/welcome/Page.qml"), ["config/quickshell/kit/rowstate_test.py"])
+
+    def test_double_star_is_any_depth(self):
+        for f in ("plugins/mail/app/Row.qml", "plugins/mail/app/parts/deep/Row.qml"):
+            self.assertEqual(self.related(f), ["config/quickshell/kit/rowstate_test.py"], f)
+        self.assertEqual(self.related("plugins/mail/lib/Row.qml"), [])
+
+    def test_the_repos_folder_tests_say_what_they_scan(self):
+        # The real textformat_test carries its line: verify on a change like e38f9150 runs it
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(SCRIPT))))
+        with open(os.path.join(repo, "config/quickshell/kit/textformat_test.py")) as f:
+            globs = verify.scans(f.read())
+        self.assertTrue(any(g.fullmatch("config/quickshell/kit/AppIconPanel.qml") for g in globs))
 
     def test_area(self):
         self.assertEqual(verify.area("plugins/tasks/lib/cli.py"), "plugins/tasks")
