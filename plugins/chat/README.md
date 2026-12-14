@@ -4,7 +4,7 @@ Channels and conversations with one person in one window: talk with people about
 anything about IRC, servers or commands. **A preview**, on real networks (#5149): a
 [soju](https://codeberg.org/emersion/soju) on this computer stays on them for you, keeps the history, and keeps
 receiving while the window is closed. It isn't installed by itself: install it from Launcher › System › Install ›
-Plugins (tagged PREVIEW), which builds soju from source (Go 1.26 or later, a few minutes) and puts Chat among the
+Plugins (tagged PREVIEW), which builds soju from source (Go 1.26 or later, a minute or so) and puts Chat among the
 apps; `chat demo` shows a made-up world instead, for pictures.
 
 - The sidebar has your channels in one list, whatever network each is on, then a small divider and your conversations with one person. A count is unread lines; a filled badge, a line naming you (or anything from one person). A network's name shows small only beside two channels with the same name.

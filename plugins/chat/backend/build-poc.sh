@@ -26,14 +26,25 @@ trap 'rm -rf "$work"' EXIT
 export GOPATH=$work/go GOCACHE=$work/cache GOFLAGS=-modcacherw GOTOOLCHAIN=local
 mkdir -p "$BIN"
 
-git clone -q --depth 1 --branch "$SOJU_TAG" https://codeberg.org/emersion/soju.git "$work/soju"
+# A shallow clone of an annotated tag warns "refs/tags/… is not a commit!" every time: harmless (the commit is checked
+# below), but it read as an error in the installer's terminal, so it goes, with git's detached-HEAD advice
+clone() {
+  { git -c advice.detachedHead=false clone -q --depth 1 --branch "$1" "$2" "$3" 2>&1 1>&3 \
+      | { grep -v 'is not a commit!' >&2 || true; }; } 3>&1
+}
+# go build prints a line for every module it downloads; go mod download fetches them quietly first
+build() { (cd "$1" && go mod download && shift && "$@"); }
+
+echo "Building soju $SOJU_TAG from source into $BIN (a minute or so)…"
+clone "$SOJU_TAG" https://codeberg.org/emersion/soju.git "$work/soju"
 check() { [ "$(git -C "$1" rev-parse HEAD)" = "$2" ] || { echo "$1: not the pinned commit $2" >&2; exit 1; }; }
 check "$work/soju" "$SOJU_COMMIT"
-(cd "$work/soju" && go build -trimpath -ldflags='-s -w' -o "$BIN/" ./cmd/soju ./cmd/sojuctl)
+build "$work/soju" go build -trimpath -ldflags='-s -w' -o "$BIN/" ./cmd/soju ./cmd/sojuctl
 echo "$SOJU_COMMIT" > "$STAMP"
 if ((!soju_only)); then
-  git clone -q --depth 1 --branch "$ERGO_TAG" https://github.com/ergochat/ergo.git "$work/ergo"
+  echo "Building Ergo $ERGO_TAG (the tests' networks)…"
+  clone "$ERGO_TAG" https://github.com/ergochat/ergo.git "$work/ergo"
   check "$work/ergo" "$ERGO_COMMIT"
-  (cd "$work/ergo" && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$BIN/ergo" .)
+  CGO_ENABLED=0 build "$work/ergo" go build -trimpath -ldflags='-s -w' -o "$BIN/ergo" .
 fi
 ls -l "$BIN"
