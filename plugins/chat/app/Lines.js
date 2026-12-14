@@ -4,10 +4,10 @@
 // leaves folded into one quiet line ("otso, lumi and 2 others joined"). Pure, for lines_test.py.
 //
 //   build(messages, read, me, gap) → [{ type: "day", time } | { type: "new" } | { type: "events", text }
-//                                     | { type: "msg", from, text, time, kind, head, last, mine, pause }]
+//                                     | { type: "msg", from, text, time, kind, head, last, mine, pause, top }]
 // head: the first of a run (its name and time show); last: the last of one (room after it); pause: the first after a
 // quiet half hour or more, or of its day (bubbles show the time only there, as a phone does). gap: minutes after which
-// the same person starts a new run (5).
+// the same person starts a new run (5). top: another message just before it, not a divider (a post's line between).
 
 function sameDay(a, b) {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -48,8 +48,9 @@ function build(messages, read, me, gap) {
         const head = !prev || prev.from !== m.from || at - new Date(prev.time) > most || m.kind === "action" || prev.kind === "action"
         if (head || !said || at - new Date(said.time) > 30 * 60000) close()
         const pause = !said || !sameDay(new Date(said.time), at) || at - new Date(said.time) > 30 * 60000
+        const top = out.length > 0 && out[out.length - 1].type === "msg"
         out.push({ type: "msg", from: m.from, text: m.text, time: m.time, kind: m.kind, head: head || pause, last: false,
-                   mine: m.from === me, pause: pause })
+                   mine: m.from === me, pause: pause, top: top })
         prev = m
         said = m
     })

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// The first start (#5147): the whole window, two steps. First a nickname, how others see you; then places to begin,
+// The first start (#5147): the whole window, two steps, in a column centred in a wide window, its text to the left. First a nickname, how others see you; then places to begin,
 // Nightdrive's own channel picked, a few more offered. No servers, no commands: what the real connection does behind
 // it (a nickname's reservation, the network) stays out of sight.
 Rectangle {
@@ -48,6 +48,15 @@ Rectangle {
         }
     }
 
+    // The app's name where every app has it, the sidebar's place (AppSidebar's title), not over the content
+    AppTitle {
+        z: 1
+        x: root.c.compact ? 24 : 28
+        y: (62 - height) / 2
+        c: root.c
+        text: "Chat"
+    }
+
     Flickable {
         anchors.fill: parent
         contentHeight: Math.max(height, col.implicitHeight + 80)
@@ -60,21 +69,18 @@ Rectangle {
             y: Math.max(40, (parent.height - implicitHeight) / 2 - 20)
             spacing: 0
 
-            AppTitle { c: root.c; text: "Chat"; pixelSize: 26; Layout.alignment: Qt.AlignHCenter }
             Text {
                 Layout.fillWidth: true
-                Layout.topMargin: 22
-                horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
                 text: root.stepAt === 0 ? "Talk with people about what you like" : "Places to begin"
-                font.family: root.c.font; font.pixelSize: Theme.size.display; font.weight: Theme.weight.demibold
+                font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold
+                font.letterSpacing: -0.4
                 color: root.c.title
             }
             Text {
                 Layout.fillWidth: true
                 Layout.topMargin: 10
-                horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
                 text: root.stepAt === 0

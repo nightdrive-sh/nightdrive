@@ -62,6 +62,8 @@ Item {
             if (root.visible) root.chat.seen(root.id)
         }
     }
+    // The column the lines keep in a wide pane, centred (MessageLine's and BubbleLine's), for the dividers to match
+    function side(w) { return Math.max(26, (w - (bubbles ? 760 : 720)) / 2) }
     function scroll(pages) { list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY + pages * list.height * 0.85)) }
 
     ColumnLayout {
@@ -187,7 +189,7 @@ Item {
         Item {
             implicitHeight: 40
             readonly property var line: parent ? parent.modelData : null
-            Rectangle { anchors.verticalCenter: parent.verticalCenter; x: 26; width: parent.width - 52; height: 1; color: root.c.divider }
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; x: root.side(parent.width); width: parent.width - 2 * x; height: 1; color: root.c.divider }
             Rectangle {
                 anchors.centerIn: parent
                 width: dayText.implicitWidth + 20; height: 20; radius: 10
@@ -214,10 +216,10 @@ Item {
         id: newLine
         Item {
             implicitHeight: 28
-            Rectangle { anchors.verticalCenter: parent.verticalCenter; x: 26; width: parent.width - 52; height: 1; color: root.c.primary; opacity: 0.6 }
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; x: root.side(parent.width); width: parent.width - 2 * x; height: 1; color: root.c.primary; opacity: 0.6 }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right; anchors.rightMargin: 26
+                anchors.right: parent.right; anchors.rightMargin: root.side(parent.width)
                 width: newText.implicitWidth + 14; height: 18; radius: 9
                 color: root.c.solid
                 Text {
@@ -236,7 +238,8 @@ Item {
             implicitHeight: 24
             readonly property var line: parent ? parent.modelData : null
             Text {
-                x: 26; width: parent.width - 52
+                // In line with the posts' text, past their marks (MessageLine's textX); bubbles have none
+                x: root.side(parent.width) + (root.bubbles ? 0 : 50); width: parent.width - x - root.side(parent.width)
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
                 textFormat: Text.PlainText

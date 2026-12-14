@@ -3,64 +3,93 @@ import qs
 import qs.kit
 import "Nick.js" as Nick
 
-// A message as a channel shows it (#5147), and a conversation with one person "like a channel": the name and the time
-// over the first of a run, the rest under it with no name. A line naming the user has a bar in the theme's colour at
-// its left. An action (/me) is one quiet line in italics. A click on the name: what can be done with that person.
+// A message as a channel shows it (#5147), and a conversation with one person "like a channel", in the way of a social
+// feed's posts (Threads, Jari's pick): a run starts with a round mark of the person (their initial in their colour:
+// IRC has no pictures), their name bold and how long ago faint on one line, the text a size up under it, and a thin line
+// between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
+// the column stays a readable width, centred, its text to the left. A line naming the user is tinted, with a bar in the
+// theme's colour; an action (/me) is one quiet line in italics. A click on the name or the mark: that person's menu.
 Item {
     id: root
     required property QtObject c
     required property var line
-    property real most: 760              // the text's widest: long lines are hard to read
     property var linkMenu: null
     property bool named: false            // it names the user
     signal nickClicked(Item anchor, string nick)
-    readonly property real gutter: 26
-    implicitHeight: col.implicitHeight + (line.head ? 10 : 2) + (line.last ? 6 : 0)
+    readonly property real column: 720    // the whole post's widest: long lines are hard to read
+    readonly property real side: Math.max(26, (width - column) / 2)
+    readonly property int mark: 36
+    readonly property real textX: side + mark + 14
+    readonly property bool action: line.kind === "action"
+    implicitHeight: col.y + col.implicitHeight + (line.last ? 16 : 4)
 
+    // Between runs: a post's line, where another post came just before (Lines.js' top)
+    Rectangle {
+        visible: root.line.head && !!root.line.top
+        x: root.side; width: Math.min(root.width - 2 * root.side, root.column); height: 1
+        color: root.c.divider
+    }
     Rectangle {
         visible: root.named
-        x: root.gutter - 12; y: col.y - 2
-        width: Math.min(root.width - x - 8, root.most + 24); height: col.implicitHeight + 4
-        radius: 6
+        x: root.textX - 12; y: col.y - 4
+        width: Math.min(root.width - x - root.side + 12, root.column - root.mark - 2); height: col.implicitHeight + 8
+        radius: 8
         color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.10)
         Rectangle { width: 3; height: parent.height; radius: 1.5; color: root.c.primary }
     }
+    // The person's mark: their initial in their colour
+    Rectangle {
+        id: avatar
+        visible: root.line.head && !root.action
+        x: root.side; y: col.y + 1
+        width: root.mark; height: root.mark; radius: root.mark / 2
+        color: root.line.mine ? root.c.raised : Nick.color(root.line.from)
+        Text {
+            anchors.centerIn: parent
+            textFormat: Text.PlainText
+            text: root.line.from.replace(/^[^A-Za-z0-9]+/, "").charAt(0).toUpperCase()
+            font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.demibold
+            color: root.line.mine ? root.c.title : root.c.solid
+        }
+        HoverHandler { cursorShape: root.line.mine ? Qt.ArrowCursor : Qt.PointingHandCursor }
+        TapHandler { onTapped: root.nickClicked(avatar, root.line.from) }
+    }
     Column {
         id: col
-        x: root.gutter
-        y: root.line.head ? 10 : 2
-        width: Math.min(root.width - x - 24, root.most)
-        spacing: 3
+        x: root.textX
+        y: root.line.head ? 18 : 6
+        width: Math.min(root.width - x - root.side, root.column - root.mark - 14)
+        spacing: 4
         Row {
-            visible: root.line.head && root.line.kind !== "action"
+            visible: root.line.head && !root.action
             spacing: 8
             Text {
                 id: nick
                 textFormat: Text.PlainText
                 text: root.line.from
-                font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
-                color: root.line.mine ? root.c.title : Nick.color(root.line.from)
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
+                color: root.c.title
+                HoverHandler { cursorShape: root.line.mine ? Qt.ArrowCursor : Qt.PointingHandCursor }
                 TapHandler { onTapped: root.nickClicked(nick, root.line.from) }
             }
             Text {
                 anchors.baseline: nick.baseline
                 textFormat: Text.PlainText
-                text: Regional.format(root.line.time, "time")
-                font.family: root.c.font; font.pixelSize: Theme.size.caption
+                text: Regional.age(root.line.time)
+                font.family: root.c.font; font.pixelSize: Theme.size.body
                 color: root.c.faint
             }
         }
         AppText {
             width: parent.width
             c: root.c
-            content: root.line.kind === "action" ? root.line.from + " " + root.line.text : root.line.text
+            content: root.action ? root.line.from + " " + root.line.text : root.line.text
             links: true
             linkMenu: root.linkMenu
-            lineHeight: 1.3
-            font.pixelSize: Theme.size.text
-            font.italic: root.line.kind === "action"
-            color: root.line.kind === "action" ? root.c.dim : root.c.body
+            lineHeight: 1.35
+            font.pixelSize: root.action ? Theme.size.text : Theme.size.lead
+            font.italic: root.action
+            color: root.action ? root.c.dim : root.c.body
             onLinkActivated: link => Qt.openUrlExternally(link)
         }
     }

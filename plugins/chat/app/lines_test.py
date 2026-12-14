@@ -52,6 +52,7 @@ class Lines(unittest.TestCase):
         self.assertEqual([o["type"] for o in out], ["day", "msg", "msg", "msg"])
         self.assertEqual([o["head"] for o in out[1:]], [True, False, True])
         self.assertEqual([o["last"] for o in out[1:]], [False, True, True])
+        self.assertEqual([o["top"] for o in out[1:]], [False, True, True])     # no line under the day's divider
 
     def test_a_long_gap_starts_a_new_run(self):
         out = build([msg("10:00", "otso"), msg("10:20", "otso")])
