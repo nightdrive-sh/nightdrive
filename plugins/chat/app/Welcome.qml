@@ -100,7 +100,7 @@ Rectangle {
                 Layout.topMargin: 30
                 textFormat: Text.PlainText
                 text: "Nickname"
-                font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+                font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
                 color: root.c.title
             }
             AppField {
