@@ -84,11 +84,13 @@ FloatingWindow {
         }
     }
     Shortcut { sequences: ["Meta+Shift+C", "Ctrl+Shift+C"]; onActivated: win.compose("claude", mw.msgs) }
+    Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; onActivated: source.show(mw.msgs) }     // as in Mail's window
+    SourcePanel { id: source; win: mw.win; behind: thread; returnFocus: thread }
     KeySheet {
         id: keys
         c: win.look
         groups: [
-            { title: "Read", keys: [Shared.like("move", "↑ ↓", "Scroll"), ["Space ⇧Space", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"], Shared.like("close", "Esc  ⌘W", "Close the window")] },
+            { title: "Read", keys: [Shared.like("move", "↑ ↓", "Scroll"), ["Space ⇧Space", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"], ["⌘⌥U", "The message's source, all its headers"], Shared.like("close", "Esc  ⌘W", "Close the window")] },
             { title: "Write", keys: [["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"], ["⌘⇧C", "Reply with Claude"]] }
         ]
     }

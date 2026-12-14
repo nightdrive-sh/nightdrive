@@ -393,7 +393,7 @@ ShellRoot {
 
         // Mac Mail's keys, with ⌘⇧C (Ctrl+Shift+C) for Claude's reply. Nightdrive sends ⌘Z ⌘R ⌘F to apps as Ctrl+…, which are also the PC mail apps' keys;
         // ⌘N, ⌘B and ⌘⇧C arrive as Super (Meta) + the key. ⌘⏎ opens a terminal, so sending stays Ctrl+⏎.
-        Shortcut { sequences: ["/", "Ctrl+F"]; onActivated: win.search.forceActiveFocus() }
+        Shortcut { sequences: ["/", "Ctrl+F"]; enabled: !sourcePanel.shown; onActivated: win.search.forceActiveFocus() }   // the source finds in itself
         // ⌥F: the search in all folders, or only the one picked (Search.qml)
         Shortcut { sequence: "Alt+F"; enabled: finder.on; onActivated: finder.toggle() }
         Shortcut { sequences: ["Meta+Shift+C", "Ctrl+Shift+C"]; onActivated: win.compose("claude") }
@@ -406,6 +406,14 @@ ShellRoot {
         Shortcut { sequences: ["Meta+,", "Ctrl+,"]; onActivated: win.showSettings = !win.showSettings }
         Shortcut { sequence: "Ctrl+Z"; onActivated: ops.undo() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.foldersChoice = !win.showFolders }
+        // ⌘⌥U: the open message's source, as Mac Mail's Raw Source (SourcePanel.qml, #5077)
+        Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; enabled: !win.showSettings; onActivated: win.viewSource(win.messages) }
+        // In a narrow window the list alone shows no thread: then the one the list is on (its newest message, source.py)
+        function viewSource(msgs) {
+            const ts = targets()
+            if (!(msgs || []).length && ts.length === 1) sourcePanel.open("thread:" + ts[0].thread)
+            else sourcePanel.show(msgs)
+        }
 
         RowLayout {
             id: content          // what a panel turns off while it shows (AppPanel.behind)
@@ -462,6 +470,7 @@ ShellRoot {
         SettingsPanel { id: settingsPanel; behind: content; win: win }
         ConfirmPanel { id: confirmPanel; behind: content; win: win }
         SetupPanel { id: setupPanel; behind: content; win: win }
+        SourcePanel { id: sourcePanel; behind: content; win: win }
         AppToast { id: toast; c: win.look }
         RowMenu { id: rowMenu; win: win; ops: ops }   // a right click on a thread (#4296)
         AppMenu { id: sortMenu; c: win.look; placeholder: "Folder"; menuWidth: 380; onPicked: item => item.run() }
@@ -470,7 +479,7 @@ ShellRoot {
         property alias cheats: sheet.shown
 
         readonly property var keyHelp: [
-            { title: "Read", keys: [Shared.line("move"), Shared.line("ends"), Shared.line("open", "Open in a window"), Shared.like(["close", "back"], "Esc  ←  h", "Back to the list (narrow window)"), ["PgUp PgDn", "In the list alone: a page in it"], Shared.like("move", "↑ ↓", "In the thread alone: scroll it"), ["Space ⇧Space  PgDn PgUp", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"],
+            { title: "Read", keys: [Shared.line("move"), Shared.line("ends"), Shared.line("open", "Open in a window"), Shared.like(["close", "back"], "Esc  ←  h", "Back to the list (narrow window)"), ["PgUp PgDn", "In the list alone: a page in it"], Shared.like("move", "↑ ↓", "In the thread alone: scroll it"), ["Space ⇧Space  PgDn PgUp", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"], ["⌘⌥U", "The message's source, all its headers"],
                                     Shared.line("search", "Search all folders but Spam, Trash"), ["⌥F  Tab", "Search only this folder, or all"], Shared.line("close", "Clear the search")] },
             { title: "Act", keys: [["a", "Archive"], Shared.like("delete", "d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"), ["!", "Spam (in Spam: not spam)"], ["m", "Move to your folder, or a new one: its sender's mail goes there too"], Shared.like("cut", "x", "Cut (Esc: let go)"), Shared.like("paste", "v  p", "Move what was cut into this folder"), Shared.line("undo"), ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], Shared.like("copy", "⌘C", "Copy Message ID, for Claude (text selected: the text)"), ["Right-click  Menu  ⇧F10", "Copy Message ID and these"], ["⌘R", "Fetch new mail"],
                                    Shared.like("select", "s", "Select, and on to the next"), Shared.like("select", "⇧↑ ⇧↓  ⇧-click", "Select several"), ["Ctrl-click", "Select or leave out"], Shared.like("select", "⌘A", "Select all")] },
