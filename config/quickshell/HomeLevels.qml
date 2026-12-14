@@ -30,7 +30,8 @@ Item {
         const cur = launcher.results[launcher.selIndex] || {}
         if (cur.kind === "haroom") return "Enter: open"
         if (cur.kind === "action" && cur.haApp) return "Enter: open the Home app"
-        if (cur.kind === "hakind") return "Enter: show / hide in Home  ·  pinned devices show anyway"
+        if (cur.kind === "hakind") return app.on ? "Enter: show / hide  ·  in Home Assistant's areas only: the Home app's rooms show what its pages have"
+                                                 : "Enter: show / hide in Home  ·  pinned devices show anyway"
         if (cur.kind !== "haent") return ""
         const e = cur.ent
         const ask = Home.asksFirst(e)
@@ -68,7 +69,12 @@ Item {
         return rooms().map(n => ({ id: n, name: n, glyph: roomIcon(n), group: "", ents: Home.shown.filter(e => roomOf(e) === n) }))
     }
     // Every device the rooms list, once
-    function devices() { return app.on ? app.allEnts() : Home.shown }
+    // (and with the app's rooms, the pinned ones on no page too: they show under Pinned, so a search finds them)
+    function devices() {
+        if (!app.on) return Home.shown
+        const all = app.allEnts()
+        return all.concat(Home.favorites.filter(f => !all.some(e => e.id === f.id)))
+    }
     function roomRow(r) {
         const on = r.ents.filter(e => Home.canToggle(e) && Home.isOn(e)).length
         return { kind: "haroom", name: r.name, roomId: r.id, glyph: r.glyph,

@@ -18,11 +18,22 @@ Item {
 
     NdSettings { id: settings; area: "home" }
 
-    // The entities a block shows, as blocks.py's entities(): a group of lights without a list of its own is the page's lights
+    // blocks.py's TYPES: the domains each block type takes. A block of another type, or with an entity its type doesn't
+    // take, shows as "Needs a newer Home" in the window, so it isn't listed here either
+    readonly property var takes: ({ light: ["light"], lights: ["light"], switch: ["switch", "input_boolean", "fan"],
+        button: ["scene", "script", "button", "input_button"], slider: ["number", "input_number"], climate: ["climate"],
+        sensor: ["sensor", "binary_sensor"], cover: ["cover"], lock: ["lock"] })
+    // The entities a block shows, as blocks.py's entities(): a group of lights without a list of its own is the page's
+    // lights. The window switches such a group as one; the launcher lists its lights one by one
     function blockIds(b, own) {
-        if (!b || typeof b !== "object") return []
-        if (b.type === "lights") return Array.isArray(b.entities) && b.entities.length ? b.entities : own
-        return typeof b.entity === "string" ? [b.entity] : []
+        if (!b || typeof b !== "object" || !takes.hasOwnProperty(b.type)) return []
+        const fits = id => typeof id === "string" && takes[b.type].indexOf(id.split(".")[0]) >= 0
+        if (b.type === "lights") {
+            if (b.entity !== undefined) return []
+            const ids = Array.isArray(b.entities) && b.entities.length ? b.entities : own
+            return ids.every(fits) ? ids : []
+        }
+        return fits(b.entity) ? [b.entity] : []
     }
     // Home Assistant's name with the room's name taken off its start, as the app shows a light without a name of its own
     function plainName(name, room) {

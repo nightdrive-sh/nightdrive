@@ -26,6 +26,8 @@ STATES = [
      "area": "Keittiö", "fav": False, "detail": "on", "dimmable": False, "bright": 0},
     {"id": "light.router_led", "name": "Router LED", "domain": "light", "state": "on", "on": True,
      "area": "", "fav": False, "detail": "on", "dimmable": False, "bright": 0},
+    {"id": "switch.router", "name": "Router", "domain": "switch", "state": "on", "on": True,
+     "area": "", "fav": True, "detail": "on", "dimmable": False, "bright": 0},
     {"id": "scene.ilta", "name": "Ilta", "domain": "scene", "state": "", "on": False,
      "area": "", "fav": False, "detail": "", "dimmable": False, "bright": 0},
     {"id": "lock.ovi", "name": "Ovi", "domain": "lock", "state": "locked", "on": False,
@@ -127,7 +129,11 @@ APP_ROOMS = [
              {"id": "b2", "type": "lights", "name": "Kaikki"}]},           # the page's lights: Katto again, Lukuvalo
          {"id": "s2", "title": "Illat", "blocks": [
              {"id": "b3", "type": "button", "entity": "scene.ilta", "name": "Iltavalot"},
-             {"id": "b4", "type": "sensor", "entity": "sensor.lampo"}]}]},  # not in the states: stays the app's
+             {"id": "b4", "type": "sensor", "entity": "sensor.lampo"},     # not in the states: stays the app's
+             # what the window shows as "Needs a newer Home": an unknown type, an entity its type doesn't take
+             {"id": "b5", "type": "gauge", "entity": "light.router_led"},
+             {"id": "b6", "type": "light", "entity": "lock.ovi"},
+             {"id": "b7", "type": "lights", "entities": ["light.router_led", "lock.ovi"]}]}]},
     {"id": "r3", "name": "Eteinen", "glyph": "door-open", "group": "Alakerta", "lights": []},
 ]
 
@@ -172,7 +178,7 @@ def names(rows):
 
 
 # Home Assistant's areas, as the launcher has shown them all along
-HA_HOME = [("header", "Pinned"), ("haent", "Olohuone Katto"), ("header", "Rooms"), ("haroom", "Eteinen"),
+HA_HOME = [("header", "Pinned"), ("haent", "Olohuone Katto"), ("haent", "Router"), ("header", "Rooms"), ("haroom", "Eteinen"),
            ("haroom", "Keittiö"), ("haroom", "Olohuone"), ("haroom", "Scenes"), ("haroom", "Other devices")]
 
 
@@ -188,7 +194,7 @@ class WithoutTheApp(unittest.TestCase):
         steps = run(["home-assistant", "home"], {"favorites": []}, later={"rooms": APP_ROOMS})
         self.assertEqual(names(steps["home"]), HA_HOME)
         # once the app saves them, the next look has its rooms
-        self.assertEqual(names(steps["changed"])[2:], [("header", "Rooms"), ("haroom", "Keittiö"), ("header", "Alakerta"),
+        self.assertEqual(names(steps["changed"])[3:], [("header", "Rooms"), ("haroom", "Keittiö"), ("header", "Alakerta"),
                          ("haroom", "Olohuone"), ("haroom", "Eteinen"), ("action", "Open Home")])
 
 
@@ -201,7 +207,7 @@ class FromTheApp(unittest.TestCase):
 
     def test_rooms_in_the_apps_order_under_its_headings_and_open_home(self):
         self.assertEqual(names(self.steps["home"]), [
-            ("header", "Pinned"), ("haent", "Olohuone Katto"), ("header", "Rooms"), ("haroom", "Keittiö"),
+            ("header", "Pinned"), ("haent", "Olohuone Katto"), ("haent", "Router"), ("header", "Rooms"), ("haroom", "Keittiö"),
             ("header", "Alakerta"), ("haroom", "Olohuone"), ("haroom", "Eteinen"), ("action", "Open Home")])
         rooms = {r["name"]: r for r in self.steps["home"] if r["kind"] == "haroom"}
         self.assertEqual(rooms["Olohuone"]["glyph"], "sofa")
@@ -219,13 +225,16 @@ class FromTheApp(unittest.TestCase):
         self.assertNotIn("lock.ovi", ids)               # an HA area of its own, but the app's Eteinen has nothing
         self.assertEqual(names(self.steps["room:Eteinen"]), [("hint", "No devices in Eteinen")])
         root = {r["id"] for r in self.steps["root"] if r.get("id")}
-        self.assertEqual(root, {"light.olohuone_katto", "light.lukulamppu", "light.keittio", "scene.ilta"})
+        self.assertEqual(root, {"light.olohuone_katto", "light.lukulamppu", "light.keittio", "scene.ilta", "switch.router"})
+
+    def test_a_pinned_device_on_no_page_is_still_found(self):
+        self.assertIn("switch.router", {r.get("id") for r in self.steps["search"]})
 
     def test_open_home_starts_the_app(self):
         self.assertTrue(self.steps["open"][0].endswith("/.local/bin/nighthome"))
 
     def test_a_layout_change_shows_without_a_restart(self):
-        self.assertEqual(names(self.steps["changed"])[2:], [
+        self.assertEqual(names(self.steps["changed"])[3:], [
             ("header", "Alakerta"), ("haroom", "Olohuone"), ("header", "Rooms"), ("haroom", "Keittiö"), ("action", "Open Home")])
 
 
