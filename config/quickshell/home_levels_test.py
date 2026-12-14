@@ -98,6 +98,7 @@ ShellRoot {
             say("home", lv.items("home", ""))
             say("search", lv.items("home", "o"))
             say("root", lv.rootRows().map(x => x.item))
+            console.warn("STEP words " + JSON.stringify([lv.rootRows()[0].extra, lv.items("home", "o").all[0].extra]))
             say("footer", [{ kind: "note", name: lv.footer("home", "") }])
             for (const n of %(rooms)s) {
                 const r = roomNamed(n)
@@ -189,6 +190,7 @@ class WithoutTheApp(unittest.TestCase):
         self.assertEqual(names(steps["home"]), HA_HOME)
         self.assertEqual([r.get("id") for r in steps["room:Olohuone"]], ["light.olohuone_katto", "light.lukulamppu"])
         self.assertIsNone(steps["open"])
+        self.assertEqual(steps["words"], ["room home", "room"])
 
     def test_installed_without_saved_rooms_keeps_the_areas(self):
         steps = run(["home-assistant", "home"], {"favorites": []}, later={"rooms": APP_ROOMS})
@@ -229,6 +231,9 @@ class FromTheApp(unittest.TestCase):
 
     def test_a_pinned_device_on_no_page_is_still_found(self):
         self.assertIn("switch.router", {r.get("id") for r in self.steps["search"]})
+
+    def test_a_search_finds_them_by_the_apps_word(self):
+        self.assertEqual(self.steps["words"], ["room group home", "room group"])      # #5126
 
     def test_open_home_starts_the_app(self):
         self.assertTrue(self.steps["open"][0].endswith("/.local/bin/nighthome"))

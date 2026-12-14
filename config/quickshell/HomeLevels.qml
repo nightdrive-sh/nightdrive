@@ -24,7 +24,7 @@ Item {
     readonly property bool on: Home.configured && Plugins.has("home-assistant")
     // Settings › Apps › Home Assistant, in Launcher.qml's Settings › Apps while Home Assistant is set up
     readonly property var settingsItems: on ? [{ kind: "nav", name: "Home Assistant", glyph: "house", target: "homeprefs" }] : []
-    readonly property var rootItems: on ? [{ kind: "nav", name: "Home", glyph: "house", target: "home", extra: "home assistant hass lights rooms" }] : []
+    readonly property var rootItems: on ? [{ kind: "nav", name: "Home", glyph: "house", target: "home", extra: "home assistant hass lights rooms groups" }] : []
 
     function footer(level, query) {
         const cur = launcher.results[launcher.selIndex] || {}
@@ -103,10 +103,11 @@ Item {
         return { item: row(e, { from: from }), text: e.name,
                  extra: [e.area, Home.sectionNames[e.domain] || "", e.id, from ? "home" : ""].join(" ") }
     }
+    readonly property string roomWords: app.on ? "room group" : "room"      // what else finds one: the app calls it a group
     // Every room and device for the root level's search ("olohuone" → the room and its lights), tagged HOME
     function rootRows() {
         if (!on) return []
-        return roomList().map(r => ({ item: Object.assign(roomRow(r), { from: "Home", summary: undefined }), text: r.name, extra: "room home" }))
+        return roomList().map(r => ({ item: Object.assign(roomRow(r), { from: "Home", summary: undefined }), text: r.name, extra: roomWords + " home" }))
             .concat(devices().map(e => searchRow(e, "Home")))
     }
 
@@ -124,7 +125,7 @@ Item {
         const out = Home.error !== "" ? [{ kind: "hint", name: Home.error }] : []
         if (level === "home") {
             if (q !== "")   // rooms and devices at once, no sections (a pinned device would show twice)
-                return { all: roomList().map(r => ({ item: roomRow(r), text: r.name, extra: "room" })).concat(devices().map(e => searchRow(e)))
+                return { all: roomList().map(r => ({ item: roomRow(r), text: r.name, extra: roomWords })).concat(devices().map(e => searchRow(e)))
                              .concat(app.on ? [{ item: openRow, text: "Open Home", extra: "app window" }] : []) }
             out.push({ kind: "header", name: "Pinned" })
             if (Home.favorites.length) for (const e of Home.favorites) out.push(row(e))
