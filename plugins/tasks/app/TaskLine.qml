@@ -69,7 +69,23 @@ Item {
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
                                      || dueText !== "" || insideText !== "" || chip.visible || kindChip.visible
-    implicitHeight: twoLines ? 80 : 58
+    // Its buttons on a line of their own under the meta line, the row taller for them, when at its end they would take
+    // the title's room: two or three Land buttons, each naming its repo, lay over the title and the meta line (#5160).
+    // At the end while they take 40 % of the row at most, or half of it where that leaves the text 200 px (Try and one
+    // Land at 720)
+    readonly property real textLeft: mark.x + mark.width + 12
+    readonly property real textRoom: width - textLeft - 40
+    readonly property real actionsWidth: {
+        let sum = 0, n = 0
+        for (const b of actions.children)
+            if (b.visible && b.width > 0) { sum += b.width; n++ }
+        return sum + Math.max(0, n - 1) * actions.spacing
+    }
+    readonly property bool stacked: actions.visible && actionsWidth > Math.max(0.4 * textRoom, Math.min(0.5 * textRoom, textRoom - 200))
+    // Where stacked buttons start, and the row's height from it, not from actions.y: that one is centred in the row's
+    // height while not stacked, and read from it as the row turned stacked, the row kept its old height (a loop)
+    readonly property real stackTop: second.y + second.height + 12
+    implicitHeight: stacked ? stackTop + actions.height + 17 : twoLines ? 80 : 58
 
     // The kit's row ground (AppRow), as Files and Mail have it: the picked row's colour and, while the keys move, its
     // frame; the pointer's colour waits after a key. Inset, as the rows have room around them.
@@ -107,8 +123,8 @@ Item {
     Row {
         id: top
         anchors.left: mark.right; anchors.leftMargin: 12
-        anchors.right: actions.visible ? actions.left : parent.right
-        anchors.rightMargin: actions.visible ? 16 : 40
+        anchors.right: actions.visible && !line.stacked ? actions.left : parent.right
+        anchors.rightMargin: actions.visible && !line.stacked ? 16 : 40
         y: 18
         spacing: 10
         // The title has the line to itself: it is what a row is read by, and in a narrow window the number and type
@@ -160,12 +176,14 @@ Item {
     // foreign in the row (#4064). Try and Land for one whose branch waits to land (#4066): the run ended without asking,
     // and these wait here for as long as it takes; Land (its word, "Vie deviin") lands it and leaves it Ready. A plan
     // ready (#4121) has Accept plan in Done's place: the task stays open as an effort, out of Needs you. Seen (#4941) for
-    // a reply or a turn that broke off in Needs you: out of it until the next turn, the task left as it is
-    Row {
+    // a reply or a turn that broke off in Needs you: out of it until the next turn, the task left as it is. A Flow, so
+    // stacked under the meta line (line.stacked) they wrap in a narrow window; at the end it is their width, one line
+    Flow {
         id: actions
         visible: !line.task.done && (line.st.kind === "ready" || line.st.kind === "land" || line.st.kind === "plan" || line.seeable)
-        anchors.right: parent.right; anchors.rightMargin: 40
-        anchors.verticalCenter: parent.verticalCenter
+        width: line.stacked ? line.textRoom : Math.ceil(line.actionsWidth) + 1
+        x: line.stacked ? line.textLeft : line.width - 40 - width
+        y: line.stacked ? line.stackTop : Math.round((line.height - height) / 2)
         spacing: 8
         AppButton {
             id: tryButton
@@ -241,8 +259,8 @@ Item {
     Row {
         id: second
         anchors.left: top.left
-        anchors.right: actions.visible ? actions.left : parent.right
-        anchors.rightMargin: actions.visible ? 16 : 40
+        anchors.right: actions.visible && !line.stacked ? actions.left : parent.right
+        anchors.rightMargin: actions.visible && !line.stacked ? 16 : 40
         anchors.top: top.bottom; anchors.topMargin: 9
         spacing: 10
         // What stays on the line whole: the due, project, inside and the chips; the state's words (what) and the note's
