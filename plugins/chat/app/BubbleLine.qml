@@ -21,7 +21,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 8
         textFormat: Text.PlainText
-        text: Regional.format(root.line.time, "time")
+        text: Regional.format(new Date(root.line.time), "time")   // a Date: Dates.js reads an ISO text as local time
         font.family: root.c.font; font.pixelSize: Theme.size.caption
         color: root.c.faint
     }

@@ -59,6 +59,7 @@ Rectangle {
 
     Flickable {
         anchors.fill: parent
+        anchors.topMargin: 62           // the title's band (AppSidebar's header): nothing scrolls under the name
         contentHeight: Math.max(height, col.implicitHeight + 80)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
@@ -66,7 +67,7 @@ Rectangle {
             id: col
             width: Math.min(parent.width - 48, 520)
             x: (parent.width - width) / 2
-            y: Math.max(40, (parent.height - implicitHeight) / 2 - 20)
+            y: Math.max(16, (parent.height - implicitHeight) / 2 - 50)
             spacing: 0
 
             Text {

@@ -32,7 +32,7 @@ Item {
     Rectangle {
         visible: root.named
         x: root.textX - 12; y: col.y - 4
-        width: Math.min(root.width - x - root.side + 12, root.column - root.mark - 2); height: col.implicitHeight + 8
+        width: Math.min(root.width - x - root.side + 12, root.column - root.mark + 10); height: col.implicitHeight + 8
         radius: 8
         color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.10)
         Rectangle { width: 3; height: parent.height; radius: 1.5; color: root.c.primary }
@@ -47,7 +47,8 @@ Item {
         Text {
             anchors.centerIn: parent
             textFormat: Text.PlainText
-            text: root.line.from.replace(/^[^A-Za-z0-9]+/, "").charAt(0).toUpperCase()
+            // IRC's own characters (_ [ ] ^ | …) skipped; a nickname of only those keeps its first, and Ä stays Ä
+            text: (root.line.from.replace(/^[_\-\[\]\\^{}|`]+/, "").charAt(0) || root.line.from.charAt(0)).toUpperCase()
             font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.demibold
             color: root.line.mine ? root.c.title : root.c.solid
         }
@@ -75,7 +76,7 @@ Item {
             Text {
                 anchors.baseline: nick.baseline
                 textFormat: Text.PlainText
-                text: Regional.age(root.line.time)
+                text: Regional.age(new Date(root.line.time))   // a Date: Dates.js reads an ISO text as local time, its Z unheeded
                 font.family: root.c.font; font.pixelSize: Theme.size.body
                 color: root.c.faint
             }
