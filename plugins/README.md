@@ -154,7 +154,8 @@ calendar's grid, Ferry's drop zone and QR code are all fine).
   right), an on/off toggle (`showToggle`, `checked`, `onToggled`) and a small button (`action: "Clear"`,
   `onActionClicked`, `actionEnabled`), and an icon button at the right edge (`tool: "settings"`, `toolLabel`, `onToolClicked`:
   Ferry's Settings).
-- **Rows are `MenuRow`**: `icon`, `label`, `detail` (dimmed, on the right), `onClicked`. `danger: true` red,
+- **Rows are `MenuRow`**: `icon`, `label`, `detail` (dimmed, on the right), `tag` (a pill before the label, as a task's
+  `#42`), `onClicked`. `danger: true` red,
   `active: true` the selected one, `interactive: false` an information row. Rows get keyboard navigation (⌘⇧Space) for
   free.
 - **Esc closes what is open inside the menu first** (a row opened to show its buttons, as Tailscale's machines): give

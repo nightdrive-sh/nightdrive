@@ -168,7 +168,8 @@ PanelWindow {
                         width: list.width
                         icon: run && run.state === "working" ? "loader" : p.kindIcon(modelData.kind)
                         iconColor: run ? Theme.accent : modelData.overdue ? Theme.warning : "transparent"
-                        label: "#" + modelData.number + "  " + modelData.title
+                        tag: "#" + modelData.number
+                        label: modelData.title
                         detail: p.detail(modelData)
                         busy: !!run && run.state === "working"
                         navSelected: p.sel === index

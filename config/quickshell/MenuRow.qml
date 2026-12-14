@@ -5,6 +5,7 @@ Rectangle {
     id: row
     property string icon: ""
     property string label: ""
+    property string tag: ""            // a short mark before the label in a tinted pill, e.g. a task's "#42" (as Tasks' NumberChip)
     property string detail: ""
     property string checkIcon: ""
     property string hoverCheckIcon: "" // replaces checkIcon under the mouse: what a click does (e.g. "unplug" on a connected device);
@@ -72,10 +73,30 @@ Rectangle {
         color: row.iconFilled ? Theme.bg : row.iconColor.a > 0 ? row.iconColor : (row.active || row.danger ? row.fg : Theme.dim)
         font { family: Icons.family; pixelSize: row.iconFilled ? 17 : 16 }
     }
+    // Part of the row, not a button of its own: a click on it is the row's
+    Rectangle {
+        id: tagPill
+        visible: row.tag !== ""
+        anchors { left: ic.visible ? ic.right : parent.left; leftMargin: ic.visible ? 10 : (row.padded ? 12 : 0)
+                  verticalCenter: parent.verticalCenter }
+        width: tagText.implicitWidth + 12
+        height: 20
+        radius: height / 2
+        color: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.12)
+        Text {
+            id: tagText
+            anchors.centerIn: parent
+            text: row.tag
+            textFormat: Text.PlainText
+            color: Theme.accent
+            font { family: Theme.mono; pixelSize: 12 }
+        }
+    }
     Text {
         id: lbl
         anchors {
-            left: ic.visible ? ic.right : parent.left; leftMargin: ic.visible ? 10 : (row.padded ? 12 : 0)
+            left: tagPill.visible ? tagPill.right : ic.visible ? ic.right : parent.left
+            leftMargin: tagPill.visible || ic.visible ? 10 : (row.padded ? 12 : 0)
             right: row.centered ? parent.right : trailing.left; rightMargin: row.centered ? 6 : 8   // centred: a narrow button, no detail
             verticalCenter: parent.verticalCenter
             // An action's uppercase text has no descenders, so centring by line height leaves it high next to the icon
