@@ -16,6 +16,9 @@ its right says, sound to a speaker on the network or an event into a calendar ot
 `first KEY` asks only until the user allows a call for KEY once (an event into a calendar Claude hasn't added to yet,
 #1929): allowed.py remembers it, and a refusal or a timeout remembers nothing. An act tool may have one too, which only
 `first KEY` lets past the card, and only while Access allows its right (open_address: once per site, #1981).
+A read tool with `asks_once` asks once for all that its command names the same: Mail's own Claude reads for one message
+of the user's on one Allow, and the next message asks again (reads, #5133). `needs` names another right of its area
+without which a tool isn't there (Mail's proposals to archive, where Modify is No).
 An area's own choices (access.Access.options, #1830) go to the tool too (Tool.keep): what one that is off takes away
 isn't in its schema, and its command gets them all to keep to, and another area's too when its mcp.json names that
 area in `options_from` (the latest notifications keep to Mail's blocked list: a notification would tell what it hides).
@@ -185,6 +188,11 @@ def problem(spec, plugin, external=False):
         return f"{name}: {', '.join(sorted(unknown))} in its card isn't in inputSchema"
     if "asks_if" in spec and (spec["class"] == "read" or not is_template(spec["asks_if"])):
         return f"{name}: asks_if is a change or act tool's, a list of strings (and lists of them)"
+    if "asks_once" in spec and (spec["class"] != "read" or not is_template(spec["asks_once"])
+                                or run.placeholders(spec["asks_once"])):
+        return f"{name}: asks_once is a read tool's, a list of strings with no argument in it"
+    if spec.get("needs", "modify") not in ("read", "modify", "delete"):
+        return f"{name}: needs must be read, modify or delete"
     if not isinstance(spec.get("first_note", ""), str) or "first_note" in spec and "asks_if" not in spec:
         return f"{name}: first_note is a string, for a tool with asks_if"
     unknown = run.placeholders(spec.get("asks_if") or []) - set(schema.get("properties", {}))
@@ -347,6 +355,16 @@ def asks(tool, arguments):
     return True, key
 
 
+def once_key(tool):
+    """What one answer on the card covers, by the tool's asks_once command: one line, "" for this call alone. One that
+    fails stops the call, as the user's answer mustn't be taken for something else."""
+    out, err, status = run.execute(tool, run.expand(tool.spec["asks_once"], {}), None, run.timeout_of(tool))
+    key = out.strip()
+    if status != 0 or "\n" in key:
+        raise ToolError(f"{tool.name} wasn't run: {(err.strip() or key or f'exit status {status}')[-run.MESSAGE_MAX:]}")
+    return key
+
+
 @contextmanager
 def first_time(tool, key):
     """The card says that allowing this call allows the next ones for key too (the user must know what Allow does):
@@ -386,6 +404,7 @@ class Registry:
         self.confirm = hub_profile.NoCard if hub_profile.active() else optional("confirm")
         self.undo = optional("undo")
         self.pace = pace.Pace()   # how much Claude changed unasked, and what the user refused on the card (#1882)
+        self.answered = {}    # area → (asks_once's key, whether the user allowed it): the last one asked about
         self.rules = None     # the Access that visible() last read: call() decides by the same one it listed by
 
     def load(self):
@@ -402,7 +421,8 @@ class Registry:
                 self.logged.add(text)
                 self.log(text)
         self.rules = rules
-        shown = {n: t for n, t in tools.items() if rules.decide(t.cls, t.area, t.right) != "no" and here(t)}
+        shown = {n: t for n, t in tools.items() if rules.decide(t.cls, t.area, t.right) != "no" and here(t)
+                 and ("needs" not in t.spec or rules.value(t.area, t.spec["needs"]) != "no")}
         for t in shown.values():
             t.keep(rules.options(t.area))
             t.options_from = {a: rules.options(a) for a in t.spec.get("options_from", [])}
@@ -424,7 +444,15 @@ class Registry:
         if tool.spec.get("asks_if") and self.rules.value(tool.area, tool.right) == "allow":
             ask, first = asks(tool, arguments)
             decision = "ask" if ask else "allow"
-        paced = self.pace.due(tool, decision)
+        paced, once = self.pace.due(tool, decision), ""
+        if decision == "ask" and tool.spec.get("asks_once"):
+            once = once_key(tool)
+            asked, allowed_it = self.answered.get(tool.area, ("", False))
+            if once and asked == once:
+                if not allowed_it:
+                    raise ToolError(f"{name} wasn't run: the user didn't allow reading for this message. Don't try it "
+                                    "another way; answer with what you know, or say that you couldn't read.")
+                decision = "allow"
         if decision == "ask" or paced:
             if self.confirm is None:
                 raise ToolError(f"{name} wasn't run: the user's Access asks before it, and this version doesn't "
@@ -432,6 +460,8 @@ class Registry:
             self.pace.check(tool, arguments)
             with self.pace.noted(tool, paced), first_time(tool, first):
                 ok = self.confirm.ask(tool, arguments)
+            if once:
+                self.answered[tool.area] = (once, bool(ok))
             if not ok:
                 self.pace.refused(tool, arguments)
                 raise ToolError(f"The user didn't allow {name} on screen, so it wasn't run. Don't try it another way.")
