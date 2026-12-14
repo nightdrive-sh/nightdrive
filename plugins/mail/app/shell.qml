@@ -495,7 +495,7 @@ ShellRoot {
                 id: claude
                 visible: win.claudeShown && can
                 Layout.fillWidth: win.onePane
-                Layout.preferredWidth: win.onePane ? -1 : Math.round(Math.min(460, (win.width - (sidebar.visible ? sidebar.width : 0) - threadList.width) * 0.48))
+                Layout.preferredWidth: win.onePane ? -1 : Math.round(Math.min(460, (win.width - (sidebar.visible ? sidebar.width : 0) - threadList.width) * 0.45))
                 Layout.fillHeight: true
                 Layout.margins: 14
                 win: win; ops: ops; writer: writer

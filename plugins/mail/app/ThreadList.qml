@@ -29,7 +29,8 @@ Rectangle {
     readonly property bool searchShown: !head || search.activeFocus || search.text !== ""
     ListKeys { id: keys; win: root.win; ops: root.ops; writer: root.writer; panes: root.panes; sheet: root.sheet; reader: root.reader; cut: root.win.cuts }
     // A third of a wide window, up to 460: at 370 the names and subjects were cut short even in a big one (#4237)
-    Layout.preferredWidth: win.onePane ? (win.readerOpen || win.covered ? 0 : -1) : win.crowded ? 0 : Math.max(280, Math.min(460, win.width * 0.32 - 20))
+    // Beside Claude it gives its share too, so the open message keeps a width to read in (#5133)
+    Layout.preferredWidth: win.onePane ? (win.readerOpen || win.covered ? 0 : -1) : win.crowded ? 0 : win.claudeShown ? Math.max(260, Math.min(400, win.width * 0.23)) : Math.max(280, Math.min(460, win.width * 0.32 - 20))
     Layout.fillWidth: win.onePane && !win.readerOpen && !win.covered
     Layout.fillHeight: true
     clip: true
