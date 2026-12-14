@@ -2,8 +2,8 @@ import QtQuick
 import qs
 import qs.kit
 
-// A VM's settings (⌘,): its memory, CPUs and disk, the ISO in its drive, its ssh user, whether the clipboard goes to
-// it on focus, and deleting it. They change while it is stopped (garage-ctl set, one call each for what changed), but for
+// A VM's settings (⌘,): its memory, CPUs and disk, the ISO in its drive, its ssh user, whether the clipboard is
+// shared with it, and deleting it. They change while it is stopped (garage-ctl set, one call each for what changed), but for
 // the user, which only ssh's config reads, and the clipboard, which the overlay asks about each time (lib/clip.sh); while it runs the rest show, and a click on what would change them says why it can't. The disk only grows, and the guest's root with it at its next start (lib/firstboot.sh: grow_creds): the line under the fields says so.
 // The display has no setting: SDL gives the guest its window's size, and its scale is the guest's own (Nightdrive's:
 // Settings › Display, hypr/vm-display.lua). Kit parts in today's style, as Files' Print panel (#4927, #4972): the sizes
@@ -122,11 +122,12 @@ AppPanel {
         onAccepted: root.save(); onEscaped: root.done()
     }
 
-    // The host's clipboard into it as its window gets the keyboard (#3117: overlay/ClipSync.qml); c sends it either way
+    // The host's clipboard into it as its window gets the keyboard (#3117: overlay/ClipSync.qml; p sends it either way),
+    // and its own onto the host's as the window loses it (#3442)
     AppCheck {
         id: clip
         c: root.c
-        label: "Send the clipboard when its window is focused"
+        label: "Share the clipboard with it, both ways"
         onAccepted: root.save()
     }
 

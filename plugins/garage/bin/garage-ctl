@@ -31,7 +31,8 @@
 #   garage-ctl pause|resume NAME             its CPUs stopped where they are (its memory stays taken), and going on
 #   garage-ctl set NAME mem GB | cpus N | disk GB | iso PATH | port N | user USER | clip on|off     while it is
 #                                            stopped (user and clip: any time, user "" for none); the disk only grows,
-#                                            iso "" ejects; clip: the clipboard goes to it when its window is focused
+#                                            iso "" ejects; clip: the clipboard goes to it when its window gets
+#                                            the keyboard, and its own comes back when the window loses it
 #   garage-ctl rename-vm NAME NEWNAME        while it is stopped: its folder, and its ssh name (lib/ssh.sh)
 #   garage-ctl ssh-sync                      ~/.ssh/config.d/garage written again from the VMs
 #   garage-ctl ssh-key                       JSON: the ssh key a VM from an image gets ({ from, type, name }, {} for none)
@@ -41,6 +42,7 @@
 #                                            installer's console has (K: us, fi or fi-mac)
 #   garage-ctl clip NAME [--clipboard]       the text on stdin (--clipboard: the clipboard's) onto its clipboard,
 #                                            through its guest agent (lib/clip.sh)
+#   garage-ctl clip-from NAME                its clipboard's text onto the host's
 #   garage-ctl snapshot NAME TAG [LABEL]     take one (LABEL: the name it shows, else its tag)
 #   garage-ctl restore|unsnap NAME TAG       go back to one, delete one
 #   garage-ctl duplicate NAME TAG NEWTAG [LABEL]   a copy of one in the same disk, under NEWTAG (shown as LABEL)
@@ -231,7 +233,9 @@ case ${1:-} in
   synctime) synctime "$2" ;;
   type)     type_text "${@:2}" ;;
   clip)     clip_text "${@:2}" ;;
-  clip-auto) clip_auto "${2:-}" ;;   # the overlay's: PID (lib/clip.sh)
+  clip-from) clip_from "${2:-}" ;;
+  clip-auto) clip_auto "${2:-}" ;;   # the overlay's, as the window gets the keyboard: PID (lib/clip.sh)
+  clip-back) clip_back "${2:-}" ;;   # and as it loses it
   guest-scale) guest_scale "${2:-}" "${3:-}" ;;   # the overlay's: PID SCALE (lib/qemu.sh)
   display)  display "$2" ;;
   hide)     hide "$2" ;;

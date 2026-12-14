@@ -1,35 +1,83 @@
 #!/bin/bash
-# In a Garage VM, the host's clipboard sent to it (Garage's c, its menu, or the VM's window getting the keyboard: #3117).
-# Garage's guest agent runs wl-copy itself where it may run programs; Fedora's may not (guest-exec is blocked, SELinux
-# confines it), but it may write in /run, so the text comes as CLIP_FILE (plugins/garage/lib/guestclip.py) and this puts
-# it on the desktop's clipboard.
-#   vm-clipboard watch   started with the session; quits at once on a machine without a virtual GPU (not a VM)
-# The file's first line is "nightdrive-clipboard TIME": a new time is a new send, the rest of the file is the text. A
+# In a Garage VM, the clipboard shared with the host: the host's sent to it (Garage's p, its menu, or the VM's window
+# getting the keyboard: #3117), and its own back to the host as the window loses the keyboard (#3442).
+# Garage's guest agent runs wl-copy and wl-paste itself where it may run programs as the user; Fedora's may not (SELinux
+# confines it), but it may read and write in /run. So the host's text comes as CLIP_FILE (plugins/garage/lib/guestclip.py),
+# which this puts on the desktop's clipboard, and what is copied here goes to BACK_FILE, where the agent takes it
+# (plugins/garage/lib/guesttake.py).
+#   vm-clipboard watch     started with the session; quits at once on a machine without a virtual GPU (not a VM)
+#   vm-clipboard publish   watch's own, at each change of the clipboard: its text into BACK_FILE
+# CLIP_FILE's first line is "nightdrive-clipboard TIME": a new time is a new send, the rest of the file is the text. A
 # send from before this watcher started (before the login) isn't taken: it was meant for a desktop that has gone.
 # Looked at every POLL seconds with bash's own read, so it costs nothing while nothing comes.
+# BACK_FILE's is "nightdrive-clipboard BYTES", the text's length, so a half-written one shows. The agent makes the file,
+# so without a Garage that shares the clipboard there is none and nothing is written. Anyone in this VM can read it: the
+# agent empties it once taken, and a password manager's secret never goes there.
 
 CLIP_FILE=/run/nightdrive-host-clipboard
+BACK_FILE=/run/nightdrive-guest-clipboard
 HEADER=nightdrive-clipboard
+MAX_BYTES=$((256 * 1024))       # guestclip.py's
+SECRET_HINT=x-kde-passwordManagerHint
+TEXT_TYPES=("text/plain;charset=utf-8" "text/plain" UTF8_STRING STRING TEXT)
 POLL=1
 SETTLE=0.2      # the agent writes the file in one go; a moment for a long text to be all there
 
 first_line() { local l=""; read -r l 2>/dev/null < "$CLIP_FILE" || true; echo "$l"; }
 
+# The clipboard's text into BACK_FILE, or nothing there when it has none to share: what it held is no longer copied
+publish() {
+  [[ -f $BACK_FILE && -w $BACK_FILE ]] || return 0
+  local tmp=$XDG_RUNTIME_DIR/nightdrive-vm-clipboard types t size
+  # One at a time: the watch's start and the file's appearing may both ask. The text passes through the user's own file,
+  # as its length comes first
+  exec 8>"$tmp.lock" && flock -w 5 8 || return 0
+  types=$(timeout 2 wl-paste -l 2>/dev/null) || types=""
+  : > "$tmp"
+  if ! grep -qxF "$SECRET_HINT" <<<"$types"; then
+    for t in "${TEXT_TYPES[@]}"; do
+      grep -qxF "$t" <<<"$types" || continue
+      timeout 2 wl-paste -n -t "$t" 2>/dev/null | head -c $((MAX_BYTES + 1)) > "$tmp"
+      break
+    done
+  fi
+  size=$(stat -c %s "$tmp")
+  if ((size > 0 && size <= MAX_BYTES)); then { echo "$HEADER $size"; cat "$tmp"; } > "$BACK_FILE"
+  else : > "$BACK_FILE"
+  fi
+  rm -f "$tmp"
+}
+
 case $1 in
+  publish)
+    # What wl-paste --watch pipes in is read to its end, as the program copied from is writing it, but not used: it is
+    # of whatever type comes first
+    cat >/dev/null
+    umask 077
+    publish ;;
   watch)
     compgen -G '/sys/class/drm/card*-Virtual-*' >/dev/null || exit 0
     # One watcher per Hyprland, as vm-display's
     exec 9>"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/nightdrive-vm-clipboard.lock" || exit 0
     flock -n 9 || exit 0
+    wl-paste --watch "$0" publish >/dev/null 2>&1 9>&- &
+    trap 'kill %1 2>/dev/null' EXIT
     last=$(first_line)
+    [[ -e $BACK_FILE ]] && shared=1 || shared=0
     while sleep "$POLL"; do
       # Its Hyprland gone (the login screen's, once logged in): nothing to copy for
       [[ -S $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock ]] || exit 0
       now=$(first_line)
-      [[ $now == "$HEADER "* && $now != "$last" ]] || continue
-      last=$now
-      sleep "$SETTLE"
-      tail -n +2 "$CLIP_FILE" | wl-copy 9>&- || logger -t nightdrive-vm-clipboard "wl-copy failed"
+      if [[ $now == "$HEADER "* && $now != "$last" ]]; then
+        last=$now
+        sleep "$SETTLE"
+        tail -n +2 "$CLIP_FILE" | wl-copy 9>&- || logger -t nightdrive-vm-clipboard "wl-copy failed"
+      fi
+      # The agent has just made it: what was copied before goes there too. After the host's text, which is newer
+      if ((!shared)) && [[ -e $BACK_FILE ]]; then
+        shared=1
+        "$0" publish </dev/null 9>&-
+      fi
     done ;;
   *) echo "usage: vm-clipboard watch" >&2; exit 1 ;;
 esac

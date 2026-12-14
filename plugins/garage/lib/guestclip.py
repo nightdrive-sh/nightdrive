@@ -6,15 +6,17 @@
 The text is stdin's, or with --clipboard the host's clipboard (wl-paste): text only, at most MAX_BYTES, and not what a
 password manager marked as secret (x-kde-passwordManagerHint), so a password copied on the host doesn't land in a VM
 by itself. --sent: FILE remembers what went last (KEY, its qemu's pid, and the text's hash, never the text); with
---if-changed the same again prints "same" and sends nothing, as the automatic send on focus would otherwise go out at
-every click (a send by hand always goes: the guest's own clipboard may have changed since).
+--if-changed (the automatic send on focus) the same again prints "same" and sends nothing, as it would otherwise go out
+at every click (a send by hand always goes: the guest's own clipboard may have changed since).
 
 Two ways into the guest, whichever its agent allows (guest-info says):
   exec   guest-exec runs a shell script as root that hands the text to wl-copy as the user whose Wayland desktop is
-         running (Arch, Omarchy: their qemu-guest-agent allows it)
-  file   Fedora's agent blocks guest-exec (and SELinux confines it), but writes in /run: the text goes to CLIP_FILE,
-         after a line with the time, and Nightdrive in the guest puts it on its clipboard (config/hypr/scripts/
-         vm-clipboard). Another desktop on Fedora gets nothing this way: the README says so
+         running (Arch, Omarchy)
+  file   Fedora's agent refuses guest-exec, or runs it with SELinux keeping it from becoming the user (Fedora 44: the
+         script says so, CONFINED, #3442), but writes in /run: the text goes to CLIP_FILE, after a line with the time,
+         and Nightdrive in the guest puts it on its clipboard (config/hypr/scripts/vm-clipboard). Another desktop on
+         Fedora gets nothing this way: the README says so
+The way back, the guest's clipboard onto the host's, is guesttake.py's, which uses what is here.
 Prints the way it went. Exit 1 with a line for the window's error line, 3 when the guest agent doesn't answer.
 """
 import base64
@@ -28,27 +30,31 @@ import time
 MAX_BYTES = 256 * 1024          # a page of text many times over; the agent's JSON carries it as base64
 EXEC_WAIT = 5                   # seconds for the guest's script to hand it over
 CLIP_FILE = "/run/nightdrive-host-clipboard"
+BACK_FILE = "/run/nightdrive-guest-clipboard"    # the way back's (guesttake.py), made by the agent, filled by the guest
 CLIP_HEADER = b"nightdrive-clipboard"
 SECRET_HINT = "x-kde-passwordManagerHint"
 # The host clipboard's text types, best first
 TEXT_TYPES = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"]
-NO_WL_COPY, NO_DESKTOP = 4, 5   # the guest script's exit codes
+NO_WL_COPY, NO_DESKTOP, CONFINED = 4, 5, 6      # the guest scripts' exit codes
 
-# As root in the guest: the first desktop's Wayland socket that a user (uid 1000 or more: not a login screen's) owns,
-# and wl-copy as that user. wl-copy stays behind to serve the clipboard: its output goes nowhere, so the agent isn't
-# left waiting for it to close
-GUEST_SCRIPT = r'''
+# As root in the guest, for both ways' scripts: the first desktop's Wayland socket that a user (uid 1000 or more: not a
+# login screen's) owns, and as_user, which runs a command as that user on that desktop
+GUEST_DESKTOP = r'''
 command -v wl-copy >/dev/null 2>&1 || exit 4
+user=
 for s in /run/user/[0-9]*/wayland-[0-9]; do
   [ -S "$s" ] || continue
   dir=${s%/*}; uid=${dir##*/}
   [ "$uid" -ge 1000 ] || continue
   user=$(getent passwd "$uid" | cut -d: -f1)
-  [ -n "$user" ] || continue
-  exec runuser -u "$user" -- env XDG_RUNTIME_DIR="$dir" WAYLAND_DISPLAY="${s##*/}" wl-copy >/dev/null 2>&1
+  [ -n "$user" ] && break
 done
-exit 5
+[ -n "$user" ] || exit 5
+runuser -u "$user" -- true >/dev/null 2>&1 || exit 6
+as_user() { runuser -u "$user" -- env XDG_RUNTIME_DIR="$dir" WAYLAND_DISPLAY="${s##*/}" "$@"; }
 '''
+# wl-copy stays behind to serve the clipboard: its output goes nowhere, so the agent isn't left waiting for it to close
+GUEST_SCRIPT = GUEST_DESKTOP + "as_user wl-copy >/dev/null 2>&1\n"
 
 
 class Refused(Exception):
@@ -118,13 +124,16 @@ def enabled_commands(info):
     return {c["name"] for c in info.get("supported_commands", []) if c.get("enabled", True)}
 
 
-def route(vm, enabled):
-    """exec, file, or Refused: what the guest agent allows"""
+def routes(vm, enabled):
+    """What the guest agent allows, in the order to try: exec, file, or Refused"""
+    ways = []
     if {"guest-exec", "guest-exec-status"} <= enabled:
-        return "exec"
-    if {"guest-file-open", "guest-file-write", "guest-file-close"} <= enabled:
-        return "file"
-    raise Refused(f"{vm}'s guest agent allows neither guest-exec nor writing a file: ⇧P types the text instead")
+        ways.append("exec")
+    if {"guest-file-open", "guest-file-read", "guest-file-write", "guest-file-close"} <= enabled:
+        ways.append("file")
+    if not ways:
+        raise Refused(f"{vm}'s guest agent allows neither guest-exec nor writing a file: ⇧P types the text instead")
+    return ways
 
 
 def exec_failure(vm, status):
@@ -133,9 +142,11 @@ def exec_failure(vm, status):
         return f"{vm} has no wl-copy: install wl-clipboard in it"
     if code == NO_DESKTOP:
         return f"No one is logged in to a Wayland desktop in {vm}"
+    if code == CONFINED:
+        return f"{vm}'s guest agent isn't allowed to reach its desktop"
     err = base64.b64decode(status.get("err-data", "")).decode("utf-8", "replace").strip()
     what = f"exit {code}" if code is not None else f"signal {status.get('signal')}"
-    return f"{vm} didn't take the clipboard ({what}{': ' + err if err else ''})"
+    return f"{vm} didn't hand the clipboard over ({what}{': ' + err if err else ''})"
 
 
 class Agent:
@@ -158,31 +169,43 @@ class Agent:
             pass
 
 
-def deliver(agent, text, now_ns):
-    agent.sync()
-    how = route(agent.vm, enabled_commands(agent.call("guest-info")))
-    data = base64.b64encode(text).decode()
-    if how == "exec":
-        pid = agent.call("guest-exec", {"path": "/bin/sh", "arg": ["-c", GUEST_SCRIPT],
-                                        "input-data": data, "capture-output": True})["pid"]
+    def run(self, script, data=b""):
+        """A shell script run as root in the guest, data on its stdin: guest-exec-status's answer once it has ended"""
+        pid = self.call("guest-exec", {"path": "/bin/sh", "arg": ["-c", script],
+                                       "input-data": base64.b64encode(data).decode(), "capture-output": True})["pid"]
         until = time.monotonic() + EXEC_WAIT
         while True:
-            st = agent.call("guest-exec-status", {"pid": pid})
+            st = self.call("guest-exec-status", {"pid": pid})
             if st.get("exited"):
-                break
+                return st
             if time.monotonic() > until:
-                raise Refused(f"{agent.vm} didn't take the clipboard in {EXEC_WAIT} s")
+                raise Refused(f"{self.vm} didn't hand the clipboard over in {EXEC_WAIT} s")
             time.sleep(0.05)
-        if st.get("exitcode") != 0:
-            raise Refused(exec_failure(agent.vm, st))
-    else:
-        body = CLIP_HEADER + b" " + str(now_ns).encode() + b"\n" + text
-        h = agent.call("guest-file-open", {"path": CLIP_FILE, "mode": "w"})
+
+    def write(self, path, body):
+        h = self.call("guest-file-open", {"path": path, "mode": "w"})
         try:
-            agent.call("guest-file-write", {"handle": h, "buf-b64": base64.b64encode(body).decode()})
+            if body:
+                self.call("guest-file-write", {"handle": h, "buf-b64": base64.b64encode(body).decode()})
         finally:
-            agent.call("guest-file-close", {"handle": h})
-    return how
+            self.call("guest-file-close", {"handle": h})
+
+
+def deliver(agent, text, now_ns, back=False):
+    """back: the guest's clipboard comes back too (the VM's setting is on), so the file way's BACK_FILE is emptied, or
+    made, for what is copied in the guest from now on: what it held is older than this text"""
+    agent.sync()
+    ways = routes(agent.vm, enabled_commands(agent.call("guest-info")))
+    if ways[0] == "exec":
+        st = agent.run(GUEST_SCRIPT, text)
+        if st.get("exitcode") == 0:
+            return "exec"
+        if st.get("exitcode") != CONFINED or "file" not in ways:
+            raise Refused(exec_failure(agent.vm, st))
+    if back:
+        agent.write(BACK_FILE, b"")
+    agent.write(CLIP_FILE, CLIP_HEADER + b" " + str(now_ns).encode() + b"\n" + text)
+    return "file"
 
 
 def main(argv):
@@ -209,7 +232,7 @@ def main(argv):
         s.settimeout(mon.TIMEOUT)
         try:
             s.connect(sock)
-            how = deliver(Agent(mon, s.makefile("rw"), vm), text, time.time_ns())
+            how = deliver(Agent(mon, s.makefile("rw"), vm), text, time.time_ns(), "--if-changed" in rest)
         except socket.timeout:
             sys.exit(mon.NO_AGENT)
         except (OSError, ValueError) as e:

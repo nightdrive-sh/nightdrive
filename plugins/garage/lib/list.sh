@@ -5,7 +5,7 @@
 # JSON: [{ name, error (what is broken in it, else ""; what can't be read is 0 or empty), mem, cpus, disk, used, iso,
 # running (qemu is), state (lib/state.sh: stopped, booting, running, stopping, paused), slow (stopping for long), acpi
 # (stopping by the power button), shown (its window on a workspace that shows), ssh (its port), user, clip (the clipboard
-# goes to it on focus: lib/clip.sh), snapshots: [{ tag, name, date (local YYYY-MM-DDTHH:MM: the app writes it the
+# is shared with it: lib/clip.sh), snapshots: [{ tag, name, date (local YYYY-MM-DDTHH:MM: the app writes it the
 # region's way), size }], newest first }]
 list() {
   local d name row rows="" shown='{}'

@@ -69,11 +69,12 @@ garage list                              the VMs, one line each
 garage start|stop|kill|pause|resume|display|hide [NAME]    a VM by its name, or the only one there is
 garage ssh [NAME [COMMAND…]]             ssh NAME: a shell in it, or a command
 garage clip [NAME]                       what you pipe in, else the clipboard, onto its clipboard
+garage clip --from [NAME]                its clipboard, onto yours
 garage install|uninstall                 Garage among your apps, or out of them (the VMs and qemu stay)
 garage restart|quit|log                  after a change to Garage, and its QML errors
 
 EOF2
-  "$GARAGE_CTL" help | awk '/^garage-ctl (list|clip) /{ skip = 1; next } /^garage-ctl /{ skip = 0 } !skip' \
+  "$GARAGE_CTL" help | awk '/^garage-ctl (list|clip|clip-from) /{ skip = 1; next } /^garage-ctl /{ skip = 0 } !skip' \
     | sed -E 's/^garage-ctl ([^ ]+( [^ ]+)*)( {2,})/garage \1    \3/; s/^garage-ctl /garage /'   # its columns kept
 }
 
@@ -94,8 +95,13 @@ case ${1:-open} in
     name=$(vm_name "$arg") || exit 1
     [[ -t 0 ]] && set -- "$@" --clipboard
     exec "$GARAGE_CTL" type "$name" "$@" ;;
-  # garage clip [NAME]: what is piped in, else the clipboard, onto its clipboard (#3117)
+  # garage clip [NAME]: what is piped in, else the clipboard, onto its clipboard (#3117); --from: its clipboard
+  # onto the host's (#3442)
   clip)
+    if [[ ${2:-} == --from ]]; then
+      name=$(vm_name "${3:-}") || exit 1
+      exec "$GARAGE_CTL" clip-from "$name"
+    fi
     name=$(vm_name "${2:-}") || exit 1
     if [[ -t 0 ]]; then exec "$GARAGE_CTL" clip "$name" --clipboard; else exec "$GARAGE_CTL" clip "$name"; fi ;;
   list)     list ;;
