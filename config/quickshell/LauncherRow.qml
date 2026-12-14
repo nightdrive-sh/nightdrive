@@ -188,7 +188,7 @@ Rectangle {
         textFormat: Text.PlainText
         text: row.launcher.keySpaced(row.modelData.sub || (row.modelData.artist || "").toUpperCase())
         color: row.plain ? nameText.color : row.modelData.sub ? Theme.dim : Theme.primary
-        font { family: Theme.font; pixelSize: row.plain ? row.launcher.fontSize : nameText.subLine ? row.launcher.fontSize - 5 : row.launcher.fontSize - 6; weight: nameText.subLine ? row.launcher.fontWeight : Theme.weight.normal
+        font { family: Theme.font; pixelSize: row.plain ? row.launcher.fontSize : nameText.subLine ? row.view.subFontSize : row.launcher.fontSize - 6; weight: nameText.subLine ? row.launcher.fontWeight : Theme.weight.normal
                letterSpacing: nameText.subLine ? 0 : 1 }
     }
     Row {            // the row's shortcut (shortcutFor) as key caps like the footer's, before the › of a submenu;
