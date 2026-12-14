@@ -19,6 +19,7 @@ ClaudeChat {
     where: "mail"
     watches: true
     refsOnly: true
+    talks: !intro.visible
     sayWith: about
     emptyTitle: "Ask Claude about your mail"
     emptyText: "Which threads wait for your answer, what someone promised, where a receipt is, what a long thread says. "
@@ -82,8 +83,7 @@ ClaudeChat {
         closed: pane.canInfo.read === "no"
         asks: pane.canInfo.read === "ask"
         anchors.fill: parent
-        anchors.topMargin: 44
-        anchors.margins: 1
+        z: -1                                   // the heading's robot stays over it
         c: pane.c
         onStart: { pane.win.setting("claudeChat", true); Qt.callLater(pane.focusField) }
         onLeave: pane.leave()

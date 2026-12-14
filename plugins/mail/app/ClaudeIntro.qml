@@ -4,7 +4,8 @@ import qs.kit
 
 // Before the first word to Claude beside the list (#5133): what it reads and where that goes, as ⌘⇧C's first time says it
 // (Compose.qml), and that nothing is done without you. Also what stands there while Access keeps mail from Claude (closed).
-// ⏎ or the button starts; Esc goes back to the list. Over the pane's empty conversation, under its heading.
+// ⏎ or the button starts; Esc goes back to the list. In place of the conversation, on the same ground and under the same
+// heading (ClaudeThread.qml): laid over it, it had to hide it with a darker one.
 Rectangle {
     id: root
     required property QtObject c
@@ -12,9 +13,16 @@ Rectangle {
     property bool asks: false               // Ask: each message of yours asks once
     signal start()
     signal leave()
-    color: c.solid
-    radius: 13
-    TapHandler {}                           // what is under it takes no click
+    color: Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.6)
+    radius: 14
+    border.width: 1
+    border.color: c.divider
+    Text {
+        textFormat: Text.PlainText
+        x: 22; y: 18
+        text: "Claude"
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+    }
     Keys.onPressed: e => {
         if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !closed) { if (!e.isAutoRepeat) start() }
         else if (e.key === Qt.Key_Escape) leave()
@@ -25,6 +33,7 @@ Rectangle {
         id: view
         anchors.fill: parent
         anchors.margins: 22
+        anchors.topMargin: 56
         clip: true
         contentHeight: words.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
