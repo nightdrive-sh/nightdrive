@@ -482,6 +482,7 @@ ShellRoot {
             c: win.look
             visible: false
             detail: "Accepting it changes what they see too."
+            glyph: "check"
             onAnswered: ok => { visible = false; const t = then; then = null; if (t) t(ok); win.refocus() }
         }
 
