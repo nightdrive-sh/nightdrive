@@ -1,0 +1,30 @@
+import QtQuick
+import "kit/SharedKeys.js" as Shared
+
+// The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml). shell.qml does what they say: change a key
+// there, and its line here. ⌘J stays free for Chat's Claude, to come.
+QtObject {
+    readonly property var groups: [
+        { title: "Channels and people", keys: [
+            Shared.line("move", "Previous, next: each opens as you go"),
+            Shared.line("ends"),
+            Shared.line("views", "A row by its place"),
+            Shared.like("open", "l  o  ⏎", "Write in it"),
+            Shared.line("search", "Find a channel"),
+            Shared.line("new", "Find a channel to join"),
+            Shared.like("delete", "d  Del  ⌘⌫", "Leave the channel, close the conversation (⌘Z: back)"),
+            ["w", "Who is here: show, hide"],
+            ["PgUp  PgDn", "Scroll the conversation"],
+            ["{Click a name}", "Message that person"]] },
+        { title: "Writing", keys: [
+            Shared.like("open", "⏎", "Send"),
+            ["⇧⏎", "A new line"],
+            Shared.line("close", "Back to the channels"),
+            ["/me {and words}", "Say what you do: “otso waves”"]] },
+        { title: "Find a channel", keys: [
+            Shared.like("move", "↑ ↓", "Pick"),
+            Shared.like("open", "⏎", "Join it, or open it if you're in"),
+            Shared.line("close", "Back")] },
+        Shared.group("Window", ["help", "quit"])
+    ]
+}

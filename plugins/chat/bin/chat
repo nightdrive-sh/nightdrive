@@ -1,0 +1,39 @@
+#!/bin/bash
+# chat: Nightdrive Chat (plugins/chat, README.md), channels and conversations with one person in one window. A
+# prototype with made-up content (#5147): no network yet.
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Chat's own Quickshell config, apart from the desktop's shell
+
+# The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Chat
+# shellcheck disable=SC2034  # the same
+APP_IPC=chat
+. "$QS_DIR/kit/app.sh"
+
+usage() {
+  cat <<USAGE
+Usage: chat [command]
+
+  (none), open       open Chat, or bring it forward if it is open
+  demo [NICK]        open it as after a while of use: every channel and conversation, the first start skipped
+  restart            close and open again (after a change to the app)
+  quit               close Chat
+  log                follow the app's log (QML errors show up here)
+  help               this text
+
+A prototype with made-up content: nothing reaches a network yet.
+USAGE
+}
+
+case ${1:-open} in
+  demo)      open_ready; ipc demo "${2:-}" ;;
+  help|-h|--help) usage ;;
+  *)
+    app_command "$@"; status=$?        # open (the default), settings, restart, quit, log
+    ((status == 2)) && { usage >&2; exit 2; }
+    exit $status
+    ;;
+esac

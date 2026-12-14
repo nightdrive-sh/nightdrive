@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""A conversation's messages as Chat draws them (#5147, Lines.js): a day's divider where the day changes, the New line
+where the user left off, one person's run under one name, joins and leaves folded into one quiet line, and the time
+over a bubble only after a pause. Lines.js is QML's JavaScript (.pragma library); it runs here in node, its pragma
+line left out.
+
+    .github/ci/check.py --test plugins/chat/app/lines_test.py
+"""
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+NODE = shutil.which("node")
+JS = Path(__file__).resolve().parent / "Lines.js"
+
+
+def build(messages, read=0, me="aurora"):
+    src = JS.read_text(encoding="utf-8").replace(".pragma library", "", 1)
+    with tempfile.TemporaryDirectory() as d:
+        prog = Path(d) / "run.js"
+        prog.write_text(src + "\nprocess.stdout.write(JSON.stringify(build(" + json.dumps(messages) + ", "
+                        + json.dumps(read) + ", " + json.dumps(me) + ")))\n", encoding="utf-8")
+        return json.loads(subprocess.run([NODE, str(prog)], capture_output=True, text=True, check=True,
+                                         env={"TZ": "UTC"}).stdout)
+
+
+def msg(time, who, text="hi", kind="msg"):
+    return {"time": "2026-12-14T" + time + ":00Z", "from": who, "text": text, "kind": kind}
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Lines(unittest.TestCase):
+    def test_a_run_under_one_name(self):
+        out = build([msg("10:00", "otso"), msg("10:01", "otso"), msg("10:02", "lumi")])
+        self.assertEqual([o["type"] for o in out], ["day", "msg", "msg", "msg"])
+        self.assertEqual([o["head"] for o in out[1:]], [True, False, True])
+        self.assertEqual([o["last"] for o in out[1:]], [False, True, True])
+
+    def test_a_long_gap_starts_a_new_run(self):
+        out = build([msg("10:00", "otso"), msg("10:20", "otso")])
+        self.assertEqual([o["head"] for o in out[1:]], [True, True])
+
+    def test_joins_and_leaves_fold_into_one_line(self):
+        out = build([msg("10:00", "otso"), msg("10:01", "a", "", "join"), msg("10:01", "b", "", "join"),
+                     msg("10:02", "c", "", "join"), msg("10:02", "d", "", "part"), msg("10:03", "otso")])
+        self.assertEqual([o["type"] for o in out], ["day", "msg", "events", "msg"])
+        self.assertEqual(out[2]["text"], "a, b and 1 others joined · d left")
+        self.assertTrue(out[3]["head"])        # after the folded line, the name again
+
+    def test_someone_who_came_and_went_is_told_once(self):
+        out = build([msg("10:01", "a", "", "join"), msg("10:05", "a", "", "part")])
+        self.assertEqual(out[-1], {"type": "events", "text": "a left"})
+
+    def test_new_line_where_the_user_left_off(self):
+        out = build([msg("10:00", "otso"), msg("10:01", "otso"), msg("10:02", "otso")], read=2)
+        self.assertEqual([o["type"] for o in out], ["day", "msg", "msg", "new", "msg"])
+        self.assertTrue(out[4]["head"])
+        # Everything read, or nothing yet: no line
+        self.assertNotIn("new", [o["type"] for o in build([msg("10:00", "otso")], read=1)])
+        self.assertNotIn("new", [o["type"] for o in build([msg("10:00", "otso")], read=0)])
+
+    def test_a_day_divider_each_day(self):
+        out = build([{"time": "2026-12-13T22:00:00Z", "from": "otso", "text": "x", "kind": "msg"}, msg("09:00", "otso")])
+        self.assertEqual([o["type"] for o in out], ["day", "msg", "day", "msg"])
+
+    def test_mine_and_the_pause(self):
+        out = build([msg("10:00", "aurora"), msg("10:10", "otso"), msg("11:00", "otso")])
+        self.assertEqual([o["mine"] for o in out[1:]], [True, False, False])
+        self.assertEqual([o["pause"] for o in out[1:]], [True, False, True])
+
+
+if __name__ == "__main__":
+    unittest.main()

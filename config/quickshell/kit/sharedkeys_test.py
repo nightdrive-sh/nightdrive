@@ -37,6 +37,7 @@ APPS = {
     "garage": ["plugins/garage/app/KeyHelp.qml", "plugins/garage/app/shell.qml"],
     "forge": ["plugins/forge/app/KeyHelp.qml", "plugins/forge/app/shell.qml"],
     "story": ["plugins/story/app/KeyHelp.qml", "plugins/story/app/shell.qml"],
+    "chat": ["plugins/chat/app/KeyHelp.qml", "plugins/chat/app/shell.qml"],
     "text": ["plugins/text/app/KeyHelp.qml", "plugins/text/app/shell.qml"],
     "logs": ["plugins/logs/app/KeyHelp.qml", "plugins/logs/app/shell.qml"],
     "home": ["plugins/home/app/KeyHelp.qml", "plugins/home/app/shell.qml"],

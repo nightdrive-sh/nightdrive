@@ -1,0 +1,194 @@
+import QtQuick
+import QtQuick.Layouts
+import qs
+import qs.kit
+
+// The first start (#5147): the whole window, two steps. First a nickname, how others see you; then places to begin,
+// Nightdrive's own channel picked, a few more offered. No servers, no commands: what the real connection does behind
+// it (a nickname's reservation, the network) stays out of sight.
+Rectangle {
+    id: root
+    required property QtObject c
+    required property QtObject chat
+    signal done(string nick, var picks)
+    color: c.bg
+    property int stepAt: 0                      // 0 the nickname, 1 the places
+    property var picks: chat.suggestions()
+    property int current: 0
+    readonly property alias nickField: field
+    readonly property string nick: field.text.trim()
+    // Letters first, then letters, digits, _ or -: what every network takes
+    readonly property string problem: nick === "" ? "" : !/^[A-Za-z]/.test(nick) ? "Start with a letter."
+        : !/^[A-Za-z][A-Za-z0-9_-]*$/.test(nick) ? "Letters, numbers, _ and - only: no spaces."
+        : nick.length > 16 ? "At most 16 characters." : ""
+    function focusNow() { if (stepAt === 0) field.input.forceActiveFocus(); else keys.forceActiveFocus() }
+    function next() {
+        if (nick === "" || problem !== "") return
+        stepAt = 1
+        Qt.callLater(focusNow)
+    }
+    function toggle(i) {
+        const p = picks.slice()
+        p[i] = Object.assign({}, p[i], { picked: !p[i].picked })
+        picks = p
+    }
+    function finish() { done(nick, picks.filter(p => p.picked)) }
+
+    Item {
+        id: keys
+        Keys.onPressed: e => {
+            const k = e.key
+            if (k === Qt.Key_Down || k === Qt.Key_J) root.current = Math.min(root.picks.length - 1, root.current + 1)
+            else if (k === Qt.Key_Up || k === Qt.Key_K) root.current = Math.max(0, root.current - 1)
+            else if (k === Qt.Key_Space || e.text === "s") root.toggle(root.current)
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.finish()
+            else if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_H) { root.stepAt = 0; Qt.callLater(root.focusNow) }
+            else return
+            e.accepted = true
+        }
+    }
+
+    Flickable {
+        anchors.fill: parent
+        contentHeight: Math.max(height, col.implicitHeight + 80)
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        ColumnLayout {
+            id: col
+            width: Math.min(parent.width - 48, 520)
+            x: (parent.width - width) / 2
+            y: Math.max(40, (parent.height - implicitHeight) / 2 - 20)
+            spacing: 0
+
+            AppTitle { c: root.c; text: "Chat"; pixelSize: 26; Layout.alignment: Qt.AlignHCenter }
+            Text {
+                Layout.fillWidth: true
+                Layout.topMargin: 22
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: root.stepAt === 0 ? "Talk with people about what you like" : "Places to begin"
+                font.family: root.c.font; font.pixelSize: Theme.size.display; font.weight: Theme.weight.demibold
+                color: root.c.title
+            }
+            Text {
+                Layout.fillWidth: true
+                Layout.topMargin: 10
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: root.stepAt === 0
+                    ? "Channels are open conversations, each about one thing. Anyone can join, read along and write. First, a name for you."
+                    : "Pick a few to join. You can find more any time, and leave whenever you like."
+                font.family: root.c.font; font.pixelSize: Theme.size.text
+                color: root.c.dim
+            }
+
+            // Step 1: the nickname
+            AppField {
+                id: field
+                visible: root.stepAt === 0
+                Layout.fillWidth: true
+                Layout.topMargin: 30
+                c: root.c
+                label: "Your nickname"
+                hint: "how others see you"
+                onAccepted: root.next()
+            }
+            Text {
+                visible: root.stepAt === 0
+                Layout.fillWidth: true
+                Layout.topMargin: 8
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: root.problem || "One word, as you'd like to be called. You can change it later."
+                font.family: root.c.font; font.pixelSize: Theme.size.small
+                color: root.problem ? root.c.danger : root.c.faint
+            }
+            AppButton {
+                visible: root.stepAt === 0
+                Layout.alignment: Qt.AlignRight
+                Layout.topMargin: 24
+                c: root.c; large: true; strong: true; label: "Continue"; cap: "⏎"
+                enabled: root.nick !== "" && root.problem === ""
+                onClicked: root.next()
+            }
+
+            // Step 2: the places, Nightdrive's own first and picked
+            Repeater {
+                model: root.stepAt === 1 ? root.picks : []
+                AppRow {
+                    id: pick
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Layout.topMargin: index === 0 ? 26 : 4
+                    implicitHeight: 60
+                    c: root.c
+                    selected: index === root.current
+                    active: keys.activeFocus
+                    TapHandler { onTapped: { root.current = pick.index; root.toggle(pick.index) } }
+                    Rectangle {
+                        id: box
+                        x: 14; anchors.verticalCenter: parent.verticalCenter
+                        width: 20; height: 20; radius: 6
+                        color: pick.modelData.picked ? root.c.primary : "transparent"
+                        border.color: pick.modelData.picked ? root.c.primary : root.c.line; border.width: 1.5
+                        Text {
+                            anchors.centerIn: parent
+                            visible: pick.modelData.picked
+                            text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 13
+                            color: root.c.solid
+                        }
+                    }
+                    Column {
+                        anchors.left: box.right; anchors.leftMargin: 14
+                        anchors.right: count.left; anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 3
+                        Text {
+                            textFormat: Text.PlainText
+                            text: pick.modelData.name
+                            font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
+                            color: root.c.title
+                        }
+                        Text {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                            text: pick.modelData.why
+                            font.family: root.c.font; font.pixelSize: Theme.size.body
+                            color: root.c.dim
+                        }
+                    }
+                    Text {
+                        id: count
+                        anchors.right: parent.right; anchors.rightMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: pick.modelData.people + " people"
+                        font.family: root.c.font; font.pixelSize: Theme.size.small
+                        color: root.c.faint
+                    }
+                }
+            }
+            RowLayout {
+                visible: root.stepAt === 1
+                Layout.fillWidth: true
+                Layout.topMargin: 24
+                spacing: 10
+                AppButton {
+                    c: root.c; large: true; quiet: true; label: "Back"; cap: "Esc"
+                    onClicked: { root.stepAt = 0; Qt.callLater(root.focusNow) }
+                }
+                Item { Layout.fillWidth: true }
+                AppButton {
+                    readonly property int n: root.picks.filter(p => p.picked).length
+                    c: root.c; large: true; strong: true; cap: "⏎"
+                    label: n === 0 ? "Start without channels" : n === 1 ? "Join 1 channel" : "Join " + n + " channels"
+                    onClicked: root.finish()
+                }
+            }
+        }
+    }
+}

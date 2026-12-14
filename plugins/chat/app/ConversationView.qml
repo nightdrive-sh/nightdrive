@@ -1,0 +1,247 @@
+import QtQuick
+import QtQuick.Layouts
+import qs
+import qs.kit
+import "Lines.js" as Lines
+
+// The conversation open (#5147): a channel or one person. Its name and what it is about at the top, the lines under it
+// (Lines.js: days, where the user left off, runs, joins folded), and the field to write in. With one person: a quiet
+// word at the top that it isn't end-to-end encrypted, and, while they aren't here, plainly that a message wouldn't
+// reach them. The top right corner stays free for Claude's robot, as in every app.
+Item {
+    id: root
+    required property QtObject c
+    required property QtObject store
+    required property QtObject chat
+    property bool peopleShown: false
+    property bool onePane: false
+    property var linkMenu: null
+    readonly property alias field: composer
+    signal back()                          // one pane: ← to the sidebar
+    signal peopleToggled()
+    signal nickClicked(Item anchor, string nick)
+    signal more(Item anchor)
+
+    readonly property var ch: store.channel
+    readonly property var person: store.conversation
+    readonly property string id: store.picked
+    readonly property bool bubbles: person !== null && store.personLook === "bubbles"
+    // The lines drawn, made anew only when this conversation's own lines change: a new array resets the list to its
+    // top, so a line elsewhere (any change bumps chat.revision) must not, and one here keeps the place or the end
+    property var lines: []
+    property int shownCount: -1
+    property string shownId: ""
+    function rebuild() {
+        const msgs = chat.messages(id)
+        if (id === shownId && msgs.length === shownCount) return
+        const same = id === shownId
+        // At the end, or the user's own line just sent: the end, to see it
+        const end = list.atYEnd || list.contentHeight <= list.height || msgs.length > 0 && msgs[msgs.length - 1].from === chat.me
+        const y = list.contentY
+        shownId = id
+        shownCount = msgs.length
+        lines = Lines.build(msgs, readAt, chat.me)
+        if (!same) Qt.callLater(arrive)
+        else Qt.callLater(() => { if (end) list.positionViewAtEnd(); else list.contentY = y })
+    }
+    // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened
+    property int readAt: 0
+    onIdChanged: { readAt = chat.read(id); rebuild() }
+    function arrive() {
+        const i = lines.findIndex(l => l.type === "new")
+        if (i > 0) list.positionViewAtIndex(i, ListView.Center); else list.positionViewAtEnd()
+        chat.seen(id)
+    }
+    // A line in the conversation open is seen while it shows
+    Connections {
+        target: root.chat
+        function onRevisionChanged() {
+            root.rebuild()
+            if (root.visible) root.chat.seen(root.id)
+        }
+    }
+    function scroll(pages) { list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY + pages * list.height * 0.85)) }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        AppPageHeader {
+            id: header
+            Layout.fillWidth: true
+            c: root.c
+            glyph: root.person ? "user" : "hash"
+            title: root.person ? root.person.nick : root.ch ? root.ch.name.replace(/^#/, "") : ""
+            subtitle: root.person ? (root.person.here ? "Here now" : "Not here now")
+                    : root.ch ? (root.ch.topic || "") : ""
+            // The robot's corner (ClaudeButton's place) kept free
+            AppIconButton {
+                visible: root.onePane
+                c: root.c; glyph: "arrow-left"; tip: "Channels"; keys: "Esc"
+                onClicked: root.back()
+            }
+            AppIconButton {
+                visible: root.ch !== null
+                c: root.c; glyph: "users"; tip: root.peopleShown ? "Hide who is here" : "Who is here"; keys: "w"
+                picked: root.peopleShown
+                onClicked: root.peopleToggled()
+            }
+            AppIconButton {
+                id: moreButton
+                c: root.c; glyph: "ellipsis"; tip: "More"
+                onClicked: root.more(moreButton)
+            }
+            Item { width: 44; height: 1 }
+        }
+        Rectangle { Layout.fillWidth: true; Layout.topMargin: 14; implicitHeight: 1; color: root.c.divider }
+
+        ListView {
+            id: list
+            TouchScroll { view: list }
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            // A short conversation sits at the foot, by the field, as in every messages app
+            topMargin: Math.max(0, height - contentHeight)
+            model: root.lines
+            // The calm word about privacy, first in a conversation with one person, where it scrolls away
+            header: Item {
+                width: list.width
+                height: root.person ? privacy.height + 28 : 8
+                Row {
+                    id: privacy
+                    visible: root.person !== null
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 20
+                    spacing: 8
+                    width: Math.min(implicitWidth, list.width - 48)
+                    Text {
+                        text: Icons.g("lock-open"); font.family: Icons.familyLight; font.pixelSize: 14
+                        color: root.c.faint; anchors.verticalCenter: words.verticalCenter
+                    }
+                    Text {
+                        id: words
+                        width: Math.min(implicitWidth, list.width - 72)
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: "Only the two of you see this, but it isn't end-to-end encrypted: the network's admins could read it."
+                        font.family: root.c.font; font.pixelSize: Theme.size.small
+                        color: root.c.faint
+                    }
+                }
+            }
+            footer: Item { width: list.width; height: 12 }
+            delegate: Loader {
+                id: slot
+                required property var modelData
+                width: list.width
+                sourceComponent: modelData.type === "day" ? dayLine : modelData.type === "new" ? newLine
+                               : modelData.type === "events" ? eventsLine : root.bubbles ? bubble : message
+                Component {
+                    id: message
+                    MessageLine {
+                        c: root.c; line: slot.modelData; linkMenu: root.linkMenu
+                        named: !slot.modelData.mine && !root.person && root.chat.named(slot.modelData.text)
+                        onNickClicked: (anchor, nick) => root.nickClicked(anchor, nick)
+                    }
+                }
+                Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu } }
+            }
+        }
+
+        // They aren't here: said plainly, over the field, which then has nothing to send
+        Rectangle {
+            visible: root.person !== null && !root.person.here
+            Layout.fillWidth: true
+            Layout.leftMargin: 20; Layout.rightMargin: 20
+            implicitHeight: away.implicitHeight + 18
+            radius: 10
+            color: Qt.rgba(root.c.warning.r, root.c.warning.g, root.c.warning.b, 0.12)
+            Text {
+                id: away
+                x: 14; width: parent.width - 28
+                anchors.verticalCenter: parent.verticalCenter
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: root.person ? root.person.nick + " isn't here now, so a message wouldn't reach them. You can write once they're back: their name turns green." : ""
+                font.family: root.c.font; font.pixelSize: Theme.size.body
+                color: root.c.text
+            }
+        }
+        Composer {
+            id: composer
+            Layout.fillWidth: true
+            c: root.c
+            enabled: root.person ? root.person.here : root.ch !== null
+            placeholder: root.person ? (root.person.here ? "Message " + root.person.nick : root.person.nick + " isn't here")
+                       : root.ch ? "Message #" + root.ch.name.replace(/^#/, "") : ""
+            onSent: text => root.chat.send(root.id, text)
+        }
+    }
+
+    Component {
+        id: dayLine
+        Item {
+            implicitHeight: 40
+            readonly property var line: parent ? parent.modelData : null
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; x: 26; width: parent.width - 52; height: 1; color: root.c.divider }
+            Rectangle {
+                anchors.centerIn: parent
+                width: dayText.implicitWidth + 20; height: 20; radius: 10
+                color: root.c.solid
+                Text {
+                    id: dayText
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: {
+                        if (!parent.parent.line) return ""
+                        const d = new Date(parent.parent.line.time), now = new Date()
+                        const y = new Date(now.getTime() - 86400000)
+                        if (Lines.sameDay(d, now)) return "Today"
+                        if (Lines.sameDay(d, y)) return "Yesterday"
+                        return Regional.format(d, "day")
+                    }
+                    font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
+                    color: root.c.dim
+                }
+            }
+        }
+    }
+    Component {
+        id: newLine
+        Item {
+            implicitHeight: 28
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; x: 26; width: parent.width - 52; height: 1; color: root.c.primary; opacity: 0.6 }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right; anchors.rightMargin: 26
+                width: newText.implicitWidth + 14; height: 18; radius: 9
+                color: root.c.solid
+                Text {
+                    id: newText
+                    anchors.centerIn: parent
+                    text: "New"
+                    font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold
+                    color: root.c.primary
+                }
+            }
+        }
+    }
+    Component {
+        id: eventsLine
+        Item {
+            implicitHeight: 24
+            readonly property var line: parent ? parent.modelData : null
+            Text {
+                x: 26; width: parent.width - 52
+                anchors.verticalCenter: parent.verticalCenter
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                text: parent.line ? parent.line.text : ""
+                font.family: root.c.font; font.pixelSize: Theme.size.small
+                color: root.c.faint
+            }
+        }
+    }
+}

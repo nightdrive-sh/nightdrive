@@ -1,0 +1,321 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs
+import qs.kit
+
+// Chat (#5146, #5147): channels and conversations with one person in one window, made easy for someone who has never
+// used IRC: no servers, no commands. A prototype with made-up content (FakeChat), to click through before the real
+// connection (#5148, #5149) takes its place behind the same interface. The sidebar on the left (ChatSidebar), the
+// conversation open (ConversationView) or Find a channel (FindView) in the middle, who is here (PeoplePanel) on the
+// right; the first start (Welcome) over them all. In a narrow window they take turns (Panes.qml). The top right
+// corner is kept for Claude's robot, and ⌘J for Claude, as in every app.
+ShellRoot {
+    FloatingWindow {
+        id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
+        title: "Chat"
+        implicitWidth: 1280
+        implicitHeight: 800
+        color: c.bg
+
+        AppLook { id: c; compact: win.width < 900 }
+        readonly property QtObject look: c
+        FakeChat { id: chat }
+        Store { id: store; chat: chat }
+        KeyHelp { id: keyHelp }
+        Panes { id: panes; width: win.width; channel: store.channel !== null }
+
+        // A line from someone in a conversation not open: told, with the way there
+        Connections {
+            target: chat
+            function onArrived(id, from, text) {
+                if (id === store.picked && store.view === "conv" && panes.main) return
+                toast.show(from + ": " + text, { action: "Open", run: () => win.open(id, true) })
+            }
+        }
+
+        // The keys: in the sidebar (rows), in the field (writing), in the search (find)
+        function toSide() { panes.go("side"); sideKeys.forceActiveFocus() }
+        // The field at once where it shows already, so keys typed right after ⏎ aren't lost; else once it is laid out
+        function toField() {
+            panes.go("main")
+            if (conv.visible) conv.field.focusField()
+            Qt.callLater(() => conv.field.focusField())
+        }
+        // What is written and not sent stays with its conversation
+        property var drafts: ({})
+        property string draftOf: ""
+        Connections {
+            target: store
+            function onPickedChanged() {
+                if (win.draftOf) win.drafts[win.draftOf] = conv.field.text
+                win.draftOf = store.picked
+                conv.field.text = win.drafts[store.picked] || ""
+            }
+        }
+        function open(id, write) {
+            store.pick(id)
+            if (write || panes.onePane) toField()
+            else panes.go("side")
+        }
+        function find() {
+            store.view = "find"
+            findView.reset()
+            panes.go("main")
+            Qt.callLater(findView.focusField)
+        }
+        function fromFind() {
+            store.view = "conv"
+            if (panes.onePane || !store.picked) toSide(); else toField()
+        }
+        function joined(r) {
+            const id = chat.join(r.network, r.name)
+            store.pick(id)
+            if (!r.joined) toast.show("Joined " + r.name + (store.shared(r.name) ? " on " + r.networkName : ""))
+            toField()
+        }
+        function leave() {
+            const row = store.rows[store.index]
+            if (!row || store.view !== "conv") return
+            const i = store.index
+            const ch = chat.channels.find(x => x.id === row.id)
+            const p = chat.conversations.find(x => x.id === row.id)
+            chat.leave(row.id)
+            store.gone(i)
+            toast.show(ch ? "Left " + ch.name : "Closed the conversation with " + p.nick, { action: "Undo", run: () => {
+                store.pick(ch ? chat.join(ch.network, ch.name) : chat.talkTo(p.nick, p.network))
+            } })
+        }
+        function talkTo(nick) {
+            const net = store.channel ? store.channel.network : store.conversation ? store.conversation.network : "libera"
+            if (nick === chat.me) return
+            open(chat.talkTo(nick, net), true)
+        }
+        function people() {
+            if (!store.channel) return
+            if (!panes.wide) { panes.go(panes.people ? "main" : "people"); return }
+            panes.peopleWanted = !panes.peopleWanted
+        }
+        // A conversation with one person has no people: one pane on them goes back to it
+        Connections {
+            target: store
+            function onPickedChanged() { if (panes.at === "people" && !store.channel) panes.go("main") }
+        }
+
+        // A name clicked (in a line, in who is here): what can be done with that person
+        function nickMenu(anchor, nick) {
+            if (nick === chat.me) return
+            menu.kind = "nick"
+            menu.nick = nick
+            menu.search = false
+            const here = chat.person(nick, store.channel ? store.channel.network : "libera").here
+            menu.open(anchor, [
+                { text: "Message", glyph: "message-circle", detail: here ? "" : "not here now", act: "message" },
+                { text: "Mention in the channel", glyph: "at-sign", act: "mention" }])
+        }
+        function rowMenu(anchor, id) {
+            store.pick(id)
+            menu.kind = "row"
+            menu.search = false
+            menu.open(anchor, [{ text: store.channel ? "Leave the channel" : "Close the conversation", glyph: "log-out", detail: "d", act: "leave" }])
+        }
+        // ⋯ at the conversation's top: how a conversation with one person looks, to compare the two
+        function moreMenu(anchor) {
+            menu.kind = "more"
+            menu.search = false
+            const rows = []
+            if (store.isPerson) {
+                rows.push({ text: "As bubbles", glyph: "message-circle", checked: store.personLook === "bubbles", act: "bubbles", section: "A conversation with one person" })
+                rows.push({ text: "As a channel", glyph: "align-left", checked: store.personLook === "lines", act: "lines" })
+            }
+            rows.push({ text: store.channel ? "Leave the channel" : "Close the conversation", glyph: "log-out", detail: "d", act: "leave", line: rows.length > 0 })
+            menu.open(anchor, rows)
+        }
+
+        IpcHandler {
+            target: "chat"
+            // Everything at once, as after a while of use: for the pictures and a quick look
+            function demo(nick: string): void { chat.demo(nick || "aurora"); store.pickAt(0); win.toSide() }
+            function open(name: string): void {
+                const id = store.rows.map(r => r.id).find(x => x.endsWith("/" + name.toLowerCase()))
+                if (id) win.open(id, false)
+            }
+            function find(text: string): void { win.find(); findView.searchField.text = text }
+            function look(name: string): void { store.personLook = name }
+            function people(shown: bool): void { panes.peopleWanted = shown }
+            function pane(where: string): void { panes.go(where) }
+            function nick(name: string): void { welcome.nickField.text = name }
+            function places(): void { welcome.next() }
+        }
+
+        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: chat.started; onActivated: win.find() }
+        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: chat.started; onActivated: win.find() }
+
+        // The keys of the sidebar's rows (and of the window while nothing else has them)
+        Item {
+            id: sideKeys
+            property bool g: false        // gg: the first row
+            Keys.onPressed: e => {
+                const k = e.key, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
+                c.moved(e)
+                sheet.pressed(e)
+                if (e.accepted) return
+                const gg = sideKeys.g; sideKeys.g = false
+                // One pane: j k move in the list without opening, as Notes'; wide, each opens as it goes
+                const step = d => store.pickAt(store.index < 0 ? 0 : store.index + d)
+                if (k === Qt.Key_Down || k === Qt.Key_J) step(1)
+                else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
+                else if (e.text === "g") { if (gg) store.pickAt(0); else sideKeys.g = true }
+                else if (e.text === "G" || k === Qt.Key_End) store.pickAt(store.rows.length - 1)
+                else if (k === Qt.Key_Home) store.pickAt(0)
+                else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) store.pickAt(k - Qt.Key_1)
+                else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l" || e.text === "o" || k === Qt.Key_Right) { if (store.picked) win.toField() }
+                else if (e.text === "/" || e.text === "n") win.find()
+                else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && ctrl)) { if (!e.isAutoRepeat) win.leave() }
+                else if (k === Qt.Key_Z && ctrl) toast.act()
+                else if (e.text === "w") win.people()
+                else if (k === Qt.Key_PageDown) conv.scroll(1)
+                else if (k === Qt.Key_PageUp) conv.scroll(-1)
+                else return
+                e.accepted = true
+            }
+        }
+
+        RowLayout {
+            id: content
+            anchors.fill: parent
+            spacing: 0
+            visible: chat.started
+            AppPointer { c: win.look }
+
+            ChatSidebar {
+                id: sidebar
+                visible: panes.side
+                Layout.preferredWidth: panes.onePane ? -1 : win.width < 1000 ? 220 : 250
+                Layout.fillWidth: panes.onePane
+                Layout.fillHeight: true
+                z: 1
+                c: win.look
+                store: store
+                chat: chat
+                active: sideKeys.activeFocus
+                onePane: panes.onePane
+                onOpened: id => win.open(id, true)
+                onFind: win.find()
+                onRowMenu: (anchor, id) => win.rowMenu(anchor, id)
+            }
+            Item {
+                visible: panes.main
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                ConversationView {
+                    id: conv
+                    anchors.fill: parent
+                    visible: store.view === "conv" && store.picked !== ""
+                    c: win.look
+                    store: store
+                    chat: chat
+                    onePane: panes.onePane
+                    peopleShown: panes.people
+                    linkMenu: linkMenu
+                    onBack: win.toSide()
+                    onPeopleToggled: win.people()
+                    onNickClicked: (anchor, nick) => win.nickMenu(anchor, nick)
+                    onMore: anchor => win.moreMenu(anchor)
+                    field.keyFilter: e => {
+                        if (e.key === Qt.Key_Escape) { win.toSide(); e.accepted = true }
+                        else if (e.key === Qt.Key_PageDown) { conv.scroll(1); e.accepted = true }
+                        else if (e.key === Qt.Key_PageUp) { conv.scroll(-1); e.accepted = true }
+                    }
+                }
+                FindView {
+                    id: findView
+                    anchors.fill: parent
+                    visible: store.view === "find"
+                    c: win.look
+                    chat: chat
+                    onePane: panes.onePane
+                    onPicked: r => win.joined(r)
+                    onAddServer: serverPrompt.ask("Add a server", "", address => {
+                        if (address) toast.show("The prototype has no connection yet: " + address + " would be added here (#5149)")
+                    }, -1, "For a place not in the search: its address, as chat.example.org")
+                    onBack: win.fromFind()
+                }
+                AppEmpty {
+                    anchors.centerIn: parent
+                    visible: store.view === "conv" && store.picked === ""
+                    c: win.look
+                    title: "No conversation open"
+                    text: "Find a channel with / and join it, or click a name in a channel to message that person."
+                }
+            }
+            PeoplePanel {
+                visible: panes.people
+                Layout.preferredWidth: panes.onePane ? -1 : 230
+                Layout.fillWidth: panes.onePane
+                Layout.fillHeight: true
+                c: win.look
+                chat: chat
+                channelId: store.channel ? store.channel.id : ""
+                total: store.channel ? store.channel.people : 0
+                onePane: panes.onePane
+                onClosed: win.people()
+                onNickClicked: (anchor, nick) => win.nickMenu(anchor, nick)
+            }
+        }
+
+        Welcome {
+            id: welcome
+            anchors.fill: parent
+            visible: !chat.started
+            c: win.look
+            chat: chat
+            onDone: (nick, picks) => {
+                chat.start(nick, picks)
+                store.pickAt(0)
+                if (store.picked) win.open(store.picked, false)
+                win.toSide()
+            }
+        }
+
+        AppMenu {
+            id: menu
+            property string kind: ""
+            property string nick: ""
+            c: win.look
+            onPicked: item => {
+                if (item.act === "message") win.talkTo(nick)
+                else if (item.act === "mention") { win.toField(); conv.field.text = nick + ": " + conv.field.text }
+                else if (item.act === "leave") win.leave()
+                else if (item.act === "bubbles" || item.act === "lines") store.personLook = item.act
+            }
+            onClosed: if (!conv.field.typing) sideKeys.forceActiveFocus()
+        }
+        AppPrompt { id: serverPrompt; behind: content; c: win.look; okLabel: "Add"; onClosed: findView.focusField() }
+        AppLinkMenu { id: linkMenu; c: win.look; onCopied: toast.show("Copied the address") }
+        KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
+        AppToast { id: toast; c: win.look }
+
+        Component.onCompleted: Qt.callLater(welcome.focusNow)
+    }
+
+    // Over a reload (a change to the app's QML): the made-up world as it was, the first start not asked again
+    AppKeep {
+        name: "chat"
+        state: ({ me: chat.me, channels: chat.channels.map(x => [x.network, x.name]),
+                  people: chat.conversations.map(x => [x.network, x.nick]), picked: store.picked, look: store.personLook })
+        onLoaded: k => {
+            if (!k || !k.me) return
+            chat.me = k.me
+            for (const x of k.channels) chat.join(x[0], x[1])
+            for (const x of k.people) chat.talkTo(x[1], x[0])
+            store.personLook = k.look
+            if (k.picked) store.pick(k.picked)
+            win.toSide()
+        }
+    }
+    AppReload {}
+}
