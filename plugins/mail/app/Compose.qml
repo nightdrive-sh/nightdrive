@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
-import "addresses.js" as Addresses
 import "recipients.js" as Recipients
 
 // Writing a message, in the reading pane's place: To, Cc, Subject and the text, nothing else.
@@ -92,24 +91,12 @@ Item {
     // and throwing the message away takes it out of Drafts too.
     property bool autoSaved: false
 
-    // Receivers Claude added that no message of the thread is from or to (lib/chat_offer.py, #5133), and those of them still
-    // there: shown over the text, and Send asks once more, as a mail may have talked it into them
-    property var outside: []
-    readonly property var strangers: {
-        const there = Addresses.split([to.text, cc.text, bcc.text].join(", ")).map(p => p.address.toLowerCase())
-        return outside.filter(a => there.indexOf(a.toLowerCase()) >= 0)
-    }
-    property string agreed: ""          // the strangers Send was pressed for once
-    onStrangersChanged: agreed = ""
+    // Receivers Claude added from outside the thread (Strangers.qml, #5133): Send asks once more
+    property alias outside: strangersLine.outside
+    readonly property alias strangers: strangersLine.still
     function trySend() {
-        const now = strangers.join(", ")
-        if (now !== "" && agreed !== now) {
-            agreed = now; failed = true
-            status = "Not sent yet. " + now + (strangers.length === 1 ? " isn't" : " aren't") + " in this thread: Claude added " + (strangers.length === 1 ? "it" : "them")
-                     + ". Send again (Ctrl+Enter) if that is right"
-            return
-        }
-        send(fields())
+        const ask = strangersLine.ask()
+        if (ask) { failed = true; status = ask } else send(fields())
     }
 
     // The quote a reply starts with, and what was written above it (without the signature, which stays where it is).
@@ -168,7 +155,7 @@ Item {
         to.text = f.to || ""; cc.text = f.cc || ""; bcc.text = f.bcc || ""; subject.text = f.subject || ""; body.text = f.body || ""
         inReplyTo = f.in_reply_to || ""; references = f.references || ""; replyId = ""; gen++
         draftId = f.draft_id || ""; copies = f.copies || []; forwardId = ""; attachments = f.attachments || []
-        status = ""; failed = false; armed = false; outside = []; agreed = ""
+        status = ""; failed = false; armed = false; outside = []
         showCc = cc.text !== ""; showBcc = bcc.text !== ""
         // Set text leaves the cursor at its end, which scrolls a long To or Cc to its last address and hides the
         // first ones, as if a name had lost its start (#3593): each shows from the start.
@@ -350,14 +337,12 @@ Item {
             }
             Field { id: ccRow; label: "Cc"; visible: root.showCc; completes: true }
             Field { id: bccRow; label: "Bcc"; visible: root.showBcc; completes: true }
-            Text {
-                visible: root.strangers.length > 0
-                textFormat: Text.PlainText
+            Strangers {
+                id: strangersLine
+                c: root.c
                 Layout.fillWidth: true
                 Layout.leftMargin: 88
-                wrapMode: Text.Wrap
-                text: "Not in this thread, added by Claude: " + root.strangers.join(", ")
-                color: root.c.warning; font.family: root.c.font; font.pixelSize: Theme.size.small
+                receivers: [to.text, cc.text, bcc.text].join(", ")
             }
             Field { id: subjectRow; label: "Subject" }
             // Attachments: a file's name and ×, which takes it off.
