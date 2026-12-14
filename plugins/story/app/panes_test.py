@@ -24,6 +24,7 @@ STEPS = r'''
             id: t
             property var out: []
             property var steps: []
+            TestCase { id: mouse; when: false }
             function then(cond, act) { steps.push([cond, act]) }
             function see() {
                 const p = []
@@ -79,7 +80,7 @@ class Panes(unittest.TestCase):
                 (app.parent / d).symlink_to(HERE.parent / d)
             shell = (HERE / "shell.qml").read_text()
             self.assertEqual(shell.count(END), 1)
-            (app / "shell.qml").write_text(shell.replace(END, END + STEPS % steps))
+            (app / "shell.qml").write_text("import QtTest\n" + shell.replace(END, END + STEPS % steps))
             (tmp / "run").mkdir(mode=0o700)
             (tmp / "home").mkdir()
             env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
@@ -119,6 +120,40 @@ class Panes(unittest.TestCase):
         self.assertEqual(seen, ["TREE", "TEXT", "CLAUDE", "TEXT", "TREE", "CLAUDE", "TREE", "TEXT", "CLAUDE", "TREE",
                                 "CLAUDE", "tree text CLAUDE"])
         self.assertNotEqual(claude, "hidden")
+
+    def test_hidden_claude_stays_hidden_after_a_look_at_it_in_one_pane(self):
+        seen, claude = self.play('''
+            after(() => size(1400)); after(() => win.showClaude(false)); after(() => size(420)); after(() => win.toClaude())
+            after(() => win.showClaude(false)); after(() => win.toClaude()); after(() => size(1400))''')
+        self.assertEqual(seen, ["TREE text claude", "TREE text", "TREE", "CLAUDE", "TREE", "CLAUDE", "TREE text"])
+        self.assertEqual(claude, "hidden")
+
+    def test_narrow_the_keys_never_stay_in_a_hidden_tree(self):
+        seen, _ = self.play('''
+            after(() => size(720)); after(() => win.turnTree()); after(() => win.toTree()); after(() => win.write())
+            after(() => size(1400))''')
+        self.assertEqual(seen, ["TREE text", "TEXT claude", "TREE text", "TEXT claude", "TEXT claude"])
+
+    def test_a_prompt_keeps_the_keys(self):
+        seen, _ = self.play('''
+            after(() => size(420)); after(() => win.write())
+            then(() => true, () => win.rename())
+            then(() => namePanel.visible, () => out.push(win.asking))
+            then(() => true, () => { namePanel.answer(false) })
+            after(() => {})''')
+        self.assertEqual(seen, ["TREE", "TEXT", True, "TEXT"])
+
+    def test_a_folds_click_stays_in_the_tree(self):
+        seen, _ = self.play('''
+            then(() => true, () => win.whenSaved(() => actions.create("Inner", "Scene.md", "", r => store.follow(r.id), win.failed)))
+            then(() => store.rows.some(r => r.id === "Scene" && r.doc), () => {})
+            after(() => size(420))
+            const tap = x => {
+                const row = store.shown.findIndex(r => r.id === "Scene"), it = tree.view.itemAtIndex(row)
+                mouse.mouseClick(it, x, it.height / 2)
+            }
+            after(() => tap(24)); then(() => true, () => out.push(!!store.folded.Scene)); after(() => tap(120))''')
+        self.assertEqual(seen, ["TREE", "TREE", True, "TEXT"])
 
     def test_a_new_file_in_one_pane_is_written_in(self):
         seen, _ = self.play('''

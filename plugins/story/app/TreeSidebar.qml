@@ -19,7 +19,9 @@ AppSidebar {
     signal rowMenu(Item anchor, var row)     // a right click on a row
     signal newFile()
     property bool claudeButton: false        // one pane: the robot at the window's corner, as beside the text
+    property bool claudeAsks: false          // it waits for an answer there
     signal claudeAsked()
+    property bool onePane: false             // opening a file shows it in the tree's place
     readonly property Item storyAnchor: storyRow   // the stories' menu opens under it, from the keys too
     readonly property alias view: list      // ↓ ↑ j k pick the row pointed at in it (AppLook.stepFrom)
     ownList: true
@@ -36,7 +38,8 @@ AppSidebar {
         },
         AppIconButton {
             visible: root.claudeButton
-            c: root.c; glyph: "bot"; glyphSize: 16; tip: "Ask Claude about the story"; keys: "⌘J"; tipAlign: "right"
+            c: root.c; glyph: "bot"; glyphSize: 16; tip: root.claudeAsks ? "Claude asks you something" : "Ask Claude about the story"; keys: "⌘J"; tipAlign: "right"
+            picked: root.claudeAsks; glyphColor: root.claudeAsks ? root.c.primary : root.c.dim
             onClicked: root.claudeAsked()
         }
     ]
@@ -92,13 +95,24 @@ AppSidebar {
                 active: root.active
                 onClicked: {
                     root.store.pick(slot.modelData.id)
-                    if (slot.modelData.doc) root.opened(slot.modelData.id)
+                    if (slot.modelData.doc) Qt.callLater(row.openIt)
+                }
+                // Once both taps have been told: one on the glyph only folds in one pane, where opening would take the
+                // tree out of sight
+                property bool glyphTapped: false
+                function openIt() {
+                    if (!(glyphTapped && root.onePane)) root.opened(slot.modelData.id)
+                    glyphTapped = false
                 }
                 // A group's glyph folds it and unfolds it
                 TapHandler {
                     enabled: row.group && slot.modelData.children > 0
                     target: null
-                    onTapped: point => { if (point.position.x < 40) root.store.fold(slot.modelData.id, !row.folded) }
+                    onTapped: point => {
+                        if (point.position.x >= 40) return
+                        row.glyphTapped = !!slot.modelData.doc
+                        root.store.fold(slot.modelData.id, !row.folded)
+                    }
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton

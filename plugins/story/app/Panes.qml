@@ -17,10 +17,13 @@ QtObject {
     property string side: "tree"        // the one of the tree and Claude they were in last: beside the text in a narrow window
     property string from: "tree"        // where they came to Claude from: one pane goes back there
 
-    readonly property bool turns: width <= claudeRoom && can && claudeWanted && treeWanted
+    readonly property bool narrow: width <= claudeRoom
+    // Hidden with ⌘\ it still comes while the keys are in it (Esc in the text), and goes with them
+    readonly property bool treeAsked: treeWanted || narrow && at === "tree"
+    readonly property bool turns: narrow && can && claudeWanted && treeAsked
     readonly property bool claude: can && (onePane ? at === "claude" : claudeWanted && (!turns || side === "claude"))
     readonly property bool text: !onePane || at === "text"
-    readonly property bool tree: onePane ? !text && !claude : treeWanted && !(turns && side === "claude")
+    readonly property bool tree: onePane ? !text && !claude : treeAsked && !(turns && side === "claude")
 
     function go(where) {
         if (where === at) return

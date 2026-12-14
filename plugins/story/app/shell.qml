@@ -43,9 +43,10 @@ ShellRoot {
             stdout: StdioCollector { onStreamFinished: { try { panes.claudeWanted = JSON.parse(text).claude !== "hidden" } catch (e) {} } }
         }
         function showClaude(on, focus) {
-            // One pane: hiding it is only going back to where one was, not a choice about a wide window
-            if (!on && panes.onePane) {
-                if (panes.at === "claude") { if (panes.from === "text") toText(); else toTree() }
+            // One pane: going to it and back is only a turn, not a choice about a wide window
+            if (panes.onePane) {
+                if (on) { panes.go("claude"); Qt.callLater(claude.focusField) }
+                else if (panes.at === "claude") { if (panes.from === "text") toText(); else toTree() }
                 return
             }
             if (on !== panes.claudeWanted) {
@@ -92,10 +93,18 @@ ShellRoot {
             else if (panes.onePane && panes.at === "claude") claude.focusField()
             else toTree()
         }
+        // Wide again from Claude alone, where it is hidden: the keys don't stay in it
+        Connections {
+            target: panes
+            function onOnePaneChanged() { if (!panes.onePane && panes.at === "claude" && !panes.claudeWanted) win.toTree() }
+        }
         // ⌘\: where the tree made way, it comes back in the others' place
         function turnTree() {
             if (panes.onePane) { if (panes.tree && store.file) toText(); else if (!panes.tree) toTree() }
-            else if (panes.tree) panes.treeWanted = false
+            else if (panes.tree) {
+                panes.treeWanted = false
+                if (panes.narrow && panes.at === "tree" && store.file) toText()     // Claude may come in its place
+            }
             else {
                 panes.treeWanted = true
                 if (claude.activeFocus && panes.turns) toTree()
@@ -249,15 +258,18 @@ ShellRoot {
             function draft(id: string): void { win.openDraft(id) }
         }
 
+        // A prompt or a menu has the keys: a turn of the panes would take them from it
+        readonly property bool asking: namePanel.visible || menu.shown
         Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !namePanel.visible; onActivated: win.newFile(false) }
         Shortcut { sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; enabled: !namePanel.visible; onActivated: win.newFile(true) }
         Shortcut { sequence: "F2"; enabled: !namePanel.visible; onActivated: win.rename() }
         Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !namePanel.visible; onActivated: win.storyMenu(null) }
-        Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; onActivated: win.turnTree() }
+        Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; enabled: !win.asking; onActivated: win.turnTree() }
         // Shown and in it: hidden; else into its field
         Shortcut {
             sequences: ["Ctrl+J", "Meta+J"]
+            enabled: !win.asking
             onActivated: claude.turn(panes.claude, on => { if (on) win.toClaude(); else win.showClaude(false) })
         }
 
@@ -280,7 +292,9 @@ ShellRoot {
                 onStoryMenu: anchor => win.storyMenu(anchor)
                 onRowMenu: (anchor, row) => win.rowMenu(anchor, row)
                 onNewFile: win.newFile(false)
+                onePane: panes.onePane
                 claudeButton: panes.onePane && claude.can
+                claudeAsks: claude.ask !== null
                 onClaudeAsked: win.toClaude()
                 onActiveFocusChanged: if (activeFocus) panes.go("tree")
 
