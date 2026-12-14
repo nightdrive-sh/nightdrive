@@ -72,6 +72,7 @@ FocusScope {
     property alias refTip: thread.refTip
     property alias refsOnly: thread.refsOnly
     property alias over: thread.over
+    readonly property alias typing: thread.typing      // the keys are in the field
     property var canInfo: ({})            // all that canArgs answered: an app's own may say more (Mail: what Access allows)
 
     AppCli { id: asker; command: pane.command }

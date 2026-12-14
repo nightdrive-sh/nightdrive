@@ -117,8 +117,13 @@ class ClaudeBeside(unittest.TestCase):
         self.cards(2)
         self.m.js("claude.offers.takeKeys()")
         self.m.until("claude.offers.keyIndex === 1")
-        self.m.js("claude.offers.card().press()")
-        self.m.until("claude.proposed.length === 1 && !ops.steps.working")
+        # More cards come: the keys' one stays in sight, as ⏎ presses it
+        for action in ("archive", "read", "archive"):
+            self.tool("propose", action=action, ids=list(ids.values()))
+        self.cards(5)
+        self.m.until("claude.offers.keyIndex === 1 && claude.offers.inSight()")
+        self.m.js("claude.offers.press()")
+        self.m.until("claude.proposed.length === 4 && !ops.steps.working")
         self.assertEqual(self.files("Archive"), ["sale"])
         self.assertFalse(self.m.js("claude.offers.activeFocus"))        # its card went: ⏎ now is the field's, not the next card's
         self.assertTrue(self.m.js("claude.activeFocus"))
@@ -205,8 +210,10 @@ class ClaudeBeside(unittest.TestCase):
         self.assertIn("looking up", self.m.js("composeWin.composer.status"))
         self.m.js("composeWin.composer.unsure.start(); composeWin.composer.unsure.unknown = true; composeWin.composer.trySend()")
         self.assertIn("Couldn't look up", self.m.js("composeWin.composer.status"))
-        # Back from the outbox
-        job = {"heading": "Reply", "f": self.m.js("composeWin.composer.fields()"), "replyId": "boat@harbour.example", "forwardId": "",
+        # Back from the outbox, also when the message it answers isn't there any more (no replyId), and after a reload
+        self.m.js("mailKeep.resumeCompose({ heading: 'Reply', fields: composeWin.composer.fields(), replyId: '' })")
+        self.m.until("composeWin.composer.strangers.length === 1")
+        job = {"heading": "Reply", "f": self.m.js("composeWin.composer.fields()"), "replyId": "", "forwardId": "",
                "error": "x", "kept": True}
         self.m.js("composeWin.visible = false")
         self.m.until("!composeWin.visible && composeWin.autosave.idle")

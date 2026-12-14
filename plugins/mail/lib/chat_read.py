@@ -33,6 +33,8 @@ HITS_DEFAULT = 30
 THREADS = 30          # threads read for one message of the user's
 THREAD = 40_000       # characters of one thread's texts: the oldest are cut first
 CHARS = 200_000       # characters read for one message of the user's
+FINDS = 30            # searches for one message of the user's
+NUMBERS = 10          # numbers in one search
 KNOWN = 5000          # threads of a conversation remembered as found
 CLOSED = ("Spam", "Trash")
 
@@ -172,8 +174,8 @@ def here(_):
 
 
 # What would tell a search's answer of mail it may not give: {…} looks in all of a thread's messages, also blocked ones and
-# Spam's; a number's start (4829*) or a pattern of a subject finds a hidden code a digit at a time
-PROBES = ((re.compile(r"[{}]"), "a query in a query ({…})"), (re.compile(r"\d\*"), "a star after a digit: give the whole number"),
+# Spam's; a number's start (4829*), a pattern of a subject or a list of numbers finds a hidden code piece by piece
+PROBES = ((re.compile(r"[{}]"), "a query in a query ({…})"), (re.compile(r"\w*\d\w*\*"), "a star in a word with a digit: give the whole word"),
           (re.compile(r"\bsubject:\s*\"?/", re.I), "a pattern (/…/) for a subject: give its words"))
 
 
@@ -182,8 +184,12 @@ def find(args):
     for probe, what in PROBES:
         if probe.search(query):
             raise ChatError("mail_find doesn't take " + what)
+    if len(re.findall(r"\d{3,}", re.sub(r"\bdate:\S+", "", query))) > NUMBERS:
+        raise ChatError(f"mail_find takes at most {NUMBERS} numbers in one search")
     with mail_chat.alone():
         show, seen = started()
+        if seen["finds"] >= FINDS:
+            raise ChatError(f"At most {FINDS} searches for one message of the user's: answer with what you have, and offer to go on")
         wide = ["--exclude=false"] if show["folder"] in CLOSED else []
         # "*" is all mail only as a whole query: as a part of one it finds nothing
         words = "" if query in ("", "*") else f"(infix {ids.string(query)}) "

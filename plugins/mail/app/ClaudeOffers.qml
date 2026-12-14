@@ -34,8 +34,15 @@ Column {
     function card() { const l = keyIndex < 0 ? null : list.itemAt(keyIndex); return l ? l.item : null }
     function show() {
         const l = keyIndex < 0 ? null : list.itemAt(keyIndex)
-        if (l) view.contentY = Math.max(0, Math.min(l.y, view.contentHeight - view.height))
+        // One taller than the room for it: its buttons, which ⏎ presses
+        if (l) view.contentY = Math.max(0, Math.min(l.height > view.height ? l.y + l.height - view.height : l.y, view.contentHeight - view.height))
     }
+    // ⏎ presses only what can be seen: the card's buttons, at its foot
+    function inSight() {
+        const l = keyIndex < 0 ? null : list.itemAt(keyIndex), foot = l ? l.y + l.height - view.contentY : 0
+        return !!l && foot > 40 && foot <= view.height + 2
+    }
+    function press() { if (inSight()) card().press(); else show() }
     Keys.onPressed: e => {
         const k = e.key, it = card()
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
@@ -50,8 +57,12 @@ Column {
         }
         // What the card holds that doesn't fit it
         else if (k === Qt.Key_PageUp || k === Qt.Key_PageDown || k === Qt.Key_Space)
-            it.scroll(k === Qt.Key_PageUp || k === Qt.Key_Space && e.modifiers & Qt.ShiftModifier ? -1 : 1)
-        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !e.isAutoRepeat) it.press()
+        {
+            const d = k === Qt.Key_PageUp || k === Qt.Key_Space && e.modifiers & Qt.ShiftModifier ? -1 : 1, l = list.itemAt(keyIndex)
+            it.scroll(d)
+            if (l.height > view.height) view.contentY = Math.max(l.y, Math.min(l.y + l.height - view.height, view.contentY + d * 80))
+        }
+        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !e.isAutoRepeat) press()
     }
     spacing: 8
     bottomPadding: 10
@@ -66,8 +77,8 @@ Column {
         boundsBehavior: Flickable.StopAtBounds
         acceptedButtons: Qt.NoButton
         TouchScroll { view: view }
-        // The newest in sight
-        onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
+        // The newest in sight, but not from under the keys: a card that comes meanwhile leaves theirs where it is
+        onContentHeightChanged: if (root.keyIndex >= 0) root.show(); else contentY = Math.max(0, contentHeight - height)
         Column {
             id: cards
             width: view.width

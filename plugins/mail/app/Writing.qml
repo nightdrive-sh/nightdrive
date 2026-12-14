@@ -57,7 +57,7 @@ QtObject {
                 const answers = r.in_reply_to.replace(/[<>\s]/g, "")
                 if (answers && all.some(m => m.id === answers)) composer.replyId = answers
                 showCompose()
-                if (answers) markOutside(answers)
+                markOutside(answers)
                 warnTwins(all, answers, d.id)
             })
             return
@@ -95,8 +95,9 @@ QtObject {
     }
     // A draft, or a message back from the outbox, whose reply Claude had proposed: the receivers it added are still marked,
     // and it isn't sent before that is known (Strangers.qml)
-    function markOutside(answers) {
-        const mine = composer.message
+    function markOutside(inReplyTo) {
+        const mine = composer.message, answers = (inReplyTo || "").replace(/[<>\s]/g, "")
+        if (!answers) return
         composer.unsure.checking = true
         nm.nightmail(["chat", "outside", answers], t => {
             if (mine !== composer.message) return
@@ -205,7 +206,7 @@ QtObject {
         composer.start(job.heading, job.f)
         composer.replyId = job.replyId; composer.forwardId = job.forwardId
         composer.failed = true; composer.status = job.error
-        if (job.replyId) markOutside(job.replyId)
+        markOutside(job.f.in_reply_to)
         showCompose()
         // Not in Drafts: nothing of it counts as saved, so closing saves it, and so does AutoSave in a moment
         if (!job.kept) { autosave.saved = ""; autosave.edited() }

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,6 +17,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[2] / "config/mcp"))
 import chat_mailbox  # noqa: E402
 import chat_offer  # noqa: E402
+import chat_read  # noqa: E402
 import hidden_html  # noqa: E402
 import mail_chat  # noqa: E402
 
@@ -45,12 +47,17 @@ class Hostile(chat_mailbox.Boxed):
         self.assertTrue(self.box.window("offers")["offers"][0]["quotes"])
 
     def test_a_search_doesnt_feel_its_way_to_what_is_hidden(self):
-        for q in ("from:bank and 48*", "thread:{482913}", "subject:/sign/", 'subject: "/sign/"', 'thread:"{tag:spam}"'):
+        for q in ("from:bank and 48*", "tr0u*", "thread:{482913}", "subject:/sign/", 'subject: "/sign/"', 'thread:"{tag:spam}"'):
             self.refused("doesn't take", "find", query=q)
+        self.refused("at most 10 numbers", "find", query=" or ".join(str(482900 + i) for i in range(11)))
         self.assertIn("Receipt 1042", self.found("1042"))
+        for _ in range(chat_read.FINDS - 1):
+            self.box.tool("find", query="date:2026-12-01..2026-12-31", limit=1)
+        self.refused("At most 30 searches", "find", query="sale")
+        self.box.said()
+        self.assertIn("Winter sale", self.found("sale"))
 
     def test_a_cut_doesnt_uncover_a_code(self):
-        import chat_read
         m = {"id": "x", "timestamp": 0, "headers": {}, "tags": [], "body": [{"content-type": "text/plain", "content": "482913 is your verification code for signing in"}]}
         with mock.patch.object(chat_read, "mine", return_value=False):
             got = chat_read.whole("1", [m], 12)["messages"][0]["text"]
@@ -148,7 +155,8 @@ class HiddenHtml(unittest.TestCase):
     def test_hidden(self):
         for style in ("display:none", "DISPLAY : NONE !important", "visibility:hidden", "opacity:0", "opacity: 0.0;", "font-size:0", "font-size:0px;x:y",
                       "font-size:1px", "font:0/0 a", "max-height:0;overflow:hidden", "color:transparent", "color:rgba(0,0,0,0)", "color:#ffffff00",
-                      "color:white;background-color:#fff", "text-indent:-9999px", "dis/**/play:none"):
+                      "color:white;background-color:#fff", "text-indent:-9999px", "dis/**/play:none",
+                      "display:none;display:x", "display:none !important;display:block", "font-size:calc(0px)", 'display:none" style="x'):
             self.assertEqual(self.words(f'<p>a</p><div style="{style}">b<div>c</div><br>d</div><p>e</p>'), ("a e", 3), style)
         self.assertEqual(self.words("<p hidden>b</p>c"), ("c", 1))
         self.assertEqual(self.words('<font color="#fff"><span>a</span></font>')[1], 0)
@@ -166,15 +174,31 @@ class HiddenHtml(unittest.TestCase):
                   '<div style="font-size:0"><p style="font:bold 14px/20px Arial">Paid</p></div>',
                   '<div style="visibility:hidden"><b style="visibility:visible">Paid</b></div>',
                   '<div style="color:transparent"><b style="color:#333">Paid</b></div>',
-                  '<div style="color:rgb(0,0,0);height:0">Paid</div>', '<div style="color:#000">Paid</div>', '<font size="0">Paid</font>'):
+                  '<div style="color:rgb(0,0,0);height:0">Paid</div>', '<div style="color:#000">Paid</div>', '<font size="0">Paid</font>',
+                  '<td style="max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis">Paid</td>',
+                  '<h1 style="background:linear-gradient(red,blue);-webkit-background-clip:text;color:transparent">Paid</h1>',
+                  '<td bgcolor="#ffffff" style="color:#ffffff;background-image:url(dark.png)">Paid</td>',
+                  '<td style="color:#fff;background:#fff"><a href="x">Paid</a></td>', '<td style="font-size:0"><font size="3">Paid</font></td>',
+                  '<td style="font-size:0"><p style="font-size:initial">Paid</p></td>', '<td style="font-size:0"><p style="font-size:calc(14px)">Paid</p></td>',
+                  '<p style="font-size:0;font:14px Arial">Paid</p>'):
             self.assertEqual(self.words(h), ("Paid", 0), h)
 
     def test_tags_left_open(self):
         for h in ("<p style='display:none'>pre<p>Seen", "<table><tr><td style='font-size:0'>pre<td>Seen</table>",
                   "<div><span style='font-size:0'/>pre</div>Seen", "<ul><li hidden>pre<li>Seen</ul>",
-                  "<table><tr hidden><td>pre<tr><td>Seen</table>", "<p hidden>pre<div>Seen</div>"):
+                  "<table><tr hidden><td>pre<tr><td>Seen</table>", "<p hidden>pre<div>Seen</div>",
+                  "<dl><dt hidden>pre<dd>Seen</dl>"):
             self.assertEqual(self.words(h), ("Seen", 3), h)
         self.assertEqual(self.words("<div hidden>a</p></td>b</div>Seen"), ("Seen", 2))
+
+
+    def test_a_crafted_one_doesnt_hold_the_tool(self):
+        began = time.monotonic()
+        for h in ("<div>" * 60_000, "<p><table>" + "<div>" * 60_000, "</b>" * 60_000, "<p><table>" + "<div></p>" * 30_000,
+                  '<b style="opacity:' + "0" * 200_000 + 'x">', '<b style="font:' + "1" * 200_000 + '">', '<b style="color:rgba(' + ",0" * 100_000 + '">',
+                  '<b style="' + "/*" * 100_000 + '">'):
+            hidden_html.seen(h)
+        self.assertLess(time.monotonic() - began, 10)
 
 
 class Told(unittest.TestCase):

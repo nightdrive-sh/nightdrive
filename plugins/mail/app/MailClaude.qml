@@ -46,7 +46,7 @@ ClaudeChat {
     // Into the pane: what must be answered first has the keys
     function takeKeys() { if (intro.visible) intro.forceActiveFocus(); else focusForward() }
 
-    Shortcut { sequence: "Shift+Tab"; enabled: pane.visible && pane.activeFocus && !cards.activeFocus && pane.proposed.length > 0; onActivated: cards.takeKeys() }
+    Shortcut { sequence: "Shift+Tab"; enabled: pane.visible && pane.activeFocus && pane.typing && pane.proposed.length > 0; onActivated: cards.takeKeys() }
 
     readonly property alias offers: cards      // (tests)
 

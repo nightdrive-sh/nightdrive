@@ -122,6 +122,7 @@ Scope {
         composer.replyId = c.replyId || ""
         composer.forwardId = c.forwardId || ""
         composer.outside = c.outside || []
+        writer.markOutside(c.fields.in_reply_to)     // the reload may have cut the lookup off
         composer.showCc = !!c.showCc || composer.cc.text !== ""
         writer.showCompose()
         composer.autoSaved = !!c.autoSaved
