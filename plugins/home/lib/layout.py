@@ -4,9 +4,9 @@ Kept in the shared settings (config/hypr/scripts/ndsettings.py) as home.json's `
 shows the same rooms. home.json also holds the Home Assistant plugin's pinned devices (`favorites`): each key is
 written alone, so neither steps on the other.
 
-    rooms: [{id, name, glyph, lights: [{id, name?}], group?, area?, sections?}]
+    rooms: [{id, name, glyph, colour?, lights: [{id, name?}], group?, area?, sections?}]
 
-Each is a page in the sidebar. `group` is the heading it stands under there (neighbours with the same one share it),
+Each is a page in the sidebar. `colour` is its icon's, a name of the palette (colours.py). `group` is the heading it stands under there (neighbours with the same one share it),
 `area` Home Assistant's area when it goes by another name, `sections` what the page shows when that is more than its
 lights as rows (sections.py, blocks.py). A light's `name` is the user's own; without one the window shows Home
 Assistant's, the room's name taken off its start.
@@ -26,6 +26,7 @@ import sys
 
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/hypr/scripts"))
 import blocks  # noqa: E402
+import colours  # noqa: E402
 import ndsettings  # noqa: E402
 
 AREA = "home"
@@ -103,6 +104,8 @@ def clean(rooms):
         seen.add(r["id"])
         room = {**r, "name": name.strip()[:MAX_NAME], "glyph": r.get("glyph") if isinstance(r.get("glyph"), str) else GLYPH,
                 "lights": lights}
+        if room.get("colour") in ("", None):
+            room.pop("colour", None)
         for key in ("group", "area"):
             text = " ".join(r[key].split())[:MAX_NAME] if isinstance(r.get(key), str) else ""
             room.pop(key, None)
@@ -193,15 +196,35 @@ def rename_room(rid, name):
     return edit(change)
 
 
-def set_glyph(rid, glyph):
-    """An Icons name; an empty one is the house again"""
+def set_glyph(rid, glyph, colour=None):
+    """An Icons name; an empty one is the house again. colour: its colour in the same change, so one ⌘Z takes both back;
+    None leaves it"""
     if glyph and not blocks.GLYPH.match(glyph):
         raise Refused(f"not an icon's name: {glyph}")
+    known_colour(colour)
 
     def change(rooms):
-        rooms[room_index(rooms, rid)]["glyph"] = glyph or GLYPH
+        room = rooms[room_index(rooms, rid)]
+        room["glyph"] = glyph or GLYPH
+        if colour is not None:
+            room["colour"] = colour             # clean() drops an empty one
         return rooms
     return edit(change)
+
+
+def set_colour(rid, colour):
+    """The icon's colour, a name of the palette; an empty one is none"""
+    known_colour(colour)
+
+    def change(rooms):
+        rooms[room_index(rooms, rid)]["colour"] = colour
+        return rooms
+    return edit(change)
+
+
+def known_colour(colour):
+    if colour and colour not in colours.NAMES:
+        raise Refused(f"no colour {colour}: one of {', '.join(colours.NAMES)}")
 
 
 def set_group(rid, group):

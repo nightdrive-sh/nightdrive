@@ -86,7 +86,7 @@ ShellRoot {
             function keepSelection() {}
         }
     }
-    function brief(r) { return { kind: r.kind, name: r.name, glyph: r.glyph, summary: r.summary, id: r.ent ? r.ent.id : undefined } }
+    function brief(r) { return { kind: r.kind, name: r.name, glyph: r.glyph, tint: r.glyphColor, summary: r.summary, id: r.ent ? r.ent.id : undefined } }
     function say(what, rows) {
         const list = Array.isArray(rows) ? rows : rows.all.map(x => x.item)
         console.warn("STEP " + what + " " + JSON.stringify(list.map(brief)))
@@ -121,8 +121,8 @@ ShellRoot {
 """
 
 APP_ROOMS = [
-    {"id": "r1", "name": "Keittiö", "glyph": "cooking-pot", "lights": [{"id": "light.keittio"}]},
-    {"id": "r2", "name": "Olohuone", "glyph": "sofa", "group": "Alakerta",
+    {"id": "r1", "name": "Keittiö", "glyph": "cooking-pot", "colour": "teal", "lights": [{"id": "light.keittio"}]},
+    {"id": "r2", "name": "Olohuone", "glyph": "sofa", "colour": "neon", "group": "Alakerta",
      "lights": [{"id": "light.olohuone_katto"}, {"id": "light.lukulamppu", "name": "Lukuvalo"}],
      "sections": [
          {"id": "s1", "title": "Valot", "blocks": [
@@ -153,6 +153,8 @@ def run(installed, home_json, rooms=(), later=None):
             (settings / "home.json.next").write_text(json.dumps(later, indent=2) + "\n")
         for f in ("HomeLevels.qml", "HomeAppLayout.qml", "NdSettings.qml"):
             shutil.copy(HERE / f, shell / f)
+        (shell / "kit").mkdir()
+        shutil.copy(HERE / "kit/palette.json", shell / "kit")
         (shell / "Home.qml").write_text(HOME_STUB)
         (shell / "Plugins.qml").write_text(PLUGINS_STUB % json.dumps(installed))
         (shell / "Theme.qml").write_text(THEME_STUB)
@@ -213,6 +215,8 @@ class FromTheApp(unittest.TestCase):
             ("header", "Alakerta"), ("haroom", "Olohuone"), ("haroom", "Eteinen"), ("action", "Open Home")])
         rooms = {r["name"]: r for r in self.steps["home"] if r["kind"] == "haroom"}
         self.assertEqual(rooms["Olohuone"]["glyph"], "sofa")
+        # The app's colour by its name (#5127); one the palette doesn't have is none
+        self.assertEqual([rooms[n].get("tint") for n in ("Keittiö", "Olohuone", "Eteinen")], ["#7ae2de", None, None])
         self.assertEqual(rooms["Olohuone"]["summary"], "1 on · 3 devices")
         self.assertEqual(rooms["Eteinen"]["summary"], "0 devices")
 

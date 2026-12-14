@@ -55,6 +55,7 @@ AppSidebar {
                 c: root.c
                 room: entry.modelData
                 on: root.store.onCount(entry.modelData)
+                tint: root.store.tintOf(entry.modelData)
                 drop: dropper
                 dropTarget: root.dropId === entry.modelData.id
                 selected: root.current === entry.modelData.id

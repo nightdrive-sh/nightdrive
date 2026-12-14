@@ -13,6 +13,7 @@ QtObject {
     property var rooms: []
     property var types: ({})           // the kinds of block, type → { domains, many, flags, looks, label, glyph } (lib/blocks.py)
     property var looks: ({})           // a look → its name in the menus: { tile: "Tile", … }
+    property var palette: []           // the colours an icon can have, [{ name, color }] (lib/colours.py)
     property Things things: Things { cmd: root.cmd; onFailed: why => root.error = why }
     property bool loaded: false        // the rooms have come: until then none doesn't mean there are none
     property bool fresh: false         // the rooms were just made from Home Assistant's areas (the first start)
@@ -53,6 +54,7 @@ QtObject {
             const d = JSON.parse(text)
             types = d.types || {}
             looks = d.looks || {}
+            palette = d.palette || []
             things.trusted = d.trusted || []
             // Only a real change: the same rooms again would build the page anew under the user's hand
             const now = JSON.stringify(d.rooms || [])
@@ -74,6 +76,8 @@ QtObject {
         if (fn.startsWith(rn + " ")) { const rest = full.slice(room.name.length + 1); return rest.charAt(0).toUpperCase() + rest.slice(1) }
         return full
     }
+    // A room's icon's colour as "#rrggbb"; "" for none, and for one this Home doesn't know
+    function tintOf(room) { const p = palette.find(p => p.name === room.colour); return p ? p.color : "" }
     // A group's is worked out from its lights (Groups.js)
     function stateOf(id) { return Groups.shown(lights, id) }
     function onCount(room) { return room.lights.filter(l => { const s = stateOf(l.id); return s && s.on }).length }

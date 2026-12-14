@@ -77,7 +77,7 @@ ShellRoot {
 
         // The window's keys are off while a panel or a menu asks: a Shortcut fires before the focused field's keys, so
         // ⌘⌫ clearing a name would take the light out of its room
-        readonly property bool busy: namePanel.visible || confirmPanel.visible || iconPanel.visible || colourPanel.visible || edits.asking
+        readonly property bool busy: namePanel.visible || confirmPanel.visible || iconPanel.visible || roomLook.visible || colourPanel.visible || edits.asking
         // So they are while a block is dragged: ⌘⌫ would take another one off the page meanwhile
         readonly property bool asking: busy || askPanel.visible || blockDrag.active
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; onActivated: win.newRoom() }
@@ -276,6 +276,7 @@ ShellRoot {
             page: page
             prompt: namePanel
             icons: iconPanel
+            roomLook: roomLook
             colours: colourPanel
             toast: toast
             inPage: win.inPage
@@ -316,6 +317,7 @@ ShellRoot {
         }
 
         IconPanel { id: iconPanel; behind: content; c: win.look; onClosed: keys.forceActiveFocus() }
+        RoomLook { id: roomLook; behind: content; c: win.look; store: store; onClosed: keys.forceActiveFocus() }
         ColourPanel { id: colourPanel; behind: content; c: win.look; store: store; onClosed: keys.forceActiveFocus() }
         AskPanel { id: askPanel; held: win.busy || sheet.shown; behind: content; c: win.look; things: store.things; onDone: keys.forceActiveFocus() }
         Connections { target: store.things; function onAsked(ask, job) { askPanel.add(ask, job) } }

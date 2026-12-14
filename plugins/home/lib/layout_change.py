@@ -18,6 +18,7 @@ import re
 
 import blocks
 import claude
+import colours
 import history
 import layout
 import sections
@@ -237,6 +238,13 @@ class Change:
             new["name"] = self.text(where, "name", given["name"])
         if "glyph" in given:
             new["glyph"] = self.glyph(where, given["glyph"], old["glyph"]) if given["glyph"] is not None else layout.GLYPH
+        if "colour" in given:
+            new.pop("colour", None)
+            if given["colour"] is not None:
+                new["colour"] = given["colour"]
+                # One of a newer Home's may be given back as it was
+                if given["colour"] not in colours.NAMES and given["colour"] != old.get("colour"):
+                    self.no(where, f"no colour {given['colour']!r}: one of {', '.join(colours.NAMES)}, or null for none")
         for key in ("group", "area"):
             if key in given:
                 new.pop(key, None)

@@ -245,6 +245,22 @@ class Set(Base):
         self.set(pages=[s])
         self.assertNotIn("width", self.page("kitchen")["sections"][0]["blocks"][1])
 
+    def test_a_pages_colour(self):
+        self.set(pages=[{"id": "kitchen", "colour": "teal"}, {"name": "Attic", "colour": "red"}])
+        self.assertEqual([r.get("colour") for r in layout.stored()], ["teal", None, None, "red"])
+        self.set(pages=[{"id": "kitchen", "name": "Galley"}])      # left out: it stays
+        self.assertEqual(claude.page(self.page("kitchen"), self.things())["colour"], "teal")
+        self.assertIn("no colour 'neon': one of red", self.refused(pages=[{"id": "kitchen", "colour": "neon"}]))
+        self.set(pages=[{"id": "kitchen", "colour": None}])
+        self.assertNotIn("colour", self.page("kitchen"))
+        history.turn(None, True)
+        self.assertEqual(self.page("kitchen")["colour"], "teal")
+        rooms = layout.stored()
+        rooms[0]["colour"] = "neon"                                # a newer Home's, given back as it came
+        layout.save(rooms)
+        self.set(pages=[{"id": "kitchen", "name": "Kitchen", "colour": "neon"}])
+        self.assertEqual(self.page("kitchen")["colour"], "neon")
+
     def test_old_rev(self):
         rev = history.rev(layout.stored())
         layout.rename_room("study", "Office")
@@ -255,12 +271,12 @@ class Set(Base):
 
     def test_every_problem_and_nothing_saved(self):
         why = self.refused(pages=[
-            {"id": "hall", "name": " ", "colour": "red"}, {"id": "nope", "name": "N"}, {"glyph": "not-an-icon"}, 7, {"id": ["x"]},
+            {"id": "hall", "name": " ", "shade": "red"}, {"id": "nope", "name": "N"}, {"glyph": "not-an-icon"}, 7, {"id": ["x"]},
             {"id": "kitchen", "name": "Good", "lights": ["light.nowhere", "lock.front_door"], "sections": [
                 {"view": "circles", "blocks": [{"type": "light", "entity": "lock.front_door"}, {"type": "hologram"}, {"id": "zz", "type": "lights"},
                                                {"type": "lock", "entity": "lock.front_door", "graph": True}]}]}],
             order=["hall"], remove=["kitchen", "attic"], more=1)
-        for part in ("no key 'more'", "name is a text", "no key 'colour'", "no page 'nope'", "no icon 'not-an-icon'", "needs a name", "page 4: a page is",
+        for part in ("no key 'more'", "name is a text", "no key 'shade'", "no page 'nope'", "no icon 'not-an-icon'", "needs a name", "page 4: a page is",
                      "no light.nowhere", "not a light: 'lock.front_door'", "view is rows or cards", "a light block takes", "no block type 'hologram'",
                      "no block 'zz'", "no key 'graph'", "missing:", "no page 'attic'", "kitchen is given in pages too"):
             self.assertIn(part, why)

@@ -1,8 +1,9 @@
 import QtQuick
 import qs
 import qs.kit
+import "UsualIcons.js" as Usual
 
-// An icon for a room or a block (#5068): any of Lucide's, a home's own first. ask(title, icon, then) opens it; then gets
+// An icon for a block (#5068; a group's, with its colour: RoomLook): any of Lucide's, a home's own first. ask(title, icon, then) opens it; then gets
 // the chosen name, "" for the one it comes with.
 AppPanel {
     id: root
@@ -13,10 +14,6 @@ AppPanel {
     visible: then !== null
     cardWidth: 480
     spacing: 14
-    readonly property var usual: ["house", "sofa", "cooking-pot", "utensils", "bed-double", "bed-single", "baby", "bath", "shower-head", "toilet",
-        "washing-machine", "door-open", "lamp-desk", "monitor", "tv", "book", "gamepad-2", "dumbbell", "shirt", "warehouse", "car", "trees",
-        "flower-2", "flame", "armchair", "lamp", "lamp-floor", "lamp-ceiling", "lightbulb", "sun", "moon", "sparkles", "party-popper", "clapperboard",
-        "coffee", "fan", "heater", "thermometer", "snowflake", "droplets", "plug", "zap", "blinds", "lock", "bell", "music"]
 
     function ask(text, now, done) {
         title = text
@@ -50,7 +47,7 @@ AppPanel {
         c: root.c
         width: parent.width
         rows: root.height < 560 ? 3 : 5
-        suggested: root.usual
+        suggested: Usual.NAMES
         icon: root.icon
         onPicked: name => root.icon = name
         onAccepted: root.answer(true, root.icon)

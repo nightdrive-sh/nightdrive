@@ -14,7 +14,8 @@ Item {
     required property QtObject store
     required property Item page           // RoomPage
     required property AppPrompt prompt
-    required property IconPanel icons
+    required property IconPanel icons     // a block's
+    required property RoomLook roomLook   // a group's, with its colour
     required property ColourPanel colours
     required property AppToast toast
     property bool inPage: false           // the keys are on the page: the menu is of what is picked there too
@@ -234,7 +235,7 @@ Item {
         row(r.name, "Add…", "plus", () => root.add(), { keys: "n" })
         row(r.name, "New section…", "heading", () => root.newSection())
         row(r.name, "Rename…", "pencil", () => root.prompt.ask("Rename the group", r.name, name => edit(["room", "rename", r.id, name])), p ? {} : { keys: "r" })
-        row(r.name, "Icon…", "shapes", () => root.icons.ask("An icon for " + r.name, r.glyph || "house", g => edit(["room", "glyph", r.id, g])))
+        row(r.name, "Icon…", "shapes", () => root.roomLook.ask(r))
         row(r.name, "Heading in the sidebar…", "list", () => root.prompt.ask("The heading over " + r.name, r.group || "", name => edit(["room", "group", r.id, name]), -1,
                                                                               "Groups beside each other with the same heading share it. Empty: none."))
         row(r.name, "Remove…", "trash-2", () => root.removeRoomAsked(), p ? {} : { keys: "d" })

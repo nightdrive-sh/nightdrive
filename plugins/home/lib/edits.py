@@ -15,6 +15,7 @@ it, and the id of what it added, or None. cli.py prints them.
 ROOM, SECTION and BLOCK are ids; SECTION "" is the page's last. On a page that shows just its lights a BLOCK is the
 light's id, and the first edit of its sections or blocks writes those out (sections.py).
 """
+import colours
 import layout
 import sections
 
@@ -42,12 +43,15 @@ def room(args):
         return layout.remove_room(rest[0]), None
     if what == "move" and len(rest) in (2, 3):
         return layout.move_room(rest[0], number(rest[1], "INDEX"), *rest[2:]), None
-    if what == "glyph" and len(rest) in (1, 2):
-        return layout.set_glyph(rest[0], rest[1] if len(rest) == 2 else ""), None
+    if what == "glyph" and len(rest) in (1, 2, 3):
+        return layout.set_glyph(rest[0], rest[1] if len(rest) > 1 else "", *rest[2:]), None
+    if what == "colour" and len(rest) in (1, 2):
+        return layout.set_colour(rest[0], rest[1] if len(rest) == 2 else ""), None
     if what == "group" and len(rest) in (1, 2):
         return layout.set_group(rest[0], rest[1] if len(rest) == 2 else ""), None
     raise layout.Refused("room add NAME | rename ROOM NAME | remove ROOM | move ROOM INDEX [HEADING] | "
-                         "glyph ROOM [ICON] | group ROOM [HEADING]")
+                         "glyph ROOM [ICON [COLOUR]] | colour ROOM [COLOUR] | group ROOM [HEADING]. "
+                         f"COLOUR: {', '.join(colours.NAMES)}")
 
 
 def light(args):

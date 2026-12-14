@@ -36,6 +36,7 @@ ShellRoot {
                                  ["study", "Study", "Up", "lamp-desk"], ["attic", "Attic", "Up", "house"]]
                 .map(r => ({ id: r[0], name: r[1], group: r[2], glyph: r[3] }))
             function onCount(room) { return room.id === "kitchen" ? 2 : 0 }
+            function tintOf(r) { return "" }
         }
         RowLayout {
             id: all

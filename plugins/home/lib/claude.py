@@ -73,7 +73,7 @@ def kept(b, things):
     return HIDDEN if "entity" in b and things.hides(b["entity"], b.get("name", "")) else None
 
 
-ROOM = ("id", "name", "glyph", "group", "area", "lights")
+ROOM = ("id", "name", "glyph", "colour", "group", "area", "lights")
 SECTION = ("id", "title", "view", "closed")
 BLOCK = ("id", "type", "entity", "entities", "name", "glyph", "width", "look")
 

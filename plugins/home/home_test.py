@@ -25,7 +25,9 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import edits  # noqa: E402
 import ha  # noqa: E402
+import history  # noqa: E402
 import layout  # noqa: E402
 import watch  # noqa: E402
 
@@ -96,6 +98,29 @@ class Edits(unittest.TestCase):
             layout.rename_room(rid, "Gone")
         with self.assertRaises(layout.Refused):
             layout.add_room("   ")
+
+    def test_a_rooms_colour(self):
+        _, rid = layout.add_room("Keittiö")
+        colour = lambda: layout.stored()[0].get("colour")  # noqa: E731
+        edits.room(["colour", rid, "teal"])
+        self.assertEqual(colour(), "teal")
+        edits.room(["glyph", rid, "lamp"])                     # the icon alone leaves it
+        self.assertEqual((colour(), layout.stored()[0]["glyph"]), ("teal", "lamp"))
+        edits.room(["glyph", rid, "sofa", "red"])              # both in one change: one undo
+        self.assertEqual((colour(), layout.stored()[0]["glyph"]), ("red", "sofa"))
+        history.turn(None, True)
+        self.assertEqual((colour(), layout.stored()[0]["glyph"]), ("teal", "lamp"))
+        for args in (["colour", rid, "neon"], ["glyph", rid, "sofa", "#ff0000"]):
+            with self.assertRaisesRegex(layout.Refused, "graphite"):
+                edits.room(args)
+        edits.room(["colour", rid])
+        self.assertNotIn("colour", layout.stored()[0])
+
+    def test_a_newer_homes_colour_stays(self):
+        layout.save([{"id": "r1", "name": "Hall", "colour": "neon", "lights": []}])
+        edits.room(["glyph", "r1", "sofa"])
+        edits.room(["rename", "r1", "Aula"])
+        self.assertEqual(layout.stored()[0]["colour"], "neon")
 
     def test_lights(self):
         _, rid = layout.add_room("Keittiö")

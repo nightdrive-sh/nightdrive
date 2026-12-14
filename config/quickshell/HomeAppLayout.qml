@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // The Home app's rooms for the launcher's Home (#5092): while the app (plugins/home) is installed and has its rooms
 // saved, the launcher shows those, in the app's order, instead of Home Assistant's areas. Read from the shared settings'
@@ -13,10 +14,21 @@ Item {
     // only suggests them, from the same areas)
     readonly property var saved: installed && Array.isArray(settings.values.rooms) ? settings.values.rooms : null
     readonly property bool on: saved !== null
-    // [{ id, name, glyph, group, sections: [{ title, ents: [state with the app's name, area: the room's name] }] }]
+    // [{ id, name, glyph, tint, group, sections: [{ title, ents: [state with the app's name, area: the room's name] }] }]
     readonly property var rooms: on ? build(saved, Home.states) : []
 
     NdSettings { id: settings; area: "home" }
+
+    // A room's icon has the colour it has in the app's sidebar (#5127): home.json keeps its name, the kit's palette the
+    // colour. undefined: none, or a name this palette doesn't have
+    FileView {
+        id: paletteFile
+        path: decodeURIComponent(String(Qt.resolvedUrl("kit/palette.json")).replace(/^file:\/\//, ""))
+        blockLoading: true
+        printErrors: false
+    }
+    readonly property var palette: { try { return JSON.parse(paletteFile.text()) } catch (e) { return [] } }
+    function tintOf(name) { const p = palette.find(p => p.name === name); return p ? p.color : undefined }
 
     // blocks.py's TYPES: the domains each block type takes. A block of another type, or with an entity its type doesn't
     // take, shows as "Needs a newer Home" in the window, so it isn't listed here either
@@ -71,7 +83,7 @@ Item {
                 }
                 sections.push({ title: s.title, ents: ents })
             }
-            out.push({ id: r.id, name: name, glyph: typeof r.glyph === "string" && r.glyph ? r.glyph : "house",
+            out.push({ id: r.id, name: name, glyph: typeof r.glyph === "string" && r.glyph ? r.glyph : "house", tint: tintOf(r.colour),
                        group: typeof r.group === "string" ? r.group.trim() : "", sections: sections })
         }
         return out

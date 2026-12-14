@@ -63,9 +63,9 @@ Item {
         [/^Scenes$/, "sparkles"], [/^Scripts$/, "scroll-text"], [/^Automations$/, "zap"], [/^Other devices$/, "layers"]
     ]
     function roomIcon(name) { const m = roomIcons.find(t => t[0].test(name)); return m ? m[1] : "door-open" }
-    // The rooms either way: [{ id, name, glyph, group, ents }]
+    // The rooms either way: [{ id, name, glyph, tint, group, ents }]
     function roomList() {
-        if (app.on) return app.rooms.map(r => ({ id: r.id, name: r.name, glyph: r.glyph, group: r.group, ents: app.ents(r) }))
+        if (app.on) return app.rooms.map(r => ({ id: r.id, name: r.name, glyph: r.glyph, tint: r.tint, group: r.group, ents: app.ents(r) }))
         return rooms().map(n => ({ id: n, name: n, glyph: roomIcon(n), group: "", ents: Home.shown.filter(e => roomOf(e) === n) }))
     }
     // Every device the rooms list, once
@@ -77,7 +77,7 @@ Item {
     }
     function roomRow(r) {
         const on = r.ents.filter(e => Home.canToggle(e) && Home.isOn(e)).length
-        return { kind: "haroom", name: r.name, roomId: r.id, glyph: r.glyph,
+        return { kind: "haroom", name: r.name, roomId: r.id, glyph: r.glyph, glyphColor: r.tint,
                  summary: (on ? on + " on · " : "") + r.ents.length + (r.ents.length === 1 ? " device" : " devices") }
     }
     readonly property var openRow: ({ kind: "action", haApp: true, name: "Open Home", glyph: "external-link", cmd: app.openCmd })

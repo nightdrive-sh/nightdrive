@@ -1,7 +1,7 @@
 """nighthome's own commands (bin/nighthome passes them here): the rooms, what is on them, and using it (#5064, #5068).
 
   rooms                         the rooms as JSON {rooms: [...], suggested: bool, types: the kinds of block and looks: what their looks are called (blocks.py),
-                                trusted: the scripts that don't ask (guard.py)}: the saved ones, or until there are any
+                                palette: the colours an icon can have (colours.py), trusted: the scripts that don't ask (guard.py)}: the saved ones, or until there are any
                                 Home Assistant's areas with their lights (suggested: true, not saved yet)
   rooms keep                    the same, the suggestion saved as the rooms (new: true): the window's first start.
                                 Without Home Assistant's areas it saves nothing and exits 4: no rooms aren't a choice
@@ -18,7 +18,8 @@
   trust [SCRIPT on|off]         the scripts that run without asking though they can't be read, as JSON
   room add NAME                 a new room at the end; prints the rooms and {added: ID}
   room rename ROOM NAME | room remove ROOM | room move ROOM INDEX [HEADING]
-  room glyph ROOM [ICON] | room group ROOM [HEADING]
+  room glyph ROOM [ICON [COLOUR]] | room colour ROOM [COLOUR] | room group ROOM [HEADING]
+                                COLOUR: the icon's, a name of the palette (colours.py); none without it
   light add ROOM ID [INDEX]     a light into a room
   light remove ROOM ID | light rename ROOM ID [NAME] | light move ROOM ID INDEX
   section … | block …           a page's sections and what is in them (edits.py)
@@ -37,6 +38,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))     # -I leaves the script's folder out
 import blocks  # noqa: E402
+import colours  # noqa: E402
 import edits  # noqa: E402
 import guard  # noqa: E402
 import ha  # noqa: E402
@@ -45,7 +47,8 @@ import layout  # noqa: E402
 
 
 def show(rooms, **more):
-    print(json.dumps({"rooms": rooms, "suggested": False, "types": blocks.TYPES, "looks": blocks.LOOKS, "trusted": guard.trusted(), **more},
+    print(json.dumps({"rooms": rooms, "suggested": False, "types": blocks.TYPES, "looks": blocks.LOOKS, "palette": colours.PALETTE,
+                      "trusted": guard.trusted(), **more},
                      ensure_ascii=False))
 
 

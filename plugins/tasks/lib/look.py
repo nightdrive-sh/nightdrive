@@ -13,7 +13,9 @@ every file of a list's folder): `color` is the one vdirsyncer's metasync keeps a
 from Icons.qml. A change is a snapshot like a rename's, so ⌘Z and `tasks restore` take it back.
 """
 
+import json
 import re
+from pathlib import Path
 
 import archive
 import pin
@@ -23,11 +25,9 @@ HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 ICON_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 
 # The theme's colours, as Calendar offers them (plugins/calendar/lib/colors.py): fixed values, not the current theme's,
-# so a project keeps its colour when the theme changes
-PALETTE = [
-    ("red", "#f7768e"), ("orange", "#ff9e64"), ("amber", "#e8b974"), ("lime", "#9ece6a"), ("green", "#83d998"),
-    ("teal", "#7ae2de"), ("blue", "#7198eb"), ("violet", "#c071eb"), ("graphite", "#aeaeae"),
-]
+# so a project keeps its colour when the theme changes. The kit's, which Home's groups have too (#5127)
+PALETTE = [(p["name"], p["color"]) for p in json.loads(
+    (Path(__file__).resolve().parents[3] / "config/quickshell/kit/palette.json").read_text())]
 
 # The icons the window's picker offers first: things projects are about. Any other of the font's is a search away
 # there (IconPicker.qml, #4814), and any lucide name works from the command

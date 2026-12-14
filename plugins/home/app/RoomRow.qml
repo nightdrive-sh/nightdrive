@@ -6,8 +6,11 @@ AppNavRow {
     id: row
     required property var room
     required property int on
+    required property string tint       // its icon's colour, "" for none
     required property RoomDrop drop
     glyph: room.glyph || "house"
+    // Picked or not, as Tasks' projects: it tells the groups apart at a glance
+    glyphColor: tint || (selected ? c.accent : c.dim)
     label: room.name
     count: on ? String(on) : ""
     countColor: c.dim
