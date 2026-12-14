@@ -25,6 +25,7 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 | ⇧Enter | Open the note in Apostrophe |
 | ⌘S | Save now: it saves by itself a moment after you stop typing, and when you leave the note |
 | `Space` ⇧Space | Scroll the note |
+| ⌘J | Claude beside the note, the keys in its field; in the field, hide it |
 | ⌘B | Hide or show the sidebars (while writing: bold) |
 
 - A note is any `.md` file in `~/Notes`, in subfolders too; hidden files and folders are left out. Its title is its first heading (`# …`), else its file name.
@@ -38,6 +39,13 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 - What another app saves meanwhile (Apostrophe, Claude) shows at once. If it changes the note while you have unsaved text in it, Notes doesn't write over it: Keep mine (⌘S) or Keep theirs. Closed before you pick, what you wrote goes into a new note in the same folder, "Title (not saved)". A note renamed or moved elsewhere while you write stays open under its new name; one trashed leaves what you hadn't saved in such a note.
 
 ## With Claude
+
+⌘J, or the robot in the window's top right corner, opens Claude beside the note you have open: "shorten this", "go on from here", "make tasks of this meeting", "what have I written about the summer trip?" (the notes it names are links). With text selected, it changes only that.
+
+- Its change shows in the note at once, and ⌘Z in the note takes it back as one step. What you haven't saved is never written over: if you wrote meanwhile, Claude reads the note again first.
+- It has only Notes' own tools and adding a task: no commands, files or web, and it can't delete a note. Passwords and codes in a note are hidden from it.
+- The note you have open goes to Claude when you ask about it. Your other notes it reads, and any note it changes, only as Access allows (below).
+- There is one conversation for all your notes, kept when you close Notes; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md); without it the robot isn't there.
 
 In Settings › Claude › Access, the Notes row lets Claude list (also by folder or tag), search and read your notes, and, with reads and changes, write a new note (in a folder too), add to the end of one, rename one, move one to another folder and move one to the trash. Each change shows a notification with Undo; nothing is deleted for good.
 

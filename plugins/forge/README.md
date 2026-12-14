@@ -64,7 +64,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - Claude asks first only for a measure without which it wouldn't fit. The rest it assumes, tells you, and makes a field of.
 - It tries every model before you see it: at each field's limits, on your printer's bed, through the slicer, and by looking at it. It can't try a fit or how much it holds: the first print does.
 - Good for holders, boxes, adapters and spare parts. Figures and other sculpted shapes don't come out well this way: add a ready model of those.
-- ⌘J on one of Forge's templates changes a copy of it, which is yours.
+- ⌘J, or the robot in the corner, on one of Forge's templates changes a copy of it, which is yours.
 - They are under Yours in the templates, each with its conversation. `r` renames one (going back skips a version that differs only in its name), and `d` puts it in the trash; one asked for again afterwards begins a conversation of its own.
 - It needs [Claude Code](../../docs/claude.md) with its sandbox (bubblewrap and socat), signed in, and uses your Claude plan. Claude never starts a print: its commands run in the sandbox, with no network and no keyring, writing only in the template's folder, and anything else it wants to change is asked in the pane. `d` waits for a running answer to stop.
 
