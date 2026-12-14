@@ -1,16 +1,16 @@
 import QtQuick
 
-// The bottom bar's Ask Claude button (#3704), at its right end: Ask Claude's bubble (AskClaudeGlyph) and its name after it
-// (#4945: Jari 10.12., the bubble alone was small and anonymous for what is meant to be used all the time). With the bar
+// The bottom bar's Ask Claude button (#3704), at its right end: Claude's robot (AskClaudeGlyph) and its name after it
+// (#4945: Jari 10.12., the icon alone was small and anonymous for what is meant to be used all the time). With the bar
 // showing it is where Ask Claude's state is (#3428):
-// The name can be turned off (Settings › Ask Claude › Name in the bottom bar, AskClaudePrefs.showLabel): the bubble alone
+// The name can be turned off (Settings › Ask Claude › Name in the bottom bar, AskClaudePrefs.showLabel): the robot alone
 // then, its words only while it listens or works.
-//   idle       the bubble dim, as Inbox's mailbox is with nothing unread (#3790), its name in the text colour; both in
+//   idle       the robot dim, as Inbox's mailbox is with nothing unread (#3790), its name in the text colour; both in
 //              the accent colour, as the mailbox with mail, while its conversation is open or anything below goes on
 //   listening  a dictation to Claude (⌘⌥ + the dictation key): the microphone's level (DictationMeter) comes between the
-//              bubble and its word, "Listening", as dictation's own card (DictationToast.qml)
-//   working    "Working" in the name's place, the bubble's dots hopping
-//   answered   (an answer you haven't seen: AskClaudeSession.unseen) the bubble red, knocking with two small hops
+//              robot and its word, "Listening", as dictation's own card (DictationToast.qml)
+//   working    "Working" in the name's place, the robot looking about and blinking
+//   answered   (an answer you haven't seen: AskClaudeSession.unseen) the robot red, knocking with two small hops
 //              now and then, as a session asking you does (SessionChip.qml)
 // A click opens Ask Claude's conversation, or closes it, as ⌘⌥Space does; the conversation then floats above the bar at
 // its right end, its arrow pointing at this button (ToastStack.floating). While it is open, a click here lands on
@@ -21,7 +21,7 @@ import QtQuick
 Rectangle {
     id: btn
     required property var bar             // SessionsBar: its screen and whether it shows
-    required property bool shows          // Settings › Bottom bar › Ask Claude; off, the top bar's bubble has it all
+    required property bool shows          // Settings › Bottom bar › Ask Claude; off, the top bar's robot has it all
 
     // --- Tunables ---
     readonly property int pad: 9
@@ -120,8 +120,8 @@ Rectangle {
         }
     }
 
-    // The bubble's centre in screen coordinates (it sits right in the bar, which spans its screen): the arrow points
-    // at the bubble, which stays put at the button's left as the button widens
+    // The robot's centre in screen coordinates (it sits right in the bar, which spans its screen): the arrow points
+    // at the robot, which stays put at the button's left as the button widens
     readonly property real centreX: bar.visible && shows ? x + pad + iconW / 2 : -1
     Binding { target: AskClaudeSession; property: "barButtonX"; value: btn.centreX }
     Binding {

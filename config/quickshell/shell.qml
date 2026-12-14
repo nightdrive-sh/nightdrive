@@ -233,7 +233,7 @@ ShellRoot {
         HoldCard {}     // Sleep, Lock, Shut down… held by a rule on the signal bus (config/signals/holds.py)
     }
     ToastStack {
-        DictationToast { ask: askToast }   // the dictation's card (or the sessions bar's bubble, for Claude)
+        DictationToast { ask: askToast }   // the dictation's card (or the sessions bar's button, for Claude)
         CleanToast {}   // cleaning mode's countdown (hypr/scripts/clean-input)
     }
 

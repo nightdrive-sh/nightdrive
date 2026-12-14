@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // Ask Claude's own settings (launcher › Settings › Ask Claude, AskClaudeSettingsLevels.qml): which parts of a new
 // conversation's start (AskClaudeStart.qml, #4945) show above the field: Try (suggestions) and Recent (your last
-// requests), and whether the bottom bar's button has its name after the bubble (label, SessionsAsk.qml). All on until
+// requests), and whether the bottom bar's button has its name after the robot (label, SessionsAsk.qml). All on until
 // turned off: only the file's "hidden" list hides one, as the bottom bar's parts (BottomBar.qml).
 Singleton {
     id: ap

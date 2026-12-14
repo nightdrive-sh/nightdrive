@@ -52,7 +52,7 @@ export const notesCard = card("notes", "note", "Notes", notesState, { open: open
 // Ask Claude (#4397): the desktop's conversation, on the computer, so dimmed with it off, unless the app has the Hub's
 // Ask Claude then (#4422, askdata.js onHub): it needs the computer only while there is none. Not drawn in a copy of
 // Companion without the desktop's files, which reads its events (askdata.js)
-const askBase = card("ask", "message-circle-more", "Ask Claude", askState, {
+const askBase = card("ask", "bot", "Ask Claude", askState, {
   computer: true, when: () => askShared, open: openAsk, on: [onAsk],
 });
 export const askCard = { ...askBase, render: el => { el.classList.toggle("needs-computer", !onHub()); askBase.render(el); } };

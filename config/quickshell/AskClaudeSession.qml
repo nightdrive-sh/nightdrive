@@ -67,7 +67,7 @@ Singleton {
     // The sessions bar's Ask Claude button (SessionsAsk.qml, #3704): its centre's x on its screen, -1 without the bar,
     // so the conversation can float above it with an arrow at it
     property real barButtonX: -1
-    // A dictation to Ask Claude is listening (AskClaudeToast.listenOnly), and its Dictation, for the bubble's meter
+    // A dictation to Ask Claude is listening (AskClaudeToast.listenOnly), and its Dictation, for the button's meter
     property bool listening: false
     property var dictation: null
     property string barButtonScreen: ""

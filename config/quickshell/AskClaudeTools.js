@@ -5,9 +5,9 @@
 // here gets its area's glyph and its name in words, so a new tool still reads sensibly. Claude Code's own WebSearch and
 // WebFetch come by their bare names, when Access › Web allows them (#2241).
 
-// Ask Claude's glyph, for the thinking row and beside its answers: a bubble with three dots, its own (#3704); the robot's
-// head is the Claude menu's and the sessions'. AskClaudeGlyph draws the same bubble with its dots moving.
-var THINKING = "message-circle-more"
+// Ask Claude's glyph where the icon font draws it (a dictation to it): the robot, Claude's mark everywhere (#5141; a
+// speech bubble of its own from #3704 until then). AskClaudeGlyph draws the same robot with its eyes moving.
+var THINKING = "bot"
 
 // Areas by the name's start: the longest match wins (home_assistant before home)
 var AREAS = {

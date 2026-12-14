@@ -10,7 +10,14 @@
 .ask-step.error { color: var(--danger); }
 .ask-step.stop { opacity: .6; }
 .ask-step.thinking { color: var(--muted); }
-.ask-step.thinking svg { color: var(--primary); animation: breathe 1.6s ease-in-out infinite; }
+/* Claude's robot looks about and blinks while it works, as the desktop's AskClaudeGlyph: its eyes are the icon's last two
+   paths (icons.js bot). Still with Reduce motion */
+.ask-step.thinking svg { color: var(--primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .ask-step.thinking svg path:nth-last-child(-n+2) { transform-box: view-box; transform-origin: 12px 14px; animation: look 4s infinite; }
+}
+@keyframes look { 0%, 100%, 56%, 64%, 72% { transform: none } 4%, 24% { transform: translateX(-2px) } 30%, 50% { transform: translateX(2px) }
+                  68% { transform: scaleY(.05) } }
 .msg.you .heard-tag { display: block; font-size: var(--fs-caption); color: var(--dim); text-transform: uppercase;
                       letter-spacing: .04em; margin-bottom: 2px; }
 .ask-error { display: flex; gap: 8px; align-items: flex-start; color: var(--danger); font-size: var(--fs-body); }

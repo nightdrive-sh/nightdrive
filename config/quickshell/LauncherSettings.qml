@@ -50,7 +50,7 @@ Item {
             { kind: "nav", name: "App settings", glyph: "layout-grid", target: "appsettings" },
             { kind: "header", name: "Claude" },
             // What Ask Claude's card shows at a new conversation's start: Try and Recent (AskClaudeSettingsLevels, #4945)
-            { kind: "nav", name: "Ask Claude", glyph: "message-circle-more", target: "askclaudeprefs", summary: lv.askPrefs.summary },
+            { kind: "nav", name: "Ask Claude", glyph: "bot", target: "askclaudeprefs", summary: lv.askPrefs.summary },
             { kind: "nav", name: "Claude writes", glyph: "sparkles", target: "claudewrite", summary: lv.cwrite.modelName(lv.cwrite.model) },
             { kind: "nav", name: "Access", glyph: "shield-half", target: "claudeaccess", summary: lv.caccess.summary,
               extra: "claude access mcp tools privacy" }   // what Claude Code may use of the desktop (ClaudeAccessLevels)

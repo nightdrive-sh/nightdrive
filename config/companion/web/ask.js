@@ -114,14 +114,14 @@ function draw(first = false) {
   const last = conv.entries.findLastIndex(e => e.kind === "text" || e.kind === "error");
   if (look && last >= 0) parts[last] = parts[last].replace(/^<div class="(msg claude md|ask-error)/, '<div class="$1 looked');
   if (conv.live) parts.push(`<div class="msg claude md">${markdown(conv.live)}</div>`);
-  else if (conv.busy) parts.push(`<div class="ask-step thinking">${icon("message-circle-more", 16)}<span>Claude is working…</span></div>`);
+  else if (conv.busy) parts.push(`<div class="ask-step thinking">${icon("bot", 16)}<span>Claude is working…</span></div>`);
   // Claude wasn't sure what you meant, or the request failed: said large over its answer, the field open (#3122)
   if (look) parts.push(`<div class="ask-look">${look === "unsure" ? "Claude asks: answer it below" : "It didn't go through: say it again below"}</div>`);
   const html = (onHub() ? `<div class="ask-hub">${icon("cloud", 14)}<span>On the Hub: Tasks, Notes and Inbox only</span></div>` : "") +
     (parts.join("") || (onHub()
-      ? `<div class="ask-empty">${icon("message-circle-more", 32, 1.5)}
+      ? `<div class="ask-empty">${icon("bot", 32, 1.5)}
     <p>${esc(store.state?.host || "The computer")} is off, so Claude answers on the Hub: add a task, find a note, look through the Inbox…</p></div>`
-      : `<div class="ask-empty">${icon("message-circle-more", 32, 1.5)}
+      : `<div class="ask-empty">${icon("bot", 32, 1.5)}
     <p>Ask Claude to do something on ${esc(store.state?.host || "the computer")}: play an album, add a task, remind you…</p></div>`));
   const sig = html;
   if (sig !== view.logSig) {

@@ -4,7 +4,7 @@ import "AskClaudeMarkdown.js" as Md
 
 // Ask Claude's conversation as it goes (AskClaudeSession): your requests in a darker box at the right, as in a chat (at
 // most youShare of the width, narrower for a short one), each step Claude takes as a row with its glyph (pulsing while
-// it runs, dim once done, red with ✕ when it failed), Ask Claude's bubble while it thinks, and its answer's text as it is
+// it runs, dim once done, red with ✕ when it failed), Ask Claude's robot while it thinks, and its answer's text as it is
 // written, as formatted Markdown (AskClaudeMarkdown.js); your requests stay plain text. Under a turn's answer, the
 // result cards Claude added while it ran (AskClaudeResults.qml, #2245), in line with its text.
 // It knows nothing of where it is shown (Ask Claude's toast, AskClaudePanel.qml): give it a width, maxHeight and the font.
@@ -61,6 +61,7 @@ Item {
     component StepRow: Row {
         property string glyph: ""
         property string text: ""
+        property bool thinking: false   // Claude's own row: its robot in the glyph's place, looking about (AskClaudeGlyph)
         property string phase: "done"   // run | done | error | stop (not `state`: Item has one)
         spacing: 12
         height: t.stepHeight
@@ -69,14 +70,21 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 20
             horizontalAlignment: Text.AlignHCenter
-            text: Icons.g(parent.glyph)
+            text: parent.thinking ? "" : Icons.g(parent.glyph)
             color: parent.phase === "error" ? Theme.danger : parent.phase === "run" ? Theme.accent : Theme.dim
             font { family: Icons.family; pixelSize: 16 }
             SequentialAnimation on opacity {
-                running: mark.parent.phase === "run"; loops: Animation.Infinite
+                running: mark.parent.phase === "run" && !mark.parent.thinking; loops: Animation.Infinite
                 onStopped: mark.opacity = 1
                 NumberAnimation { to: 0.35; duration: 600; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 1; duration: 600; easing.type: Easing.InOutSine }
+            }
+            AskClaudeGlyph {
+                anchors.centerIn: parent
+                visible: mark.parent.thinking
+                size: 16
+                color: mark.color
+                running: visible
             }
         }
         Text {
@@ -120,7 +128,7 @@ Item {
             t.selection = said
         }
     }
-    // Claude's own words: Ask Claude's bubble beside them, the text a little smaller than the field's and in line with the
+    // Claude's own words: the text a little smaller than the field's and in line with the
     // field's box's edge, with no glyph before them (#3977); an error in the same place
     component Answer: Item {
         property string text: ""
@@ -293,7 +301,7 @@ Item {
             StepRow {
                 visible: t.thinking
                 x: t.inset - 4
-                glyph: t.session.thinkingGlyph
+                thinking: true
                 text: "Thinking…"
                 phase: "run"
             }

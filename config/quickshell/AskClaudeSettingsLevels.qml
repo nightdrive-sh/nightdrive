@@ -2,7 +2,7 @@ import QtQuick
 
 // The launcher's Settings › Ask Claude (#4945): what a new conversation's start shows above the field
 // (AskClaudeStart.qml): Try, suggestions of what Claude can do here, and Recent, your last requests (the heading stays);
-// and whether the bottom bar's button says "Ask Claude" after its bubble (SessionsAsk.qml).
+// and whether the bottom bar's button says "Ask Claude" after its robot (SessionsAsk.qml).
 // The choices are AskClaudePrefs.qml's and show at once. Launcher.qml asks this file like its other Levels files
 // (levels, titles, parents, items, activate, footer, entered).
 Item {

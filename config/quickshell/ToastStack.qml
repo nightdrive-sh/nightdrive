@@ -7,7 +7,7 @@ import QtQuick.Effects
 
 // The toasts' place: one surface at the top centre, just below the bar, on the focused screen or the main one (onMain), with the shown cards (Toast.qml) stacked
 // downwards in the order they're declared in shell.qml. Cards in bottomCards sit at the bottom centre instead and grow
-// upwards: Ask Claude's conversation (#3704), floating above the sessions bar's speech bubble when the bar shows on
+// upwards: Ask Claude's conversation (#3704), floating above the sessions bar's Ask Claude button when the bar shows on
 // this screen, else on the screen's bottom edge.
 // Toasts don't take input, so the surface lets clicks through and has no keyboard; a clickable card takes the clicks
 // on itself (clickable). A card that is written in (Ask Claude, Dashboard #1895) sets takesKeys: then the

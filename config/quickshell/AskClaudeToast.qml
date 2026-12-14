@@ -14,11 +14,11 @@ import "kit/Words.js" as Words
 //   open (and its keys) the dictation is a reply: a listening wave stands in for the field (AskClaudeListening.qml,
 //   #1997) and the text goes into it to check before Enter sends it.
 // - Esc, or a click beside it, closes it without stopping Claude; what was written stays in the field for next time.
-//   While Claude works the speech bubble says so, and that it has answered; a click on it, or ⌘⌥Space
+//   While Claude works the robot in the bar says so, and that it has answered; a click on it, or ⌘⌥Space
 //   (hypr/scripts/ask-claude --toggle), opens it again.
-// - This toast is only the open conversation (#3428). Claude's state while it's closed is the speech bubble's, the
+// - This toast is only the open conversation (#3428). Claude's state while it's closed is the robot's, the
 //   sessions bar's (SessionsAsk.qml) or else the top bar's; the dictation's card is DictationToast.qml, at the top
-//   centre, with this toast's dictation (or the bubble, listening, for a dictation to Claude with the sessions bar).
+//   centre, with this toast's dictation (or the robot, listening, for a dictation to Claude with the sessions bar).
 // - A dictated request that ends in an error, or that Claude marked unsure (AskClaudeSession.look, #3155), opens it large
 //   with the keys instead: what was heard and Claude's question are in the conversation, to answer by writing or by
 //   dictating into the field. Not while you dictate into a window: it waits until that's done.
@@ -62,12 +62,12 @@ Toast {
     onLookNowChanged: if (lookNow) Qt.callLater(() => { if (toast.lookNow) toast.open(panel.field.text) })
 
     property alias dictation: vt
-    // The sessions bar's bubble listens with it (SessionsAsk.qml)
+    // The sessions bar's button listens with it (SessionsAsk.qml)
     Binding { target: AskClaudeSession; property: "listening"; value: toast.listenOnly && vt.shown }
     Binding { target: AskClaudeSession; property: "dictation"; value: vt }
     shown: asking
     takesKeys: asking && !stepAside && !listenOnly
-    // It sits in ToastStack's bottomCards (#3704): above the sessions bar's bubble, or at the bottom centre
+    // It sits in ToastStack's bottomCards (#3704): above the sessions bar's button, or at the bottom centre
     cardWidth: askWidth
     cardHeight: grown ? panel.implicitHeight : 48
     // Its top corners rounded and its foot on the bar (or the screen's edge); no keys border (the user's choice, #3704):
@@ -237,7 +237,7 @@ Toast {
             toast.close()
             return "ok"
         }
-        // For the top bar's bubble (topbar/scripts/status askclaude): "bar" while the sessions bar's button has it
+        // For the top bar's robot (topbar/scripts/status askclaude): "bar" while the sessions bar's button has it
         // (SessionsAsk.qml), else open, busy, unseen (an answer not looked at) or idle
         function state(): string {
             const s = AskClaudeSession

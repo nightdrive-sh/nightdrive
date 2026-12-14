@@ -19,7 +19,7 @@ Item {
     readonly property var parts: [
         { key: "sessions", name: "Claude sessions", glyph: "bot", sub: "Each session, and + for a new one", extra: "claude code chips new session" },
         { key: "quick", name: "Quick tasks", glyph: "list-checks", sub: "An icon for each, while there are any", extra: "tasks later" },
-        { key: "ask", name: "Ask Claude", glyph: "message-circle-more", sub: "Off, its icon is in the top bar", extra: "claude bubble" }
+        { key: "ask", name: "Ask Claude", glyph: "bot", sub: "Off, its icon is in the top bar", extra: "claude robot" }
     ]
     function partRow(p) {
         const why = BottomBar.missing[p.key]

@@ -117,7 +117,7 @@ Singleton {
         if (names.join() !== allModules.map(m => m.name).join()) saveItems({ hidden: items.hidden, order: names })
     }
     // Names and glyphs for the launcher's list; a module can give its own "label" and "glyph" in modules.jsonc
-    readonly property var moduleLabels: ({ claude: ["Claude", "bot"], claude2: ["Claude, second account", "bot"], askclaude: ["Ask Claude (when not in the bottom bar)", "message-circle-more"], system: ["CPU and memory", "cpu"],
+    readonly property var moduleLabels: ({ claude: ["Claude", "bot"], claude2: ["Claude, second account", "bot"], askclaude: ["Ask Claude (when not in the bottom bar)", "bot"], system: ["CPU and memory", "cpu"],
                                            bluetooth: ["Bluetooth", "bluetooth"], wifi: ["Wi-Fi", "wifi"],
                                            volume: ["Volume", "volume-2"], headphones: ["Headphones", "headphones"], display: ["Display", "monitor"], battery: ["Battery", "battery-medium"],
                                            calendar: ["Date and time", "clock"], notifications: ["Notifications", "menu"],
@@ -247,6 +247,7 @@ Singleton {
         if (g) return gauge(Math.min(100, parseInt(g[1])))
         const b = ref.match(/^bot-bar@(\d+)$/)
         if (b) return botBar(Math.min(100, parseInt(b[1])))
+        if (ref in botEyes) return botLook(ref)
         if (!loading[ref]) {
             loading[ref] = true
             iconProc.createObject(tb, { ref: ref }).running = true
@@ -302,6 +303,14 @@ Singleton {
              + '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/>'
              + '<path d="M15 13v2"/><path d="M9 13v2"/></g><path d="M4 22.5h16" opacity="0.3"/>'
              + (p > 0 ? '<path d="M4 22.5h' + w + '"/>' : '') + '</svg>'
+    }
+    // Lucide's bot with its eyes to the left, to the right or shut: Ask Claude's frames while Claude works (status askclaude),
+    // as AskClaudeGlyph moves them in the bottom bar
+    readonly property var botEyes: ({ "bot-left": "M13 13v2M7 13v2", "bot-right": "M17 13v2M11 13v2", "bot-blink": "M15 14h.01M9 14h.01" })
+    function botLook(ref) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+             + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/>'
+             + '<path d="M2 14h2"/><path d="M20 14h2"/><path d="' + botEyes[ref] + '"/></svg>'
     }
     // An SVG drawn in one colour: currentColor -> the colour (opaque; the caller applies its alpha as opacity)
     function iconUrl(ref, color) {

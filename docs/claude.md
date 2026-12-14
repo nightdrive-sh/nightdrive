@@ -34,10 +34,10 @@ the bar is off.
   tasks due, unread mail, *About this window*: a screenshot of the window behind, its selection and clipboard in the
   piece's ▾), and *Recent*, your last three requests: a click sends the suggestion or brings the conversation back.
   **Settings › Ask Claude** (⌘, or the gear in the card's corner) turns either off, and the button's name in the
-  bottom bar (the speech bubble alone then).
-- **With the toast closed**, the speech bubble says Claude is working, and turns red once it has answered. A click on it
+  bottom bar (the robot alone then).
+- **With the toast closed**, the button's robot looks about while Claude is working, and turns red once it has answered. A click on it
   opens the toast again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
-  the bubble is in the top bar.
+  it is in the top bar, its name beside it.
 - **A request runs on its own**, so it carries on through a restart of the desktop. After 15 minutes it is stopped.
 - **In a terminal** (⌘Enter) Claude has its usual tools again, in manual mode: what the tools read came along, so each
   tool asks first until you change the mode (⇧Tab).
@@ -97,7 +97,7 @@ question, and Enter sends both.
 ### By voice
 
 Hold ⌘⌥ with the [dictation](dictation.md) key (⌘⌥F5 or ⌘⌥Fn on a Mac, ⌘⌥Insert on a PC), speak, and let go: what you said
-is sent at once, as a new request, and you can go on with your work. The speech bubble shows Claude working, then red once
+is sent at once, as a new request, and you can go on with your work. The robot in the bar shows Claude working, then red once
 it has answered.
 
 - **Undo** on the notification of a request that changed something (a task added, the volume set) takes back all of that
