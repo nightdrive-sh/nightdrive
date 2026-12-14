@@ -26,7 +26,8 @@ SIDES = {"long": "two-sided-long-edge", "short": "two-sided-short-edge", "off": 
 DIRECT_TYPES = ("application/pdf", "application/postscript", "image/png", "image/jpeg", "image/tiff", "image/svg+xml",
                 "image/x-portable-", "text/")
 # Any other picture (GIF, BMP, WebP, HEIC, AVIF…) CUPS has no filter for to paper (cupsfilter --list-filters): ImageMagick,
-# which Nightdrive installs, turns it into a PNG first. HEIC and AVIF only where its build reads them.
+# which Nightdrive installs, turns it into a PNG first. HEIC and AVIF, which Fedora's ImageMagick doesn't read, GdkPixbuf
+# does first: its glycin loaders (Loupe's, in packages.txt) read them in a sandbox, as Files' preview does (#5153).
 CONVERT_IMAGE_TIMEOUT = 60  # seconds for one picture
 # Their ImageMagick coder, by the name's ending or the MIME type: given to it, so a file whose content is another format
 # (an SVG named .gif, which may fetch what it refers to) fails instead of being read as that. By name too: Python may
@@ -101,9 +102,35 @@ def to_pdf(path, outdir):
     return pdf
 
 
+PIXBUF_CODERS = ("heic", "avif")   # read by GdkPixbuf before ImageMagick: its format names are the same
+
+
+def pixbuf_png(path, outdir, kind):
+    """A HEIC or AVIF as a PNG in outdir, turned as it is shown, by GdkPixbuf; None when it can't, or when its content
+    is another format than its name says (glycin tells by the content: an SVG named .heic isn't read as an SVG)."""
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        fmt, _, _ = GdkPixbuf.Pixbuf.get_file_info(path)
+        if not fmt or fmt.get_name() != kind:
+            return None
+        pb = GdkPixbuf.Pixbuf.new_from_file(path)
+        pb = pb.apply_embedded_orientation() or pb
+        png = os.path.join(outdir, "print.png")
+        pb.savev(png, "png", [], [])
+        return png
+    except Exception:
+        return None
+
+
 def to_png(path, outdir, magick_coder=None):
     """The picture as a PNG in outdir, by ImageMagick: its first frame (a GIF's), turned as its camera says (a HEIC's).
     magick_coder: ImageMagick's coder when it isn't coder(path)'s (an SVG for a URF-only printer)."""
+    if not magick_coder and coder(path) in PIXBUF_CODERS:
+        png = pixbuf_png(path, outdir, coder(path))
+        if png:
+            return png
     if not shutil.which("magick"):
         raise CupsError(f"Printing {os.path.basename(path)} needs ImageMagick to turn it into a PNG, and it isn't "
                         "installed (sudo dnf install ImageMagick). PNG, JPEG, TIFF and SVG print without it.")

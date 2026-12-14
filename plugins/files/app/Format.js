@@ -12,7 +12,7 @@ function size(n) {
     return (v < 10 ? v.toFixed(1) : Math.round(v)) + " " + units[i]
 }
 
-const IMAGE = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "heic", "tif", "tiff", "ico"]
+const IMAGE = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "heic", "heif", "tif", "tiff", "ico"]
 const KINDS = [
     [IMAGE, "file-image"],
     [["mp3", "flac", "ogg", "opus", "wav", "m4a", "aac"], "file-audio"],
@@ -34,6 +34,12 @@ function suffix(name) {
     return i > 0 ? name.slice(i + 1).toLowerCase() : ""
 }
 function isImage(name) { return IMAGE.indexOf(suffix(name)) >= 0 }
+// The URL the previews draw a picture file's peek (lib/peek.py) from: the file itself, or for a kind Qt can't read
+// (HEIC, AVIF) the picture peek drew of it, "" when it couldn't (#5153). file: an archive member's or a version's copy
+function imageUrl(info) {
+    if (info.decoded !== undefined) return info.decoded ? url(info.decoded) : ""
+    return url(info.file || info.path)
+}
 // What lib/unpack.py unpacks (its SUFFIXES): ⏎ and e extract these rather than open them
 function isArchive(name) { return /\.(zip|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz))$/i.test(name) }
 function glyph(row) {

@@ -42,7 +42,7 @@ ShellRoot {
 """
 
 NAMES = ["report.pdf", "Photo.JPG", "notes.txt", "README", "letter.docx", "budget.ods", "song.mp3", "backup.zip",
-         "film.mkv", ".bashrc", "script.py"]
+         "film.mkv", ".bashrc", "script.py", "IMG_1.HEIC", "IMG_2.heif", "pic.avif"]
 ROWS = [{"name": "report.pdf"}, {"name": "letter.docx"}, {"name": "Projects", "dir": True}, {"name": "song.mp3"}]
 PAGES = ["", "1-3,5", "1-3, 5", "8-", "2", "a", "1--3", "-3"]
 
@@ -63,7 +63,7 @@ class Printable(unittest.TestCase):
         cls.out = json.loads(found.group(1))
 
     def test_documents_pictures_and_texts_print_as_they_are(self):
-        for n in ("report.pdf", "Photo.JPG", "notes.txt", "script.py"):
+        for n in ("report.pdf", "Photo.JPG", "notes.txt", "script.py", "IMG_1.HEIC", "IMG_2.heif", "pic.avif"):
             self.assertEqual(self.out["kind"][n], "direct", n)
 
     def test_office_documents_go_through_libreoffice(self):

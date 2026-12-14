@@ -113,6 +113,26 @@ class Print(Base):
             send.print_file(self.file("IMG_2.heic", "x"))
         self.assertEqual(self.fake.calls("lp"), [])
 
+    def test_heic_through_gdkpixbuf(self):
+        # Fedora's ImageMagick has no HEIC: GdkPixbuf's glycin reads it (#5153). A HEIC made here (Files' heif_sample)
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../plugins/files/lib"))
+        import heif_sample
+        try:
+            path = os.path.join(self.files, "IMG_3.heic")
+            heif_sample.make(path)
+        except Exception as e:
+            self.skipTest(f"can't make a HEIC here: {e}")
+        if not send.pixbuf_png(path, self.files, "heic"):
+            self.skipTest("GdkPixbuf doesn't read HEIC here (glycin-loaders, libheif-ffmpeg)")
+        got = send.print_file(path)
+        self.assertTrue(got["converted"])
+        self.assertEqual(self.fake.calls("magick"), [])
+        self.assertTrue(self.fake.calls("lp")[-1][-1].endswith("/print.png"))
+
+    def test_heic_whose_content_is_another_format_isnt_read_by_gdkpixbuf(self):
+        path = self.file("IMG_4.heic", '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>')
+        self.assertIsNone(send.pixbuf_png(path, self.files, "heic"))
+
     def test_what_isnt_printed(self):
         for name, args, error in [
             ("a.zip", {}, "isn't something to print"),

@@ -86,7 +86,7 @@ Rectangle {
                 horizontalAlignment: Image.AlignLeft
                 asynchronous: true
                 cache: false
-                source: !root.fresh ? "" : root.info.image === true ? Format.url(root.info.file || root.info.path) : root.info.picture ? Format.url(root.info.picture) : ""
+                source: !root.fresh ? "" : root.info.image === true ? Format.imageUrl(root.info) : root.info.picture ? Format.url(root.info.picture) : ""
                 sourceSize.width: 640
             }
             VideoPlayer {
@@ -125,6 +125,7 @@ Rectangle {
                         out.push(i.items === 0 ? "Empty" : i.items + (i.items === 1 ? " item" : " items") + (i.hidden ? " and " + i.hidden + " hidden" : ""))
                     if (!f.dir) out.push(Format.size(f.size))
                     if (i && i.pixels) out.push(i.pixels[0] + " × " + i.pixels[1])
+                    if (i && i.image === true && (pic.source == "" || pic.status === Image.Error)) out.push("Can't show this picture")
                     if (i && i.duration && !i.audio && !root.isVideo) out.push(Format.length(i.duration))   // the players show it
                     if (root.app.trashShown) {
                         out.push("From " + root.app.tilde(Format.parent(f.origin)))

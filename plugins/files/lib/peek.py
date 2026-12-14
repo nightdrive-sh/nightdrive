@@ -1,7 +1,8 @@
 """What the preview pane shows of the picked file: its type in words, size, times, a folder's count, a link's target,
 the start of a text, a picture's size, a sound's or video's length, and a PDF's first page, a video's frame or a sound's
 cover drawn as a picture. Reads at most TEXT_BYTES of a file, so a large one costs no more than a
-small one (long: more, for the big preview). The picture itself the window draws (Qt's Image); this only gives its size.
+small one (long: more, for the big preview). The picture itself the window draws (Qt's Image); this only gives its size,
+or, for a kind Qt has no reader for (HEIC, AVIF), the picture drawn into the cache for it to show (decoded).
 """
 import contextlib, datetime, fcntl, hashlib, mimetypes, os, shutil, stat, subprocess, tempfile, time
 from pathlib import Path
@@ -16,7 +17,17 @@ TEXTY = ("application/json", "application/xml", "application/javascript", "appli
 RENDER_WIDTH = 1200          # px of a PDF's first page or a video's frame, drawn once into the cache
 VIDEOS = (".mp4", ".mkv", ".webm", ".mov", ".avi", ".mpeg", ".ogv", ".m4v")
 AUDIO = (".mp3", ".m4a", ".ogg", ".oga", ".flac", ".wav", ".opus", ".aac", ".wma")
-IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif", ".heic", ".tif", ".tiff", ".ico")
+IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif", ".heic", ".heif", ".tif", ".tiff", ".ico")
+# Pictures Qt's Image can't read: Fedora's Qt has no reader for HEIF (an iPhone's HEIC) or AVIF, and WebP and TIFF only
+# with qt6-qtimageformats (its plugin's name here; a machine without it gets them drawn too). Drawn once into the cache
+# by GdkPixbuf, whose glycin loaders read each picture in a sandbox of their own, else by ffmpeg, and the window shows
+# that. Not kimageformats, which reads them in Qt itself: it brings some twenty readers (PSD, XCF, raw…) into every
+# Qt app, Mail's pictures from strangers too (#5153)
+DECODED = {".heic": None, ".heif": None, ".avif": None, ".webp": "libqwebp.so", ".tif": "libqtiff.so",
+           ".tiff": "libqtiff.so"}
+QT_IMAGE_PLUGINS = ("/usr/lib64/qt6/plugins/imageformats", "/usr/lib/qt6/plugins/imageformats")
+DECODE_MAX = 8192            # px on the longer side: QuickLookPicture's maxDecode, a 100-megapixel scan no larger
+DECODE_KEEP = 24             # decoded pictures kept in the cache (a few MB each), the newest
 
 
 def content_type(path):
@@ -149,6 +160,90 @@ def rendered(p, st, kind):
     return str(out)
 
 
+def needs_decoding(p):
+    s = Path(p).suffix.lower()
+    if s not in DECODED:
+        return False
+    plugin = DECODED[s]
+    return not (plugin and any(os.path.exists(os.path.join(d, plugin)) for d in QT_IMAGE_PLUGINS))
+
+
+def decoded(p, st, pixels):
+    """The picture Qt can't read as a JPEG (a PNG when it has see-through parts) in the cache, turned as it is shown
+    (HEIF's irot, EXIF's orientation: one of them, never both), at most DECODE_MAX on its longer side; None when it can't
+    be read. A 12-megapixel HEIC takes about a second, once; the pane and the big preview ask at once, and the second
+    waits under the lock and takes the first one's."""
+    key = hashlib.sha1(f"{p}\0{st.st_size}\0{st.st_mtime_ns}".encode()).hexdigest()
+    folder = cache_dir() / "pictures"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def ready():
+        for f in (folder / f"{key}.jpg", folder / f"{key}.png"):
+            if f.exists():
+                os.utime(f)              # used: the sweep keeps the newest
+                return str(f)
+        return None
+
+    if (got := ready()):
+        return got
+    with _drawing(folder):
+        if (got := ready()):
+            return got
+        _sweep(folder)
+        _keep_newest(folder)
+        fd, tmp = tempfile.mkstemp(dir=folder, prefix=f"{key}.", suffix=PART)
+        os.close(fd)
+        try:
+            ext = _decode_pixbuf(p, tmp, pixels) or _decode_ffmpeg(p, tmp)
+            if not ext:
+                return None
+            out = folder / f"{key}.{ext}"
+            os.replace(tmp, out)
+            return str(out)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+
+
+def _decode_pixbuf(p, tmp, pixels):
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        if pixels and max(pixels) > DECODE_MAX:
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(p), DECODE_MAX, DECODE_MAX, True)
+        else:
+            pb = GdkPixbuf.Pixbuf.new_from_file(str(p))
+        # glycin turns it as it reads it and leaves no orientation behind; an older loader may leave EXIF's here
+        pb = pb.apply_embedded_orientation() or pb
+        if pb.get_has_alpha():
+            pb.savev(tmp, "png", ["compression"], ["1"])
+            return "png"
+        pb.savev(tmp, "jpeg", ["quality"], ["92"])
+        return "jpg"
+    except Exception:
+        return None
+
+
+def _decode_ffmpeg(p, tmp):
+    """ffmpeg turns a HEIC by its irot (tiles and all, an iPhone's 512 px grid) as it reads it"""
+    if not shutil.which("ffmpeg"):
+        return None
+    try:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(p), "-frames:v", "1", "-q:v", "2",
+                        "-vf", f"scale='min({DECODE_MAX},iw)':'min({DECODE_MAX},ih)':force_original_aspect_ratio=decrease",
+                        "-f", "image2", "-c:v", "mjpeg", tmp], capture_output=True, timeout=30, check=True)
+        return "jpg" if os.path.getsize(tmp) else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _keep_newest(folder):
+    old = sorted((f for f in folder.iterdir() if f.suffix in (".jpg", ".png") and not f.name.endswith(PART)),
+                 key=lambda f: f.stat().st_mtime, reverse=True)[DECODE_KEEP - 1:]
+    for f in old:
+        f.unlink(missing_ok=True)
+
+
 PART = ".part.png"
 PART_AGE = 60                # s: a part this old was left by a peek stopped mid-draw
 
@@ -215,6 +310,8 @@ def peek(path, long=False):
     if p.suffix.lower() in IMAGES or t.startswith("image/"):
         out["image"] = True
         out["pixels"] = _image_size(p)
+        if needs_decoding(p):
+            out["decoded"] = decoded(p, st, out["pixels"])     # None: the window says it can't show it
     elif t == "application/pdf" or p.suffix.lower() == ".pdf":
         out["picture"] = rendered(p, st, "pdf")
     elif t.startswith("video/") or p.suffix.lower() in VIDEOS:

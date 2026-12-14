@@ -20,8 +20,10 @@ Item {
     readonly property bool isAudio: !!info && info.audio === true
     readonly property bool isVideo: !!info && info.video === true && Video.supported(root)
     readonly property bool plays: isAudio || isVideo     // p, ← and → are its (QuickLook)
-    readonly property string picture: !info || isAudio || isVideo ? "" : info.image ? Format.url(info.file || info.path) : info.picture ? Format.url(info.picture) : ""
+    readonly property string picture: !info || isAudio || isVideo ? "" : info.image ? Format.imageUrl(info) : info.picture ? Format.url(info.picture) : ""
     readonly property bool isText: !!info && !picture && info.text !== undefined
+    // A picture file that couldn't be read (a broken HEIC, a kind with no reader): said, not an empty preview
+    readonly property bool unreadable: !!info && info.image === true && (picture === "" || pictureView.failed)
     // A file in an archive (Archive) isn't on disk to open: c and p take it out
     readonly property string opens: file && file.opens !== undefined ? file.opens : file && file.member !== undefined ? "c, then p in a folder, takes it out" : "⏎ opens it"
     function page(d) { if (isText) textFlick.flick(0, -3000 * d) }
@@ -123,7 +125,7 @@ Item {
         danger: root.failed !== ""
     }
     Column {
-        visible: !!root.info && root.picture === "" && !root.isText && !root.isAudio && !root.isVideo
+        visible: !!root.info && (root.picture === "" || root.unreadable) && !root.isText && !root.isAudio && !root.isVideo
         anchors.centerIn: parent
         spacing: 10
         Text {
@@ -135,7 +137,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             textFormat: Text.PlainText
-            text: !root.info ? "" : root.info.dir ? (root.info.items === 0 ? "Empty folder" : root.info.items + (root.info.items === 1 ? " item" : " items"))
+            text: !root.info ? "" : root.unreadable ? "Can't show this picture" : root.info.dir ? (root.info.items === 0 ? "Empty folder" : root.info.items + (root.info.items === 1 ? " item" : " items"))
                 : "Modified " + Regional.format(root.info.modified, "medium")
             color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
         }

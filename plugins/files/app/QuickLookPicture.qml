@@ -9,6 +9,7 @@ Item {
     required property string source
     required property var pixels          // peek's [w, h] for a picture file; null for a rendered page or frame
     readonly property bool shown: source !== "" && image.status !== Image.Error
+    readonly property bool failed: source !== "" && image.status === Image.Error
     readonly property real maxZoom: 4     // times the picture's own size
     readonly property real dpr: Screen.devicePixelRatio
 
