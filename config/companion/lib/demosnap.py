@@ -57,7 +57,7 @@ def shift(text, days, ms):
     if ms:
         def epoch(m):
             if m[3]:                                    # ms
-                return f"{m[1]}{int(m[2] + m[3]) + ms}"
+                return f"{m[1]}{int(m[2] + m[3]) + ms}{m[4] or ''}"
             return f"{m[1]}{int(m[2]) + ms // 1000}{m[4] or ''}"
         text = EPOCH.sub(epoch, text)
     return text
