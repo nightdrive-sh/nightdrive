@@ -12,6 +12,8 @@ ListView {
     // A row's description (sub) wraps, up to subMaxLines (or the row's own subMax: a snippet's lines): each line after
     // the first makes the row this much taller. subPlain: in the name's font instead (a snippet's text, all of it alike)
     readonly property int subMaxLines: 3
+    // The gap between a row's name and its description (LauncherRow's subGap): the row is this much taller
+    readonly property int subGap: 4
     readonly property int subLineHeight: Math.ceil(subMetrics.height)
     readonly property int plainLineHeight: Math.ceil(plainMetrics.height)
     FontMetrics { id: subMetrics; font { family: Theme.font; pixelSize: list.launcher.fontSize - 5; weight: list.launcher.fontWeight } }
@@ -34,7 +36,7 @@ ListView {
         const cap = Math.min(L.maxRows * (L.rowHeight + L.rowGap), L.listRoom)
         let h = 0
         for (const it of L.results) {
-            h += (it.kind === "quote" ? quoteHeight(it) : L.fixedRow(it) ? headerHeight : L.rowHeight + (subLines(it) - 1) * (it.subPlain ? plainLineHeight : subLineHeight)) + L.rowGap
+            h += (it.kind === "quote" ? quoteHeight(it) : L.fixedRow(it) ? headerHeight : L.rowHeight + (subLines(it) - 1) * (it.subPlain ? plainLineHeight : subLineHeight) + (it.sub && !it.subPlain ? subGap : 0)) + L.rowGap
             if (h >= cap) return cap
         }
         return h

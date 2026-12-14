@@ -25,8 +25,11 @@ Rectangle {
     // A taller row keeps its icon and right side at the name and the first line, not in the middle
     readonly property bool plain: modelData.subPlain === true
     readonly property int lineH: plain ? row.view.plainLineHeight : row.view.subLineHeight
+    // A description gets a gap under the name (#5155: it started right under it); the row grows by as much, so the
+    // space above the name and below the last line stay as they were. Not a snippet's plain text, nor an album's artist
+    readonly property int subGap: nameText.subLine && !plain ? row.view.subGap : 0
     readonly property real topShift: -extraLines * lineH / 2
-    height: isQuote ? row.view.quoteHeight(modelData) : isHeader || isNote ? row.view.headerHeight : row.launcher.rowHeight + extraLines * lineH
+    height: isQuote ? row.view.quoteHeight(modelData) : isHeader || isNote ? row.view.headerHeight : row.launcher.rowHeight + extraLines * lineH + subGap
     radius: 10
     color: current ? Theme.sel : isQuote ? Theme.card : "transparent"
     Text {      // a quote's lines, in the darker box
@@ -108,7 +111,7 @@ Rectangle {
             left: row.noIcon ? parent.left : slot.right; leftMargin: 16
             right: keyFrames.visible ? keyFrames.left : shortcut.visible ? shortcut.left : trailing.left; rightMargin: (row.modelData.kind === "key" ? 24 : 12) + (dot.visible ? 19 : 0) + (badge.visible ? badge.implicitWidth + 10 : 0) + (note.visible ? note.implicitWidth + 10 : 0)   // keybindings get more room before the keys (description is elided with …)
             verticalCenter: parent.verticalCenter
-            verticalCenterOffset: twoLines ? (subLine ? (row.plain ? -row.lineH / 2 : -9) - row.extraLines * row.lineH / 2 : -7) : 0
+            verticalCenterOffset: twoLines ? (subLine ? (row.plain ? -row.lineH / 2 : -9 - row.subGap / 2) - row.extraLines * row.lineH / 2 : -7) : 0
         }
         visible: !row.isQuote
         elide: Text.ElideRight
@@ -176,7 +179,7 @@ Rectangle {
     Text {      // the description wraps (subMaxLines at most): the row grows with it
         id: subText
         visible: nameText.twoLines
-        anchors { left: nameText.left; right: nameText.right; top: nameText.bottom; topMargin: nameText.subLine ? 0 : -1 }
+        anchors { left: nameText.left; right: nameText.right; top: nameText.bottom; topMargin: nameText.subLine ? row.subGap : -1 }
         wrapMode: nameText.subLine ? Text.Wrap : Text.NoWrap
         maximumLineCount: row.modelData.subMax || row.view.subMaxLines
         lineHeightMode: Text.FixedHeight
