@@ -37,7 +37,7 @@ ShellRoot {
             onPicked: item => w.got.push("pick " + item.text)
             onAsidePicked: item => w.got.push("aside " + item.text)
         }
-        readonly property var items: [{ text: "Deploy", detail: "ok, Fri", aside: { glyph: "file-text", tip: "Last output" } },
+        readonly property var items: [{ text: "Deploy", detail: "running since 19:20", aside: { glyph: "file-text", tip: "Last output" } },
                                       { text: "Plain", detail: "ok" }, { text: "New", line: true }, { text: "Edit" }]
         function walk(it, found, seen) {
             if (!it || seen.indexOf(it) >= 0) return
@@ -72,6 +72,10 @@ ShellRoot {
             () => { const r = rows()[0]; click(r, r.side.x - 6); log.beside = said() },
             () => { const r = rows()[0]; click(r, r.side.x - 20); log.onRow = said() },
             () => { const r = rows()[1]; click(r, r.width - 2); log.plainRight = said() },
+            // The rows given anew with a shorter detail: a press where the button's left end was does nothing
+            () => { const r = rows()[0], x = r.side.x + 4
+                    menu.items = [{ text: "Deploy", detail: "ok", aside: items[0].aside }].concat(items.slice(1))
+                    const n = rows()[0]; log.shrank = n.side.x - x > 16; click(n, x); log.whereItWas = said() },
             () => { press(Qt.Key_N); press(Qt.Key_E); press(Qt.Key_W) },
             () => { press(Qt.Key_E) }
         ]
@@ -79,8 +83,8 @@ ShellRoot {
         Timer {
             id: after; interval: 150
             onTriggered: {
-                if (w.at === 10) { w.log.searchedNew = [menu.shownItems.map(r => r.text), w.gaps()] }
-                if (w.at === 11) { w.log.searchedE = [menu.shownItems.map(r => r.text), w.gaps()]; console.warn("RESULT " + JSON.stringify(w.log)); Qt.quit(); return }
+                if (w.at === 11) { w.log.searchedNew = [menu.shownItems.map(r => r.text), w.gaps()] }
+                if (w.at === 12) { w.log.searchedE = [menu.shownItems.map(r => r.text), w.gaps()]; console.warn("RESULT " + JSON.stringify(w.log)); Qt.quit(); return }
                 menu.close(); w.got = []
                 menu.open(anchor, w.items, -1)
                 go.start()
@@ -119,6 +123,8 @@ class MenuAside(unittest.TestCase):
         self.assertEqual(out["beside"], ["open"], "a press that just missed the button did something")
         self.assertEqual(out["onRow"], ["pick Deploy"])
         self.assertEqual(out["plainRight"], ["pick Plain"])
+        self.assertTrue(out["shrank"], out)
+        self.assertEqual(out["whereItWas"], ["open"], "a press where the button was a moment ago picked the row")
         self.assertEqual(out["gaps"], [0, 13, 0], "the line is above New alone")
         self.assertEqual(out["searchedNew"], [["New"], []])
         # "e" leaves Deploy, New and Edit: the line still above New

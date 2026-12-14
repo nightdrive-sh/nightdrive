@@ -28,7 +28,9 @@ Item {
         listName = app.view.name
         anchor = item
         actions.load()
-        menu.open(anchor, actions.rows(listId, c), -1)      // no row picked: the first may be a deploy
+        const list = actions.rows(listId, c)
+        menu.hasOutput = list.some(r => !!r.aside)
+        menu.open(anchor, list, -1)      // no row picked: the first may be a deploy
     }
     // An action that begins or ends while the menu is open shows there. The same rows in the same places all the same:
     // one come or gone would put another action under the pointer, or the keys. So does a row keep its output's button:
@@ -141,7 +143,7 @@ Item {
         menuWidth: 400
         maxRows: root.fitRows
         search: root.actions.forList(root.listId).length > 8
-        readonly property bool hasOutput: items.some(r => !!r.aside)
+        property bool hasOutput: false      // as it opened: a hint come later could move the rows under the pointer
         hintKeys: hasOutput ? "→" : ""
         hint: hasOutput ? "Last output" : ""
         onPicked: item => root.pick(item)

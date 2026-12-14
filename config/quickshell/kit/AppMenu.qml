@@ -69,6 +69,7 @@ Item {
     // (Tasks' actions, where a stray ⏎ would run one, #5013)
     function open(anchor, list, at) {
         items = list
+        asideRooms = {}         // after the rows: the same list again makes no new ones, and they say theirs anew
         field.text = ""
         current = at === -1 ? -1 : Math.max(0, Math.min(list.length - 1, at || 0))
         anchorItem = anchor
@@ -97,6 +98,11 @@ Item {
         close()
         picked(it, modifiers)
     }
+    // The widest each row's aside has been since the menu opened, by the row's place in items: the app may give the rows
+    // anew while it is open, and where a button was before its words grew shorter ("running since 19:20" → "ok, 19:25")
+    // a press already on its way mustn't pick the row
+    property var asideRooms: ({})
+    function keepRoom(i, w) { const at = items.indexOf(shownItems[i]); asideRooms[at] = Math.max(w, asideRooms[at] || 0); return asideRooms[at] }
     function pickAside(i) {
         const it = shownItems[i]
         if (!it || !it.aside) return
@@ -273,7 +279,7 @@ Item {
                                 id: tap
                                 onTapped: {
                                     const x = tap.point.pressPosition.x
-                                    if (!aside.visible || x < aside.x - 12) root.pick(entry.index, tap.point.modifiers)
+                                    if (!aside.visible || x < row.width - root.keepRoom(entry.index, aside.width) - 12) root.pick(entry.index, tap.point.modifiers)
                                     else if (x >= aside.x) root.pickAside(entry.index)
                                 }
                             }
@@ -332,6 +338,10 @@ Item {
                                 visible: !!given && !row.switched && !row.keyed
                                 anchors.right: parent.right
                                 width: detail.width + 40; height: parent.height
+                                function keep() { if (given) root.keepRoom(entry.index, width) }
+                                onWidthChanged: keep()
+                                Component.onCompleted: keep()
+                                Connections { target: root; function onAsideRoomsChanged() { aside.keep() } }
                                 HoverHandler { id: asideHover }
                                 Rectangle {
                                     anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: 4; anchors.rightMargin: 4
