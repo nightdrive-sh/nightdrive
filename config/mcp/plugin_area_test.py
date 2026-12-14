@@ -55,15 +55,17 @@ class PluginArea(unittest.TestCase):
 
 
 class OtherAreasNames(unittest.TestCase):
-    """A tool's text doesn't name a tool of another area: one the user said No to would still be named (#1865)."""
+    """A tool's text doesn't name a tool of another area: one the user said No to would still be named (#1865). An app's own
+    conversation is given its tools together by name (NIGHTDRIVE_MCP_ONLY), so there they may name each other (#5131)."""
 
     def test_descriptions(self):
         files = sorted((HERE / "tools").glob("*.json")) + sorted((registry.REPO / "plugins").glob("*/mcp.json"))
-        tools = {t["name"]: (t["area"], json.dumps(t)) for f in files for t in json.loads(f.read_text())["tools"]}
-        for name, (area, text) in tools.items():
+        tools = {t["name"]: (t["area"], json.dumps(t), f if t.get("env") == registry.ONLY else name)
+                 for f in files for t in json.loads(f.read_text())["tools"] for name in [t["name"]]}
+        for name, (area, text, own) in tools.items():
             for word in set(re.findall(r"\b[a-z][a-z0-9_]+\b", text)) - {name}:
                 with self.subTest(tool=name, names=word):
-                    self.assertFalse(word in tools and tools[word][0] != area)
+                    self.assertFalse(word in tools and tools[word][0] != area and tools[word][2] != own)
 
 
 if __name__ == "__main__":
