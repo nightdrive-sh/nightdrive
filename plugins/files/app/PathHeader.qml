@@ -229,13 +229,15 @@ RowLayout {
         tip: root.app.previewShown ? "Hide the preview" : "Show the preview"; keys: "i"; tipAlign: "right"
         onClicked: root.app.previewChoice = !root.app.previewShown
     }
-    // Claude (#5154), last at the top right as in every app that has it; in its pane's heading while that shows
-    ClaudeButton {
-        Layout.leftMargin: 4
+    // Claude (#5154), last at the top right as in every app that has it; in its pane's heading while that shows. A bar
+    // button as its neighbours, not the kit's ClaudeButton: that one is a 36 px pill, which made this 30 px row taller
+    // and took it off the sidebar title's line, and its ring and small robot stood out among bare glyphs (#5168).
+    // While Claude asks it says so in words and lit, as ClaudeButton's asks does
+    AppBarButton {
         visible: root.app.claudeHere
-        c: root.c
-        tip: "Ask Claude about these files"
-        asks: root.app.claudeAsks
+        c: root.c; glyph: "bot"; glyphSize: 17
+        label: "Claude asks"; compact: !root.app.claudeAsks || root.compact; strong: root.app.claudeAsks
+        tip: "Ask Claude about these files"; keys: "⌘J"; tipAlign: "right"
         onClicked: root.app.showClaude(true)
     }
 }
