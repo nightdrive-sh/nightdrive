@@ -10,9 +10,10 @@
 # CLIP_FILE's first line is "nightdrive-clipboard TIME": a new time is a new send, the rest of the file is the text. A
 # send from before this watcher started (before the login) isn't taken: it was meant for a desktop that has gone.
 # Looked at every POLL seconds with bash's own read, so it costs nothing while nothing comes.
-# BACK_FILE's is "nightdrive-clipboard BYTES", the text's length, so a half-written one shows. The agent makes the file,
-# so without a Garage that shares the clipboard there is none and nothing is written. Anyone in this VM can read it: the
-# agent empties it once taken, and a password manager's secret never goes there.
+# BACK_FILE's is "nightdrive-clipboard BYTES TIME": the text's length, so a half-written one shows, and CLIP_FILE's TIME
+# last put on the clipboard (0 for none), so one from before a later send shows. The agent makes the file, and writes
+# "off" in it when the VM's clipboard isn't shared: without it, or then, nothing is written. Anyone in this VM can read
+# it, so a password manager's secret never goes there.
 
 CLIP_FILE=/run/nightdrive-host-clipboard
 BACK_FILE=/run/nightdrive-guest-clipboard
@@ -23,17 +24,27 @@ TEXT_TYPES=("text/plain;charset=utf-8" "text/plain" UTF8_STRING STRING TEXT)
 POLL=1
 SETTLE=0.2      # the agent writes the file in one go; a moment for a long text to be all there
 
+STAMP_FILE=$XDG_RUNTIME_DIR/nightdrive-vm-clipboard.time      # that TIME, from watch to its publish
+
 first_line() { local l=""; read -r l 2>/dev/null < "$CLIP_FILE" || true; echo "$l"; }
+stamp() { local t=${1#"$HEADER "}; echo "${t:-0}" > "$STAMP_FILE"; }
+# Whether the host takes what is copied here
+shared() {
+  [[ -f $BACK_FILE && -w $BACK_FILE ]] || return 1
+  local l=""; read -r l 2>/dev/null < "$BACK_FILE" || true
+  [[ $l != off ]]
+}
 
 # The clipboard's text into BACK_FILE, or nothing there when it has none to share: what it held is no longer copied
 publish() {
-  [[ -f $BACK_FILE && -w $BACK_FILE ]] || return 0
-  local tmp=$XDG_RUNTIME_DIR/nightdrive-vm-clipboard types t size
+  shared || return 0
+  local tmp=$XDG_RUNTIME_DIR/nightdrive-vm-clipboard types t size time=0
   # One at a time: the watch's start and the file's appearing may both ask. The text passes through the user's own file,
   # as its length comes first
   exec 8>"$tmp.lock" && flock -w 5 8 || return 0
   types=$(timeout 2 wl-paste -l 2>/dev/null) || types=""
   : > "$tmp"
+  read -r time 2>/dev/null < "$STAMP_FILE" || true
   if ! grep -qxF "$SECRET_HINT" <<<"$types"; then
     for t in "${TEXT_TYPES[@]}"; do
       grep -qxF "$t" <<<"$types" || continue
@@ -42,7 +53,7 @@ publish() {
     done
   fi
   size=$(stat -c %s "$tmp")
-  if ((size > 0 && size <= MAX_BYTES)); then { echo "$HEADER $size"; cat "$tmp"; } > "$BACK_FILE"
+  if ((size > 0 && size <= MAX_BYTES)); then { echo "$HEADER $size $time"; cat "$tmp"; } > "$BACK_FILE"
   else : > "$BACK_FILE"
   fi
   rm -f "$tmp"
@@ -60,10 +71,11 @@ case $1 in
     # One watcher per Hyprland, as vm-display's
     exec 9>"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/nightdrive-vm-clipboard.lock" || exit 0
     flock -n 9 || exit 0
+    last=$(first_line)
+    stamp "$last"
     wl-paste --watch "$0" publish >/dev/null 2>&1 9>&- &
     trap 'kill %1 2>/dev/null' EXIT
-    last=$(first_line)
-    [[ -e $BACK_FILE ]] && shared=1 || shared=0
+    shared && was=1 || was=0
     while sleep "$POLL"; do
       # Its Hyprland gone (the login screen's, once logged in): nothing to copy for
       [[ -S $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock ]] || exit 0
@@ -71,11 +83,14 @@ case $1 in
       if [[ $now == "$HEADER "* && $now != "$last" ]]; then
         last=$now
         sleep "$SETTLE"
+        stamp "$now"
         tail -n +2 "$CLIP_FILE" | wl-copy 9>&- || logger -t nightdrive-vm-clipboard "wl-copy failed"
       fi
-      # The agent has just made it: what was copied before goes there too. After the host's text, which is newer
-      if ((!shared)) && [[ -e $BACK_FILE ]]; then
-        shared=1
+      # The agent has just made it, or opened it again: what was copied before goes there too. After the host's text,
+      # which is newer
+      if ! shared; then was=0
+      elif ((!was)); then
+        was=1
         "$0" publish </dev/null 9>&-
       fi
     done ;;

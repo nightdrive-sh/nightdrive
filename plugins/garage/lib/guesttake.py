@@ -2,18 +2,26 @@
 """A running VM's clipboard onto the host's (#3442), the way back of guestclip.py, for garage-ctl clip-from and clip-back
 (lib/clip.sh):
 
-    guesttake.py SOCKET VM [--if-changed] --sent FILE KEY
+    guesttake.py SOCKET VM [--if-changed] [--unshared] --sent FILE KEY
+    guesttake.py SOCKET VM --stop
 
 Text only, at most guestclip.py's MAX_BYTES, and not what a password manager in the guest marked as secret. --sent is
-guestclip.py's file: what the two clipboards last had in common. So with --if-changed (the window lost the keyboard) the
-text the host itself sent prints "same" and stays where it is, and what comes from here isn't sent back at the next focus.
+guestclip.py's file: what the two clipboards last had in common. --if-changed (the window lost the keyboard) is the
+automatic one, which leaves the host's clipboard alone when
+  - the text is the one they had in common ("same"): the host sent it itself, or it was taken already
+  - the host's has changed since the window got the keyboard, or while this ran ("kept"): a screenshot taken meanwhile
+    isn't in the guest, so it would be lost, while the guest's text is still there. One that was emptied since (a password
+    manager does) holds nothing to lose
+By hand it always comes.
 
 Through the guest agent, the ways guestclip.py has:
   exec   a shell script as root, with wl-paste as the desktop's user
   file   Nightdrive in the guest (config/hypr/scripts/vm-clipboard) writes each text copied there to BACK_FILE, after a
-         line with its length. The agent has to make that file, as only root writes in /run, and what it makes anyone in
-         the guest can write (and read: so it is emptied once taken). SELinux lets a confined agent read no file of the
-         user's own
+         line with its length and the stamp (CLIP_FILE's time) of the last host text it had put on its clipboard: one
+         older than the host's last is from before it. The agent has to make that file, as only root writes in /run,
+         and what it makes anyone in the guest can write and read. SELinux lets a confined agent read no file of the
+         user's own. OFF in it tells the guest to write nothing there: --stop, when the VM's setting is turned off, and
+         --unshared, taking by hand while it is off
 What comes is the guest's word: it is checked here again (its size, that it is text).
 """
 import base64
@@ -25,9 +33,12 @@ import sys
 import time
 
 # Seconds to wait for the guest's text in BACK_FILE: in one that was only now made, as the guest looks for it once a
-# second, and in an empty one, as the window may be left right after a copy, before the guest has written it
-READY_WAIT, COPY_WAIT = 2.5, 0.6
+# second; for the host's last text to be taken there first, as often; and for a newer one than what both have, as the
+# window may be left right after a copy, before the guest has written it
+READY_WAIT, APPLY_WAIT, COPY_WAIT = 2.5, 1.6, 0.6
 LOOK = 0.1              # between looks at it, also at one caught half written
+OFF = b"off\n"
+NO_STAMP = b"0"         # nothing sent since the guest started
 HEADER_MAX = 64
 NO_TEXT, SECRET = 7, 8  # the guest script's exit codes, past guestclip.py's
 
@@ -77,16 +88,16 @@ def by_exec(agent):
     return base64.b64decode(st.get("out-data", ""))
 
 
-def read_back(agent):
-    """BACK_FILE's bytes, None when there is none (the only way opening it to read fails for root)"""
+def read_file(agent, path):
+    """A file's bytes, None when there is none (the only way opening it to read fails for root)"""
     try:
-        h = agent.call("guest-file-open", {"path": gc.BACK_FILE, "mode": "r"})
+        h = agent.call("guest-file-open", {"path": path, "mode": "r"})
     except gc.Refused:
         return None
-    body = b""
+    body, limit = b"", HEADER_MAX + gc.MAX_BYTES + 1
     try:
-        while len(body) <= HEADER_MAX + gc.MAX_BYTES:
-            r = agent.call("guest-file-read", {"handle": h, "count": HEADER_MAX + gc.MAX_BYTES + 1})
+        while len(body) < limit:
+            r = agent.call("guest-file-read", {"handle": h, "count": limit})
             part = base64.b64decode(r.get("buf-b64", ""))
             body += part
             if r.get("eof") or not part:
@@ -96,39 +107,53 @@ def read_back(agent):
     return body
 
 
-def parse_back(body):
-    """The text in BACK_FILE: None while its length isn't what its first line says (half written)"""
+def parse_back(body, stamp):
+    """The text in BACK_FILE: None while its length isn't what its first line says (half written), or when it is from
+    before the host's last text (stamp)"""
     head, _, text = body.partition(b"\n")
     words = head.split()
-    if len(words) != 2 or words[0] != gc.CLIP_HEADER or not words[1].isdigit() or int(words[1]) != len(text):
+    if len(words) != 3 or words[0] != gc.CLIP_HEADER or words[1] != str(len(text)).encode() or words[2] != stamp:
         return None
     return text
 
 
-def by_file(agent):
-    body = read_back(agent)
-    wait = COPY_WAIT
-    if body is None:
+def last_stamp(agent):
+    words = (read_file(agent, gc.CLIP_FILE) or b"").partition(b"\n")[0].split()
+    return words[1] if len(words) == 2 and words[0] == gc.CLIP_HEADER else NO_STAMP
+
+
+def by_file(agent, known, unshared):
+    body, stamp = read_file(agent, gc.BACK_FILE), last_stamp(agent)
+    start, made = time.monotonic(), body is None or body == OFF
+    if made:
         agent.write(gc.BACK_FILE, b"")
-        wait = READY_WAIT
-    until = time.monotonic() + wait
-    while (text := parse_back(body or b"")) is None:
-        if time.monotonic() > until:
+    try:
+        while True:
+            text = parse_back(body or b"", stamp)
+            if text is not None and not known(text):
+                return text
+            wait = READY_WAIT if made else APPLY_WAIT if text is None else COPY_WAIT
+            if time.monotonic() - start > wait:
+                break
+            time.sleep(LOOK)
+            body = read_file(agent, gc.BACK_FILE)
+        if text is None:
             raise nothing(agent.vm)
-        time.sleep(LOOK)
-        body = read_back(agent)
-    agent.write(gc.BACK_FILE, b"")
-    return text
+        return text
+    finally:
+        if unshared:
+            agent.write(gc.BACK_FILE, OFF)
 
 
-def take(agent):
+def take(agent, known=lambda text: False, unshared=False):
+    """known: whether a text is the one the two clipboards last had in common"""
     agent.sync()
     ways = gc.routes(agent.vm, gc.enabled_commands(agent.call("guest-info")))
     text = by_exec(agent) if "exec" in ways else None
     if text is None:
         if "file" not in ways:
             raise gc.Refused(gc.exec_failure(agent.vm, {"exitcode": gc.CONFINED}))
-        text = by_file(agent)
+        text = by_file(agent, known, unshared)
     if not text:
         raise nothing(agent.vm)
     if len(text) > gc.MAX_BYTES:
@@ -140,6 +165,23 @@ def take(agent):
     except UnicodeDecodeError:
         raise nothing(agent.vm)
     return text
+
+
+def stop(agent):
+    """No more of the guest's copies into BACK_FILE, if it has one"""
+    agent.sync()
+    if read_file(agent, gc.BACK_FILE) is not None:
+        agent.write(gc.BACK_FILE, OFF)
+
+
+def changed_here(sent, key, mark):
+    """Whether the host's clipboard (mark, gc.host_mark's) has something copied since the window got the keyboard"""
+    try:
+        with open(gc.mark_file(sent)) as f:
+            was_key, _, was = f.read().rstrip("\n").partition(" ")
+    except OSError:
+        return False
+    return mark != "" and was_key == key and was != mark
 
 
 def to_host(text):
@@ -154,31 +196,54 @@ def to_host(text):
         raise gc.Refused("The clipboard here didn't take the text (wl-copy failed)")
 
 
+def to_host_if_unchanged(text, sent, key, mark):
+    """The automatic one: what it says it did"""
+    if gc.already_sent(sent, key, text):
+        return "same"
+    if gc.host_mark() not in ("", mark):
+        return "kept"       # copied here while the guest was asked
+    to_host(text)
+    gc.remember(sent, key, text)
+    # Two leaves may come with no focus's send between them (overlay/ClipSync.qml): this text is no change of the user's
+    gc.remember_host(sent, key, gc.host_mark())
+    return "taken"
+
+
 def main(argv):
-    rest = argv[3:]
-    if_changed = rest[:1] == ["--if-changed"]
-    if if_changed:
-        rest = rest[1:]
-    if len(rest) != 3 or rest[0] != "--sent":
+    args = argv[3:]
+    flags = {a for a in args if a in ("--if-changed", "--unshared", "--stop")}
+    rest = [a for a in args if a not in flags]
+    if len(argv) < 4 or (rest if flags == {"--stop"} else len(rest) != 3 or rest[0] != "--sent" or "--stop" in flags):
         sys.exit(__doc__)
-    sock, vm, sent, key = argv[1], argv[2], rest[1], rest[2]
+    sock, vm = argv[1], argv[2]
+    auto = "--if-changed" in flags
     mon = gc.load_monitor()
-    mon.deadline = time.monotonic() + mon.DEADLINE
     try:
+        if auto:
+            mark = gc.host_mark()
+            if changed_here(rest[1], rest[2], mark):
+                print("kept")
+                return
+        mon.deadline = time.monotonic() + mon.DEADLINE
         s = socket.socket(socket.AF_UNIX)
         s.settimeout(mon.TIMEOUT)
         try:
             s.connect(sock)
-            text = take(gc.Agent(mon, s.makefile("rw"), vm))
+            agent = gc.Agent(mon, s.makefile("rw"), vm)
+            if "--stop" in flags:
+                stop(agent)
+                return
+            known = (lambda text: gc.already_sent(rest[1], rest[2], text)) if auto else (lambda text: False)
+            text = take(agent, known, "--unshared" in flags)
         except socket.timeout:
             sys.exit(mon.NO_AGENT)
         except (OSError, ValueError) as e:
             raise gc.Refused(f"{vm} doesn't answer ({getattr(e, 'strerror', None) or e})")
-        if if_changed and gc.already_sent(sent, key, text):
-            print("same")
+        if auto:
+            print(to_host_if_unchanged(text, rest[1], rest[2], mark))
             return
         to_host(text)
-        gc.remember(sent, key, text)
+        gc.remember(rest[1], rest[2], text)
         print("taken")
     except gc.Refused as e:
         sys.exit(str(e))

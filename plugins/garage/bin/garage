@@ -96,13 +96,17 @@ case ${1:-open} in
     [[ -t 0 ]] && set -- "$@" --clipboard
     exec "$GARAGE_CTL" type "$name" "$@" ;;
   # garage clip [NAME]: what is piped in, else the clipboard, onto its clipboard (#3117); --from: its clipboard
-  # onto the host's (#3442)
+  # onto the host's (#3442), before or after the name
   clip)
-    if [[ ${2:-} == --from ]]; then
-      name=$(vm_name "${3:-}") || exit 1
-      exec "$GARAGE_CTL" clip-from "$name"
-    fi
-    name=$(vm_name "${2:-}") || exit 1
+    arg=""; from=0
+    for a in "${@:2}"; do
+      if [[ $a == --from ]]; then from=1
+      elif [[ $a != -* && -z $arg ]]; then arg=$a
+      else echo "garage clip [--from] [NAME]" >&2; exit 2     # the wrong way would replace what is to be taken
+      fi
+    done
+    name=$(vm_name "$arg") || exit 1
+    ((from)) && exec "$GARAGE_CTL" clip-from "$name"
     if [[ -t 0 ]]; then exec "$GARAGE_CTL" clip "$name" --clipboard; else exec "$GARAGE_CTL" clip "$name"; fi ;;
   list)     list ;;
   install)  install_app ;;

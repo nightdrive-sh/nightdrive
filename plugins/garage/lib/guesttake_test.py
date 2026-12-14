@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A VM's clipboard onto the host's (guesttake.py, #3442), against a fake guest agent and a wl-copy that is only a file:
-the exec way and the file way (a file the guest fills late or is half through, none yet, one emptied once taken), what
-is refused (a password, no text, too long), that what the two clipboards already share stays put, and the whole of
-garage-ctl clip-back and clip-from with the VM's setting. And the guest's side of the file way: vm-clipboard publish."""
+the exec way and the file way (a file the guest fills late or is half through, none yet, one from before the host's last
+text, one turned off), what is refused (a password, no text, too long), that what the two clipboards already share and
+what was copied on the host meanwhile stay put, and the whole of garage-ctl clip-back and clip-from and `garage clip
+--from` with the VM's setting. And the guest's side of the file way: vm-clipboard publish."""
 import importlib.util
 import os
 import shutil
@@ -24,8 +25,12 @@ gc = gt.gc
 VM_CLIPBOARD = HERE.parents[2] / "config/hypr/scripts/vm-clipboard"
 
 
-def back(text):
-    return gc.CLIP_HEADER + b" %d\n" % len(text) + text
+def back(text, stamp=b"0"):
+    return gc.CLIP_HEADER + b" %d %s\n" % (len(text), stamp) + text
+
+
+def sent_stamp(agent):
+    return agent.files[gc.CLIP_FILE].split(b"\n")[0].split()[1]
 
 
 class Guest(Ctl):
@@ -61,23 +66,71 @@ class Guest(Ctl):
 
 
 class FileWay(Guest):
-    def test_taken_once_and_emptied(self):
+    def test_taken_and_not_sent_back(self):
         a = self.agent(FILE)
         a.files[gc.BACK_FILE] = back("ääk\nkaksi\n".encode())
         self.ok("clip-back", self.pid)
         self.assertEqual(self.host(), "ääk\nkaksi\n".encode())
-        self.assertEqual(a.files[gc.BACK_FILE], b"")
-        # And it isn't sent back to where it came from
+        # It isn't sent back to where it came from
         self.ok("clip-auto", self.pid)
         self.assertNotIn(gc.CLIP_FILE, a.files)
 
     def test_hosts_own_text_stays_put(self):
         a = self.agent(FILE)
         self.ok("clip-auto", self.pid)
-        a.files[gc.BACK_FILE] = back(b"host's own")     # the guest put it on its clipboard
-        self.write("host", "copied here since")
+        a.files[gc.BACK_FILE] = back(b"host's own", sent_stamp(a))     # the guest put it on its clipboard
         self.ok("clip-back", self.pid)
-        self.assertEqual(self.host(), b"copied here since")
+        self.assertEqual(self.host(), b"host's own")
+
+    def test_text_from_before_the_hosts_last(self):
+        # Written by a guest that hadn't got the host's newer text yet
+        a = self.agent(FILE)
+        self.ok("clip-auto", self.pid)
+        a.files[gc.BACK_FILE] = back(b"older", b"0")
+        self.ok("clip-back", self.pid)
+        self.assertEqual(self.host(), b"host's own")
+        a.files[gc.BACK_FILE] = back(b"newer", sent_stamp(a))
+        self.ok("clip-back", self.pid)
+        self.assertEqual(self.host(), b"newer")
+
+    def test_left_right_after_a_copy(self):
+        a = self.agent(FILE)
+        a.files[gc.BACK_FILE] = back(b"first")
+        self.ok("clip-back", self.pid)
+        threading.Timer(0.3, a.files.update, [{gc.BACK_FILE: back(b"second")}]).start()
+        self.ok("clip-back", self.pid)
+        self.assertEqual(self.host(), b"second")
+
+    def test_by_hand_again_after_a_failure(self):
+        a = self.agent(FILE)
+        a.files[gc.BACK_FILE] = back(b"precious")
+        with open(self.path("path/wl-copy")) as f:
+            works = f.read()
+        self.write("path/wl-copy", "#!/bin/sh\nexit 1\n", 0o755)
+        self.assertIn("wl-copy failed", self.fails("clip-from", "vm"))
+        self.write("path/wl-copy", works, 0o755)
+        self.ok("clip-from", "vm")
+        self.assertEqual(self.host(), b"precious")
+        # Taken already, but another text is here since
+        self.write("host", "another")
+        self.ok("clip-from", "vm")
+        self.assertEqual(self.host(), b"precious")
+
+    def test_setting_off_stops_the_guest(self):
+        a = self.agent(FILE)
+        a.files[gc.BACK_FILE] = back(b"copied")
+        self.ok("set", "vm", "clip", "off")
+        self.assertEqual(a.files[gc.BACK_FILE], gt.OFF)
+        # By hand: opened for the while it takes
+
+        def fill(path, mode):
+            if mode == "w":
+                a.on_open = lambda path, mode: None
+                threading.Timer(0.5, a.files.update, [{gc.BACK_FILE: back(b"copied")}]).start()
+        a.on_open = fill
+        self.ok("clip-from", "vm")
+        self.assertEqual(self.host(), b"copied")
+        self.assertEqual(a.files[gc.BACK_FILE], gt.OFF)
 
     def test_confined_exec_falls_back(self):
         self.agent(EXEC + FILE, exitcode=gc.CONFINED).files[gc.BACK_FILE] = back(b"fedora")
@@ -105,7 +158,7 @@ class FileWay(Guest):
 
     def test_nothing_or_nonsense(self):
         a = self.agent(FILE)
-        for body in (b"", b"nonsense", back(b"\xff\xfe"), back(b"a\0b"), gc.CLIP_HEADER + b" 99\nshort"):
+        for body in (b"", b"nonsense", back(b"\xff\xfe"), back(b"a\0b"), gc.CLIP_HEADER + b" 99 0\nshort"):
             a.files[gc.BACK_FILE] = body
             self.assertIn("no new text", self.fails("clip-from", "vm"), body)
         a.files[gc.BACK_FILE] = back(b"x" * (gc.MAX_BYTES + 1))
@@ -114,6 +167,37 @@ class FileWay(Guest):
 
 
 class ExecWay(Guest):
+    def test_what_was_copied_here_meanwhile_stays(self):
+        a = self.agent(EXEC, output=b"in the guest")
+        self.ok("clip-auto", self.pid)
+        self.write("host", "a newer one, while the window had the keyboard")
+        self.ok("clip-back", self.pid)
+        self.assertEqual(self.host(), b"a newer one, while the window had the keyboard")
+        # One that only went away (a password manager empties it) has nothing to lose
+        self.ok("clip-auto", self.pid)
+        self.write("path/wl-paste", "#!/bin/sh\nexit 1\n", 0o755)
+        a.output = b"guest again"
+        self.ok("clip-back", self.pid)
+        self.assertEqual(self.host(), b"guest again")
+
+    def test_leaves_with_no_focus_between(self):
+        a = self.agent(EXEC, output=b"one")
+        self.ok("clip-auto", self.pid)
+        self.ok("clip-back", self.pid)
+        a.output = b"two"
+        self.ok("clip-back", self.pid)
+        self.assertEqual(self.host(), b"two")
+
+    def test_garage_clip_from(self):
+        self.agent(EXEC, output=b"from the guest")
+        garage = os.path.join(self.plugin, "bin/garage")
+        for args in (["--from"], ["--from", "vm"], ["vm", "--from"]):
+            self.write("host", "here")
+            r = subprocess.run([garage, "clip", *args], env=self.env, input="", capture_output=True, text=True, timeout=30)
+            self.assertEqual((r.returncode, self.host()), (0, b"from the guest"), (args, r.stderr))
+        r = subprocess.run([garage, "clip", "vm", "--form"], env=self.env, input="x", capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 2)
+
     def test_taken(self):
         a = self.agent(EXEC + FILE, output=b"from arch")
         self.ok("clip-back", self.pid)
@@ -172,8 +256,17 @@ class Publish(Ctl):
             Path(self.file).write_bytes(back(b"older"))
             self.publish(types, text)
             got = Path(self.file).read_bytes()
-            self.assertEqual(gt.parse_back(got) if got else None, want and want.encode(), types)
+            self.assertEqual(gt.parse_back(got, b"0") if got else None, want and want.encode(), types)
         self.assertEqual(os.listdir(self.path("run")), ["nightdrive-vm-clipboard.lock"])
+
+    def test_stamp_and_off(self):
+        self.write("run/nightdrive-vm-clipboard.time", "1234\n")
+        Path(self.file).write_bytes(b"")
+        self.publish("text/plain", "hei")
+        self.assertEqual(Path(self.file).read_bytes(), back(b"hei", b"1234"))
+        Path(self.file).write_bytes(gt.OFF)
+        self.publish("text/plain", "not shared")
+        self.assertEqual(Path(self.file).read_bytes(), gt.OFF)
 
 
 if __name__ == "__main__":

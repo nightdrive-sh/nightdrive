@@ -5,8 +5,9 @@
 #   clip_auto PID                  the overlay's (overlay/ClipSync.qml), when a VM's window gets the keyboard: the host
 #                                  clipboard, if the VM's setting allows it and it has changed since it last went there
 #   clip_from NAME                 its clipboard's text onto the host's (garage clip --from)
-#   clip_back PID                  the overlay's, when a VM's window loses the keyboard: the same, if the setting allows it
-#                                  and its clipboard has changed since it and the host's were last the same
+#   clip_back PID                  the overlay's, when a VM's window loses the keyboard: the same, if the setting allows it,
+#                                  its clipboard has changed since it and the host's were last the same, and the
+#                                  host's hasn't changed since the window got the keyboard
 #   clip_set NAME on|off           that setting, CLIP in vm.conf: on unless turned off
 # What went last to or from each VM is remembered by its hash, in the session's runtime folder (gone at logout), never the text.
 
@@ -20,6 +21,9 @@ clip_set() {
   need "$1"
   [[ ${2:-} == on || ${2:-} == off ]] || die "set NAME clip on|off"
   conf "$1" CLIP "$2"
+  # Off, the guest needn't write what is copied there where the agent takes it (lib/guesttake.py); quiet without an agent
+  [[ $2 == on ]] || ! running "$1" || [[ $(vm_state "$1") == paused* ]] ||
+    (cd "$(dir "$1")" && python3 -I "$GUESTTAKE" qga.sock "$1" --stop) >/dev/null 2>&1 || true
 }
 
 # guestclip, guesttake NAME ARGS…: guestclip.py or guesttake.py on its guest agent's socket, what went remembered by qemu's pid (a VM started again
@@ -57,9 +61,10 @@ clip_text() {
 }
 
 clip_from() {
-  local name=${1:-} rc=0
+  local name=${1:-} rc=0 unshared=()
   clip_ready "$name"
-  guesttake "$name" >/dev/null || rc=$?
+  clip_on "$name" || unshared=(--unshared)
+  guesttake "$name" "${unshared[@]}" >/dev/null || rc=$?
   ((rc == 3)) && die "$name's guest agent doesn't answer (is qemu-guest-agent in it?)"
   ((rc == 0)) || exit "$rc"
   echo "$name's clipboard is on yours"

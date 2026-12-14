@@ -89,6 +89,32 @@ def host_clipboard():
     return r.stdout
 
 
+def host_mark():
+    """What the host's clipboard holds, as a hash to compare later, "" for nothing: so that a guest's text doesn't replace
+    what was copied here since (guesttake.py). A picture counts by its contents too, as two screenshots have the same
+    types; a password manager's secret only as one, as a password's hash could be guessed back"""
+    try:
+        types = subprocess.run(["wl-paste", "-l"], capture_output=True, timeout=2).stdout
+        names = [t.strip() for t in types.decode("utf-8", "replace").split("\n") if t.strip()]
+        if not names:
+            return ""
+        h = hashlib.sha256(types)
+        kind = next((t for t in TEXT_TYPES + ["image/png"] if t in names), None)
+        if kind and SECRET_HINT not in names:
+            h.update(subprocess.run(["wl-paste", "-n", "-t", kind], capture_output=True, timeout=2).stdout)
+        return h.hexdigest()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def mark_file(sent):
+    return sent + ".host"
+
+
+def remember_host(sent, key, mark):
+    write_private(mark_file(sent), f"{key} {mark}\n")
+
+
 def check(text, where="the clipboard"):
     """where: what the text came from, for the line the user reads"""
     if not text:
@@ -113,11 +139,15 @@ def already_sent(path, key, text):
         return False
 
 
-def remember(path, key, text):
+def write_private(path, line):
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     with open(path + ".new", "w") as f:
-        f.write(fingerprint(key, text) + "\n")
+        f.write(line)
     os.replace(path + ".new", path)
+
+
+def remember(path, key, text):
+    write_private(path, fingerprint(key, text) + "\n")
 
 
 def enabled_commands(info):
@@ -193,7 +223,8 @@ class Agent:
 
 def deliver(agent, text, now_ns, back=False):
     """back: the guest's clipboard comes back too (the VM's setting is on), so the file way's BACK_FILE is emptied, or
-    made, for what is copied in the guest from now on: what it held is older than this text"""
+    made, for what is copied in the guest from now on: what it held is older than this text (and one the guest writes
+    late says so by its stamp)"""
     agent.sync()
     ways = routes(agent.vm, enabled_commands(agent.call("guest-info")))
     if ways[0] == "exec":
@@ -220,6 +251,9 @@ def main(argv):
         if len(sent) != 2:
             sys.exit("--sent FILE KEY")
     mon = load_monitor()
+    if sent and "--if-changed" in rest:
+        # The window got the keyboard: what is copied here while it has it stays (guesttake.py), whatever is sent now
+        remember_host(sent[0], sent[1], host_mark())
     try:
         text = host_clipboard() if from_clipboard else sys.stdin.buffer.read(MAX_BYTES + 1)
         check(text, "the clipboard" if from_clipboard else "the input")
