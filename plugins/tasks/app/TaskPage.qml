@@ -102,7 +102,7 @@ Item {
         return true
     }
 
-    // A narrow page: Back, Ask and Done keep their glyphs alone, the heading is smaller, and the note and the
+    // A narrow page: Back, Ask and Done keep their glyphs alone, the heading sits closer to the bar, and the note and the
     // conversation take turns (a switch) instead of squeezing each other
     readonly property bool narrow: width < 620
     // The heading says what the session is doing, except Working: that is the thread's last line (#4005)
@@ -212,8 +212,10 @@ Item {
             text: page.task.title || ""
             wrapMode: Text.Wrap
             font.family: page.c.font
-            font.pixelSize: page.narrow ? page.c.titleSize - 6 : page.c.titleSize
-            maximumLineCount: page.wide ? 6 : 3
+            // The kit's page heading at every width (21 in a compact window, as Notes' and Mail's): it was 6 px less on a
+            // narrow page, 15, the size of a row's title, and no longer read as the page's (#5161). A long one wraps
+            font.pixelSize: page.c.titleSize
+            maximumLineCount: page.wide ? 6 : 4
             elide: Text.ElideRight
             font.weight: Theme.weight.demibold
             font.letterSpacing: -0.4
