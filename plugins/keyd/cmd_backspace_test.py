@@ -3,8 +3,9 @@
 Hyprland's send_shortcut (bindings.lua), so a held one repeats: in the app's own key repeat, or for good when
 send_shortcut loses the release. Each list that trashes the picked row with it spends the repeats, so a held ⌘⌫
 trashes one row (or the marked ones) and not the rows after it; Recorder spends every repeat but the arrows'. Garage
-reads ⌘⌫ with a Shortcut, which fires before a field's keys: it acts once, and in a field it deletes to the line's start.
-Read from the source: the handlers run only in a Quickshell window."""
+and Home read ⌘⌫ with a Shortcut, which fires before a field's keys: it acts once, and is off while a field has the keys,
+whose own ⌘⌫ and ⌥⌫ go there (#5091; kit/deleteshortcut_test.py presses them). Read from the source: the handlers run
+only in a Quickshell window."""
 import os
 import re
 import unittest
@@ -42,13 +43,22 @@ class CmdBackspaceTest(unittest.TestCase):
         self.assertIn("if (e.isAutoRepeat && [Qt.Key_Down, Qt.Key_Up, Qt.Key_J, Qt.Key_K, Qt.Key_Left, Qt.Key_Right].indexOf(k) < 0)",
                       read("plugins/recorder/app/shell.qml"))
 
-    def test_garage_shortcut(self):
-        src = read("plugins/garage/app/shell.qml")
-        m = re.search(r'Shortcut \{\s*sequences: \["Ctrl\+Backspace", "Meta\+Backspace"\]; autoRepeat: false(.*?)\n        \}\n', src, re.S)
-        self.assertIsNotNone(m)
-        self.assertIn("TextKeys.removeLine(f, -1)", m.group(1))
-        self.assertIn("else page.deleteKey()", m.group(1))
-
+    def test_window_shortcut(self):
+        # The app, the item with its window's keys, and what its ⌘⌫ deletes
+        apps = {
+            "garage": ("page", "page.deleteKey()"),
+            "home": ("keys", "edits.remove()"),
+        }
+        for app, (keys, action) in apps.items():
+            with self.subTest(app=app):
+                src = read(f"plugins/{app}/app/shell.qml")
+                found = [b for b in re.findall(r"^        Shortcut \{\n.*?^        \}\n", src, re.M | re.S)
+                         if '"Meta+Backspace"' in b]
+                self.assertEqual(len(found), 1, "one Shortcut on ⌘⌫ (Meta+Backspace)")
+                block = found[0]
+                self.assertIn("autoRepeat: false", block)     # held, it acts once
+                self.assertIn(f"enabled: !TextKeys.typing({keys}.Window.activeFocusItem)", block)
+                self.assertIn(action, block)
 
 if __name__ == "__main__":
     unittest.main()
