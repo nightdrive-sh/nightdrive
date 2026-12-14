@@ -38,7 +38,7 @@ Item {
     // The row as Carry.js takes a section: cards on one line, so the mark is beside a chip. ground: the page's column
     function laidOut(ground) {
         const box = i => { const o = i.mapToItem(ground, 0, 0); return { x: o.x, y: o.y, width: i.width, height: i.height } }
-        return [{ id: "", rect: box(root), head: null, open: true, cards: true, line: Infinity, gap: gap, count: chips.length,
+        return [{ id: "", rect: box(root), head: null, open: true, cards: true, wide: Infinity, gap: gap, count: chips.length,
                   blocks: chips.map(c => page.placed[Page.chipKey(c)] ? { id: Page.chipKey(c), rect: box(page.placed[Page.chipKey(c)]) } : null).filter(b => b) }]
     }
 }

@@ -87,10 +87,15 @@ ShellRoot {
         // ⌥, as Tasks moves its tasks: ⌘ + an arrow is the desktop's (the window that way), and moves nothing here (#5136)
         Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Alt+Up", "Ctrl+Up"]; onActivated: edits.move(-1) }
         Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Alt+Down", "Ctrl+Down"]; onActivated: edits.move(1) }
-        // A chip along its row
-        readonly property bool onChip: inPage && !!page.place && page.place.kind === "chip" && !asking && !claude.activeFocus && !covered
-        Shortcut { enabled: win.onChip; sequences: ["Alt+Left", "Ctrl+Left"]; onActivated: edits.moveAlong(-1) }
-        Shortcut { enabled: win.onChip; sequences: ["Alt+Right", "Ctrl+Right"]; onActivated: edits.moveAlong(1) }
+        // Along its row or line, and to the column beside (#5129)
+        readonly property bool moving: inPage && !asking && !claude.activeFocus && !covered
+        Shortcut { enabled: win.moving; sequences: ["Alt+Left", "Ctrl+Left"]; onActivated: edits.moveAlong(-1) }
+        Shortcut { enabled: win.moving; sequences: ["Alt+Right", "Ctrl+Right"]; onActivated: edits.moveAlong(1) }
+        // With ⇧ the whole section of what is picked
+        Shortcut { enabled: win.moving; sequences: ["Alt+Shift+Up", "Ctrl+Shift+Up"]; onActivated: edits.moveSection(0, -1) }
+        Shortcut { enabled: win.moving; sequences: ["Alt+Shift+Down", "Ctrl+Shift+Down"]; onActivated: edits.moveSection(0, 1) }
+        Shortcut { enabled: win.moving; sequences: ["Alt+Shift+Left", "Ctrl+Shift+Left"]; onActivated: edits.moveSection(-1, 0) }
+        Shortcut { enabled: win.moving; sequences: ["Alt+Shift+Right", "Ctrl+Shift+Right"]; onActivated: edits.moveSection(1, 0) }
         // ⌘⌫ takes the picked block off the page. In a field it is off: ⌘⌫ (to the line's start) and ⌥⌫, which comes as
         // Ctrl+Backspace (keyd) and deletes a word, are the field's own there (the kit's TextKeys, #5091)
         Shortcut {
@@ -225,7 +230,8 @@ ShellRoot {
                 return true
             }
             // Among cards the arrows and h j k l go in two directions, so a light is dimmed there with − and +; in rows
-            // ← → do that. ⇧← ⇧→ go to a value's ends in both
+            // ← → do that, or go to the column beside from what has nothing to set. h and l go to it from anything (#5129).
+            // ⇧← ⇧→ go to a value's ends in both
             function onPage(e) {
                 const k = e.key, t = e.text, cards = page.inCards
                 const d = k === Qt.Key_Left ? -1 : k === Qt.Key_Right ? 1 : 0
@@ -234,11 +240,11 @@ ShellRoot {
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) { if (!e.isAutoRepeat) page.activate() }
                 else if (k === Qt.Key_Escape) win.inPage = false
                 else if (d && (e.modifiers & Qt.ShiftModifier)) page.step(d, true)
-                else if (t === "h" || (cards && d < 0)) { if (!cards || !page.move(-1, 0)) win.inPage = false }
+                else if (t === "h" || (cards && d < 0)) { if (!page.move(-1, 0)) win.inPage = false }
                 else if (cards && (t === "l" || d > 0)) page.move(1, 0)
-                else if (d) page.step(d, false)
+                else if (d) { if (page.steps) page.step(d, false); else page.move(d, 0) }
                 else if (t === "-" || t === "+" || t === "=") page.step(t === "-" ? -1 : 1, false)
-                else if (t === "o" || t === "l") page.unfold()
+                else if (t === "o" || t === "l") { if (t === "o" || !page.move(1, 0)) page.unfold() }
                 else if (t === "t") edits.tint()
                 else if (t === "w") edits.widen(page.face)
                 else return false

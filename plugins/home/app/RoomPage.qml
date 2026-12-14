@@ -2,9 +2,10 @@ import QtQuick
 import qs
 import qs.kit
 import "Page.js" as Page
+import "Rows.js" as Rows
 
 // A page (#5064, #5068): its name, how many of its lights are on, All on / All off, Add and the menu at the right, and
-// the row of chips (ChipRow) and its sections of blocks under it (SectionView, Block). It knows where the keys are (key: a
+// the row of chips (ChipRow) and its sections of blocks under it (SectionView, Block), in rows and columns (Rows.js, #5129). It knows where the keys are (key: a
 // chip's, a block's, a section's or a group's light's, Page.places) and what a key does there; the keys themselves are shell.qml's.
 Item {
     id: page
@@ -76,12 +77,16 @@ Item {
     // The sections and their blocks as they lie on the page, for a drag over them (Carry.js), and the page's own measures
     readonly property alias view: list
     readonly property alias ground: column
+    // Where each section stands across the page: the columns, in what the window gives them
+    readonly property int inset: list.width >= 340 ? c.rowPad : 0       // SectionView's blocks from its edges
+    readonly property var slots: Rows.slots(sections, Math.floor(list.width) - 2 * inset, 2 * c.rowPad)
+    function laneOf(s) { return slots[sections.findIndex(x => x.id === s.id)] }
     function laidOut() {
         const box = i => { const o = i.mapToItem(column, 0, 0); return { x: o.x, y: o.y, width: i.width, height: i.height } }
-        return sections.map(s => {
+        return sections.map((s, i) => {
             const v = placed[Page.sectionKey(s)]
             if (!v) return null
-            return { id: s.id, rect: box(v), head: v.headed ? box(v.face) : null, open: v.open, cards: v.tiles, line: v.lineWidth, gap: v.blockGap, count: s.blocks.length,
+            return { id: s.id, at: i, row: slots[i].row, column: slots[i].column, line: slots[i].line, rect: box(v), head: v.headed ? box(v.face) : null, open: v.open, cards: v.tiles, wide: v.lineWidth, gap: v.blockGap, count: s.blocks.length,
                      blocks: v.open ? s.blocks.map(b => placed[b.id] ? { id: b.id, rect: box(placed[b.id]) } : null).filter(b => b) : [] }
         }).filter(s => s)
     }
@@ -93,7 +98,7 @@ Item {
             const f = faceOf(p)
             if (!f) return null
             const o = f.mapToItem(column, 0, 0)
-            return { x: o.x, y: o.y, width: f.width, height: f.height }
+            return { x: o.x, y: o.y, width: f.width, height: f.height, lane: p.section ? laneOf(p.section) : undefined }
         })
     }
     // false: nothing that way
@@ -104,6 +109,8 @@ Item {
     }
     // Where ← → go to the one beside: among tiles, and along the chips
     readonly property bool inCards: !!place && (place.kind === "chip" || place.kind === "block" && Page.look(store.types, place.section, place.block) === "tile" && !Page.isOpen(open, place.key))
+    // Whether ← → change it; on what has nothing to set they go to the column beside
+    readonly property bool steps: !!place && (place.kind === "member" || place.kind === "block" && ["button", "sensor"].indexOf(place.block.type) < 0 && Page.known(store.types, place.block))
     function reveal() {
         const r = rects()[at], room = 12
         if (!r) return
@@ -178,20 +185,31 @@ Item {
         bottomMargin: 12
         boundsBehavior: Flickable.StopAtBounds
         acceptedButtons: Qt.NoButton          // a drag with the mouse is a block's; the wheel, the touchpad and a finger scroll
-        Column {
+        Item {
             id: column
             width: list.width
+            height: chipRow.height + stand.height
             readonly property Item host: page        // in the delegate `page` is its own property
             ChipRow { id: chipRow; width: column.width; page: column.host }
+            property int made: 0             // itemAt tells no binding when its item comes
+            readonly property var stand: {
+                made
+                const items = page.slots.map((s, i) => each.itemAt(i))
+                return Rows.tops(page.slots, items.map(v => v ? v.height : 0), items.map(v => v ? v.lead : 0))
+            }
             Repeater {
+                id: each
                 model: page.sections
+                onItemAdded: column.made++
+                onItemRemoved: column.made++
                 delegate: SectionView {
                     required property var modelData
                     required property int index
-                    width: column.width
+                    readonly property var slot: column.host.slots[index] || { x: 0, width: 0 }
+                    x: slot.x; y: chipRow.height + (column.stand.y[index] || 0)
+                    width: slot.width + 2 * column.host.inset
                     page: column.host
                     section: modelData
-                    first: index === 0
                 }
             }
         }

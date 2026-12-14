@@ -3,6 +3,9 @@ it, and the id of what it added, or None. cli.py prints them.
 
   room, light                   as cli.py lists them
   section add ROOM TITLE | rename ROOM SECTION [TITLE] | remove ROOM SECTION | move ROOM SECTION INDEX
+  section add ROOM TITLE SIDE TARGET | put ROOM SECTION SIDE TARGET         at the section TARGET (rows.py), SIDE: over or
+                                under it in its column, left or right in a new column, above or below in a new row
+  section share ROOM SECTION 1–4                how wide its column is beside the row's others
   section view ROOM SECTION rows|cards | closed ROOM SECTION on|off       closed: until it is opened in the window
   block add ROOM SECTION TYPE [ENTITY…]
   block rename ROOM BLOCK [NAME] | glyph ROOM BLOCK [ICON] | graph ROOM BLOCK on|off
@@ -72,8 +75,12 @@ def light(args):
 
 def section(args):
     what, rest = (args[0], args[1:]) if args else ("", [])
-    if what == "add" and len(rest) == 2:
+    if what == "add" and len(rest) in (2, 4):
         return sections.add_section(*rest)
+    if what == "put" and len(rest) == 4:
+        return sections.put_section(*rest), None
+    if what == "share" and len(rest) == 3:
+        return sections.set_share(rest[0], rest[1], number(rest[2], "SHARE")), None
     if what == "rename" and len(rest) in (2, 3):
         return sections.rename_section(rest[0], rest[1], rest[2] if len(rest) == 3 else ""), None
     if what == "remove" and len(rest) == 2:
@@ -84,8 +91,9 @@ def section(args):
         return sections.set_view(*rest), None
     if what == "closed" and len(rest) == 3:
         return sections.set_closed(rest[0], rest[1], onoff(rest[2])), None
-    raise layout.Refused("section add ROOM TITLE | rename ROOM SECTION [TITLE] | remove ROOM SECTION | move ROOM SECTION "
-                         "INDEX | view ROOM SECTION rows|cards | closed ROOM SECTION on|off")
+    raise layout.Refused("section add ROOM TITLE [SIDE TARGET] | put ROOM SECTION over|under|left|right|above|below TARGET | "
+                         "share ROOM SECTION 1-4 | rename ROOM SECTION [TITLE] | remove ROOM SECTION | "
+                         "move ROOM SECTION INDEX | view ROOM SECTION rows|cards | closed ROOM SECTION on|off")
 
 
 def block(args):

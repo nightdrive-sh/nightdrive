@@ -1,6 +1,8 @@
 """A page's sections and the blocks in them, and their edits by hand (#5068): `nighthome section …`, `block …`.
 
-    sections: [{id, title?, view?: "rows"|"cards", closed?, blocks: [a block (blocks.py), …]}]
+    sections: [{id, title?, view?: "rows"|"cards", closed?, row?, column?, share?, blocks: [a block (blocks.py), …]}]
+
+row, column and share are its place on the page (rows.py); the list is kept in their order.
 
 A page (layout.py's room) without `sections` shows its lights as rows. The first edit that needs sections writes those
 same rows out as one section (written_out), and the page is put together from its blocks from then on.
@@ -17,10 +19,11 @@ import secrets
 
 import blocks
 import layout
+import rows
 from layout import Refused
 
 VIEWS = ("rows", "cards")
-MAX_SECTIONS, MAX_BLOCKS = 12, 40       # on a page, in a section: what an edit may add up to, never a cut of what is there
+MAX_SECTIONS, MAX_BLOCKS = 24, 40       # on a page, in a section: what an edit may add up to, never a cut of what is there
 
 
 def worked_out(letter, taken, *place):
@@ -77,7 +80,7 @@ def clean(sections, rid):
             if b:
                 sec["blocks"].append({**b, "id": own_id(b, "b", i, j, b["type"], b.get("entity"))})
         out.append(sec)
-    return out
+    return rows.flat(rows.shape(out))
 
 
 def written_out(room):
@@ -146,17 +149,50 @@ def title_of(text):
     return " ".join(str(text).split())[:layout.MAX_NAME]
 
 
-def add_section(rid, title):
-    """A new section at the page's end; its id"""
+def add_section(rid, title, side=None, target=None):
+    """A new section at the page's end, or beside the section target (rows.put), where it needs no name; its id"""
     added = {}
 
     def change(room, rooms):
         secs = written_out(room)
         if len(secs) >= MAX_SECTIONS:
             raise Refused(f"a page has at most {MAX_SECTIONS} sections")
+        beside = secs[section_at(room, target)]["id"] if side else None      # before the new one is the last, which "" means
         added["id"] = fresh("s", ids_of(secs))
-        secs.append({"id": added["id"], "title": layout.name_of(title), "blocks": []})
+        name = title_of(title) if side else layout.name_of(title)
+        secs.append({"id": added["id"], **({"title": name} if name else {}), "blocks": []})
+        if side:
+            placed(room, added["id"], side, beside)
     return on_page(rid, change), added["id"]
+
+
+def placed(room, sid, side, target):
+    """The section sid put beside another (rows.put), in a room an edit has at hand"""
+    if side not in rows.SIDES:
+        raise Refused("a section goes " + ", ".join(rows.SIDES) + " another")
+    secs = written_out(room)
+    secs = rows.put(secs, secs[section_at(room, sid)]["id"], side, secs[section_at(room, target)]["id"])
+    if secs is None:
+        raise Refused(f"a row has at most {rows.MAX_COLUMNS} columns")
+    room["sections"] = secs
+
+
+def put_section(rid, sid, side, target):
+    return on_page(rid, lambda room, rooms: placed(room, sid, side, target))
+
+
+def set_share(rid, sid, share):
+    """How wide the section's column is beside the others of its row"""
+    if not 1 <= share <= rows.MAX_SHARE:
+        raise Refused(f"a column is 1–{rows.MAX_SHARE} shares wide")
+
+    def change(room, rooms):
+        secs = written_out(room)
+        s = secs[section_at(room, sid)]
+        if not any(len(row) > 1 and any(s in c for c in row) for row in rows.shape(secs)):
+            raise Refused("it has its row to itself: a column's width is beside others")
+        rows.widen(secs, s["id"], share)
+    return on_page(rid, change)
 
 
 def rename_section(rid, sid, title):
@@ -188,22 +224,40 @@ def set_closed(rid, sid, closed):
 
 
 def move_section(rid, sid, to):
+    """To a row of its own, the one at `to` among the page's"""
     def change(room, rooms):
         secs = written_out(room)
-        s = secs.pop(section_at(room, sid))
-        secs.insert(max(0, min(len(secs), to)), s)
+        s = secs[section_at(room, sid)]
+        others = [row for row in rows.shape(secs) if row != [[s]]]
+        if not others:
+            return
+        at = max(0, min(len(others), to))
+        target = others[at][0][0] if at < len(others) else others[-1][0][0]
+        placed(room, s["id"], "above" if at < len(others) else "below", target["id"])
     return on_page(rid, change)
+
+
+def drop(room, s):
+    """A section out of the page, its column and row with it when it was all they had"""
+    room["sections"] = rows.without(room["sections"], s)
 
 
 def remove_section(rid, sid):
     def change(room, rooms):
         secs = written_out(room)
-        gone = secs.pop(section_at(room, sid))
+        gone = secs[section_at(room, sid)]
+        drop(room, gone)
         for b in gone["blocks"]:
             leave_lights(room, b)
-        if not secs:         # the last one: a page of its lights again, if it has any left
+        if not room["sections"]:         # the last one: a page of its lights again, if it has any left
             del room["sections"]
     return on_page(rid, change)
+
+
+def left(room, s):
+    """After a block went out of s: one with no name and nothing more in it goes too, and an emptied column or row with it"""
+    if not s["blocks"] and not s.get("title") and len(room["sections"]) > 1:
+        drop(room, s)
 
 
 # Blocks
@@ -285,6 +339,7 @@ def move_block(rid, bid, sid, to):
             raise Refused(f"a section holds at most {MAX_BLOCKS}")
         b = s["blocks"].pop(i)
         target["blocks"].insert(max(0, min(len(target["blocks"]), to)), b)
+        left(room, s)
     return on_page(rid, change)
 
 
@@ -304,6 +359,7 @@ def send_block(rid, bid, to):
             if blocks.TYPES.get(s["blocks"][i].get("type"), {}).get("many"):
                 raise Refused("several lights as one stay in their group: move the lights themselves")
             b = s["blocks"].pop(i)
+            left(room, s)
         lid = b["entity"] if b.get("type") == "light" and not blocks.problem(b) else None
         # Only shown on this page, the light is another room's, and stays that one's
         has = lambda r: any(li["id"] == lid for li in r["lights"])  # noqa: E731
@@ -329,6 +385,7 @@ def remove_block(rid, bid):
     def change(room, rooms):
         s, i = block_at(room, bid)
         leave_lights(room, s["blocks"].pop(i))
+        left(room, s)
     return on_page(rid, change)
 
 

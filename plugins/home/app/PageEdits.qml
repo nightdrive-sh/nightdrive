@@ -3,6 +3,8 @@ import qs
 import qs.kit
 import "Page.js" as Page
 import "RoomOrder.js" as Order
+import "Rows.js" as Rows
+import "Carry.js" as Carry
 
 // Changing a page by hand (#5068): Add's menu of everything Home Assistant has, the menu of what is picked (m, or a
 // right click), and the renames, moves and removals the keys do too. Everything here works without Claude. A page that
@@ -23,7 +25,7 @@ Item {
     readonly property var room: page.room
     readonly property var place: inPage ? page.place : null
     readonly property bool plain: !!room && !room.sections       // just its lights
-    readonly property bool asking: addMenu.shown || menu.shown || widthMenu.shown || lookMenu.shown || chips.asking
+    readonly property bool asking: addMenu.shown || menu.shown || widthMenu.shown || lookMenu.shown || chips.asking || sections.asking
     signal removeRoomAsked()
     signal roomAsked(string id)           // a change taken back was in another room: that one shows
     signal shown(string key)              // what was added: the keys go there
@@ -53,6 +55,8 @@ Item {
 
     readonly property alias chips: chips
     ChipEdits { id: chips; anchors.fill: parent; edits: root }
+    readonly property alias sections: sections
+    SectionEdits { id: sections; anchors.fill: parent; edits: root }
 
     function nameOf(p) {
         if (p.kind === "chip") return chips.nameOf(p.chip)
@@ -158,17 +162,35 @@ Item {
             const to = Order.step(store.rooms, r.id, d)
             if (to) moveRoom(r.id, to.to, to.group)
         } else if (p.kind === "section") {
-            const to = page.sections.findIndex(s => s.id === p.section.id) + d
-            if (to >= 0 && to < page.sections.length) store.edit(["section", "move", r.id, p.section.id, String(to)])
+            sections.step(p.section, 0, d)
         } else if (p.kind === "block") {
-            const to = Page.moved(r, p, d)
+            const to = Page.moved(r, p, d, page.slots)
             if (to) store.edit(plainly(r, p) ? ["light", "move", r.id, p.block.entity, String(to.index)] : ["block", "move", r.id, p.block.id, to.section, String(to.index)],
                                () => Qt.callLater(page.reveal))
         }
     }
 
-    // ⌥← ⌥→: a chip along its row
-    function moveAlong(d) { if (place && place.kind === "chip") chips.move(place.chip, d) }
+    // ⌥← ⌥→: a chip along its row, a section to the column there, a tile along its line and past its end, as any block,
+    // into the column beside, level with where it was
+    function moveAlong(d) {
+        const p = place, r = room
+        if (!p) return
+        if (p.kind === "chip") { chips.move(p.chip, d); return }
+        if (p.kind === "section") { sections.step(p.section, d, 0); return }
+        if (p.kind !== "block" || !r.sections) return
+        const laid = page.laidOut(), i = page.sections.findIndex(s => s.id === p.section.id), own = laid.find(s => s.id === p.section.id)
+        const me = own ? own.blocks.findIndex(b => b.id === p.block.id) : -1
+        if (me < 0) return
+        const r0 = own.blocks[me].rect, to = Page.nearest(own.blocks.map(b => b.rect), me, d, 0)
+        let t = to >= 0 ? { section: own.id, index: to } : null
+        if (!t) {
+            const there = Rows.beside(page.slots, i, d), secs = laid.filter(s => there.indexOf(s.at) >= 0)
+            if (secs.length) t = Carry.aim({ x: d > 0 ? secs[0].rect.x : secs[0].rect.x + secs[0].rect.width, y: r0.y + r0.height / 2 }, secs, p.key)
+        }
+        if (t) store.edit(["block", "move", r.id, p.block.id, t.section, String(t.index)], () => Qt.callLater(page.reveal))
+    }
+    // ⌥⇧ and an arrow: the whole section of what is picked, one without a heading too
+    function moveSection(dx, dy) { if (place && place.section && room.sections) sections.step(place.section, dx, dy) }
 
     function tint() {
         if (place && isLight(place)) showColours(lightOf(place))
@@ -182,13 +204,14 @@ Item {
     function widen(anchor) {
         const p = place, r = room
         if (!p) return
+        if (p.kind === "section") { sections.widen(p.section, anchor); return }
         if (p.kind !== "block") { toast.show(p.section && p.section.view === "cards" ? "Pick a card to change its width" : "Only a tile has a width: m › Look, or As cards"); return }
         if (!Page.known(store.types, p.block)) { toast.show("It needs a newer Home to be changed"); return }
         if (Page.look(store.types, p.section, p.block) !== "tile") { toast.show("Only a tile has a width: m › Look makes it one"); return }
         const now = p.block.width || 1
         const row = (w, text, key) => ({ text: text, keys: key, width: w, dot: w === now ? "" : "transparent", glyph: "check",
                                          run: () => { if (w !== now) root.store.edit(["block", "width", r.id, p.block.id, String(w)], () => Qt.callLater(page.reveal)) } })
-        const rows = [1, 2, 3, 4, 5].map(n => row(n, n === 1 ? "One card" : n + " cards", String(n))).concat([row("full", "The whole page", "f")])
+        const rows = [1, 2, 3, 4, 5].map(n => row(n, n === 1 ? "One card" : n + " cards", String(n))).concat([row("full", "The whole section", "f")])
         widthMenu.title = "How wide " + nameOf(p) + " is"
         widthMenu.open(anchor || page, rows, rows.findIndex(x => x.width === now))
     }
@@ -241,6 +264,7 @@ Item {
             row(title, "As cards", "layout-grid", () => edit(["section", "view", r.id, s.id, cards ? "rows" : "cards"]), { checked: cards })
             row(title, "Closed until opened", "chevrons-down-up", () => edit(["section", "closed", r.id, s.id, s.closed ? "off" : "on"]), { checked: !!s.closed })
             row(title, s.title ? "Rename…" : "Name…", "heading", () => root.renameSection(s))
+            sections.rows(s, title, row)
             if (r.sections) row(title, "Remove", "trash-2", () => root.removeSection(s))
         }
         row(r.name, "Add…", "plus", () => root.add(), { keys: "n" })
@@ -324,7 +348,7 @@ Item {
         menuWidth: 240
         rowHeight: 32
         search: false
-        hint: "Never wider than the page"
+        hint: "Never wider than its section"
         // 1–5 and f pick at once
         keyFilter: e => {
             const i = items.findIndex(x => x.keys === e.text)

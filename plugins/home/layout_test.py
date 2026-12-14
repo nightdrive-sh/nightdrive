@@ -339,10 +339,52 @@ class Set(Base):
         self.assertEqual(said, {"ok": True, "summary": "Hall is now Entry"})
         self.assertEqual((layout.stored(), history.versions()), (before, []))
 
+    def test_rows_and_columns(self):
+        """Jari's own example (#5129): three columns, one slider for all the lights under them, three columns again"""
+        b = lambda t, e: {"type": t, "entity": e}  # noqa: E731
+        page = {"id": "study", "lights": [{"id": "light.living_floor"}, {"id": "light.living_shelf"}, {"id": "light.kitchen_table"}], "sections": [
+            {"row": 3, "column": 1, "title": "Heating", "blocks": [b("climate", "climate.living")]},
+            {"row": 1, "column": 1, "view": "cards", "blocks": [b("light", "light.living_floor")]},
+            {"row": 1, "column": 2, "view": "cards", "blocks": [b("light", "light.living_shelf")]},
+            {"row": 1, "column": 3, "view": "cards", "blocks": [b("light", "light.kitchen_table")]},
+            {"row": 2, "column": 1, "blocks": [{"type": "lights", "look": "slider"}]},
+            {"row": 3, "column": 2, "share": 2, "blocks": [b("cover", "cover.blinds")]},
+            {"row": 3, "column": 2, "share": 2, "blocks": [b("sensor", "sensor.outdoor")]}]}
+        checked = self.run_("check", stdin={"rev": history.rev(layout.stored()), "pages": [page]})
+        said = self.set(pages=[page])
+        self.assertEqual(checked["shown"], said["shown"])
+        (shown,) = said["shown"]
+        self.assertEqual(shown["page"], "Study")
+        self.assertEqual([line.count("|") + 1 for line in shown["at"][0]["lines"]], [3, 1, 2])
+        self.assertEqual(shown["at"][0]["lines"][1:], ["4 no name (lights slider), 1110 px",
+                                                       "5 Heating (climate), 351 px | 6 no name (cover) over 7 no name (sensor), 731 px"])
+        self.assertEqual([line.count("|") + 1 for line in shown["at"][1]["lines"]], [2, 1, 1, 1, 1])
+        self.assertEqual(len(shown["at"][2]["lines"]), 6)
+        got = claude.page(self.page("study"), self.things())["sections"]
+        self.assertEqual([(s["row"], s["column"]) for s in got], [(1, 1), (1, 2), (1, 3), (2, 1), (3, 1), (3, 2), (3, 2)])      # kept in their order
+        self.assertIn("like that already", self.refused(pages=[{"id": "study", "sections": got}]))
+        history.turn(said["version"], True)
+        self.assertNotIn("sections", self.page("study"))
+
+    def test_rows_and_columns_that_say_nothing_clear(self):
+        s = lambda **more: {"blocks": [], **more}  # noqa: E731
+        for secs, why in (([s(row=0, column=1)], "row is a whole number, 1–24"), ([s(row=1, column=7)], "column is a whole number, 1–6"),
+                          ([s(row=1, column=1, share="2")], "share is a whole number, 1–4"), ([s(row=True, column=1)], "row is a whole number"),
+                          ([s(column=2)], "give its row too"), ([s(row=1, column=1), s(row=1)], "give its column"),
+                          ([s(row=1, column=1, share=1), s(row=1, column=1, share=2)], "two shares")):
+            self.assertIn(why, self.refused(pages=[{"id": "study", "sections": secs}]))
+        rooms = layout.stored()                      # a newer Home's, given back as it came
+        rooms[1]["sections"][0].update(row=1, column=9, share=12)
+        layout.save(rooms)
+        hall = claude.page(self.page("hall"), self.things())
+        hall["sections"][0]["title"] = "Ways in"
+        self.set(pages=[hall])
+        self.assertEqual([self.page("hall")["sections"][0][k] for k in ("row", "column", "share")], [1, 9, 12])
+
     def test_limits(self):
         many = [{"type": "lock", "entity": "lock.front_door"}] * (sections.MAX_BLOCKS + 1)
         self.assertIn("at most 40 blocks", self.refused(pages=[{"id": "study", "sections": [{"blocks": many}]}]))
-        self.assertIn("at most 12 sections", self.refused(pages=[{"id": "study", "sections": [{"blocks": []}] * 13}]))
+        self.assertIn("at most 24 sections", self.refused(pages=[{"id": "study", "sections": [{"blocks": []}] * 25}]))
         self.assertIn("at most 60 pages", self.refused(pages=[{"name": f"P{i}"} for i in range(60)]))
 
     def test_before_anything_is_saved(self):

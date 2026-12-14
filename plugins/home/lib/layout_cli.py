@@ -3,8 +3,9 @@
 
   layout show                   {rev, rooms, types, chips, limits}: the pages, the kinds of block and what each takes, and what a chip does. suggested:
                                 true while none are saved: what the window would begin with
-  layout set                    a change on stdin (layout_change.py), all or nothing: {rev, version, summary, ids}
-  layout check                  the same without changing anything: {ok, summary}
+  layout set                    a change on stdin (layout_change.py), all or nothing: {rev, version, summary, ids, shown:
+                                where the changed pages' sections land at three widths (shown.py)}
+  layout check                  the same without changing anything: {ok, summary, shown}
   layout versions               the last changes, newest first: [{id, at, by, what, undone, rooms}]
   layout back [ID]              takes a change back, the last one without an ID, and prints the rooms as `rooms` does
   layout again [ID]             makes one taken back again
@@ -20,7 +21,9 @@ import history
 import layout
 import layout_change
 import layout_chat
+import rows
 import sections
+import shown
 from layout import Refused
 
 USAGE = "layout show | set | check | versions | back [ID] | again [ID]"
@@ -43,7 +46,7 @@ def show(things):
     page = layout_chat.showing(rooms)
     say({"rev": history.rev(rooms), **first, **({"showing": page} if page else {}), "rooms": [claude.page(r, things) for r in rooms], "types": types(),
          "chips": {"takes": chips.DOMAINS},
-         "limits": {"pages": layout.MAX_ROOMS, "sections": sections.MAX_SECTIONS, "blocks": sections.MAX_BLOCKS, "chips": chips.MAX_CHIPS}})
+         "limits": {"pages": layout.MAX_ROOMS, "sections": sections.MAX_SECTIONS, "columns": rows.MAX_COLUMNS, "share": rows.MAX_SHARE, "blocks": sections.MAX_BLOCKS, "chips": chips.MAX_CHIPS}})
 
 
 def given():
@@ -53,6 +56,11 @@ def given():
         raise Refused(f"not JSON: {e}")
 
 
+def landing(before, after):
+    pages = shown.changed(before, after)
+    return {"shown": pages} if pages else {}
+
+
 def put(things, only_check):
     asked = given()
     saved = layout.stored()
@@ -60,7 +68,7 @@ def put(things, only_check):
     things.read()
     if only_check:
         rooms, _ = layout_change.changed(start, asked, things)
-        say({"ok": True, "summary": history.words(*history.difference(start, rooms))})
+        say({"ok": True, "summary": history.words(*history.difference(start, rooms)), **landing(start, rooms)})
         return
     ids, at = {}, {}
 
@@ -72,7 +80,7 @@ def put(things, only_check):
     rooms = layout.edit(change, base=start)
     # No version, no undo: Claude's answer then says so by itself (config/mcp/undo.py)
     say({"rev": history.rev(rooms), **({"version": history.made[-1]} if history.made else {}),
-         "summary": history.words(*history.difference(at["before"], rooms)), **({"ids": ids} if ids else {})})
+         "summary": history.words(*history.difference(at["before"], rooms)), **({"ids": ids} if ids else {}), **landing(at["before"], rooms)})
 
 
 def number(text):

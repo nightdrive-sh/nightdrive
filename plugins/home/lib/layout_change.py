@@ -22,6 +22,7 @@ import claude
 import colours
 import history
 import layout
+import rows
 import sections
 from layout import Refused
 
@@ -201,6 +202,7 @@ class Change:
                 self.no(at, "closed is true or false")
             elif s.get("closed"):
                 sec["closed"] = True
+            self.place(at, s, old or {}, sec)
             got = s.get("blocks")
             if not isinstance(got, list):       # left out isn't none: that would empty the section
                 self.no(at, "give its blocks, a list, all of them")
@@ -216,7 +218,35 @@ class Change:
                     taken.add(b["id"])
                     sec["blocks"].append(b)
             out.append(sec)
+        self.columns(where, out)
         return out
+
+    def place(self, where, given, old, sec):
+        """Its row, column and share (rows.py); one out of range, a newer Home's, may be given back as it was"""
+        for key, most in (("row", sections.MAX_SECTIONS), ("column", rows.MAX_COLUMNS), ("share", rows.MAX_SHARE)):
+            if key not in given:
+                continue
+            sec[key] = given[key]
+            if given[key] != old.get(key) and not (type(given[key]) is int and 1 <= given[key] <= most):
+                self.no(where, f"{key} is a whole number, 1–{most}")
+
+    def columns(self, where, secs):
+        """What would be shown otherwise than it says: two sections in a row with no word on which is where"""
+        rows_ = {}
+        for i, s in enumerate(secs):
+            n = rows.whole(s.get("row"))
+            if n is None:
+                if "row" not in s and ("column" in s or "share" in s):
+                    self.no(f"{where}, section {i + 1}", "column and share are of a row: give its row too")
+            else:
+                rows_.setdefault(n, []).append((i, s))
+        for n, held in rows_.items():
+            shares = {}
+            for i, s in held:
+                if len(held) > 1 and "column" not in s:
+                    self.no(f"{where}, section {i + 1}", f"row {n} has other sections too: give its column (the same one: stacked)")
+                if "share" in s and "column" in s and shares.setdefault(str(s["column"]), s["share"]) != s["share"]:
+                    self.no(f"{where}, section {i + 1}", f"the column {s['column']} of row {n} has two shares: it has one width")
 
     def chips(self, where, rid, given):
         """The row under the title, whole. One kept from Claude stays in it, wherever it is put among the others"""

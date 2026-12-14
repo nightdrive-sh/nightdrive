@@ -2,7 +2,8 @@ import QtQuick
 import qs
 import qs.kit
 
-// A section's name over its blocks, with a chevron that says whether it is open; ⏎ or a click folds it
+// A section's name over its blocks, with a chevron that says whether it is open; ⏎ or a click folds it, a drag moves the
+// section (#5129)
 AppRow {
     id: root
     property string title
@@ -11,7 +12,10 @@ AppRow {
     signal pressed()
     signal clicked()
     signal menuAsked(point at)
+    property bool movable: true
+    signal carried(string phase, point at)
     implicitHeight: 34
+    BlockHold { enabled: root.movable; onCarried: (phase, at) => root.carried(phase, at) }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { root.clicked(); root.menuAsked(e.scenePosition) } }
     TapHandler { onTapped: { root.clicked(); root.pressed() } }
     Text {

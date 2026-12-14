@@ -264,9 +264,9 @@ DRIVER = r"""
 PREVIEW = "import QtQuick\nItem { property var c; signal dismissed(); function open(list, i) {} }\n"
 
 
-def run_window(driver, width=None):
+def run_window(driver, width=None, imports=""):
     """The whole window (app/shell.qml) offscreen with DRIVER's TestCase, WIDTH px wide (offscreen it keeps the size it
-    starts with), and what it printed as RESULT, with the log"""
+    starts with), IMPORTS among its own, and what it printed as RESULT, with the log"""
     with tempfile.TemporaryDirectory() as tmp:
         # The app among links of its own, so its paths (the kit, ../bin/nighthome) are as in the repo
         home = Path(tmp) / "plugins/home"
@@ -286,7 +286,7 @@ def run_window(driver, width=None):
         shell = (HERE / "app/shell.qml").read_text().rstrip()
         if width:
             shell = shell.replace("implicitWidth: 860", f"implicitWidth: {width}", 1)
-        (home / "app/shell.qml").write_text("import QtTest\n" + shell[:-1].replace("    AppReload {}\n", "") + driver)
+        (home / "app/shell.qml").write_text("import QtTest\n" + imports + shell[:-1].replace("    AppReload {}\n", "") + driver)
         run = subprocess.run(["qs", "-p", str(home / "app")], env=dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1"),
                              capture_output=True, text=True, timeout=120)
     log = run.stdout + run.stderr

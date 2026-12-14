@@ -3,11 +3,13 @@ import QtQuick.Effects
 import qs
 import "Carry.js" as Carry
 import "Page.js" as Page
+import "Rows.js" as Rows
 
 // A block dragged with the mouse (#5095, #5096): to another place in its section, into another section, or onto a room
 // in the sidebar, where it goes to the end of that room's page. BlockFrame's DragHandler tells of the drag through
 // RoomPage.carried; here is where it would go, what shows it (RoomPage.mark, RoomSidebar.dropId, the chip by the
-// pointer) and the edit it becomes: one change, which ⌘Z takes back. A chip (#5128) goes along its own row only.
+// pointer) and the edit it becomes: one change, which ⌘Z takes back. A chip (#5128) goes along its own row only, a section
+// (#5129) to another place among the rows and columns.
 Item {
     id: root
     required property QtObject c
@@ -18,6 +20,7 @@ Item {
     property string key: ""                // the dragged block's, "" for none
     property var block: null
     property var chip: null                // the chip, when it is one
+    property var section: null             // the section, when it is one
     property point at                      // the pointer, in the window
     property var target: null              // { room } or Carry.aim's
     readonly property bool active: key !== ""
@@ -33,11 +36,13 @@ Item {
         else Qt.callLater(drop)         // a drag taken away tells so only after it isn't active any more: that drops on nothing
     }
     function start(k, p) {
+        const s = page.sections.find(x => Page.sectionKey(x) === k)      // one without a heading is no place for the keys
         const place = page.places.find(q => q.key === k), face = page.faceOf(place)
-        if (!place || !face) return
-        block = place.block || null
-        chip = place.chip || null
-        tag.glyph = face.glyph; tag.tint = face.glyphColor; tag.label = face.label
+        if (!s && (!place || !face)) return
+        section = s || null
+        block = s ? null : place.block || null
+        chip = s ? null : place.chip || null
+        tag.glyph = s ? "layout-template" : face.glyph; tag.tint = s ? c.dim : face.glyphColor; tag.label = s ? edits.sections.nameOf(s) : face.label
         at = p
         key = k
         page.lifted = k
@@ -54,19 +59,21 @@ Item {
         else if (p.x < 0 || p.x > v.width) target = null
         else {
             const y = Math.max(0, Math.min(v.height - 1, p.y)), q = v.mapToItem(page.ground, p.x, y)
-            target = Carry.aim(q, page.laidOut(), key)
+            target = section ? Carry.aimSection(q, page.laidOut(), Rows.shape(page.sections), page.sections.findIndex(s => s.id === section.id), page.ground.width)
+                             : Carry.aim(q, page.laidOut(), key)
         }
         sidebar.dropId = target && target.room ? target.room : ""
         page.mark = target && target.mark ? target.mark : null
     }
     function cancel() {
-        key = ""; block = null; chip = null; target = null
+        key = ""; block = null; chip = null; section = null; target = null
         page.lifted = ""; page.mark = null; sidebar.dropId = ""
     }
     function drop() {
-        const t = target, k = key, r = page.room, name = tag.label, moved = chip, secs = !t || t.room ? [] : moved ? page.chipsLaidOut() : page.laidOut()
+        const t = target, k = key, r = page.room, name = tag.label, moved = chip, whole = section, secs = !t || t.room ? [] : moved ? page.chipsLaidOut() : page.laidOut()
         cancel()
         if (!t) return
+        if (whole) { edits.sections.put(whole, t.side, t.section); return }
         if (moved) { edits.chips.moveTo(moved, Carry.landing(secs, k, t)); return }
         if (t.room) {
             const to = store.rooms.find(x => x.id === t.room)

@@ -24,19 +24,21 @@ QtObject {
             ["⇧←  ⇧→", "The lowest, the highest"],
             Shared.like("open", "o  l", "The lights under several as one, a closed section"),
             ["t", "A light's colour and warmth"],
+            ["h  l", "The column beside (from the first, the groups)"],
             Shared.like(["back", "close"], "h  Esc", "Back to the groups")] },
         { title: "Among cards", keys: [
             ["← ↑ ↓ →  h j k l", "The card that way (from the left ones, the groups)"],
             ["−  +", "Dim or brighten, a step down or up (in rows too)"],
-            ["w", "How wide the tile is: 1–5 cards, the whole page"]] },
+            ["w", "How wide the tile is: 1–5 cards, the whole section; on a section's name, its column"]] },
         { title: "Changing a page", keys: [
             Shared.line("new", "Add a light, or anything else from Home Assistant"),
             ["m", "What is picked: its look (tile, row, long slider), sections, icons; a right click opens it at the pointer"],
             Shared.line("rename", "Its name in Home (empty: Home Assistant's)"),
             Shared.like("delete", "d  ⌘⌫", "Take it off the page (⌘Z puts it back)"),
-            ["⌥↑  ⌥↓", "Move it, into the next section too"],
+            ["⌥↑  ⌥↓", "Move it, into the next section too; a section out of its column, past the next row"],
             Shared.like("undo", "⌘Z  ⇧⌘Z", "Undo, redo: any change of the groups, Claude's too"),
-            ["⌥←  ⌥→", "Move a chip along the row under the title (↑ from the first block goes to it)"],
+            ["⌥←  ⌥→", "Into the column beside, a section also out of it to a new one; a tile along its line, a chip along its row"],
+            ["⌥⇧ and an arrow", "Move the whole section of what is picked"],
             Shared.line("claude", "Arrange the pages with Claude: into its field; in the field, hide it")] },
         Shared.group("Window", ["help", "quit"])
     ]

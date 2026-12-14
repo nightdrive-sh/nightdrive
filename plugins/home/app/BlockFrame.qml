@@ -63,16 +63,7 @@ AppRow {
         }
         // In the MouseArea, which would keep the press from a handler behind it: past the drag's threshold this takes the
         // press over, so a drag is never a click. A slider keeps its own drags, and a finger scrolls the page
-        DragHandler {
-            target: null
-            enabled: root.movable
-            acceptedButtons: Qt.LeftButton
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            cursorShape: Qt.ClosedHandCursor
-            onActiveChanged: root.carried(active ? "start" : "drop", centroid.scenePosition)
-            onCentroidChanged: if (active) root.carried("over", centroid.scenePosition)
-            onCanceled: root.carried("cancel", centroid.scenePosition)
-        }
+        BlockHold { enabled: root.movable; onCarried: (phase, at) => root.carried(phase, at) }
     }
     Text {
         id: mark

@@ -1,5 +1,6 @@
 .pragma library
 .import "Chips.js" as Chips
+.import "Rows.js" as Rows
 // A page (a room of home.json) as the window shows it (#5068): its sections and blocks, the places the keys go through,
 // and the way from one to the next. Pure functions over the layout; what Home Assistant says comes in Blocks.js.
 
@@ -118,22 +119,25 @@ function places(types, room, open) {
     return out
 }
 
-// The place to go to from rects[at] by a key: rects are the places' { x, y, width, height } on the page, in order. Rows
-// make it the one above or below; cards the nearest of the next row, or the neighbour at the side. -1: none that way
+// The place to go to from rects[at] by a key: rects are the places' { x, y, width, height, lane } on the page, in order.
+// lane: the slot (Rows.slots) of the column it is in, none for a chip. Up and down stay over or under the column; to the
+// side it is the neighbour in the column, else what is level with it in the next one (#5129). -1: none that way
 function nearest(rects, at, dx, dy) {
     const from = rects[at]
     if (!from) return -1
-    const mid = from.x + from.width / 2
+    const mid = from.x + from.width / 2, lane = from.lane
     let best = -1, far = Infinity, off = Infinity
     for (let i = 0; i < rects.length; i++) {
         const r = rects[i]
         if (i === at || !r) continue
         let d, o
         if (dy) {
+            if (lane && r.lane && (r.lane.x >= lane.x + lane.width || r.lane.x + r.lane.width <= lane.x)) continue
             d = dy > 0 ? r.y - (from.y + from.height) : from.y - (r.y + r.height)
             // How far it is to the side: none when it is under or over this one's middle
             o = mid >= r.x && mid <= r.x + r.width ? 0 : Math.abs(r.x + r.width / 2 - mid)
         } else {
+            if (lane && r.lane && (r.lane.line !== lane.line || r.lane.column !== lane.column)) continue
             d = dx > 0 ? r.x - (from.x + from.width) : from.x - (r.x + r.width)
             if (r.y >= from.y + from.height || r.y + r.height <= from.y) continue      // not beside it
             o = Math.abs(r.y - from.y)
@@ -141,15 +145,27 @@ function nearest(rects, at, dx, dy) {
         if (d < -1) continue
         if (d < far - 1 || (Math.abs(d - far) <= 1 && o < off)) { best = i; far = d; off = o }
     }
+    return best < 0 && dx && lane ? across(rects, at, dx) : best
+}
+// In the column beside: the one level with it (or the nearest up or down when the column is shorter), the first on its line
+function across(rects, at, dx) {
+    const from = rects[at]
+    let best = -1, how = null
+    rects.forEach((r, i) => {
+        if (!r || !r.lane || r.lane.line !== from.lane.line || r.lane.column !== from.lane.column + dx) return
+        const now = [Math.max(0, r.y - from.y - from.height + 1, from.y - r.y - r.height + 1), dx > 0 ? r.x : -(r.x + r.width), Math.abs(r.y - from.y)]
+        const k = how ? now.findIndex((v, j) => Math.abs(v - how[j]) > 1) : 0
+        if (!how || (k >= 0 && now[k] < how[k])) { best = i; how = now }
+    })
     return best
 }
 
-// Where ⌥↑ ⌥↓ take a block: { section, index } among its section's blocks, over its edge into the next one; null at
-// the page's ends
-function moved(room, place, d) {
+// Where ⌥↑ ⌥↓ take a block: { section, index } among its section's blocks, over its edge into the next one in its column
+// or in the row that way; null at the page's ends. slots: where the sections stand (Rows.slots), else under each other
+function moved(room, place, d, slots) {
     const all = sections(room), si = all.findIndex(s => s.id === place.section.id)
     const i = place.section.blocks.findIndex(b => b.id === place.block.id), to = i + d
     if (to >= 0 && to < place.section.blocks.length) return { section: place.section.id, index: to }
-    const next = all[si + d]
+    const next = all[Rows.beyond(slots || Rows.slots(all, 0, 0), si, d)]
     return next ? { section: next.id, index: d > 0 ? 0 : next.blocks.length } : null
 }
