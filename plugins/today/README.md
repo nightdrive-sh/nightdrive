@@ -22,7 +22,7 @@ row under them, *N more in Mail* (or *Inbox*), opens the app.
 | ⏎ `o` | Open it in its app (on Show all: the part whole; on *N more in Mail* or *Inbox*: the app); in one part's view `l` → too |
 | Ctrl D | Mark the task done |
 | `t` | Put the task on today (a suggestion's, or one due later) |
-| `w` | Move the task off today: tomorrow, next Monday, in a week or no date |
+| `w` | Move the task off today: tomorrow, next Monday, in a week or no due |
 | `r` | Claude suggests again |
 | ⇧C | Ask Claude for a review of the day (in Ask Claude, with its tools) |
 | `1`–`9` | The sidebar's rows: Overview, then each part |

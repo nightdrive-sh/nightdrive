@@ -12,13 +12,16 @@
 // clicked is a bookmark, backup set up (Previous Versions), the order, hidden files shown, the folder (or the trash) has no rows.
 
 function row(id, text, glyph, keys) { return { id: id, text: text, glyph: glyph, keys: keys || "" } }
+// A thin line above the row (AppMenu's line) where the rows change kind: opening, then changing or sending, then looking
+// into it, then the trash apart (the kit's rule, #5139)
+function lined(r) { r.line = true; return r }
 
 function files(rows, at) {
     // Another app's Open or Save window changes nothing but a new folder to save in
     if (at.picker) return [row("newFolder", "New Folder", "folder-plus", "⌘⇧N")]
     if (at.trash) return [
         row("restore", "Put Back", "undo-2", "u"),
-        row("delete", rows.length > 1 ? "Delete " + rows.length + " Items for Good" : "Delete for Good", "x", "d")
+        lined(row("delete", rows.length > 1 ? "Delete " + rows.length + " Items for Good" : "Delete for Good", "x", "d"))
     ]
     const one = rows.length === 1 ? rows[0] : null
     // An archive's inside is read-only and not on disk: look at a file, copy it out (c, then p in a folder)
@@ -35,7 +38,7 @@ function files(rows, at) {
     else if (one) out.push(row("open", "Open", one.dir ? "folder-open" : "app-window", "⏎"))
     out.push(row("openWith", "Open With…", "external-link", "⇧O"))
     if (one) out.push(row("quickLook", "Quick Look", "eye", "Space"))
-    out.push(row("copy", "Copy", "copy", "c"), row("cut", "Cut", "scissors", "x"))
+    out.push(lined(row("copy", "Copy", "copy", "c")), row("cut", "Cut", "scissors", "x"))
     if (one && one.dir && at.clipFiles) out.push(row("pasteInto", "Paste Into Folder", "clipboard-paste", ""))
     if (one) out.push(row("rename", "Rename…", "pencil", "r"))
     out.push(row("compress", "Compress…", "archive", "z"))
@@ -44,9 +47,9 @@ function files(rows, at) {
     if (one && one.dir) out.push(at.bookmarked ? row("bookmark", "Remove Bookmark", "bookmark-minus", "b")
                                                : row("bookmark", "Bookmark", "bookmark", "b"))
     out.push(row("copyPath", rows.length > 1 ? "Copy Paths" : "Copy Path", "clipboard-copy", ""))
-    if (one && at.backup) out.push(row("versions", "Previous Versions…", "history", "⇧V"))
-    if (one) out.push(row("info", "Get Info", "info", "⌘I"))
-    out.push(row("trash", "Move to Trash", "trash-2", "d"))
+    if (one && at.backup) out.push(lined(row("versions", "Previous Versions…", "history", "⇧V")))
+    if (one) out.push(at.backup ? row("info", "Get Info", "info", "⌘I") : lined(row("info", "Get Info", "info", "⌘I")))
+    out.push(lined(row("trash", "Move to Trash", "trash-2", "d")))
     return out
 }
 
@@ -62,8 +65,11 @@ function space(at) {
         if (at.clipFiles) out.push(row("paste", "Paste", "clipboard-paste", "v"))
     }
     // The folder's own: a deleted file is found in what it had before
+    // What is made in it, then a line and the folder's own (its versions, a terminal in it)
+    const own = out.length
     if (at.backup && !at.archive && !at.searching) out.push(row("folderVersions", "Previous Versions…", "history", ""))
     out.push(row("terminal", "Open Terminal Here", "square-terminal", "⇧T"))
+    if (own > 0) out[own].line = true
     // The order: the one on show has its arrow as the list's title has, and picked again turns it round (sortOn)
     for (const s of SORTS) {
         const r = row("sort:" + s[0], s[1], s[2], "")

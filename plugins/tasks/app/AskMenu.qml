@@ -35,7 +35,7 @@ Item {
         const rows = questions.filter(q => ready.length === 1 || (q.mode || "ask") === "ask")
         menu.open(anchor, rows.map(q => ({ text: q.title, key: q.key, mode: q.mode || "ask",
                                            glyph: q.glyph || "message-circle-question", detail: modeWord(q.mode) }))
-                          .concat([{ text: "Edit…", key: "", glyph: "pencil", edit: true }]))
+                          .concat([{ text: "Edit…", key: "", glyph: "pencil", edit: true, line: rows.length > 0 }]))
         load()
     }
     // The quiet word at a row's right: which rows start the work rather than ask

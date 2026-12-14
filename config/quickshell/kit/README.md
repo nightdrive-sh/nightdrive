@@ -150,6 +150,20 @@ pick already), else go on from the picked row, else start at the top row in sigh
 move. The app's step asks the kit: `c.stepFrom(view, current, d)` gives the row to go to (not clamped); `AppRow` and
 `AppNavRow` know when the pointer moves onto them, and `c.moved(e)` lets the place go on any other key.
 
+A menu (`AppMenu`: a right click, a ⋯ or a button's) is ordered and parted the same way in every app (#5139, #5140):
+- First what is done to the thing most often, then its settings, last what takes it away (Archive, Spam, Move to
+  Trash, Delete, Remove, No due). A row keeps its place when its state changes: the word changes (Pin/Unpin,
+  Archive/Unarchive), not the place. The same thing has the same name everywhere (Rename, Move to Trash, No due).
+- `line` where the rows change kind: things to pick, then what adds or edits them (New…, Edit…); everyday actions,
+  then what takes the thing away. Two or three in a menu at most, not between every group, not where a `section`
+  heading already parts them, and none in a menu of a few rows of one kind. A `section` heads only groups of the same
+  kind (folders to move to); never a blank one for a gap: that is a `line`.
+- Settings set once go to a second list (`opens`) when there are more than two or three, or they have switches and
+  notes: its row shows the state now and a ›. "…" ends only a row that opens a question or a window, not one with ›.
+- Two ways to the same thing are one row with the choice behind it. A switch keeps the menu open (`stay`, `refresh`).
+- Shortcuts show as `keys`, not in `detail`. A search line only in a long or changing list (over eight rows), never in
+  a menu of actions (`search: false`).
+
 The parts hold the look; what the app shows in them, and what its keys do, stay in the app. When an app needs a part to
 do a little more, give the part a property with the old behaviour as its default, so the other apps don't change.
 

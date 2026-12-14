@@ -211,7 +211,7 @@ ShellRoot {
                 detail: p.name === store.project ? "open" : p.files + (p.files === 1 ? " file" : " files"), name: p.name }))
             menu.kind = "story"
             menu.search = items.length > 6
-            menu.open(anchor || tree.storyAnchor, items.concat([{ text: "New story…", glyph: "plus", action: "new" }]))
+            menu.open(anchor || tree.storyAnchor, items.concat([{ text: "New story…", glyph: "plus", action: "new", line: items.length > 0 }]))
         }
         function newStory() {
             namePanel.ask("New story", "", name => {
@@ -228,16 +228,18 @@ ShellRoot {
         function rowMenu(anchor, row) {
             menu.kind = "row"
             menu.search = false
+            // Writing and new files, then a line and what renames or moves it, the trash last and apart (#5139); the
+            // keys as caps, as Mail's and Files' menus show them
             menu.open(anchor, [
-                { text: row.doc ? "Write in it" : "Write a text of its own", glyph: "pencil", detail: "⏎", act: "write" },
-                { text: "New file after it", glyph: "file-plus", detail: "n", act: "after" },
-                { text: "New file in it", glyph: "folder-plus", detail: "⇧N", act: "under" },
-                { text: "Rename", glyph: "text-cursor-input", detail: "r", act: "rename" },
-                { text: "Move up", glyph: "arrow-up", detail: "⌥↑", act: "up" },
-                { text: "Move down", glyph: "arrow-down", detail: "⌥↓", act: "down" },
-                { text: "Move into the one above", glyph: "indent-increase", detail: "⌥→", act: "in" },
-                { text: "Move out of its group", glyph: "indent-decrease", detail: "⌥←", act: "out" },
-                { text: "Move to the trash", glyph: "trash-2", detail: "Del", act: "trash" }])
+                { text: row.doc ? "Write in it" : "Write a text of its own", glyph: "pencil", keys: "⏎", act: "write" },
+                { text: "New file after it", glyph: "file-plus", keys: "n", act: "after" },
+                { text: "New file in it", glyph: "folder-plus", keys: "⇧N", act: "under" },
+                { text: "Rename", glyph: "text-cursor-input", keys: "r", act: "rename", line: true },
+                { text: "Move up", glyph: "arrow-up", keys: "⌥↑", act: "up" },
+                { text: "Move down", glyph: "arrow-down", keys: "⌥↓", act: "down" },
+                { text: "Move into the one above", glyph: "indent-increase", keys: "⌥→", act: "in" },
+                { text: "Move out of its group", glyph: "indent-decrease", keys: "⌥←", act: "out" },
+                { text: "Move to the trash", glyph: "trash-2", keys: "Del", act: "trash", line: true }])
         }
 
         // What was written is saved before Story goes, then what is still running or waiting (next)

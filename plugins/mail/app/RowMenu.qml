@@ -52,18 +52,23 @@ Item {
             { text: "Forward", glyph: "forward", keys: "f", run: () => win.compose("forward") }
         ]
         const here = ops.hereDir()
+        // Groups of a kind with a line between them (the kit's rule, #5139): writing, then where the thread goes and how
+        // it stands, then what only looks or copies, and last, apart, what takes it out of sight (Spam, the trash)
+        const line = rows => { if (rows.length) rows[0].line = true; return rows }
         // In Archive, a does nothing; in Trash, d deletes for good (it asks first)
-        const archive = here === "Archive" ? [] : [{ text: "Archive", glyph: "archive", keys: "a", run: () => ops.archive() }]
-        // Last the ones that only look or copy: View Source (one thread), then Copy Message ID at the very bottom
-        const source = many ? [] : [{ text: "View Source", glyph: "file-code", keys: "⌘⌥U", run: () => win.viewSource() }]
-        return write.concat(archive, [
-            { text: here === "Trash" ? "Delete for Good…" : "Move to Trash", glyph: "trash-2", keys: "d", run: () => ops.trash() },
-            { text: here === "Spam" ? "Not Spam" : "Spam", glyph: "ban", keys: "!", run: () => ops.spam() },
-            { text: unread ? "Mark Read" : "Mark Unread", glyph: unread ? "mail-open" : "mail", keys: "u", run: () => ops.toggleRead() },
-            { text: "Move to Folder", glyph: "folder-input", keys: "m", run: () => win.menus.moveMenu() }
-        ], source, [
+        const sort = (here === "Archive" ? [] : [{ text: "Archive", glyph: "archive", keys: "a", run: () => ops.archive() }]).concat([
+            { text: "Move to Folder", glyph: "folder-input", keys: "m", run: () => win.menus.moveMenu() },
+            { text: unread ? "Mark Read" : "Mark Unread", glyph: unread ? "mail-open" : "mail", keys: "u", run: () => ops.toggleRead() }
+        ])
+        // View Source takes one thread
+        const look = (many ? [] : [{ text: "View Source", glyph: "file-code", keys: "⌘⌥U", run: () => win.viewSource() }]).concat([
             { text: many ? "Copy Message IDs" : "Copy Message ID", glyph: "copy", keys: "⌘C", run: () => copy(win.targets()) }
         ])
+        const away = [
+            { text: here === "Spam" ? "Not Spam" : "Spam", glyph: "ban", keys: "!", run: () => ops.spam() },
+            { text: here === "Trash" ? "Delete for Good…" : "Move to Trash", glyph: "trash-2", keys: "d", run: () => ops.trash() }
+        ]
+        return write.length ? write.concat(line(sort), line(look), line(away)) : sort.concat(line(look), line(away))
     }
     // A thread opened by the click is marked read a moment later: Mark Read becomes Mark Unread then, as u would do
     Connections {

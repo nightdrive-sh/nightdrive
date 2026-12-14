@@ -255,10 +255,11 @@ Item {
             else {
                 if (ok) row(name, "Icon…", "shapes", () => root.icons.ask("An icon for " + name, b.glyph || store.types[b.type].glyph, g => edit(["block", "glyph", r.id, b.id, g])))
                 if (ok && b.type === "lights") row(name, "Add a light to it…", "plus", () => root.addToGroup(p))
+                // Width beside Look, the two that shape the block, before its switches (#5139)
                 if (ok) row(name, "Look…", "layout-template", () => root.restyle(root.anchor))
+                if (ok && Page.look(store.types, p.section, b) === "tile") row(name, "Width…", "move-horizontal", () => root.widen(root.anchor), { keys: "w" })
                 if (ok && b.type === "sensor") row(name, "Its last day as a curve", "activity", () => edit(["block", "graph", r.id, b.id, b.graph ? "off" : "on"]), { checked: !!b.graph })
                 if (ok && b.type === "sensor" && counts(b)) row(name, "Its last 7 days as bars", "chart-column", () => edit(["block", "days", r.id, b.id, b.days ? "off" : "on"]), { checked: !!b.days })
-                if (ok && Page.look(store.types, p.section, b) === "tile") row(name, "Width…", "move-horizontal", () => root.widen(root.anchor), { keys: "w" })
                 if (store.things.trusted.indexOf(b.entity) >= 0) row(name, "Ask before it runs", "shield", () => root.store.things.distrust(b.entity), { checked: false })
                 row(name, "Take it off the page", "x", () => root.remove(), { keys: "d" })
             }

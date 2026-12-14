@@ -21,7 +21,7 @@ Item {
         const now = ts.every(t => (t.kind || "") === (ts[0].kind || "")) ? ts[0].kind || "" : null
         setMenu.title = ts.length === 1 ? "Type of #" + (ts[0].number || "") : "Type of " + ts.length + " tasks"
         setMenu.open(anchor, Kinds.all.map(k => ({ text: k.label, id: k.id, glyph: k.icon, detail: now === k.id ? "now" : "" }))
-                     .concat([{ text: "None", id: "", glyph: "x", detail: now === "" ? "now" : "" }]))
+                     .concat([{ text: "None", id: "", glyph: "x", detail: now === "" ? "now" : "", line: true }]))
     }
     function pickFilter(anchor) {
         filterMenu.open(anchor, [{ text: "Every type", id: "", glyph: "list", detail: filter === "" ? "now" : "" }]

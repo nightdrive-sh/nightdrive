@@ -177,6 +177,13 @@ class FileMenu(unittest.TestCase):
         self.assertEqual(self.ids("spaceTrash"), ["empty"])
         self.assertEqual(self.ids("spaceTrashEmpty"), [])
 
+    def test_lines_part_the_kinds_and_set_the_trash_apart(self):
+        lined = lambda case: [r["id"] for r in self.out[case] if r.get("line")]
+        self.assertEqual(lined("file"), ["copy", "info", "trash"])
+        self.assertEqual(lined("trash"), ["delete"])
+        self.assertEqual(lined("space"), ["terminal"])
+        self.assertEqual(lined("picker"), [])
+
     def test_every_row_has_its_action_and_a_key_where_one_exists(self):
         src = QML.read_text()
         handled = set(re.findall(r'case "(\w+)":', src))

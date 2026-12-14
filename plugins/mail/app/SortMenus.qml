@@ -45,7 +45,7 @@ QtObject {
                 if (rule)
                     items.push({ text: "Stop sorting " + sorter.describe(rule), section: win.folders[home].name, run: () => ops.stopSorting(rule) })
             }
-            items.push({ text: "New folder…", detail: "and move there", section: " ", run: () => newFolder(i => ops.sortInto(i, ts)) })
+            items.push({ text: "New folder…", detail: "and move there", line: true, run: () => newFolder(i => ops.sortInto(i, ts)) })
             menu.title = ts.length > 1 ? ts.length + " threads" : ts[0].subject
             menu.hint = "The sender's later mail goes the same way"
             menu.open(anchor, items)

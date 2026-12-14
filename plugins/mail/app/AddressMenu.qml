@@ -34,9 +34,10 @@ Item {
     }
     function one(p) {
         const name = nameOf(p), full = app.book.nameAddr(name, p.address)
-        const rows = [{ text: "Copy Email Address", glyph: "copy", run: () => copy(p.address, "Email address copied") }]
+        // New Message first, as the kit's menu on a mailto: link has it (AppLinkMenu, #5139)
+        const rows = [{ text: "New Message", glyph: "mail-pen", run: () => write(full) },
+                      { text: "Copy Email Address", glyph: "copy", run: () => copy(p.address, "Email address copied") }]
         if (name) rows.push({ text: "Copy Name and Address", glyph: "copy", run: () => copy(full, "Name and address copied") })
-        rows.push({ text: "New Message", glyph: "mail-pen", run: () => write(full) })
         if (app.book.available)
             rows.push(app.book.known(p.address)
                 ? { text: "Open in Contacts", glyph: "contact", run: () => app.book.show(p.address) }
@@ -50,10 +51,10 @@ Item {
         const others = ps.filter(p => mine.indexOf(p.address.toLowerCase()) < 0)
         const to = (others.length ? others : ps).map(p => app.book.nameAddr(nameOf(p), p.address)).join(", ")
         return [
+            { text: "New Message to All", glyph: "mail-pen", run: () => write(to) },
             { text: "Copy Email Addresses", glyph: "copy",
               run: () => copy(ps.map(p => p.address).join(", "), ps.length + " email addresses copied") },
-            { text: "Copy Names and Addresses", glyph: "copy", run: () => copy(full, ps.length + " addresses copied") },
-            { text: "New Message to All", glyph: "mail-pen", run: () => write(to) }
+            { text: "Copy Names and Addresses", glyph: "copy", run: () => copy(full, ps.length + " addresses copied") }
         ]
     }
     function copy(text, said) { clip.copy(text); app.say(said) }

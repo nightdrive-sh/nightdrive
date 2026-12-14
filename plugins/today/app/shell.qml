@@ -65,7 +65,7 @@ ShellRoot {
                 { text: "Tomorrow", when: "tomorrow", said: "tomorrow" },
                 { text: "Next Monday", when: "mon", said: "next Monday" },
                 { text: "In a week", when: "+7d", said: "in a week" },
-                { text: "No date", when: "", said: "no date" }])
+                { text: "No due", when: "", said: "no due", line: true }])     // Tasks' word, apart (#5139)
         }
         function suggestAgain() {
             store.suggest(true)

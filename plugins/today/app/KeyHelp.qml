@@ -12,7 +12,7 @@ QtObject {
             Shared.like("open", "⏎  o", "Open it in its app (an event in Calendar, a task in Tasks…; Show all: the part whole; N more in Mail: Mail); in one part l → too"),
             ["Ctrl D", "Mark the task done"],
             ["t", "Do the task today (a suggestion's, or one due later)"],
-            ["w", "Move the task off today: tomorrow, next Monday, in a week, no date"],
+            ["w", "Move the task off today: tomorrow, next Monday, in a week, no due"],
             ["r", "Claude suggests again"],
             ["⇧C", "Ask Claude for a review of the day"],
             ["⌘R", "Read the day again"]] },

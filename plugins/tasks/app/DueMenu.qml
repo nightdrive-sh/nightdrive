@@ -55,7 +55,8 @@ Item {
          .filter((x, i, all) => all.findIndex(y => y.day === x.day) === i)
         const items = days.map(x => Object.assign(x, { detail: edits.dayLabel(x.day, today) === x.text ? Regional.format(x.day, "day")
                                                                                                  : edits.dayLabel(x.day, today) }))
-        items.push({ text: "Pick a day…", act: "pick", glyph: "calendar-search" })
+        // The days to pick at once, then a line and what asks more or takes the due away (the kit's rule, #5139)
+        items.push({ text: "Pick a day…", act: "pick", glyph: "calendar-search", line: true })
         // Not for many at once nor for a new task, whose due isn't saved yet
         if (!tasks.length && !then && !t.done)
             items.push({ text: "Repeat…", act: "repeat", glyph: "repeat", detail: t.repeat_label || "" })
@@ -74,7 +75,7 @@ Item {
             { text: last ? "Every month on its last day" : "Every month on the " + n + ordinal(n), rule: "monthly:" + (last ? 31 : n) },
             { text: "Every year on " + Regional.format(Regional.iso(d), "day"), rule: "yearly:" + (m < 10 ? "0" : "") + m + "-" + (n < 10 ? "0" : "") + n }
         ].map(x => Object.assign(x, { act: "rule", glyph: "repeat", detail: x.rule === t.repeat ? "On" : "" }))
-        if (t.repeat) rules.push({ text: "Don't repeat", act: "rule", rule: "", glyph: "repeat-off" })
+        if (t.repeat) rules.push({ text: "Don't repeat", act: "rule", rule: "", glyph: "repeat-off", line: true })
         return rules
     }
     function ordinal(n) { return n % 100 >= 10 && n % 100 <= 20 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" })[n % 10] || "th" }
