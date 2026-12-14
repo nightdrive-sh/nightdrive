@@ -3,6 +3,7 @@
 
     screenshot-pick region    drag: that region · click: the window under the pointer · right click: the pointer's display
     screenshot-pick window    click: the window under the pointer
+    screenshot-pick screen    no pick: every display of the user's
 
 Prints KIND and grim's arguments for it ("region -g 10,20 300x200", "window -g …", "screen -o eDP-1"); exit 1 with
 nothing printed when nothing was picked: Esc, the key again, a click where there is no window.
@@ -21,6 +22,7 @@ import sys
 SLURP = ["slurp", "-w", "1", "-d"]
 FORMAT = "%x %y %w %h"   # not %l: after a drag too it is the label of the last box under the pointer
 REGION_FORMAT = "screenshot-region " + FORMAT   # its first word is what screenshot-click.lua looks for
+TEST_SCREEN = "HEADLESS-AGENT-"   # nightdrive testwin's outputs, out of sight at -40000
 CLICK_SLOP = 3   # points: the hand moves this much in a click, so a smaller drag is one
 
 
@@ -131,8 +133,21 @@ def pointer_display(monitors):
     return next((m["name"] for m in monitors if at([display_rect(m)], pos["x"], pos["y"])), None)
 
 
+def every_display(monitors):
+    """The box around the user's displays, without testwin's: grim on its own makes one image of every output, and with
+    those far off it is over 2 GiB, where grim 1.5 crashes (#5137). None when Hyprland tells no display."""
+    rects = [display_rect(m) for m in monitors if not m["name"].startswith(TEST_SCREEN)]
+    if not rects:
+        return None
+    x1, y1, x2, y2 = zip(*rects)
+    return min(x1), min(y1), max(x2), max(y2)
+
+
 def pick(mode):
     monitors = hypr("monitors")
+    if mode == "screen":
+        box = every_display(monitors)
+        return box and f"screen {grim_geometry(box)}"
     rects = windows(hypr("clients"), monitors)
     stdin = "".join(f"{r[0]},{r[1]} {r[2] - r[0]}x{r[3] - r[1]}\n" for r in boxes(rects))
     # -r: only the boxes can be picked, with no drag
@@ -148,8 +163,8 @@ def pick(mode):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in ("region", "window"):
-        sys.exit("usage: screenshot-pick region|window")
+    if len(sys.argv) != 2 or sys.argv[1] not in ("region", "window", "screen"):
+        sys.exit("usage: screenshot-pick region|window|screen")
     answer = pick(sys.argv[1])
     if not answer:
         sys.exit(1)

@@ -14,7 +14,8 @@ import testbus  # noqa: E402
 
 # grim writes a few bytes to its last argument (the picture); the others only say they ran
 STUBS = {
-    "grim": 'echo "grim $*" >> "$STUB_LOG"; printf PNG > "${@: -1}"',
+    "grim": 'echo "grim $*" >> "$STUB_LOG"; eval "$STUB_GRIM"; printf PNG > "${@: -1}"',
+    "notify-send": 'echo "notify-send $*" >> "$STUB_LOG"',
     "slurp": 'eval "${STUB_SLURP:-echo 10 10 100 100}"',   # its answer, X Y W H: a drag unless the test says
     "wl-copy": 'cat > /dev/null',
     "gdbus": 'echo "gdbus $*" >> "$STUB_LOG"',
@@ -118,6 +119,32 @@ class Screenshot(unittest.TestCase):
         self.assertEqual(self.picked("region", "kill -USR1 $$"),
                          ("screen", "grim -o eDP-1", "monitor Screen saved and copied to clipboard"))
         self.assertEqual(len(os.listdir(os.path.join(self.pictures, "Screenshots"))), 1)
+
+    def displays(self, *more):
+        with open(os.path.join(self.tmp, "monitors"), "w") as f:
+            json.dump(HYPR["monitors"] + [{**HYPR["monitors"][0], **m} for m in more], f)
+
+    def test_full_takes_every_display_but_the_test_screens(self):
+        """grim on its own made one image out to testwin's screens at -40000 and crashed (#5137)."""
+        self.displays({"id": 1, "name": "DP-1", "x": -200, "y": -1080, "width": 1920, "height": 1080, "scale": 1},
+                      {"id": 2, "name": "HEADLESS-AGENT-X100", "x": -40000, "y": -40000})
+        self.assertEqual(self.picked("fullclip", "exit 1"),
+                         ("screen", "grim -g -200,-1080 1920x1680", "monitor Screen copied to clipboard"))
+
+    def test_a_failed_capture_says_so(self):
+        for mode in ("fullclip", "full", "clip"):
+            for grim, why in (("kill -SEGV $$", "grim crashed (signal 11)"), ("echo no output >&2; exit 1", "no output")):
+                with self.subTest(mode=mode, grim=grim):
+                    r = subprocess.run([SCRIPT, mode], env={**self.env, "STUB_GRIM": grim}, timeout=10,
+                                       stderr=subprocess.DEVNULL)
+                    self.assertEqual(r.returncode, 1)
+                    with open(self.log) as f:
+                        log = f.read()
+                    os.remove(self.log)
+                    self.assertIn(f"notify-send -e -a Screenshot Screenshot failed {why}", log)
+                    self.assertNotIn("gdbus", log)   # "copied to clipboard"
+        self.assertEqual(os.listdir(os.path.join(self.pictures, "Screenshots")), [])
+        self.assertNotIn("screenshot.taken", self.signals("screenshot.taken", wait=0.3))
 
     def test_nothing_picked_leaves_nothing(self):
         for mode in ("clip", "region", "window"):
