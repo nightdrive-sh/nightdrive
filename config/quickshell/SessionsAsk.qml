@@ -47,7 +47,8 @@ Rectangle {
 
     AskClaudeGlyph {
         id: glyph
-        anchors { left: parent.left; leftMargin: btn.pad; verticalCenter: parent.verticalCenter }
+        // A pixel under the middle: with the glyph's own lift alone it looked high here (Jari 14.12.)
+        anchors { left: parent.left; leftMargin: btn.pad; verticalCenter: parent.verticalCenter; verticalCenterOffset: 1 }
         size: btn.iconW
         // As Inbox's mailbox beside it: Theme.dim with nothing going on, so the bar's eye goes to what does (#3790)
         color: btn.answered ? Theme.danger : btn.idle ? Theme.dim : Theme.accent
