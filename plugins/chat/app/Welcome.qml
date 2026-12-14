@@ -55,6 +55,7 @@ Rectangle {
         y: (62 - height) / 2
         c: root.c
         text: "Chat"
+        pixelSize: 19                   // the sidebar's (ChatSidebar.titleSize)
     }
 
     Flickable {
@@ -74,7 +75,7 @@ Rectangle {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
-                text: root.stepAt === 0 ? "Talk with people about what you like" : "Places to begin"
+                text: root.stepAt === 0 ? "Welcome to Chat" : "Places to begin"
                 font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold
                 font.letterSpacing: -0.4
                 color: root.c.title
@@ -88,29 +89,58 @@ Rectangle {
                     ? "Channels are open conversations, each about one thing. Anyone can join, read along and write. First, a name for you."
                     : "Pick a few to join. You can find more any time, and leave whenever you like."
                 font.family: root.c.font; font.pixelSize: Theme.size.text
+                lineHeight: 1.35
                 color: root.c.dim
             }
 
-            // Step 1: the nickname
+            // Step 1: the nickname. Its own label, bolder than a panel's, and a field a size up: the one thing asked here.
+            // That it can be changed later is a tip on the field's ? (Jari, 14.12.2026), not a line under it
+            Text {
+                visible: root.stepAt === 0
+                Layout.topMargin: 30
+                textFormat: Text.PlainText
+                text: "Nickname"
+                font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+                color: root.c.title
+            }
             AppField {
                 id: field
                 visible: root.stepAt === 0
                 Layout.fillWidth: true
-                Layout.topMargin: 30
+                Layout.topMargin: 8
                 c: root.c
-                label: "Your nickname"
-                hint: "how others see you"
+                frame.height: 44
+                input.font.pixelSize: Theme.size.lead
+                endRoom: 26
                 onAccepted: root.next()
             }
+            Item {
+                parent: field.frame
+                anchors.right: parent.right; anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                width: 26; height: 26
+                Text {
+                    anchors.centerIn: parent
+                    text: Icons.g("circle-help"); font.family: Icons.familyLight; font.pixelSize: 17
+                    color: helpHover.hovered ? root.c.dim : root.c.faint
+                }
+                HoverHandler { id: helpHover }
+                Tip {
+                    x: parent.width - width; y: -height - 8
+                    c: root.c
+                    text: "Choose a nickname for yourself. You can change it later."
+                    hovered: helpHover.hovered
+                }
+            }
             Text {
-                visible: root.stepAt === 0
+                visible: root.stepAt === 0 && root.problem !== ""
                 Layout.fillWidth: true
                 Layout.topMargin: 8
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
-                text: root.problem || "One word, as you'd like to be called. You can change it later."
+                text: root.problem
                 font.family: root.c.font; font.pixelSize: Theme.size.small
-                color: root.problem ? root.c.danger : root.c.faint
+                color: root.c.danger
             }
             AppButton {
                 visible: root.stepAt === 0

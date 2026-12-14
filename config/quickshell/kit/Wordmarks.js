@@ -3,6 +3,7 @@
 
 var files = {
     "Calendar": "calendar.svg",
+    "Chat": "chat.svg",
     "Contacts": "contacts.svg",
     "Deck": "deck.svg",
     "Disk Usage": "disk-usage.svg",
@@ -26,6 +27,7 @@ var files = {
 
 var sizes = {
     "Calendar": [ 75.2, 22.44 ],
+    "Chat": [ 37.6, 22.44 ],
     "Contacts": [ 75.2, 22.44 ],
     "Deck": [ 37.6, 22.44 ],
     "Disk Usage": [ 94.0, 22.44 ],

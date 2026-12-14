@@ -16,6 +16,7 @@ AppSidebar {
     signal find()
     signal rowMenu(Item anchor, string id)
     title: "Chat"
+    titleSize: 19                        // as every app's logo (Files, Deck, Calendar …)
     titleItems: [
         AppIconButton {
             c: root.c; glyph: "plus"; tip: "Find a channel"; keys: "/"; tipAlign: "right"
