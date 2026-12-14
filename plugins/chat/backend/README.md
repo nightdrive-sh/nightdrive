@@ -5,11 +5,16 @@ too), which stays on the networks and keeps the history and the read markers. #5
 it.
 
 - `chatd.py`: what the window runs (`app/IrcChat.qml`). JSON lines both ways: commands on stdin (`start`, `join`,
-  `part`, `send`, `seen`, `talk`, `close`, `directory`), events on stdout (`hello`, `status`, `joined`, `parted`,
-  `topic`, `names`, `member`, `away`, `here`, `msg`, `history`, `marker`, `conversation`, `failed`, `directory`). It
+  `part`, `send`, `seen`, `talk`, `close`, `directory`, `reserve`, `code`, `dismiss`, `password`, `rename`), events on
+  stdout (`hello`, `status`, `joined`, `parted`, `topic`, `names`, `member`, `away`, `here`, `msg`, `history`,
+  `marker`, `conversation`, `failed`, `directory`, `reserve`, `account`, `password`, `nick`). It
   keeps the nickname and the conversations closed (`state.json`) and the search's list (`directory.json`, fetched
   straight from the networks with `list_direct`, at most once a day) in `~/.local/share/nightdrive/chat`.
-- `network.py`: one thread per network, a Session bound to it; every line read tells the window what changed.
+- `network.py`: one thread per network, a Session bound to it; every line read tells the window what changed. It
+  also tells what the network calls one (`nick`: a name taken there) and takes another (`rename`).
+- `reserve.py`: a nickname reserved through NickServ for the user (#5158), as `networks.json`'s `reserve` says the
+  network does it (a mailed code, a link, a web page, none). soju keeps the REGISTER's password as the network's SASL
+  login by itself; NickServ's lines never reach the window.
 - `soju_service.py`: soju in Chat's folder, started as the transient user unit `nightdrive-chat-soju` (without systemd,
   in a session of its own), and the account Chat logs in with.
 - `networks.json`: the networks Chat knows, what others see of the computer there, the first start's places.
@@ -17,7 +22,7 @@ it.
   history, the people one has talked with, send, read markers, search, the network's LIST); `list_direct` asks a
   network for its channels without soju. A CLI for trying it by hand: `ircclient.py --help`.
 - `testnet.py`: two Ergo test networks and a soju in a temporary folder, all on loopback; alone it starts them and
-  waits. The window on it: `CHAT_ADDR=unix:<its socket> CHAT_USER=tester CHAT_PASSWORD=testpass
+  waits. TestA verifies a reserved name by mail, to `testmail.py`'s sink (with `--keep DIR`, also `DIR/mail/`). The window on it: `CHAT_ADDR=unix:<its socket> CHAT_USER=tester CHAT_PASSWORD=testpass
   CHAT_NETWORKS=<a networks.json of its ports> CHAT_HOME=<a folder> qs -p ../app` (in `nightdrive testwin`).
 - `ircclient_test.py`, `chatd_test.py`: the client and chatd against it. They skip themselves without the programs (CI).
 - `build-poc.sh`: builds soju and Ergo from pinned tags into `~/.cache/nightdrive/chat/bin` (Go ≥ 1.26 and gcc).
@@ -33,5 +38,8 @@ it.
 - `CHATHISTORY TARGETS` gives the channels and people with messages, newest first: the sidebar's private
   conversations come from there.
 - A message to a nickname nobody has gets `401` back, passed on by soju: nothing is kept for later.
+- soju reads one's own `PRIVMSG NickServ :REGISTER <password> <email>` (and IDENTIFY) and saves it as the network's
+  SASL PLAIN login, so the next connection logs in by itself. Its echo carries the password: never show it.
+- A name taken upstream gets a `_` from soju; a `NICK` from a bound client changes it upstream and in soju's network.
 - soju sends Web Push only to public addresses (it refuses loopback and private ones), so a receiver on this computer
   can't take them.

@@ -22,14 +22,15 @@ Rectangle {
     // The taken name first: until it is settled, a reservation would reserve the wrong one
     readonly property string mode: nick && nick.taken ? "taken" : name && name.state ? name.state : ""
     property bool askEmail: false               // the offer's Reserve pressed: the e-mail asked
-    onModeChanged: { askEmail = false; field.text = "" }
+    // The code asked for right after Reserve: the keys go there, as the user's next step is to type it
+    onModeChanged: { askEmail = false; field.text = ""; if (mode === "code") Qt.callLater(focusField) }
     onNetworkChanged: askEmail = false
     readonly property bool fieldShown: mode === "code" || mode === "taken" || (mode === "offer" && askEmail)
     visible: mode !== ""
     implicitHeight: col.implicitHeight + 28
     radius: 12
-    color: Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.08)
-    border.color: Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.25)
+    color: c.raised             // a card a step up, as the field below it; a tint hid the field's frame
+    border.color: Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.3)
 
     function focusField() { if (fieldShown) field.input.forceActiveFocus() }
     function submit() {

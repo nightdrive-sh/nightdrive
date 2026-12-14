@@ -117,8 +117,9 @@ class Tracked(ircclient.Session):
         self.net.emit("member", channel=channel, nick=nick, kind="join" if joined else "part")
 
     def _shown(self, nicks):
-        """One's own name as the window knows it, whatever the network made of it (a _ added)."""
-        return [self.net.me if n == self.nick else n for n in nicks]
+        """The names as the network has them, one's own too: where one's name is taken it is aurora_ beside the
+        other aurora, and showing both as aurora would hide who is who (#5158)."""
+        return list(nicks)
 
     def conversation(self, target, sender):
         """A message's place: the channel, or the other person of a private one, whichever way it went."""

@@ -184,6 +184,7 @@ ShellRoot {
             function nick(name: string): void { welcome.nickField.text = name }
             function places(): void { welcome.next() }
             function begin(): void { welcome.finish() }
+            function join(network: string, name: string): void { win.joined({ network: network, name: name, joined: false, networkName: chat.networkName(network) }) }
             // The name card of the conversation open (#5158), for pictures: reserve (the e-mail asked), type, submit, dismiss
             function name(action: string, value: string): void {
                 const n = conv.nameCard
