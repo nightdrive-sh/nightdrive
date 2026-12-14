@@ -26,6 +26,7 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 | ⌘R | Sync now |
 | ⌘, | Settings: the reminders, the notification before a meeting, and the Google accounts |
 | ⌘B | Hide or show the sidebar |
+| ⌘J | Claude beside the calendar (also the robot at the top right); in its field, hides it |
 
 - A new or edited event: `Tab` moves between its fields, `Enter` or Ctrl+Enter saves it, `Esc` leaves it. Days and times are shown and typed the way Launcher › Settings › Region writes them (5.11.2026 and 9:30, or 11/5/2026 and 9:30 AM); 2026-11-05 and 930 are read too, and a day without its year (5.11.) is this year's. A click into a day's field, or `↓` there, opens the month to pick from: the arrows move a day or a week, `PgUp`/`PgDn` a month, `Enter` picks, `Esc` closes it. The end moves with the start. Weeks start on the region's day (Sunday in the US). It goes in a calendar that isn't read only (below), the one you used last.
 - An event you haven't saved yet is kept when the window closes or crashes: Calendar opens its editor with it next time. `Esc` throws it away.
@@ -38,7 +39,7 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 - The agenda (⇧A) lists the 30 days from the day picked that have events, under Today, Tomorrow and the days' names.
 - Search (`/`) finds the events whose title, place or notes have every word you type, half a year back and ahead of today, in the calendar picked in the sidebar. `↓` or `Enter` goes to the results, `/` back to the words, `Esc` leaves.
 - In a narrow window the buttons show as icons, and below about 500 px the month or week shows as a list of its days; the day keeps its hours.
-- Editing keeps what Calendar doesn't show (invitees, the phone's own fields); another calendar moves the event there. An event a sync changed while you edited it isn't saved over: the editor says so, and you open it again. An edit made offline that a phone also changes before the next sync is lost to the phone's. One in a read-only calendar isn't changed or deleted here: the card says so. A deleted event goes from the server too, and the window has no undo for it.
+- Editing keeps what Calendar doesn't show (invitees, the phone's own fields); another calendar moves the event there. An event a sync changed while you edited it isn't saved over: the editor says so, and you open it again. An edit made offline that a phone also changes before the next sync is lost to the phone's. One in a read-only calendar isn't changed or deleted here: the card says so. A deleted event goes from the server too, and the window has no undo for it (a change of Claude's you accepted has one).
 - **Repeating events**: a new or edited event's Repeat makes it repeat (every day, weekday, week, two weeks, month or year), Until ends it on a day (empty: no end). A recurring event shows at each of its times; its card says how it repeats and asks which times Edit and Delete are for. This time changes or deletes that one only (it keeps its calendar and the repeat); every time changes them all, and moving the time you opened moves each by as much (an hour later, or to Wednesdays). Only what you change is changed: a time changed on its own keeps its changes. A rule the phone made that Repeat can't say (the second Tuesday) shows as its own choice in Repeat and stays as it is.
 - A calendar's colour, picked with ⇧C, is one of the theme's colours, or its own again (the one its server gives). It is kept on this computer, in `~/.config/calendar/colors.json`, so a sync doesn't change it, and your phone keeps its own. ⌘Z or Undo just after puts the one before back.
 - The events are kept as `.ics` files in `~/.local/share/calendar`, a folder per account and calendar, and vdirsyncer syncs them. khal reads them, recurring events and all.
@@ -57,6 +58,20 @@ caldav-url = https://caldav.example.com/
 ```
 
 - In the same file, `read-only = yes` in an account's section makes its sync only download, and `read-only = Family, Work` keeps Calendar from adding to or deleting from those calendars. `shared = Family` (or `yes`, the whole account) marks the calendars others see: Claude asks on Nightdrive's card every time before adding to them, as what it adds goes to those people too. `off = yes` leaves the account's calendars out.
+
+## Claude beside the calendar
+
+⌘J, or the robot in the window's top right corner, opens Claude beside the calendar: "find three two-hour slots for work this week", "move the dentist to next week", "what clashes in January?", "plan the week from my tasks". It knows the view, the days on show and the calendar picked.
+
+![Claude's proposals, faint in the week, and their card](calendar-claude.jpg)
+
+- Claude only reads and proposes. What it would add shows in the calendar faint with a dashed edge, an event it would move both in its old place (struck through) and its new one, one it would remove struck through in red. Nothing is written to iCloud or Google before you accept.
+- The card beside the field lists each change: ✓ makes one, ✕ drops it, *Accept all* makes them all, *Drop all* leaves the calendar as it was. A click on a change, in the card or in the calendar, shows its day. Ask Claude for another plan and it takes the card's place. ⇧Tab in the field goes to the card: ↑ ↓ a change, `Enter` accepts it, `d` drops it, ← → the buttons, `Esc` back.
+- Accepted changes are made as your own: the sync takes them to the server, and Undo in the notice (⌘Z) takes back what you just accepted, all of it. A change to an event the phone changed meanwhile isn't made: the notice says so.
+- The card says what the calendar says, not what Claude does: a repeating event's change is *only this time* or *every time*, an event with invited people says they hear of it, and a `shared` calendar's change says others see it and asks once more before it is made. A read-only calendar gets no proposals.
+- An invitation can carry anyone's words, so Claude has no tool that writes, sends mail, runs commands or reads files or the web, and its links are plain text. "Plan from my tasks" reads your open tasks only when Settings › Claude › Access › Tasks lets it.
+- Settings › Claude › Access › Calendar applies: with Read at Ask, one card for each message you write; at No, the panel only says so. With Modify at No it proposes nothing.
+- There is one conversation, kept when you close Calendar; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md).
 
 ## Claude
 

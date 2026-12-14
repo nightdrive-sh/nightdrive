@@ -150,6 +150,8 @@ ShellRoot {
         Component.onCompleted: { calReader.running = true; load(true); keys.forceActiveFocus() }
 
         function pickDay(d) { day = d }
+        // A proposal's day from its card: in sight, also where the card covers the calendar
+        function showProposalDay(d) { if (claudeCovers) showClaude(false); pickDay(d) }
         // The month, week, day or the agenda's days before (-1) or after (1)
         function page(n) {
             const d = Dates.parse(day)
@@ -257,6 +259,8 @@ ShellRoot {
         property bool claudeShown: false
         readonly property int claudeSidebarMin: 1300
         readonly property bool claudeHere: claude.can && !claudeShown
+        // Narrower than this it takes the whole window, as Mail's and Notes' in one pane
+        readonly property bool claudeCovers: claudeShown && width < 720
         readonly property bool claudeAsks: claude.ask !== null
         function showClaude(on) {
             claudeShown = on
@@ -277,7 +281,7 @@ ShellRoot {
 
             AppSidebar {
                 Layout.preferredWidth: win.width < 900 ? 168 : 208
-                visible: win.sidebarShown
+                visible: win.sidebarShown && !win.claudeCovers
                 c: win.look
                 title: "Calendar"
                 headerHeight: 2 * 18 + win.headerHeight
@@ -325,6 +329,7 @@ ShellRoot {
             }
 
             ColumnLayout {
+                visible: !win.claudeCovers
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 0
@@ -456,7 +461,8 @@ ShellRoot {
             CalendarClaude {
                 id: claude
                 visible: win.claudeShown && can
-                Layout.preferredWidth: win.width < 720 ? win.width - 28 : Math.round(Math.min(440, win.width * 0.36))
+                Layout.fillWidth: win.claudeCovers
+                Layout.preferredWidth: win.claudeCovers ? -1 : Math.round(Math.min(440, Math.max(300, win.width * 0.36)))
                 Layout.fillHeight: true
                 Layout.margins: 14
                 win: win
@@ -553,6 +559,15 @@ ShellRoot {
     }
     // Where the window is, over a reload on save (#4178), and an event being written, over anything (#5048)
     CalendarKeep { id: keep; win: win; eventPanel: eventPanel; searchView: searchView; editor: editor }
+    // What is written to Claude and not sent, on disk until it is (#5048); the editor's draft has the window's way out
+    AppDraft {
+        name: "calendar-claude"
+        ipc: false
+        value: claude.unsent
+        put: saved => { claude.putBack(saved); return true }
+        leave: () => keep.quit()
+        onFailed: why => win.say(why, false, true)
+    }
 
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}

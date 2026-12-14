@@ -83,7 +83,7 @@ Rectangle {
                 radius: 8
                 color: index === root.keyRow ? root.c.sel : over.hovered ? root.c.hover : "transparent"
                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: root.win.pickDay((row.modelData.action === "move" ? row.modelData.to.start : row.modelData.start).slice(0, 10)) }
+                TapHandler { onTapped: root.win.showProposalDay((row.modelData.action === "move" ? row.modelData.to.start : row.modelData.start).slice(0, 10)) }
                 Text {
                     id: glyph
                     x: 6; y: 7
