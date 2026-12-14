@@ -50,8 +50,10 @@ Item {
     function arrive() {
         const i = lines.findIndex(l => l.type === "new")
         if (i > 0) list.positionViewAtIndex(i, ListView.Center); else list.positionViewAtEnd()
-        chat.seen(id)
+        if (visible) chat.seen(id)
     }
+    // One pane: j k pick rows without showing them, so they are seen once the conversation comes
+    onVisibleChanged: if (visible && id) chat.seen(id)
     // A line in the conversation open is seen while it shows
     Connections {
         target: root.chat

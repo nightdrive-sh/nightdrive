@@ -29,6 +29,7 @@ Item {
     Text {
         id: measure
         visible: false
+        textFormat: Text.PlainText      // others' lines: a tag is text, never a picture fetched
         text: body.content
         font: body.font
     }

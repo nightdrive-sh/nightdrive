@@ -15,6 +15,20 @@ from pathlib import Path
 
 NODE = shutil.which("node")
 JS = Path(__file__).resolve().parent / "Lines.js"
+NICK = Path(__file__).resolve().parent / "Nick.js"
+
+
+def run(js, call):
+    src = js.read_text(encoding="utf-8").replace(".pragma library", "", 1)
+    with tempfile.TemporaryDirectory() as d:
+        prog = Path(d) / "run.js"
+        prog.write_text(src + "\nprocess.stdout.write(JSON.stringify(" + call + "))\n", encoding="utf-8")
+        return json.loads(subprocess.run([NODE, str(prog)], capture_output=True, text=True, check=True,
+                                         env={"TZ": "UTC"}).stdout)
+
+
+def names(text, me):
+    return run(NICK, "names(" + json.dumps(text) + ", " + json.dumps(me) + ")")
 
 
 def build(messages, read=0, me="aurora"):
@@ -70,6 +84,21 @@ class Lines(unittest.TestCase):
         out = build([msg("10:00", "aurora"), msg("10:10", "otso"), msg("11:00", "otso")])
         self.assertEqual([o["mine"] for o in out[1:]], [True, False, False])
         self.assertEqual([o["pause"] for o in out[1:]], [True, False, True])
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Mentions(unittest.TestCase):
+    def test_a_line_naming_the_user(self):
+        self.assertTrue(names("aurora: you asked", "aurora"))
+        self.assertTrue(names("thanks AURORA!", "aurora"))
+        self.assertFalse(names("auroras are pretty", "aurora"))
+        self.assertFalse(names("anything", ""))
+
+    def test_a_nickname_ending_in_a_dash_or_with_brackets(self):
+        # \b needs a word character beside the last "-": "jari-: hi" wasn't a mention (the review)
+        self.assertTrue(names("jari-: you asked about the dock", "jari-"))
+        self.assertFalse(names("jari--: not you", "jari-"))
+        self.assertTrue(names("hey [otso] look", "[otso]"))
 
 
 if __name__ == "__main__":

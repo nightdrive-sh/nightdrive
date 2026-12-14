@@ -31,6 +31,7 @@ Item {
             x: 16; y: 11
             width: parent.width - 32
             wrapMode: TextEdit.Wrap
+            textFormat: TextEdit.PlainText     // a draft put back stays as typed: no tag turns rich, nothing is fetched
             font.family: root.c.font; font.pixelSize: Theme.size.text
             color: root.c.body
             selectionColor: root.c.textSel

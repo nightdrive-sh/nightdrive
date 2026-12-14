@@ -41,6 +41,8 @@ ShellRoot {
         // The field at once where it shows already, so keys typed right after ⏎ aren't lost; else once it is laid out
         function toField() {
             panes.go("main")
+            // Someone not here: no field to write in, the keys stay with the window's (Esc back, j k on)
+            if (!conv.field.enabled) { sideKeys.forceActiveFocus(); return }
             if (conv.visible) conv.field.focusField()
             Qt.callLater(() => conv.field.focusField())
         }
@@ -84,10 +86,12 @@ ShellRoot {
             const p = chat.conversations.find(x => x.id === row.id)
             chat.leave(row.id)
             store.gone(i)
-            toast.show(ch ? "Left " + ch.name : "Closed the conversation with " + p.nick, { action: "Undo", run: () => {
-                store.pick(ch ? chat.join(ch.network, ch.name) : chat.talkTo(p.nick, p.network))
-            } })
+            const back = () => { win.undo = null; store.pick(ch ? chat.join(ch.network, ch.name) : chat.talkTo(p.nick, p.network)) }
+            win.undo = back
+            toast.show(ch ? "Left " + ch.name : "Closed the conversation with " + p.nick, { action: "Undo", run: back })
         }
+        // ⌘Z: the last leave taken back, not whatever the toast shows now (a message that came meanwhile)
+        property var undo: null
         function talkTo(nick) {
             const net = store.channel ? store.channel.network : store.conversation ? store.conversation.network : "libera"
             if (nick === chat.me) return
@@ -95,7 +99,12 @@ ShellRoot {
         }
         function people() {
             if (!store.channel) return
-            if (!panes.wide) { panes.go(panes.people ? "main" : "people"); return }
+            if (!panes.wide) {
+                panes.go(panes.people ? "main" : "people")
+                if (panes.people) sideKeys.forceActiveFocus()      // the field may be out of sight now
+                else win.toField()
+                return
+            }
             panes.peopleWanted = !panes.peopleWanted
         }
         // A conversation with one person has no people: one pane on them goes back to it
@@ -164,6 +173,20 @@ ShellRoot {
                 sheet.pressed(e)
                 if (e.accepted) return
                 const gg = sideKeys.g; sideKeys.g = false
+                // The sidebar out of sight (one pane on a conversation, who is here in its place): its keys would act on
+                // rows unseen, so only the way back and on
+                if (!panes.side) {
+                    if (k === Qt.Key_Escape || k === Qt.Key_Left || e.text === "h") { if (panes.people) win.people(); else win.toSide() }
+                    else if (e.text === "w") win.people()
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l") win.toField()
+                    else if (k === Qt.Key_PageDown) conv.scroll(1)
+                    else if (k === Qt.Key_PageUp) conv.scroll(-1)
+                    else return
+                    e.accepted = true
+                    return
+                }
+                // ⌘J and ⌘K aren't j and k: ⌘J is kept for Claude
+                if (ctrl && (k === Qt.Key_J || k === Qt.Key_K)) return
                 // One pane: j k move in the list without opening, as Notes'; wide, each opens as it goes
                 const step = d => store.pickAt(store.index < 0 ? 0 : store.index + d)
                 if (k === Qt.Key_Down || k === Qt.Key_J) step(1)
@@ -175,7 +198,7 @@ ShellRoot {
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l" || e.text === "o" || k === Qt.Key_Right) { if (store.picked) win.toField() }
                 else if (e.text === "/" || e.text === "n") win.find()
                 else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && ctrl)) { if (!e.isAutoRepeat) win.leave() }
-                else if (k === Qt.Key_Z && ctrl) toast.act()
+                else if (k === Qt.Key_Z && ctrl) { if (win.undo) win.undo() }
                 else if (e.text === "w") win.people()
                 else if (k === Qt.Key_PageDown) conv.scroll(1)
                 else if (k === Qt.Key_PageUp) conv.scroll(-1)
@@ -292,7 +315,8 @@ ShellRoot {
                 else if (item.act === "leave") win.leave()
                 else if (item.act === "bubbles" || item.act === "lines") store.personLook = item.act
             }
-            onClosed: if (!conv.field.typing) sideKeys.forceActiveFocus()
+            // The keys back to the window's, unless a pick has put them in the field (picked comes after closed)
+            onClosed: Qt.callLater(() => { if (!conv.field.typing) sideKeys.forceActiveFocus() })
         }
         AppPrompt { id: serverPrompt; behind: content; c: win.look; okLabel: "Add"; onClosed: findView.focusField() }
         AppLinkMenu { id: linkMenu; c: win.look; onCopied: toast.show("Copied the address") }

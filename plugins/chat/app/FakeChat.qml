@@ -1,5 +1,6 @@
 import QtQuick
 import "Fake.js" as Fake
+import "Nick.js" as Nick
 
 // The connection the window talks to, made up (#5147): Fake.js's channels, people and lines, kept in memory. The real
 // one (#5148, #5149) takes its place with the same properties, functions and signal, so the window doesn't change:
@@ -52,7 +53,7 @@ QtObject {
         if (!id.split("/")[1].startsWith("#")) return unread(id)
         return l.lines.slice(l.read).filter(m => m.from !== me && named(m.text)).length
     }
-    function named(text) { return me !== "" && new RegExp("\\b" + me.replace(/[^\w]/g, "\\$&") + "\\b", "i").test(text) }
+    function named(text) { return Nick.names(text, me) }
 
     function people(id) {
         const l = log[id]
@@ -77,6 +78,7 @@ QtObject {
         // Someone here answers a moment later, so a conversation can be tried
         const c = conversations.find(x => x.id === id)
         if (c && c.here) later(2500, () => {
+            if (!conversations.some(x => x.id === id)) return      // closed meanwhile
             l.lines.push({ from: c.nick, text: Fake.REPLIES[l.lines.length % Fake.REPLIES.length], time: new Date().toISOString(), kind: "msg" })
             changed()
             arrived(id, c.nick, l.lines[l.lines.length - 1].text)
@@ -89,7 +91,8 @@ QtObject {
         const known = Fake.CHANNELS.find(c => idOf(c.network, c.name) === id)
         const found = Fake.DIRECTORY.find(c => idOf(c.network, c.name) === id)
         const src = known || found || { network: network, name: name, topic: "", people: 1 }
-        if (known) log[id] = { lines: known.lines.map(line), read: known.read, here: known.here.slice(), away: known.away.slice() }
+        if (log[id]) {}       // joined again (Undo): its lines and read place as they were
+        else if (known) log[id] = { lines: known.lines.map(line), read: known.read, here: known.here.slice(), away: known.away.slice() }
         else log[id] = { lines: [{ from: me, text: "", time: new Date().toISOString(), kind: "join" }], read: 1, here: [me], away: [] }
         channels = channels.concat([{ id: id, name: src.name, network: network, networkName: networkName(network),
                                       topic: src.topic, people: src.people }])
