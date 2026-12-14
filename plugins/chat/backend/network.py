@@ -14,6 +14,7 @@ import threading
 import time
 
 import ircclient
+from reserve import SERVICES, Names
 
 READ_WAIT = 0.2          # seconds a read waits before the queue is looked at again
 CONNECT_WAIT = float(os.environ.get("CHAT_CONNECT_WAIT") or 120)   # a first connection: EFnet took 46 s (#5148)
@@ -43,7 +44,10 @@ class Tracked(ircclient.Session):
             return
         net, c, p = self.net, m.command, m.params
         own = m.nick == self.nick
-        if c in ("PRIVMSG", "NOTICE") and len(p) > 1 and p[0] != "*" and m.nick:
+        if c in ("PRIVMSG", "NOTICE") and len(p) > 1 and (m.nick.lower() in SERVICES or p[0].lower() in SERVICES):
+            if m.nick.lower() == "nickserv":        # read by the reservation, never shown (#5158)
+                net.names.heard(plain(p[-1]))
+        elif c in ("PRIVMSG", "NOTICE") and len(p) > 1 and p[0] != "*" and m.nick:
             line = net.line(m, self)
             if line:
                 net.emit("msg", **line)
@@ -66,6 +70,8 @@ class Tracked(ircclient.Session):
         elif c == "QUIT" and not own:
             for ch in [ch for ch, ns in self.names.items() if m.nick in ns]:
                 self._member(ch, m.nick, False)
+        elif c == "NICK" and p and p[0] == self.nick:        # one's own, renamed (_Conn._track has followed it)
+            net.renamed()
         elif c == "NICK" and p and not own:
             for ch, ns in self.names.items():
                 if m.nick in ns:
@@ -93,6 +99,12 @@ class Tracked(ircclient.Session):
             net.emit("failed", target=p[1], why=f"{p[1]} isn't here, the message wasn't delivered")
         elif c in ("404", "412", "417") and len(p) > 1:          # can't send there (moderated, not registered), too long
             net.emit("failed", target=p[1], why=f"Couldn't send to {p[1]}: {p[-1]}")
+        elif c in ("433", "432", "435", "437") and len(p) > 2 and p[1] != "*":      # a new name refused: taken, not allowed
+            net.refused(p[1], p[-1])
+        elif c == "330" and len(p) > 2 and p[1] == self.nick:     # WHOIS: logged in as
+            net.names.account(p[2])
+        elif c == "900" and len(p) > 2:
+            net.names.account(p[2])
         elif c == "MARKREAD" and len(p) > 1 and p[1] != "*":
             net.emit("marker", target=self.conversation(p[0], ""), time=p[1].removeprefix("timestamp="))
 
@@ -122,6 +134,8 @@ class Network(threading.Thread):
         self.q = queue.Queue()
         self.sess = None
         self.monitored = set()
+        self.new = False            # added to soju now: its first join, when a reservation is offered (#5158)
+        self.names = Names(self)
 
     @property
     def me(self):
@@ -143,6 +157,8 @@ class Network(threading.Thread):
             text, kind = body[7:], "action"
         if m.command == "NOTICE" and not m.nick or "." in m.nick and not sess.ischannel(m.params[0]):
             return None             # the server's own notices
+        if m.nick.lower() in SERVICES or m.params[0].lower() in SERVICES:
+            return None             # Chat's own words with NickServ and soju (history too): REGISTER has the password
         return {"target": sess.conversation(m.params[0], m.nick), "from": self.me if m.nick == sess.nick else m.nick,
                 "text": text, "time": m.tags.get("time", ""), "id": m.tags.get("msgid", ""), "kind": kind}
 
@@ -166,6 +182,7 @@ class Network(threading.Thread):
                         self._reconnect()
             except queue.Empty:
                 pass
+            self.names.tick()
             try:
                 self.sess.recv(READ_WAIT)
             except ircclient.IRCError as e:
@@ -189,6 +206,7 @@ class Network(threading.Thread):
                 attrs = {"name": self.key, "host": self.info["host"], "port": str(self.info["port"]),
                          "tls": "1" if self.info.get("tls", True) else "0", "nickname": d.nick, "realname": d.nick}
                 net = {"id": b.add_network(**attrs)}
+                self.new = True
                 end = time.monotonic() + CONNECT_WAIT
                 while time.monotonic() < end:
                     state = next((n.get("state") for n in b.networks() if n["id"] == net["id"]), "")
@@ -220,11 +238,17 @@ class Network(threading.Thread):
             self.sess.send(f"NAMES {ch}")       # soju.im/no-implicit-names: who is here only when asked
             self._history(ch)
         for t in self.sess.people():
-            if self.d.closed(self.key, t["target"], t["latest"]):
+            if self.d.closed(self.key, t["target"], t["latest"]) or t["target"].lower() in SERVICES:
                 continue
             self.emit("conversation", nick=t["target"], latest=t["latest"])
             self._history(t["target"])
             self.watch(t["target"])
+        self.sess.send(f"WHOIS {self.sess.nick}")      # logged in? 330 tells (_track), whoever reserved the name
+        self.nickname()
+        self.names.burst()
+        if self.new:
+            self.new = False
+            self.names.first()
 
     def _reconnect(self):
         try:
@@ -287,6 +311,37 @@ class Network(threading.Thread):
     def talk(self, nick):
         self.watch(nick)
         self._history(nick)
+
+    # -- one's own name on this network (#5158)
+    @property
+    def wanted(self):
+        return self.d.state.get("nicks", {}).get(self.key) or self.d.nick
+
+    def nickname(self, why=""):
+        """What the network calls one, and whether it is what one asked for: a name taken there gets a _ from soju."""
+        now = self.sess.nick
+        self.emit("nick", nick=now, wanted=self.wanted, taken=now.lower() != self.wanted.lower(), why=why)
+
+    def rename(self, nick):
+        """Another name here, or the one the network gave kept: soju keeps it for the next connection too."""
+        nick = nick.strip()
+        if not re.fullmatch(r"[A-Za-z\[\]\\`^{}_|][A-Za-z0-9\[\]\\`^{}_|-]{0,31}", nick):
+            raise ValueError("Letters, numbers, _ and - only, starting with a letter.")
+        self.d.state.setdefault("nicks", {})[self.key] = nick
+        self.d._save()
+        if nick == self.sess.nick:
+            self.sess.send(f"PRIVMSG BouncerServ :network update -nick {nick}")
+            self.nickname()
+        else:
+            self.sess.send(f"NICK {nick}")      # soju passes it on and keeps it as the network's nickname
+
+    def renamed(self):
+        self.nickname()
+
+    def refused(self, nick, text):
+        name = self.info.get("name", self.key)
+        self.nickname(f"{nick} is taken on {name} too." if "use" in text.lower() or "taken" in text.lower()
+                      else f"{name} doesn't take {nick}: {text}")
 
 
 def split(text, limit):

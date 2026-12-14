@@ -1,0 +1,149 @@
+import QtQuick
+import QtQuick.Layouts
+import qs
+import qs.kit
+
+// One's name on the network of the conversation open (#5158), over the field: offered once, at the first join there,
+// never as a form before anything works. Reserving it takes an e-mail and, where the network mails a code, the code:
+// no commands, no password typed (reserve.py makes it, soju keeps it). A name someone else has there is said with
+// the one the network gave instead, and another can be picked for that network alone. A network that can't reserve
+// names says so, once. Gone with Not now or OK.
+Rectangle {
+    id: root
+    required property QtObject c
+    required property QtObject chat
+    property string network: ""
+    signal escaped()
+    property alias fieldText: field.text        // the window's IPC, for pictures
+
+    readonly property var name: network ? chat.nameOn(network) : null
+    readonly property var nick: network ? chat.nickOn(network) : null
+    readonly property string netName: chat.networkName(network)
+    // The taken name first: until it is settled, a reservation would reserve the wrong one
+    readonly property string mode: nick && nick.taken ? "taken" : name && name.state ? name.state : ""
+    property bool askEmail: false               // the offer's Reserve pressed: the e-mail asked
+    onModeChanged: { askEmail = false; field.text = "" }
+    onNetworkChanged: askEmail = false
+    readonly property bool fieldShown: mode === "code" || mode === "taken" || (mode === "offer" && askEmail)
+    visible: mode !== ""
+    implicitHeight: col.implicitHeight + 28
+    radius: 12
+    color: Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.08)
+    border.color: Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.25)
+
+    function focusField() { if (fieldShown) field.input.forceActiveFocus() }
+    function submit() {
+        const v = field.text.trim()
+        if (mode === "taken") { if (v) chat.rename(network, v) }
+        else if (mode === "code") { if (v) chat.confirmCode(network, v) }
+        else if (mode === "offer" && askEmail) { if (v) chat.reserve(network, v) }
+    }
+
+    readonly property string title: {
+        const n = name ? name.nick : ""
+        switch (mode) {
+        case "taken": return nick.wanted + " is taken on " + netName
+        case "offer": return "Reserve " + n + " on " + netName + "?"
+        case "asking": return "Asking " + netName + "…"
+        case "code": return "Type the code " + netName + " sent"
+        case "link": return "Open the link in " + netName + "'s mail"
+        case "browser": return "One step is on " + netName + "'s web page"
+        case "done": return n + " is yours on " + netName
+        case "none": return "Names can't be reserved on " + netName
+        case "unknown": return "Chat can't reserve names on " + netName + " yet"
+        }
+        return ""
+    }
+    readonly property string words: {
+        switch (mode) {
+        case "taken": return "Someone else has it there, so for now you're " + nick.nick + " on " + netName
+            + ". Pick another name for " + netName + ", or keep " + nick.nick + ". Your other places keep " + nick.wanted + "."
+        case "offer": return name.why + (askEmail ? " " + netName + " sends a mail to confirm it's you: it isn't shown to anyone." : "")
+        case "asking": return "A moment."
+        case "code": return "It went to " + name.email + " and comes in a minute or two: look in the spam folder too."
+        case "link": return "It went to " + name.email + ". Once it's opened, Chat logs you in by itself whenever it connects."
+        case "browser": return "Open the page and finish there; " + netName + " also mails " + name.email
+            + ". From then on Chat logs you in by itself."
+        case "done": return "Chat logs you in by itself whenever it connects. The password is kept for you: ⋯ › Show the password."
+        case "none": return "Someone else may use your name there while you're away."
+        case "unknown": return name.why
+        }
+        return ""
+    }
+
+    Keys.onEscapePressed: root.escaped()
+
+    ColumnLayout {
+        id: col
+        x: 16; y: 14
+        width: parent.width - 32
+        spacing: 0
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: root.title
+            font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+            color: root.c.title
+        }
+        Text {
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: root.words
+            font.family: root.c.font; font.pixelSize: Theme.size.small
+            color: root.c.dim
+        }
+        Text {
+            visible: text !== ""
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: root.mode === "taken" ? (root.nick.why || "") : root.name && root.name.error ? root.name.error : ""
+            font.family: root.c.font; font.pixelSize: Theme.size.small
+            color: root.c.danger
+        }
+        AppField {
+            id: field
+            visible: root.fieldShown
+            Layout.fillWidth: true
+            Layout.topMargin: 12
+            c: root.c
+            label: root.mode === "taken" ? "Another name on " + root.netName : root.mode === "code" ? "The code" : "Your e-mail"
+            hint: root.mode === "code" ? "as the mail has it" : ""
+            onAccepted: root.submit()
+            onEscaped: root.escaped()
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 12
+            spacing: 8
+            Item { Layout.fillWidth: true }
+            AppButton {
+                // The way out: Not now on what asks, Keep on a taken name, OK on what was only said
+                visible: root.mode !== "asking"
+                c: root.c; quiet: true
+                label: root.mode === "taken" ? "Keep " + root.nick.nick
+                     : root.mode === "offer" || root.mode === "code" ? "Not now"
+                     : root.mode === "browser" ? "Done" : "OK"
+                onClicked: root.mode === "taken" ? root.chat.rename(root.network, root.nick.nick) : root.chat.dismissName(root.network)
+            }
+            AppButton {
+                visible: root.mode === "offer" || root.mode === "code" || root.mode === "taken" || root.mode === "browser"
+                c: root.c; strong: true
+                label: root.mode === "browser" ? "Open the page"
+                     : root.mode === "code" ? "Confirm"
+                     : root.mode === "taken" ? "Use this name"
+                     : root.askEmail ? "Reserve" : "Reserve…"
+                enabled: !root.fieldShown || field.text.trim() !== ""
+                onClicked: {
+                    if (root.mode === "browser") Qt.openUrlExternally(root.name.url)
+                    else if (root.mode === "offer" && !root.askEmail) { root.askEmail = true; Qt.callLater(root.focusField) }
+                    else root.submit()
+                }
+            }
+        }
+    }
+}

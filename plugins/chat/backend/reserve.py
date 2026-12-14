@@ -1,0 +1,202 @@
+"""A nickname reserved without commands (#5158): one network's NickServ, spoken to on the user's behalf.
+
+How each network does it is its networks.json entry's "reserve" (#5148's results, § 4):
+- code: REGISTER, then the code the network mails is typed in Chat (Libera, Rizon; the test network's Ergo).
+- link: REGISTER, then a link in the mail (DALnet).
+- browser: REGISTER, then one step on the network's web page (OFTC), opened from Chat.
+- none: the network has no way to reserve a name (IRCnet, EFnet): said plainly, once.
+- unknown: Chat doesn't know the network's way yet: said too.
+
+The password is made here and never typed: soju notices NickServ's REGISTER and keeps it as the network's SASL login
+(tried, soju 0.11), so the next connection is logged in by itself; a copy stays in names.json (0600, beside soju's
+own data) for when the user asks to see it. NickServ's words never reach the window as messages: they are read here
+(the replies to REGISTER carry the password on Libera), and the state they lead to is told as a "reserve" event.
+
+States (state.json's "names", one per network): offer, code, link, browser, done (said once, then seen), none and
+unknown (said once, then seen), later (the user said Not now), asking (a reply awaited: not kept over a restart).
+"""
+
+import json
+import os
+import re
+import secrets
+import string
+import time
+
+SERVICES = {"nickserv", "bouncerserv"}      # spoken to by Chat itself, never shown as conversations
+SETTLE = 1.5            # seconds after NickServ's last line before its reply is read as a whole (it comes in several)
+ANSWER_WAIT = 20        # seconds NickServ may take to answer at all
+SHOWN = {"offer", "asking", "code", "link", "browser", "done", "none", "unknown"}   # what the window shows a card for
+# NickServ's words, as Ergo, Atheme (Libera) and Anope (Rizon, DALnet) put them. Success is looked for first: a
+# success can mention what would go wrong ("if you do not verify within a day")
+REGISTERED = re.compile(r"created|registered to|now registered|nickname \S+ registered|has been sent|sent to|passcode"
+                        r"|verification code|activation", re.I)
+VERIFIED = re.compile(r"logged in|verified|confirmed|activated|account created|now identified", re.I)
+REFUSED = re.compile(r"already (registered|exists)|is reserved|not available", re.I)
+URL = re.compile(r"https?://\S+")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def password():
+    """Letters and digits only: some services read a leading - or : as something else."""
+    return "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(24))
+
+
+def said(lines):
+    """NickServ's reply as one calm sentence or two, without its commands (/msg …) or the password it repeats."""
+    out = []
+    for ln in lines:
+        for s in re.split(r"(?<=[.!])\s+", ln):
+            if s and "/" not in s and "password" not in s.lower():
+                out.append(s.strip())
+    return " ".join(out)[:200]
+
+
+class Names:
+    def __init__(self, net):
+        self.net, self.d = net, net.d
+        self.conf = net.info.get("reserve") or {"how": "unknown"}
+        self.pending = None         # {"stage": register | verify, "lines": [...], "last": t, "until": t}
+
+    # -- kept
+    @property
+    def state(self):
+        return self.d.state.setdefault("names", {}).get(self.net.key, {})
+
+    def _set(self, **st):
+        self.d.state.setdefault("names", {})[self.net.key] = st
+        self.d._save()
+        self.tell()
+
+    def _secrets(self):
+        path = os.path.join(self.d.home, "names.json")
+        try:
+            with open(path) as f:
+                return path, json.load(f)
+        except (OSError, ValueError):
+            return path, {}
+
+    def _keep(self, account, pw):
+        path, kept = self._secrets()
+        kept[self.net.key] = {"account": account, "password": pw}
+        fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(kept, f)
+        os.replace(path + ".tmp", path)
+
+    # -- told
+    def tell(self):
+        st = self.state
+        name = self.net.info.get("name", self.net.key)
+        self.net.emit("reserve", state=st.get("state", "") if st.get("state") in SHOWN else "",
+                      how=self.conf.get("how", "unknown"), nick=st.get("account") or self.net.sess.nick,
+                      email=st.get("email", ""), url=st.get("url", ""), error=st.get("error", ""),
+                      why=self.why(name), reserved=st.get("state") in ("done", "seen") and self.net.key in self._secrets()[1])
+
+    def why(self, name):
+        how = self.conf.get("how")
+        if how == "none":
+            return f"Names can't be reserved on {name}: someone else may use yours while you're away."
+        if how == "unknown":
+            return f"Chat can't reserve a name on {name} yet."
+        out = f"So no one else can use it on {name} while you're away."
+        if self.conf.get("hides"):
+            out += f" {name} then hides this computer's address from others, too."
+        if self.conf.get("needed"):
+            out += f" From a VPN or a cloud computer, {name} lets in only reserved names."
+        return out
+
+    # -- when it matters
+    def first(self):
+        """The network's first connection: the reservation offered (or its absence said), once."""
+        if self.state.get("state"):
+            return
+        how = self.conf.get("how", "unknown")
+        self._set(state=how if how in ("none", "unknown") else "offer")
+
+    def burst(self):
+        """Connected again: what still waits for the user is shown again; a reply awaited when Chat closed isn't
+        coming any more."""
+        st = self.state
+        if st.get("state") == "asking":
+            self._set(**{**st, "state": "offer" if st.get("stage") == "register" else "code",
+                         "error": "No answer came: try again."})
+        elif st.get("state") in SHOWN:
+            self.tell()
+
+    def account(self, name):
+        """The network says who one is logged in as (WHOIS 330, 900): reserved, whichever way it was done."""
+        st = self.state
+        if name and st.get("state") in ("offer", "later", "link", "browser", "none", "unknown", ""):
+            self._set(state="seen", account=name)
+        self.net.emit("account", account=name)
+
+    # -- the user's answers (on the network's thread)
+    def reserve(self, email):
+        email = email.strip()
+        if not EMAIL.match(email):
+            raise ValueError("That doesn't look like an e-mail address.")
+        if self.conf.get("how") not in ("code", "link", "browser"):
+            raise ValueError(self.why(self.net.info.get("name", self.net.key)))
+        pw, account = password(), self.net.sess.nick
+        self._keep(account, pw)
+        self.net.sess.send(f"PRIVMSG NickServ :REGISTER {pw} {email}")
+        self._ask("register")
+        self._set(state="asking", stage="register", account=account, email=email)
+
+    def code(self, code):
+        code = code.strip()
+        st = self.state
+        if not code or " " in code:
+            raise ValueError("The code is one word, as the mail has it.")
+        line = self.conf.get("verify", "VERIFY REGISTER {account} {code}").format(account=st.get("account", ""), code=code)
+        self.net.sess.send("PRIVMSG NickServ :" + line)
+        self._ask("verify")
+        self._set(**{**st, "state": "asking", "stage": "verify", "error": ""})
+
+    def dismiss(self):
+        st = self.state
+        # Not now on the offer or the code: not asked again (the card is gone); on what was only said: seen
+        self._set(**{**st, "state": "later" if st.get("state") in ("offer", "code", "asking") else "seen", "error": ""})
+        self.pending = None
+
+    def show_password(self):
+        _, kept = self._secrets()
+        k = kept.get(self.net.key)
+        if not k:
+            raise ValueError("Chat didn't reserve a name here, so it has no password for it.")
+        self.net.emit("password", account=k["account"], password=k["password"])
+
+    # -- NickServ's replies
+    def _ask(self, stage):
+        now = time.monotonic()
+        self.pending = {"stage": stage, "lines": [], "last": now, "until": now + ANSWER_WAIT}
+
+    def heard(self, text):
+        if self.pending:
+            self.pending["lines"].append(text)
+            self.pending["last"] = time.monotonic()
+
+    def tick(self):
+        """Called between reads: NickServ's reply read once it has all come, or its silence once it is too long."""
+        p = self.pending
+        now = time.monotonic()
+        if not p or (p["lines"] and now - p["last"] < SETTLE) or (not p["lines"] and now < p["until"]):
+            return
+        self.pending = None
+        st, text = self.state, " ".join(p["lines"])
+        name = self.net.info.get("name", self.net.key)
+        if not p["lines"]:
+            self._set(**{**st, "state": "offer" if p["stage"] == "register" else "code",
+                         "error": f"{name} didn't answer: try again in a moment."})
+        elif p["stage"] == "register":
+            if REGISTERED.search(text) and not REFUSED.search(text):
+                how = self.conf.get("how")
+                url = (URL.search(text) or [None])[0] if how == "browser" else None
+                self._set(**{**st, "state": how, "url": (url or self.conf.get("url", "")).rstrip(".,)"), "error": ""})
+            else:
+                self._set(**{**st, "state": "offer", "error": said(p["lines"]) or f"{name} didn't take it."})
+        elif VERIFIED.search(text):
+            self._set(**{**st, "state": "done", "error": ""})
+        else:
+            self._set(**{**st, "state": "code", "error": said(p["lines"]) or "That code didn't work."})

@@ -39,7 +39,13 @@ ShellRoot {
             // Opened again: the keys to the sidebar (the first start's field isn't there to take them)
             function onLoadedChanged() { if (chat.started) win.toSide(); else welcome.focusNow() }
             function onStatusChanged() { if (chat.status) toast.show(chat.status) }
+            // Asked for in ⋯ (#5158): shown in the toast a while, copied only on Copy, and out of the clipboard's history
+            function onPasswordShown(network, account, password) {
+                toast.show("Your password for " + account + " on " + chat.networkName(network) + ": " + password,
+                           { action: "Copy", run: () => { clip.copy(password, true); toast.show("Copied the password") } })
+            }
         }
+        ClipCopy { id: clip }
 
         // The keys: in the sidebar (rows), in the field (writing), in the search (find)
         function toSide() { panes.go("side"); sideKeys.forceActiveFocus() }
@@ -152,6 +158,10 @@ ShellRoot {
                 rows.push({ text: "As bubbles", glyph: "message-circle", checked: store.personLook === "bubbles", act: "bubbles", section: "A conversation with one person" })
                 rows.push({ text: "As a channel", glyph: "align-left", checked: store.personLook === "lines", act: "lines" })
             }
+            // The password of a name Chat reserved there, only when asked (#5158)
+            const net = store.channel ? store.channel.network : store.conversation ? store.conversation.network : ""
+            const name = chat.nameOn ? chat.nameOn(net) : null
+            if (name && name.reserved) rows.push({ text: "Show the password", glyph: "key-round", detail: chat.networkName(net), act: "password", net: net, line: rows.length > 0 })
             rows.push({ text: store.channel ? "Leave the channel" : "Close the conversation", glyph: "log-out", detail: "d", act: "leave", line: rows.length > 0 })
             menu.open(anchor, rows)
         }
@@ -173,6 +183,15 @@ ShellRoot {
             function pane(where: string): void { panes.go(where) }
             function nick(name: string): void { welcome.nickField.text = name }
             function places(): void { welcome.next() }
+            function begin(): void { welcome.finish() }
+            // The name card of the conversation open (#5158), for pictures: reserve (the e-mail asked), type, submit, dismiss
+            function name(action: string, value: string): void {
+                const n = conv.nameCard
+                if (action === "reserve") n.askEmail = true
+                else if (action === "type") n.fieldText = value
+                else if (action === "submit") n.submit()
+                else if (action === "dismiss") chat.dismissName(n.network)
+            }
         }
 
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
@@ -329,6 +348,7 @@ ShellRoot {
                 if (item.act === "message") win.talkTo(nick)
                 else if (item.act === "mention") { win.toField(); conv.field.text = nick + ": " + conv.field.text }
                 else if (item.act === "leave") win.leave()
+                else if (item.act === "password") chat.showPassword(item.net)
                 else if (item.act === "bubbles" || item.act === "lines") store.personLook = item.act
             }
             // The keys back to the window's, unless a pick has put them in the field (picked comes after closed)

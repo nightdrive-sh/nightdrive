@@ -17,6 +17,7 @@ Item {
     property bool onePane: false
     property var linkMenu: null
     readonly property alias field: composer
+    readonly property alias nameCard: nameCard
     signal back()                          // one pane: ← to the sidebar
     signal peopleToggled()
     signal nickClicked(Item anchor, string nick)
@@ -150,7 +151,7 @@ Item {
                     id: message
                     MessageLine {
                         c: root.c; line: slot.modelData; linkMenu: root.linkMenu
-                        named: !slot.modelData.mine && !root.person && root.chat.named(slot.modelData.text)
+                        named: !slot.modelData.mine && !root.person && root.chat.named(slot.modelData.text, root.ch ? root.ch.network : "")
                         onNickClicked: (anchor, nick) => root.nickClicked(anchor, nick)
                     }
                 }
@@ -158,6 +159,18 @@ Item {
             }
         }
 
+        // One's name on this network (#5158): its reservation offered, or a name taken there, over the field
+        NameCard {
+            id: nameCard
+            Layout.fillWidth: true
+            Layout.maximumWidth: 760
+            Layout.alignment: Qt.AlignHCenter
+            Layout.leftMargin: 20; Layout.rightMargin: 20; Layout.bottomMargin: 2
+            c: root.c
+            chat: root.chat
+            network: root.ch ? root.ch.network : root.person ? root.person.network : ""
+            onEscaped: root.back()
+        }
         // They aren't here: said plainly, over the field, which then has nothing to send
         Rectangle {
             visible: root.person !== null && !root.person.here

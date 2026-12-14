@@ -6,6 +6,7 @@ its database beside it. Nothing stays: stop() ends the three and removes the fol
 
 The programs are found in $CHAT_BIN, then ~/.cache/nightdrive/chat/bin, then PATH (build them with build-poc.sh).
 Run alone it starts them and waits, printing what a client needs:  testnet.py [--keep DIR]
+(with --keep, what TestA mails, a nickname's code, is also DIR/mail/N.eml)
 """
 
 import os
@@ -16,6 +17,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+from testmail import MailSink
 
 CACHE_BIN = os.path.expanduser("~/.cache/nightdrive/chat/bin")
 USER, PASSWORD = "tester", "testpass"
@@ -82,7 +85,14 @@ accounts:
         allow-before-connect: true
         bcrypt-cost: 4
         email-verification:
-            enabled: false
+            enabled: {mail}
+            sender: "services@{host}"
+            require-tls: false
+            helo-domain: "{host}"
+            mta:
+                server: 127.0.0.1
+                port: {mailport}
+            timeout: 10s
     multiclient:
         enabled: true
         allowed-by-default: true
@@ -138,9 +148,11 @@ class TestNet:
         self.sock = os.path.join(self.dir, "soju", "irc.sock")
         self.addr = "unix:" + self.sock
         self.user, self.password = USER, PASSWORD
+        self.mail = None            # TestA mails a code when a nickname is reserved (#5158); TestB asks none
 
     def start(self):
         try:
+            self.mail = MailSink(None if self.owned else os.path.join(self.dir, "mail"))
             for name in ("TestA", "TestB"):
                 self._ergo(name)
             self._soju()
@@ -155,7 +167,8 @@ class TestNet:
         port = _free_port()
         conf = os.path.join(d, "ircd.yaml")
         with open(conf, "w") as f:
-            f.write(ERGO_CONF.format(name=name, host=name.lower() + ".test", port=port, dir=d))
+            f.write(ERGO_CONF.format(name=name, host=name.lower() + ".test", port=port, dir=d,
+                                     mail="true" if name == "TestA" else "false", mailport=self.mail.port))
         subprocess.run([find("ergo"), "initdb", "--conf", conf, "--quiet"], cwd=d, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.procs.append(subprocess.Popen([find("ergo"), "run", "--conf", conf], cwd=d,
@@ -177,6 +190,13 @@ class TestNet:
         _wait(lambda: os.path.exists(os.path.join(d, "admin.sock")), "soju's admin socket")
         subprocess.run([find("sojuctl"), "-config", conf, "user", "create", "-username", self.user,
                         "-password", self.password], check=True, capture_output=True)
+
+    def add_user(self, name, password=PASSWORD):
+        """Another soju user: a client with networks of its own, as a new person's first start has (#5158)."""
+        conf = os.path.join(self.dir, "soju", "config")
+        subprocess.run([find("sojuctl"), "-config", conf, "user", "create", "-username", name, "-password", password],
+                       check=True, capture_output=True)
+        return name
 
     def _log(self, d):
         f = open(os.path.join(d, "log"), "w")
@@ -205,6 +225,9 @@ class TestNet:
         for f in self.logs:
             f.close()
         self.logs = []
+        if self.mail:
+            self.mail.close()
+            self.mail = None
         if self.owned:
             shutil.rmtree(self.dir, ignore_errors=True)
 

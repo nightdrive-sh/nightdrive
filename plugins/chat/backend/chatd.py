@@ -7,12 +7,14 @@ what happens comes back on stdout the same way ({"event": "msg", "network": …}
 opened again, it gets the channels, the people and their history from soju anew.
 
 Commands: start {nick, picks}, join/part {network, name}, send {network, target, text}, seen {network, target, time},
-talk/close {network, nick}, directory {}.
+talk/close {network, nick}, directory {}; one's name on a network (#5158): reserve {network, value: e-mail},
+code {network, value}, dismiss {network}, password {network}, rename {network, value: nick}.
 Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, marker,
-conversation, failed, directory (README.md, the backend's).
+conversation, failed, directory, reserve, account, password, nick (README.md, the backend's).
 
-Kept in its folder (~/.local/share/nightdrive/chat, or --home): state.json (the nickname, the conversations closed)
-and directory.json (the networks' channels for the search, fetched at most once a day).
+Kept in its folder (~/.local/share/nightdrive/chat, or --home): state.json (the nickname, the conversations closed,
+the name on each network and its reservation's state), names.json (0600: the passwords Chat made, reserve.py) and
+directory.json (the networks' channels for the search, fetched at most once a day).
 
 For tests and trials, another soju and other networks: --addr, --user, $CHAT_PASSWORD, --networks (testnet.py's).
 """
@@ -37,6 +39,7 @@ DIRECTORY_AGE = 24 * 3600     # the channel list is fetched at most once a day (
 DIRECTORY_MIN = 3             # a channel with fewer people isn't worth searching: most are someone's own
 TOPIC_MAX = 160
 DIRECTORY_RETRY = 3600        # a network that didn't answer is asked again after an hour
+NAME_CMDS = {"reserve", "code", "dismiss", "password", "rename"}
 
 
 class Chatd:
@@ -167,6 +170,13 @@ class Chatd:
         self.state["closed"][f"{key}/{nick.lower()}"] = time.strftime("%Y-%m-%dT%H:%M:%S.999Z", time.gmtime())
         self._save()
 
+    # -- one's name on a network (#5158): reserved, or another where it is taken
+    def name_cmd(self, cmd, key, value):
+        net = self.nets[key]
+        fn = {"reserve": net.names.reserve, "code": net.names.code, "dismiss": net.names.dismiss,
+              "password": net.names.show_password, "rename": net.rename}[cmd]
+        net.do(fn, *([value] if cmd in ("reserve", "code", "rename") else []))
+
     # -- the search's directory
     def directory(self):
         path = os.path.join(self.home, "directory.json")
@@ -237,6 +247,8 @@ class Chatd:
                     self.close(c["network"], c["nick"])
                 elif cmd == "directory":
                     self.directory()
+                elif cmd in NAME_CMDS and c["network"] in self.nets:
+                    self.name_cmd(cmd, c["network"], c.get("value", ""))
             except (KeyError, TypeError) as e:
                 self.emit("failed", why=f"bad command {cmd}: {e}")
 

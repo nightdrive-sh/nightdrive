@@ -21,6 +21,20 @@ QtObject {
     property int revision: 0
     signal arrived(string id, string from, string text)
     signal failed(string text)
+    signal passwordShown(string network, string account, string password)
+
+    // One's name on each network (#5158): its reservation (reserve.py's states: offer, asking, code, link, browser,
+    // done, none, unknown; "" nothing to show) and what the network calls one (taken: not the name asked for)
+    property var names: ({})            // key → { state, how, nick, email, url, error, why, reserved }
+    property var nicks: ({})            // key → { nick, wanted, taken, why }
+    function nameOn(net) { return names[net] || null }
+    function nickOn(net) { return nicks[net] || null }
+    function reserve(net, email) { cmd({ cmd: "reserve", network: net, value: email }) }
+    function confirmCode(net, code) { cmd({ cmd: "code", network: net, value: code }) }
+    function dismissName(net) { cmd({ cmd: "dismiss", network: net }) }
+    function rename(net, nick) { cmd({ cmd: "rename", network: net, value: nick }) }
+    function showPassword(net) { cmd({ cmd: "password", network: net }) }
+    function patch(map, key, what) { const m = Object.assign({}, map); m[key] = what; return m }
 
     property var nets: ({})             // key → { name, address: shown | partly | hidden }
     property var suggested: []
@@ -119,6 +133,13 @@ QtObject {
             break
         }
         case "failed": failed(e.why); break
+        case "reserve": names = patch(names, net, e); break
+        case "account": names = patch(names, net, Object.assign({}, names[net] || {}, { account: e.account })); break
+        case "nick":
+            nicks = patch(nicks, net, e)
+            if (e.taken && e.why) failed(e.why)
+            break
+        case "password": passwordShown(net, e.account, e.password); break
         case "directory": directory = e.channels; fetching = !!e.fetching; directoryNotes = e.notes || []; break
         }
     }
@@ -201,9 +222,13 @@ QtObject {
         const l = log[id]
         if (!l) return 0
         if (!isChannel(l.target)) return unread(id)
-        return l.lines.slice(l.read).filter(m => m.from !== me && named(m.text)).length
+        return l.lines.slice(l.read).filter(m => m.from !== me && named(m.text, l.network)).length
     }
-    function named(text) { return Nick.names(text, me) }
+    // One's name, or the other one a network has given (a name taken there, #5158)
+    function named(text, net) {
+        const n = net && nicks[net] ? nicks[net].nick : ""
+        return Nick.names(text, me) || (n !== "" && n !== me && Nick.names(text, n))
+    }
 
     function people(id) {
         const l = log[id]

@@ -38,7 +38,7 @@ class Chatd:
     """chatd.py in a process of its own, as the window runs it."""
 
     def __init__(self, net, home, networks, extra=None):
-        env = {**os.environ, **(extra or {}), "CHAT_ADDR": net.addr, "CHAT_USER": net.user, "CHAT_PASSWORD": net.password}
+        env = {**os.environ, "CHAT_ADDR": net.addr, "CHAT_USER": net.user, "CHAT_PASSWORD": net.password, **(extra or {})}
         self.p = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "chatd.py"), "--home", home,
                                    "--networks", networks], env=env, text=True,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -84,6 +84,9 @@ class ChatdTest(unittest.TestCase):
         cls.networks = os.path.join(cls.tmp, "networks.json")
         nets = {k.lower(): {"name": k, "host": "127.0.0.1", "port": p, "tls": False, "address": "shown"}
                 for k, p in cls.net.ports.items()}
+        # TestA mails a code, as Libera does (Ergo's NickServ, with its own VERIFY line); TestB has no reservations
+        nets["testa"]["reserve"] = {"how": "code", "verify": "VERIFY {account} {code}", "hides": True}
+        nets["testb"]["reserve"] = {"how": "none"}
         with open(cls.networks, "w") as f:
             json.dump({"networks": nets, "suggested": [{"network": "testa", "name": "#lobby", "picked": True,
                                                          "why": "a test"}]}, f)
@@ -171,6 +174,121 @@ class ChatdTest(unittest.TestCase):
             d.expect(lambda e: e["event"] == "history" and e["target"] == "#lobby", 30, "history")
             time.sleep(0.5)
             self.assertNotIn(("conversation", carol), [(e["event"], e.get("nick")) for e in d.seen])
+        finally:
+            d.stop()
+
+    def fresh(self, who):
+        """A new person: a soju user of their own (no networks yet) and a home of their own."""
+        user = self.net.add_user(rnd(who))
+        return os.path.join(self.tmp, user), {"CHAT_USER": user}
+
+    def test_reserve_a_name_without_commands(self):
+        """#5158: a new user joins, is offered the reservation, gives an e-mail and the code mailed to it, and is
+        logged in on the next connection by soju itself; NickServ and the password never reach the window."""
+        import re
+        home, env = self.fresh("res")
+        nick, email = rnd("res"), rnd("mail") + "@example.test"
+        d = Chatd(self.net, home, self.networks, env)
+        everything = []
+        try:
+            d.expect(lambda e: e["event"] == "hello")
+            d.cmd(cmd="start", nick=nick, picks=[{"network": "testa", "name": "#lobby"}])
+            got = d.expect(lambda e: e["event"] == "reserve" and e["state"] == "offer", 30, "the offer")
+            self.assertEqual(("testa", "code", nick), (got["network"], got["how"], got["nick"]))
+            self.assertIn("hides this computer's address", got["why"])
+
+            d.cmd(cmd="reserve", network="testa", value="not an address")
+            self.assertIn("e-mail", d.expect(lambda e: e["event"] == "failed", what="a bad address")["why"])
+            d.cmd(cmd="reserve", network="testa", value=email)
+            got = d.expect(lambda e: e["event"] == "reserve" and e["state"] == "code", 30, "asked for the code")
+            self.assertEqual("", got["error"])
+            code = re.search(r"Verification code: (\S+)", self.net.mail.wait(email)).group(1)
+
+            d.cmd(cmd="code", network="testa", value="wrong" + code)
+            got = d.expect(lambda e: e["event"] == "reserve" and e["state"] == "code" and e["error"], 30, "a wrong code")
+            self.assertNotIn("/", got["error"])
+            d.cmd(cmd="code", network="testa", value=code)
+            d.expect(lambda e: e["event"] == "reserve" and e["state"] == "done", 30, "reserved")
+            d.cmd(cmd="dismiss", network="testa")
+            d.expect(lambda e: e["event"] == "reserve" and e["state"] == "", what="the card gone")
+
+            kept = os.path.join(home, "names.json")
+            self.assertEqual(0o600, os.stat(kept).st_mode & 0o777)
+            with open(kept) as f:
+                pw = json.load(f)["testa"]["password"]
+            d.cmd(cmd="password", network="testa")
+            self.assertEqual(pw, d.expect(lambda e: e["event"] == "password", what="the password, asked")["password"])
+            time.sleep(0.5)
+        finally:
+            d.stop()
+            everything = d.seen + list(d.q.queue)
+        # Nothing of NickServ's in the window: no conversation, no line, and the password only where it was asked
+        told = [json.dumps(e) for e in everything if e["event"] != "password"]
+        self.assertFalse([t for t in told if pw in t])
+        self.assertFalse([t for t in told if "nickserv" in t.lower()])
+
+        # The next connection: soju logs in with what it kept from the REGISTER, no one types anything
+        import ircclient
+        b = ircclient.Bouncer(self.net.addr, env["CHAT_USER"], self.net.password)
+        netid = next(n["id"] for n in b.networks() if n["name"] == "testa")
+        s = ircclient.Session(self.net.addr, env["CHAT_USER"], self.net.password, netid, nick=nick)
+        for state in ("false", "true"):
+            s.send(f"PRIVMSG BouncerServ :network update -enabled={state}")
+            want = "connected" if state == "true" else "disconnected"
+            end = time.monotonic() + 15
+            while next(n.get("state") for n in b.networks() if n["id"] == netid) != want:
+                self.assertLess(time.monotonic(), end, f"testa never {want}")
+                time.sleep(0.2)
+        s.close()
+        b.close()
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            got = d.expect(lambda e: e["event"] == "account" and e["network"] == "testa", 30, "logged in")
+            self.assertEqual(nick, got["account"])
+            time.sleep(0.5)
+            self.assertNotIn("reserve", [e["event"] for e in d.seen if e.get("state")])   # nothing more to ask
+        finally:
+            d.stop()
+
+    def test_a_taken_name_is_told_and_changed_and_no_reservation_said(self):
+        """#5158: someone has the name on TestB already: Chat says so and takes another there, kept for next time;
+        TestB can't reserve names, and says so once."""
+        home, env = self.fresh("tk")
+        nick = rnd("tk")
+        holder = testnet.direct(self.net.ports["TestB"], nick)
+        self.others.append(holder)
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            d.expect(lambda e: e["event"] == "hello")
+            d.cmd(cmd="start", nick=nick, picks=[{"network": "testb", "name": "#tk"}])
+            got = d.expect(lambda e: e["event"] == "nick" and e["network"] == "testb", 30, "the name told")
+            self.assertEqual((True, nick, nick + "_"), (got["taken"], got["wanted"], got["nick"]))
+            got = d.expect(lambda e: e["event"] == "reserve" and e["network"] == "testb", what="no reservations")
+            self.assertEqual(("none", "none"), (got["state"], got["how"]))
+            self.assertIn("can't be reserved", got["why"])
+
+            d.cmd(cmd="rename", network="testb", value="bad name")
+            d.expect(lambda e: e["event"] == "failed", what="a bad name")
+            other = rnd("tk")
+            d.cmd(cmd="rename", network="testb", value=other)
+            got = d.expect(lambda e: e["event"] == "nick" and e["nick"] == other, 15, "renamed")
+            self.assertFalse(got["taken"])
+            d.cmd(cmd="rename", network="testb", value=nick)          # still the other's
+            got = d.expect(lambda e: e["event"] == "nick" and e["why"], 15, "taken too")
+            self.assertEqual((True, other), (got["taken"], got["nick"]))
+            self.assertIn("is taken", got["why"])
+            d.cmd(cmd="rename", network="testb", value=other)         # keep the one there
+            d.expect(lambda e: e["event"] == "nick" and not e["taken"], 15, "kept")
+            d.cmd(cmd="dismiss", network="testb")
+            time.sleep(0.5)
+        finally:
+            d.stop()
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            got = d.expect(lambda e: e["event"] == "nick" and e["network"] == "testb", 30, "the name again")
+            self.assertEqual((other, False), (got["nick"], got["taken"]))
+            time.sleep(0.5)
+            self.assertFalse([e for e in d.seen if e["event"] == "reserve" and e["state"]])    # said once
         finally:
             d.stop()
 
