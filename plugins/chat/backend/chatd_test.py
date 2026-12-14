@@ -37,8 +37,8 @@ def rnd(prefix):
 class Chatd:
     """chatd.py in a process of its own, as the window runs it."""
 
-    def __init__(self, net, home, networks):
-        env = {**os.environ, "CHAT_ADDR": net.addr, "CHAT_USER": net.user, "CHAT_PASSWORD": net.password}
+    def __init__(self, net, home, networks, extra=None):
+        env = {**os.environ, **(extra or {}), "CHAT_ADDR": net.addr, "CHAT_USER": net.user, "CHAT_PASSWORD": net.password}
         self.p = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "chatd.py"), "--home", home,
                                    "--networks", networks], env=env, text=True,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -192,6 +192,51 @@ class ChatdTest(unittest.TestCase):
                 soju.proc.terminate()
                 soju.proc.wait(5)
         self.assertIsNotNone(soju.proc, "started by systemd-run: a test mustn't reach the user's systemd")
+
+    def test_a_refusal_comes_without_a_label(self):
+        """Libera's and hackint's servers have no labeled-response, so soju passes their 401 on without the send's
+        label: it is told from whatever line brings it (#5149's review)."""
+        import ircclient
+        import network
+        told = []
+        net = type("N", (), {"me": "me", "emit": lambda self, ev, **kw: told.append((ev, kw))})()
+        t = network.Tracked.__new__(network.Tracked)
+        t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
+        t.topics, t.names, t.away, t._names_in = {}, {}, set(), {}
+        t._track(ircclient.parse(":irc.test 401 me nobody :No such nick/channel"))
+        t._track(ircclient.parse(":irc.test 404 me #quiet :Cannot send to channel (+m)"))
+        self.assertIn(("failed", {"target": "nobody", "why": "nobody isn't here, the message wasn't delivered"}), told)
+        self.assertIn(("here", {"nick": "nobody", "here": False}), told)
+        self.assertIn(("failed", {"target": "#quiet", "why": "Couldn't send to #quiet: Cannot send to channel (+m)"}), told)
+
+    def test_lost_account_file_gets_a_new_password(self):
+        from soju_service import Soju
+        import ircclient
+        home = os.path.join(self.tmp, "lost")
+        soju = Soju(home)
+        try:
+            soju.ensure()
+            os.unlink(soju.account)         # stopped halfway once, or removed: the user is in soju.db already
+            user, password = Soju(home).ensure()
+            ircclient.Bouncer(soju.addr, user, password).close()
+        finally:
+            if soju.proc:
+                soju.proc.terminate()
+                soju.proc.wait(5)
+
+    def test_network_that_never_comes_up_is_told_and_tried_again(self):
+        nets = os.path.join(self.tmp, "dead.json")
+        with open(nets, "w") as f:
+            json.dump({"networks": {"dead": {"name": "Dead", "host": "127.0.0.1", "port": 9, "tls": False}}}, f)
+        d = Chatd(self.net, os.path.join(self.tmp, "deadhome"), nets, {"CHAT_CONNECT_WAIT": "2"})
+        try:
+            d.expect(lambda e: e["event"] == "hello")
+            d.cmd(cmd="start", nick=rnd("me"), picks=[{"network": "dead", "name": "#x"}])
+            d.expect(lambda e: e["event"] == "down" and e["network"] == "dead", 20, "down")
+            d.cmd(cmd="join", network="dead", name="#y")        # a new try, not a queue no thread reads
+            d.expect(lambda e: e["event"] == "down" and e["network"] == "dead", 20, "down again")
+        finally:
+            d.stop()
 
     def test_split(self):
         import network

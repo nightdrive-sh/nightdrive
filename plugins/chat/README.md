@@ -10,7 +10,7 @@ linked: open it with `plugins/chat/bin/chat`; `chat demo` shows a made-up world 
 - A channel reads quietly, its messages as a feed's posts (a round mark with the initial, the name bold and how long ago, a line between people): joins and leaves folded into one line, one person's lines under one name, a New line where you left off, a divider for each day. Who is here is a panel on the right (`w`), and a click on a name messages that person.
 - A conversation with one person shows as bubbles, as a phone's messages; ⋯ › As a channel shows it as a channel does, to compare. It says when the other one isn't here (a message wouldn't reach them), and that it isn't end-to-end encrypted.
 - Find a channel (`/`, the + by the title): one search over every network, the biggest first, from a list of their channels fetched at most once a day (the first time takes up to a minute). Channels with fewer than three people aren't listed. Add a server… is last, and not there yet.
-- The first start asks for a nickname, then offers #nightdrive and a few more to join. A network is connected only once you join a channel on it.
+- The first start asks for a nickname, then offers #nightdrive and a few more to join. soju joins a network only once you join a channel on it; Find a channel asks every network for its list straight from this computer.
 - A message to someone who isn't on the network isn't kept for them: Chat says it wasn't delivered.
 - In a narrow window the parts take turns: up to 1000 px who is here comes in the sidebar's place, and below 620 px one part shows at a time (`Esc` back to the list).
 

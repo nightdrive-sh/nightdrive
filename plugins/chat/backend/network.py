@@ -7,6 +7,7 @@ history, sent whole). The window's commands come in a queue and run between read
 isn't shared.
 """
 
+import os
 import queue
 import re
 import threading
@@ -15,7 +16,7 @@ import time
 import ircclient
 
 READ_WAIT = 0.2          # seconds a read waits before the queue is looked at again
-CONNECT_WAIT = 120.0     # a network's first connection: IRCnet took 36 s in #5148's measures
+CONNECT_WAIT = float(os.environ.get("CHAT_CONNECT_WAIT") or 120)   # a first connection: EFnet took 46 s (#5148)
 HISTORY = 100            # lines of history per channel or person, on connecting
 _FORMAT = re.compile(r"\x03(\d{1,2}(,\d{1,2})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]")   # mIRC colours and styles
 
@@ -87,6 +88,11 @@ class Tracked(ircclient.Session):
             for who in p[-1].split(","):
                 if who:
                     net.emit("here", nick=who.split("!")[0], here=c == "730")
+        elif c == ircclient.ERR_NOSUCHNICK and len(p) > 1:      # a message to someone not on the network
+            net.emit("here", nick=p[1], here=False)
+            net.emit("failed", target=p[1], why=f"{p[1]} isn't here, the message wasn't delivered")
+        elif c in ("404", "412", "417") and len(p) > 1:          # can't send there (moderated, not registered), too long
+            net.emit("failed", target=p[1], why=f"Couldn't send to {p[1]}: {p[-1]}")
         elif c == "MARKREAD" and len(p) > 1 and p[1] != "*":
             net.emit("marker", target=self.conversation(p[0], ""), time=p[1].removeprefix("timestamp="))
 
@@ -145,6 +151,7 @@ class Network(threading.Thread):
         try:
             self._connect()
         except Exception as e:      # noqa: BLE001: whatever stops a network is told, not a crash of chatd
+            self.d.forget(self)        # the next join tries again; the window drops the rows it added for it
             self.emit("down", why=str(e) or type(e).__name__)
             return
         while True:
@@ -175,18 +182,23 @@ class Network(threading.Thread):
         try:
             net = next((n for n in b.networks() if n.get("name") == self.key), None)
             if not net:
+                # New: added, and waited for, so the joins that follow reach it. One that doesn't come up is taken
+                # out of soju again, not left trying for ever. One soju has already is bound at once, up or not:
+                # its channels and history are there, and soju reconnects it by itself
                 self.emit("status", text=f"Connecting to {self.info.get('name', self.key)}…")
                 attrs = {"name": self.key, "host": self.info["host"], "port": str(self.info["port"]),
                          "tls": "1" if self.info.get("tls", True) else "0", "nickname": d.nick, "realname": d.nick}
                 net = {"id": b.add_network(**attrs)}
-            end = time.monotonic() + CONNECT_WAIT
-            while time.monotonic() < end:
-                state = next((n.get("state") for n in b.networks() if n["id"] == net["id"]), "")
-                if state == "connected":
-                    break
-                time.sleep(0.5)
-            else:
-                raise ircclient.IRCError(f"{self.info.get('name', self.key)} didn't answer")
+                end = time.monotonic() + CONNECT_WAIT
+                while time.monotonic() < end:
+                    state = next((n.get("state") for n in b.networks() if n["id"] == net["id"]), "")
+                    if state == "connected":
+                        break
+                    time.sleep(0.5)
+                else:
+                    b.del_network(net["id"])
+                    self.emit("status", text="")
+                    raise ircclient.IRCError(f"{self.info.get('name', self.key)} didn't answer")
             self.netid = net["id"]
         finally:
             b.close()
@@ -196,6 +208,13 @@ class Network(threading.Thread):
     def _open(self):
         d = self.d
         self.sess = Tracked(self, d.addr, d.user, d.password, self.netid, nick=d.nick)
+        try:
+            self._burst()
+        except Exception:
+            self.sess.sock.close()      # not left bound in soju while the next try opens another
+            raise
+
+    def _burst(self):
         self.emit("connected", nick=self.sess.nick)
         for ch in self.sess.channels():
             self.sess.send(f"NAMES {ch}")       # soju.im/no-implicit-names: who is here only when asked
@@ -247,18 +266,13 @@ class Network(threading.Thread):
         self.sess.part(channel)
 
     def send(self, target, text, action=False):
-        """One message, split where it is too long for one line; someone not here is told (401)."""
+        """One message, split where it is too long for one line. Sent without waiting: soju passes a label on only
+        to a network that has labeled-response, which Libera's and hackint's servers don't, so a send can't know its
+        own reply. The echo comes as any line does, and so does a 401 or 404 (_track tells them)."""
+        ircclient.check_target(target)
         for chunk in split(text, ircclient.MAX_TEXT - (9 if action else 0)):
             body = f"\x01ACTION {chunk}\x01" if action else chunk
-            try:
-                self.sess.send_message(target, body)
-            except ircclient.IRCError as e:
-                if str(e).startswith(ircclient.ERR_NOSUCHNICK):
-                    self.emit("here", nick=target, here=False)
-                    self.emit("failed", target=target, why=f"{target} isn't here, the message wasn't delivered")
-                else:
-                    self.emit("failed", target=target, why=f"Couldn't send to {target}: {str(e).split(':', 1)[-1].strip()}")
-                return
+            self.sess.send(f"PRIVMSG {target} :{body}")
 
     def seen(self, target, stamp):
         if stamp:

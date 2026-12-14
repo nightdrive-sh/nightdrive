@@ -20,6 +20,7 @@ For tests and trials, another soju and other networks: --addr, --user, $CHAT_PAS
 import argparse
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -35,6 +36,7 @@ NETWORKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "networks.js
 DIRECTORY_AGE = 24 * 3600     # the channel list is fetched at most once a day (#5148: ~45 s, 3 MB, nine networks)
 DIRECTORY_MIN = 3             # a channel with fewer people isn't worth searching: most are someone's own
 TOPIC_MAX = 160
+DIRECTORY_RETRY = 3600        # a network that didn't answer is asked again after an hour
 
 
 class Chatd:
@@ -97,7 +99,7 @@ class Chatd:
                 return False
             try:
                 self.user, self.password = self.soju.ensure()
-            except (OSError, RuntimeError, ValueError) as e:
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
                 self.emit("status", text=f"Chat can't connect: soju didn't start ({e})")
                 return False
             self.addr = self.soju.addr
@@ -111,6 +113,10 @@ class Chatd:
         for k in keys:
             self.network(k)
         return True
+
+    def forget(self, net):
+        if self.nets.get(net.key) is net:
+            del self.nets[net.key]
 
     def network(self, key):
         net = self.nets.get(key)
@@ -126,6 +132,9 @@ class Chatd:
         if self.connect():
             for p in picks:
                 self.join(p["network"], p["name"])
+        else:       # the rows the window added for the picks go: nothing will join them
+            for key in {p["network"] for p in picks}:
+                self.emit("down", network=key, why="no connection")
 
     def join(self, key, name):
         if key not in self.known and key not in self.nets:
@@ -169,31 +178,39 @@ class Chatd:
         self._fetching = True
         if not cached["channels"]:
             self.emit("directory", fetched=0, channels=[], notes=[], fetching=True)
-        threading.Thread(target=self._fetch, args=(path,), daemon=True).start()
+        threading.Thread(target=self._fetch, args=(path, cached), daemon=True).start()
 
-    def _fetch(self, path):
+    def _fetch(self, path, cached):
         def one(item):
             key, n = item
             try:
                 chans, _ = ircclient.list_direct(n["host"], int(n["port"]), tls=n.get("tls", True))
                 return key, chans, ""
-            except (OSError, ircclient.IRCError) as e:
-                return key, [], f"{n['name']}: {e}"
-        out, notes = [], []
-        with ThreadPoolExecutor(len(self.known) or 1) as pool:
-            for key, chans, note in pool.map(one, self.known.items()):
-                notes += [note] if note else []
-                out += [{"network": key, "name": c["name"], "people": c["users"],
-                         "topic": network.plain(c["topic"])[:TOPIC_MAX]}
-                        for c in chans if c["users"] >= DIRECTORY_MIN and c["name"] != "*"]
-        out.sort(key=lambda c: -c["people"])
-        got = {"fetched": time.time(), "channels": out, "notes": notes}
-        if out:         # nothing at all (offline): the next search tries again
-            with open(path + ".tmp", "w") as f:
-                json.dump(got, f, ensure_ascii=False)
-            os.replace(path + ".tmp", path)
-        self._fetching = False
-        self.emit("directory", **got)
+            except Exception as e:      # noqa: BLE001: one network's trouble (a timeout, a line not as expected)
+                return key, None, f"{n['name']}: {e or type(e).__name__}"
+        out, notes, failed = [], [], set()
+        try:
+            with ThreadPoolExecutor(len(self.known) or 1) as pool:
+                for key, chans, note in pool.map(one, self.known.items()):
+                    if chans is None:
+                        notes.append(note)
+                        failed.add(key)
+                        continue
+                    out += [{"network": key, "name": c["name"], "people": c["users"],
+                             "topic": network.plain(c["topic"])[:TOPIC_MAX]}
+                            for c in chans if c["users"] >= DIRECTORY_MIN and c["name"] != "*"]
+            # A network that didn't answer keeps what it had, and is asked again in an hour, not a day
+            out += [c for c in cached["channels"] if c["network"] in failed]
+            out.sort(key=lambda c: -c["people"])
+            fetched = time.time() - (DIRECTORY_AGE - DIRECTORY_RETRY if failed else 0)
+            got = {"fetched": fetched, "channels": out, "notes": notes}
+            if out:         # nothing at all (offline): the next search tries again
+                with open(path + ".tmp", "w") as f:
+                    json.dump(got, f, ensure_ascii=False)
+                os.replace(path + ".tmp", path)
+            self.emit("directory", **got)
+        finally:
+            self._fetching = False
 
     # -- in
     def serve(self, stream):

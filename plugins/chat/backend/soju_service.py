@@ -62,12 +62,18 @@ class Soju:
             self._start()
             self._wait(lambda: self.answering() and self.answering(self.admin), "soju")
         if not os.path.exists(self.account):
+            # Written aside first: a chatd stopped halfway leaves no account without its password. One whose file
+            # was lost (the user is in soju.db already) gets a new password instead of failing for ever
             password = secrets.token_urlsafe(24)
-            subprocess.run([find("sojuctl"), "-config", self.conf, "user", "create", "-username", USER,
-                            "-password", password], check=True, capture_output=True, timeout=20)
-            fd = os.open(self.account, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            tmp = self.account + ".new"
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as f:
                 f.write(f"{USER}\n{password}\n")
+            ctl = [find("sojuctl"), "-config", self.conf, "user"]
+            r = subprocess.run(ctl + ["create", "-username", USER, "-password", password], capture_output=True, timeout=20)
+            if r.returncode != 0:
+                subprocess.run(ctl + ["update", USER, "-password", password], check=True, capture_output=True, timeout=20)
+            os.replace(tmp, self.account)
         with open(self.account) as f:
             user, password = f.read().split("\n")[:2]
         return user, password

@@ -26,8 +26,11 @@ QtObject {
     property var suggested: []
     property var directory: []          // [{ network, name, people, topic }], biggest first
     property bool fetching: false
+    property var directoryNotes: []     // the networks that didn't answer
+    // The search asks every network straight, from this computer: said while it does, and when none answered
     readonly property string directoryNote: fetching && !directory.length
-        ? "Fetching the channels from the networks, a moment…" : ""
+        ? "Asking the networks for their channels, a moment… They see this computer's address as it asks."
+        : !directory.length && directoryNotes.length ? "Couldn't reach the networks to list their channels: try again later." : ""
 
     // id → { network, target, lines, read, marker, ids, names, away }
     property var log: ({})
@@ -75,7 +78,10 @@ QtObject {
         case "hello":
             nets = e.networks; suggested = e.suggested; me = e.nick; loaded = true; break
         case "status": status = e.text; break
-        case "down": failed("Couldn't connect to " + networkName(net) + ": " + e.why); break
+        case "down":       // never came up: the rows added for it would wait for ever
+            channels = channels.filter(c => c.network !== net)
+            failed("Couldn't connect to " + networkName(net) + ": " + e.why)
+            changed(); break
         case "joined": addChannel(net, e.channel); break
         case "parted":
             channels = channels.filter(c => c.id !== idOf(net, e.channel))
@@ -113,7 +119,7 @@ QtObject {
             break
         }
         case "failed": failed(e.why); break
-        case "directory": directory = e.channels; fetching = !!e.fetching; break
+        case "directory": directory = e.channels; fetching = !!e.fetching; directoryNotes = e.notes || []; break
         }
     }
 
@@ -181,7 +187,9 @@ QtObject {
         const l = log[id]
         if (!l || l.read === l.lines.length) return
         l.read = l.lines.length
-        const last = l.lines.length ? l.lines[l.lines.length - 1].time : ""
+        // The marker is a time soju gave: a join or leave told here has this computer's clock, which may be ahead
+        let last = ""
+        for (let i = l.lines.length - 1; i >= 0 && !last; i--) if (l.lines[i].kind === "msg" || l.lines[i].kind === "action") last = l.lines[i].time
         if (last > l.marker) { l.marker = last; cmd({ cmd: "seen", network: l.network, target: l.target, time: last }) }
         changed()
     }
