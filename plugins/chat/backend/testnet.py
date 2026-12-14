@@ -130,6 +130,7 @@ lock-file: "{dir}/ircd.lock"
 class TestNet:
     def __init__(self, keep=None):
         self.dir = keep or tempfile.mkdtemp(prefix="chat-testnet-")
+        self.owned = not keep       # a folder given with --keep stays, with whatever else it holds
         os.makedirs(self.dir, exist_ok=True)
         self.procs = []
         self.logs = []
@@ -204,7 +205,8 @@ class TestNet:
         for f in self.logs:
             f.close()
         self.logs = []
-        shutil.rmtree(self.dir, ignore_errors=True)
+        if self.owned:
+            shutil.rmtree(self.dir, ignore_errors=True)
 
 
 def direct(port, nick):

@@ -99,16 +99,44 @@ class ChatBackendTest(unittest.TestCase):
         self.assertTrue(str(e.exception).startswith("401"), e.exception)
 
     def test_history_kept_while_no_client_is_connected(self):
-        s = self.session("TestA")
-        s.close()
+        type(self).a.close()        # the only client bound to TestA: soju alone is on the network now
         say(self.bob, "PRIVMSG #lobby :said while you were away")
         time.sleep(0.5)
-        s = self.session("TestA")
+        type(self).a = self.session("TestA")
+        self.history_with(self.a, "#lobby", "said while you were away")
+        self.assertEqual(["#lobby"], self.a.channels())
+
+    def test_own_send_not_confused_with_another_device(self):
+        other = self.session("TestA")       # the same account on another device
         try:
-            self.history_with(s, "#lobby", "said while you were away")
-            self.assertEqual(["#lobby"], s.channels())
+            other.send("PRIVMSG #lobby :from the phone")
+            sent = self.a.send_message("#lobby", "from the desk")
+            self.assertEqual("from the desk", sent["text"])
+            self.assertIn("from the phone", [m["text"] for m in self.wait_for(
+                self.a, lambda m: m["text"] == "from the phone")])
         finally:
-            s.close()
+            other.close()
+
+    def test_channels_follow_another_client(self):
+        other = self.session("TestA")
+        try:
+            other.join("#side")
+            self.a.messages(0.5)
+            self.assertIn("#side", self.a.channels())
+            other.part("#side")
+            self.a.messages(0.5)
+            self.assertNotIn("#side", self.a.channels())
+        finally:
+            other.close()
+
+    def test_bad_targets_are_refused_before_sending(self):
+        for bad in ("0", "#a,#b", "bob :x", ""):
+            with self.assertRaises(ValueError):
+                self.a.send_message(bad, "hi")
+        with self.assertRaises(ValueError):
+            self.a.join("0")
+        with self.assertRaises(ValueError):
+            self.a.send_message("#lobby", "x" * 600)
 
     def test_read_marker_is_shared_by_clients(self):
         sent = self.a.send_message("#lobby", "mark me read")

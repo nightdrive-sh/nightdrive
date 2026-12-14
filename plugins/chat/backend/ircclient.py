@@ -11,10 +11,11 @@ Two kinds of connection to it, both plain IRC with IRCv3 extensions:
   soju has no mode that carries several networks over one connection, so the app keeps one Session per network.
 
 Synchronous on purpose: each call sends its command and reads until the reply ends (a batch's end, a numeric, a PONG),
-keeping whatever else arrives in `events` for the caller. A long-running backend reads `events` from a thread.
+within one deadline, keeping whatever else arrives in `events` for messages(). One thread per connection: a backend
+gives each Session its own and calls nothing on it from another.
 
 CLI (JSON out), for trying it by hand:
-    ircclient.py --addr unix:/path/irc.sock --user U --password P networks
+    CHAT_PASSWORD=P ircclient.py --addr unix:/path/irc.sock --user U networks   (tls:host:port for a remote soju)
     ircclient.py … --network NAME channels | history TARGET [N] | send TARGET TEXT | search TEXT | list [MASK] | targets
     ircclient.py directory HOST PORT [plain]     (a network's LIST, no soju)
 """
@@ -22,6 +23,7 @@ CLI (JSON out), for trying it by hand:
 import argparse
 import base64
 import json
+import os
 import random
 import socket
 import ssl
@@ -38,6 +40,8 @@ CAPS = (
 )
 ERR_NOSUCHNICK = "401"
 ERR_NOSUCHCHANNEL = "403"
+SEND_ERRORS = {"401", "403", "404", "412", "417", "481"}    # no such nick/channel, can't send there, no text, too long
+MAX_TEXT = 400      # bytes of text in one PRIVMSG: 512 less the prefix soju and the network put before it
 _NOT_ERRORS = {"BOUNCER", "MARKREAD"}    # commands named in `fail` only for their FAIL lines
 
 
@@ -111,6 +115,14 @@ def parse(line):
     return Message(tags, prefix, command, params)
 
 
+def check_target(t):
+    """A channel or a nickname as one IRC parameter: a space or comma would send to others, and JOIN 0 parts every
+    channel (soju would forget them all)."""
+    if not t or t == "0" or t[0] == ":" or any(c in t for c in " ,\r\n\0"):
+        raise ValueError(f"not a channel or nickname: {t!r}")
+    return t
+
+
 def as_dict(m):
     """A PRIVMSG/NOTICE as the app wants it: who, where, what, when, its id."""
     return {"from": m.nick, "target": m.params[0] if m.params else "", "text": m.params[-1] if len(m.params) > 1 else "",
@@ -154,7 +166,13 @@ class _Conn:
         m = parse(line.rstrip(b"\r").decode("utf-8", "replace"))
         if m.command == "PING":
             self.send("PONG :" + (m.params[-1] if m.params else ""))
+        self._track(m)
         return m
+
+    def _track(self, m):
+        """Keeps up with what a line changes, whoever's call read it: one's own nick (the network may rename it)."""
+        if m.command == "NICK" and m.nick == self.nick and m.params:
+            self.nick = m.params[0]
 
     def until(self, done, timeout=TIMEOUT, fail=()):
         """Read until done(m) is true; returns the messages read on the way (the last one too).
@@ -164,7 +182,11 @@ class _Conn:
         got = []
         deadline = time.monotonic() + timeout
         while True:
-            m = self.recv(max(0.1, deadline - time.monotonic()))
+            left = deadline - time.monotonic()
+            if left <= 0:       # one deadline for the whole reply: a busy channel's lines don't extend it
+                self.events.extend(got)
+                raise IRCError("no reply")
+            m = self.recv(left)
             got.append(m)
             if done(m):
                 return got
@@ -224,12 +246,16 @@ class _Conn:
 
 
 def _open(addr):
+    """unix:PATH (soju on this computer), tls:HOST:PORT (on the Hub: the password and the chat cross the network),
+    or HOST:PORT in plain text, only for loopback."""
     if addr.startswith("unix:"):
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.connect(addr[5:])
         return s
-    host, _, port = addr.rpartition(":")
-    return socket.create_connection((host, int(port)), timeout=TIMEOUT)
+    tls = addr.startswith("tls:")
+    host, _, port = addr.removeprefix("tls:").rpartition(":")
+    s = socket.create_connection((host, int(port)), timeout=TIMEOUT)
+    return ssl.create_default_context().wrap_socket(s, server_hostname=host) if tls else s
 
 
 # ---- the bouncer: networks --------------------------------------------------------------------------------------------
@@ -263,57 +289,96 @@ class Bouncer(_Conn):
 
 class Session(_Conn):
     def __init__(self, addr, user, password, netid, nick=None):
+        self.joined = {}        # channel -> its read marker ('' when none), kept by _track from the connect on
         super().__init__(addr, user, password, nick=nick, bind=netid)
         self.netid = netid
-        self.joined = {}        # channel -> its read marker ('' when none)
-        self._take_burst(self.events)
+        self._labels = 0
 
-    def _take_burst(self, msgs):
-        for m in msgs:
-            if m.command == "JOIN" and m.nick == self.nick:
-                self.joined.setdefault(m.params[0], "")
-            elif m.command == "MARKREAD" and len(m.params) > 1 and m.params[0] in self.joined:
-                self.joined[m.params[0]] = m.params[1].removeprefix("timestamp=").replace("*", "")
+    def _track(self, m):
+        """The channels one is on and their read markers follow every line read, also what another client of the
+        same soju does (a join, a part, a marker moved on the phone) and a kick."""
+        super()._track(m)
+        own = m.nick == self.nick
+        if m.command == "JOIN" and own and m.params:
+            self.joined.setdefault(m.params[0], "")
+        elif m.command == "PART" and own and m.params:
+            self._forget(m.params[0])
+        elif m.command == "KICK" and len(m.params) > 1 and m.params[1] == self.nick:
+            self._forget(m.params[0])
+        elif m.command == "MARKREAD" and len(m.params) > 1:
+            key = next((c for c in self.joined if c.lower() == m.params[0].lower()), None)
+            if key:
+                self.joined[key] = "" if m.params[1] == "*" else m.params[1].removeprefix("timestamp=")
+
+    def _forget(self, channel):
+        for c in [c for c in self.joined if c.lower() == channel.lower()]:
+            del self.joined[c]
+
+    def _label(self):
+        self._labels += 1
+        return f"c{self._labels}"
 
     def channels(self):
         return sorted(self.joined)
 
     def join(self, channel):
+        check_target(channel)
         if channel.lower() in (c.lower() for c in self.joined):
             return      # the server says nothing to a JOIN of a channel one is on
         self.send(f"JOIN {channel}")
         got = self.until(lambda m: m.command == "JOIN" and m.nick == self.nick and m.params[0].lower() == channel.lower(),
-                         fail=("403", "471", "473", "474", "475", "477", "FAIL"))
-        self._take_burst(got + self.sync())
+                         fail=("403", "405", "471", "473", "474", "475", "477", "FAIL"))
+        self.events.extend(got[:-1] + self.sync())     # the read marker that follows a JOIN
 
     def part(self, channel):
+        check_target(channel)
         self.send(f"PART {channel}")
-        self.until(lambda m: m.command == "PART" and m.nick == self.nick, fail=("403", "442"))
-        self.joined.pop(channel, None)
+        self.until(lambda m: m.command == "PART" and m.nick == self.nick and m.params[0].lower() == channel.lower(),
+                   fail=("403", "442"))
 
     def send_message(self, target, text):
-        """Sends one message; returns it as the server echoed it (its id and time), or raises IRCError(401) when
-        there is nobody of that name: IRC keeps no message for someone who isn't there."""
-        self.send(f"PRIVMSG {target} :{text}")
+        """Sends one message; returns it as the server echoed it (its id and time), or raises IRCError("401 …") when
+        there is nobody of that name: IRC keeps no message for someone who isn't there. A label (labeled-response)
+        tells this send's echo from a message one's other device sent meanwhile. Text over MAX_TEXT bytes is the
+        caller's to split: a network would cut it."""
+        check_target(target)
+        if not text or "\n" in text or "\r" in text:
+            raise ValueError("one line of text")
+        if len(text.encode()) > MAX_TEXT:
+            raise ValueError(f"over {MAX_TEXT} bytes: split it")
+        label = self._label()
+        labeled = "labeled-response" in self.caps
+        self.send((f"@label={label} " if labeled else "") + f"PRIVMSG {target} :{text}")
 
-        def mine(m):
-            return m.command == "PRIVMSG" and m.nick == self.nick and m.params[0] == target
-        got = self.until(lambda m: mine(m) or m.command in (ERR_NOSUCHNICK, ERR_NOSUCHCHANNEL, "404"))
+        def reply(m):
+            if labeled:
+                return m.tags.get("label") == label
+            return (m.command == "PRIVMSG" and m.nick == self.nick and m.params[0] == target
+                    and m.params[-1] == text) or m.command in SEND_ERRORS
+        got = self.until(reply)
         last = got[-1]
         self.events.extend(got[:-1])
         if last.command != "PRIVMSG":
             raise IRCError(f"{last.command} {last.params[1] if len(last.params) > 1 else ''}: {last.params[-1]}")
         return as_dict(last)
 
-    def _batch(self, line, timeout=TIMEOUT):
-        """Sends a command answered by one batch; returns the PRIVMSG/NOTICE lines inside it."""
+    def _batch(self, line, kind, timeout=TIMEOUT):
+        """Sends a command answered by one batch of that kind (chathistory, draft/chathistory-targets,
+        soju.im/search); returns the lines inside it. Another batch (a netsplit) isn't taken for it."""
         self.send(line)
         ref, out = None, []
+        deadline = time.monotonic() + timeout
         while True:
-            m = self.recv(timeout)
-            if m.command == "FAIL":
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise IRCError("no reply")
+            m = self.recv(left)
+            if m.command == "FAIL" and m.params[:1] == [line.split()[0]]:
                 raise IRCError(" ".join(m.params))
-            if m.command == "BATCH" and m.params[0].startswith("+") and ref is None:
+            if ref is None and (m.command in ("421", "461") or m.command in SEND_ERRORS):
+                raise IRCError(f"{m.command}: {m.params[-1]}")
+            if m.command == "BATCH" and ref is None and len(m.params) > 1 and m.params[0].startswith("+") \
+                    and m.params[1] == kind:
                 ref = m.params[0][1:]
             elif m.command == "BATCH" and ref and m.params[0] == "-" + ref:
                 return out
@@ -326,14 +391,16 @@ class Session(_Conn):
         """The latest messages in a channel or with one person, oldest first."""
         when = f"timestamp={before}" if before else "*"
         verb = "BEFORE" if before else "LATEST"
-        return [as_dict(m) for m in self._batch(f"CHATHISTORY {verb} {target} {when} {limit}")
+        check_target(target)
+        return [as_dict(m) for m in self._batch(f"CHATHISTORY {verb} {target} {when} {limit}", "chathistory")
                 if m.command in ("PRIVMSG", "NOTICE")]
 
     def targets(self, since="1970-01-01T00:00:00.000Z", limit=100):
         """Channels and people with messages since then, newest first: the sidebar's conversations come from here."""
         now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() + 60))
         out = []
-        for m in self._batch(f"CHATHISTORY TARGETS timestamp={now} timestamp={since} {limit}"):
+        for m in self._batch(f"CHATHISTORY TARGETS timestamp={now} timestamp={since} {limit}",
+                             "draft/chathistory-targets"):
             if m.command == "CHATHISTORY" and m.params[0] == "TARGETS":
                 out.append({"target": m.params[1], "latest": m.params[2]})
         return out
@@ -344,9 +411,11 @@ class Session(_Conn):
 
     def search(self, text, target=None, limit=50):
         """Messages with the text, oldest first. soju (0.11) wants `in`: without a target, each channel and
-        conversation with history is searched in turn."""
+        conversation with history is searched in turn (the 100 with the newest messages)."""
         if target:
-            return [as_dict(m) for m in self._batch("SEARCH " + format_tags({"in": target, "text": text, "limit": limit}))]
+            check_target(target)
+            return [as_dict(m) for m in self._batch("SEARCH " + format_tags({"in": target, "text": text, "limit": limit}),
+                                                    "soju.im/search")]
         out = []
         for t in self.targets():
             out += self.search(text, t["target"], limit)
@@ -354,11 +423,13 @@ class Session(_Conn):
         return out[-limit:]
 
     def mark_read(self, target, timestamp):
+        check_target(target)
         self.send(f"MARKREAD {target} timestamp={timestamp}")
         m = self.until(lambda m: m.command == "MARKREAD" and m.params[0] == target, fail=("MARKREAD",))[-1]
         return m.params[1].removeprefix("timestamp=")
 
     def read_marker(self, target):
+        check_target(target)
         self.send(f"MARKREAD {target}")
         m = self.until(lambda m: m.command == "MARKREAD" and m.params[0] == target, fail=("MARKREAD",))[-1]
         v = m.params[1]
@@ -375,16 +446,17 @@ class Session(_Conn):
         return out
 
     def messages(self, timeout=0.0):
-        """New PRIVMSG/NOTICEs that arrived (and the ones kept in events), as dicts."""
+        """New PRIVMSG/NOTICEs that arrived (and the ones kept in events), as dicts; the other lines have done their
+        part in _track and are dropped. Waits up to timeout for one; a closed connection raises (reconnect)."""
         if timeout:
             try:
                 self.events.append(self.recv(timeout))
                 self.events.extend(self.sync())
-            except IRCError:
-                pass
-        out = [as_dict(m) for m in self.events if m.command in ("PRIVMSG", "NOTICE") and m.params[0] != "*"]
-        self.events = [m for m in self.events if m.command not in ("PRIVMSG", "NOTICE")]
-        return out
+            except IRCError as e:
+                if str(e) != "no reply":
+                    raise
+        got, self.events = self.events, []
+        return [as_dict(m) for m in got if m.command in ("PRIVMSG", "NOTICE") and m.params[0] != "*"]
 
 
 # ---- a network's channel list, without the bouncer ---------------------------------------------------------------------
@@ -409,7 +481,10 @@ def list_direct(host, port, tls=True, timeout=LIST_TIMEOUT):
     try:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            raw = f.readline()
+            try:
+                raw = f.readline()
+            except (socket.timeout, TimeoutError):
+                raise IRCError("no reply") from None
             if not raw:
                 raise IRCError("connection closed")
             m = parse(raw.rstrip(b"\r\n").decode("utf-8", "replace"))
@@ -427,7 +502,9 @@ def list_direct(host, port, tls=True, timeout=LIST_TIMEOUT):
                 break
             elif m.command == "ERROR":
                 raise IRCError(m.params[-1] if m.params else "ERROR")
-            elif (listing and m.command == "NOTICE") or m.command in ("416", "263"):
+            elif m.command in ("416", "263"):      # too many results / server busy: try again later
+                raise IRCError(f"{m.command}: {m.params[-1]}")
+            elif listing and m.command == "NOTICE":
                 notes.append(m.params[-1])
         else:
             raise IRCError("no reply")
@@ -447,13 +524,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--addr", default="-", help="unix:/path/to/soju.sock or host:port")
     ap.add_argument("--user", default="")
-    ap.add_argument("--password", default="")
+    ap.add_argument("--password", default=os.environ.get("CHAT_PASSWORD", ""),
+                    help="better in $CHAT_PASSWORD: an argument shows in the process list")
     ap.add_argument("--network", help="a network's name or id (for everything but networks)")
     ap.add_argument("cmd", choices=["networks", "channels", "history", "send", "search", "list", "targets", "directory"])
     ap.add_argument("args", nargs="*")
     a = ap.parse_args(argv)
     if a.cmd == "directory":        # directory HOST PORT [plain]: no bouncer involved
-        chans, notes = list_direct(a.args[0], int(a.args[1]), tls=a.args[2:] != ["plain"])
+        try:
+            chans, notes = list_direct(a.args[0], int(a.args[1]), tls=a.args[2:] != ["plain"])
+        except (IRCError, OSError) as e:
+            print(str(e), file=sys.stderr)
+            return 1
         print(json.dumps({"channels": chans, "notes": notes}, indent=1, ensure_ascii=False))
         return 0
     if a.cmd == "networks":
