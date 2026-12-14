@@ -215,6 +215,8 @@ class Words(unittest.TestCase):
         all_ = {
             "warm": (thing("sensor.a", "21.44", unit_of_measurement="°C"), ["21.4°", False]),
             "damp": (thing("sensor.a", "41", unit_of_measurement="%"), ["41 %", False]),
+            "battery low": (thing("sensor.a", "15", unit_of_measurement="%", device_class="battery"), ["15 %", True]),
+            "battery": (thing("sensor.a", "16", unit_of_measurement="%", device_class="battery"), ["16 %", False]),
             "heating": (thing("climate.a", "heat", current_temperature=20.6), ["20.6°", False, "thermometer"]),
             "heating blind": (thing("climate.a", "off"), ["Off", False]),
             "locked": (thing("lock.a", "locked"), ["Locked", False, "lock"]),

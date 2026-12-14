@@ -56,7 +56,7 @@ Drag a group in the sidebar to another place: a line shows where, and it comes u
 
 A row of small chips under a page's title shows what you want to see at a glance: a temperature, whether the door is locked, the alarm. `n` › Chip… (or `m` › Chip…) adds one: a sensor, a lock, a cover, heating (its temperature now) or an alarm panel.
 
-- What needs a look is in yellow: a lock that isn't locked, an open door, window or gate, smoke, gas or a leak, a low battery, an alarm going off.
+- What needs a look is in yellow: a lock that isn't locked, an open door, window or gate, smoke, gas or a leak, a battery at 15 % or less, an alarm going off.
 - A chip only shows. A click picks it and nothing more; lock and open from the thing's own tile.
 - `m` or a right click: Name… (shown before the value; without one, rest the pointer on it), Icon…, Remove. Drag it along the row, or ⌥← ⌥→.
 

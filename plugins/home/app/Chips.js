@@ -5,6 +5,7 @@
 
 // Binary sensors whose "on" is something to look at. The rest (motion, a plug, a light) say how it is, no more
 const CARES = ["door", "garage_door", "window", "opening", "lock", "moisture", "smoke", "gas", "carbon_monoxide", "safety", "tamper", "problem", "battery"]
+const LOW_BATTERY = 15       // %: most batteries are a reading, not a warning of their own
 // Covers that let someone in; a blind that is up, or an awning that is out, is as it should be
 const DOORS = ["door", "garage", "gate", "window"]
 const ALARM = { disarmed: "Disarmed", armed_home: "Armed home", armed_away: "Armed away", armed_night: "Armed night",
@@ -18,6 +19,7 @@ function cares(t) {
     if (t.domain === "lock") return t.state !== "locked"          // one on its way to locked isn't there yet
     if (t.domain === "cover") return t.state !== "closed" && (t.kind ? DOORS.indexOf(t.kind) >= 0 : !!t.careful)     // without a class its name tells
     if (t.domain === "binary_sensor") return !!t.on && CARES.indexOf(t.kind) >= 0
+    if (t.domain === "sensor") return t.kind === "battery" && t.unit === "%" && t.value !== null && t.value <= LOW_BATTERY
     if (t.domain === "alarm_control_panel") return t.state === "triggered" || t.state === "pending"      // pending: it goes off unless disarmed
     return false
 }
