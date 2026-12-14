@@ -17,12 +17,15 @@ QtObject {
     property Item rows: null                // the item whose children are the rows: a ListView's contentItem, a Column
     property var layout: null               // lays the new rows out at once: the view's or Column's forceLayout
     property var key: item => undefined     // a row's key, undefined for what isn't a row (a heading, a highlight)
+    // What slides, a child of the row: a delegate with a heading of its own over its row (shown only on a group's first)
+    // gives the row, so the heading stays where it is and the row is measured without it
+    property var part: item => item
     property int duration: 150
     property bool enabled: true
     property real progress: 0               // 1 where a row was, 0 where it is: every row's Translate follows it
     readonly property bool sliding: anim.running
 
-    property var _moving: []                // { item, t, z } of the rows sliding now
+    property var _moving: []                // { item, part, t, z } of the rows sliding now
     readonly property NumberAnimation anim: NumberAnimation {
         target: root; property: "progress"; from: 1; to: 0
         duration: root.duration; easing.type: Easing.OutCubic
@@ -39,9 +42,13 @@ QtObject {
         const kids = rows.children
         for (let i = 0; i < kids.length; i++) {
             const k = key(kids[i])
-            if (k !== undefined && k !== null && kids[i].visible) at[k] = kids[i].y
+            if (k !== undefined && k !== null && kids[i].visible) at[k] = place(kids[i])
         }
         return at
+    }
+    function place(item) {
+        const p = part(item)
+        return p && p !== item ? item.y + p.y : item.y
     }
 
     // The running slide ends where it was going
@@ -52,7 +59,7 @@ QtObject {
         progress = 0
         // A read may have replaced the rows meanwhile: the old row and its Translate are gone already
         for (const m of moving) {
-            try { m.item.transform = []; m.item.z = m.z } catch (e) {}
+            try { m.part.transform = []; m.item.z = m.z } catch (e) {}
             try { if (m.t) m.t.destroy() } catch (e) {}
         }
     }
@@ -81,12 +88,14 @@ QtObject {
         for (let i = 0; i < kids.length; i++) {
             const item = kids[i], k = key(item)
             if (k === undefined || k === null || !(k in _was) || !item.visible) continue
-            const off = _was[k] - item.y
+            const p = part(item) || item
+            if (p !== item) item.ensurePolished()           // its own layout: a heading come or gone over the row
+            const off = _was[k] - place(item)
             // A row whose transform is its own isn't ours to replace
-            if (Math.abs(off) < 0.5 || item.transform.length) continue
-            const t = translate.createObject(item, { off: off })
-            item.transform = [t]
-            moving.push({ item: item, t: t, z: item.z })
+            if (Math.abs(off) < 0.5 || p.transform.length) continue
+            const t = translate.createObject(p, { off: off })
+            p.transform = [t]
+            moving.push({ item: item, part: p, t: t, z: item.z })
             if (k === _lifted) item.z = item.z + 1
         }
         if (!moving.length) return

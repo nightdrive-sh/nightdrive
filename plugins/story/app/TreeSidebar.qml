@@ -25,8 +25,8 @@ AppSidebar {
     readonly property Item storyAnchor: storyRow   // the stories' menu opens under it, from the keys too
     readonly property alias view: list      // ↓ ↑ j k pick the row pointed at in it (AppLook.stepFrom)
     // ⌥↑ ⌥↓ (shell.qml's move) remember the rows; the read after the move brings them moved, and they slide there (#5162).
-    // By depth and title, as a move renames the files and so changes their ids
-    function slideKey(r) { return r.depth + "|" + r.kind + "|" + r.title }
+    // By id: up and down keep it (lib/tree.py swaps the siblings, their files stay)
+    function slideKey(r) { return r.id }
     readonly property ListSlide slide: ListSlide {
         rows: list.contentItem
         layout: () => list.forceLayout()

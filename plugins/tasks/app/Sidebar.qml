@@ -33,6 +33,7 @@ AppSidebar {
         id: rowSlide
         rows: repeater.parent
         key: item => item.modelData ? item.modelData.kind + ":" + (item.modelData.id || "") : undefined
+        part: item => item.box || item          // the row, not the Projects heading over the first one
     }
     readonly property var slide: rowSlide
     function pinCancel() { pinFrom = -1; pinTo = -1; pinRows = null }

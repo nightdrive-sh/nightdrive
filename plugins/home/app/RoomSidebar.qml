@@ -42,8 +42,13 @@ AppSidebar {
     readonly property ListSlide slide: ListSlide {
         rows: entries.parent
         key: item => item.modelData ? item.modelData.id : undefined
+        part: item => item.row || item          // the room's row, not its group's heading over the first one
     }
-    Connections { target: root.store; function onRoomsChanged() { Qt.callLater(root.slide.play) } }
+    Connections {
+        target: root.store
+        function onRoomsChanged() { Qt.callLater(root.slide.play) }
+        function onErrorChanged() { if (root.store.error) root.slide.forget() }    // the move failed: nothing to slide
+    }
 
     Repeater {
         id: entries

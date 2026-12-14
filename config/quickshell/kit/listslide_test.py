@@ -35,6 +35,20 @@ ShellRoot {
             id: col; y: 200
             Repeater { id: rep; model: ["x", "y", "z"]; delegate: Item { required property var modelData; property string task: modelData; width: 10; height: 20 } }
         }
+        // A delegate with a heading over its row on the first one only, as Home's rooms and Tasks' projects
+        Column {
+            id: heads; y: 260
+            Repeater {
+                id: headRep; model: ["a", "b"]
+                delegate: Column {
+                    required property var modelData; required property int index; property string task: modelData
+                    readonly property Item row: rowItem
+                    Item { width: 10; height: 10; visible: index === 0 }
+                    Item { id: rowItem; width: 10; height: 20 }
+                }
+            }
+        }
+        ListSlide { id: headSlide; rows: heads; key: it => it.task || undefined; part: it => it.row || it }
         ListSlide { id: slide; rows: list.contentItem; layout: () => list.forceLayout(); key: it => it.task || undefined }
         ListSlide { id: colSlide; rows: col; key: it => it.task || undefined }
         function at(parent) {
@@ -53,6 +67,9 @@ ShellRoot {
             out.afterRead = at(list.contentItem)
             colSlide.remember("z"); rep.model = ["z", "x", "y"]; colSlide.play()
             out.column = at(col)
+            headSlide.remember("a"); headRep.model = ["b", "a"]; headSlide.play()
+            out.heads = {}
+            for (const k of heads.children) if (k.task) out.heads[k.task] = { off: k.row.transform.length ? k.row.transform[0].y : 0, own: k.transform.length }
             slide.enabled = false
             slide.move("b", () => { win.rows = ["b", "a", "c", "d"] })
             out.off = at(list.contentItem)
@@ -61,7 +78,9 @@ ShellRoot {
             return out
         }
         property var out: ({})
-        Timer { id: later; interval: 400; onTriggered: { win.out.ended = win.at(list.contentItem); win.out.endSliding = slide.sliding; console.warn("RESULT " + JSON.stringify(win.out)); Qt.quit() } }
+        // Until the slide is over (a loaded machine draws late), at most 3 s
+        property int waited: 0
+        Timer { id: later; interval: 100; repeat: true; onTriggered: { if (slide.sliding && ++win.waited < 30) return; stop(); win.out.ended = win.at(list.contentItem); win.out.endSliding = slide.sliding; console.warn("RESULT " + JSON.stringify(win.out)); Qt.quit() } }
         Timer { running: true; interval: 300; onTriggered: { try { win.out = win.go() } catch (e) { console.warn("RESULT " + JSON.stringify({ error: String(e) })); Qt.quit() } } }
     }
 }
@@ -122,6 +141,12 @@ class Slide(unittest.TestCase):
         c = self.r["column"]
         self.assertEqual((c["z"]["y"], c["z"]["off"]), (0, 40))
         self.assertEqual((c["x"]["y"], c["x"]["off"]), (20, -20))
+
+    def test_a_heading_stays_where_it_is(self):
+        # a's row went from 10 to 30, b's from 30 to 10; the rows slide, not the entries with the heading
+        h = self.r["heads"]
+        self.assertEqual((h["a"]["off"], h["b"]["off"]), (-20, 20))
+        self.assertEqual((h["a"]["own"], h["b"]["own"]), (0, 0))
 
     def test_off_jumps(self):
         self.assertTrue(all(v["off"] == 0 for v in self.r["off"].values()))

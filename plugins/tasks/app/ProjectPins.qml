@@ -54,7 +54,7 @@ QtObject {
 
     function run(args, said, command) {
         cli.run([command || "list-pin", "--json"].concat(args), (d, err) => {
-            if (!d) { toast.show(err, { danger: true }); return }
+            if (!d) { toast.show(err, { danger: true }); if (slide) slide.forget(); return }
             app.load()
             if (d.undo) undos.push({ sid: d.undo, id: "", list: "" }, said ? said(d) : "")
         })

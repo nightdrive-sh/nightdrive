@@ -61,7 +61,7 @@ ShellRoot {
             if (!claude.can) { toast.show(claude.why); return }
             showClaude(true, false); panes.go("claude"); Qt.callLater(claude.focusForward)
         }
-        function failed(message) { toast.show(message, { danger: true }) }
+        function failed(message) { tree.slide.forget(); toast.show(message, { danger: true }) }   // nothing to slide
 
         // A change to the tree waits for what was written to be saved: a rename or move of the open file would leave a
         // save running behind it with the old name. whenSaved runs them in turn, each once nothing is saving or running.
