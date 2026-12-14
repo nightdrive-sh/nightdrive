@@ -47,8 +47,8 @@ dal.net/kb 450 (read 14.12.2026).
   - OFTC: one step is on its web page, which the card opens.
   - hackint: not in Chat yet. IRCnet and EFnet (not in the list yet) have no way to reserve a name at all.
 - Chat makes the password and soju keeps it, so every connection after that logs in by itself. You never type it:
-  ⋯ › Show the password shows it when you need it (another app, a phone). Not now on the card means it isn't asked
-  again.
+  ⋯ › Show the password shows it when you need it (another app, a phone). Not now on the offer means it isn't asked
+  again; on the code, it is asked again the next time Chat opens, as the mail may still be on its way.
 - **A name someone else has.** Chat says so where it happens: on that network you're `aurora_` for the moment, and
   the card offers to pick another name there or keep that one. Your other networks keep the name you chose.
 

@@ -135,7 +135,6 @@ class Network(threading.Thread):
         self.q = queue.Queue()
         self.sess = None
         self.monitored = set()
-        self.new = False            # added to soju now: its first join, when a reservation is offered (#5158)
         self.names = Names(self)
 
     @property
@@ -207,7 +206,6 @@ class Network(threading.Thread):
                 attrs = {"name": self.key, "host": self.info["host"], "port": str(self.info["port"]),
                          "tls": "1" if self.info.get("tls", True) else "0", "nickname": d.nick, "realname": d.nick}
                 net = {"id": b.add_network(**attrs)}
-                self.new = True
                 end = time.monotonic() + CONNECT_WAIT
                 while time.monotonic() < end:
                     state = next((n.get("state") for n in b.networks() if n["id"] == net["id"]), "")
@@ -247,9 +245,7 @@ class Network(threading.Thread):
         self.sess.send(f"WHOIS {self.sess.nick}")      # logged in? 330 tells (_track), whoever reserved the name
         self.nickname()
         self.names.burst()
-        if self.new:
-            self.new = False
-            self.names.first()
+        self.names.first()      # never offered here yet (a first join; or Chat stopped before it was): offered now
 
     def _reconnect(self):
         try:
@@ -321,17 +317,21 @@ class Network(threading.Thread):
     def nickname(self, why=""):
         """What the network calls one, and whether it is what one asked for: a name taken there gets a _ from soju."""
         now = self.sess.nick
-        self.emit("nick", nick=now, wanted=self.wanted, taken=now.lower() != self.wanted.lower(), why=why)
+        # The name chosen for every network is never "taken", even where another was kept (it came free since)
+        taken = now.lower() not in (self.wanted.lower(), self.d.nick.lower())
+        self.emit("nick", nick=now, wanted=self.wanted, taken=taken, why=why)
 
     def rename(self, nick):
         """Another name here, or the one the network gave kept: soju keeps it for the next connection too."""
         nick = nick.strip()
         if not re.fullmatch(r"[A-Za-z\[\]\\`^{}_|][A-Za-z0-9\[\]\\`^{}_|-]{0,31}", nick):
             raise ValueError("Letters, numbers, _ and - only, starting with a letter.")
-        self.d.state.setdefault("nicks", {})[self.key] = nick
-        self.d._save()
+        with self.d.lock:
+            self.d.state.setdefault("nicks", {})[self.key] = nick
+            self.d._save()
         if nick == self.sess.nick:
-            self.sess.send(f"PRIVMSG BouncerServ :network update -nick {nick}")
+            # Kept as Chat's choice only: telling soju (network update -nick) would reconnect the network, and its
+            # _ comes back by itself while the name stays taken
             self.nickname()
         else:
             self.sess.send(f"NICK {nick}")      # soju passes it on and keeps it as the network's nickname

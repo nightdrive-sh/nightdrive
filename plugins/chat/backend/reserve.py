@@ -13,7 +13,8 @@ own data) for when the user asks to see it. NickServ's words never reach the win
 (the replies to REGISTER carry the password on Libera), and the state they lead to is told as a "reserve" event.
 
 States (state.json's "names", one per network): offer, code, link, browser, done (said once, then seen), none and
-unknown (said once, then seen), later (the user said Not now), asking (a reply awaited: not kept over a restart).
+unknown (said once, then seen), later (the user said Not now), code-later (Not now while the code was awaited: asked
+again the next time Chat opens), asking (a reply awaited: not kept over a restart).
 """
 
 import json
@@ -64,8 +65,9 @@ class Names:
         return self.d.state.setdefault("names", {}).get(self.net.key, {})
 
     def _set(self, **st):
-        self.d.state.setdefault("names", {})[self.net.key] = st
-        self.d._save()
+        with self.d.lock:
+            self.d.state.setdefault("names", {})[self.net.key] = st
+            self.d._save()
         self.tell()
 
     def _secrets(self):
@@ -77,12 +79,23 @@ class Names:
             return path, {}
 
     def _keep(self, account, pw):
-        path, kept = self._secrets()
-        kept[self.net.key] = {"account": account, "password": pw}
-        fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            json.dump(kept, f)
-        os.replace(path + ".tmp", path)
+        """pw None takes this network's password out."""
+        with self.d.lock:
+            path, kept = self._secrets()
+            if pw is None:
+                kept.pop(self.net.key, None)
+            else:
+                kept[self.net.key] = {"account": account, "password": pw}
+            fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                json.dump(kept, f)
+            os.replace(path + ".tmp", path)
+
+    def _forget(self):
+        """A REGISTER refused: its password worked nowhere. soju saved it as the login when it was sent, so soju's
+        is taken back too, or every connection would try it (and Libera from a VPN would refuse it)."""
+        self._keep("", None)
+        self.net.sess.send("PRIVMSG BouncerServ :sasl reset")
 
     # -- told
     def tell(self):
@@ -121,6 +134,8 @@ class Names:
         if st.get("state") == "asking":
             self._set(**{**st, "state": "offer" if st.get("stage") == "register" else "code",
                          "error": "No answer came: try again."})
+        elif st.get("state") == "code-later":      # Not now while the mail was on its way: asked again
+            self._set(**{**st, "state": "code"})
         elif st.get("state") in SHOWN:
             self.tell()
 
@@ -134,11 +149,17 @@ class Names:
     # -- the user's answers (on the network's thread)
     def reserve(self, email):
         email = email.strip()
+        if self.pending or self.state.get("state") not in ("offer", "later", ""):
+            return          # a second press, or one asked already: one REGISTER at a time
         if not EMAIL.match(email):
             raise ValueError("That doesn't look like an e-mail address.")
         if self.conf.get("how") not in ("code", "link", "browser"):
             raise ValueError(self.why(self.net.info.get("name", self.net.key)))
-        pw, account = password(), self.net.sess.nick
+        # A try that got no answer may still have registered: the same password again, so the two can't differ
+        account = self.net.sess.nick
+        kept = self._secrets()[1].get(self.net.key) or {}
+        pw = kept.get("password") if kept.get("account") == account else None
+        pw = pw or password()
         self._keep(account, pw)
         self.net.sess.send(f"PRIVMSG NickServ :REGISTER {pw} {email}")
         self._ask("register")
@@ -147,6 +168,8 @@ class Names:
     def code(self, code):
         code = code.strip()
         st = self.state
+        if self.pending or st.get("state") != "code":
+            return
         if not code or " " in code:
             raise ValueError("The code is one word, as the mail has it.")
         line = self.conf.get("verify", "VERIFY REGISTER {account} {code}").format(account=st.get("account", ""), code=code)
@@ -156,8 +179,11 @@ class Names:
 
     def dismiss(self):
         st = self.state
-        # Not now on the offer or the code: not asked again (the card is gone); on what was only said: seen
-        self._set(**{**st, "state": "later" if st.get("state") in ("offer", "code", "asking") else "seen", "error": ""})
+        # Not now on the offer: not asked again. On the code: asked again the next time Chat opens, as the mail may
+        # still be on its way and the registration lapses without it. On what was only said: seen
+        now = st.get("state")
+        later = "later" if now == "offer" else "code-later" if now in ("code", "asking") else "seen"
+        self._set(**{**st, "state": later, "error": ""})
         self.pending = None
 
     def show_password(self):
@@ -195,6 +221,7 @@ class Names:
                 url = (URL.search(text) or [None])[0] if how == "browser" else None
                 self._set(**{**st, "state": how, "url": (url or self.conf.get("url", "")).rstrip(".,)"), "error": ""})
             else:
+                self._forget()
                 self._set(**{**st, "state": "offer", "error": said(p["lines"]) or f"{name} didn't take it."})
         elif VERIFIED.search(text):
             self._set(**{**st, "state": "done", "error": ""})

@@ -53,6 +53,7 @@ class Chatd:
         self.soju = None if addr else Soju(home)
         self.nets = {}
         self._out = threading.Lock()
+        self.lock = threading.RLock()       # state.json and names.json: changed and saved from the networks' threads
         self._fetching = False
         self.suggested = []
 
@@ -73,10 +74,13 @@ class Chatd:
             return default
 
     def _save(self):
-        tmp = self.statefile + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(self.state, f)
-        os.replace(tmp, self.statefile)
+        # Each network's thread saves too (its name, its reservation, #5158): one at a time, the dict copied whole
+        with self.lock:
+            text = json.dumps(self.state)
+            tmp = self.statefile + ".tmp"
+            with open(tmp, "w") as f:
+                f.write(text)
+            os.replace(tmp, self.statefile)
 
     def closed(self, key, nick, latest):
         """A conversation the user closed stays closed until someone writes in it again."""

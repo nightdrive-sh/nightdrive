@@ -200,9 +200,13 @@ class ChatdTest(unittest.TestCase):
             d.cmd(cmd="reserve", network="testa", value="not an address")
             self.assertIn("e-mail", d.expect(lambda e: e["event"] == "failed", what="a bad address")["why"])
             d.cmd(cmd="reserve", network="testa", value=email)
+            d.cmd(cmd="reserve", network="testa", value=email)      # pressed twice: one REGISTER, one password
             got = d.expect(lambda e: e["event"] == "reserve" and e["state"] == "code", 30, "asked for the code")
             self.assertEqual("", got["error"])
             code = re.search(r"Verification code: (\S+)", self.net.mail.wait(email)).group(1)
+            time.sleep(2)
+            self.assertEqual(1, len([m for m in self.net.mail.mails if email in m["to"]]))
+            self.assertFalse([e for e in d.seen if e["event"] == "reserve" and e["error"]])
 
             d.cmd(cmd="code", network="testa", value="wrong" + code)
             got = d.expect(lambda e: e["event"] == "reserve" and e["state"] == "code" and e["error"], 30, "a wrong code")
@@ -291,6 +295,44 @@ class ChatdTest(unittest.TestCase):
             self.assertFalse([e for e in d.seen if e["event"] == "reserve" and e["state"]])    # said once
         finally:
             d.stop()
+
+    def test_reservation_refused_waits_and_comes_back(self):
+        """reserve.py's answers without a network (#5158's review): a refused REGISTER takes its password back from
+        names.json and soju; Not now on the code asks for it again the next time; a code is only taken when asked."""
+        import reserve
+        home = os.path.join(self.tmp, "fake")
+        os.makedirs(home)
+        sent, told = [], []
+        d = type("D", (), {})()
+        d.home, d.state, d.lock, d.nick = home, {}, threading.RLock(), "aurora"
+        d._save = lambda: None
+        sess = type("S", (), {"nick": "aurora", "send": lambda self, line: sent.append(line)})()
+        net = type("N", (), {"key": "testa", "d": d, "sess": sess, "info": {"name": "TestA", "reserve": {"how": "code"}},
+                             "emit": lambda self, ev, **kw: told.append((ev, kw))})()
+        names = reserve.Names(net)
+        names.first()
+        names.code("abc")                                   # no code asked yet: nothing sent
+        self.assertEqual([], sent)
+        names.reserve("a@example.test")
+        names.reserve("a@example.test")                     # a second press while the first is awaited
+        self.assertEqual(1, len([s for s in sent if "REGISTER" in s]))
+        names.heard("aurora is already registered.")
+        names.pending["last"] -= 10
+        names.tick()
+        self.assertEqual(("offer", "aurora is already registered."), (names.state["state"], names.state["error"]))
+        with open(os.path.join(home, "names.json")) as f:
+            self.assertNotIn("testa", json.load(f))
+        self.assertIn("PRIVMSG BouncerServ :sasl reset", sent)
+
+        names.reserve("a@example.test")
+        names.heard("A passcode has been sent to a@example.test.")
+        names.pending["last"] -= 10
+        names.tick()
+        self.assertEqual("code", names.state["state"])
+        names.dismiss()                                     # Not now while the mail is on its way
+        self.assertEqual("", told[-1][1]["state"])
+        names.burst()                                       # Chat opened again
+        self.assertEqual("code", told[-1][1]["state"])
 
     def test_own_soju_in_its_folder(self):
         """Without --addr chatd keeps a soju of its own: started (no systemd here: the tests have no desktop), an
