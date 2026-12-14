@@ -57,6 +57,7 @@ QtObject {
                 const answers = r.in_reply_to.replace(/[<>\s]/g, "")
                 if (answers && all.some(m => m.id === answers)) composer.replyId = answers
                 showCompose()
+                if (answers) markOutside(answers)
                 warnTwins(all, answers, d.id)
             })
             return
@@ -77,6 +78,27 @@ QtObject {
             showCompose()
             warnTwins(all, last.id, "")
             if (mode === "claude") composer.rewrite()
+        })
+    }
+    // A reply Claude proposed in its pane (OfferReply.qml, #5133), to check and send: the fields are the mail's own
+    // (lib/chat_offer.py), and its receivers from outside the thread stay marked. False when another is being written.
+    function composeProposed(offer) {
+        if (composeWin.visible) { oneAtATime(); win.say("Send or close the message you are writing first"); return false }
+        composer.start("Reply", offer.fields)
+        composer.replyId = offer.message
+        composer.outside = offer.outside
+        composer.failed = false
+        composer.status = "Claude wrote this: read it before sending"
+        showCompose()
+        nm.show(offer.thread, m => { if (composeWin.visible && composer.replyId === offer.message) warnTwins(m, offer.message, "") })
+        return true
+    }
+    // A draft taken up again whose reply Claude had proposed: the receivers it added are still marked
+    function markOutside(answers) {
+        const mine = composer.message
+        nm.nightmail(["chat", "outside", answers], t => {
+            if (mine !== composer.message) return
+            try { composer.outside = JSON.parse(t).outside } catch (e) {}
         })
     }
     // The messages of the thread the keys act on (the one selected, or the one the list stands on), which needn't be the
@@ -222,8 +244,9 @@ QtObject {
     // Without its windows Mail quits, once what it saves, sends, moves and throws away is done (or failed, and waits in Drafts
     // or the outbox). Not before a window has been in use: started for a message alone, it has none until it is asked.
     property bool used: false
+    property var quitting: () => Qt.quit()      // shell.qml: once what is written to Claude is on the disk (AppDraft)
     function composeEnded() {
-        if (used && !win.visible && !composeWin.visible && autosave.idle && !throwing.length && !outbox.busy && !win.operations.steps.working && !queue.length) Qt.quit()
+        if (used && !win.visible && !composeWin.visible && autosave.idle && !throwing.length && !outbox.busy && !win.operations.steps.working && !queue.length) quitting()
     }
     // Asked for nothing (a reload while the last message went): no process is left without a window
     readonly property Timer unused: Timer {

@@ -68,6 +68,14 @@ function refLinks(md, refs) {
         : piece.replace(refs, (all, id) => "[" + all + "](ref:" + encodeURIComponent(id) + ")")).join("")
 }
 
+// html() with no link but an app's own (ref:): any other's address is shown after its text, as text (#5133). For a Claude
+// that reads what strangers write: an address it was talked into writing could carry what it has read away at a click,
+// and a label hides where it goes.
+function refsOnly(rich) {
+    return rich.replace(/<a href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (all, url, label) =>
+        /^ref:/.test(url) ? all : /^tag:/.test(url) || label === url ? label : label + " (" + url + ")")
+}
+
 // A command written inline (`sudo rpm -e …`) as a fenced block of its own, so ClaudeReply gives it a copy button
 // (#4153): Claude's question card names the command the user should run, and selecting it out of a sentence was the
 // only way to copy it. A span counts as a command when it has a space and is at least LIFT_MIN long; a short `-e` or

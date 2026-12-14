@@ -46,6 +46,15 @@ QtObject {
 
     function pressed(e) {
         const k = e.key
+        // ⌘J is the window's (Claude, #5133): never a plain j here
+        if (k === Qt.Key_J && e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { e.accepted = false; return }
+        // Claude alone on show: the list and the thread are out of sight, so no key may reach them (d would trash)
+        if (win.covered) {
+            if (k === Qt.Key_Escape) win.showClaude(false)
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter) win.claudeKeys()
+            e.accepted = !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
+            return
+        }
         win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
         win.option.pressed(e)          // a Mac layout's ⌥ (AppOption): ⌥F
         if (win.searcher.optionKey(e)) return

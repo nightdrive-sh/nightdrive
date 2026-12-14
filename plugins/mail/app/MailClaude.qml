@@ -1,0 +1,80 @@
+import QtQuick
+import Quickshell
+import qs.kit
+
+// Claude beside the thread (#5133): the kit's ClaudeChat over `nightmail chat` (lib/mail_chat.py), one conversation for
+// Mail. What is written goes with what is on show: the account, the folder, the open thread, the picked ones and the search.
+// What Claude reads is written by anyone, so assume that some mail steers it: it changes nothing itself, what it proposes
+// waits in a card for the user's press (ClaudeOffers.qml), and in what it writes only threads are links (refsOnly).
+ClaudeChat {
+    id: pane
+    required property var win
+    required property var writer            // Writing.qml
+    required property var ops               // Actions.qml
+    signal openThread(string id)
+    command: [Quickshell.shellDir + "/../bin/nightmail"]
+    failure: "That didn't work: nightmail log says why."
+    canArgs: ["chat", "can"]
+    chat: can && !intro.visible ? ["chat"] : []
+    where: "mail"
+    watches: true
+    refsOnly: true
+    sayWith: about
+    emptyTitle: "Ask Claude about your mail"
+    emptyText: "Which threads wait for your answer, what someone promised, where a receipt is, what a long thread says. "
+               + "It can propose threads to archive and a reply: you accept, and you send. It deletes nothing."
+    startHint: "Which of these wait for my answer?"
+    onOpenRef: id => openThread(id.replace(/^thread:/, ""))
+    refTip: id => {
+        const t = known[id.replace(/^thread:/, "")]
+        return t ? t.from.replace(/\s+/g, " ") + ": " + (t.subject || "(no subject)") : ""
+    }
+
+    // What a link leads to, as the index has it: a link's words are Claude's
+    property var known: ({})
+
+    function about() {
+        const t = win.picked.length || win.listOnly ? null : win.threads[win.current]
+        return ["--account=" + win.account.id, "--folder=" + win.folders[win.folder].dir, "--open=" + (t ? t.thread : ""),
+                "--picked=" + win.picked.join(","), "--search=" + win.searcher.text]
+    }
+    // Into the pane: what must be answered first has the keys
+    function takeKeys() { if (intro.visible) intro.forceActiveFocus(); else focusForward() }
+
+    // What it has proposed and read: asked again as the conversation goes on, as each of its steps is a line there
+    property var proposed: []
+    property var counted: ({ threads: [], left: 0 })
+    function readOffers() { cli.run(["chat", "offers"], d => { if (d) { proposed = d.offers; counted = d.read; known = Object.assign({}, known, d.threads) } }) }
+    onInfoChanged: if (can) readOffers()
+    AppCli { id: cli; command: pane.command }
+
+    over: [
+        ClaudeOffers {
+            width: parent.width
+            most: pane.height * 0.5
+            c: pane.c
+            win: pane.win
+            offers: pane.proposed
+            read: pane.counted
+            running: pane.working
+            acts: acts
+            onDone: pane.readOffers()
+            onOpenThread: id => pane.openThread(id)
+        }
+    ]
+    OfferActs { id: acts; win: pane.win; ops: pane.ops; writer: pane.writer; command: pane.command }
+
+    ClaudeIntro {
+        id: intro
+        // Until the user has said yes to it once, and whenever Access keeps mail from Claude
+        visible: closed || !pane.win.settings.claudeChat
+        closed: pane.canInfo.read === "no"
+        asks: pane.canInfo.read === "ask"
+        anchors.fill: parent
+        anchors.topMargin: 44
+        anchors.margins: 1
+        c: pane.c
+        onStart: { pane.win.setting("claudeChat", true); Qt.callLater(pane.focusField) }
+        onLeave: pane.leave()
+    }
+}

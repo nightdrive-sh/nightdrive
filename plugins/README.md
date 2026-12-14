@@ -405,6 +405,8 @@ card, undo, timeouts).
 | `image` | Optional: the field of the command's JSON output that holds a picture, `{"mimeType": "image/png", "data": "<base64>"}`. Claude gets it as an image, and the rest of the output as text (`windows_view`) |
 | `env` | Optional: a `NIGHTDRIVE_…` variable the tool is listed only with, set in the server's environment by whoever starts it: `ask_attachment` is on Ask Claude's server alone, which names the conversation's attachments with `NIGHTDRIVE_ASK_ATTACHMENTS`, and no other session has it |
 | `area` | The row in Settings › Claude › Access it belongs to: `mail`, `contacts`, `calendar`, `tasks`, `notes`, `deck`, `ferry`, `home-assistant`, `notifications`, `inbox`, `signals`, `appearance`, `sound-display`, `screen`, `apps-files`, `printing`, `software`, or the plugin's own id. A plugin from outside this repository: its own id only |
+| `asks_once` | Optional, for `read`: argv that prints a key (one line). While Access says Ask, the user's answer on the card, yes or no, covers every such call of the area in that conversation with the same key: Mail's own Claude asks once for each message the user writes (`nightmail chat turn`). Without a key each call asks |
+| `needs` | Optional: `"modify"` (or `"read"`, `"delete"`) leaves the tool out also while Access says No to that right: Mail's proposals are `read`, as they change nothing, but pointless without Modify |
 | `timeout` | Optional: seconds before it's stopped (30, at most 300) |
 | `stops_on_cancel` | Optional: `true` stops the command when Claude Code cancels the call (Esc): for one that waits before it acts, as the window tools wait for the user to stop typing. Without it a cancelled command runs to its end |
 

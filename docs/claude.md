@@ -126,6 +126,13 @@ selected, it asks what to write.
   connectors, and nothing is saved as a session.
 - **The clipboard** gets its own content back, and Claude's text isn't kept in the clipboard history.
 
+## Claude beside an app's own work
+
+Notes, Mail, Home, Story and Forge have a Claude of their own on ⌘J (in Tasks, the Project Manager): a conversation beside what
+you are doing, with that app's tools only. In Mail it searches, reads and proposes; you accept, and you send. While
+Access › Mail › Read is Ask, one yes there covers what it reads for the message you just wrote, and the next message asks
+again ([Mail](../plugins/mail/README.md#claude-beside-the-list)).
+
 ## Signing in again
 
 Claude Code's sign-in ends after a while. In its last days Claude writes, Ask Claude, Mail and Translate give a

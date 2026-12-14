@@ -41,7 +41,7 @@ ShellRoot {
                 edit.textFormat = TextEdit.RichText
                 edit.text = html
                 edit.textFormat = TextEdit.MarkdownText
-                out[name] = { html: html, qt: edit.text, md: src }
+                out[name] = { html: html, qt: edit.text, md: src, refsOnly: Markdown.refsOnly(html) }
             }
             console.warn("RESULT " + JSON.stringify(out))
             Qt.quit()
@@ -73,6 +73,11 @@ CASES = {
     "tags": "#idea and #työ/koti, task #2016, page#part, `#code`, [#in a link](https://a.b/#x) (#paren)",
     # ClaudeReply.refs' links (#4117): an app's own names; a file's link stays its text
     "refs": "Draft [d3](ref:d3) and [a file](notes/x.md)",
+    # An app whose Claude reads what strangers write: no link but its own names (#5133)
+    "only_refs": ("[the thread](ref:thread%3A1) [your bank](https://evil.example/?d=482913) <https://evil.example/a> "
+                  "https://evil.example/b [write](mailto:petri@evil.example) ![x](https://evil.example/c.png) #tag "
+                  "[two\nlines](https://evil.example/e) <a href=\"https://evil.example/f\">raw</a> [x](REF:https://evil.example/g)\n\n"
+                  "| [cell](https://evil.example/h) |\n| --- |\n| [**b**](https://evil.example/i) |"),
     # #3209: pipe tables, aligned, with Markdown in their cells
     "table": ("Before\n| Task | What | Try |\n| :--- | :---: | ---: |\n| #1 | **bold** | `./play --skip` |\n"
               "| [site](https://a.b) | `a \\| b` and a\\|b | |\nshort | row\n\nAfter"),
@@ -200,6 +205,12 @@ class Lists(unittest.TestCase):
         html = self.out["refs"]["html"]
         self.assertEqual(re.findall(r'href="([^"]+)"', html), ["ref:d3"])
         self.assertIn("a file", html)
+
+    def test_only_refs_are_links_where_asked(self):
+        html = self.out["only_refs"]["refsOnly"]
+        self.assertEqual(re.findall(r'href="([^"]+)"', html), ["ref:thread%3A1"])
+        self.assertNotIn("<img", html)
+        self.assertIn("your bank (https://evil.example/?d=482913)", html)      # where it would have led, in sight
 
     def test_emphasis_stays_out_of_link_addresses(self):
         html = self.out["link_marks"]["html"]

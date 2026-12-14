@@ -133,8 +133,25 @@ ShellRoot {
         readonly property int foldersMin: 960
         readonly property int twoPanes: 720
         property var foldersChoice: null    // ⌘B's, over what the width says
-        readonly property bool showFolders: foldersChoice !== null ? foldersChoice : width >= foldersMin
+        readonly property bool showFolders: covered || crowded ? false : foldersChoice !== null ? foldersChoice : width >= (claudeShown ? claudeFoldersMin : foldersMin)
         readonly property bool onePane: width < twoPanes
+        // Claude beside the thread (MailClaude.qml, #5133), as Notes' beside its note: with it the folders make way up to
+        // claudeFoldersMin and the list up to claudeRoom, and in one pane so does all the rest
+        property bool claudeShown: false
+        readonly property int claudeFoldersMin: 1380
+        readonly property int claudeRoom: 1000
+        readonly property bool crowded: claudeShown && !onePane && width < claudeRoom
+        readonly property bool covered: claudeShown && onePane
+        readonly property bool claudeHere: claude.can && !claudeShown
+        function claudeKeys() { claude.takeKeys() }
+        function showClaude(on) {
+            claudeShown = on
+            if (on) Qt.callLater(claude.takeKeys); else list.forceActiveFocus()
+        }
+        // What made way for Claude is asked for: it comes back in its place
+        function roomForLists() { if (covered || crowded) showClaude(false) }
+        function askClaude(text) { showClaude(true); claude.send(text) }
+        function openThread(id) { if (covered) showClaude(false); reading.openThread(id) }
         property bool readerOpen: false     // in one pane: the thread shows instead of the list
         // Only the list on show: moving in it points at a thread without opening it, so passing one by doesn't mark it
         // read; Enter, → or a click opens it
@@ -204,13 +221,13 @@ ShellRoot {
         readonly property QtObject mailReading: reading
         function reload(keep) { reading.reload(keep) }
         function open(i, then) { reading.open(i, then) }
-        function openMessage(id, then) { reading.openMessage(id, then) }
+        function openMessage(id, then) { if (covered) showClaude(false); reading.openMessage(id, then) }
         // What a refresh brought is marked read once the thread can be seen in the active window (SeenOnShow.qml)
         SeenOnShow { id: seen; nm: nm; shown: reader.visible && reader.Window.active; onMarked: win.reload(true) }
 
         // Writing (Writing.qml) and its window (ComposeWindow.qml). compose and mailtoFields stay callable here: the
         // keys, IPC and Thread.qml's links (app.compose) ask for them on the window.
-        Writing { id: writer; win: win; composeWin: composeWin; outbox: outbox }
+        Writing { id: writer; quitting: () => claudeDraft.quit(); win: win; composeWin: composeWin; outbox: outbox }
         function compose(mode, msgs, fields) { writer.compose(mode, msgs, fields) }
         function mailtoFields(url) { return Mailto.fields(url) }
 
@@ -393,7 +410,7 @@ ShellRoot {
 
         // Mac Mail's keys, with ⌘⇧C (Ctrl+Shift+C) for Claude's reply. Nightdrive sends ⌘Z ⌘R ⌘F to apps as Ctrl+…, which are also the PC mail apps' keys;
         // ⌘N, ⌘B and ⌘⇧C arrive as Super (Meta) + the key. ⌘⏎ opens a terminal, so sending stays Ctrl+⏎.
-        Shortcut { sequences: ["/", "Ctrl+F"]; enabled: !sourcePanel.shown; onActivated: win.search.forceActiveFocus() }   // the source finds in itself
+        Shortcut { sequences: ["/", "Ctrl+F"]; enabled: !sourcePanel.shown; onActivated: { win.roomForLists(); win.search.forceActiveFocus() } }   // the source finds in itself
         // ⌥F: the search in all folders, or only the one picked (Search.qml)
         Shortcut { sequence: "Alt+F"; enabled: finder.on; onActivated: finder.toggle() }
         Shortcut { sequences: ["Meta+Shift+C", "Ctrl+Shift+C"]; onActivated: win.compose("claude") }
@@ -405,7 +422,13 @@ ShellRoot {
         Shortcut { sequence: "Ctrl+Q"; onActivated: writer.quit(false) }
         Shortcut { sequences: ["Meta+,", "Ctrl+,"]; onActivated: win.showSettings = !win.showSettings }
         Shortcut { sequence: "Ctrl+Z"; onActivated: ops.undo() }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.foldersChoice = !win.showFolders }
+        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: { const on = !win.showFolders; win.roomForLists(); win.foldersChoice = on } }
+        // ⌘J: Claude (MailClaude.qml), every app's key: shows it, goes to it, and from there hides it
+        Shortcut {
+            sequences: ["Ctrl+J", "Meta+J"]
+            enabled: content.enabled && !win.needsAccount
+            onActivated: claude.turn(win.claudeShown, on => win.showClaude(on))
+        }
         // ⌘⌥U: the open message's source, as Mac Mail's Raw Source (SourcePanel.qml, #5077)
         Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; enabled: !win.showSettings; onActivated: win.viewSource() }
         // The thread the keys are on, as r and f take it (Writing.withThread): the messages on show may be another's
@@ -433,12 +456,13 @@ ShellRoot {
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: !win.onePane || win.readerOpen
+                visible: !win.covered && (!win.onePane || win.readerOpen)
                 Thread {
                     id: reader
                     anchors.fill: parent
                     visible: win.picked.length === 0
                     back: win.onePane
+                    corner: claudeButton.visible ? width - claudeButton.x + 4 : 0
                     onGoBack: { win.readerOpen = false; win.list.forceActiveFocus() }
                     app: win; c: app.look; nm: app.mailer
                     messages: win.messages
@@ -453,6 +477,35 @@ ShellRoot {
                     onStopSorting: ops.stopSorting(win.openRule)
                 }
                 PickedPane { win: win; ops: ops }
+                // In the corner also over what is picked, and over an empty folder
+                ClaudeButton {
+                    id: claudeButton
+                    visible: win.claudeHere
+                    z: 3
+                    x: parent.width - width - (win.onePane ? 12 : c.pad + 16); y: win.barTop
+                    c: win.look
+                    tip: "Ask Claude about your mail"
+                    asks: claude.ask !== null
+                    onClicked: win.showClaude(true)
+                }
+            }
+
+            // A card with room around it, as Notes'
+            MailClaude {
+                id: claude
+                visible: win.claudeShown && can
+                Layout.fillWidth: win.onePane
+                Layout.preferredWidth: win.onePane ? -1 : Math.round(Math.min(460, (win.width - (sidebar.visible ? sidebar.width : 0) - threadList.width) * 0.48))
+                Layout.fillHeight: true
+                Layout.margins: 14
+                win: win; ops: ops; writer: writer
+                c: win.look
+                toast: toast
+                onHide: win.showClaude(false)
+                onLeave: win.list.forceActiveFocus()
+                onOpenThread: id => win.openThread(id)
+                // Asked while it is hidden: said once, and the button says it until it is answered
+                onAskChanged: if (ask && !win.claudeShown) win.say("Claude asks you something", { actions: [{ label: "Answer", run: () => win.showClaude(true) }] })
             }
         }
 
@@ -484,10 +537,21 @@ ShellRoot {
                                      Shared.like("open", "⏎", "Continue a draft (in Drafts)"), ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
                                      ["⌘⇧A", "Attach files"], Shared.like("paste", "⌘V", "Paste: copied files are attached"),
                                      ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], Shared.line("close", "Close (Esc Esc: throw away)")] },
+            { title: "Claude", keys: [Shared.line("claude", "Ask about your mail; in its field, hide it")] },
             { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], Shared.line("views", "Go to a folder"), Shared.like("back", "h  ←  Tab", "To the folders"), Shared.line("move", "In the folders: previous, next"), Shared.like("open", "l  →  ⏎  Tab", "Back to the list"), ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], Shared.line("newFolder", "New folder of your own"), ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], Shared.like("rename", "F2", "In the folders: rename your own folder (or double-click it)"), ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
         ]
 
         KeySheet { id: sheet; c: win.look; groups: win.keyHelp }
+    }
+
+    // What is written to Claude and not sent, on disk until it is (#5048)
+    AppDraft {
+        id: claudeDraft
+        name: "mail"
+        value: claude.unsent
+        put: saved => { claude.putBack(saved); return true }
+        leave: () => writer.quit(true)
+        onFailed: why => win.say(why, { danger: true })
     }
 
     ComposeWindow { id: composeWin; win: win; writer: writer }

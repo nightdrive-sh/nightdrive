@@ -43,13 +43,17 @@ def started():
     seen = mail_chat.load("seen")
     if seen.get("turn") != show["turn"]:
         seen = {"turn": show["turn"], "threads": [], "chars": 0, "left": 0, "finds": 0,
-                "known": seen.get("known", []), "read": seen.get("read", [])}
+                "known": seen.get("known", {}), "read": seen.get("read", [])}
     return show, seen
 
 
-def know(seen, threads):
-    """The threads of this conversation: only these can be read, proposed or answered"""
-    seen["known"] = list(dict.fromkeys(seen["known"] + threads))[-KNOWN:]
+def know(seen, found):
+    """The threads (rows) of this conversation: only these can be read, proposed or answered. Their subjects and senders too,
+    for the window to say where a link of Claude's leads"""
+    for r in found:
+        who = r["last"]["from"] if len(r["from"]) < 2 else ", ".join(r["from"])
+        seen["known"][r["id"].removeprefix("thread:")] = {"subject": r["subject"], "from": who}
+    seen["known"] = dict(list(seen["known"].items())[-KNOWN:])
 
 
 def maildirs():
@@ -145,7 +149,7 @@ def here(_):
         show, seen = started()
         wanted = list(dict.fromkeys([show["open"]] * bool(show["open"]) + show["picked"]))
         listed = {r["id"].removeprefix("thread:"): r for r in rows(wanted, show)}
-        know(seen, list(listed))
+        know(seen, listed.values())
         mail_chat.store("seen", seen)
         offers = mail_chat.load("offers").get("offers", [])
     dirs = maildirs()
@@ -173,7 +177,7 @@ def find(args):
                                                             "--query=sexp", asked).split()]
         total = int(notmuch("count", "--output=threads", *wide, "--query=sexp", asked).strip() or 0)
         out = rows(found, show)
-        know(seen, [r["id"].removeprefix("thread:") for r in out])
+        know(seen, out)
         seen["finds"] += 1
         mail_chat.store("seen", seen)
     return {"threads": out, "shown": len(out), "total": total, "note": browse.NOTE}

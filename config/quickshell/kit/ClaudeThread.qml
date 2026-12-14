@@ -55,6 +55,8 @@ Rectangle {
     property var refs: null           // ClaudeReply.refs, for the kit's own reply and your lines
     property var refTip: null         // ClaudeReply.refTip: a ref's tip (id => its words), the same in both
     signal openRef(string id)
+    property bool refsOnly: false     // ClaudeReply's: no link but refs, in your lines and a question too, and no files named
+    property alias over: overSlot.data     // an app's own between the thread and the field (Mail: what Claude proposes, #5133)
     property alias draft: field.text  // what is written, kept over a reload (ViewKeep, #4011)
     // The field has the keys, and where its cursor is: kept over a reload too (#4176). focus, not activeFocus, so a
     // window that loses the desktop's focus (as the old one does as a reload replaces it) still says so
@@ -319,13 +321,13 @@ Rectangle {
                     width: Math.min(implicitWidth, list.width * 0.85 - 28)
                     c: thread.c
                     content: said.parts.text
-                    links: true            // an address you wrote opens too (#3984)
+                    links: !thread.refsOnly    // an address you wrote opens too (#3984)
                     refs: thread.refs      // and an app's own names, as in its replies (#4148)
                     linkTip: thread.refTip ? link => link.startsWith("ref:") ? thread.refTip(decodeURIComponent(link.slice(4))) || "" : "" : null
                     linkMenu: linkMenu
                     onLinkActivated: link => {
                         if (link.startsWith("ref:")) thread.openRef(decodeURIComponent(link.slice(4)))
-                        else Qt.openUrlExternally(link)
+                        else if (!thread.refsOnly) Qt.openUrlExternally(link)
                     }
                     lineHeight: 1.3
                     font.pixelSize: Theme.size.text
@@ -354,7 +356,7 @@ Rectangle {
                     y: reply.implicitHeight + 10
                     width: parent.width
                     c: thread.c
-                    text: said.mine || said.tool || said.from ? "" : said.modelData.text || ""
+                    text: said.mine || said.tool || said.from || thread.refsOnly ? "" : said.modelData.text || ""
                 }
             }
             Loader {
@@ -408,9 +410,14 @@ Rectangle {
     Item {
         id: workingSlot
         anchors.left: list.left; anchors.right: list.right
-        anchors.bottom: permit.top; anchors.bottomMargin: 22     // 10 more over the field (Jari, #3885)
+        anchors.bottom: overSlot.top; anchors.bottomMargin: 22     // 10 more over the field (Jari, #3885)
         height: thread.working && thread.lines.length ? threadWorking.height + 14 : 0
         ClaudeWorking { id: threadWorking; c: thread.c; visible: parent.height > 0; anchors.bottom: parent.bottom }
+    }
+    Column {
+        id: overSlot
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: permit.top
+        anchors.leftMargin: 14; anchors.rightMargin: 14
     }
     ClaudeToEnd {
         c: thread.c
@@ -465,6 +472,9 @@ Rectangle {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: box.top
         anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.bottomMargin: visible ? 10 : 0
         onAnswered: (allow, chosen, request) => thread.answered(allow, chosen, request)
+        refsOnly: thread.refsOnly
+        refs: thread.refs
+        onOpenRef: id => thread.openRef(id)
         onLeave: thread.leave()
         onToField: thread.focusField()
     }
@@ -605,6 +615,7 @@ Rectangle {
             c: thread.c
             refs: thread.refs
             refTip: thread.refTip
+            refsOnly: thread.refsOnly
             onOpenRef: id => thread.openRef(id)
         }
     }

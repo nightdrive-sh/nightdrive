@@ -19,6 +19,8 @@ Column {
     property var linkMenu: null        // the thread's AppLinkMenu: a right click on a link opens it (#4085)
     property var refs: null
     property var refTip: null
+    // Only refs are links: a web or mail address is text, shown whole (Mail's Claude, #5133: Markdown.refsOnly)
+    property bool refsOnly: false
     // How a code block's lines wrap: anywhere by default, as code has long words; a command (Tasks' Yours to do,
     // #4463) wraps at a space where one is near, so "systemctl" isn't cut in two
     property int codeWrap: TextEdit.WrapAnywhere
@@ -28,7 +30,11 @@ Column {
     readonly property string refScheme: "ref:"
     function open(link) {
         if (link.startsWith(refScheme)) root.openRef(decodeURIComponent(link.slice(refScheme.length)))
-        else Qt.openUrlExternally(link)
+        else if (!root.refsOnly) Qt.openUrlExternally(link)
+    }
+    function html(md) {
+        const rich = Markdown.html(Markdown.refLinks(md, refs), c)
+        return refsOnly ? Markdown.refsOnly(rich) : rich
     }
     // AppText.linkTip: a ref's own tip, none on an address
     function tip(link) {
@@ -67,7 +73,7 @@ Column {
                 width: parent.width
                 c: root.c
                 rich: true
-                content: part.modelData.code ? "" : Markdown.html(Markdown.refLinks(part.modelData.text, root.refs), root.c)
+                content: part.modelData.code ? "" : root.html(part.modelData.text)
                 lineHeight: 1.3
                 font.pixelSize: root.textSize
                 linkMenu: root.linkMenu

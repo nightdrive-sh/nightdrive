@@ -25,6 +25,9 @@ Rectangle {
     signal leave()                      // Esc, or ← on the first button: the keys back to the window
     signal toField()                    // ↓: the keys on to the message field
     property real bodyMax: 24 * fontMetrics.lineSpacing     // the input shown all: its height at most, then it scrolls
+    property bool refsOnly: false       // ClaudeReply's: a question's links, an app's own alone (#5133)
+    property var refs: null
+    signal openRef(string id)
     property bool expanded: false       // Show all pressed: the whole input, not its first lines
     onExpandedChanged: if (!expanded) view.contentY = 0    // its first lines again, whatever the heights
     readonly property int shortLines: 6
@@ -220,10 +223,13 @@ Rectangle {
                 ClaudeReply {
                     width: parent.width
                     c: card.c
+                    refsOnly: card.refsOnly
+                    refs: card.refs
+                    onOpenRef: id => card.openRef(id)
                     text: Markdown.liftCommands(q.modelData.question || "")
                 }
                 // The pictures it names (/tmp/… screenshots), shown big on a click (#3893)
-                AppFileRefs { width: parent.width; c: card.c; text: q.modelData.question || "" }
+                AppFileRefs { width: parent.width; c: card.c; text: card.refsOnly ? "" : q.modelData.question || "" }
                 Flow {
                     width: parent.width
                     spacing: 8

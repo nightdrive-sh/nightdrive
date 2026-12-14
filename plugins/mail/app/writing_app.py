@@ -110,6 +110,9 @@ class Mail:
         (repo / "plugins").mkdir(parents=True)
         shutil.copytree(REPO / "plugins/mail", repo / "plugins/mail", symlinks=True)
         shutil.copytree(REPO / "config/quickshell", repo / "config/quickshell", symlinks=True)
+        # Offscreen has no layer shell, which the pictures in Claude's pane show big in (#5133): a stand-in, as draftapp.py's
+        (repo / "config/quickshell/kit/AppImagePreview.qml").write_text(
+            "import QtQuick\nItem { property var c; signal dismissed(); function open(l, i) {} }\n")
         (repo / "config/hypr/scripts").mkdir(parents=True)
         shutil.copy(REPO / "config/hypr/scripts/files_rules.py", repo / "config/hypr/scripts")     # lib/drafts.py, for discard
         self.app = repo / "plugins/mail/app"

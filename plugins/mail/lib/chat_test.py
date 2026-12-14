@@ -100,7 +100,7 @@ class Limits(chat_mailbox.Boxed):
         kept.write_text('{"mail": {"session": "1b4e28ba-2fa1-11d2-883f-0016d3cca427"}}')
         done = self.box.run("new")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(self.box.window("offers"), {"offers": [], "read": {"threads": [], "left": 0}})
+        self.assertEqual(self.box.window("offers"), {"offers": [], "threads": {}, "read": {"threads": [], "left": 0}})
         self.refused("hasn't written", "find", query="*")
 
 

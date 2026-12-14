@@ -27,6 +27,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | ⌘Z | Undo; what can't be undone says so, and a second ⌘Z tries it once more |
 | `s` | Select the thread and go on to the next, as in Files; `j` `k` then keep what is selected. `Esc` lets go |
 | ⇧↑ ⇧↓ ⌘A | Select several threads (Ctrl-click adds one) |
+| ⌘J | Claude beside the list, the keys in its field; in the field, hide it (below) |
 | ⌘⇧N | New folder of your own in the account shown (New folder under the folders too) |
 | ⌘⇧⌫ | Empty Trash, or in Spam empty Spam: asks first, and can't be undone (`d` in Trash deletes one for good). Mail that comes while it asks stays |
 
@@ -83,6 +84,19 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 - The reply shows first, with what Claude read: `Enter` puts it in place, ⌘⇧C writes another, `Esc` cancels. Nothing is sent before Ctrl+Enter.
 - The first ⌘⇧C asks what Claude reads: the whole thread (the best replies), or only the text you select. Settings (⌘,) changes it.
 - It needs Claude Code signed in. The reply is written by `claude -p` with no tools, not even your MCP servers or connectors, so a message can't steer it into using them.
+
+## Claude beside the list
+
+⌘J, or the robot in the window's top right corner, opens Claude beside your threads: "which of these wait for my answer?", "sum up this thread", "what did Olli promise and by when?", "find the receipts of November", "archive the newsletters". It knows the open thread, the selected ones, the folder and the search; the threads it names are links that open them.
+
+- Claude only reads and proposes. It has no tool that sends, deletes, moves, makes rules, saves attachments or opens addresses, and no commands, files or web. The first time, the panel says what it reads and where that goes.
+- Threads to archive, move or mark come as a card that lists each one, at most 100: click a box to leave one out, then accept. ⌘Z takes it back. Mail that came into a thread after the card stays. It never proposes Trash or Spam.
+- A reply comes as a card with its receivers and whole text. *Open to check and send* puts it in the writing window; before that it is nowhere, not even in Drafts. You send it with Ctrl+Enter.
+- A mail can try to mislead Claude, so a receiver who isn't in the thread shows in the warning colour on the card and in the writing window, and Ctrl+Enter asks once more. So does one that comes from a Reply-To of another address. Web and email addresses in its answers are plain text, not links.
+- For each message you write it searches up to 100 threads at a time and reads at most 30 (200 000 characters). A line over the field, counted by Mail, says how many it read and how many were left out; your next message lets it go on.
+- It looks in the account on show, or in others when you ask. Spam and Trash it reads only while you have that folder open.
+- Settings › Claude › Access › Mail applies: with Read at Ask, one card for each message you write; at No, the panel only says so. With Modify at No it proposes nothing. Mail Claude never gets, and codes and passwords, stay hidden as ever.
+- There is one conversation, kept when you close Mail; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md).
 
 ## Your own folders
 

@@ -8,7 +8,8 @@ import qs.kit
 // folders and the open thread.
 //
 // In one pane it fills the window, and while the thread shows it is there at no width: it keeps the keyboard, so j k
-// and the rest go on working from the thread.
+// and the rest go on working from the thread. So it does where it gives way to Claude beside the thread (win.crowded);
+// with Claude alone on show (win.covered) its keys do nothing (ListKeys.qml).
 //
 // While the folders hide, its head is Mail's logo, as Inbox's list has its own, with a search button and one for the
 // folders: the field takes the logo's line only while it is used (/, ⌘F, the button), and says which folder (#4404).
@@ -23,12 +24,13 @@ Rectangle {
     readonly property QtObject c: win.look
     readonly property alias list: list
     readonly property alias search: search
+    readonly property alias keyActs: keys       // ListKeys (tests)
     readonly property bool head: !win.showFolders
     readonly property bool searchShown: !head || search.activeFocus || search.text !== ""
     ListKeys { id: keys; win: root.win; ops: root.ops; writer: root.writer; panes: root.panes; sheet: root.sheet; reader: root.reader; cut: root.win.cuts }
     // A third of a wide window, up to 460: at 370 the names and subjects were cut short even in a big one (#4237)
-    Layout.preferredWidth: win.onePane ? (win.readerOpen ? 0 : -1) : Math.max(280, Math.min(460, win.width * 0.32 - 20))
-    Layout.fillWidth: win.onePane && !win.readerOpen
+    Layout.preferredWidth: win.onePane ? (win.readerOpen || win.covered ? 0 : -1) : win.crowded ? 0 : Math.max(280, Math.min(460, win.width * 0.32 - 20))
+    Layout.fillWidth: win.onePane && !win.readerOpen && !win.covered
     Layout.fillHeight: true
     clip: true
     color: "transparent"
@@ -52,6 +54,12 @@ Rectangle {
             AppIconButton {
                 c: root.c; glyph: "folder-tree"; tip: "Folders"; keys: "⌘B"; tipAlign: "right"
                 onClicked: win.foldersChoice = true
+            }
+            // The list alone: the window's corner is here
+            AppIconButton {
+                visible: win.onePane && win.claudeHere
+                c: root.c; glyph: "bot"; glyphSize: 16; tip: "Ask Claude about your mail"; keys: "⌘J"; tipAlign: "right"
+                onClicked: win.showClaude(true)
             }
         }
     }

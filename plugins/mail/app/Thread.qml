@@ -30,6 +30,8 @@ Flickable {
     // In a window too narrow for the list beside it, the thread has the window to itself: a back button first in the bar
     property bool back: false
     signal goBack()
+    // The window's top right corner is taken that far in: Claude's button (shell.qml, #5133). The bar ends before it
+    property real corner: 0
     // The message's text is selected with the mouse but never takes the keyboard (activeFocusOnPress: false): with the
     // focus in a TextEdit the window's keys (the list's arrows, shortcuts, Esc) stopped working until a click on the list.
     // So the window's key handler copies the selection on ⌘C (copy()), persistentSelection shows it without the focus,
@@ -206,7 +208,7 @@ Flickable {
         // Where it may start: after the back button, if there is one; in one pane the buttons are centred from there on
         // At the pane's indent as Notes' bar (#3977): from the centred page's edge New message left no room for the names
         readonly property real start: root.back ? backButton.x + backButton.width + 6 : c.pad + 6
-        readonly property real end: viewButton.visible ? browserButton.x - 12 : newButton.visible ? newButton.x - 12 : root.back ? root.width - 12 : page.x + page.width
+        readonly property real end: viewButton.visible ? browserButton.x - 12 : newButton.visible ? newButton.x - 12 : root.back ? root.width - root.corner - 12 : page.x + page.width
         readonly property real room: end - start
         readonly property bool full: fullBar.implicitWidth <= room
         readonly property bool lean: !full && shortBar.implicitWidth > room
@@ -252,7 +254,7 @@ Flickable {
         visible: root.messages.some(m => m.html !== "")
         z: 2
         // Over the page's right edge, short of New message
-        x: Math.min(page.x + page.width - width + 12, (newButton.visible ? newButton.x : root.width) - width - 12)
+        x: Math.min(page.x + page.width - width + 12, (newButton.visible ? newButton.x : root.width - root.corner) - width - 12)
         y: root.contentY + app.barTop
         implicitWidth: viewRow.implicitWidth + 24
         implicitHeight: 36
@@ -294,7 +296,7 @@ Flickable {
         id: newButton
         visible: !root.back
         z: 2
-        x: root.width - width - (c.pad + 16); y: root.contentY + app.barTop
+        x: root.width - width - (root.corner || c.pad + 16); y: root.contentY + app.barTop
         c: root.c; large: true; glyph: "plus"; label: "New message"; tip: "Write a new message"; keys: "⌘N"
         onClicked: app.compose("new")
     }

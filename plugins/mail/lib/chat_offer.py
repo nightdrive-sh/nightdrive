@@ -107,7 +107,7 @@ def propose(args):
                 skipped.append("thread:" + t)
                 continue
             r = chat_read.row(t, found[t])
-            listed.append({"thread": t, "subject": r["subject"], "from": r["last"]["from"] if len(r["from"]) < 2 else ", ".join(r["from"]),
+            listed.append({"thread": t, "subject": r["subject"], "from": r["from"],
                            "date": found[t][-1]["timestamp"], "messages": messages})
         if not listed:
             raise ChatError("Nothing to propose: none of these has anything to " + action + " (not in the inbox, marked "
@@ -197,12 +197,13 @@ def outside(mid):
 
 
 def window():
-    """What the window shows: the proposals that wait, and what was read for the last message"""
+    """What the window shows: the proposals that wait, what was read for the last message, and the threads found (threads:
+    their subjects and senders, by id)"""
     with mail_chat.alone():
         seen = mail_chat.load("seen")
         offers = [o for o in mail_chat.load("offers").get("offers", []) if o["state"] == "open"]
         now = mail_chat.load("showing").get("turn") == seen.get("turn")
-    return {"offers": offers, "read": {"threads": seen.get("threads", []) if now else [], "left": seen.get("left", 0) if now else 0}}
+    return {"offers": offers, "threads": seen.get("known", {}), "read": {"threads": seen.get("threads", []) if now else [], "left": seen.get("left", 0) if now else 0}}
 
 
 def settle(oid, state):

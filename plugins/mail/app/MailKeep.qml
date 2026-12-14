@@ -63,12 +63,12 @@ Scope {
                 search: w.search.text, searchCursor: w.search.cursorPosition, searchAll: w.searcher.all,
                 typing: w.search.focus, readerOpen: w.readerOpen, folders: w.foldersChoice, html: w.htmlMode,
                 listY: w.list.contentY - w.list.originY, readerY: w.readerView.contentY, compose: null,
-                throwing: root.writer.throwing
+                throwing: root.writer.throwing, claude: w.claudeShown
             }
             if (root.composeWin.visible) {
                 const f = root.fieldItem(root.composeField)
                 s.compose = { heading: root.composer.heading, fields: root.composer.fields(), replyId: root.composer.replyId,
-                              forwardId: root.composer.forwardId, showCc: root.composer.showCc,
+                              forwardId: root.composer.forwardId, outside: root.composer.outside, showCc: root.composer.showCc,
                               autoSaved: root.composer.autoSaved, saved: root.composeWin.autosave.saved,
                               held: root.writer.outbox.held,
                               field: root.composeField, cursor: f.cursorPosition }
@@ -86,6 +86,7 @@ Scope {
             root.win.searcher.all = k.searchAll !== false
             root.win.foldersChoice = k.folders === undefined ? null : k.folders
             root.win.readerOpen = !!k.readerOpen
+            root.win.claudeShown = !!k.claude
             if (k.compose) root.resumeCompose(k.compose)
             if (k.throwing && k.throwing.length) { root.writer.throwing = k.throwing; root.writer.throwAway(k.throwing) }
         }
@@ -120,6 +121,7 @@ Scope {
         composer.start(c.heading, c.fields)
         composer.replyId = c.replyId || ""
         composer.forwardId = c.forwardId || ""
+        composer.outside = c.outside || []
         composer.showCc = !!c.showCc || composer.cc.text !== ""
         writer.showCompose()
         composer.autoSaved = !!c.autoSaved

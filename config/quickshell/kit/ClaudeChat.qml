@@ -35,7 +35,7 @@ FocusScope {
     function look(then) {
         if (!canArgs.length) { if (then) then(); return }
         asker.run(canArgs, d => {
-            if (d) { can = d.can; why = d.why }
+            if (d) { can = d.can; why = d.why; canInfo = d }
             if (then) then()
         })
     }
@@ -69,6 +69,10 @@ FocusScope {
     // The app's own names in Claude's replies as links (#4118): refs a RegExp of them (ClaudeReply.refs), a click openRef
     property var refs: null
     signal openRef(string id)
+    property alias refTip: thread.refTip
+    property alias refsOnly: thread.refsOnly
+    property alias over: thread.over
+    property var canInfo: ({})            // all that canArgs answered: an app's own may say more (Mail: what Access allows)
 
     AppCli { id: asker; command: pane.command }
     AppCli { id: cli; command: pane.command; failure: pane.failure }

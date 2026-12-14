@@ -154,6 +154,17 @@ QtObject {
         else nm.show(t.thread, then)
     }
 
+    // Opens a thread by its id: a link in Claude's answer (MailClaude.qml), in the list on show or wherever it is
+    function openThread(id) {
+        if (!/^[0-9a-f]+$/.test(id)) return
+        const i = win.threads.findIndex(t => t.thread === id)
+        if (i >= 0 && !turning) { if (win.onePane) win.readerOpen = true; open(i); return }
+        nm.run(["search", "--output=messages", "--exclude=false", "thread:" + id], out => {
+            const first = out.split("\n")[0].trim().replace(/^id:/, "")
+            if (first) openMessage(first, () => {}); else win.say("That thread is gone")
+        })
+    }
+
     // Opens the thread of a message in the inbox (or wherever it is now, if it has left it), then calls then().
     property int finding: 0
     function openMessage(id, then) {
