@@ -1,16 +1,19 @@
 import QtQuick
 import Quickshell
-import qs.kit
+import qs
 
-// What Claude proposes (#5132), over its field: a card for each proposal that waits (OfferCard.qml), the newest last.
+// What Claude proposes, over ClaudeChat's field (its `over`): a card for each proposal that waits, the newest last
+// (Calendar's #5132, Files' #5154). The app gives the card (`cardType`: a Component whose item has offer, busy, keyRow,
+// keyAt, signals accept(items) and drop(which), and press() and dropKey() for the keys) and what its buttons do (`acts`:
+// accept(offer, items), drop(offer, which), busy: the proposal under way).
 // The keys stay in the field, and ⏎ there never accepts: ⇧Tab takes them to the newest card's buttons, as Mail's
 // (#5133). ↑ ↓ (k j) go through its changes and the cards, ⏎ accepts the one the keys are on, d (Del) drops it, ← → (h l)
 // choose between the buttons under a card, Esc goes back.
 Column {
     id: root
     required property QtObject c
-    required property var win
-    required property var acts              // OfferActs.qml
+    required property var acts
+    required property Component cardType
     property var offers: []
     property real most: 300                 // the cards' height at most, then they scroll
     signal leave()
@@ -92,13 +95,14 @@ Column {
                     required property var modelData
                     required property int index
                     width: cards.width
-                    sourceComponent: OfferCard {
-                        c: root.c; win: root.win; offer: slot.modelData
-                        busy: root.acts.busy === offer.id
-                        keyRow: slot.index === root.keyIndex ? root.keyRow : -2
-                        keyAt: root.keyAt
-                        onAccept: items => root.acts.accept(offer, items)
-                        onDrop: which => root.acts.drop(offer, which)
+                    sourceComponent: root.cardType
+                    onLoaded: {
+                        item.offer = Qt.binding(() => slot.modelData)
+                        item.busy = Qt.binding(() => root.acts.busy === slot.modelData.id)
+                        item.keyRow = Qt.binding(() => slot.index === root.keyIndex ? root.keyRow : -2)
+                        item.keyAt = Qt.binding(() => root.keyAt)
+                        item.accept.connect(items => root.acts.accept(slot.modelData, items))
+                        item.drop.connect(which => root.acts.drop(slot.modelData, which))
                     }
                 }
             }

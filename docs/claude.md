@@ -130,10 +130,12 @@ selected, it asks what to write.
 
 ## Claude beside an app's own work
 
-Notes, Mail, Home, Story and Forge have a Claude of their own on ⌘J (in Tasks, the Project Manager): a conversation beside what
+Notes, Mail, Calendar, Files, Home, Story and Forge have a Claude of their own on ⌘J (in Tasks, the Project Manager): a conversation beside what
 you are doing, with that app's tools only. In Mail it searches, reads and proposes; you accept, and you send. While
 Access › Mail › Read is Ask, one yes there covers what it reads for the message you just wrote, and the next message asks
-again ([Mail](../plugins/mail/README.md#claude-beside-the-list)).
+again ([Mail](../plugins/mail/README.md#claude-beside-the-list)). In Files the open folder and the selected files go with
+each message, and moves, renames and the trash are proposals you accept; a file you select outside the folders Claude
+can use goes as an attachment would ([Files](../plugins/files/README.md#claude-beside-the-files)).
 
 ## Signing in again
 

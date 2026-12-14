@@ -229,4 +229,13 @@ RowLayout {
         tip: root.app.previewShown ? "Hide the preview" : "Show the preview"; keys: "i"; tipAlign: "right"
         onClicked: root.app.previewChoice = !root.app.previewShown
     }
+    // Claude (#5154), last at the top right as in every app that has it; in its pane's heading while that shows
+    ClaudeButton {
+        Layout.leftMargin: 4
+        visible: root.app.claudeHere
+        c: root.c
+        tip: "Ask Claude about these files"
+        asks: root.app.claudeAsks
+        onClicked: root.app.showClaude(true)
+    }
 }

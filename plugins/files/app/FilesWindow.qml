@@ -420,11 +420,20 @@ FloatingWindow {
     Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
     Shortcut { sequences: ["Ctrl+,", "Meta+,"]; enabled: !win.showSettings; onActivated: win.showSettings = true }
 
+    // Claude beside the files (FilesClaude.qml, #5154), as in Notes, Mail and Calendar: ⌘J shows it, goes to it, and
+    // from there hides it. The sidebar and the preview make way for it; a narrow window it covers
+    property bool claudeShown: false
+    readonly property bool claudeHere: claude.can && !claudeShown
+    readonly property bool claudeCovers: claudeShown && width < 720
+    readonly property bool claudeAsks: claude.ask !== null
+    function showClaude(on) { claudeShown = on; if (on) Qt.callLater(claude.takeKeys); else toList() }
+    Shortcut { sequences: ["Ctrl+J", "Meta+J"]; enabled: content.enabled; onActivated: claude.turn(win.claudeShown, on => win.showClaude(on)) }
+
     property var sidebarChoice: null
-    readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= 640
+    readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= (claudeShown ? 1000 : 640)
     property var previewChoice: null
     // In the columns the preview is their last slot, wide enough in any window
-    readonly property bool previewShown: previewChoice !== null ? previewChoice : columnsShown || width >= 900
+    readonly property bool previewShown: previewChoice !== null ? previewChoice : columnsShown || width >= (claudeShown ? 1600 : 900)
     onSidebarShownChanged: if (!sidebarShown) pane = "list"
     // The columns the list has room for (FileRow, FileList): the size, then the time, give way first
     readonly property int listWidth: list.width
@@ -440,7 +449,7 @@ FloatingWindow {
 
         Sidebar {
             Layout.preferredWidth: win.width < 800 ? 176 : 212
-            visible: win.sidebarShown
+            visible: win.sidebarShown && !win.claudeCovers
             c: win.look
             app: win
             bottomMargin: 18
@@ -448,6 +457,7 @@ FloatingWindow {
 
         FocusScope {
             id: listScope
+            visible: !win.claudeCovers
             Layout.fillWidth: true
             Layout.fillHeight: true
             focus: true
@@ -483,11 +493,28 @@ FloatingWindow {
 
         Preview {
             id: preview
-            visible: win.previewShown && !win.columnsShown
+            visible: win.previewShown && !win.columnsShown && !win.claudeCovers
             Layout.preferredWidth: Math.min(340, Math.max(240, win.width * 0.26))
             Layout.fillHeight: true
             c: win.look
             app: win
+        }
+
+        // A card with room around it, as Calendar's; the whole window when it is narrow
+        FilesClaude {
+            id: claude
+            visible: win.claudeShown && can
+            Layout.fillWidth: win.claudeCovers
+            Layout.preferredWidth: win.claudeCovers ? -1 : Math.round(Math.min(440, Math.max(300, win.width * 0.34)))
+            Layout.fillHeight: true
+            Layout.margins: 14
+            win: win
+            c: win.look
+            toast: toast
+            onHide: win.showClaude(false)
+            onLeave: win.toList()
+            // Asked while it is hidden: said once, and the button says it until it is answered
+            onAskChanged: if (ask && !win.claudeShown) toast.show("Claude asks you something", { action: "Answer", run: () => win.showClaude(true) })
         }
     }
 
@@ -504,7 +531,8 @@ FloatingWindow {
             { title: "Marking", keys: [Shared.like("select", "s", "Mark, and on to the next"), Shared.like("select", "⇧↑ ⇧↓", "Mark on the way"), Shared.like("select", "⌘A", "Mark all"), ["Ctrl-click", "Mark one (⌘-click moves the window)"], ["⇧-click  ⌘⇧-click", "Mark up to it, add up to it"], Shared.line("close", "No marks")] },
             { title: "Changing", keys: [Shared.line("copy", "Copy (pastes as the paths in a terminal)"), Shared.line("cut"), Shared.line("paste", "Paste here"), Shared.like("delete", "d  Del", "To the trash, after asking (⏎ yes, Esc no)"), Shared.like("delete", "⌘⌫", "To the trash at once (⌘Z brings it back)"), Shared.line("rename"), Shared.like("new", "n  a", "New file (end with / for a folder)"), Shared.line("newFolder"), ["z", "Compress: zip, tar.gz, tar.xz, tar"], ["m", "Mail: attached to a new message"], ["⌘P", "Print: the printer, copies, pages, two-sided"], Shared.like("open", "⏎  e", "Extract an archive here (⌘O: open it in its app)"), Shared.like(["copy", "paste"], "c {then} p", "In an archive: take files out, into a folder"), Shared.line("undo"), ["⇧V", "Previous versions, from the backup (the folder's own with nothing picked)"], ["Right-click  Menu  ⇧F10", "What can be done to it, or here"]] },
             { title: "Places", keys: [["Tab", "Sidebar, list"], Shared.like(["move", "open", "back", "close"], "j k  l ⏎  h Esc {sidebar}", "Move, go there, back to the list"), Shared.line("views", "The sidebar's places, by their place"), ["⌘N", "A new window, in this folder"], ["⇧T", "A terminal in this folder"], ["b", "Bookmark the picked folder, or not"], ["{Drag}", "Onto a folder or the sidebar: moved; onto another disk or from another app: copied"], ["{⌥ Drag}", "Copied"], ["{Drag between its rows}", "A folder stays in the sidebar there, a bookmark"], ["{Drag in the sidebar}", "A folder to another place, or to the other group"]] },
-            { title: "Trash", keys: [["u", "Put back"], Shared.like("delete", "d", "Delete for good"), ["⌘⇧⌫", "Empty the trash"]] }
+            { title: "Trash", keys: [["u", "Put back"], Shared.like("delete", "d", "Delete for good"), ["⌘⇧⌫", "Empty the trash"]] },
+            { title: "Claude", keys: [Shared.line("claude", "Ask about the files open and selected; in its field, hide it"), ["⇧Tab", "To its proposals: ↑ ↓ a change, ⏎ accept, d drop"]] }
         ]
     }
 

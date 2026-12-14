@@ -1,0 +1,221 @@
+"""What Files' own Claude proposes (files_chat.py, #5154): moves, renames, new folders and trash, together as one plan
+(files_propose). Nothing here changes a file: a proposal is a file the window shows as a card (app/FileOfferCard.qml),
+and the user's press there makes it (chat_apply.py), with Files' own changes, so Files' Undo takes it back.
+
+A file's name or text can be anyone's words, so assume that one has talked Claude over. Then it can only fill such a
+card, and the card tells what is true of the disk, not what Claude says of it: each path is one this conversation was
+given (chat_read.known), and its kind, size and where it goes are read here, by the rules of Claude's own file tools
+(files_rules: the folders Claude can use, nothing hidden, nothing in mail, notes, projects or a git repository, not
+home's own folders). Its fingerprint (device, inode, size, modified) is kept: a file changed, moved or replaced after
+the proposal isn't touched, and nothing is ever written over (chat_apply.py)."""
+
+import os
+import secrets
+import stat
+import time
+from pathlib import Path
+
+import chat_guard
+import chat_read
+import files_chat
+from chat_guard import files_rules, rule
+from files_chat import ChatError
+
+MOST = 200            # changes in a proposal
+OPEN = 10             # proposals waiting at once: the oldest goes
+ACTIONS = ("move", "rename", "mkdir", "trash")
+
+
+def fingerprint(path):
+    st = path.lstat()
+    return {"dev": st.st_dev, "ino": st.st_ino, "size": st.st_size, "mtime": st.st_mtime_ns,
+            "kind": "link" if stat.S_ISLNK(st.st_mode) else "folder" if stat.S_ISDIR(st.st_mode) else "file",
+            "parent": str(path.parent.resolve())}
+
+
+def shown(path):
+    try:
+        return files_rules.shown(Path(path))
+    except ValueError:
+        return str(path)
+
+
+def source(arg, doing):
+    """An existing path a change takes: given in this conversation, and Claude's to change by the rules"""
+    path = rule(files_rules.checked, str(arg), moving=True, doing=doing)
+    if not chat_read.known(path) and not chat_read.known(chat_guard.absolute(arg)):
+        raise ChatError(f"{arg} isn't a path files_list, files_find, files_read or files_here gave in this conversation")
+    fp = fingerprint(path)
+    item = {"path": str(path), "from": shown(path), "kind": fp["kind"], "fp": fp}
+    if fp["kind"] == "folder":
+        item["files"] = files_rules.count(path)[0]
+    elif fp["kind"] == "file":
+        item["size"] = fp["size"]
+    return item
+
+
+def free(target):
+    if os.path.lexists(target):
+        raise ChatError(f"{shown(target)} exists already: nothing is written over. Pick another name, or ask the user")
+
+
+def move(c):
+    item = source(c.get("path"), "move anything out of there")
+    into, makes = rule(files_rules.destination, str(c.get("into") or ""))
+    target = into / Path(item["path"]).name
+    if Path(item["path"]).parent.resolve() == into:
+        raise ChatError(f"{item['from']} is in {shown(into)} already")
+    if item["kind"] == "folder" and (into == Path(item["path"]) or Path(item["path"]) in into.parents):
+        raise ChatError(f"{item['from']} can't go inside itself")
+    free(target)
+    return dict(item, to=str(target), to_shown=shown(target), **({"makes": str(into)} if makes else {}))
+
+
+def rename(c):
+    item = source(c.get("path"), "rename anything there")
+    name = rule(files_rules.valid_name, str(c.get("name") or ""))
+    target = Path(item["path"]).parent / name
+    if name == Path(item["path"]).name:
+        raise ChatError(f"{item['from']} has that name already")
+    free(target)
+    return dict(item, to=str(target), to_shown=shown(target))
+
+
+def mkdir(c):
+    path, makes = rule(files_rules.destination, str(c.get("path") or ""), new=True)
+    return {"path": str(path), "from": shown(path), "kind": "folder", "makes": str(path),
+            "fp": {"parent": str(path.parent)}}
+
+
+def trash(c):
+    return source(c.get("path"), "move anything there to the trash")
+
+
+def expand(changes):
+    """A change with paths (several moves into one folder, several to the trash) as one change each"""
+    out = []
+    for c in changes:
+        if isinstance(c, dict) and isinstance(c.get("paths"), list) and c.get("action") in ("move", "trash"):
+            out += [dict({k: v for k, v in c.items() if k != "paths"}, path=p) for p in c["paths"]]
+        else:
+            out.append(c)
+    return out
+
+
+def propose(args):
+    changes = args.get("changes")
+    if not isinstance(changes, list) or not changes:
+        raise ChatError("Give the changes")
+    changes = expand(changes)
+    if len(changes) > MOST:
+        raise ChatError(f"At most {MOST} changes in one proposal: propose the rest after the user has answered")
+    trashes = files_chat.rights().get("delete") != "no"
+    items = []
+    for n, c in enumerate(changes):
+        if not isinstance(c, dict) or c.get("action") not in ACTIONS:
+            raise ChatError(f"Change {n + 1}: action is move, rename, mkdir or trash")
+        if c["action"] == "trash" and not trashes:
+            raise ChatError("Settings › Claude › Access › Apps and files keeps the trash from you: propose none. "
+                            "Nothing proposed.")
+        try:
+            item = {"move": move, "rename": rename, "mkdir": mkdir, "trash": trash}[c["action"]](c)
+        except ChatError as error:
+            raise ChatError(f"Change {n + 1}: {str(error).rstrip('.')}. Nothing proposed.") from None
+        item.update(n=n, action=c["action"], state="open")
+        items.append(item)
+    taken = [i["path"] for i in items if i["action"] != "mkdir"]
+    targets = [i.get("to") or i["path"] for i in items if i["action"] != "trash"]
+    made = {i["path"] for i in items if i["action"] == "mkdir"}
+    if len(set(taken)) < len(taken) or len(set(targets) - made) < len([t for t in targets if t not in made]):
+        raise ChatError("A path is changed twice, or two changes end at one name: give each once. Nothing proposed.")
+    with files_chat.alone():
+        oid = put({"items": items}, str(args.get("replaces") or ""))
+    return {"proposal": oid, "changes": len(items),
+            "note": "Nothing has been changed: the user sees each change in a card and accepts it, or not."}
+
+
+def put(offer, replaces=""):
+    """The proposal among those that wait, in the place of the one it replaces. With files_chat.alone()"""
+    offers = files_chat.load("offers").get("offers", [])
+    if replaces and not any(o["id"] == replaces and o["state"] == "open" for o in offers):
+        raise ChatError(f"No proposal {replaces!r} waits: the user has answered it, or it isn't there. Propose without replaces.")
+    if any(o["id"] == replaces and any(i["state"] == "accepting" for i in o["items"]) for o in offers):
+        raise ChatError("The user is accepting that proposal now: propose without replaces, after files_here shows what was made.")
+    for o in offers:
+        if o["id"] == replaces:
+            o["state"] = "replaced"
+    offer.update(id=secrets.token_hex(4), state="open", made=int(time.time()))
+    offers.append(offer)
+    waiting = [o for o in offers if o["state"] == "open"]
+    for o in waiting[:-OPEN]:
+        o["state"] = "dropped"
+    files_chat.store("offers", {"offers": [o if o["state"] == "open" else brief(o) for o in offers[-50:]]})
+    return offer["id"]
+
+
+def brief(o):
+    """An answered proposal as Claude is told of it: what became of each change"""
+    return {"id": o["id"], "state": o["state"], "made": o["made"],
+            "items": [{k: i.get(k) for k in ("n", "action", "from", "to_shown", "state", "why") if i.get(k) is not None}
+                      for i in o.get("items", [])]}
+
+
+def summary():
+    return [brief(o) for o in files_chat.load("offers").get("offers", [])]
+
+
+def window():
+    with files_chat.alone():
+        return {"offers": [o for o in files_chat.load("offers").get("offers", []) if o["state"] == "open"]}
+
+
+def close(offers, hit):
+    """A proposal none of whose changes waits any more: answered, kept in brief"""
+    if all(i["state"] not in ("open", "accepting") for i in hit["items"]):
+        hit["state"] = "accepted" if any(i["state"] == "accepted" for i in hit["items"]) else "dropped"
+        offers[offers.index(hit)] = brief(hit)
+
+
+def claim(oid, which):
+    """The window's Accept: the changes that still wait in a proposal that still waits, marked accepting, so a second
+    press, or Claude's replaces meanwhile, makes nothing twice. [] when none is left"""
+    with files_chat.alone():
+        offers = files_chat.load("offers").get("offers", [])
+        hit = next((o for o in offers if o["id"] == oid and o["state"] == "open"), None)
+        found = [] if hit is None else [i for i in hit["items"] if i["state"] == "open" and (which == "all" or str(i["n"]) == which)]
+        for i in found:
+            i["state"] = "accepting"
+        files_chat.store("offers", {"offers": offers})
+        return [dict(i) for i in found]
+
+
+def settle(oid, results):
+    """What became of the claimed changes: {n: (state, why)}, accepted or open again with why"""
+    with files_chat.alone():
+        offers = files_chat.load("offers").get("offers", [])
+        hit = next((o for o in offers if o["id"] == oid and o.get("state") == "open"), None)
+        if hit is None:
+            return
+        for i in hit["items"]:
+            if i["n"] in results and i["state"] == "accepting":
+                i["state"], why = results[i["n"]]
+                if why:
+                    i["why"] = why
+                else:
+                    i.pop("why", None)
+        close(offers, hit)
+        files_chat.store("offers", {"offers": offers})
+
+
+def drop(oid, which):
+    """The user's No to one change (its n) or to all that wait: nothing on the disk changes"""
+    with files_chat.alone():
+        offers = files_chat.load("offers").get("offers", [])
+        hit = next((o for o in offers if o["id"] == oid and o["state"] == "open"), None)
+        found = [] if hit is None else [i for i in hit["items"] if i["state"] == "open" and (which == "all" or str(i["n"]) == which)]
+        for i in found:
+            i["state"] = "dropped"
+        if found:
+            close(offers, hit)
+            files_chat.store("offers", {"offers": offers})
+    return {"settled": bool(found)}

@@ -5,7 +5,7 @@ import qs.kit
 // Claude beside the calendar (#5132): the kit's ClaudeChat over `calendar chat` (lib/cal_chat.py), one conversation for
 // Calendar. What is written goes with what is on show: the view, its days, the picked day and calendar. An invitation
 // can put a stranger's words in an event, so assume that one steers Claude: it writes nothing itself. What it proposes
-// shows in the calendar faint (Proposals.js) and in a card here (OfferCards.qml), and only the user's press makes it
+// shows in the calendar faint (Proposals.js) and in a card here (OfferCard.qml in the kit's ClaudeOfferCards), and only the user's press makes it
 // (OfferActs.qml), with the calendar's own commands. No link in what it writes is followed (refsOnly).
 ClaudeChat {
     id: pane
@@ -50,14 +50,14 @@ ClaudeChat {
     readonly property alias offers: cards      // (the window's click on a proposal, tests)
 
     over: [
-        OfferCards {
+        ClaudeOfferCards {
             id: cards
             width: parent.width
             most: pane.height * 0.55
             c: pane.c
-            win: pane.win
             offers: pane.proposed
             acts: acts
+            cardType: Component { OfferCard { c: pane.c; win: pane.win } }
             onLeave: pane.focusField()
         }
     ]

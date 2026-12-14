@@ -10,7 +10,7 @@ Rectangle {
     id: root
     required property QtObject c
     required property var win
-    required property var offer             // { id, items: [{ n, action, state, title, start, end, all_day, calendar_name, to, scope, repeat_text, invited, shared }] }
+    property var offer: ({ items: [] })     // { id, items: [{ n, action, state, title, start, end, all_day, calendar_name, to, scope, repeat_text, invited, shared }] }
     property bool busy: false
     property int keyRow: -2                 // the keys' row (its index), the buttons' line (-1), or elsewhere (-2)
     property int keyAt: 0                   // the button on that line

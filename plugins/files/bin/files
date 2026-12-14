@@ -123,6 +123,7 @@ Usage: files [PATH | command]
   picker on|off  Files as the apps' Open and Save window, or GTK's again; picker remove, status [--json]
   pick [--folder] [START]  Files' Open window for a script: the paths picked, one a line (exit 1 cancelled,
                  2 no window); --multiple, --title T, --accept LABEL, --json
+  chat …         Claude beside the files (lib/files_chat.py): can, say, show, stop, new, and its tools
   restart, quit, log
   help           this text
 USAGE
@@ -137,6 +138,7 @@ case ${1:-open} in
   disable)    disable ;;
   picker)     shift; exec "$APP_DIR/lib/picker-setup" "$@" ;;
   pick)       shift; exec python3 "$APP_DIR/lib/pick.py" "$@" ;;
+  chat)       shift; exec python3 "$APP_DIR/lib/files_chat.py" "$@" ;;   # Claude beside the files (#5154)
   help|-h|--help) usage ;;
   restart|quit|log|settings) app_command "$@" ;;
   -*)         usage >&2; exit 2 ;;
