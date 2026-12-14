@@ -349,8 +349,9 @@ def cmd_setup(a):
     if restic.exists(cfg):
         print("Using the repository at %s." % a.repository)
     elif a.existing:
+        why = restic.why_not(cfg)       # before undo, which takes the password away
         undo()
-        print("Can't open the repository with that password (or there is none there).", file=sys.stderr)
+        print(why or "Can't open the repository: try again.", file=sys.stderr)
         return 1
     else:
         try:

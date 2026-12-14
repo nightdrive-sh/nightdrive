@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import testenv  # noqa: E402
@@ -214,6 +215,23 @@ class Whole(unittest.TestCase):
         self.assertEqual(self.setup()[0], 0)
         code, out = quiet(cli.main, ["setup", self.repo, "--password-cmd", "echo wrong", "--existing"])
         self.assertEqual(code, 1, out)
+        self.assertIn("That isn't the password", out)
+
+    def test_no_repository_for_an_existing_one(self):
+        code, out = quiet(cli.main, ["setup", self.repo, "--password-cmd", "echo pw", "--existing"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("There is no repository at %s." % self.repo, out)
+
+    def test_server_turning_us_away_is_not_a_wrong_password(self):
+        # A new computer whose key the server doesn't have (#1614): what ssh said, and no word of the password
+        said = ("subprocess ssh: box@box: Permission denied (publickey).\n"
+                "Fatal: unable to open repository at sftp:me@box:/x: unable to start the sftp session\n")
+        failed = subprocess.CompletedProcess([], 1, "", said)
+        with mock.patch.object(restic, "run", return_value=failed):
+            why = restic.why_not({"repository": "sftp:me@box:/x"})
+        self.assertTrue(why.startswith("Can't open the repository: box@box: Permission denied (publickey)."), why)
+        self.assertIn("(sftp me@box)", why)
+        self.assertNotIn("password", why)
 
     @unittest.skipIf(os.geteuid() == 0, "root writes into a read-only folder")
     def test_folder_not_made_is_not_an_existing_repository(self):

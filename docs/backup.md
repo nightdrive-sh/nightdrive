@@ -21,7 +21,8 @@ Setup makes the repository, puts a new password in the keyring and prints it onc
 manager**, as nothing in the backup can be read without it. It turns on the daily backup, too: the first starts an
 hour later unless you run it sooner, so look over what it leaves out (below) before then.
 
-- **A repository made before** (a new computer, a reinstall): `setup REPO --existing` asks for its password.
+- **A repository made before**: `setup REPO --existing` asks for its password. A new computer or a reinstall:
+  [below](#a-new-computer).
 - **The password from your password manager** instead of the keyring: `--password-cmd "op read op://Private/Backup/password"`.
 - **Other folders than your home**: `--path /srv/data` (again for more), or `path =` lines in the settings.
 
@@ -30,6 +31,24 @@ backups only (so nothing that mounts your files can delete them), give it a host
 add your key with `ssh-copy-id -s -i KEY.pub HOST`. A sub-account writes only under `/home`:
 `sftp:backup-box:/home/laptop`. The timer backs up with no one at the screen, so its key can't ask for a passphrase or
 an agent's approval (1Password's): give the host a key of its own without one (`IdentityFile`, `IdentitiesOnly yes`).
+
+### S3, B2 and rclone
+
+Setup asks for no keys: restic reads them from a file of its own kind, which the daily timer sees too. Keys only in
+your shell's environment (`AWS_ACCESS_KEY_ID`, `B2_ACCOUNT_ID`) work by hand, but not in the timer.
+
+- **S3**: the keys go in `~/.aws/credentials` (`chmod 600`), then `setup s3:https://s3.eu-central-1.amazonaws.com/BUCKET/laptop`:
+
+  ```ini
+  [default]
+  aws_access_key_id = …
+  aws_secret_access_key = …
+  ```
+
+- **B2**: by its S3 address (`s3:https://s3.REGION.backblazeb2.com/BUCKET/laptop`) and the same file, with an
+  application key as the two keys. `b2:` addresses read theirs only from the environment.
+- **Anything else rclone knows** (Google Drive, Dropbox, WebDAV): `sudo dnf install rclone`, `rclone config`, then
+  `setup rclone:REMOTE:laptop`.
 
 ## Is it working?
 
@@ -58,7 +77,80 @@ nightdrive backup fetch 1a2b3c4d ~/Documents/budget.md   # back, beside the pres
 ```
 
 `fetch` never writes over a file: a taken name gets the backup's date. With `--json` both print an object a line, as
-they go. Everything at once (a new computer) is `restore`, below.
+they go. Everything at once is the next section.
+
+## A new computer
+
+The files, the settings, the passwords in the keyring and the programs come back; about half an hour and the download.
+You need the repository's password and the server's, both from your password manager: the old computer's keyring and SSH
+keys are inside the backup.
+
+1. **Install Fedora and Nightdrive** ([Install](../README.md#install)), with **the same user name and password** as on
+   the old computer: links and settings have your home's path in them, and the old keyring opens with the old login
+   password. Reboot and log in, but don't join the Hub or open your apps yet: the old ones' files are coming.
+2. **Reach the repository** from a terminal. For a server over SSH, put its host in `~/.ssh/config` under the name it
+   had, with a new key, which `ssh-copy-id` takes there with the server's password (`-s` for a Storage Box):
+
+   ```sh
+   sudo dnf install restic rsync
+   ssh-keygen -t ed25519 -N "" -f ~/.ssh/new-computer
+   nano ~/.ssh/config        # Host backup-box, HostName, User, Port, IdentityFile ~/.ssh/new-computer
+   ssh-copy-id -s -i ~/.ssh/new-computer.pub backup-box
+   ```
+
+   S3 and rclone need their keys' file again ([above](#s3-b2-and-rclone)).
+3. **Restore** beside your home. Take the id of the old computer's latest backup from the list:
+
+   ```sh
+   nightdrive backup setup sftp:backup-box:/home/laptop --existing --no-timer
+   nightdrive backup snapshots
+   nightdrive backup restore 1a2b3c4d ~/restored
+   ```
+
+4. **Your own additions to Nightdrive** ([the local slots](make-it-yours.md)), if you have any, are in the old
+   `dotfiles`. List them, and copy what you want to `~/dotfiles`; leave `config/hypr/local.lua`, which is for the old
+   computer's screen and keyboard:
+
+   ```sh
+   cd ~/restored$HOME/dotfiles
+   git ls-files --others --exclude=__pycache__
+   ```
+
+5. **Move the files into place**, all but Nightdrive's own folder and what belongs to the old computer (its screens, its
+   mouse wheel, its backups' state), and reboot at once, so that no program writes its new settings over the old ones:
+
+   ```sh
+   cd ~/restored$HOME
+   s=/.local/state/nightdrive
+   rsync -aHX --remove-source-files --exclude=/dotfiles --exclude=$s/backup --exclude=$s/display \
+     --exclude=$s/arrangement --exclude=$s/virtual-displays --exclude=$s/mouse-scroll ./ ~/
+   ~/dotfiles/link.sh
+   sudo reboot
+   ```
+
+6. **Install the programs** you had and this computer doesn't. Look through `missing.txt` first: on a different kind
+   of computer, take out kernels and drivers.
+
+   ```sh
+   cd ~/restored$HOME/.local/state/nightdrive/backup/programs
+   comm -13 <(dnf repoquery --userinstalled --queryformat '%{name}\n' | sort) <(sort dnf.txt) > ~/missing.txt
+   sudo dnf install --skip-unavailable $(cat ~/missing.txt)
+   flatpak install --user flathub $(cat flatpak.txt)
+   ```
+
+   dnf names those it can't find: they came from a repository of their own (RPM Fusion, a COPR), which you add first.
+7. **Look around**, then remove `~/restored` and turn the daily backup on: `nightdrive backup timer on`.
+
+**What doesn't come back**: `/etc` (Wi-Fi networks, printers, other dnf repositories, a plugin's part there: run
+`nightdrive plugins install ID` again), and what the backup leaves out: caches, Steam's games, Garage's VMs, speech and
+language models. Log in to Tailscale again.
+
+**The old computer's backups** stay in the repository, apart from the new one's. With another name for the new computer
+nothing prunes them: `nightdrive backup restic forget --host OLD --keep-last 1 --prune` leaves only the last. With the
+same name the weekly prune thins them as before. `restore` without an id takes this computer's own latest, so give the id
+when you want the old one's.
+
+**Was the old one stolen?** Its SSH keys came back with your home: make new ones, and take the old ones off the servers.
 
 ## What it does
 
@@ -103,4 +195,4 @@ nightdrive backup restic mount ~/mnt        # restic itself on this repository: 
 ```
 
 A restore puts the files under their full path in the target (`TARGET/home/you/Documents/…`): move what you need from
-there. The settings are `~/.config/nightdrive/backup.conf`, and they stay with this computer.
+there (a whole home: [A new computer](#a-new-computer)). The settings are `~/.config/nightdrive/backup.conf`, and they stay with this computer.
