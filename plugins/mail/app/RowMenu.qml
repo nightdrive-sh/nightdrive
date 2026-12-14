@@ -3,8 +3,8 @@ import qs
 import qs.kit
 import "refs.js" as Refs
 
-// A right click on a thread in the list (#4296): Copy Message ID first, then the list's own actions with their keys
-// (Reply, Forward, View Source, Archive, Trash, Spam, read, Move to Folder). ⌘C in the list with no text selected copies as its first
+// A right click on a thread in the list (#4296): the list's own actions with their keys, View Source and Copy Message ID last
+// (Reply, Forward, Archive, Trash, Spam, read, Move to Folder). ⌘C in the list with no text selected copies as its last
 // row does (ListKeys.qml).
 // Copy Message ID copies the same line a drag out of the window gives (refs.js, OutDrag.qml, #3611): subject, sender,
 // date and thread id, which Claude reads the mail by with mail_thread, so pasted into Ask Claude or a task it can be
@@ -49,19 +49,20 @@ Item {
         const write = many ? [] : [
             { text: "Reply", glyph: "reply-all", keys: "r", run: () => win.compose("all") },
             { text: "Reply to Sender", glyph: "reply", keys: "⇧R", run: () => win.compose("reply") },
-            { text: "Forward", glyph: "forward", keys: "f", run: () => win.compose("forward") },
-            { text: "View Source", glyph: "file-code", keys: "⌘⌥U", run: () => win.viewSource() }
+            { text: "Forward", glyph: "forward", keys: "f", run: () => win.compose("forward") }
         ]
         const here = ops.hereDir()
         // In Archive, a does nothing; in Trash, d deletes for good (it asks first)
         const archive = here === "Archive" ? [] : [{ text: "Archive", glyph: "archive", keys: "a", run: () => ops.archive() }]
-        return [
-            { text: many ? "Copy Message IDs" : "Copy Message ID", glyph: "copy", keys: "⌘C", run: () => copy(win.targets()) },
-        ].concat(write, archive, [
+        // Last the ones that only look or copy: View Source (one thread), then Copy Message ID at the very bottom
+        const source = many ? [] : [{ text: "View Source", glyph: "file-code", keys: "⌘⌥U", run: () => win.viewSource() }]
+        return write.concat(archive, [
             { text: here === "Trash" ? "Delete for Good…" : "Move to Trash", glyph: "trash-2", keys: "d", run: () => ops.trash() },
             { text: here === "Spam" ? "Not Spam" : "Spam", glyph: "ban", keys: "!", run: () => ops.spam() },
             { text: unread ? "Mark Read" : "Mark Unread", glyph: unread ? "mail-open" : "mail", keys: "u", run: () => ops.toggleRead() },
             { text: "Move to Folder", glyph: "folder-input", keys: "m", run: () => win.menus.moveMenu() }
+        ], source, [
+            { text: many ? "Copy Message IDs" : "Copy Message ID", glyph: "copy", keys: "⌘C", run: () => copy(win.targets()) }
         ])
     }
     // A thread opened by the click is marked read a moment later: Mark Read becomes Mark Unread then, as u would do
