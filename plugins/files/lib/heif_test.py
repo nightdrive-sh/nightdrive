@@ -124,6 +124,19 @@ class Decoded(Base):
         self.assertEqual(corner(thumb), "top-right")
 
 
+@unittest.skipUnless(shutil.which("magick") and "tiff" in READS, "needs ImageMagick and GdkPixbuf reading TIFF")
+class TurnedTiff(Base):
+    """A TIFF stored on its side (EXIF orientation 6): drawn turned, and its size the turned one too"""
+    def test_size_as_drawn(self):
+        p = self.tmp / "side.tiff"
+        subprocess.run(["magick", "-size", "64x48", "xc:red", "-orient", "RightTop", str(p)], check=True)
+        with mock.patch.object(peek, "QT_IMAGE_PLUGINS", ()):
+            d = peek.peek(p)
+        pb = GdkPixbuf.Pixbuf.new_from_file(d["decoded"])
+        self.assertEqual((pb.get_width(), pb.get_height()), (48, 64))
+        self.assertEqual(d["pixels"], [48, 64])
+
+
 @unittest.skipUnless(MAKES, "needs ffmpeg with libx265")
 class Ffmpeg(Base):
     """Without glycin's HEIF reader, ffmpeg draws it, turned by its irot"""

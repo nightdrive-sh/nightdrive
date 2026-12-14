@@ -237,6 +237,23 @@ def _decode_ffmpeg(p, tmp):
         return None
 
 
+def _turned_as(pixels, drawn):
+    """The size with its sides swapped when the drawn picture lies the other way: a TIFF's EXIF turn is applied in
+    drawing, but GdkPixbuf's file info gives the size as stored (a HEIF's irot it gives already turned)"""
+    if not pixels or not drawn:
+        return pixels
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        _, w, h = GdkPixbuf.Pixbuf.get_file_info(drawn)
+    except Exception:
+        return pixels
+    if w > 0 and h > 0 and w != h and (w > h) != (pixels[0] > pixels[1]):
+        return [pixels[1], pixels[0]]
+    return pixels
+
+
 def _keep_newest(folder):
     old = sorted((f for f in folder.iterdir() if f.suffix in (".jpg", ".png") and not f.name.endswith(PART)),
                  key=lambda f: f.stat().st_mtime, reverse=True)[DECODE_KEEP - 1:]
@@ -312,6 +329,7 @@ def peek(path, long=False):
         out["pixels"] = _image_size(p)
         if needs_decoding(p):
             out["decoded"] = decoded(p, st, out["pixels"])     # None: the window says it can't show it
+            out["pixels"] = _turned_as(out["pixels"], out["decoded"])
     elif t == "application/pdf" or p.suffix.lower() == ".pdf":
         out["picture"] = rendered(p, st, "pdf")
     elif t.startswith("video/") or p.suffix.lower() in VIDEOS:
