@@ -18,6 +18,10 @@ PanelWindow {
     readonly property int cardW: 460   // wider than the top bar's menus: tasks' titles are long
     readonly property int edge: 10        // from the screen's sides
     readonly property int lift: 6         // between the card and the bar
+    readonly property int pad: 16         // the card's sides
+    readonly property int gap: 4          // between its rows
+    readonly property int peek: 24        // how much of the next row shows where the list is cut
+    readonly property real maxShare: 0.5  // of the screen's height the card may take; more tasks scroll (#5102)
     readonly property string tasksCmd: Quickshell.env("HOME") + "/.local/bin/tasks"
 
     property real anchorX: 0              // the +'s centre (show)
@@ -28,7 +32,9 @@ PanelWindow {
     property var pick: null
     readonly property int sel: Pick.index(pick, tasks)
 
-    function show(x) { anchorX = x; pick = null; refresh(); visible = true }
+    onSelChanged: flick.reveal(sel)
+
+    function show(x) { anchorX = x; pick = null; flick.contentY = 0; refresh(); visible = true }
     function close() { visible = false }
     function refresh() { proc.running = true }
 
@@ -104,8 +110,14 @@ PanelWindow {
         id: card
         width: Math.min(p.cardW, parent.width - 2 * p.edge)
         x: Math.max(p.edge, Math.min(parent.width - width - p.edge, p.anchorX - width / 2))
-        readonly property real fullHeight: col.implicitHeight + 26
-        height: Math.min(fullHeight, parent.height - 2 * p.edge)
+        readonly property real listY: 10 + (head.visible ? head.height + p.gap : 0)
+        readonly property real footRoom: foot.height + 16 + (list.implicitHeight > 0 ? p.gap : 0)
+        readonly property real listMost: Math.min(p.maxShare * (p.screen ? p.screen.height : parent.height),
+                                                  parent.height - 2 * p.edge) - listY - footRoom
+        // A list that doesn't fit ends in the middle of a row, never between two, so it is seen to go on
+        readonly property real pitch: 34 + p.gap   // MenuRow's height
+        height: listY + footRoom + (list.implicitHeight <= listMost ? list.implicitHeight
+                                    : Math.max(0, Math.floor((listMost - p.peek) / pitch)) * pitch + p.peek)
         anchors { bottom: parent.bottom; bottomMargin: p.lift }
         radius: 10
         color: Theme.bg
@@ -113,34 +125,47 @@ PanelWindow {
         MouseArea { anchors.fill: parent }   // a click inside doesn't close it
         Kit.AppPointer { c: MenuPointer }
 
+        MenuHeader {
+            id: head
+            anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 10; leftMargin: p.pad; rightMargin: p.pad }
+            visible: p.hasTasks
+            title: "Today"
+            action: "Open Tasks"
+            onActionClicked: { Quickshell.execDetached([p.tasksCmd]); p.close() }
+        }
+
+        // Only the tasks scroll: the header and New session stay in sight however many there are (#5102)
         Flickable {
             id: flick
-            anchors.fill: parent
-            contentHeight: card.fullHeight
-            interactive: card.fullHeight > card.height + 0.5
+            anchors { left: parent.left; right: parent.right; leftMargin: p.pad; rightMargin: p.pad }
+            y: card.listY
+            height: Math.max(0, card.height - card.listY - card.footRoom)
+            contentHeight: list.implicitHeight
+            interactive: contentHeight > height + 0.5
             clip: interactive
             boundsBehavior: Flickable.StopAtBounds
             TouchScroll { view: flick; enabled: flick.interactive }
 
-            Column {
-                id: col
-                anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 10; leftMargin: 16; rightMargin: 16 }
-                spacing: 4
+            // The row the arrows picked, scrolled into sight, clear of the fade under it
+            function reveal(i) {
+                const it = rows.itemAt(i)
+                if (!it) return
+                if (it.y < contentY) contentY = it.y
+                else contentY = Math.max(contentY, Math.min(contentHeight, it.y + card.pitch + p.peek) - height)
+            }
 
-                MenuHeader {
-                    width: col.width
-                    visible: p.hasTasks
-                    title: "Today"
-                    action: "Open Tasks"
-                    onActionClicked: { Quickshell.execDetached([p.tasksCmd]); p.close() }
-                }
+            Column {
+                id: list
+                width: flick.width
+                spacing: p.gap
                 Repeater {
+                    id: rows
                     model: p.tasks
                     delegate: MenuRow {
                         required property var modelData
                         required property int index
                         readonly property var run: p.runOf(modelData)
-                        width: col.width
+                        width: list.width
                         icon: run && run.state === "working" ? "loader" : p.kindIcon(modelData.kind)
                         iconColor: run ? Theme.accent : modelData.overdue ? Theme.warning : "transparent"
                         label: "#" + modelData.number + "  " + modelData.title
@@ -150,16 +175,35 @@ PanelWindow {
                         onClicked: p.start(modelData)
                     }
                 }
-                MenuNote {
-                    text: p.hasTasks && p.loaded && p.tasks.length === 0 ? "Nothing due today" : ""
-                }
-                MenuButton {
-                    gap: p.hasTasks ? 6 : 0
-                    icon: "terminal"
-                    label: "New session"
-                    navSelected: p.sel === p.tasks.length
-                    onClicked: p.newSession()
-                }
+            }
+        }
+
+        // More below: the last row fades out, so a cut list reads as one that goes on (as AskClaudeThread)
+        Rectangle {
+            anchors { left: flick.left; right: flick.right; bottom: flick.bottom }
+            height: p.peek
+            visible: opacity > 0
+            opacity: flick.interactive && flick.contentY + flick.height < flick.contentHeight - 1 ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(card.color.r, card.color.g, card.color.b, 0) }
+                GradientStop { position: 1; color: card.color }
+            }
+        }
+
+        Column {
+            id: foot
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; bottomMargin: 16; leftMargin: p.pad; rightMargin: p.pad }
+            spacing: p.gap
+            MenuNote {
+                text: p.hasTasks && p.loaded && p.tasks.length === 0 ? "Nothing due today" : ""
+            }
+            MenuButton {
+                gap: p.hasTasks ? 6 : 0
+                icon: "terminal"
+                label: "New session"
+                navSelected: p.sel === p.tasks.length
+                onClicked: p.newSession()
             }
         }
     }
