@@ -228,19 +228,16 @@ Item {
             const cards = s.view === "cards"
             row(title, "As cards", "layout-grid", () => edit(["section", "view", r.id, s.id, cards ? "rows" : "cards"]), { checked: cards })
             row(title, "Closed until opened", "chevrons-down-up", () => edit(["section", "closed", r.id, s.id, s.closed ? "off" : "on"]), { checked: !!s.closed })
-            row(title, s.title ? "Rename the section…" : "Name the section…", "heading", () => root.renameSection(s))
-            if (r.sections) row(title, "Remove the section", "trash-2", () => root.removeSection(s))
+            row(title, s.title ? "Rename…" : "Name…", "heading", () => root.renameSection(s))
+            if (r.sections) row(title, "Remove", "trash-2", () => root.removeSection(s))
         }
         row(r.name, "Add…", "plus", () => root.add(), { keys: "n" })
         row(r.name, "New section…", "heading", () => root.newSection())
-        row(r.name, "Rename the room…", "pencil", () => root.prompt.ask("Rename the room", r.name, name => edit(["room", "rename", r.id, name])), p ? {} : { keys: "r" })
-        row(r.name, "The room's icon…", "shapes", () => root.icons.ask("An icon for " + r.name, r.glyph || "house", g => edit(["room", "glyph", r.id, g])))
+        row(r.name, "Rename…", "pencil", () => root.prompt.ask("Rename the room", r.name, name => edit(["room", "rename", r.id, name])), p ? {} : { keys: "r" })
+        row(r.name, "Icon…", "shapes", () => root.icons.ask("An icon for " + r.name, r.glyph || "house", g => edit(["room", "glyph", r.id, g])))
         row(r.name, "Heading in the sidebar…", "list", () => root.prompt.ask("The heading over " + r.name, r.group || "", name => edit(["room", "group", r.id, name]), -1,
                                                                               "Rooms beside each other with the same heading share it. Empty: none."))
-        // The sidebar's menu: what a drag does, without one
-        if (!p) for (const [d, text, glyph, keys] of [[-1, "Move up", "arrow-up", "⌘↑"], [1, "Move down", "arrow-down", "⌘↓"]])
-            if (Order.step(store.rooms, r.id, d)) row(r.name, text, glyph, () => root.move(d), { keys: keys })
-        row(r.name, "Remove the room…", "trash-2", () => root.removeRoomAsked(), p ? {} : { keys: "d" })
+        row(r.name, "Remove…", "trash-2", () => root.removeRoomAsked(), p ? {} : { keys: "d" })
         return out
     }
     // anchor: what is picked (a block, a room's row in the sidebar); none: the page's … button. at: a right click's place
