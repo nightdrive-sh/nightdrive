@@ -407,13 +407,10 @@ ShellRoot {
         Shortcut { sequence: "Ctrl+Z"; onActivated: ops.undo() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.foldersChoice = !win.showFolders }
         // ⌘⌥U: the open message's source, as Mac Mail's Raw Source (SourcePanel.qml, #5077)
-        Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; enabled: !win.showSettings; onActivated: win.viewSource(win.messages) }
-        // In a narrow window the list alone shows no thread: then the one the list is on (its newest message, source.py)
-        function viewSource(msgs) {
-            const ts = targets()
-            if (!(msgs || []).length && ts.length === 1) sourcePanel.open("thread:" + ts[0].thread)
-            else sourcePanel.show(msgs)
-        }
+        Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; enabled: !win.showSettings; onActivated: win.viewSource() }
+        // The thread the keys are on, as r and f take it (Writing.withThread): the messages on show may be another's
+        // (a narrow window's list alone, a thread just opened whose messages haven't come)
+        function viewSource() { writer.withThread(m => sourcePanel.show(m)) }
 
         RowLayout {
             id: content          // what a panel turns off while it shows (AppPanel.behind)

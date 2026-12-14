@@ -173,7 +173,7 @@ def thread(ident, raw_headers=False):
         if raw_headers:
             try:
                 block, left = source.headers(m["id"])
-            except LookupError as e:
+            except (LookupError, OSError) as e:      # its file moved (a sync, a phone's archive) since notmuch said
                 block, left = "", 0
                 rows[-1]["headers_missing"] = str(e)
             rows[-1]["headers"] = block

@@ -38,7 +38,7 @@ def message_id(ident):
         if not found:
             raise LookupError(f"No thread {ident}")
         return found[0].removeprefix("id:")
-    ids.one(ident, threads=False)
+    ids.exact(ident)    # quoted whatever it holds: a bulk mailer's id may lack an @ or have a * (never a query)
     return ident
 
 

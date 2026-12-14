@@ -34,17 +34,19 @@ FocusScope {
         if (m) open(m.id); else win.say("Open a message first")
     }
     // ident: a message's id, or a thread's (thread:…: its newest)
+    property int asked: 0               // the newest read: an earlier one's late answer is dropped
     function open(ident) {
         src = null; error = ""; hits = []; hit = -1; field.text = ""
         shown = true
         forceActiveFocus()
+        const mine = ++asked
         win.mailer.python(script, ["show", ident], r => {
-            if (!root.shown) return
+            if (!root.shown || mine !== root.asked) return
             if (r.error) root.error = r.error; else root.src = r
             flick.contentY = 0
         })
     }
-    function close() { shown = false; if (returnFocus) returnFocus.forceActiveFocus() }
+    function close() { shown = false; asked++; if (returnFocus) returnFocus.forceActiveFocus() }
     readonly property string script: win.mailer.composer.replace(/compose\.py$/, "source.py")
 
     function copyHeaders() {

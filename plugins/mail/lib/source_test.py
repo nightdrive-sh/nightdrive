@@ -101,6 +101,32 @@ class Source(unittest.TestCase):
         self.assertNotIn("Second paragraph", first["headers"])
         self.assertIn("In-Reply-To: <m1@b.c>", reply["headers"])
 
+    def test_an_odd_message_id(self):
+        # A bulk mailer's Message-ID without an @, with a * in it: its source still shows, and nothing else does
+        (self.dir / "mail/acc/INBOX/cur/9:2,S").write_text(FIRST.replace("<m1@b.c>", "<2026.AB*CD.mailer>"))
+        subprocess.run(["notmuch", "new", "--quiet"], env=self.env, check=True, capture_output=True)
+        r = self.show("2026.AB*CD.mailer")
+        self.assertEqual(r.get("id"), "2026.AB*CD.mailer", r)
+        self.assertIn("error", self.show("2026.AB*"))
+
+    def test_mail_thread_headers_when_the_file_moved(self):
+        # mbsync renamed the file between notmuch's answer and the read: that message says so, the thread still comes
+        import browse
+        missing = str(self.dir / "gone")
+        old = (source.file_of, os.environ.get("NOTMUCH_CONFIG"))
+        source.file_of = lambda mid: missing
+        os.environ["NOTMUCH_CONFIG"] = self.env["NOTMUCH_CONFIG"]
+        try:
+            r = browse.thread("m1@b.c", raw_headers=True)
+        finally:
+            source.file_of = old[0]
+            if old[1] is None:
+                os.environ.pop("NOTMUCH_CONFIG")
+            else:
+                os.environ["NOTMUCH_CONFIG"] = old[1]
+        self.assertEqual(r["messages"][0]["headers"], "")
+        self.assertIn("gone", r["messages"][0]["headers_missing"])
+
     def test_mail_thread_headers_cut_oldest_first(self):
         long_head = "X-Long: " + "y" * (source.HEADERS_MAX + 100) + "\n"
         path = next((self.dir / "mail/acc/INBOX/cur").glob("0:*"))

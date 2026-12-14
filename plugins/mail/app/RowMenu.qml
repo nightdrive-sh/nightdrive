@@ -50,7 +50,7 @@ Item {
             { text: "Reply", glyph: "reply-all", keys: "r", run: () => win.compose("all") },
             { text: "Reply to Sender", glyph: "reply", keys: "⇧R", run: () => win.compose("reply") },
             { text: "Forward", glyph: "forward", keys: "f", run: () => win.compose("forward") },
-            { text: "View Source", glyph: "file-code", keys: "⌘⌥U", run: () => win.viewSource(win.messages) }
+            { text: "View Source", glyph: "file-code", keys: "⌘⌥U", run: () => win.viewSource() }
         ]
         const here = ops.hereDir()
         // In Archive, a does nothing; in Trash, d deletes for good (it asks first)
