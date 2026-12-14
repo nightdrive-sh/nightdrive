@@ -253,8 +253,9 @@ Flickable {
         id: viewButton
         visible: root.messages.some(m => m.html !== "")
         z: 2
-        // Over the page's right edge, short of New message
-        x: Math.min(page.x + page.width - width + 12, (newButton.visible ? newButton.x : root.width - root.corner) - width - 12)
+        // Beside New message; without it over the page's right edge
+        readonly property real edge: newButton.visible ? newButton.x - 12 : Math.min(page.x + page.width + 12, root.width - root.corner - 12)
+        x: edge - width
         y: root.contentY + app.barTop
         implicitWidth: viewRow.implicitWidth + 24
         implicitHeight: 36
@@ -272,7 +273,7 @@ Flickable {
                 scale: 0.8
                 anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "t"; tint: c.dim
                 visible: iconBar.implicitWidth + 12 + browserButton.width + 2 + implicitWidth + viewRow.spacing + viewText.implicitWidth + 24
-                         <= page.x + page.width + 12 - bar.start   // start, not x: x follows the width in one pane
+                         <= viewButton.edge - bar.start   // start, not x: x follows the width in one pane
             }
             Text { id: viewText; anchors.verticalCenter: parent.verticalCenter; text: ["Text", "HTML, dark", "HTML as sent"][root.htmlMode]; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.text }
         }
@@ -302,8 +303,11 @@ Flickable {
     }
     Column {
         id: page
-        width: Math.max(240, Math.min(640, root.width - 80))
-        x: Math.max(24, (root.width - width) / 2)
+        // Its left edge under the bar's first glyph (the button's 12 px in, and the glyph's own edge), not in the middle of
+        // the pane (#5133); in one pane, where the bar starts with the way back, in the middle
+        readonly property real edge: bar.start + 14
+        width: Math.max(240, Math.min(640, root.back ? root.width - 80 : root.width - edge - 40))
+        x: root.back ? Math.max(24, (root.width - width) / 2) : edge
         // The subject's capitals 11 px under the list's first row, where Tasks' task page has its title (#3977)
         y: Math.round(app.rowsTop + 11 - subjectCapTop)
         // The gaps are the messages' own, so folded ones lie close together
