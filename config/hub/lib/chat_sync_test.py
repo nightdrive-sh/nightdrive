@@ -81,5 +81,20 @@ class ChatSyncTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.b.home, FOLDER, "hub.json")))
 
 
+class AfterPullTest(unittest.TestCase):
+    def test_hub_json_arriving_stops_the_own_soju(self):
+        import tempfile
+        from unittest import mock
+        import chat_rule
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"CHAT_HUB_DIR": d}), \
+                mock.patch.object(chat_rule, "stop_local") as stop:
+            rule = chat_rule.ChatRule()
+            self.assertEqual([], rule.after_pull(["settings.json"]))
+            with open(os.path.join(d, "hub.json"), "w") as f:
+                f.write("{}")
+            rule.after_pull(["hub.json"])
+            self.assertEqual(1, stop.call_count)
+
+
 if __name__ == "__main__":
     unittest.main()

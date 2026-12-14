@@ -8,16 +8,20 @@ the Hub's notifier reads from the Hub's data folder to notify the phone while th
 - Passwords and keys: written mode 600 (private), here and in the state folder.
 - Chat's own state (the conversations closed, the reserved names' copies, soju's database) is in its other folder
   (~/.local/share/nightdrive/chat) and never syncs: with a Hub, soju on the Hub keeps what is shared.
+- hub.json arriving stops this computer's own soju at once (after_pull), not only when Chat next opens.
 - Each computer writes only its own push file, and hub.json comes from `hub setup … chat on`: the cautious default
   (both kept on a conflict) is enough.
 """
 import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import apps
 import tree_watch
 
+LOCAL_SOJU = "nightdrive-chat-soju"      # Chat's own soju on this computer (plugins/chat/backend/soju_service.py)
 FILES = re.compile(r"(hub|settings)\.json|push/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.json")
 
 
@@ -28,6 +32,13 @@ def root():
 
 def wanted():
     return root().is_dir()
+
+
+def stop_local():
+    """This computer's own soju stopped: with the Hub's on the same networks, under the same names and logins, the two
+    would take each other's names. Chat moves what it holds the next time it opens (move.py starts it to read it)."""
+    if shutil.which("systemctl") and os.environ.get("XDG_RUNTIME_DIR"):
+        subprocess.run(["systemctl", "--user", "stop", LOCAL_SOJU], capture_output=True, timeout=20)
 
 
 class ChatRule(apps.Rule):
@@ -44,3 +55,8 @@ class ChatRule(apps.Rule):
 
     def watcher(self):
         return tree_watch.Watcher(self.root())
+
+    def after_pull(self, paths):
+        if "hub.json" in paths and (root() / "hub.json").exists():
+            stop_local()
+        return []

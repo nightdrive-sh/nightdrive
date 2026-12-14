@@ -150,6 +150,9 @@ class Chatd:
                     moved = move.move(self.home, self.addr, self.user, self.password,
                                       tell=lambda t: self.emit("status", text=t))
                     self.emit("status", text=f"Your channels are on the Hub now ({', '.join(moved)})" if moved else "")
+                except move.Partly as e:
+                    self.emit("status", text="Not moved to the Hub, join again there: " +
+                              "; ".join(f"{k} ({v})" for k, v in e.args[0].items()))
                 except (OSError, ircclient.IRCError, RuntimeError, subprocess.SubprocessError) as e:
                     # Tried again at the next start; the Hub's soju is used meanwhile all the same
                     self.emit("status", text=f"Couldn't move your channels to the Hub yet: {e}")

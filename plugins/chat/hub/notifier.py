@@ -136,9 +136,14 @@ class Watch(threading.Thread):
                 self.line(m)
             self.s.events.clear()
             now = time.monotonic()
-            for due, msg in [w for w in self.waiting if w[0] <= now]:
-                self.waiting.remove((due, msg))
-                self.due(msg)
+            # One at a time, taken off before it is looked at: due() reads lines, and one's own reply among them
+            # drops the conversation's other waiting lines (line())
+            while True:
+                ready = next((w for w in self.waiting if w[0] <= now), None)
+                if ready is None:
+                    break
+                self.waiting = [w for w in self.waiting if w is not ready]
+                self.due(ready[1])
 
     def nicks(self):
         return (self.s.nick, self.n.get("nickname", ""))

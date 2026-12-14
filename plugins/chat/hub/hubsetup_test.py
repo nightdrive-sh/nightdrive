@@ -106,7 +106,8 @@ class HubSetupTest(unittest.TestCase):
         self.assertEqual(0, hubsetup.on("jari@hub", ssh=self.machine, build_fn=self.build, sync=False))
         self.assertEqual(b"SQLite format 3\0 the history", (base / "soju/soju.db").read_bytes())
         self.assertEqual("localpass", hubsetup.hubconf.hub()["password"])
-        self.assertEqual(1, len(self.stopped))
+        self.assertEqual(1, len(self.stopped), "moved already: nothing more to stop")
+        self.assertTrue((base / "filled").is_file())
 
         self.assertEqual(0, hubsetup.off("jari@hub", ssh=self.machine, sync=False))
         self.assertIsNone(hubsetup.hubconf.hub())

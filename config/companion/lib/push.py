@@ -67,6 +67,9 @@ class Store:
             subs = self.read()
             fn(subs)
             self._write(subs)
+        if self.path is None:
+            chat_share()
+
 
     def subscribe(self, body):
         """POST /api/push/subscribe: a ValueError says what's wrong with it"""
@@ -180,3 +183,20 @@ class Pusher:
         if gone:
             self.store.drop(set(gone))
         return took
+
+
+def chat_share():
+    """The phones as they are now, to the Hub's Chat, which notifies them while this computer is off (#5164): only
+    where Chat's shared folder is (Chat on a computer joined to a Hub); its failure is no subscription's."""
+    import sys
+    backend = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../plugins/chat/backend")
+    try:
+        sys.path.insert(0, backend)
+        import hubconf
+        if os.path.isdir(hubconf.folder()):
+            hubconf.share_push()
+    except Exception as e:      # noqa: BLE001
+        print(f"companion: push: Chat's copy: {e}", flush=True)
+    finally:
+        if backend in sys.path:
+            sys.path.remove(backend)

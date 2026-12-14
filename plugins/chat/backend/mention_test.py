@@ -10,6 +10,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hubconf  # noqa: E402
@@ -71,6 +72,39 @@ class HubconfTest(unittest.TestCase):
         self.assertFalse(hubconf.share_push(state, base))
         got = json.load(open(os.path.join(base, "push", hubconf.host() + ".json")))
         self.assertEqual("PEM", got["key"])
+        # The last phone gone: the file goes, so the Hub stops notifying it (the review's #2)
+        with open(os.path.join(state, "companion-push.json"), "w") as f:
+            json.dump({}, f)
+        self.assertTrue(hubconf.share_push(state, base))
+        self.assertFalse(os.path.exists(os.path.join(base, "push", hubconf.host() + ".json")))
+
+    def test_host_tells_two_default_installs_apart(self):
+        import re
+        self.assertRegex(hubconf.host(), r"^[A-Za-z0-9_-]+(-[0-9a-f]{8})?$")
+        if os.path.exists("/etc/machine-id"):
+            self.assertTrue(re.search(r"-[0-9a-f]{8}$", hubconf.host()))
+
+    def test_move_without_soju_here_marks_nothing(self):
+        import move
+        home = os.path.join(self.tmp, "chat")
+        os.makedirs(os.path.join(home, "soju"))
+        open(os.path.join(home, "soju", "soju.db"), "w").close()
+        old = os.environ.get("CHAT_BIN")
+        os.environ["CHAT_BIN"] = self.tmp
+        try:
+            import soju_service
+            real = soju_service.CACHE_BIN
+            soju_service.CACHE_BIN = self.tmp
+            with unittest.mock.patch("shutil.which", return_value=None):
+                with self.assertRaises(RuntimeError):
+                    move.move(home, "tls:hub:6697", "me", "pw")
+        finally:
+            soju_service.CACHE_BIN = real
+            if old is None:
+                os.environ.pop("CHAT_BIN", None)
+            else:
+                os.environ["CHAT_BIN"] = old
+        self.assertTrue(move.needed(home))
 
 
 if __name__ == "__main__":

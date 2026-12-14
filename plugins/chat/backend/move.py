@@ -69,6 +69,10 @@ def read_local(soju_addr, user, password):
     return out
 
 
+class Partly(Exception):
+    """Some networks moved, these didn't: {name: why}."""
+
+
 def _wait_up(b, name):
     end = time.monotonic() + WAIT
     while time.monotonic() < end:
@@ -79,62 +83,77 @@ def _wait_up(b, name):
     raise ircclient.IRCError(f"{name} didn't connect on the Hub")
 
 
-def put(hub_addr, user, password, nets, secrets):
-    """nets (read_local's) into the Hub's soju. Returns the networks' names moved."""
+def put(hub_addr, user, password, nets, secrets, failed):
+    """nets (read_local's) into the Hub's soju. Returns the networks' names moved; failed gets {name: why}."""
     b = ircclient.Bouncer(hub_addr, user, password)
     moved = []
     try:
         have = {n.get("name"): n for n in b.networks()}
         for net in nets:
-            a = net["attrs"]
-            name = a.get("name") or a.get("host")
-            if name not in have:
-                scheme = "ircs" if a.get("tls", "1") != "0" else "irc+insecure"
-                cmd = f"network create -addr {scheme}://{a['host']}:{a.get('port') or 6697} -name {name} -enabled false"
-                if a.get("nickname"):
-                    cmd += f" -nick {a['nickname']}"
-                serv(b, cmd)
-                login = secrets.get(name)
-                if login and login.get("account") and login.get("password"):
-                    serv(b, f"sasl set-plain -network {name} {login['account']} {login['password']}")
-                serv(b, f"network update {name} -enabled true")
-            target = _wait_up(b, name)
-            s = ircclient.Session(hub_addr, user, password, target["id"], nick=target.get("nickname"))
+            name = net["attrs"].get("name") or net["attrs"].get("host")
             try:
-                for ch, marker in net["channels"].items():
-                    try:
-                        s.join(ch)
-                    except ircclient.IRCError:
-                        continue        # gone, or not for us any more: the rest still moves
-                    if marker:
-                        s.mark_read(ch, marker)
-                for nick, marker in net["people"].items():
-                    if marker:
-                        s.mark_read(nick, marker)       # soju keeps a marker for one with no history there yet too
-            finally:
-                s.close()
-            moved.append(name)
+                _put_one(b, hub_addr, user, password, net, name, name in have, secrets)
+                moved.append(name)
+            except (OSError, ircclient.IRCError) as e:
+                # One network the Hub can't reach (a server only this computer sees) mustn't hold the others
+                failed[name] = str(e)
     finally:
         b.close()
     return moved
 
 
+def _put_one(b, hub_addr, user, password, net, name, there, secrets):
+    a = net["attrs"]
+    if not there:
+        scheme = "ircs" if a.get("tls", "1") != "0" else "irc+insecure"
+        cmd = f"network create -addr {scheme}://{a['host']}:{a.get('port') or 6697} -name {name} -enabled false"
+        if a.get("nickname"):
+            cmd += f" -nick {a['nickname']}"
+        serv(b, cmd)
+        login = secrets.get(name)
+        if login and login.get("account") and login.get("password"):
+            serv(b, f"sasl set-plain -network {name} {login['account']} {login['password']}")
+        serv(b, f"network update {name} -enabled true")
+    target = _wait_up(b, name)
+    s = ircclient.Session(hub_addr, user, password, target["id"], nick=target.get("nickname"))
+    try:
+        for ch, marker in net["channels"].items():
+            try:
+                s.join(ch)
+            except ircclient.IRCError:
+                continue        # gone, or not for us any more: the rest still moves
+            if marker:
+                s.mark_read(ch, marker)
+        for nick, marker in net["people"].items():
+            if marker:
+                s.mark_read(nick, marker)       # soju keeps a marker for one with no history there yet too
+    finally:
+        s.close()
+
+
 def move(home, hub_addr, user, password, tell=print):
     """The soju on this computer into the Hub's, then stopped and marked moved. Returns the networks moved."""
     soju = Soju(home)
-    if soju.missing():
-        mark(home, hub_addr)        # no soju here to read: nothing to move but what names.json says can't go alone
-        return []
-    local_user, local_pw = soju.ensure()
-    nets = read_local(soju.addr, local_user, local_pw)
+    why = soju.missing()
+    if why:
+        # Nothing read, nothing marked: tried again once soju is here (its database is kept)
+        raise RuntimeError(f"its soju can't start here to be read ({why})")
+    failed = {}
     try:
-        with open(os.path.join(home, "names.json")) as f:
-            secrets = json.load(f)
-    except (OSError, ValueError):
-        secrets = {}
-    if nets:
-        tell(f"Moving your channels to the Hub ({len(nets)} network{'s' if len(nets) > 1 else ''})…")
-    moved = put(hub_addr, user, password, nets, secrets)
-    soju.stop()
+        local_user, local_pw = soju.ensure()
+        nets = read_local(soju.addr, local_user, local_pw)
+        try:
+            with open(os.path.join(home, "names.json")) as f:
+                secrets = json.load(f)
+        except (OSError, ValueError):
+            secrets = {}
+        if nets:
+            tell(f"Moving your channels to the Hub ({len(nets)} network{'s' if len(nets) > 1 else ''})…")
+        moved = put(hub_addr, user, password, nets, secrets, failed)
+    finally:
+        # Never left running beside the Hub's: two bouncers on one network with one name and login collide
+        soju.stop()
     mark(home, hub_addr)
+    if failed:
+        raise Partly(failed)
     return moved

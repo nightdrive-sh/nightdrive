@@ -305,6 +305,8 @@ that machine.
   on a device meanwhile, and never from a channel you muted. It needs Companion's notifications on a computer, and
   python3-cryptography on the Hub's machine.
 - **Updating:** run `chat on` again; it keeps the password and the history.
+- **Limit:** after `chat off` each computer goes on with its own soju as it was; what it got meanwhile isn't moved
+  when `chat on` comes again.
 - **Turning it off:** `chat off` stops the service and removes the serve; every computer goes back to its own soju.
   The history stays on that machine.
 - **Its log:** `journalctl --user -u nightdrive-hub-chat` on that machine.

@@ -14,6 +14,7 @@ chat_rule.py) once it exists, and read on the Hub's machine straight from the Hu
 
 import json
 import os
+import re
 import socket
 
 PORT = 6697           # the Hub's soju on the tailnet: tailscale serve's TLS in front of soju's plain loopback port
@@ -81,7 +82,15 @@ def set_muted(key, on, base=None):
 
 
 def host():
-    return socket.gethostname().split(".")[0] or "computer"
+    """This computer's push file's name: its host name and its machine id's start, as two default installs are both
+    "fedora" and would write over each other's file."""
+    name = re.sub(r"[^A-Za-z0-9_-]", "", socket.gethostname().split(".")[0])[:40] or "computer"
+    try:
+        with open("/etc/machine-id") as f:
+            mid = re.sub(r"[^0-9a-f]", "", f.read())[:8]
+    except OSError:
+        mid = ""
+    return f"{name}-{mid}" if mid else name
 
 
 def companion_push(state=None):
@@ -98,8 +107,15 @@ def companion_push(state=None):
 
 
 def share_push(state=None, base=None):
-    """push/<host>.json brought up to date: written only when it changed, so a sync isn't started for nothing."""
+    """push/<host>.json brought up to date: written only when it changed, so a sync isn't started for nothing; gone
+    when this computer has no phone left (the Hub's copy goes with the sync, and the Hub stops notifying it). Called
+    by Chat when it connects and by Companion whenever a phone subscribes or goes (config/companion/lib/push.py)."""
     p = companion_push(state)
+    path = os.path.join(base or folder(), "push", host() + ".json")
     if not p:
-        return False
+        try:
+            os.unlink(path)
+            return True
+        except FileNotFoundError:
+            return False
     return write(os.path.join("push", host() + ".json"), p, base)
