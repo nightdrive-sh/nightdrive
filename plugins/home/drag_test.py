@@ -157,6 +157,16 @@ DRIVER = r"""
             out.kept = !page.room.sections && page.key
             drag("light.a", face("light.b"), 0.2, 0.2)
             out.up = is("a b c")
+            // ⌥↑ ⌥↓: the same a step at a time, a group in the sidebar too (#5136: ⌘ + an arrow is the desktop's)
+            page.goTo("light.a"); keys.forceActiveFocus(); win.inPage = true
+            keyClick(Qt.Key_Down, Qt.AltModifier); out.keyDown = is("b a c")
+            keyClick(Qt.Key_Up, Qt.AltModifier); out.keyUp = is("a b c")
+            keyClick(Qt.Key_Down, Qt.MetaModifier); wait(200); out.keyDesk = names()
+            const order = () => store.rooms.map(r => r.id).join(" "), was = order()
+            win.inPage = false
+            keyClick(Qt.Key_Down, Qt.AltModifier); until(() => order() !== was); out.groupDown = order()
+            keyClick(Qt.Key_Up, Qt.AltModifier); until(() => order() === was); out.groupUp = order() === was
+            win.inPage = true; wait(150)
             // Over its own place, and let go with Esc: nothing
             grab("light.b"); out.nowhere = blockDrag.target === null && blockDrag.active; drop()
             grab("light.b"); let p = spot(face("light.c"), 0.2, 0.9); to(p.x, p.y)
@@ -291,6 +301,7 @@ class Window(unittest.TestCase):
         got, log = run_window(DRIVER)
         self.assertTrue(got, log[-4000:])
         want = {"start": "a b c", "down": "b c a", "kept": "light.a", "up": "a b c", "nowhere": True, "aimed": True, "letGo": True, "still": "a b c",
+                "keyDown": "b a c", "keyUp": "a b c", "keyDesk": "a b c", "groupDown": "cards rows hall", "groupUp": True,
                 "elsewhere": True, "held": True, "letGoThere": True, "stillThere": "a b c", "above": "f e | g lights | front d", "below": "e f | g lights | front d",
                 "over": "cards", "sent": "b c", "said": "Window is in Cards now", "undone": "a b c", "ownRoom": True,
                 "cards": "d e f | g lights | front", "right": "e f d | g lights | front", "left": "d e f | g lights | front",

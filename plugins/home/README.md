@@ -22,7 +22,7 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | `r` | Rename the group, or what is picked (its name in Home only; empty gives back Home Assistant's) |
 | `d` | Remove the group from Home, or take what is picked off its page (⌘Z puts it back) |
 | ⌘Z ⇧⌘Z | Take back the last change of the groups, whichever it was, and make it again |
-| ⌘↑ ⌘↓ | Move it up or down, into the next section too; a group in the sidebar, under the next heading too |
+| ⌥↑ ⌥↓ | Move it up or down, into the next section too; a group in the sidebar, under the next heading too |
 | ⌥← ⌥→ | Move a chip along the row under the page's title (↑ from the first thing on the page goes to the row) |
 | ⌘J | Arrange the pages with Claude; in its field, hide it |
 | ⌘B | Show or hide the groups |
@@ -50,7 +50,7 @@ In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card
 
 A page can be split into sections (`m` › New section), each with a name, as rows or cards, and closed until opened if you like. Cards fill the page's width: as many abreast as fit, or three a third each when they fit on one line; a shorter line under a full one keeps its columns. Each block can have a look of its own, whatever its section's (`m` › Look): a tile (a card), a row, or for a light or a slider a long slider across the page; a sensor also chooses there between its value and its curve. A tile can be 2–5 cards wide, or the whole page (`w`, or `m` › Width): its slider or curve grows with it, and in a narrow window it is as wide as fits. A light you add joins the group's own, which `a` and the group's number mean, unless it is another group's: then it is only shown here too. A group can have an icon of its own in one of the theme's colours (`m` › Icon…; `Tab` goes to the colours), also in Launcher › Home, and headings over them in the sidebar (`m` › Heading in the sidebar): groups beside each other with the same one share it.
 
-Drag a group in the sidebar to another place: a line shows where, and it comes under the heading there, or under none over the first heading and on the free space below the groups. ⌘↑ ⌘↓ do the same a step at a time.
+Drag a group in the sidebar to another place: a line shows where, and it comes under the heading there, or under none over the first heading and on the free space below the groups. ⌥↑ ⌥↓ do the same a step at a time.
 
 ### Chips
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Where a room goes in Home's sidebar (RoomOrder.js, #5085): `.github/ci/check.py --test
-plugins/home/app/roomorder_test.py`. Dragged or with ⌘↑ ⌘↓, it takes the heading of the place it comes to, so a heading's
+plugins/home/app/roomorder_test.py`. Dragged or with ⌥↑ ⌥↓, it takes the heading of the place it comes to, so a heading's
 rooms are never cut in two.
 
 The .js is QML's JavaScript, so it runs in Quickshell (offscreen), as Files' sidebardrop_test.py does."""

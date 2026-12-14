@@ -89,12 +89,13 @@ ShellRoot {
         readonly property bool writing: claude.activeFocus && claude.draft !== ""
         Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: edits.turn(true) }
         Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z"]; onActivated: edits.turn(false) }
-        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Ctrl+Up", "Meta+Up"]; onActivated: edits.move(-1) }
-        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Ctrl+Down", "Meta+Down"]; onActivated: edits.move(1) }
-        // A chip along its row. ⌥, as Tasks moves its tasks: ⌘ + an arrow is the desktop's (the window that way)
+        // ⌥, as Tasks moves its tasks: ⌘ + an arrow is the desktop's (the window that way), and moves nothing here (#5136)
+        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Alt+Up", "Ctrl+Up"]; onActivated: edits.move(-1) }
+        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Alt+Down", "Ctrl+Down"]; onActivated: edits.move(1) }
+        // A chip along its row
         readonly property bool onChip: inPage && !!page.place && page.place.kind === "chip" && !asking && !claude.activeFocus && !covered
-        Shortcut { enabled: win.onChip; sequences: ["Alt+Left", "Ctrl+Left", "Meta+Left"]; onActivated: edits.moveAlong(-1) }
-        Shortcut { enabled: win.onChip; sequences: ["Alt+Right", "Ctrl+Right", "Meta+Right"]; onActivated: edits.moveAlong(1) }
+        Shortcut { enabled: win.onChip; sequences: ["Alt+Left", "Ctrl+Left"]; onActivated: edits.moveAlong(-1) }
+        Shortcut { enabled: win.onChip; sequences: ["Alt+Right", "Ctrl+Right"]; onActivated: edits.moveAlong(1) }
         // ⌘⌫ takes the picked block off the page. In a field it is off: ⌘⌫ (to the line's start) and ⌥⌫, which comes as
         // Ctrl+Backspace (keyd) and deletes a word, are the field's own there (the kit's TextKeys, #5091)
         Shortcut {
@@ -337,7 +338,7 @@ ShellRoot {
             function onFreshChanged() {
                 if (store.fresh) toast.show("Your groups come from Home Assistant's areas: n adds to one, d takes out", { duration: 8000 })
             }
-            // The first room also when the one shown is gone: by its id, as ⌘↓ would else move it and go on to the next first
+            // The first room also when the one shown is gone: by its id, as ⌥↓ would else move it and go on to the next first
             function onRoomsChanged() { if (store.rooms.length && !store.rooms.some(r => r.id === win.roomId)) win.roomId = store.rooms[0].id }
         }
     }

@@ -1,6 +1,6 @@
 .pragma library
 
-// Where a room goes in the sidebar (#5085), dragged (at: RoomDrop.qml) or with ⌘↑ ⌘↓ (step). A heading is only what
+// Where a room goes in the sidebar (#5085), dragged (at: RoomDrop.qml) or with ⌥↑ ⌥↓ (step). A heading is only what
 // neighbouring rooms share (their `group`), so a room takes the heading of the place it comes to: left with its own it
 // would cut the one around it in two.
 // Both give { to, group }: its index among the others, as `nighthome room move` takes it, and its heading ("" for none),

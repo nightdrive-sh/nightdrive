@@ -148,7 +148,7 @@ Item {
     }
     function removeSection(s) { undoably(["section", "remove", room.id, s.id], (s.title || "The section") + " is out of " + room.name, Page.sectionKey(s)) }
 
-    // ⌘↑ ⌘↓: a block among its section's, and over its edge into the next one; a section among the page's; a room,
+    // ⌥↑ ⌥↓: a block among its section's, and over its edge into the next one; a section among the page's; a room,
     // under the next heading too
     function moveRoom(id, to, group) { store.edit(["room", "move", id, String(to), group]) }
     function move(d) {

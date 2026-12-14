@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The room's menu in Home's sidebar (PageEdits, #5101): `.github/ci/check.py --test plugins/home/app/roommenu_test.py`.
 Its rows say what they do in a word or two, under the room's name as their heading ("Icon…", not "The room's icon…"),
-and have no Move up / Move down: a drag and ⌘↑ ⌘↓ move a room, and ⌘↑ ⌘↓ (PageEdits.move) still ask the store for
+and have no Move up / Move down: a drag and ⌥↑ ⌥↓ move a room, and ⌥↑ ⌥↓ (PageEdits.move) still ask the store for
 the step RoomOrder.js gives. Icon… sets the icon and its colour in one edit, and leaves a colour it doesn't know
 (#5127). Offscreen, with made-up rooms in the store's place."""
 
@@ -107,7 +107,7 @@ class RoomMenu(unittest.TestCase):
         self.assertEqual(json.loads(found.group(1)), {
             "rows": [["Hall", "Add…", "n"], ["Hall", "Chip…", ""], ["Hall", "New section…", ""], ["Hall", "Rename…", "r"], ["Hall", "Icon…", ""],
                      ["Hall", "Heading in the sidebar…", ""], ["Hall", "Remove…", "d"]],
-            # ⌘↑ ⌘↓: a step in the sidebar, under the heading of the place it comes to: the last of its heading's goes
+            # ⌥↑ ⌥↓: a step in the sidebar, under the heading of the place it comes to: the last of its heading's goes
             # first under the next one, the first out from under its own
             "up": [["room", "move", "hall", "0", "Down"]],
             "down": [["room", "move", "hall", "1", "Up"]],

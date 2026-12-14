@@ -144,7 +144,7 @@ function nearest(rects, at, dx, dy) {
     return best
 }
 
-// Where ⌘↑ ⌘↓ take a block: { section, index } among its section's blocks, over its edge into the next one; null at
+// Where ⌥↑ ⌥↓ take a block: { section, index } among its section's blocks, over its edge into the next one; null at
 // the page's ends
 function moved(room, place, d) {
     const all = sections(room), si = all.findIndex(s => s.id === place.section.id)
