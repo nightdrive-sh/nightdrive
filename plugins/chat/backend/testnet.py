@@ -149,6 +149,9 @@ class TestNet:
         self.addr = "unix:" + self.sock
         self.user, self.password = USER, PASSWORD
         self.mail = None            # TestA mails a code when a nickname is reserved (#5158); TestB asks none
+        # soju over TLS too, as the Hub's is reached (#5164): tls:localhost:PORT, its certificate in cert (made here,
+        # for localhost: a client trusts it with SSL_CERT_FILE=cert)
+        self.tls_port, self.cert = None, os.path.join(self.dir, "soju", "cert.pem")
 
     def start(self):
         try:
@@ -180,9 +183,17 @@ class TestNet:
         d = os.path.join(self.dir, "soju")
         os.makedirs(d, exist_ok=True)
         conf = os.path.join(d, "config")
+        tls = ""
+        if shutil.which("openssl"):
+            key = os.path.join(d, "key.pem")
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                            "-nodes", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-days", "2",
+                            "-keyout", key, "-out", self.cert], check=True, capture_output=True)
+            self.tls_port = _free_port()
+            tls = f"listen ircs://127.0.0.1:{self.tls_port}\ntls {self.cert} {key}\n"
         with open(conf, "w") as f:
             f.write(f"listen unix://{self.sock}\nlisten unix+admin://{d}/admin.sock\nhostname soju.test\n"
-                    f"db sqlite3 {d}/soju.db\nmessage-store db\n")
+                    f"db sqlite3 {d}/soju.db\nmessage-store db\n" + tls)
         self.procs.append(subprocess.Popen([find("soju"), "-config", conf], cwd=d,
                                            stdout=self._log(d), stderr=subprocess.STDOUT))
         _wait(lambda: os.path.exists(self.sock), "soju")
