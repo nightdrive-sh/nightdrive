@@ -1,7 +1,7 @@
 """`nighthome layout …` and `nighthome devices --by-area` (#5069): the pages as a whole, for Claude's tools
 (mcp.json), scripts and a terminal. JSON out, always.
 
-  layout show                   {rev, rooms, types, limits}: the pages, the kinds of block and what each takes. suggested:
+  layout show                   {rev, rooms, types, chips, limits}: the pages, the kinds of block and what each takes, and what a chip does. suggested:
                                 true while none are saved: what the window would begin with
   layout set                    a change on stdin (layout_change.py), all or nothing: {rev, version, summary, ids}
   layout check                  the same without changing anything: {ok, summary}
@@ -14,6 +14,7 @@ import json
 import sys
 
 import blocks
+import chips
 import claude
 import history
 import layout
@@ -41,7 +42,8 @@ def show(things):
         rooms, first = things.suggestion(), {"suggested": True}
     page = layout_chat.showing(rooms)
     say({"rev": history.rev(rooms), **first, **({"showing": page} if page else {}), "rooms": [claude.page(r, things) for r in rooms], "types": types(),
-         "limits": {"pages": layout.MAX_ROOMS, "sections": sections.MAX_SECTIONS, "blocks": sections.MAX_BLOCKS}})
+         "chips": {"takes": chips.DOMAINS},
+         "limits": {"pages": layout.MAX_ROOMS, "sections": sections.MAX_SECTIONS, "blocks": sections.MAX_BLOCKS, "chips": chips.MAX_CHIPS}})
 
 
 def given():

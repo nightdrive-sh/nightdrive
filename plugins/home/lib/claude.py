@@ -10,6 +10,7 @@ import json
 import os
 
 import blocks
+import chips
 import ha
 import layout
 from presence import presence       # the Home Assistant plugin's lib, which ha has put in the path
@@ -17,6 +18,7 @@ from presence import presence       # the Home Assistant plugin's lib, which ha 
 SEARCHED = ("sensor", "binary_sensor")      # a home has hundreds: listed only by a search
 MOST = 300                                  # devices in one answer
 TOLD = ("sensor", "binary_sensor", "input_boolean")     # the domains presence.py judges
+ARMED = "alarm_control_panel"               # armed away says it whatever its name, so it is hidden as they are
 HIDDEN = "hidden from you by the user's Access (it may tell whether anyone is home)"
 NEWER = "from a newer Home than this one"
 
@@ -50,8 +52,10 @@ class Things:
         """Whether the entity is kept from Claude. name: the user's own for it, which may tell what Home Assistant's
         doesn't. One Home Assistant no longer has is hidden too: what it was can't be told"""
         domain = eid.split(".", 1)[0] if isinstance(eid, str) else ""
-        if not self.limited or domain not in TOLD:
+        if not self.limited or domain not in (*TOLD, ARMED):
             return False
+        if domain == ARMED:
+            return True
         attrs = self.read().get(eid)
         if attrs is None:
             return True
@@ -85,9 +89,23 @@ def block(b, things):
     return {k: b[k] for k in (*BLOCK, *blocks.TYPES[b["type"]].get("flags", [])) if k in b}
 
 
+def chip_kept(c, things):
+    """Why a chip is shown only as {id, kept}, or None: kept()'s, for the row under the title (chips.py)"""
+    if chips.problem(c):
+        return NEWER
+    return HIDDEN if things.hides(c["entity"], c.get("name", "")) else None
+
+
+def chip(c, things):
+    why = chip_kept(c, things)
+    return {"id": c["id"], "kept": why} if why else {k: c[k] for k in chips.KEYS if k in c}
+
+
 def page(r, things):
     """A page without what this Home has no name for: an edit keeps those as they are (layout_change.py)"""
     out = {k: r[k] for k in ROOM if k in r}
+    if "chips" in r:
+        out["chips"] = [chip(c, things) for c in r["chips"]]
     if "sections" in r:
         out["sections"] = [{**{k: s[k] for k in SECTION if k in s}, "blocks": [block(b, things) for b in s["blocks"]]}
                            for s in r["sections"]]
@@ -100,7 +118,7 @@ def devices(things, search=""):
     find, rows, sensors = search.casefold().strip(), [], 0
     for eid, attrs in things.read().items():
         domain = eid.split(".", 1)[0]
-        if domain not in blocks.TYPE_OF or things.hides(eid):
+        if domain not in blocks.TYPE_OF and domain not in chips.DOMAINS or things.hides(eid):
             continue
         name, area = attrs.get("friendly_name"), things.areas.get(eid, "")
         name = name if isinstance(name, str) and name else eid
@@ -109,7 +127,7 @@ def devices(things, search=""):
         if not find and domain in SEARCHED:
             sensors += 1
             continue
-        rows.append((area == "", area.casefold(), name.casefold(), area, {"id": eid, "name": name, "type": blocks.TYPE_OF[domain]}))
+        rows.append((area == "", area.casefold(), name.casefold(), area, {"id": eid, "name": name, "type": blocks.TYPE_OF.get(domain, "chip")}))
     rows.sort(key=lambda r: r[:3])
     out = {}
     for *_, area, d in rows[:MOST]:

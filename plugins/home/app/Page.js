@@ -1,4 +1,5 @@
 .pragma library
+.import "Chips.js" as Chips
 // A page (a room of home.json) as the window shows it (#5068): its sections and blocks, the places the keys go through,
 // and the way from one to the next. Pure functions over the layout; what Home Assistant says comes in Blocks.js.
 
@@ -23,17 +24,22 @@ function known(types, b) {
 // A block that came to a delegate has its list as Qt's own kind, not an Array
 function listed(b) { return Array.from(b.entities) }
 
+// The row of chips under the page's title (#5128), and the key of one's place: apart from the blocks' ids
+function chips(room) { return room && room.chips ? Array.from(room.chips) : [] }
+function chipKey(c) { return "c:" + c.id }
+
 // The entities a block shows; a group of lights without its own list stands for the page's
 function entities(types, room, b) {
     if (!known(types, b)) return []
     return types[b.type].many ? (b.entities ? listed(b) : room.lights.map(l => l.id)) : [b.entity]
 }
 
-// Every entity on any page, once, in a fixed order: what the watch follows
-function followed(types, rooms) {
+// Every entity on any page, once, in a fixed order: what the watch follows. domains: those a chip takes (lib/chips.py)
+function followed(types, rooms, domains) {
     const seen = {}
     for (const r of rooms) {
         for (const l of r.lights) seen[l.id] = true
+        for (const c of chips(r)) if (Chips.known(domains || [], c)) seen[c.entity] = true
         for (const s of r.sections || []) for (const b of s.blocks) for (const e of entities(types, r, b)) seen[e] = true
     }
     return Object.keys(seen).sort()
@@ -97,9 +103,9 @@ function headed(s) { return !!s.title || !!s.closed || !s.blocks.length }
 // open: key → true or false, as the user left it; else closed sections and all groups start closed
 function isOpen(open, key, s) { return open[key] !== undefined ? open[key] : s ? !s.closed : false }
 
-// What the keys go through, in order: [{ key, kind: "section" | "block" | "member", section, block, id }]
+// What the keys go through, in order: [{ key, kind: "chip" | "section" | "block" | "member", chip, section, block, id }]
 function places(types, room, open) {
-    const out = []
+    const out = chips(room).map(c => ({ key: chipKey(c), kind: "chip", chip: c }))
     for (const s of sections(room)) {
         if (headed(s)) out.push({ key: sectionKey(s), kind: "section", section: s })
         if (!isOpen(open, sectionKey(s), s)) continue

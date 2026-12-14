@@ -11,6 +11,7 @@
   binary_sensor                  on, kind, word ("Open")
   cover                          position (0–100 or null), kind; state says open, closed, opening, closing
   lock                           state alone: locked, unlocked, locking, unlocking, jammed
+  alarm_control_panel            state alone: disarmed, armed_home, armed_away, …, arming, pending, triggered (a chip's)
 """
 import opens
 

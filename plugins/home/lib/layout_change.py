@@ -4,11 +4,11 @@ against the layout and Home Assistant, all of it or nothing.
   {rev, pages: [page, …], order: [page id, …], remove: [page id, …]}
 
 A page has the keys `layout show` gives. One with an id changes that page: a key left out stays as it is, null takes it
-away, and lists (lights, sections) are given whole. One without an id, or with one that begins "new", is a new page;
+away, and lists (lights, chips, sections) are given whole. One without an id, or with one that begins "new", is a new page;
 order can name it by that. Sections and blocks keep the id they are given back with; those without one are new.
 
 What a page holds that this can't judge stays: keys a newer Home wrote, and the blocks shown as {id, type, kept}
-(claude.py), which can be moved but not taken away, changed or copied. Nothing here decides whether opening asks:
+(claude.py), which can be moved but not taken away, changed or copied; a chip shown as {id, kept} stays in its page's row. Nothing here decides whether opening asks:
 guard.py reads that from the entity at each press.
 
 Every problem is said at once, each with its place, so one more try is enough.
@@ -17,6 +17,7 @@ import os
 import re
 
 import blocks
+import chips
 import claude
 import colours
 import history
@@ -53,7 +54,8 @@ class Change:
         self.icons = icons()
         # Already on a page: it may stay, and move, though Home Assistant has it no longer
         self.here = {e for r in rooms for s in r.get("sections", []) for b in s["blocks"] if not claude.kept(b, things)
-                     for e in blocks.entities(b)} | {li["id"] for r in rooms for li in r["lights"]}
+                     for e in blocks.entities(b)} | {li["id"] for r in rooms for li in r["lights"]} | {
+                         c["entity"] for r in rooms for c in r.get("chips", []) if not claude.chip_kept(c, things)}
         self.asked = asked if isinstance(asked, dict) else {}
         if not isinstance(asked, dict):
             self.no("", "give an object with rev and pages, order or remove")
@@ -99,6 +101,11 @@ class Change:
         # The same words for one that isn't there and one Claude may not see: the difference would tell it is
         if eid not in self.here and not self.things.has(eid):
             self.no(where, f"no {eid} among what a page can have (home_devices lists it, sensors by search)")
+
+    def telling(self, where, eid, given):
+        if "name" in given and not self.things.hides(eid) and self.things.hides(eid, given["name"]):
+            self.no(where, f"the name {given['name']!r} says whether anyone is home, which the user's Access keeps from you: "
+                    "you couldn't see it again. Give it another")
 
     def lights(self, where, given):
         if not isinstance(given, list):
@@ -156,9 +163,7 @@ class Change:
         self.extra(where, given, (*claude.BLOCK, *blocks.TYPES[given["type"]].get("flags", [])))
         for eid in blocks.entities(given):
             self.entity(where, eid)
-            if "name" in given and not self.things.hides(eid) and self.things.hides(eid, given["name"]):
-                self.no(where, f"the name {given['name']!r} says whether anyone is home, which the user's Access keeps from you: "
-                        "you couldn't see the block again. Give it another")
+            self.telling(where, eid, given)
         if "glyph" in given:
             self.glyph(where, given["glyph"], (old or {}).get("glyph"))
         return {**(rest(old, KNOWN) if old and old["type"] == given["type"] else {}), **given}
@@ -213,6 +218,54 @@ class Change:
             out.append(sec)
         return out
 
+    def chips(self, where, rid, given):
+        """The row under the title, whole. One kept from Claude stays in it, wherever it is put among the others"""
+        if not isinstance(given, list):
+            self.no(where, "chips is a list (or null: none)")
+            return []
+        olds = {c["id"]: c for c in self.rooms.get(rid, {}).get("chips", [])}
+        if len(given) > max(chips.MAX_CHIPS, len(olds)):
+            self.no(where, f"a page has at most {chips.MAX_CHIPS} chips")
+        out, taken, seen = [], set(olds), set()
+        for i, c in enumerate(given):
+            at = f"{where}, chip {i + 1}"
+            if not isinstance(c, dict):
+                self.no(at, "a chip is an object")
+                continue
+            c = {k: v for k, v in c.items() if v is not None}
+            cid = c.get("id")
+            old = olds.get(cid) if isinstance(cid, str) else None
+            if cid is not None and (not old or cid in seen):
+                self.no(at, f"no chip {cid!r} on the page, or it is given twice: leave id out of a new one")
+                continue
+            if old:
+                seen.add(cid)
+                if claude.chip_kept(old, self.things):
+                    if set(c) - {"id", "kept"}:
+                        self.no(at, f"chip {cid} can be moved but not changed: give it as it came")
+                    out.append(dict(old))
+                    continue
+            why = chips.problem(c)
+            if why:
+                self.no(at, why)
+                continue
+            self.extra(at, c, chips.KEYS)
+            self.entity(at, c["entity"])
+            self.telling(at, c["entity"], c)
+            if "glyph" in c:
+                self.glyph(at, c["glyph"], (old or {}).get("glyph"))
+            c["id"] = cid or self.fresh("c", taken)
+            taken.add(c["id"])
+            out.append({**rest(old, chips.KEYS), **c})
+        for c in self.stuck(rid):
+            if c["id"] not in seen:
+                self.no(where, f"chip {c['id']} (kept) must stay on the page: give it back as {{id}}. Only the user can take it off, in Home")
+        return out
+
+    def stuck(self, rid):
+        """The page's chips that only the user can take off"""
+        return [c for c in self.rooms.get(rid, {}).get("chips", []) if claude.chip_kept(c, self.things)]
+
     def page(self, i, given, used):
         if not isinstance(given, dict):
             self.no(f"page {i + 1}", "a page is an object")
@@ -220,7 +273,7 @@ class Change:
         rid = given.get("id")
         old = self.rooms.get(rid) if isinstance(rid, str) else None
         where = f"page {i + 1} ({given.get('name') or (old or {}).get('name') or rid})"
-        self.extra(where, given, (*claude.ROOM, "sections"))
+        self.extra(where, given, (*claude.ROOM, "chips", "sections"))
         if not old:
             if rid is not None and not (isinstance(rid, str) and rid.startswith("new")):
                 self.no(where, f"no page {rid!r}: a new one has no id, or one that begins \"new\"")
@@ -252,6 +305,8 @@ class Change:
                     new[key] = self.text(where, key, given[key])
         if "lights" in given:
             new["lights"] = self.lights(where, [] if given["lights"] is None else given["lights"])
+        if "chips" in given:
+            new["chips"] = self.chips(where, old["id"], [] if given["chips"] is None else given["chips"])
         if "sections" in given:
             new.pop("sections", None)
             if given["sections"] is not None:
@@ -291,6 +346,8 @@ class Change:
                 self.no("remove", f"no page {rid!r}")
             elif rid in twice:
                 self.no("remove", f"the page {rid} is given in pages too")
+            elif self.stuck(rid):
+                self.no("remove", f"the page {rid} has a chip only the user can take off (kept), in Home")
             else:
                 rooms.pop(rid, None)
         for i, p in enumerate(self.pages):

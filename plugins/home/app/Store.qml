@@ -13,6 +13,7 @@ QtObject {
     property var rooms: []
     property var types: ({})           // the kinds of block, type → { domains, many, flags, looks, label, glyph } (lib/blocks.py)
     property var looks: ({})           // a look → its name in the menus: { tile: "Tile", … }
+    property var chipDomains: []       // what a chip under a page's title can show (lib/chips.py)
     property var palette: []           // the colours an icon can have, [{ name, color }] (lib/colours.py)
     property Things things: Things { cmd: root.cmd; onFailed: why => root.error = why }
     property bool loaded: false        // the rooms have come: until then none doesn't mean there are none
@@ -27,7 +28,7 @@ QtObject {
     property string offline: ""        // why the watch has no connection now
 
     // What the watch follows: everything on the pages. A change of the set starts it again, another edit doesn't
-    readonly property string ids: Page.followed(types, rooms).join(" ")
+    readonly property string ids: Page.followed(types, rooms, chipDomains).join(" ")
     onIdsChanged: if (loaded) restartWatch()
     onLoadedChanged: if (loaded) restartWatch()
 
@@ -54,6 +55,7 @@ QtObject {
             const d = JSON.parse(text)
             types = d.types || {}
             looks = d.looks || {}
+            chipDomains = d.chips || []
             palette = d.palette || []
             things.trusted = d.trusted || []
             // Only a real change: the same rooms again would build the page anew under the user's hand

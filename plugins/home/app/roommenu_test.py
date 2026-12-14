@@ -105,7 +105,7 @@ class RoomMenu(unittest.TestCase):
         self.assertIsNotNone(found, log[-3000:])
         self.maxDiff = None
         self.assertEqual(json.loads(found.group(1)), {
-            "rows": [["Hall", "Add…", "n"], ["Hall", "New section…", ""], ["Hall", "Rename…", "r"], ["Hall", "Icon…", ""],
+            "rows": [["Hall", "Add…", "n"], ["Hall", "Chip…", ""], ["Hall", "New section…", ""], ["Hall", "Rename…", "r"], ["Hall", "Icon…", ""],
                      ["Hall", "Heading in the sidebar…", ""], ["Hall", "Remove…", "d"]],
             # ⌘↑ ⌘↓: a step in the sidebar, under the heading of the place it comes to: the last of its heading's goes
             # first under the next one, the first out from under its own

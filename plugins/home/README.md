@@ -23,6 +23,7 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | `d` | Remove the group from Home, or take what is picked off its page (⌘Z puts it back) |
 | ⌘Z ⇧⌘Z | Take back the last change of the groups, whichever it was, and make it again |
 | ⌘↑ ⌘↓ | Move it up or down, into the next section too; a group in the sidebar, under the next heading too |
+| ⌥← ⌥→ | Move a chip along the row under the page's title (↑ from the first thing on the page goes to the row) |
 | ⌘J | Arrange the pages with Claude; in its field, hide it |
 | ⌘B | Show or hide the groups |
 
@@ -51,6 +52,14 @@ A page can be split into sections (`m` › New section), each with a name, as ro
 
 Drag a group in the sidebar to another place: a line shows where, and it comes under the heading there, or under none over the first heading and on the free space below the groups. ⌘↑ ⌘↓ do the same a step at a time.
 
+### Chips
+
+A row of small chips under a page's title shows what you want to see at a glance: a temperature, whether the door is locked, the alarm. `n` › Chip… (or `m` › Chip…) adds one: a sensor, a lock, a cover, heating (its temperature now) or an alarm panel.
+
+- What needs a look is in yellow: a lock that isn't locked, an open door, window or gate, smoke, gas or a leak, a low battery, an alarm going off.
+- A chip only shows. A click picks it and nothing more; lock and open from the thing's own tile.
+- `m` or a right click: Name… (shown before the value; without one, rest the pointer on it), Icon…, Remove. Drag it along the row, or ⌥← ⌥→.
+
 ## Taking a change back
 
 Home keeps the last 50 changes of your groups on this computer, yours and Claude's, also over a restart. ⌘Z takes them back one by one and says what each was. A change touches only its own groups, and one whose group has changed since (on another computer, say) isn't taken back, so nothing newer is lost: ⌘Z says so and stops there. `nighthome layout versions` lists the changes, and `nighthome layout back ID` takes back an older one.
@@ -62,7 +71,7 @@ Claude can arrange the groups for you: ⌘J, or the robot in the page's corner, 
 - The conversation in the window can only read and change the pages: it has no commands, files, web or devices. It goes on from where you left it, until ⋯ › New conversation. It needs Claude Code; without it the button isn't there. Ask Claude and any Claude Code session can arrange the pages too.
 
 - Arranging switches nothing: that stays behind Nightdrive's card ([Home Assistant](../home-assistant/README.md)). Claude may put a lock or a door on a page, but opening it asks you all the same, and Claude can't take that question away.
-- What it may do is in Settings › Claude › Access › Home Assistant: Read shows it your pages, Modify lets it change them. Without Presence and location it doesn't see the sensors that tell whether anyone is home; one you put on a page is only "something" to it, which it can move but not remove.
+- What it may do is in Settings › Claude › Access › Home Assistant: Read shows it your pages, Modify lets it change them. Without Presence and location it doesn't see the sensors that tell whether anyone is home, nor an alarm panel (armed away says it too); one you put on a page is only "something" to it, which it can move but not remove.
 
 ## Opening asks first
 
@@ -86,6 +95,7 @@ Home talks to Home Assistant through the [Home Assistant](../home-assistant/READ
 | `nighthome room add NAME` | A new group (`rename`, `remove`, `move`, `glyph` and `colour` change one: `nighthome room` says how) |
 | `nighthome light add ROOM ID` | A light into a group (`remove`, `rename` and `move` too) |
 | `nighthome section …`, `block …` | A page's sections and what is in them: either word alone says how |
+| `nighthome chip …` | The row of chips under a page's title: alone it says how |
 | `nighthome devices --by-area` | What a page can have, by area, without states (`--search TEXT` finds sensors too) |
 | `nighthome layout show` | All the pages as JSON, with their `rev` |
 | `nighthome layout set`, `check` | Change them from JSON on stdin (`{rev, pages, order, remove}`), all of it or nothing; `check` only tries it |

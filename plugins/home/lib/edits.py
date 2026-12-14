@@ -11,10 +11,13 @@ it, and the id of what it added, or None. cli.py prints them.
   block light ROOM BLOCK add|remove LIGHT       in a group of lights
   block move ROOM BLOCK SECTION INDEX | remove ROOM BLOCK
   block send ROOM BLOCK TO                      to the end of another room's page, TO; a light joins its lights
+  chip add ROOM ENTITY | rename ROOM CHIP [NAME] | glyph ROOM CHIP [ICON]       the row under the page's title (chips.py)
+  chip move ROOM CHIP INDEX | remove ROOM CHIP
 
-ROOM, SECTION and BLOCK are ids; SECTION "" is the page's last. On a page that shows just its lights a BLOCK is the
+ROOM, SECTION, BLOCK and CHIP are ids; SECTION "" is the page's last. On a page that shows just its lights a BLOCK is the
 light's id, and the first edit of its sections or blocks writes those out (sections.py).
 """
+import chips
 import colours
 import layout
 import sections
@@ -112,4 +115,18 @@ def block(args):
                          "move ROOM BLOCK SECTION INDEX | send ROOM BLOCK TO | remove ROOM BLOCK")
 
 
-WORDS = {"room": room, "light": light, "section": section, "block": block}
+def chip(args):
+    what, rest = (args[0], args[1:]) if args else ("", [])
+    if what == "add" and len(rest) == 2:
+        return chips.add_chip(*rest)
+    if what in ("rename", "glyph") and len(rest) in (2, 3):
+        return chips.set_field(rest[0], rest[1], "name" if what == "rename" else "glyph", rest[2] if len(rest) == 3 else ""), None
+    if what == "move" and len(rest) == 3:
+        return chips.move_chip(rest[0], rest[1], number(rest[2], "INDEX")), None
+    if what == "remove" and len(rest) == 2:
+        return chips.remove_chip(*rest), None
+    raise layout.Refused("chip add ROOM ENTITY | rename ROOM CHIP [NAME] | glyph ROOM CHIP [ICON] | move ROOM CHIP INDEX | "
+                         "remove ROOM CHIP")
+
+
+WORDS = {"room": room, "light": light, "section": section, "block": block, "chip": chip}

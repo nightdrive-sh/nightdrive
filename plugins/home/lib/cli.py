@@ -1,12 +1,13 @@
 """nighthome's own commands (bin/nighthome passes them here): the rooms, what is on them, and using it (#5064, #5068).
 
   rooms                         the rooms as JSON {rooms: [...], suggested: bool, types: the kinds of block and looks: what their looks are called (blocks.py),
-                                palette: the colours an icon can have (colours.py), trusted: the scripts that don't ask (guard.py)}: the saved ones, or until there are any
+                                chips: the domains a chip takes (chips.py), palette: the colours an icon can have (colours.py), trusted: the scripts that don't ask (guard.py)}: the saved ones, or until there are any
                                 Home Assistant's areas with their lights (suggested: true, not saved yet)
   rooms keep                    the same, the suggestion saved as the rooms (new: true): the window's first start.
                                 Without Home Assistant's areas it saves nothing and exits 4: no rooms aren't a choice
   lights                        every light Home Assistant has, as JSON [{id, name, area, state, on, bright, dimmable}]
-  devices                       everything a page can show, as JSON [{id, name, area, domain, type, detail, on}]
+  devices                       everything a page can show, as JSON [{id, name, area, domain, type, detail, on}]; type
+                                "chip": an alarm panel, which only a chip shows
                                 --by-area [--search TEXT]: grouped, without states (layout_cli.py)
   history ID…                   sensors' last 24 hours, as JSON {id: [value or null, …]} (curves.py)
   on|off ID…                    turns lights on or off, all in one call
@@ -22,7 +23,7 @@
                                 COLOUR: the icon's, a name of the palette (colours.py); none without it
   light add ROOM ID [INDEX]     a light into a room
   light remove ROOM ID | light rename ROOM ID [NAME] | light move ROOM ID INDEX
-  section … | block …           a page's sections and what is in them (edits.py)
+  section … | block … | chip …  a page's sections, what is in them, and the row under its title (edits.py)
   layout show | set | check     the pages as a whole, as JSON, for Claude and scripts (layout_cli.py)
   layout versions | back [ID] | again [ID]      the last changes; takes one back, or makes it again (history.py)
   chat can | show | say …       the conversation with Claude beside the pages (layout_chat.py)
@@ -38,6 +39,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))     # -I leaves the script's folder out
 import blocks  # noqa: E402
+import chips  # noqa: E402
 import colours  # noqa: E402
 import edits  # noqa: E402
 import guard  # noqa: E402
@@ -47,7 +49,7 @@ import layout  # noqa: E402
 
 
 def show(rooms, **more):
-    print(json.dumps({"rooms": rooms, "suggested": False, "types": blocks.TYPES, "looks": blocks.LOOKS, "palette": colours.PALETTE,
+    print(json.dumps({"rooms": rooms, "suggested": False, "types": blocks.TYPES, "looks": blocks.LOOKS, "chips": chips.DOMAINS, "palette": colours.PALETTE,
                       "trusted": guard.trusted(), **more},
                      ensure_ascii=False))
 

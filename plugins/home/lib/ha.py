@@ -12,6 +12,7 @@ import sys
 HA_LIB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../home-assistant/lib")
 sys.path.insert(1, HA_LIB)
 import blocks  # noqa: E402
+import chips  # noqa: E402
 import client  # noqa: E402
 import things  # noqa: E402
 
@@ -98,19 +99,19 @@ def areas_of(c):
 
 
 def devices(c):
-    """Every entity a page can show, with the block that shows it: [{id, name, area, domain, type, detail, on}], by
-    name. detail: its state in a word or a number, so "Temperature 21.5 °C" is told from its neighbours"""
+    """Every entity a page can show, with the block that shows it ("chip": only a chip does, chips.py): [{id, name, area,
+    domain, type, detail, on}], by name. detail: its state in a word or a number, so "Temperature 21.5 °C" is told from its neighbours"""
     states, areas = call(c, "GET", "/api/states") or [], areas_of(c) or {}
     out = []
     for s in states:
         eid, attrs = s.get("entity_id", ""), s.get("attributes") or {}
         domain = eid.split(".", 1)[0]
-        if domain not in blocks.TYPE_OF or not blocks.ENTITY.match(eid):
+        if domain not in blocks.TYPE_OF and domain not in chips.DOMAINS or not blocks.ENTITY.match(eid):
             continue
         t = things.thing(eid, s.get("state", ""), attrs)
         detail = t.get("word") or (f"{t['state']} {t['unit']}".strip() if "unit" in t else "")
         out.append({"id": eid, "name": t["name"], "area": areas.get(eid, ""), "domain": domain,
-                    "type": blocks.TYPE_OF[domain], "detail": detail if t["ok"] else "", "on": t["state"] == "on"})
+                    "type": blocks.TYPE_OF.get(domain, "chip"), "detail": detail if t["ok"] else "", "on": t["state"] == "on"})
     out.sort(key=lambda d: d["name"].casefold())
     return out
 

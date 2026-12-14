@@ -4,8 +4,8 @@ import qs.kit
 import "Page.js" as Page
 
 // A page (#5064, #5068): its name, how many of its lights are on, All on / All off, Add and the menu at the right, and
-// its sections of blocks under it (SectionView, Block). It knows where the keys are (key: a block's, a section's or a
-// group's light's, Page.places) and what a key does there; the keys themselves are shell.qml's.
+// the row of chips (ChipRow) and its sections of blocks under it (SectionView, Block). It knows where the keys are (key: a
+// chip's, a block's, a section's or a group's light's, Page.places) and what a key does there; the keys themselves are shell.qml's.
 Item {
     id: page
     required property QtObject c
@@ -59,7 +59,11 @@ Item {
         key = places[at] ? places[at].key : ""
         if (!quiet) Qt.callLater(reveal)
     }
-    function goFirst() { go(Math.max(0, places.findIndex(p => p.kind !== "section")), true) }
+    // The chips are over the first block, a step up from it: a page doesn't come with one of them picked
+    function goFirst() {
+        const i = places.findIndex(p => p.kind === "block" || p.kind === "member")
+        go(Math.max(0, i >= 0 ? i : places.findIndex(p => p.kind !== "chip")), true)
+    }
     function goTo(k) { const i = places.findIndex(p => p.key === k); if (i >= 0) go(i) }
     function ends(last) { go(last ? places.length - 1 : 0) }
 
@@ -81,7 +85,8 @@ Item {
                      blocks: v.open ? s.blocks.map(b => placed[b.id] ? { id: b.id, rect: box(placed[b.id]) } : null).filter(b => b) : [] }
         }).filter(s => s)
     }
-    function partOf(p) { return !p || p.kind === "section" ? null : p.kind === "member" ? faceOf(p) : placed[p.key] ? placed[p.key].part : null }
+    function chipsLaidOut() { return chipRow.laidOut(column) }
+    function partOf(p) { return !p || p.kind === "section" || p.kind === "chip" ? null : p.kind === "member" ? faceOf(p) : placed[p.key] ? placed[p.key].part : null }
     readonly property Item face: faceOf(place)        // an anchor for its menu: asked when it opens
     function rects() {
         return places.map(p => {
@@ -97,7 +102,8 @@ Item {
         if (to >= 0) go(to)
         return to >= 0
     }
-    readonly property bool inCards: !!place && place.kind === "block" && Page.look(store.types, place.section, place.block) === "tile" && !Page.isOpen(open, place.key)
+    // Where ← → go to the one beside: among tiles, and along the chips
+    readonly property bool inCards: !!place && (place.kind === "chip" || place.kind === "block" && Page.look(store.types, place.section, place.block) === "tile" && !Page.isOpen(open, place.key))
     function reveal() {
         const r = rects()[at], room = 12
         if (!r) return
@@ -121,7 +127,7 @@ Item {
         width: parent.width
         c: page.c
         title: page.room ? page.room.name : ""
-        subtitle: !page.room ? "" : !page.lights.length ? (page.sections.length ? "" : "Nothing here yet")
+        subtitle: !page.room ? "" : !page.lights.length ? (page.sections.length || chipRow.chips.length ? "" : "Nothing here yet")
                 : page.onCount === 0 ? (page.lights.length === 1 ? "Off" : "All " + page.lights.length + " off")
                 : page.onCount + " of " + page.lights.length + " on"
         AppButton {
@@ -177,6 +183,7 @@ Item {
             id: column
             width: list.width
             readonly property Item host: page        // in the delegate `page` is its own property
+            ChipRow { id: chipRow; width: column.width; page: column.host }
             Repeater {
                 model: page.sections
                 delegate: SectionView {
@@ -204,7 +211,7 @@ Item {
     AppEmpty {
         anchors.centerIn: parent
         c: page.c
-        visible: !!page.room && !page.sections.length
+        visible: !!page.room && !page.sections.length && !chipRow.chips.length
         title: "Nothing in " + (page.room ? page.room.name : "this group") + " yet."
         text: "Press n to add a light, or anything else, from Home Assistant."
     }

@@ -4,11 +4,11 @@ Kept in the shared settings (config/hypr/scripts/ndsettings.py) as home.json's `
 shows the same rooms. home.json also holds the Home Assistant plugin's pinned devices (`favorites`): each key is
 written alone, so neither steps on the other.
 
-    rooms: [{id, name, glyph, colour?, lights: [{id, name?}], group?, area?, sections?}]
+    rooms: [{id, name, glyph, colour?, lights: [{id, name?}], group?, area?, chips?, sections?}]
 
 Each is a page in the sidebar. `colour` is its icon's, a name of the palette (colours.py). `group` is the heading it stands under there (neighbours with the same one share it),
 `area` Home Assistant's area when it goes by another name, `sections` what the page shows when that is more than its
-lights as rows (sections.py, blocks.py). A light's `name` is the user's own; without one the window shows Home
+lights as rows (sections.py, blocks.py), `chips` the row of readings under its title (chips.py). A light's `name` is the user's own; without one the window shows Home
 Assistant's, the room's name taken off its start.
 Until `rooms` is set the window offers suggest()'s: Home Assistant's areas with their lights. Once set, it is the user's
 alone: a light added in Home Assistant later doesn't appear by itself, and an empty list stays empty.
@@ -89,7 +89,8 @@ def edit(change, base=()):
 def clean(rooms):
     """Only what the window can show: a room with an id and a name, each light a light's id once in it. A hand-edited or
     newer file's other keys on a room stay, so an older Home doesn't drop what a newer one keeps there."""
-    import sections     # it takes this file's names, so not at the top
+    import chips        # these take this file's names, so not at the top
+    import sections
     out, seen = [], set()
     for r in rooms if isinstance(rooms, list) else []:
         if not isinstance(r, dict) or not isinstance(r.get("id"), str) or r["id"] in seen:
@@ -115,6 +116,10 @@ def clean(rooms):
             room["sections"] = sections.clean(r["sections"], r["id"])
         else:
             room.pop("sections", None)
+        row = chips.clean(r["chips"], r["id"]) if isinstance(r.get("chips"), list) else []
+        room.pop("chips", None)
+        if row:
+            room["chips"] = row
         out.append(room)
     return out
 

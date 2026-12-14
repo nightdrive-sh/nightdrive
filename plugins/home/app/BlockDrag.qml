@@ -7,7 +7,7 @@ import "Page.js" as Page
 // A block dragged with the mouse (#5095, #5096): to another place in its section, into another section, or onto a room
 // in the sidebar, where it goes to the end of that room's page. BlockFrame's DragHandler tells of the drag through
 // RoomPage.carried; here is where it would go, what shows it (RoomPage.mark, RoomSidebar.dropId, the chip by the
-// pointer) and the edit it becomes: one change, which ⌘Z takes back.
+// pointer) and the edit it becomes: one change, which ⌘Z takes back. A chip (#5128) goes along its own row only.
 Item {
     id: root
     required property QtObject c
@@ -17,6 +17,7 @@ Item {
     required property PageEdits edits
     property string key: ""                // the dragged block's, "" for none
     property var block: null
+    property var chip: null                // the chip, when it is one
     property point at                      // the pointer, in the window
     property var target: null              // { room } or Carry.aim's
     readonly property bool active: key !== ""
@@ -34,8 +35,9 @@ Item {
     function start(k, p) {
         const place = page.places.find(q => q.key === k), face = page.faceOf(place)
         if (!place || !face) return
-        block = place.block
-        chip.glyph = face.glyph; chip.tint = face.glyphColor; chip.label = face.label
+        block = place.block || null
+        chip = place.chip || null
+        tag.glyph = face.glyph; tag.tint = face.glyphColor; tag.label = face.label
         at = p
         key = k
         page.lifted = k
@@ -45,7 +47,10 @@ Item {
     function aim() {
         if (!active) return
         const room = sidebar.roomAt(at), v = page.view, p = v.mapFromItem(null, at.x, at.y)
-        if (room) target = sendable && room !== page.roomId ? { room: room } : null
+        if (chip) {
+            const q = v.mapToItem(page.ground, p.x, p.y), row = page.chipsLaidOut(), r = row[0].rect
+            target = q.y < r.y - chipReach || q.y > r.y + r.height + chipReach ? null : Carry.aim(q, row, key)
+        } else if (room) target = sendable && room !== page.roomId ? { room: room } : null
         else if (p.x < 0 || p.x > v.width) target = null
         else {
             const y = Math.max(0, Math.min(v.height - 1, p.y)), q = v.mapToItem(page.ground, p.x, y)
@@ -55,13 +60,14 @@ Item {
         page.mark = target && target.mark ? target.mark : null
     }
     function cancel() {
-        key = ""; block = null; target = null
+        key = ""; block = null; chip = null; target = null
         page.lifted = ""; page.mark = null; sidebar.dropId = ""
     }
     function drop() {
-        const t = target, k = key, r = page.room, name = chip.label, secs = t && !t.room ? page.laidOut() : []
+        const t = target, k = key, r = page.room, name = tag.label, moved = chip, secs = !t || t.room ? [] : moved ? page.chipsLaidOut() : page.laidOut()
         cancel()
         if (!t) return
+        if (moved) { edits.chips.moveTo(moved, Carry.landing(secs, k, t)); return }
         if (t.room) {
             const to = store.rooms.find(x => x.id === t.room)
             if (to) edits.undoably(["block", "send", r.id, k, to.id], name + " is in " + to.name + " now", k)
@@ -74,12 +80,17 @@ Item {
 
     // The page changed under the drag (an edit of Claude's, another computer's): its blocks are made anew, and the places
     // are others'
-    Connections { target: root.page; function onSectionsChanged() { root.cancel() } }
+    Connections {
+        target: root.page
+        function onSectionsChanged() { root.cancel() }
+        function onRoomChanged() { if (root.chip) root.cancel() }      // its row is made anew
+    }
     Connections { target: root.page.view; function onContentYChanged() { root.aim() } }
     Connections { target: root.sidebar; function onScrolledToChanged() { root.aim() } }
 
     // Near the page's top or bottom edge it scrolls under the dragged block
     readonly property int edge: 40
+    readonly property int chipReach: 40     // px over or under the row a chip still goes along it
     readonly property real pull: {
         if (!active) return 0
         const v = page.view, p = v.mapFromItem(null, at.x, at.y), y = p.y
@@ -96,7 +107,7 @@ Item {
 
     // What is dragged, just right of the pointer, as Tasks' (TaskDrag)
     Item {
-        id: chip
+        id: tag
         property string glyph
         property string label
         property color tint
@@ -114,8 +125,8 @@ Item {
                 x: 12; width: 18
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: Icons.g(chip.glyph); font.family: Icons.familyLight; font.pixelSize: 15
-                color: chip.tint
+                text: Icons.g(tag.glyph); font.family: Icons.familyLight; font.pixelSize: 15
+                color: tag.tint
             }
             Text {
                 id: name
@@ -123,7 +134,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                text: chip.label; font.family: root.c.font; font.pixelSize: Theme.size.small
+                text: tag.label; font.family: root.c.font; font.pixelSize: Theme.size.small
                 color: root.c.title
             }
         }

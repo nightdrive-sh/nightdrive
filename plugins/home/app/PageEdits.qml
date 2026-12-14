@@ -23,7 +23,7 @@ Item {
     readonly property var room: page.room
     readonly property var place: inPage ? page.place : null
     readonly property bool plain: !!room && !room.sections       // just its lights
-    readonly property bool asking: addMenu.shown || menu.shown || widthMenu.shown || lookMenu.shown
+    readonly property bool asking: addMenu.shown || menu.shown || widthMenu.shown || lookMenu.shown || chips.asking
     signal removeRoomAsked()
     signal roomAsked(string id)           // a change taken back was in another room: that one shows
     signal shown(string key)              // what was added: the keys go there
@@ -51,7 +51,11 @@ Item {
         })
     }
 
+    readonly property alias chips: chips
+    ChipEdits { id: chips; anchors.fill: parent; edits: root }
+
     function nameOf(p) {
+        if (p.kind === "chip") return chips.nameOf(p.chip)
         if (p.kind === "section") return p.section.title || "The section"
         if (p.kind === "member") return store.nameOf(room, room.lights.find(l => l.id === p.id) || { id: p.id })
         if (p.block.type === "lights") return p.block.name || (p.block.entities ? "Lights" : "All lights")
@@ -80,12 +84,13 @@ Item {
     // Anything Home Assistant has that the page doesn't show yet: the room's own area first, lights before the rest
     function add() {
         if (!room) return
-        const r = room, sec = place ? place.section.id : ""
+        const r = room, sec = place && place.section ? place.section.id : ""
         store.loadAll(() => {
             if (root.held || !root.room || root.room.id !== r.id) return
-            const have = here(), rows = sorted(store.all.filter(d => !have[d.id])).map(rowOf)
+            const have = here(), rows = sorted(store.all.filter(d => store.types[d.type] && !have[d.id])).map(rowOf)
             for (const row of rows) row.run = () => root.put(r, sec, row.device)
-            const first = [{ text: "New section", glyph: "heading", section: "The page", run: () => root.newSection() }]
+            const first = [{ text: "New section", glyph: "heading", section: "The page", run: () => root.newSection() },
+                           { text: "Chip…", detail: "Under the title", glyph: "rectangle-ellipsis", section: "The page", run: () => root.chips.add() }]
             if (r.lights.length) first.unshift({ text: "All its lights as one", glyph: "lamp-ceiling", section: "The page",
                                                  run: () => root.store.edit(["block", "add", r.id, sec, "lights"], id => root.shown(id)) })
             addMenu.title = "Add to " + r.name
@@ -111,6 +116,7 @@ Item {
         const p = place, r = room
         if (!r) return
         if (!p) { prompt.ask("Rename the group", r.name, name => root.store.edit(["room", "rename", r.id, name])); return }
+        if (p.kind === "chip") { chips.rename(p.chip); return }
         if (p.kind === "section") { renameSection(p.section); return }
         if (p.kind === "member" && !r.lights.some(l => l.id === p.id)) { toast.show("A light of another group: rename it there"); return }
         const shownAs = nameOf(p), entry = p.kind === "member" ? r.lights.find(l => l.id === p.id) : p.block
@@ -134,6 +140,7 @@ Item {
         const p = place, r = room
         if (!r) return
         if (!p) { removeRoomAsked(); return }
+        if (p.kind === "chip") { chips.remove(p.chip); return }
         const name = nameOf(p)
         if (p.kind === "section") { removeSection(p.section); return }
         if (p.kind === "member") undoably(["block", "light", r.id, p.block.id, "remove", p.id], name + " is out of " + nameOf({ kind: "block", block: p.block }), p.key)
@@ -160,6 +167,9 @@ Item {
         }
     }
 
+    // ⌥← ⌥→: a chip along its row
+    function moveAlong(d) { if (place && place.kind === "chip") chips.move(place.chip, d) }
+
     function tint() {
         if (place && isLight(place)) showColours(lightOf(place))
     }
@@ -172,7 +182,7 @@ Item {
     function widen(anchor) {
         const p = place, r = room
         if (!p) return
-        if (p.kind !== "block") { toast.show(p.section.view === "cards" ? "Pick a card to change its width" : "Only a tile has a width: m › Look, or As cards"); return }
+        if (p.kind !== "block") { toast.show(p.section && p.section.view === "cards" ? "Pick a card to change its width" : "Only a tile has a width: m › Look, or As cards"); return }
         if (!Page.known(store.types, p.block)) { toast.show("It needs a newer Home to be changed"); return }
         if (Page.look(store.types, p.section, p.block) !== "tile") { toast.show("Only a tile has a width: m › Look makes it one"); return }
         const now = p.block.width || 1
@@ -209,7 +219,8 @@ Item {
         const r = room, p = place, out = []
         const row = (section, text, glyph, run, more) => out.push(Object.assign({ section: section, text: text, glyph: glyph, run: run }, more || {}))
         const edit = args => root.store.edit(args)
-        if (p && p.kind !== "section") {
+        if (p && p.kind === "chip") chips.rows(p.chip, row)
+        else if (p && p.kind !== "section") {
             const name = nameOf(p), b = p.block, ok = Page.known(store.types, b), light = isLight(p) ? store.stateOf(lightOf(p)) : null
             if (ok) row(name, "Rename…", "pencil", () => root.rename(), { keys: "r" })
             if (light && (light.coloured || light.warm)) row(name, "Colour…", "palette", () => root.tint(), { keys: "t" })
@@ -224,7 +235,7 @@ Item {
                 row(name, "Take it off the page", "x", () => root.remove(), { keys: "d" })
             }
         }
-        if (p) {
+        if (p && p.section) {
             const s = p.section, title = s.title ? "Section " + s.title : "This section"
             const cards = s.view === "cards"
             row(title, "As cards", "layout-grid", () => edit(["section", "view", r.id, s.id, cards ? "rows" : "cards"]), { checked: cards })
@@ -233,6 +244,7 @@ Item {
             if (r.sections) row(title, "Remove", "trash-2", () => root.removeSection(s))
         }
         row(r.name, "Add…", "plus", () => root.add(), { keys: "n" })
+        row(r.name, "Chip…", "rectangle-ellipsis", () => root.chips.add())
         row(r.name, "New section…", "heading", () => root.newSection())
         row(r.name, "Rename…", "pencil", () => root.prompt.ask("Rename the group", r.name, name => edit(["room", "rename", r.id, name])), p ? {} : { keys: "r" })
         row(r.name, "Icon…", "shapes", () => root.roomLook.ask(r))

@@ -62,6 +62,10 @@ STATES = {
     "cover.blinds": ("open", {"friendly_name": "Blinds", "device_class": "blind", "current_position": 60}),
     "cover.garage": ("closed", {"friendly_name": "Garage", "device_class": "garage"}),
     "lock.front_door": ("locked", {"friendly_name": "Front door"}),
+    "lock.cellar": ("unlocked", {"friendly_name": "Cellar"}),
+    "sensor.living": ("21.4", {"friendly_name": "Living room Temperature", "unit_of_measurement": "°C", "device_class": "temperature"}),
+    "alarm_control_panel.house": ("armed_home", {"friendly_name": "House alarm"}),
+    "binary_sensor.leak": ("unavailable", {"friendly_name": "Dishwasher leak", "device_class": "moisture"}),
 }
 AREAS = {"light.kitchen_ceiling": "Kitchen", "light.kitchen_window": "Kitchen", "light.kitchen_table": "Kitchen",
          "switch.coffee": "Kitchen", "light.living_floor": "Living room", "light.living_shelf": "Living room",
@@ -79,7 +83,10 @@ def light(eid):
 
 
 ROOMS = [
-    {"id": "home", "name": "Home", "glyph": "house", "lights": [], "sections": [
+    {"id": "home", "name": "Home", "glyph": "house", "lights": [], "chips": [
+        {"id": "h1", "entity": "sensor.living"}, {"id": "h2", "entity": "sensor.outdoor", "name": "Outside"},
+        {"id": "h3", "entity": "lock.front_door"}, {"id": "h4", "entity": "lock.cellar"}, {"id": "h5", "entity": "binary_sensor.back_door"},
+        {"id": "h6", "entity": "alarm_control_panel.house"}, {"id": "h7", "entity": "binary_sensor.leak"}], "sections": [
         {"id": "s1", "title": "Now", "view": "cards", "blocks": [
             {"id": "b1", "type": "lights", "name": "Kitchen", "entities": ["light.kitchen_ceiling", "light.kitchen_window", "light.kitchen_table"]},
             {"id": "b2", "type": "button", "entity": "scene.evening", "glyph": "moon"},

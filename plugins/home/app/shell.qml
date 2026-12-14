@@ -91,6 +91,10 @@ ShellRoot {
         Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z"]; onActivated: edits.turn(false) }
         Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Ctrl+Up", "Meta+Up"]; onActivated: edits.move(-1) }
         Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Ctrl+Down", "Meta+Down"]; onActivated: edits.move(1) }
+        // A chip along its row. ⌥, as Tasks moves its tasks: ⌘ + an arrow is the desktop's (the window that way)
+        readonly property bool onChip: inPage && !!page.place && page.place.kind === "chip" && !asking && !claude.activeFocus && !covered
+        Shortcut { enabled: win.onChip; sequences: ["Alt+Left", "Ctrl+Left", "Meta+Left"]; onActivated: edits.moveAlong(-1) }
+        Shortcut { enabled: win.onChip; sequences: ["Alt+Right", "Ctrl+Right", "Meta+Right"]; onActivated: edits.moveAlong(1) }
         // ⌘⌫ takes the picked block off the page. In a field it is off: ⌘⌫ (to the line's start) and ⌥⌫, which comes as
         // Ctrl+Backspace (keyd) and deletes a word, are the field's own there (the kit's TextKeys, #5091)
         Shortcut {
