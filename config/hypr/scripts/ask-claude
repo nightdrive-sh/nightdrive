@@ -81,8 +81,13 @@ while (( $# )); do
     draft) exec "$scripts/ask-claude.d/draft.py" "${@:2}" ;;
     undo) exec python3 "$scripts/../../mcp/undo_turn.py" "${@:2}" ;;
     list) [[ ${2:-} == --json ]]; list_turns $(( ! $? )); exit 0 ;;
-    --toggle) [[ ${2:-} == --offer && $(qs ipc call askClaude shown 2>/dev/null) == *closed ]] \
-                && exec "$scripts/send-capture" --offer
+    --toggle) if [[ ${2:-} == --offer && $(qs ipc call askClaude shown 2>/dev/null) == *closed ]]; then
+                # One gathering at a time: a second press while it runs would gather again, wiping the first one's
+                # folder and the clipboard it saved (review). It is let go; the lock goes with send-capture's exit
+                lock="${XDG_RUNTIME_DIR:-/tmp}/nightdrive/ask-offer.lock"
+                mkdir -p "${lock%/*}" && exec 9>"$lock" && { flock -n 9 || exit 0; }
+                exec "$scripts/send-capture" --offer
+              fi
               [[ $(qs ipc call askClaude toggle 2>/dev/null) == *ok ]] && exit 0
               exec "$scripts/terminal-or-claude" ;;
     --resume) resume=${2:-}; shift 2

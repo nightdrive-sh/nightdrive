@@ -88,7 +88,7 @@ until you do. Write your question, and Enter sends both.
 - **The offer's ▾**, and the attached piece's (or a right click), offer the rest instead: a screenshot of the window, an
   older selection, the clipboard's text.
 - **Launcher › Tools › Ask Claude about this window** attaches at once, and with nothing selected opens that list by
-  itself. A new conversation's **About this window** attaches the window's screenshot.
+  itself. It also takes the files selected in Nautilus or another file manager, whose copy the offer doesn't use. A new conversation's **About this window** attaches the window's screenshot.
 - **A picture pasted** into the field (⌘V) and **files dropped** on it go with the next request too, each with its ×.
   Files dropped on the bottom bar's **Ask Claude** open it with them attached, ready for your question.
 - **Claude reads only those**, through its `ask_attachment` tool. For a Claude Code session, copy the piece and paste it

@@ -28,6 +28,7 @@ Item {
     property var sources: []            // what there is: ids from info, in their order
     property string source: ""          // the one the piece is; "" = none
     property bool offering: false       // an offer waits above the field (offer())
+    property bool taking: false         // its part is on the way (draft.py): a second Tab or click mustn't take it twice
     // What the offer takes: one of the parts Hyper Space offers. With none of them there is no offer: a chip on every
     // open for the clipboard's text or the window's screenshot was noise; those stay in About this window (the start's
     // suggestion, Launcher › Tools)
@@ -91,15 +92,17 @@ Item {
     }
     // The offer taken (Tab, a click): its part as a piece. false when there is none
     function takeOffer() {
-        if (offered === "") return false
+        if (offered === "" || taking) return offered !== ""
+        taking = true
         take(offered, -1)
         return true
     }
     // Gone unused: the card closed, and the next Hyper Space gathers again
-    function dropOffer() { offering = false }
+    function dropOffer() { offering = false; taking = false }
     // The part id as a piece: in place of piece i (Instead), or added (i < 0)
     function take(id, i) {
         cli.run(["capture", "--json", "--", dir, info[id].kind], (d, err) => {
+            taking = false
             if (!d) { notice.show(err); return }
             const got = d.pasted.map(f => Object.assign({}, f, { menu: true }))
             source = id

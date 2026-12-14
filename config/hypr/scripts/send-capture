@@ -9,8 +9,9 @@
 #   send-capture --shot   the same, with the window's screenshot as the part that goes (meta's prefer): Ask Claude's
 #                  About this window (AskClaudeTry.js, #4945), whose name promises the window, not the clipboard
 # What is gathered, in DIR ($XDG_RUNTIME_DIR/nightdrive/send, only you can read it), each only when there is one:
-#   files          the files selected in a file manager (Nightdrive's Files: asked over its IPC; another: its own ⌘C,
-#                  read from the clipboard, which gets its old content back), one path per line, folders left out
+#   files          the files selected in a file manager (Nightdrive's Files: asked over its IPC; another, not for an
+#                  offer: its own ⌘C, read from the clipboard, which gets its old content back), one path per line,
+#                  folders and names with a newline left out
 #   primary.txt    the selected text (the primary selection: the clipboard stays as it is). The card tells an old
 #                  selection apart, as Claude writes does
 #   clipboard.png  the clipboard's picture, or clipboard.txt its text. A password manager's copy (they mark it secret) is
@@ -36,8 +37,10 @@ readonly SECRET_HINT='x-kde-passwordManagerHint'   # the type password managers 
 
 notify() { notify-send -a "Ask Claude" -i claude "Ask Claude" "$1"; }
 open_card() { qs ipc call askClaude open >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."; }
-# Only regular files: a folder can't go with a question (draft.py leaves it out), so the offer mustn't count it
-only_files() { local f; while IFS= read -r f; do [[ -f $f ]] && printf '%s\n' "$f"; done; }
+# Only regular files by an absolute path: a folder can't go with a question (draft.py leaves it out), so the offer
+# mustn't count it; and a relative one would be found from here ($HOME): a name with a newline in it split into two,
+# its second half ".ssh/id_ed25519", would offer the key (review)
+only_files() { local f; while IFS= read -r f; do [[ $f == /* && -f $f ]] && printf '%s\n' "$f"; done; return 0; }
 
 # A payment card's number: 13–19 digits, in groups with spaces or dashes or without, that pass the Luhn check (the
 # check digit every card number has, so a random run of digits seldom passes)
@@ -81,7 +84,8 @@ uri_paths() {
     u=${u%$'\r'}
     [[ $u == file://* ]] || continue
     u=${u#file://}; u=${u#localhost}
-    printf '%b\n' "${u//%/\\x}"
+    printf -v u '%b' "${u//%/\\x}"
+    [[ $u == *$'\n'* ]] || printf '%s\n' "$u"   # a name with a newline would be two lines in the list: left out
   done
 }
 
@@ -130,10 +134,13 @@ fi
 # The file manager's selected files: its own copy, into an emptied clipboard so an earlier copy isn't taken for it
 files=0
 if [[ $class == "$ND_FILES_CLASS" && $title == "$ND_FILES_TITLE" ]]; then
-  timeout 2 qs ipc -p "$ND_FILES_APP" call files selection 2>/dev/null | only_files >"$WORK/files"
+  timeout 2 qs ipc -p "$ND_FILES_APP" call files selection 2>/dev/null \
+    | jq -r 'arrays | .[] | strings | select(contains("\n") | not)' 2>/dev/null | only_files >"$WORK/files"
   files=$(grep -c . "$WORK/files")
   (( files )) || rm -f "$WORK/files"
-elif [[ $class =~ $FILE_MANAGERS ]]; then
+# Another file manager's selection only when asked to gather (About this window), not on every Hyper Space: its copy
+# empties the clipboard and gives back one type of it, which would lose a cut or a copy of files there (review)
+elif [[ $offer == false && $class =~ $FILE_MANAGERS ]]; then
   wl-copy --clear
   hyprctl dispatch 'hl.dsp.send_shortcut({ mods = "CTRL", key = "C" })' >/dev/null
   for _ in $(seq "$COPY_WAIT"); do
