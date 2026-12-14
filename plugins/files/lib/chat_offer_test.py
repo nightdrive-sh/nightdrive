@@ -152,6 +152,35 @@ class Proposals(unittest.TestCase):
         self.assertEqual(r["accepted"], 0)
         self.assertTrue((self.home / "Private/a.txt").exists())
 
+    def test_a_folder_that_got_new_files_is_left_alone(self):
+        box = self.dl / "inbox"
+        box.mkdir()
+        fx.run(self.home, "list", stdin={"folder": str(self.dl)})
+        self.propose({"action": "trash", "path": str(box)})
+        self.assertEqual(self.offer()["items"][0]["files"], 0)
+        (box / "saved-since.txt").write_text("new")
+        r = fx.window(self.home, "offer-accept", self.offer()["id"], "all")
+        self.assertEqual((r["accepted"], r["failed"][0]["why"]), (0, "what is in it has changed since"))
+        self.assertTrue((box / "saved-since.txt").exists())
+
+    def test_no_name_that_hides_or_reorders(self):
+        why = self.fails({"action": "rename", "path": str(self.dl / "receipt-ferry.txt"), "name": "notes\u202etxt.desktop"})
+        self.assertIn("invisible", why)
+        self.assertIn("\\u202e", why)
+        self.assertIn("invisible", self.fails({"action": "mkdir", "path": str(self.dl / "a\u200bb")}))
+
+    def test_a_proposal_being_accepted_is_not_pushed_out(self):
+        import chat_offer
+        self.propose({"action": "rename", "path": str(self.dl / "receipt-ferry.txt"), "name": "ferry.txt"})
+        state = self.home / ".local/state/nightdrive/files/claude/offers.json"
+        data = __import__("json").loads(state.read_text())
+        data["offers"][0]["items"][0]["state"] = "accepting"         # the window has claimed it
+        state.write_text(__import__("json").dumps(data))
+        for n in range(chat_offer.OPEN + 1):
+            self.propose({"action": "trash", "path": str(self.dl / "receipt-hardware-store.txt")})
+        first = __import__("json").loads(state.read_text())["offers"][0]
+        self.assertEqual(first["state"], "open")
+
     def test_links_out_and_hidden_and_guarded(self):
         self.assertIn("hidden", self.fails({"action": "trash", "path": str(self.dl / ".env")}))
         (self.home / "Downloads/repo/.git").mkdir(parents=True)

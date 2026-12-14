@@ -70,6 +70,25 @@ class Reading(unittest.TestCase):
         self.assertEqual(listed["private-link.txt"]["kind"], "link")
         self.assertNotIn("Private", str(listed["private-link.txt"]))
 
+    def test_the_cursor_row_is_not_attached(self):
+        """A folder opens with its first row picked: outside the folders that isn't a choice to share it"""
+        private = self.home / "Private"
+        state = self.home / ".local/state/nightdrive/files/claude/showing.json"
+        fx.show(self.home, private)
+        data = __import__("json").loads(state.read_text())
+        data["picked"] = str(private / "diary.txt")
+        state.write_text(__import__("json").dumps(data))
+        self.assertEqual(fx.run(self.home, "here")["picked"], str(private / "diary.txt"))
+        self.assertIn("outside the folders", self.read(private / "diary.txt")["diary.txt"]["not_read"])
+
+    def test_a_document_is_read_only_so_far(self):
+        import zipfile
+        with zipfile.ZipFile(self.dl / "big.docx", "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("word/document.xml", "<w:p>Contract</w:p>" + "<w:p>" + "x" * 3_000_000 + "</w:p>")
+        got = self.read(self.dl / "big.docx")["big.docx"]
+        self.assertTrue(got["text"].startswith("Contract"))
+        self.assertLessEqual(len(got["text"]), chat_read.TEXT)
+
     def test_find_by_name_kind_and_date(self):
         found = fx.run(self.home, "find", stdin={"name": "receipt", "modified_after": "2024-07-01", "modified_before": "2024-08-31"})
         self.assertEqual(sorted(e["name"] for e in found["entries"]), ["receipt-ferry.txt", "receipt-hardware-store.txt"])

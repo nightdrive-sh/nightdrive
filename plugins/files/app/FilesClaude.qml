@@ -37,11 +37,13 @@ ClaudeChat {
     // The paths that go along: never from the trash or inside an archive, whose paths aren't files on the disk
     readonly property bool hasFiles: !win.trashShown && !win.inArchive
     readonly property string folder: hasFiles ? win.path : ""
-    // As Hyper Space's offer has it (shell.qml selection): the marked ones, else the picked row
-    readonly property var selected: !hasFiles ? [] : win.marked.length ? win.marked.map(r => r.path) : win.picked ? [win.picked.path] : []
+    // Only what is marked counts as selected: outside the folders Claude can use, selecting is attaching, and the
+    // cursor's row (a folder opens on its first) isn't a choice. That row goes as picked, named but not attached
+    readonly property var selected: hasFiles ? win.marked.map(r => r.path) : []
+    readonly property string picked: hasFiles && !win.marked.length && win.picked ? win.picked.path : ""
     readonly property string looked: hasFiles && win.quick.open && win.quick.file ? win.quick.file.path : ""
     function about() {
-        return ["--folder=" + folder, "--selected=" + JSON.stringify(selected.slice(0, 50)), "--look=" + looked]
+        return ["--folder=" + folder, "--selected=" + JSON.stringify(selected.slice(0, 50)), "--look=" + looked, "--picked=" + picked]
     }
     function takeKeys() { focusForward() }
 
@@ -75,6 +77,7 @@ ClaudeChat {
             folder: pane.folder
             selected: pane.selected
             looked: pane.looked
+            picked: pane.picked
             home: pane.win.home
         }
     ]

@@ -69,13 +69,13 @@ found by a search for "files" or "nautilus" after Files.
 
 ## Claude beside the files
 
-⌘J, or the robot at the top right, opens Claude beside the files: "what is in this PDF?", "which of these is the newest contract?", "find last summer's receipts", "tidy Downloads into folders", "name these pictures by date". The folder open, the files selected (the marked ones, else the picked one) and the one in Quick Look go with each message: the line over the field says which.
+⌘J, or the robot at the top right, opens Claude beside the files: "what is in this PDF?", "which of these is the newest contract?", "find last summer's receipts", "tidy Downloads into folders", "name these pictures by date". The folder open, the files marked (else the one the cursor is on, named but not attached) and the one in Quick Look go with each message: the line over the field says which.
 
 ![Claude's proposal to tidy Downloads, and its card](files-claude.jpg)
 
 - Claude reads and proposes. Moves, renames, new folders and the trash come as a card that lists each change, from → to, as the disk has it: ✓ makes one, ✕ drops it, *Accept all* and *Drop all*. ⇧Tab in the field goes to the card: ↑ ↓ a change, `Enter` accepts it, `d` drops it, ← → the buttons, `Esc` back. Ask for another plan and it takes the card's place.
 - Accepted changes are Files' own: Undo in the message (⌘Z) takes them back, all of them. Nothing is written over: a name taken meanwhile, or a file changed, moved or replaced since the proposal, is left alone and the card says why. Nothing is deleted for good, only put in the trash.
-- Settings › Claude › Access › Apps and files applies: Claude reads and changes only in *Folders Claude can use*. A file you select outside them goes with your message as an attachment would: Claude may read it, nothing beside it, and proposes no change there; the line over the field says so. With Delete at No it proposes no trash; with Read at No the panel only says so.
+- Settings › Claude › Access › Apps and files applies: Claude reads and changes only in *Folders Claude can use*. A file you mark, or open in Quick Look, outside them goes with your message as an attachment would: Claude may read it, nothing beside it, and proposes no change there; the line over the field says so. With Delete at No it proposes no trash; with Read at No the panel only says so.
 - Never read, selected or not: hidden files, and keys and passwords by their name (`.env`, `id_ed25519`, a `.pem` or `.kdbx`, `passwords.txt`…) or by what they start with. One message reads at most 30 files and 300 000 characters (a file's first 40 000; a PDF's first 40 pages); the next message reads more.
 - A file's name and text can be anyone's, so Claude has no tool that writes, sends mail, runs commands or opens the web, and its links are plain text. It reads text, PDF, ODT and DOCX, and a picture's date (exiv2).
 - There is one conversation for every Files window, kept when you close Files; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md). Hyper Space over Files still offers the selected files to Ask Claude.

@@ -15,6 +15,8 @@ the window, not in what Claude is told (SYSTEM).
         --folder=PATH                             the folder open in the window
         --selected=JSON                           the selected paths, a JSON list (a name may hold a newline)
         --look=PATH                               the file in Quick Look
+        --picked=PATH                             the row the cursor is on: named to Claude, but unlike a marked
+                                                  one it lets nothing outside the folders be read
     files chat here|list|find|read|propose        its tools (mcp.json), their arguments as JSON on stdin
     files chat about                              for the window's line over the field: of {folder, selected, look}
                                                   on stdin, how many are outside the folders Claude can use and
@@ -41,7 +43,7 @@ import claude_chat  # noqa: E402  (after the paths above)
 KEY = "files"
 AREA = "apps-files"
 TOOLS = ("files_here", "files_list", "files_find", "files_read", "files_propose")
-OWN = ("folder", "selected", "look")
+OWN = ("folder", "selected", "look", "picked")
 SELECTED_MOST = 50    # selected paths that go with a message: the panel says how many more there were
 
 SYSTEM = """You help the user with their files in Nightdrive Files, in a conversation beside the file manager.
@@ -133,7 +135,7 @@ def keep_showing(given):
     with alone():
         store("showing", {"turn": uuid.uuid4().hex, "folder": path_or_empty(given["folder"]),
                           "selected": picked[:SELECTED_MOST], "more": max(0, len(picked) - SELECTED_MOST),
-                          "look": path_or_empty(given["look"])})
+                          "look": path_or_empty(given["look"]), "picked": path_or_empty(given["picked"])})
 
 
 def forget():

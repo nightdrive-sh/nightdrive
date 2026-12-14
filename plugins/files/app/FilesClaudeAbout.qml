@@ -15,6 +15,7 @@ Column {
     property string folder: ""
     property var selected: []
     property string looked: ""
+    property string picked: ""              // the cursor's row: named, not attached
     property string home: ""
     property var found: ({ outside: 0, never: [], folder_outside: false })
     spacing: 3
@@ -26,8 +27,9 @@ Column {
         if (!folder) return ""
         const parts = [tilde(folder)]
         if (selected.length === 1) parts.push(Format.base(selected[0]))
-        else if (selected.length > 1) parts.push(selected.length + " selected" + (selected.length > 50 ? " (the first 50 go)" : ""))
-        if (looked && selected.indexOf(looked) < 0) parts.push("Quick Look: " + Format.base(looked))
+        else if (picked) parts.push(Format.base(picked))
+        if (selected.length > 1) parts.push(selected.length + " selected" + (selected.length > 50 ? " (the first 50 go)" : ""))
+        if (looked && selected.indexOf(looked) < 0 && looked !== picked) parts.push("Quick Look: " + Format.base(looked))
         return "With your message: " + parts.join(" · ")
     }
 

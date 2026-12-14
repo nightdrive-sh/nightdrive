@@ -119,9 +119,10 @@ def here(args):
         rows.append(row)
         given.append(p)
     look = show.get("look", "")
-    see(given + ([look] if look else []) + ([show["folder"]] if show.get("folder") else []))
+    see(given + [p for p in (look, show.get("picked", ""), show.get("folder", "")) if p])
     out = {"now": dt.datetime.now().strftime("%A %Y-%m-%dT%H:%M"), "home": str(chat_guard.files_rules.HOME),
            "open_folder": show.get("folder", ""), "selected": rows, "quick_look": look,
+           "picked": show.get("picked", ""),
            "folders_you_may_use": chat_guard.allowed_folders(), "proposals": chat_offer.summary(),
            "note": "Selected files outside the folders you may use (read: selected) are yours to read for this message "
                    "only; change nothing there. " + NOTE}
@@ -223,14 +224,17 @@ def text_of(path, room):
     if suffix == ".pdf":
         if not shutil.which("pdftotext"):
             return None, "pdftotext (poppler-utils) isn't installed"
-        done = subprocess.run(["pdftotext", "-l", str(PDF_PAGES), "-enc", "UTF-8", "--", str(path), "-"],
-                              capture_output=True, timeout=30)
-        return done.stdout.decode("utf-8", "replace")[:room], f"pdf, the first {PDF_PAGES} pages at most"
+        # Read up to what fits, never all a crafted PDF prints
+        with subprocess.Popen(["pdftotext", "-l", str(PDF_PAGES), "-enc", "UTF-8", "--", str(path), "-"],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
+            out = p.stdout.read(room * 4)
+            p.kill()
+        return out.decode("utf-8", "replace")[:room], f"pdf, the first {PDF_PAGES} pages at most"
     if suffix in DOCS:
         try:
             with zipfile.ZipFile(path) as z:
                 part = DOCS[suffix] or next((n for n in z.namelist() if n.startswith("ppt/slides/slide")), "")
-                xml = z.read(part)[: room * 8].decode("utf-8", "replace") if part else ""
+                xml = z.open(part).read(room * 8).decode("utf-8", "replace") if part else ""     # never the whole member: a zip bomb
         except (zipfile.BadZipFile, KeyError, OSError):
             return None, "it can't be opened as a document"
         xml = re.sub(r"</(w:p|text:p|text:h|a:p)>", "\n", xml)

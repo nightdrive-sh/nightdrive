@@ -13,6 +13,7 @@ import os
 import secrets
 import stat
 import time
+import unicodedata
 from pathlib import Path
 
 import chat_guard
@@ -24,6 +25,7 @@ from files_chat import ChatError
 MOST = 200            # changes in a proposal
 OPEN = 10             # proposals waiting at once: the oldest goes
 ACTIONS = ("move", "rename", "mkdir", "trash")
+INVISIBLE = ("Cc", "Cf", "Zl", "Zp", "Co", "Cn")
 
 
 def fingerprint(path):
@@ -33,11 +35,24 @@ def fingerprint(path):
             "parent": str(path.parent.resolve())}
 
 
+def spelled(text):
+    """Characters that hide or reorder text (bidi controls, zero-width ones) spelled out, so a card can't show one name
+    for another, as confirm.py's cards do"""
+    return "".join(f"\\u{ord(c):04x}" if unicodedata.category(c) in INVISIBLE else c for c in text)
+
+
 def shown(path):
     try:
-        return files_rules.shown(Path(path))
+        return spelled(files_rules.shown(Path(path)))
     except ValueError:
-        return str(path)
+        return spelled(str(path))
+
+
+def plain(name, arg):
+    """A new name Claude gives: none that hides or reorders its text"""
+    if any(unicodedata.category(c) in INVISIBLE for c in name):
+        raise ChatError(f"{spelled(arg)} has an invisible or text-reordering character in it")
+    return name
 
 
 def source(arg, doing):
@@ -62,6 +77,8 @@ def free(target):
 def move(c):
     item = source(c.get("path"), "move anything out of there")
     into, makes = rule(files_rules.destination, str(c.get("into") or ""))
+    if makes:
+        plain(into.name, str(c.get("into")))
     target = into / Path(item["path"]).name
     if Path(item["path"]).parent.resolve() == into:
         raise ChatError(f"{item['from']} is in {shown(into)} already")
@@ -73,7 +90,7 @@ def move(c):
 
 def rename(c):
     item = source(c.get("path"), "rename anything there")
-    name = rule(files_rules.valid_name, str(c.get("name") or ""))
+    name = plain(rule(files_rules.valid_name, str(c.get("name") or "")), str(c.get("name") or ""))
     target = Path(item["path"]).parent / name
     if name == Path(item["path"]).name:
         raise ChatError(f"{item['from']} has that name already")
@@ -83,6 +100,7 @@ def rename(c):
 
 def mkdir(c):
     path, makes = rule(files_rules.destination, str(c.get("path") or ""), new=True)
+    plain(path.name, str(c.get("path")))
     return {"path": str(path), "from": shown(path), "kind": "folder", "makes": str(path),
             "fp": {"parent": str(path.parent)}}
 
@@ -146,7 +164,8 @@ def put(offer, replaces=""):
             o["state"] = "replaced"
     offer.update(id=secrets.token_hex(4), state="open", made=int(time.time()))
     offers.append(offer)
-    waiting = [o for o in offers if o["state"] == "open"]
+    # The oldest that wait go, but not one being accepted now: its results come back to it (settle)
+    waiting = [o for o in offers if o["state"] == "open" and not any(i["state"] == "accepting" for i in o["items"])]
     for o in waiting[:-OPEN]:
         o["state"] = "dropped"
     files_chat.store("offers", {"offers": [o if o["state"] == "open" else brief(o) for o in offers[-50:]]})

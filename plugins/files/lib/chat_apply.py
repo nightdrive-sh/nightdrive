@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 
 import chat_offer
+from chat_guard import files_rules
 import fsops
 import trash
 import trash_signal
@@ -54,6 +55,9 @@ def unchanged(item):
         return "another file has its name now"
     if fp["kind"] == "file" and (st.st_size, st.st_mtime_ns) != (fp["size"], fp["mtime"]):
         return "it has changed since"
+    # A folder: what is in it, as the card counted it (a file saved into it since would go along unseen)
+    if fp["kind"] == "folder" and "files" in item and files_rules.count(path)[0] != item["files"]:
+        return "what is in it has changed since"
     return ""
 
 
@@ -111,15 +115,20 @@ def accept(oid, which):
         raise Refused("That proposal has been answered already, or Claude replaced it.")
     done = {"moved": [], "made": [], "trashed": []}
     results, failed = {}, []
-    for item in sorted(items, key=lambda i: i["n"]):
-        try:
-            one(item, done)
-            results[item["n"]] = ("accepted", "")
-        except (Refused, OSError) as e:
-            why = str(e) if isinstance(e, Refused) else (e.strerror or str(e))
-            results[item["n"]] = ("open", why)
-            failed.append({"n": item["n"], "from": item.get("from", ""), "why": why})
-    chat_offer.settle(oid, results)
+    try:
+        for item in sorted(items, key=lambda i: i["n"]):
+            try:
+                one(item, done)
+                results[item["n"]] = ("accepted", "")
+            except Exception as e:      # noqa: BLE001  (any: the claim is given back below, and the rest goes on)
+                why = str(e) if isinstance(e, Refused) else (getattr(e, "strerror", None) or str(e))
+                results[item["n"]] = ("open", why)
+                failed.append({"n": item["n"], "from": item.get("from", ""), "why": why})
+    finally:
+        # What wasn't reached (a signal, an error above) waits again rather than staying claimed for good
+        for item in items:
+            results.setdefault(item["n"], ("open", "not made: try again"))
+        chat_offer.settle(oid, results)
     out = {"accepted": len(items) - len(failed), "failed": failed, "moved": done["moved"], "made": done["made"],
            "trashed": done["trashed"]}
     if failed:
