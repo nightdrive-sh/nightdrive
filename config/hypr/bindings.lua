@@ -81,7 +81,17 @@ end)
 hl.bind(mod .. " + ALT + RETURN", hl.dsp.exec_cmd(scripts .. "/ask-claude"))   -- Ask Claude: the launcher's text in the background, the answer a notification
 hl.bind(mod .. " + CTRL + RETURN", hl.dsp.exec_cmd(scripts .. "/terminal-or-claude"))   -- Claude Code in a terminal; the launcher's text becomes the prompt
 hl.bind(mod .. " + SPACE",       hl.dsp.exec_cmd("qs ipc call launcher toggle"))   -- Quickshell launcher
-hl.bind(mod .. " + ALT + SPACE", hl.dsp.exec_cmd(scripts .. "/ask-claude --toggle"))   -- Ask Claude's toast, open or closed (beside the launcher's ⌘Space)
+-- Hyper Space: Ask Claude's toast, open or closed (#5156; ⌘⌥Space till then, which is now Tasks' Add task). Opened
+-- from a window it offers what is selected there (ask-claude --offer, send-capture): never over the launcher or the
+-- toast itself, whose keyboard has no window behind it to gather from. Not an app key: hyper-keys.lua takes only Hyper
+-- + one letter or digit
+hl.bind("MOD3 + SPACE", function ()
+    if NIGHTDRIVE_LAYER_HAS_KEYBOARD() then
+        hl.dispatch(hl.dsp.exec_cmd(scripts .. "/ask-claude --toggle"))
+    else
+        hl.dispatch(hl.dsp.exec_cmd(scripts .. "/ask-claude --toggle --offer"))
+    end
+end)
 hl.bind("XF86Search",               hl.dsp.exec_cmd("qs ipc call launcher toggle"))   -- F4 (magnifier): launcher, like ⌘Space
 hl.bind("XF86LaunchA",              hl.dsp.exec_cmd("qs ipc call menu toggle notifications"))   -- F3 (Mission Control, KEY_SCALE): notification centre
 hl.bind(mod .. " + XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle ; qs ipc call osd mic"), { locked = true })   -- ⌘F5: mic on/off + toast
@@ -89,7 +99,7 @@ hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "/dictate start"), { lock
 -- The releases are transparent: a mouse click while the key is held "shadows" the binds of every held key (Hyprland's
 -- shadowKeybinds), and the release would be skipped, so dictation kept recording until the key was pressed again.
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "/dictate stop"),  { locked = true, release = true, transparent = true, ignore_mods = true })    -- release -> transcribe and type
--- ⌘⌥ + the dictation key, beside ⌘⌥Space (Ask Claude's card) and ⌘⌥Enter: the text goes to Ask Claude instead, sent
+-- ⌘⌥ + the dictation key, beside ⌘⌥Enter (Hyper Space is Ask Claude's card): the text goes to Ask Claude instead, sent
 -- as you let go (Dashboard #1908, #3122; it was ⌘⇧ until #3718).
 -- The releases above ignore modifiers, so the key's own release stops it whether ⌘⌥ is let go first or last.
 hl.bind(mod .. " + ALT + XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "/dictate claude-start"), { locked = true })
@@ -155,9 +165,7 @@ hl.bind(mod .. " + SHIFT + C", function ()
         hl.dispatch(hl.dsp.exec_cmd(scripts .. "/claude-write"))
     end
 end)
--- Ask Claude about this window: the selected text or files, or the clipboard's picture, as a piece above Ask Claude's
--- field, for the question you write (scripts/send-capture gathers them, quickshell/AskClaudeCapture.qml picks the part)
-hl.bind(mod .. " + CTRL + C",    hl.dsp.exec_cmd(scripts .. "/send-capture"))
+-- ⌘⌃C (Ask Claude about this window) went in #5156: Hyper Space offers the same above Ask Claude's field
 hl.bind(mod .. " + ESCAPE",      hl.dsp.exec_cmd("qs ipc call menu toggle notifications"))
 -- Through the signal bus (scripts/power, #3753): a rule may hold it; with none it is loginctl lock-session at once
 hl.bind(mod .. " + CTRL + L",    hl.dsp.exec_cmd(scripts .. "/power lock --by key"))

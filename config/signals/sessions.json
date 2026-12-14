@@ -130,7 +130,7 @@
       "name": "askclaude.answered",
       "kind": "event",
       "area": "nightdrive",
-      "summary": "An Ask Claude turn ended (⌘⌥Space, ⌘⌥Enter, a dictated question): how it ended, never the question or the answer.",
+      "summary": "An Ask Claude turn ended (Hyper Space, ⌘⌥Enter, a dictated question): how it ended, never the question or the answer.",
       "data": {
         "id": "the conversation's id (ask-claude list)",
         "via": "toast (Ask Claude's window) or notification (asked in the background)",

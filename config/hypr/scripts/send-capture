@@ -1,14 +1,16 @@
 #!/bin/bash
-# ⌘⌃C (bindings.lua; Launcher › Tools › Ask Claude about this window): what you have in the window is gathered while it
-# still has the keyboard, then Ask Claude's card opens with it as a piece above its field (qs ipc call askClaude attach
-# DIR: AskClaudeCapture.qml picks the part, ask-claude.d/draft.py keeps it till Enter sends it). Nothing here knows the
-# target: another one (Mail, Ferry…) could reuse it as it is.
-#   send-capture   gather and open the card (an older binding's argument, the launcher level sendclaude, is ignored)
+# Hyper Space (ask-claude --toggle --offer, bindings.lua; #5156, it was ⌘⌃C's own key till then): what you have in the
+# window is gathered while it still has the keyboard, then Ask Claude's card opens and offers it above its field
+# ("Attach 3 files", qs ipc call askClaude offer DIR: AskClaudeCapture.qml picks the part); nothing goes along until
+# that offer is taken. ask-claude.d/draft.py keeps a taken part till Enter sends it. Nothing here knows the target:
+# another one (Mail, Ferry…) could reuse it as it is.
+#   send-capture --offer   gather and open the card with the offer; a window Claude never sees opens it with none
+#   send-capture   gather and open the card with the part already attached (an older binding's argument is ignored)
 #   send-capture --shot   the same, with the window's screenshot as the part that goes (meta's prefer): Ask Claude's
 #                  About this window (AskClaudeTry.js, #4945), whose name promises the window, not the clipboard
 # What is gathered, in DIR ($XDG_RUNTIME_DIR/nightdrive/send, only you can read it), each only when there is one:
-#   files          the files selected in a file manager (Files: its own ⌘C, read from the clipboard, which gets its old
-#                  content back), one path per line
+#   files          the files selected in a file manager (Nightdrive's Files: asked over its IPC; another: its own ⌘C,
+#                  read from the clipboard, which gets its old content back), one path per line, folders left out
 #   primary.txt    the selected text (the primary selection: the clipboard stays as it is). The card tells an old
 #                  selection apart, as Claude writes does
 #   clipboard.png  the clipboard's picture, or clipboard.txt its text. A password manager's copy (they mark it secret) is
@@ -22,7 +24,11 @@ set -uo pipefail
 
 readonly WORK="${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/send"
 prefer=""; [[ ${1:-} == --shot ]] && prefer=screenshot
+offer=false; [[ ${1:-} == --offer ]] && offer=true
 readonly WRITE="$HOME/.config/hypr/scripts/claude-write"
+# Nightdrive's Files (plugins/files): a Quickshell window of that title, asked for its selection (its IPC's selection)
+readonly ND_FILES_CLASS='org.quickshell' ND_FILES_TITLE='Files'
+ND_FILES_APP="$(dirname "$(readlink -f "$0")")/../../../plugins/files/app"; readonly ND_FILES_APP
 # File managers whose ⌘C (Ctrl+C) copies the selected files as a text/uri-list (window class, a regex)
 readonly FILE_MANAGERS='^(org\.gnome\.Nautilus|nautilus|thunar|nemo|pcmanfm(-qt)?|org\.kde\.dolphin|caja)$'
 readonly COPY_WAIT=20          # × 0.05 s for the file manager's copy to reach the clipboard
@@ -30,6 +36,8 @@ readonly SECRET_HINT='x-kde-passwordManagerHint'   # the type password managers 
 
 notify() { notify-send -a "Ask Claude" -i claude "Ask Claude" "$1"; }
 open_card() { qs ipc call askClaude open >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."; }
+# Only regular files: a folder can't go with a question (draft.py leaves it out), so the offer mustn't count it
+only_files() { local f; while IFS= read -r f; do [[ -f $f ]] && printf '%s\n' "$f"; done; }
 
 # A payment card's number: 13–19 digits, in groups with spaces or dashes or without, that pass the Luhn check (the
 # check digit every card number has, so a random run of digits seldom passes)
@@ -83,7 +91,8 @@ title=$(jq -r '.title // ""' <<<"$win")
 [[ -z $addr ]] && { open_card; exit 0; }
 "$WRITE" blocked "$class" "$title"
 if (( $? != 1 )); then   # 1 is "not left out": anything else (an error, an older claude-write) gathers nothing
-  notify "Claude never sees this window: nothing was attached."
+  # Opened to offer, the card is just Ask Claude: every open over a password manager would otherwise say so
+  [[ $offer == true ]] || notify "Claude never sees this window: nothing was attached."
   open_card
   exit 0
 fi
@@ -120,14 +129,18 @@ fi
 
 # The file manager's selected files: its own copy, into an emptied clipboard so an earlier copy isn't taken for it
 files=0
-if [[ $class =~ $FILE_MANAGERS ]]; then
+if [[ $class == "$ND_FILES_CLASS" && $title == "$ND_FILES_TITLE" ]]; then
+  timeout 2 qs ipc -p "$ND_FILES_APP" call files selection 2>/dev/null | only_files >"$WORK/files"
+  files=$(grep -c . "$WORK/files")
+  (( files )) || rm -f "$WORK/files"
+elif [[ $class =~ $FILE_MANAGERS ]]; then
   wl-copy --clear
   hyprctl dispatch 'hl.dsp.send_shortcut({ mods = "CTRL", key = "C" })' >/dev/null
   for _ in $(seq "$COPY_WAIT"); do
     wl-paste --list-types 2>/dev/null | grep -qx 'text/uri-list' && break
     sleep 0.05
   done
-  wl-paste --no-newline --type text/uri-list 2>/dev/null | uri_paths >"$WORK/files"
+  wl-paste --no-newline --type text/uri-list 2>/dev/null | uri_paths | only_files >"$WORK/files"
   files=$(grep -c . "$WORK/files")
   (( files )) || rm -f "$WORK/files"
   # The clipboard back as it was (a secret stays one: --sensitive marks it so, and the history doesn't keep it)
@@ -149,4 +162,5 @@ jq -n --arg addr "$addr" --arg class "$class" --arg title "$title" --argjson win
          files: $files, primary: $primary, clip: $clip, clipChars: $clipchars, shot: $shot,
          prefer: $prefer }' >"$WORK/meta.json"
 # "nothing": none of the parts goes by default and there's nothing else either; the card is open all the same
-qs ipc call askClaude attach "$WORK" >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."
+how=attach; [[ $offer == true ]] && how=offer
+qs ipc call askClaude "$how" "$WORK" >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."

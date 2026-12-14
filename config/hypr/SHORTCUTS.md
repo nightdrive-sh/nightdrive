@@ -6,7 +6,7 @@
   ⌘ ⌥ Enter          Ask Claude: the text typed in the Launcher, with Nightdrive's tools (without text: Claude Code in a terminal)
   ⌘ ⌃ Enter          Claude Code in a terminal (with text typed in the Launcher: sends it as the prompt)
   ⌘ Space            Launcher (no row selected until you type or press ↓; ↑↓ select, Enter open, Esc close; after ↑↓ → opens the row's level and ← goes back, until you type or ↑ past the first row; on an app ⌃Enter adds/removes it in Apps, ⌥Enter starts it at login)
-  ⌘ ⌥ Space          Ask Claude: opens or closes its toast at the bottom centre, with the conversation
+  Hyper Space        Ask Claude: opens or closes its toast at the bottom centre, with the conversation; what is selected in the window (files, text, or a picture on the clipboard) is offered above its field: Tab or a click attaches it (its ▾: a screenshot instead)
   Hyper B / ⌘ ⇧ Enter  Browser (the default apps: Launcher › Settings › Apps › Default apps)
   Hyper F            Files: a new window, home
   Hyper E            Email
@@ -33,7 +33,6 @@
   ⌘ ⇧ V              Clipboard history (Enter pastes into the active window, ⇧ Enter copies only; over a Launcher text field it pastes there)
   ⌘ ⇧ E              Emoji picker (Enter pastes, ⇧ Enter copies only)
   ⌘ ⇧ C              Claude writes the selected text out (a preview first: Enter replaces, ⌘ ⇧ C writes a new one, Esc cancels; nothing selected: it asks what to write and inserts it; in terminals, if turned on: the command)
-  ⌘ ⌃ C              Ask Claude about this window: the selected text or files, or the clipboard's picture, attached to Ask Claude's next question (its ▾: a screenshot instead)
 
 ## Windows
   ⌘ W                Close window; background apps (Deck, WhatsApp, Slack, 1Password…) are only hidden and keep running, with a green dot in the Launcher (their shortcut brings them back). A fullscreen window (a game) closes only with a second ⌘W within 2 s; the same for ⌘Q

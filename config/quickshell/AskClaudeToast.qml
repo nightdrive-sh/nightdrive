@@ -14,7 +14,7 @@ import "kit/Words.js" as Words
 //   open (and its keys) the dictation is a reply: a listening wave stands in for the field (AskClaudeListening.qml,
 //   #1997) and the text goes into it to check before Enter sends it.
 // - Esc, or a click beside it, closes it without stopping Claude; what was written stays in the field for next time.
-//   While Claude works the robot in the bar says so, and that it has answered; a click on it, or ⌘⌥Space
+//   While Claude works the robot in the bar says so, and that it has answered; a click on it, or Hyper Space
 //   (hypr/scripts/ask-claude --toggle), opens it again.
 // - This toast is only the open conversation (#3428). Claude's state while it's closed is the robot's, the
 //   sessions bar's (SessionsAsk.qml) or else the top bar's; the dictation's card is DictationToast.qml, at the top
@@ -30,7 +30,10 @@ import "kit/Words.js" as Words
 //   qs ipc call askClaude open          opens it, as the notification of a turn that ended does (ask-claude.d/notify.sh)
 //   qs ipc call askClaude shown         "open" or "closed": whether that notification is needed
 //   qs ipc call askClaude history       opens it on its history (AskClaudeHistory.qml), as ⌘H in it does
-//   qs ipc call askClaude attach DIR    opens it with what hypr/scripts/send-capture gathered in DIR (⌘⌃C) as a piece
+//   qs ipc call askClaude offer DIR     opens it offering what hypr/scripts/send-capture --offer gathered in DIR
+//                                       (Hyper Space, #5156) above the field, attached only once Tab or a click takes
+//                                       it (AskClaudeOffer.qml): "ok", or "nothing" when there's nothing to offer
+//   qs ipc call askClaude attach DIR    opens it with what send-capture gathered in DIR (About this window) as a piece
 //                                       above the field (#4440, AskClaudeCapture.qml): "ok", or "nothing" when it
 //                                       gathered nothing at all
 //   qs ipc call askClaude detach        its conversation into a window of its own (AskClaudeWindows, #4502), as ⌘O in it does
@@ -87,7 +90,7 @@ Toast {
     bottomLeftRadius: floating ? radius : 0
     bottomRightRadius: floating ? radius : 0
     onOutsideClicked: close()
-    // Opened with a key (⌘⌥Space) or from the launcher, its conversation lays itself out just after it shows: that first
+    // Opened with a key (Hyper Space) or from the launcher, its conversation lays itself out just after it shows: that first
     // growth isn't animated, as the card is meant to appear at its size (#3704). Later growth (an answer coming) is.
     Timer { id: settle; interval: 300; onTriggered: toast.instant = false }
 
@@ -131,6 +134,7 @@ Toast {
         instant = true
         asking = false
         panel.browsing = false              // it opens again on the conversation
+        panel.dropOffer()                   // an offer is the window's of that moment: the next open gathers again
         listening = false
         listenOnly = false
         grown = false
@@ -228,6 +232,11 @@ Toast {
         function attach(dir: string): string {
             if (!toast.asking) toast.reopen()
             return panel.attach(dir)
+        }
+        // Hyper Space over a window (ask-claude --toggle --offer): what send-capture gathered there, offered above the field
+        function offer(dir: string): string {
+            if (!toast.asking) toast.reopen()
+            return panel.offer(dir)
         }
         function history(): string { if (!toast.asking) toast.reopen(); panel.showHistory(); return "ok" }
         // ⌘O in the field (#4502): the conversation into a window of its own, the toast empty again. "nothing" without one

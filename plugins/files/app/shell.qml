@@ -127,6 +127,15 @@ ShellRoot {
         function newWindowExtracting(path: string): void { shell.open(Format.parent(path), path, false, true) }
         function extractHere(path: string): void { shell.goExtracting(path) }
         function refresh(): void { for (const w of instances.instances) w.reload() }
+        // The window last active's marked files, else its picked one, a path a line: what Ask Claude offers to attach
+        // as Hyper Space opens it over Files (hypr/scripts/send-capture, #5156), read without touching the clipboard.
+        // Nothing from the trash or inside an archive: their paths aren't files Claude could read
+        function selection(): string {
+            const all = instances.instances
+            const w = shell.last || all[all.length - 1]
+            if (!w || w.trashShown || w.inArchive) return ""
+            return w.selection().join("\n")
+        }
         function openSettings(): void {       // the kit's `files settings`
             const all = instances.instances
             const w = shell.last || all[all.length - 1]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A picture pasted (⌘V) in New task from anywhere (Hyper Space) goes with the task it adds (#5094):
+"""A picture pasted (⌘V) in New task from anywhere (⌘⌥Space) goes with the task it adds (#5094):
 `.github/ci/check.py --test plugins/tasks/newtaskpaste_test.py`.
 
 The shell's card offscreen over the real lib/cli.py in a home of its own, the clipboard a fake wl-paste (a slow one, so
@@ -36,7 +36,7 @@ ShellRoot {
     IpcHandler {
         id: probe
         target: "probe"
-        // As Hyper Space's: an open card is only brought forward
+        // As ⌘⌥Space's: an open card is only brought forward
         function open(): void { if (d.open) d.raise(); else d.fresh() }
         function type(text: string): void { card().input.text = text }
         function copyText(text: string): void { clip.text = text; clip.selectAll(); clip.copy() }

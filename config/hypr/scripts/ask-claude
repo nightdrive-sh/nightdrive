@@ -6,9 +6,11 @@
 # toast closed, a notification says so (ask-claude.d/notify.sh).
 # ⌘⌃Enter (terminal-or-claude) sends the text to Claude Code in a terminal instead, as ⌘⌥Enter did before.
 #   ask-claude                        the key: the launcher's text (askClaude in Launcher.qml), else as ⌘⌃Enter
-#   ask-claude --toggle               ⌘⌥Space: opens or closes Ask Claude's toast (quickshell/AskClaudeToast.qml,
+#   ask-claude --toggle [--offer]     Hyper Space: opens or closes Ask Claude's toast (quickshell/AskClaudeToast.qml,
 #                                     Dashboard #1895), which says so itself when the tools aren't there (#4568);
-#                                     Claude Code in a terminal only when Quickshell isn't running to show it
+#                                     Claude Code in a terminal only when Quickshell isn't running to show it.
+#                                     --offer: opening, it offers what is selected in the window (send-capture --offer,
+#                                     #5156); the key gives it unless a layer (the launcher, the toast) has the keyboard
 #   ask-claude [--name NAME] [--] PROMPT   ask in the background: "Claude is working…" with Cancel, then the answer as
 #                                     a notification; in the toast, waiting in its field, when Claude Code or the
 #                                     server is missing
@@ -79,7 +81,9 @@ while (( $# )); do
     draft) exec "$scripts/ask-claude.d/draft.py" "${@:2}" ;;
     undo) exec python3 "$scripts/../../mcp/undo_turn.py" "${@:2}" ;;
     list) [[ ${2:-} == --json ]]; list_turns $(( ! $? )); exit 0 ;;
-    --toggle) [[ $(qs ipc call askClaude toggle 2>/dev/null) == *ok ]] && exit 0
+    --toggle) [[ ${2:-} == --offer && $(qs ipc call askClaude shown 2>/dev/null) == *closed ]] \
+                && exec "$scripts/send-capture" --offer
+              [[ $(qs ipc call askClaude toggle 2>/dev/null) == *ok ]] && exit 0
               exec "$scripts/terminal-or-claude" ;;
     --resume) resume=${2:-}; shift 2
               [[ $resume =~ ^[0-9a-f-]{36}$ ]] || { echo "--resume needs a session id" >&2; exit 2; } ;;

@@ -41,11 +41,11 @@ or Ctrl+D clears it (Undo in the message). `tasks quick list` (`--all`: the held
 ID`, `tasks quick add TITLE --open '["nightmail","show","ID"]'` (`--app`, `--entry`, `--wmclass`, `--body`, `--cmd`,
 `--clear`, `--glyph`: its Lucide icon; `--stdin` takes them as JSON); Claude's `tasks_quick_list` and `tasks_quick_done`.
 
-**A new task from anywhere**: Hyper Space in any window, Add task in the launcher, or Add task in the menu of the top
+**A new task from anywhere**: ⌘⌥Space in any window, Add task in the launcher, or Add task in the menu of the top
 bar's checklist opens New task, a small floating window, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and
 starts Do task, ⌃⇧⏎ (the Ctrl key) adds it and opens it in Tasks, Esc closes it. **Project** and **Due** under the field
 (Tab, then ← →, or a click) pick where it goes (the last one used comes first next time) and when (Today unless changed,
-Tomorrow, No due, or Pick a day…: a month opens under it, ← → ↑ ↓ and ⏎ pick, or type the day). ⌘V puts a picture or copied files under the field, and they are attached to the task. The desktop stays in sight and usable behind it: drag the window aside by its card, and Hyper Space
+Tomorrow, No due, or Pick a day…: a month opens under it, ← → ↑ ↓ and ⏎ pick, or type the day). ⌘V puts a picture or copied files under the field, and they are attached to the task. The desktop stays in sight and usable behind it: drag the window aside by its card, and ⌘⌥Space
 brings it back forward; pressed in it, it closes it.
 
 ## Using it
@@ -58,7 +58,7 @@ session or, without one, a new one in the project's folder (no worktree); the an
 it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
 told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
 first time, in Files' Open window when Files is installed, else typed; `tasks folder LIST PATH`), and goes on when the window closes. Closing only hides the window: Tasks stays running (~300 MB, its polling resting), so a
-bottom bar chip opens its page at once; `tasks quit` ends it. A change to its files (a task landed in dev) reloads the window where it was: the same view, task and unsent text, the field you were typing in, a task's own windows, still hidden if it was. After a crash or a kill the messages you hadn't sent, those that didn't go and a task being typed (Hyper Space's too) are back as well. With more than one Claude account, the
+bottom bar chip opens its page at once; `tasks quit` ends it. A change to its files (a task landed in dev) reloads the window where it was: the same view, task and unsent text, the field you were typing in, a task's own windows, still hidden if it was. After a crash or a kill the messages you hadn't sent, those that didn't go and a task being typed (⌘⌥Space's too) are back as well. With more than one Claude account, the
 project's ⋯ menu (or a right click on it in the sidebar) › **Claude in this project** › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
 by the Hub, by name), and Do task and Create plan can pick another for a task (`tasks start --account NAME ID`); a
 session stays on the account it began on. Runs and the project manager start without the account's claude.ai
@@ -232,7 +232,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Keys | |
 | --- | --- |
 | Hyper T | Opens Tasks, or brings its window forward |
-| Hyper Space | New task, from any window; again brings it forward, or closes it |
+| ⌘⌥Space | New task, from any window; again brings it forward, or closes it |
 | `?` | Tasks' keys (they are Files') |
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar. A view opens with no task picked: the first key picks the one under the pointer, else the top one in sight |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
@@ -346,4 +346,4 @@ ends (`name`, `project`, `result`: `ok` or `failed`, `seen`: Tasks in front show
 - `tasks disable` stops the notifications and takes Tasks out of the apps; your tasks stay.
 
 Needs: nothing to set up (Python and notify-send, which Nightdrive has)
-Keys: Hyper T, Hyper Space (a new task)
+Keys: Hyper T, ⌘⌥Space (a new task)

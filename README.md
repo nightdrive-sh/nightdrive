@@ -82,8 +82,8 @@ Claude Pro or Max plan ([more, and what it sends](docs/claude.md#claude-writes))
 
 ### Ask Claude about this window
 
-Press ⌘⌃C, and Ask Claude opens with what you're looking at attached: the selected files or text, or a picture from the
-clipboard. Write your question and press Enter. Password managers and private windows are never read
+Press Hyper Space, and Ask Claude opens offering what you're looking at: the selected files or text, or a picture from
+the clipboard. Tab attaches it; write your question and press Enter. Password managers and private windows are never read
 ([more](docs/claude.md#ask-about-a-window-a-picture-or-a-file)).
 
 ### Menus you want to click
@@ -256,7 +256,7 @@ The rest are in [The nightdrive command](docs/commands.md).
 |---|---|
 | ⌘ Space | Launcher |
 | ⌘ Enter | Terminal (in the Launcher with text typed: Ask Claude) |
-| ⌘ ⌥ Space | Ask Claude |
+| Hyper Space | [Ask Claude](#ask-claude-about-this-window) |
 | ⌘ ⌃ Enter | Claude Code in a terminal |
 | Hyper B / F / E / M / P | Browser / Files / Email / Music / 1Password |
 | ⌘ C / ⌘ V / ⌘ X | Copy, paste, cut, in every app |
@@ -271,7 +271,6 @@ The rest are in [The nightdrive command](docs/commands.md).
 | ⌘ D / ⌘ ⇧ D | The drawer / put the window in it, or take it back out |
 | ⌘ ⇧ V / ⌘ ⇧ E | Clipboard history / emoji |
 | ⌘ ⇧ C | [Claude writes](#claude-writes) |
-| ⌘ ⌃ C | [Ask Claude about this window](#ask-claude-about-this-window) |
 | ⌘ ⇧ S | Screenshot to the clipboard: drag a region, click a window, right-click for the whole display (⌘ ⌥ S / ⌘ ⌥ ⇧ S: straight to a window / every display) |
 | ⌘ ⌃ S | [The text in a region](docs/desktop.md#text-in-a-picture) to the clipboard |
 | ⌘ Esc | Notifications |

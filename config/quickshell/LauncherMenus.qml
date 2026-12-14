@@ -53,8 +53,10 @@ Item {
             lv.schedule.toolRow, // ScheduleLevels.qml: a command or a message to Claude, run once later
             lv.rules.toolRow,    // RulesLevels.qml: the signal bus's rules and alarms (docs/signals.md)
             { kind: "action", name: "Color Picker", glyph: "pipette", cmd: ["bash", "-c", "sleep 0.4; \"$HOME/.config/hypr/scripts/color-picker\""] },
-            // as ⌘⌃C, once the launcher is gone: the window under it is what's gathered, and its screenshot is without the launcher
-            { kind: "action", name: "Ask Claude about this window", glyph: "bot", keyHint: true, extra: "send selection files picture screenshot attach",
+            // Once the launcher is gone: the window under it is what's gathered, and its screenshot is without the launcher.
+            // Hyper Space offers the same from a window (#5156); this row stays for what that offer doesn't: the
+            // window's screenshot, the clipboard's text, an older selection, picked from the piece's ▾
+            { kind: "action", name: "Ask Claude about this window", glyph: "bot", extra: "send selection files picture screenshot attach",
               cmd: ["bash", "-c", "sleep 0.4; \"$HOME/.config/hypr/scripts/send-capture\""] }
         ].concat(Plugins.has("localsend") ? [   // to a phone running LocalSend (plugins/localsend); several: picked from a list
             { kind: "action", name: "Send clipboard with LocalSend", glyph: "smartphone", cmd: [Quickshell.env("HOME") + "/.local/bin/localsend", "send-clipboard"],

@@ -30,6 +30,8 @@ Item {
     property var upward: () => false
     // ⌘V with a picture on the clipboard: it goes there as a piece (the kit's ClaudePaste, #4440); text pastes as ever
     property var pastes: null
+    // Tab: what Hyper Space offers above the field is attached (AskClaudeOffer, #5156); true = there was one
+    property var offer: () => false
 
     // --- Tunables ---
     readonly property int bigSize: baseSize + 2   // the search field's size
@@ -132,6 +134,8 @@ Item {
                 } else if (event.key === Qt.Key_Up && !card && text === "" && !(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier))
                            && f.upward()) {
                     event.accepted = true
+                } else if (event.key === Qt.Key_Tab && !card && !(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier))) {
+                    f.offer(); event.accepted = true   // never a tab character, nor the focus moving on
                 } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
                     f.paged(event.key === Qt.Key_PageUp ? -1 : 1); event.accepted = true
                 } else if (event.key === Qt.Key_Escape) {

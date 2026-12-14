@@ -3,7 +3,7 @@ import Quickshell
 import qs
 
 // Tasks' part of the launcher (plugin-parts lists it while the plugin is on): Add task at the root under Ask Claude,
-// found by the root search too, which closes the launcher and opens New task (NewTaskDialog.qml, as Hyper Space does). Adding a task was
+// found by the root search too, which closes the launcher and opens New task (NewTaskDialog.qml, as ⌘⌥Space does). Adding a task was
 // the launcher's own Tasks page until #4088; it now has a window of its own, so it has no levels here. Launcher.qml asks
 // it like its own level files.
 Item {

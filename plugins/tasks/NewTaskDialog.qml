@@ -7,7 +7,7 @@ import qs.kit
 import "app/Status.js" as Status
 
 // Tasks' New task from anywhere (#4088): a window of its own in the shell (plugin-parts lists it as one of the plugin's
-// dialogs while Tasks is on), only for adding a task. Hyper Space (bindings.lua), the launcher's Add task
+// dialogs while Tasks is on), only for adding a task. ⌘⌥Space (bindings.lua), the launcher's Add task
 // (TasksLevels.qml) and the top bar menu's Add task open it on the focused screen. A floating window (#4104), no longer
 // an overlay that dimmed the desktop and held the keyboard: what is behind stays in sight and usable, and a drag on the
 // card (or ⌘ and a drag) moves it aside. Its rule is in hyprland.lua. The card is the Tasks window's own New task (the

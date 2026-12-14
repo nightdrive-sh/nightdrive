@@ -13,7 +13,7 @@ Your Claude Code sessions, their place in the bottom bar and a second account ar
 ## Ask Claude
 
 The quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or Enter on the **Ask
-Claude** row. ⌘⌥Space opens it anywhere to write in. A toast shows each step Claude takes, then its answer as it is
+Claude** row. Hyper Space (Caps Lock + Space) opens it anywhere to write in, and closes it. A toast shows each step Claude takes, then its answer as it is
 written, and the field to write back. It is above the bottom bar's **Ask Claude** button, or at the bottom centre when
 the bar is off.
 
@@ -81,12 +81,14 @@ empty for a new one, so several can run side by side. The windows open again aft
 
 ### Ask about a window, a picture or a file
 
-⌘⌃C (or Launcher › Tools › Ask Claude about this window) opens Ask Claude with what you're looking at attached above its
-field: the files selected in Files, else the text you just selected, else the picture or text on the clipboard. Write your
-question, and Enter sends both.
+Hyper Space opens Ask Claude offering what you're looking at, above its field: the files selected in Files, else the
+text you just selected, else the picture on the clipboard ("Attach 3 files"). Tab or a click attaches it; nothing goes
+until you do. Write your question, and Enter sends both.
 
-- **The piece's ▾** (or a right click) offers the rest instead: a screenshot of the window, an older selection. With
-  nothing selected, that list opens by itself.
+- **The offer's ▾**, and the attached piece's (or a right click), offer the rest instead: a screenshot of the window, an
+  older selection, the clipboard's text.
+- **Launcher › Tools › Ask Claude about this window** attaches at once, and with nothing selected opens that list by
+  itself. A new conversation's **About this window** attaches the window's screenshot.
 - **A picture pasted** into the field (⌘V) and **files dropped** on it go with the next request too, each with its ×.
   Files dropped on the bottom bar's **Ask Claude** open it with them attached, ready for your question.
 - **Claude reads only those**, through its `ask_attachment` tool. For a Claude Code session, copy the piece and paste it
@@ -147,7 +149,7 @@ anything else Claude reads does. Only what a tool returns goes, and only when Cl
 background. Limit it with the level and the areas in Settings › Claude › Access, below (on Normal, reading what is
 private asks each time), and turn it all off with its switch ([Turning it off](#turning-it-off)).
 
-What you attach to Ask Claude yourself (a picture pasted, files dropped, what ⌘⌃C took from a window) goes the same
+What you attach to Ask Claude yourself (a picture pasted, files dropped, what you attached from a window) goes the same
 way, when Claude reads it with `ask_attachment`: a picture as a picture, text with codes and keys masked. Each piece
 shows above the field with its ×, so nothing goes that you didn't see.
 
@@ -393,7 +395,7 @@ while it is empty; if something new is in the way, nothing moves back.
 
 - Passwords and the keyring, and the windows Claude never sees (password managers, private browser windows, the
   apps you list in Launcher › Settings › Claude writes › Not in these apps): Claude sees no title of theirs and no
-  picture, and ⌘⌃C attaches nothing from them.
+  picture, and Ask Claude offers nothing from them.
 - Hidden files and folders (`~/.ssh`, `~/.config`…): not listed, opened, moved, renamed, trashed or sent with Ferry,
   on any level, and nothing is moved into one or given a name that starts with a dot.
 - Nothing in `~/Mail`, `~/Notes`, `~/Projects`, another mail folder or a git repository goes to the trash or is moved

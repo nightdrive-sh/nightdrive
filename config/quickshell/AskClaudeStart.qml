@@ -10,7 +10,7 @@ import "AskClaudeTry.js" as Try
 // of the desktop. Try and Recent can each be turned off (launcher › Settings › Ask Claude, AskClaudePrefs).
 // A click, or ↑ from the empty field (AskClaudePanel), picks: ↑↓ ←→ move through the suggestions and then the requests,
 // Enter takes one, Esc or ↓ past the last gives the keys back to the field, and a letter typed goes on in the field.
-// A suggestion is sent as a request (asked) or, for About this window, runs ⌘⌃C's capture (capture); a recent request
+// A suggestion is sent as a request (asked) or, for About this window, runs send-capture's capture (capture); a recent request
 // brings its conversation back, as the history's Enter does (AskClaudeSession.openAnywhere).
 FocusScope {
     id: st
@@ -19,7 +19,7 @@ FocusScope {
     signal back()                 // the keys go back to the field
     signal typed(string text)     // a letter typed while picking: the field takes it, and the keys
     signal asked(string text)     // a suggestion to send
-    signal capture()              // About this window: ⌘⌃C's
+    signal capture()              // About this window: send-capture --shot
     signal refused()              // another conversation is running: there is one at a time
     signal settings()             // ⌘,: Settings › Ask Claude, as the field's
 

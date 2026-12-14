@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // What Ask Claude still needs on this computer (#4568): Claude Code, its sign-in, or Nightdrive's tools in it
 // (`ask-claude --missing`). Ask Claude shows it in its field's place (AskClaudeSetup.qml), with a button that puts it
-// right; without it ⌘⌥Space opened Claude Code in a terminal, and nothing said why.
+// right; without it ⌘⌥Space (now Hyper Space) opened Claude Code in a terminal, and nothing said why.
 // Looked at as the desktop starts, so the first opening is right at once, and each time Ask Claude opens, as any of it
 // may change elsewhere (Settings › Claude › Access, a terminal). Nothing is turned on before the button.
 Singleton {

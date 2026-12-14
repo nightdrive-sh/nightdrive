@@ -10,8 +10,9 @@ import "AskClaudeKeys.js" as Keys
 // suggestions and your recent requests, which ↑ from the empty field picks from. While you dictate, a wave across the field (AskClaudeListening) stands in its place.
 // A long conversation scrolls inside it: the toast stays within maxHeight.
 // Above the field are the pieces that go with the next request (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
-// files dropped anywhere on the card, and what ⌘⌃C gathered (attach: send-capture's folder, AskClaudeCapture), each
-// with its ×; the capture's has a ▾ too, its other parts.
+// files dropped anywhere on the card, and what was gathered from a window (attach: send-capture's folder,
+// AskClaudeCapture), each with its ×; the capture's has a ▾ too, its other parts. Under them, what Hyper Space found
+// selected in the window waits as an offer until Tab or a click takes it (offer, AskClaudeOffer, #5156).
 // A window's whole content too (AskClaudeWindow, #4502): windowed, its own session, no history or new chat.
 // They wait there while Claude is busy, and go with Enter (ask-claude --attach; ask-claude.d/draft.py keeps them till then).
 // While Claude Code, its sign-in or Nightdrive's tools are missing, AskClaudeSetup is in the field's place (needs, #4568);
@@ -68,7 +69,8 @@ Item {
     readonly property bool hasThread: session.entries.length > 0 || session.busy || session.pendingCard
     // The field and its pieces above it
     readonly property real piecesH: pieces.visible ? pieces.height + gap + 2 : 0
-    readonly property real fieldH: needs ? setup.height : field.height + piecesH
+    readonly property real offerH: offerChip.visible ? offerChip.height + gap + 2 : 0
+    readonly property real fieldH: needs ? setup.height : field.height + piecesH + offerH
     readonly property real threadH: hasThread ? thread.height + gap + fieldAbove : 0
     // A new conversation's start, where the conversation will be: not in a window (one conversation), nor while it only
     // listens, nor over the history or what is missing
@@ -94,7 +96,7 @@ Item {
         id: fieldRow
         visible: !p.browsing && !p.needs
         x: p.pad + p.fieldSide
-        y: (p.fieldOnTop ? p.topPad : p.topPad + p.aboveH) + p.piecesH
+        y: (p.fieldOnTop ? p.topPad : p.topPad + p.aboveH) + p.piecesH + p.offerH
         width: p.width - 2 * (p.pad + p.fieldSide)
         height: field.height
 
@@ -133,6 +135,7 @@ Item {
             // One still running: the text waits in the field
             onSent: text => p.send(text)
             pastes: pieces
+            offer: () => capture.takeOffer()
             session: p.session
             onNewChat: if (!p.windowed) { p.session.reset(); field.begin("") }
             onHistory: p.showHistory()
@@ -188,7 +191,7 @@ Item {
         id: pieces
         visible: files.length > 0 && !p.browsing && !p.needs
         x: p.pad + p.fieldSide
-        y: fieldRow.y - p.piecesH
+        y: fieldRow.y - p.offerH - p.piecesH
         width: fieldRow.width
         c: look
         cli: draftCli
@@ -211,7 +214,7 @@ Item {
         if (p.session.ask(text, false, pieces.files)) { pieces.files = []; field.begin("") }
         else p.refuse()
     }
-    // What hypr/scripts/send-capture gathered in dir (askClaude attach, ⌘⌃C, #4441): the part that goes by default as a
+    // What hypr/scripts/send-capture gathered in dir (askClaude attach, About this window, #4441): the part that goes by default as a
     // piece, the rest in its menu (AskClaudeCapture). "nothing" when it gathered nothing at all
     AskClaudeCapture {
         id: capture
@@ -222,6 +225,21 @@ Item {
         anchorItem: fieldRow
     }
     function attach(dir) { return capture.attach(dir) }
+    // What Hyper Space gathered (askClaude offer, #5156): offered, not attached. "nothing" when there is no offer
+    function offer(dir) { return capture.offer(dir) }
+    function dropOffer() { capture.dropOffer() }
+    AskClaudeOffer {
+        id: offerChip
+        visible: capture.offered !== "" && !p.browsing && !p.needs && !p.windowed
+        x: p.pad + p.fieldSide
+        y: fieldRow.y - p.offerH
+        c: look
+        text: capture.offerText
+        glyph: capture.offerGlyph
+        hasMenu: capture.offered !== "" && capture.others().length > 0
+        onTaken: { capture.takeOffer(); field.edit.forceActiveFocus() }
+        onMenuRequested: anchor => capture.openMenu(-1, anchor)
+    }
     // Files dropped anywhere on the card go with the next request
     DropArea {
         anchors.fill: parent
@@ -267,7 +285,7 @@ Item {
         onAsked: text => { if (!p.session.ask(text, false, [])) p.refuse() }
         onRefused: p.refuse()
         onSettings: field.settings()
-        // ⌘⌃C's capture with the window's screenshot as its piece (--shot): it gathers from the window behind and comes
+        // A capture with the window's screenshot as its piece (send-capture --shot): it gathers from the window behind and comes
         // back here as a piece. The card
         // closes first and the capture waits for it to be gone, or its screenshot would have the card over the window,
         // and the window has the keyboard back for a file manager's copy (review); `attach` opens the card again
