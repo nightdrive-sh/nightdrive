@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs
 import qs.kit
 import "Dates.js" as Dates
+import "Proposals.js" as Proposals
 import "kit/SharedKeys.js" as Shared
 
 // Nightdrive Calendar: the calendars in the sidebar, the month, the week, the day or the agenda on the right, over the
@@ -12,7 +13,8 @@ import "kit/SharedKeys.js" as Shared
 // a new one is added, and one opened is changed, in EventEditor (`calendar add`, `calendar edit`), or deleted after
 // EventDelete asks (`calendar delete`). / searches them (SearchView). ⌘, opens Settings (SettingsPanel: the reminders,
 // which lib/remind.py notifies; a reminder's Open comes back here as showEvent; the Google accounts, added in
-// GoogleAddPanel and signed in by GoogleSignIn).
+// GoogleAddPanel and signed in by GoogleSignIn). Claude beside it (⌘J) is CalendarClaude.qml's: what it proposes shows in
+// the views faint (Proposals.js) until the user accepts it in its card.
 ShellRoot {
     id: shell
     FloatingWindow {
@@ -52,6 +54,9 @@ ShellRoot {
             // An event open on its day (a reminder's Open: `calendar open-event CALENDAR UID [DAY]`), once the day's
             // events are read; DAY tells a recurring event's time apart
             function showEvent(calendar: string, uid: string, day: string): void { win.showEvent(calendar, uid, day) }
+            // Claude beside the calendar, shown or hidden; ask: a line to it, as written in its field (#5132)
+            function claude(shown: bool): void { win.showClaude(shown) }
+            function ask(text: string): void { win.showClaude(true); claude.send(text) }
         }
 
         readonly property int headerHeight: 22  // the sidebar's title line and the view's header, as Contacts'
@@ -66,11 +71,13 @@ ShellRoot {
         property string day: Dates.iso(new Date())
         property var events: []             // the range's, every calendar's
         property string range: ""           // "FROM TO" of events, or of the read under way
+        // What the views draw: the events, with Claude's proposals that wait in place (Proposals.js, #5132)
+        readonly property var shown: Proposals.apply(events, claude.proposed, calendars)
         // The events by day, of the picked calendar: { "YYYY-MM-DD": [event] }, a multi-day event on each of its days
         readonly property var byDay: {
             const out = {}
             const only = (sources[source] || {}).id || ""
-            for (const e of events) {
+            for (const e of shown) {
                 if (only && e.calendar !== only) continue
                 for (let d = Dates.parse(e.start); Dates.iso(d) <= Dates.lastDay(e); d = Dates.addDays(d, 1)) {
                     const k = Dates.iso(d)
@@ -152,11 +159,16 @@ ShellRoot {
         function setView(v) { searching = false; view = v }
         function moveDay(n) { day = Dates.iso(Dates.addDays(Dates.parse(day), n)) }
         function pickSource(i) { if (i >= 0 && i < sources.length) source = i }
-        function openEvent(e) { eventPanel.show(e) }
+        // A proposal of Claude's opens its card instead: it isn't an event yet, or what it would change
+        function openEvent(e) {
+            if (!e.proposal) { eventPanel.show(e); return }
+            showClaude(true)
+            claude.offers.showOffer(e.proposal.offer)
+        }
         // d on a list's event (the agenda, a search): asks first, as the panel's Delete. A recurring one's this time, as
         // the panel picks first; every time is its panel's (→). A read-only calendar's opens its panel, which says why not
         function deleteEvent(e) {
-            if (!e) return
+            if (!e || e.proposal) return
             const cal = calendars.find(x => x.id === e.calendar)
             if (!cal || cal.read_only) eventPanel.show(e)
             else deleter.ask(e, e.recurring ? "this" : "")
@@ -233,13 +245,29 @@ ShellRoot {
 
         Shortcut { sequence: "Ctrl+R"; onActivated: win.sync() }
         Shortcut { sequence: "Ctrl+Q"; onActivated: keep.quit() }
-        Shortcut { sequence: "Ctrl+Z"; onActivated: toast.act() }   // the toast's Undo (a colour)
+        // The toast's Undo (a colour, Claude's changes), or Claude's last changes once it has gone
+        Shortcut { sequence: "Ctrl+Z"; onActivated: win.undo() }
+        function undo() { if (!toast.act()) claude.undoLast() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: settingsPanel.visible ? settingsPanel.close() : settingsPanel.open() }
+        // ⌘J: Claude (CalendarClaude.qml), every app's key: shows it, goes to it, and from there hides it
+        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; enabled: content.enabled; onActivated: claude.turn(win.claudeShown, on => win.showClaude(on)) }
+
+        // Claude beside the calendar, as Notes' and Mail's: the sidebar makes way for it up to claudeSidebarMin
+        property bool claudeShown: false
+        readonly property int claudeSidebarMin: 1300
+        readonly property bool claudeHere: claude.can && !claudeShown
+        readonly property bool claudeAsks: claude.ask !== null
+        function showClaude(on) {
+            claudeShown = on
+            if (on) Qt.callLater(claude.takeKeys); else refocus()
+        }
+        // A question before a change (a shared calendar's): the kit's AppConfirm, then(ok)
+        function confirm(question, action, then) { asker.then = then; asker.question = question; asker.action = action; asker.visible = true }
 
         readonly property int sidebarMin: 820
         property var sidebarChoice: null    // ⌘B's, over what the width says
-        readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= sidebarMin
+        readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= (claudeShown ? claudeSidebarMin : sidebarMin)
 
         RowLayout {
             id: content
@@ -338,6 +366,8 @@ ShellRoot {
                         if (win.cheats && k !== Qt.Key_Question && sheet.modifierKeys.indexOf(k) < 0) win.cheats = false
                         const ctrl = e.modifiers & Qt.ControlModifier
                         const shift = e.modifiers & Qt.ShiftModifier
+                        // ⌘ with a letter is the window's (⌘J Claude's): never the plain letter here
+                        if (e.modifiers & Qt.MetaModifier || ctrl && k >= Qt.Key_A && k <= Qt.Key_Z) return
                         // The agenda's list takes the arrows and ⏎; PgUp PgDn [ ] page its days as the other views'
                         if (win.view === "agenda" && !ctrl && agenda.key(e)) { e.accepted = true; return }
                         if (ctrl && k === Qt.Key_Down) win.pickSource(win.source + 1)
@@ -421,6 +451,32 @@ ShellRoot {
                     }
                 }
             }
+
+            // A card with room around it, as Notes' and Mail's; the whole window when it is narrow
+            CalendarClaude {
+                id: claude
+                visible: win.claudeShown && can
+                Layout.preferredWidth: win.width < 720 ? win.width - 28 : Math.round(Math.min(440, win.width * 0.36))
+                Layout.fillHeight: true
+                Layout.margins: 14
+                win: win
+                c: win.look
+                toast: toast
+                onHide: win.showClaude(false)
+                onLeave: win.refocus()
+                // Asked while it is hidden: said once, and the button says it until it is answered
+                onAskChanged: if (ask && !win.claudeShown) win.say("Claude asks you something", false, false, "Answer", () => win.showClaude(true))
+            }
+        }
+
+        AppConfirm {
+            id: asker
+            property var then: null
+            behind: content
+            c: win.look
+            visible: false
+            detail: "Accepting it changes what they see too."
+            onAnswered: ok => { visible = false; const t = then; then = null; if (t) t(ok); win.refocus() }
         }
 
         ColorPicker {
@@ -456,56 +512,13 @@ ShellRoot {
             behind: content
             c: win.look
             app: win
-            signIn: googleSignIn
+            signIn: google.signIn
             onClosed: win.refocus()
-            onAddGoogle: names => googleAdd.open(names)
-            onRemoveGoogle: a => { googleRemove.account = a; googleRemove.visible = true }
+            onAddGoogle: names => google.add(names)
+            onRemoveGoogle: a => google.remove(a)
         }
-        // A Google account's sign-in, Settings' and the Add panel's: the toast says how it ended
-        GoogleSignIn {
-            id: googleSignIn
-            app: win
-            onFinished: (n, ok, signedIn, error) => {
-                if (ok) { win.reload(); win.say("Signed in to " + n + ", and synced") }
-                else if (!googleAdd.visible) win.say(error === "Cancelled" ? "Sign-in cancelled" : error, false, error !== "Cancelled")
-            }
-        }
-        GoogleAddPanel {
-            id: googleAdd
-            behind: content
-            c: win.look
-            app: win
-            signIn: googleSignIn
-            visible: false
-            onDone: (added, n) => {
-                visible = false
-                settingsPanel.load()
-                if (settingsPanel.visible) settingsPanel.forceActiveFocus()
-            }
-        }
-        AppConfirm {
-            id: googleRemove
-            property var account: ({})
-            behind: content
-            c: win.look
-            visible: false
-            question: "Remove " + (account.address || "") + "?"
-            detail: "Its calendars leave this computer, and its sign-in the keyring. They stay on Google, and calendar google or Add Google account brings them back."
-            action: "Remove"
-            onAnswered: ok => {
-                visible = false
-                if (ok) { googleRemover.command = [win.command, "google", account.name, "--remove"]; googleRemover.running = true }
-                if (settingsPanel.visible) settingsPanel.forceActiveFocus()
-            }
-        }
-        Process {
-            id: googleRemover
-            stderr: StdioCollector { id: removeErrors }
-            onExited: code => {
-                win.reload()
-                win.say(code === 0 ? "Removed " + googleRemove.account.address : removeErrors.text.trim().split("\n").pop(), false, code !== 0)
-            }
-        }
+        // A Google account's sign-in, its Add panel and its removal, for Settings
+        GooglePanels { id: google; win: win; behind: content; settings: settingsPanel }
         EventEditor {
             id: editor
             behind: content
@@ -531,6 +544,7 @@ ShellRoot {
                 { title: "Agenda, search", keys: [Shared.line("move", "Previous, next event"), Shared.like("open", "⏎", "Open it"), Shared.like("delete", "d  Del", "Delete it (asks first; a recurring one: this time)"), Shared.like("search", "/", "To the search's words"), Shared.line("close", "Leave the search")] },
                 { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], Shared.line("views", "A calendar of the sidebar"), ["⇧C", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders, Google accounts"]] },
                 { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], Shared.like("delete", "d  Del  ⌫", "Delete it (asks first)"), ["← →", "A recurring one: this time, every time"], Shared.like("close", "Esc  ⏎", "Close it")] },
+                { title: "Claude", keys: [Shared.line("claude", "Plan with Claude; in its field, hide it"), ["⇧Tab", "To its proposals: ↑ ↓ a change, ⏎ accept, d drop"]] },
                 { title: "New or edited event", keys: [["⏎  Ctrl ⏎", "Save it"], ["Tab", "The next field"], ["← →", "Another calendar"], ["Space", "All day, on or off"], ["↓", "A day's month to pick from"], Shared.line("close", "Leave it")] }
             ]
         }

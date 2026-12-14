@@ -50,7 +50,8 @@ AppPanel {
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Escape || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) close()
         else if (e.key === Qt.Key_E) edit()
-        else if (e.key === Qt.Key_J) join()
+        // Not ⌘J, Claude's (#5132)
+        else if (e.key === Qt.Key_J && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) join()
         else if (e.key === Qt.Key_D || e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) remove()
         else if (asks && (e.key === Qt.Key_Left || e.key === Qt.Key_H)) which = "this"
         else if (asks && (e.key === Qt.Key_Right || e.key === Qt.Key_L)) which = "all"

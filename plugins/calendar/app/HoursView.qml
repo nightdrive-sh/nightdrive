@@ -113,8 +113,12 @@ Item {
                     id: pill
                     required property var modelData
                     readonly property color ev: modelData.color
+                    readonly property string role: modelData.proposal ? modelData.proposal.role : ""
+                    readonly property bool ghost: role === "add" || role === "to"
                     width: lane.width; height: root.bar - root.gap; radius: 4      // with the gap, a row is still root.bar
-                    color: Qt.rgba(ev.r, ev.g, ev.b, pillHover.hovered ? 0.5 : 0.35)
+                    color: Qt.rgba(ev.r, ev.g, ev.b, (pillHover.hovered ? 0.15 : 0) + (ghost ? 0.12 : 0.35))
+                    opacity: role === "from" || role === "remove" ? 0.5 : 1
+                    ProposedEdge { anchors.fill: parent; c: root.c; role: pill.role; tint: pill.ev; corner: 4 }
                     HoverHandler { id: pillHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.app.openEvent(pill.modelData) }
                     Text {
@@ -122,6 +126,7 @@ Item {
                         x: 6; width: parent.width - 10; anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
                         text: pill.modelData.title
+                        font.strikeout: pill.role === "from" || pill.role === "remove"
                         color: root.c.text; font.family: root.c.font; font.pixelSize: root.itemSize
                     }
                 }
@@ -218,13 +223,19 @@ Item {
                         required property var modelData
                         readonly property bool isEvent: true     // for the column's double click, above
                         readonly property color ev: modelData.e.color
+                        // A proposal of Claude's (Proposals.js): one to add or a new place faint with a dashed edge, an
+                        // old place or one to remove fainter still and struck through
+                        readonly property string role: modelData.e.proposal ? modelData.e.proposal.role : ""
+                        readonly property bool ghost: role === "add" || role === "to"
                         readonly property real w: (column.width - 6) / modelData.cols
                         x: 3 + modelData.col * w; y: modelData.top + 1
                         width: w - 2; height: modelData.height
                         radius: 5
-                        color: Qt.rgba(ev.r, ev.g, ev.b, blockHover.hovered ? 0.45 : 0.3)
+                        color: Qt.rgba(ev.r, ev.g, ev.b, (blockHover.hovered ? 0.15 : 0) + (ghost ? 0.1 : 0.3))
+                        opacity: role === "from" || role === "remove" ? 0.5 : 1
                         clip: true
-                        Rectangle { width: 3; height: parent.height; radius: 2; color: block.ev }
+                        Rectangle { visible: !block.ghost; width: 3; height: parent.height; radius: 2; color: block.ev }
+                        ProposedEdge { anchors.fill: parent; c: root.c; role: block.role; tint: block.ev }
                         HoverHandler { id: blockHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: root.app.openEvent(block.modelData.e) }
                         // The title, and under it the time and place; in a block too low for two lines, the day view's
@@ -240,6 +251,7 @@ Item {
                                 width: words.beside ? Math.min(implicitWidth, words.width * 0.6) : words.width
                                 elide: Text.ElideRight
                                 text: block.modelData.e.title
+                                font.strikeout: block.role === "from" || block.role === "remove"
                                 color: root.c.title; font.family: root.c.font; font.pixelSize: root.itemSize; font.weight: Theme.weight.medium
                             }
                             Text {
@@ -248,7 +260,7 @@ Item {
                                 x: words.beside ? titleText.width + 10 : 0
                                 y: words.beside ? 1 : titleText.height
                                 width: words.width - x; elide: Text.ElideRight
-                                text: Regional.time(block.modelData.e.start.slice(11, 16)) + " – " + Regional.time(block.modelData.e.end.slice(11, 16))
+                                text: (block.ghost ? "Proposed · " : "") + Regional.time(block.modelData.e.start.slice(11, 16)) + " – " + Regional.time(block.modelData.e.end.slice(11, 16))
                                     + (block.modelData.e.location ? "  " + block.modelData.e.location.split("\n")[0] : "")
                                 color: root.c.dim; font.family: root.c.font; font.pixelSize: root.big ? Theme.size.small : Theme.size.caption
                             }

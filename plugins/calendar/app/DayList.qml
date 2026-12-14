@@ -79,9 +79,13 @@ ListView {
                 id: row
                 required property var modelData
                 readonly property bool allDay: Dates.spansDays(modelData)
+                // A proposal of Claude's (Proposals.js, #5132), as the grids show it
+                readonly property string role: modelData.proposal ? modelData.proposal.role : ""
                 x: 8; width: dayItem.width - 8; height: root.line
                 radius: 4
+                opacity: role === "from" || role === "remove" ? 0.5 : 1
                 color: rowHover.hovered ? root.app.dayHover : "transparent"
+                ProposedEdge { anchors.fill: parent; c: root.c; role: row.role; tint: row.modelData.color; corner: 4 }
                 HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.app.openEvent(row.modelData) }
                 // The calendar's colour: a bar for what takes the day, a dot for a time
@@ -102,6 +106,7 @@ ListView {
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight
                     text: row.modelData.title
+                    font.strikeout: row.role === "from" || row.role === "remove"
                     color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
             }

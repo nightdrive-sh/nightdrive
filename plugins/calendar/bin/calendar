@@ -188,6 +188,7 @@ Usage: calendar [command]
                  open Calendar on an event (a reminder's Open; DAY: the time of a recurring one, YYYY-MM-DD)
   settings       open Calendar's settings
   calendars      the calendars on this computer (--json)
+  chat …         Claude beside the calendar: the window's conversation and its tools (lib/cal_chat.py)
   events FROM TO the events from FROM up to TO (YYYY-MM-DD; TO not included), recurring ones as each time
                  (--json; --calendar ID, --search TEXT)
   add            a new event (--calendar ID --title T --start S [--end E] [--location L] [--notes N] [--repeat R],
@@ -267,6 +268,7 @@ case ${1:-open} in
     [[ " ${*:2} " =~ \ --(add|remove|answered)\  ]] && ((status == 0)) && running && ipc refresh >/dev/null 2>&1
     exit $status ;;
   events)    python3 "$LIB/events.py" "${@:2}" ;;
+  chat)      exec python3 "$LIB/cal_chat.py" "${@:2}" ;;   # Claude beside the calendar (#5132)
   shared)    exec python3 "$LIB/write.py" "$@" ;;   # Claude's calendar_add: whether it asks first
   add|delete|edit|restore)
     if [[ $1 == add || $1 == delete ]]; then python3 "$LIB/write.py" "$@"; else python3 "$LIB/change.py" "$@"; fi

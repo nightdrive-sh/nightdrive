@@ -119,9 +119,14 @@ Item {
                         required property var modelData
                         readonly property bool bar: Dates.spansDays(modelData)
                         readonly property bool isEvent: true     // for the cell's double click, above
+                        // A proposal of Claude's (Proposals.js), as the week's: dashed, or faint and struck through
+                        readonly property string role: modelData.proposal ? modelData.proposal.role : ""
+                        readonly property bool ghost: role === "add" || role === "to"
                         width: parent.width; height: root.line - root.gap      // with the gap, a row is still root.line
                         radius: 4
-                        color: bar ? Qt.rgba(ev.r, ev.g, ev.b, 0.35) : chipHover.hovered ? root.app.dayHover : "transparent"
+                        opacity: role === "from" || role === "remove" ? 0.5 : 1
+                        color: bar ? Qt.rgba(ev.r, ev.g, ev.b, ghost ? 0.12 : 0.35) : chipHover.hovered ? root.app.dayHover : "transparent"
+                        ProposedEdge { anchors.fill: parent; c: root.c; role: chip.role; tint: chip.ev; corner: 4 }
                         readonly property color ev: modelData.color
                         HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: root.app.openEvent(chip.modelData) }
@@ -137,6 +142,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             text: (chip.bar || !root.withTime ? "" : Regional.time(Dates.time(chip.modelData)) + " ") + chip.modelData.title
+                            font.strikeout: chip.role === "from" || chip.role === "remove"
                             color: root.c.text; font.family: root.c.font; font.pixelSize: root.itemSize
                         }
                     }

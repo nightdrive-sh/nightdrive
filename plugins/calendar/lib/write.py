@@ -258,15 +258,22 @@ def delete(calendar_id, uid, check, scope=None, occurrence=None):
         sys.exit(f"Nothing deleted: the event is {title!r} at {start}, not what the card showed. Read it again with "
                  "calendar_events.")
     master = main if "recurrence-id" not in main else None
+    before = path.read_bytes()
     if which == "this" and series.drop(ics, master, events, occurrence):
+        after = ics.to_ical()
         tmp = path.with_suffix(".tmp")
-        tmp.write_bytes(ics.to_ical())
+        tmp.write_bytes(after)
         tmp.replace(path)
     else:
+        after = None
         path.unlink()
+    # Kept as an edit's are, so `calendar restore` puts it back (Claude's proposals' Undo, #5132): change.py imports
+    # this file, so it is imported here
+    import change
+    sid = change.snapshot([{"path": path, "before": before, "after": after}])
     signal_emit.change("calendar.event.removed", title, start, "", cal, uid)
     synced = sync(cal)
-    return {"deleted": uid, "calendar": cal["id"], "title": title, "start": start, "synced": synced,
+    return {"deleted": uid, "calendar": cal["id"], "title": title, "start": start, "synced": synced, "undo": sid,
             **({"scope": which} if which else {})}
 
 

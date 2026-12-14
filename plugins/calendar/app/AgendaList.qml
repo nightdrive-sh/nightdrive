@@ -94,6 +94,10 @@ ListView {
             radius: 6
             // An event of today that is over already reads fainter
             readonly property bool over: !item.isDay && !e.all_day && e.end < root.nowText
+            // A proposal of Claude's (Proposals.js, #5132), as the grids show it
+            readonly property string role: e.proposal ? e.proposal.role : ""
+            opacity: role === "from" || role === "remove" ? 0.5 : 1
+            ProposedEdge { anchors.fill: parent; c: root.c; role: row.role; tint: row.e.color || root.c.primary; corner: 6 }
             TapHandler {
                 onTapped: { root.current = item.modelData.n; root.app.openEvent(row.e) }
             }
@@ -117,7 +121,7 @@ ListView {
                 anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, 160); elide: Text.ElideRight
                 textFormat: Text.PlainText
-                text: row.e.calendar_name || ""
+                text: row.role === "add" || row.role === "to" ? "Proposed" : row.e.calendar_name || ""
                 color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
             // The title, then its place fainter, in one line that elides
@@ -131,6 +135,7 @@ ListView {
                 function esc(t) { return (t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
                 text: esc(row.e.title) + (place ? "<font color=\"" + root.c.faint + "\">  ·  " + esc(place) + "</font>" : "")
                 color: row.over ? root.c.dim : root.c.text
+                font.strikeout: row.role === "from" || row.role === "remove"
                 font.family: root.c.font; font.pixelSize: Theme.size.body
             }
         }

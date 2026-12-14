@@ -10,7 +10,7 @@ Rectangle {
     id: root
     required property QtObject c
     required property var offer             // lib/chat_offer.py's: { id, thread, subject, to, cc, text, outside, drafts, others }
-    property int keyAt: -1                  // the keys' button (OfferButtons.qml)
+    property int keyAt: -1                  // the keys' button (kit ClaudeOfferButtons.qml)
     function press() { buttons.press() }
     function scroll(d) { view.contentY = Math.max(0, Math.min(view.contentHeight - view.height, view.contentY + d * 60)) }
     signal accept()
@@ -86,7 +86,7 @@ Rectangle {
             text: "You have a draft that answers the same message: send only one"
             color: root.c.warning; font.pixelSize: Theme.size.caption
         }
-        OfferButtons {
+        ClaudeOfferButtons {
             id: buttons
             c: root.c
             width: parent.width

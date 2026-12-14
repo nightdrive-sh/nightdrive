@@ -12,7 +12,7 @@ Rectangle {
     required property var win
     required property var offer             // lib/chat_offer.py's: { id, action, to, threads: [{ thread, subject, from, date, messages }] }
     property bool busy: false
-    property int keyAt: -1                  // the keys' button (OfferButtons.qml)
+    property int keyAt: -1                  // the keys' button (kit ClaudeOfferButtons.qml)
     function press() { buttons.press() }
     function scroll(d) { list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY + d * 80)) }
     property var off: ({})                  // the threads left out
@@ -116,7 +116,7 @@ Rectangle {
             text: "Scroll for all " + root.offer.threads.length
             color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
-        OfferButtons {
+        ClaudeOfferButtons {
             id: buttons
             c: root.c
             width: parent.width

@@ -130,8 +130,20 @@ Item {
     }
     AppButton {
         id: newButton
-        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: claudeButton.visible ? claudeButton.left : parent.right; anchors.rightMargin: claudeButton.visible ? 8 : 0
+        anchors.verticalCenter: parent.verticalCenter
         c: root.c; large: root.large; glyph: "plus"; label: root.compact ? "" : "New"; tip: "New event"; keys: "n"
         onClicked: root.app.newEvent(root.app.day)
+    }
+    // Claude (#5132), last in the window's top right corner as in every app that has it; in the pane's heading while
+    // that shows
+    ClaudeButton {
+        id: claudeButton
+        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        visible: root.app.claudeHere
+        c: root.c
+        tip: "Plan with Claude"
+        asks: root.app.claudeAsks
+        onClicked: root.app.showClaude(true)
     }
 }
