@@ -47,6 +47,24 @@ dal.net/kb 450 (read 14.12.2026).
 - Chat makes the password and soju keeps it, so every connection after that logs in by itself. You never type it: ⋯ › Show the password shows it when you need it (another app, a phone). Not now on the offer means it isn't asked again; on the code, it is asked again the next time Chat opens, as the mail may still be on its way.
 - **A name someone else has.** Chat says so where it happens: on that network you're `aurora_` for the moment, and the card offers to pick another name there or keep that one. Your other networks keep the name you chose.
 
+## With a Hub
+
+`nightdrive hub setup you@server chat on` puts Chat's soju on the [Hub's](../../docs/hub.md#chat-on-the-hub) machine:
+your channels stay joined while every computer is off, and each computer's Chat shows the same channels, history and
+read marker, as it connects there by itself. The computer you turn it on from moves everything there; the others move
+their networks, channels and reserved names the first time Chat opens, without asking (their history stays behind).
+
+## Notifications
+
+- A line naming you in a channel, or a message from one person, gives a notification while Chat's window isn't the
+  one you're using: Open shows the conversation. They are the signals `chat.mention` and `chat.message`, so
+  Notifications' rules and Do not disturb apply (`nightdrive rules mute default:chat.mention`). The text shows as it
+  was written, never as links or formatting.
+- With a Hub, your phone gets them too, from the Hub (Companion's notifications), a minute later and only if you
+  haven't read it on any device meanwhile.
+- ⋯ › Mute notifications on a channel or a conversation stops both, on every computer.
+- With Chat closed the desktop isn't told: the phone is, with a Hub, and the line waits in Chat.
+
 ## Keys
 
 | Keys | |
@@ -67,6 +85,7 @@ dal.net/kb 450 (read 14.12.2026).
 | Command | |
 | --- | --- |
 | `chat` | Open Chat, or bring it forward |
+| `chat open NETWORK TARGET` | Open Chat at that channel or person (a notification's Open); also `nightdrive chat …` |
 | `chat demo [NICK]` | Open it with a made-up world, as after a while of use (for pictures): the connection stops until `chat restart` |
 | `chat restart`, `chat quit`, `chat log` | After a change to the app; quit; its log |
 | `chat install`, `chat uninstall` | Chat among the apps (the installer's last step), or out of them and off the networks |
@@ -77,7 +96,10 @@ dal.net/kb 450 (read 14.12.2026).
 Chat reserved (`names.json`, readable only by you) and the search's list are in `~/.local/share/nightdrive/chat`. soju runs as the user unit `nightdrive-chat-soju`, started by opening Chat (not at
 login yet): `systemctl --user stop nightdrive-chat-soju` takes Chat off the networks. soju and sojuctl are built by
 `backend/build-poc.sh` (the installer runs it with `--soju-only`) into `~/.cache/nightdrive/chat/bin`; without them
-Chat says so. `chat uninstall` takes Chat out of the apps and off the networks, and leaves its history.
+Chat says so. `chat uninstall` takes Chat out of the apps and off the networks, and leaves its history. With a Hub,
+what every computer shares (the Hub's soju and its password, the muted channels, the phone's keys) is in
+`~/.local/share/nightdrive/chat-hub`, synced by the Hub, and this computer's own soju stays stopped once moved
+(`soju/moved`). `hub/` is the Hub's side: its README.
 
 Needs: Go 1.26 or later and a C compiler, to build soju
 Keys: Hyper K

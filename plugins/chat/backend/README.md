@@ -17,6 +17,13 @@ it.
   login by itself; NickServ's lines never reach the window.
 - `soju_service.py`: soju in Chat's folder, started as the transient user unit `nightdrive-chat-soju` (without systemd,
   in a session of its own), and the account Chat logs in with.
+- `hubconf.py`: what every computer shares through the Hub (#5164), `~/.local/share/nightdrive/chat-hub`, the Hub's
+  collection `chat` (config/hub/lib/chat_rule.py): `hub.json` (the Hub's soju: with it chatd connects there over TLS
+  instead of starting its own), `settings.json` (muted), `push/<host>.json` (Companion's key and the phones'
+  subscriptions, for the Hub's notifier).
+- `move.py`: this computer's own soju moved to the Hub's once (networks, SASL logins from `names.json`, channels,
+  read markers), then stopped and marked `soju/moved`; `hub setup … chat on` copies the database whole instead.
+- `mention.py`: what notifies (a line naming you, one person's line), for chatd's signals and the Hub's notifier.
 - `networks.json`: the networks Chat knows, what others see of the computer there, the first start's places.
 - `ircclient.py`: the client. `Bouncer` lists and adds networks; `Session` is bound to one network (channels,
   history, the people one has talked with, send, read markers, search, the network's LIST); `list_direct` asks a
@@ -24,7 +31,8 @@ it.
 - `testnet.py`: two Ergo test networks and a soju in a temporary folder, all on loopback; alone it starts them and
   waits. TestA verifies a reserved name by mail, to `testmail.py`'s sink (with `--keep DIR`, also `DIR/mail/`). The window on it: `CHAT_ADDR=unix:<its socket> CHAT_USER=tester CHAT_PASSWORD=testpass
   CHAT_NETWORKS=<a networks.json of its ports> CHAT_HOME=<a folder> qs -p ../app` (in `nightdrive testwin`).
-- `ircclient_test.py`, `chatd_test.py`: the client and chatd against it. They skip themselves without the programs (CI).
+- `ircclient_test.py`, `chatd_test.py`, `hubchat_test.py` (two computers on a TLS soju, the move): the client and
+  chatd against it. They skip themselves without the programs (CI).
 - `build-poc.sh`: builds soju and Ergo from pinned tags into `~/.cache/nightdrive/chat/bin` (Go ≥ 1.26 and gcc).
 
 ## What a client has to know

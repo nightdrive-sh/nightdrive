@@ -130,6 +130,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/client.py` | the Hub's requests |
 | `lib/sync_big.py`, `lib/transfer.py` | big files: in pieces, read as they come, going on after a break (`transfer_test.py`: a commit's refusals) |
 | `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py`, `lib/recorder_rule.py`, `lib/deck_rule.py`, `lib/settings_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
+| `lib/chat_rule.py` | Chat's shared files (`~/.local/share/nightdrive/chat-hub`: the Hub's soju, muted channels, push keys), once Chat made the folder (`chat_sync_test.py`); Chat's own side on the Hub's machine is `plugins/chat/hub` (`hub setup … chat on`) |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock |
 | `lib/testhub.py`, `lib/devices.py` | for the tests: a Hub in memory, devices with homes of their own |
 | `lib/newhub_test.py` | a Hub replaced or restored, against the Hub in memory and the real one |

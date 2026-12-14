@@ -278,6 +278,37 @@ newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https:/
   Do that if the machine may have been compromised.
 - **Its log:** `sudo journalctl -u nightdrive-hub-ask` on that machine.
 
+## Chat on the Hub
+
+[Chat](../plugins/chat/README.md) (a prototype) can keep its connection on the Hub's machine, so your channels stay
+joined with every computer off, and each computer shows the same channels, history and what you've read.
+
+```sh
+nightdrive hub setup you@server chat on   # or here
+nightdrive hub setup you@server chat off
+```
+
+`chat on` checks the machine first and lists what it will do before anything changes. This computer needs Go and git
+(`sudo dnf install golang git`): it builds [soju](https://codeberg.org/emersion/soju), the IRC bouncer Chat uses, for
+that machine.
+
+- **What runs:** `nightdrive-hub-chat`, a user service beside the Hub: soju, unmodified, with its licence (AGPL-3.0)
+  and where its source is in `~/.local/share/nightdrive/hub-chat/bin`, and a small client that sends mentions and
+  private messages to your phone. Its data (the history) is in `…/hub-chat/soju`.
+- **Who gets in:** `tailscale serve` on port 6697 (one sudo step), TLS with the machine's certificate, for your
+  tailnet; soju's password, which Chat made, guards the rest. Every computer gets it through the Hub, so Chat on
+  each one connects there when it opens, with nothing to type.
+- **Moving in:** the computer you run `chat on` from moves its own soju there whole: networks, channels, reserved
+  names, history. Every other computer moves its networks, channels, reserved names and read markers the first time
+  Chat opens there; its own history stays on it, not shown.
+- **Your phone:** a mention or a private message goes to [Companion](companion.md) after a minute, unless you read it
+  on a device meanwhile, and never from a channel you muted. It needs Companion's notifications on a computer, and
+  python3-cryptography on the Hub's machine.
+- **Updating:** run `chat on` again; it keeps the password and the history.
+- **Turning it off:** `chat off` stops the service and removes the serve; every computer goes back to its own soju.
+  The history stays on that machine.
+- **Its log:** `journalctl --user -u nightdrive-hub-chat` on that machine.
+
 ## Limits
 
 - Only your own Tailscale user gets in. The traffic is encrypted; the files on the Hub's disk are not.

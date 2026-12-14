@@ -157,6 +157,7 @@ gets](claude.md#what-claude-never-gets)).
 | `nightdrive plugins add GIT-URL` | Adds a plugin from someone else's repo, marked external, after asking (`--yes`); none of its code runs until `plugins install`; `nightdrive update` keeps it up to date, `plugins remove ID` deletes it |
 | `nightdrive software search gimp` | Fedora's packages and Flathub's apps; `info dnf ID` (or `flatpak`, `plugin`), `installed` and `plugins` tell more |
 | `nightdrive software install dnf ID` | Installs one (or `flatpak ID`), `remove` removes it, `preview install …` shows first what would change. dnf asks for the password in the system's own dialog |
+| `nightdrive chat` | [Chat](../plugins/chat/README.md), a prototype not offered yet: the window (`chat open NETWORK TARGET`, `restart`, `log`) |
 | `nightdrive games` | Your games, Steam's too (`--all` adds those you own but haven't installed); `games launch ID` starts one, or switches to it when it runs |
 
 ## Claude
