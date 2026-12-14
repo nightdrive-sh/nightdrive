@@ -46,7 +46,7 @@ Item {
         const out = []
         for (const r of list) {
             if (!r || typeof r.id !== "string") continue
-            const name = typeof r.name === "string" && r.name.trim() ? r.name.trim() : "Room"
+            const name = typeof r.name === "string" && r.name.trim() ? r.name.trim() : "Group"
             const lights = Array.isArray(r.lights) ? r.lights.filter(li => li && typeof li.id === "string") : []
             const own = lights.map(li => li.id)
             const given = {}                 // the user's own names: a light's in the room, a single block's

@@ -6,9 +6,9 @@ import qs
 import qs.kit
 import "Page.js" as Page
 
-// Home, Nightdrive's window of Home Assistant's rooms, only what the user chose (#5064): the rooms in the sidebar, the
-// picked one's page of blocks beside it (#5068), live from Home Assistant (Store.qml, bin/nighthome). This file holds the
-// window together: which room is picked, whether the keys are in the sidebar or on the page, the narrow window's turns,
+// Home, Nightdrive's window of Home Assistant's rooms, only what the user chose (#5064): the rooms in the sidebar (the
+// window calls them groups, as not all are rooms, #5126; the code, the commands and home.json say room), the picked one's
+// page of blocks beside it (#5068), live from Home Assistant (Store.qml, bin/nighthome). This file holds the window together: which room is picked, whether the keys are in the sidebar or on the page, the narrow window's turns,
 // the panels that ask, and the keys themselves (their sheet: KeyHelp.qml). Changing a page is PageEdits.qml's, and
 // with a drag BlockDrag.qml's.
 ShellRoot {
@@ -67,7 +67,7 @@ ShellRoot {
             else sidebarChoice = !sidebarShown
         }
 
-        function newRoom() { namePanel.ask("New room", "", name => store.edit(["room", "add", name], id => win.pickRoom(id))) }
+        function newRoom() { namePanel.ask("New group", "", name => store.edit(["room", "add", name], id => win.pickRoom(id))) }
         function removeRoom() {
             if (!room) return
             confirmPanel.room = room
@@ -252,7 +252,7 @@ ShellRoot {
             c: win.look
             visible: !(win.onePane && win.claudeShown) && (store.loaded && !store.rooms.length || !store.loaded && store.loadError !== "")
             danger: !store.loaded
-            title: danger ? "" : "No rooms yet."
+            title: danger ? "" : "No groups yet."
             text: danger ? store.loadError + "\n\nTrying again…" : "Press ⌘⇧N to make one, then n to add what is in it."
         }
 
@@ -329,7 +329,7 @@ ShellRoot {
         Connections {
             target: store
             function onFreshChanged() {
-                if (store.fresh) toast.show("Your rooms come from Home Assistant's areas: n adds to one, d takes out", { duration: 8000 })
+                if (store.fresh) toast.show("Your groups come from Home Assistant's areas: n adds to one, d takes out", { duration: 8000 })
             }
             // The first room also when the one shown is gone: by its id, as ⌘↓ would else move it and go on to the next first
             function onRoomsChanged() { if (store.rooms.length && !store.rooms.some(r => r.id === win.roomId)) win.roomId = store.rooms[0].id }

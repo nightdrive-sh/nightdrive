@@ -194,7 +194,7 @@ class WithoutTheApp(unittest.TestCase):
         steps = run(["home-assistant", "home"], {"favorites": []}, later={"rooms": APP_ROOMS})
         self.assertEqual(names(steps["home"]), HA_HOME)
         # once the app saves them, the next look has its rooms
-        self.assertEqual(names(steps["changed"])[3:], [("header", "Rooms"), ("haroom", "Keittiö"), ("header", "Alakerta"),
+        self.assertEqual(names(steps["changed"])[3:], [("header", "Groups"), ("haroom", "Keittiö"), ("header", "Alakerta"),
                          ("haroom", "Olohuone"), ("haroom", "Eteinen"), ("action", "Open Home")])
 
 
@@ -207,7 +207,7 @@ class FromTheApp(unittest.TestCase):
 
     def test_rooms_in_the_apps_order_under_its_headings_and_open_home(self):
         self.assertEqual(names(self.steps["home"]), [
-            ("header", "Pinned"), ("haent", "Olohuone Katto"), ("haent", "Router"), ("header", "Rooms"), ("haroom", "Keittiö"),
+            ("header", "Pinned"), ("haent", "Olohuone Katto"), ("haent", "Router"), ("header", "Groups"), ("haroom", "Keittiö"),
             ("header", "Alakerta"), ("haroom", "Olohuone"), ("haroom", "Eteinen"), ("action", "Open Home")])
         rooms = {r["name"]: r for r in self.steps["home"] if r["kind"] == "haroom"}
         self.assertEqual(rooms["Olohuone"]["glyph"], "sofa")
@@ -235,7 +235,7 @@ class FromTheApp(unittest.TestCase):
 
     def test_a_layout_change_shows_without_a_restart(self):
         self.assertEqual(names(self.steps["changed"])[3:], [
-            ("header", "Alakerta"), ("haroom", "Olohuone"), ("header", "Rooms"), ("haroom", "Keittiö"), ("action", "Open Home")])
+            ("header", "Alakerta"), ("haroom", "Olohuone"), ("header", "Groups"), ("haroom", "Keittiö"), ("action", "Open Home")])
 
 
 if __name__ == "__main__":

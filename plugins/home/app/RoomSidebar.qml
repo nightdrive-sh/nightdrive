@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.kit
 
 // The sidebar: the rooms, each with how many of its lights are on, under the headings they are given (a room's `group`:
-// neighbours with the same one share it), and New room at the foot. In a narrow window it takes the whole width while it
+// neighbours with the same one share it), and New group at the foot. In a narrow window it takes the whole width while it
 // shows (shell.qml's onePane), and picking a room shows its page. A room drags to another place (RoomDrop).
 AppSidebar {
     id: root
@@ -65,7 +65,7 @@ AppSidebar {
         }
     }
     Item { Layout.fillHeight: true }
-    foot: AppNavRow { c: root.c; glyph: "plus"; label: "New room"; count: "⌘⇧N"; onClicked: root.newRoom() }
+    foot: AppNavRow { c: root.c; glyph: "plus"; label: "New group"; count: "⌘⇧N"; onClicked: root.newRoom() }
 
     RoomDrop {
         id: dropper

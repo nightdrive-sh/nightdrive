@@ -261,12 +261,12 @@ def set_light(rid, bid, lid, on):
         s, i = block_at(room, bid)
         b = s["blocks"][i]
         if b.get("type") != "lights":
-            raise Refused(f"{bid} isn't a group of lights")
+            raise Refused(f"{bid} isn't several lights as one")
         ids = [e for e in blocks.entities(b, [li["id"] for li in room["lights"]]) if e != lid]
         if on:
             ids.append(lid)
         new = {**b, "entities": ids}
-        why = "a group needs a light: take the whole group off instead" if not ids else blocks.problem(new)
+        why = "lights as one need a light: take them all off the page instead" if not ids else blocks.problem(new)
         if why:
             raise Refused(why)
         s["blocks"][i] = new
@@ -295,14 +295,14 @@ def send_block(rid, bid, to):
     def change(room, rooms):
         target = rooms[layout.room_index(rooms, to)]
         if target is room:
-            raise Refused("it is in that room already")
+            raise Refused("it is in that group already")
         own = next((li for li in room["lights"] if li["id"] == bid), None)
         if own and not isinstance(room.get("sections"), list):
             b = {"type": "light", "entity": bid, **({"name": own["name"]} if own.get("name") else {})}
         else:
             s, i = block_at(room, bid)
             if blocks.TYPES.get(s["blocks"][i].get("type"), {}).get("many"):
-                raise Refused("a group of lights stays in its room: move its lights")
+                raise Refused("several lights as one stay in their group: move the lights themselves")
             b = s["blocks"].pop(i)
         lid = b["entity"] if b.get("type") == "light" and not blocks.problem(b) else None
         # Only shown on this page, the light is another room's, and stays that one's

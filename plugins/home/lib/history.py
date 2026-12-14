@@ -85,7 +85,7 @@ def difference(before, after):
 
 
 def some(names):
-    return ", ".join(names) if len(names) <= 3 else f"{len(names)} rooms"
+    return ", ".join(names) if len(names) <= 3 else f"{len(names)} groups"
 
 
 def words(pages, order):
@@ -97,9 +97,9 @@ def words(pages, order):
     changed = [b["name"] for a, b in both if a["name"] == b["name"]]
     stay = [[i for i in o if i in order[0] and i in order[1]] for o in order]
     if len(renamed) > 3:
-        renamed = [f"{len(renamed)} rooms renamed"]
+        renamed = [f"{len(renamed)} groups renamed"]
     parts = [*renamed, *([some(changed) + " changed"] if changed else []), *([some(added) + " added"] if added else []),
-             *([some(gone) + " removed"] if gone else []), *(["rooms in another order"] if stay[0] != stay[1] else [])]
+             *([some(gone) + " removed"] if gone else []), *(["groups in another order"] if stay[0] != stay[1] else [])]
     text = " · ".join(parts)
     return text[:1].upper() + text[1:]
 
@@ -129,7 +129,7 @@ def reordered(rooms, start, end):
     now = [r["id"] for r in rooms]
     if then != both:        # the change moved pages: it can be taken back only from where it put them
         if [i for i in now if i in both] != then:
-            raise Refused("the rooms have been moved since: not undone")
+            raise Refused("the groups have been moved since: not undone")
         turn = iter(both)
         now = [next(turn) if i in both else i for i in now]
     for at, i in enumerate(end):

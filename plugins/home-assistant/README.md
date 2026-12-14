@@ -8,7 +8,7 @@ Your smart home on the desktop: lights, switches and scenes from the Launcher an
 | ← → | Dim a light |
 | Shift+Enter | Pin a device to the top bar's Home menu |
 
-- Launcher › Home has your rooms, devices, scenes and scripts: Home Assistant's areas. With the [Home](../home/README.md) app installed, its rooms instead, in its order, each with what its page shows (a group of lights one by one; sensors stay in the app), and an Open Home row; ⇧Enter still pins to the top bar.
+- Launcher › Home has your rooms, devices, scenes and scripts: Home Assistant's areas. With the [Home](../home/README.md) app installed, its groups instead, in its order, each with what its page shows (a group of lights one by one; sensors stay in the app), and an Open Home row; ⇧Enter still pins to the top bar.
 - In the top bar's Home menu, a click switches a device and the scroll wheel dims it. The house fades while Home Assistant doesn't answer, and a right click opens Home Assistant itself.
 - Give it several addresses (home, Tailscale, Nabu Casa), and it uses the first one that answers.
 

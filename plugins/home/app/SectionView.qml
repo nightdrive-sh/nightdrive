@@ -15,7 +15,7 @@ Column {
     readonly property bool headed: Page.headed(section)
     readonly property bool open: Page.isOpen(page.open, key, section)
     readonly property bool cards: section.view === "cards"
-    // Any block drawn as a tile, by the section's view or its own look (#5099): the gaps are the cards' then
+    // Any block drawn as a tile, by the section's view or its own look (#5099): its blocks stand on the cards' columns
     readonly property bool tiles: section.blocks.some(b => tile(b))
     function tile(b) { return Page.look(page.store.types, section, b) === "tile" }
     readonly property QtObject c: page.c
@@ -32,7 +32,8 @@ Column {
         b.type === "lights" && Page.known(page.store.types, b) && Page.isOpen(page.open, b.id) ? columns : Page.span(b, columns)), columns, Math.floor(lineWidth), gap)
     topPadding: first ? 0 : headed ? 14 : 10
     // The heading's ground, when it is picked, stands off the blocks as they do from each other (#5087)
-    readonly property int blockGap: tiles ? gap : 2
+    // and the cards' gap is the whole page's once it has a tile anywhere (#5126), as its rows have the cards' ground
+    readonly property int blockGap: page.tiled ? gap : 2
     spacing: blockGap
 
     BlockHeading {
@@ -70,8 +71,8 @@ Column {
                 page: root.page
                 block: modelData
                 card: root.tile(modelData)
-                // A row among cards has their ground, and so has a long slider anywhere: a bar of its own, not a list's row
-                grounded: !card && (root.tiles || modelData.look === "slider")
+                // A row on a page with cards has their ground, whichever section it is in, and so has a long slider anywhere: a bar of its own, not a list's row
+                grounded: !card && (root.page.tiled || modelData.look === "slider")
                 width: root.widths[index] || root.lineWidth      // none: a row (a row's look among cards: a line of its own)
             }
         }

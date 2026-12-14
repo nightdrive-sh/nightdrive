@@ -84,6 +84,9 @@ function look(types, s, b) {
     const spec = types[b.type]
     return spec && b.look && (spec.looks || []).indexOf(b.look) >= 0 ? b.look : s.view === "cards" ? "tile" : "row"
 }
+// Whether any block of the page is drawn as a tile: every row has the cards' ground then, in a section of its own too
+// (#5126). A closed section's count as well, so folding one doesn't change the rest of the page
+function tiled(types, room) { return sections(room).some(s => s.blocks.some(b => look(types, s, b) === "tile")) }
 // The looks the block may take, in their order: [] for one this Home can't show
 function looks(types, b) { return known(types, b) ? Array.from(types[b.type].looks || []) : [] }
 

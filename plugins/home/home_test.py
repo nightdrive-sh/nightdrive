@@ -118,7 +118,7 @@ class Edits(unittest.TestCase):
         layout.ndsettings.update("home", {"rooms": [
             {"id": "r1", "name": "", "lights": [{"id": "light.a"}, {"id": "light.a"}, {"id": "switch.x"}, "light.b"]},
             {"id": "r1", "name": "Twice"}, "nonsense", {"name": "No id"}]})
-        self.assertEqual(layout.stored(), [{"id": "r1", "name": "Room", "glyph": "house", "lights": [{"id": "light.a"}]}])
+        self.assertEqual(layout.stored(), [{"id": "r1", "name": "Group", "glyph": "house", "lights": [{"id": "light.a"}]}])
 
 
 class Watch(unittest.TestCase):

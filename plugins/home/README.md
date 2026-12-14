@@ -1,6 +1,6 @@
 # Home
 
-Your home from Home Assistant in a window of its own, and only what you choose: no list of every entity Home Assistant has, just your rooms, each a page of its lights, buttons, heating, blinds, locks and sensors, live as they change. Launcher › Home shows the same rooms, to switch from the keyboard without opening the window.
+Your home from Home Assistant in a window of its own, and only what you choose: no list of every entity Home Assistant has, just your own groups (a room, a floor, whatever belongs together), each a page of its lights, buttons, heating, blinds, locks and sensors, live as they change. Launcher › Home shows the same groups, to switch from the keyboard without opening the window.
 
 ## Using it
 
@@ -8,31 +8,31 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | --- | --- |
 | Hyper H | Open Home |
 | `?` | Home's keys |
-| ↑ ↓ or `j` `k` | The room, or what is on its page, above or below (`gg` `G` Home End: first, last); `1`–`9` the room by its place in the sidebar |
-| → `l` or `Enter` | From the rooms to the room's page, where `h` or Esc come back |
+| ↑ ↓ or `j` `k` | The group, or what is on its page, above or below (`gg` `G` Home End: first, last); `1`–`9` the group by its place in the sidebar |
+| → `l` or `Enter` | From the groups to the group's page, where `h` or Esc come back |
 | `Enter` or Space | Turn it on or off, run it, lock or unlock it, open or close it |
 | ← → | Dim or brighten, colder or warmer, a step down or up (⇧← ⇧→ the lowest, the highest) |
-| `o` | Open a group's lights, or a closed section |
+| `o` | Open the lights under several as one, or a closed section |
 | `t` | A light's colour and warmth |
-| `a` | All the room's lights off, or on when all are off |
+| `a` | All the group's lights off, or on when all are off |
 | `w` | How wide a tile is: as 1–5 cards or the whole page |
 | `n` or ⌘N | Add a light, or anything else, from Home Assistant: type to find it |
 | `m` or a right click | Change what is picked, its section or the page: a right click opens it at the pointer, with Look (a tile, a row or a long slider) and Take it off the page |
-| ⌘⇧N | New room |
-| `r` | Rename the room, or what is picked (its name in Home only; empty gives back Home Assistant's) |
-| `d` | Remove the room from Home, or take what is picked off its page (⌘Z puts it back) |
-| ⌘Z ⇧⌘Z | Take back the last change of the rooms, whichever it was, and make it again |
-| ⌘↑ ⌘↓ | Move it up or down, into the next section too; a room in the sidebar, under the next heading too |
+| ⌘⇧N | New group |
+| `r` | Rename the group, or what is picked (its name in Home only; empty gives back Home Assistant's) |
+| `d` | Remove the group from Home, or take what is picked off its page (⌘Z puts it back) |
+| ⌘Z ⇧⌘Z | Take back the last change of the groups, whichever it was, and make it again |
+| ⌘↑ ⌘↓ | Move it up or down, into the next section too; a group in the sidebar, under the next heading too |
 | ⌘J | Arrange the pages with Claude; in its field, hide it |
-| ⌘B | Show or hide the rooms |
+| ⌘B | Show or hide the groups |
 
 In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card, and `−` `+` dim and brighten.
 
-- The first time it opens, Home makes your rooms from Home Assistant's areas, each with its lights (a light with no area goes to the room its name begins with). From then on the rooms are yours: a light added in Home Assistant later comes into Home only when you add it.
-- A click on a light's bulb or name turns it on or off; its slider, or the wheel over it, sets its brightness. A group (a Hue room or zone, a light group) shows the average of its lights that are on. The rooms' numbers say how many of their lights are on.
-- Drag a light, or anything else on a page, to another place in its section, into another section (a closed one by its heading), or onto a room in the sidebar, which makes the light that room's. Esc lets go, ⌘Z takes it back. A group of lights stays in its room.
+- The first time it opens, Home makes a group of each of Home Assistant's areas, with its lights (a light with no area goes to the one its name begins with). From then on the groups are yours, and making or removing one changes nothing in Home Assistant: a light added in Home Assistant later comes into Home only when you add it.
+- A click on a light's bulb or name turns it on or off; its slider, or the wheel over it, sets its brightness. Several lights as one (also a Hue room or zone, or Home Assistant's light group) show the average of the lights that are on. The groups' numbers say how many of their lights are on.
+- Drag a light, or anything else on a page, to another place in its section, into another section (a closed one by its heading), or onto a group in the sidebar, which makes the light that group's. Esc lets go, ⌘Z takes it back. Several lights as one stay in their group.
 - What Home Assistant can't reach shows as Unavailable, and what it no longer has as Not in Home Assistant: take that off with `d`.
-- Your rooms are in the shared settings (`home.json`), so `nightdrive sync` gives every computer the same ones. Removing Home leaves them there, for when it comes back.
+- Your groups are in the shared settings (`home.json`), so `nightdrive sync` gives every computer the same ones. Removing Home leaves them there, for when it comes back.
 
 ## What a page can have
 
@@ -47,17 +47,17 @@ In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card
 | Covers | Blinds, garage doors, gates: open, stop, close |
 | Locks | Lock, unlock |
 
-A page can be split into sections (`m` › New section), each with a name, as rows or cards, and closed until opened if you like. Cards fill the page's width: as many abreast as fit, or three a third each when they fit on one line; a shorter line under a full one keeps its columns. Each block can have a look of its own, whatever its section's (`m` › Look): a tile (a card), a row, or for a light or a slider a long slider across the page; a sensor also chooses there between its value and its curve. A tile can be 2–5 cards wide, or the whole page (`w`, or `m` › Width): its slider or curve grows with it, and in a narrow window it is as wide as fits. A light you add joins the room's own, which `a` and the room's number mean, unless it is another room's: then it is only shown here too. The rooms can have icons of their own, and headings over them in the sidebar (`m` › Heading in the sidebar): rooms beside each other with the same one share it.
+A page can be split into sections (`m` › New section), each with a name, as rows or cards, and closed until opened if you like. Cards fill the page's width: as many abreast as fit, or three a third each when they fit on one line; a shorter line under a full one keeps its columns. Each block can have a look of its own, whatever its section's (`m` › Look): a tile (a card), a row, or for a light or a slider a long slider across the page; a sensor also chooses there between its value and its curve. A tile can be 2–5 cards wide, or the whole page (`w`, or `m` › Width): its slider or curve grows with it, and in a narrow window it is as wide as fits. A light you add joins the group's own, which `a` and the group's number mean, unless it is another group's: then it is only shown here too. The groups can have icons of their own, and headings over them in the sidebar (`m` › Heading in the sidebar): groups beside each other with the same one share it.
 
-Drag a room in the sidebar to another place: a line shows where, and it comes under the heading there, or under none over the first heading and on the free space below the rooms. ⌘↑ ⌘↓ do the same a step at a time.
+Drag a group in the sidebar to another place: a line shows where, and it comes under the heading there, or under none over the first heading and on the free space below the groups. ⌘↑ ⌘↓ do the same a step at a time.
 
 ## Taking a change back
 
-Home keeps the last 50 changes of your rooms on this computer, yours and Claude's, also over a restart. ⌘Z takes them back one by one and says what each was. A change touches only its own rooms, and one whose room has changed since (on another computer, say) isn't taken back, so nothing newer is lost: ⌘Z says so and stops there. `nighthome layout versions` lists the changes, and `nighthome layout back ID` takes back an older one.
+Home keeps the last 50 changes of your groups on this computer, yours and Claude's, also over a restart. ⌘Z takes them back one by one and says what each was. A change touches only its own groups, and one whose group has changed since (on another computer, say) isn't taken back, so nothing newer is lost: ⌘Z says so and stops there. `nighthome layout versions` lists the changes, and `nighthome layout back ID` takes back an older one.
 
 ## With Claude
 
-Claude can arrange the rooms for you: ⌘J, or the robot in the page's corner, opens it beside the page. Say "bring every room into the sidebar, the most important lights first"; it asks when your request leaves something open, such as which lights matter. It sees what your pages can have and how they are now, and changes rooms, sections and what is in them; you see it in the window at once, and ⌘Z or the notification's Undo takes it back. Everything can be done by hand too.
+Claude can arrange the groups for you: ⌘J, or the robot in the page's corner, opens it beside the page. Say "bring every room into the sidebar, the most important lights first"; it asks when your request leaves something open, such as which lights matter. It sees what your pages can have and how they are now, and changes groups, sections and what is in them; you see it in the window at once, and ⌘Z or the notification's Undo takes it back. Everything can be done by hand too.
 
 - The conversation in the window can only read and change the pages: it has no commands, files, web or devices. It goes on from where you left it, until ⋯ › New conversation. It needs Claude Code; without it the button isn't there. Ask Claude and any Claude Code session can arrange the pages too.
 
@@ -78,13 +78,13 @@ Home talks to Home Assistant through the [Home Assistant](../home-assistant/READ
 
 | Command | What it does |
 | --- | --- |
-| `nighthome rooms` | The rooms and their lights, as JSON |
+| `nighthome rooms` | The groups (the commands call them rooms) and their lights, as JSON |
 | `nighthome devices` | Everything a page can have, with its area, as JSON (`lights`: the lights alone) |
 | `nighthome on ID…`, `off ID…` | Turn lights on or off |
 | `nighthome bright PCT ID…` | Set their brightness, 0–100 |
 | `nighthome do ID ACTION [VALUE]` | Use anything else: `on`, `off`, `run`, `set N`, `open`, `close`, `stop`, `lock`, `unlock`. What opens prints its question and does nothing (exit 5) without `--yes` |
-| `nighthome room add NAME` | A new room (`rename`, `remove` and `move` change one: `nighthome room` says how) |
-| `nighthome light add ROOM ID` | A light into a room (`remove`, `rename` and `move` too) |
+| `nighthome room add NAME` | A new group (`rename`, `remove` and `move` change one: `nighthome room` says how) |
+| `nighthome light add ROOM ID` | A light into a group (`remove`, `rename` and `move` too) |
 | `nighthome section …`, `block …` | A page's sections and what is in them: either word alone says how |
 | `nighthome devices --by-area` | What a page can have, by area, without states (`--search TEXT` finds sensors too) |
 | `nighthome layout show` | All the pages as JSON, with their `rev` |

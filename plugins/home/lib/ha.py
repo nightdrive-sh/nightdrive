@@ -123,7 +123,7 @@ def lights(c, need_areas=False):
     if areas is None:
         if need_areas:
             raise Unreachable("Home Assistant didn't give its areas (a token that isn't an admin's may not read them): "
-                              "make your rooms with ⌘⇧N")
+                              "make your groups with ⌘⇧N")
         areas = {}
     out = []
     for s in states:

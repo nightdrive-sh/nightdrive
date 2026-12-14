@@ -109,9 +109,9 @@ Item {
     function rename() {
         const p = place, r = room
         if (!r) return
-        if (!p) { prompt.ask("Rename the room", r.name, name => root.store.edit(["room", "rename", r.id, name])); return }
+        if (!p) { prompt.ask("Rename the group", r.name, name => root.store.edit(["room", "rename", r.id, name])); return }
         if (p.kind === "section") { renameSection(p.section); return }
-        if (p.kind === "member" && !r.lights.some(l => l.id === p.id)) { toast.show("A light of another room: rename it there"); return }
+        if (p.kind === "member" && !r.lights.some(l => l.id === p.id)) { toast.show("A light of another group: rename it there"); return }
         const shownAs = nameOf(p), entry = p.kind === "member" ? r.lights.find(l => l.id === p.id) : p.block
         // ⏎ on the name as it was changes nothing: Home Assistant's, shown shortened, isn't made the block's own
         prompt.ask("Rename " + (isLight(p) ? "the light" : "it"), shownAs, name => {
@@ -212,7 +212,7 @@ Item {
             const name = nameOf(p), b = p.block, ok = Page.known(store.types, b), light = isLight(p) ? store.stateOf(lightOf(p)) : null
             if (ok) row(name, "Rename…", "pencil", () => root.rename(), { keys: "r" })
             if (light && (light.coloured || light.warm)) row(name, "Colour…", "palette", () => root.tint(), { keys: "t" })
-            if (p.kind === "member") row(name, "Take it out of the group", "x", () => root.remove(), { keys: "d" })
+            if (p.kind === "member") row(name, "Take it out of these lights", "x", () => root.remove(), { keys: "d" })
             else {
                 if (ok) row(name, "Icon…", "shapes", () => root.icons.ask("An icon for " + name, b.glyph || store.types[b.type].glyph, g => edit(["block", "glyph", r.id, b.id, g])))
                 if (ok && b.type === "lights") row(name, "Add a light to it…", "plus", () => root.addToGroup(p))
@@ -233,10 +233,10 @@ Item {
         }
         row(r.name, "Add…", "plus", () => root.add(), { keys: "n" })
         row(r.name, "New section…", "heading", () => root.newSection())
-        row(r.name, "Rename…", "pencil", () => root.prompt.ask("Rename the room", r.name, name => edit(["room", "rename", r.id, name])), p ? {} : { keys: "r" })
+        row(r.name, "Rename…", "pencil", () => root.prompt.ask("Rename the group", r.name, name => edit(["room", "rename", r.id, name])), p ? {} : { keys: "r" })
         row(r.name, "Icon…", "shapes", () => root.icons.ask("An icon for " + r.name, r.glyph || "house", g => edit(["room", "glyph", r.id, g])))
         row(r.name, "Heading in the sidebar…", "list", () => root.prompt.ask("The heading over " + r.name, r.group || "", name => edit(["room", "group", r.id, name]), -1,
-                                                                              "Rooms beside each other with the same heading share it. Empty: none."))
+                                                                              "Groups beside each other with the same heading share it. Empty: none."))
         row(r.name, "Remove…", "trash-2", () => root.removeRoomAsked(), p ? {} : { keys: "d" })
         return out
     }

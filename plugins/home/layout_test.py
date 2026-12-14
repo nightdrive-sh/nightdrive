@@ -163,7 +163,7 @@ class Undo(Base):
     def test_order(self):
         layout.move_room("study", 0)
         moved = history.made[0]
-        self.assertEqual(history.listed()[0]["what"], "Rooms in another order")
+        self.assertEqual(history.listed()[0]["what"], "Groups in another order")
         layout.add_room("Attic")
         history.turn(moved, True)
         self.assertEqual(self.names(), ["Kitchen", "Hall", "Study", "Attic"])
@@ -229,7 +229,7 @@ class Set(Base):
         self.assertEqual((kitchen["later"], kitchen["group"], len(kitchen["lights"])), ({"a": 1}, "Down", 2))
         self.assertEqual([b["type"] for b in kitchen["sections"][0]["blocks"]], ["lights", "lock"])
         self.assertEqual(said["rev"], history.rev(rooms))
-        self.assertEqual(said["summary"], "Kitchen changed · Home added · Study removed · rooms in another order")
+        self.assertEqual(said["summary"], "Kitchen changed · Home added · Study removed · groups in another order")
         history.turn(said["version"], True)
         self.assertEqual(self.names(), ["Kitchen", "Hall", "Study"])
         self.assertNotIn("sections", self.page("kitchen"))

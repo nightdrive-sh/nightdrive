@@ -11,7 +11,7 @@ import qs.kit
 AppRow {
     id: root
     property bool card: false
-    // A row among cards (its own look, #5099) has their ground: without it, it stood bare between them
+    // A row on a page with cards (#5099, #5126) has their ground: without it, it stood bare between them
     property bool grounded: false
     property string glyph
     property color glyphColor: c.dim
@@ -101,7 +101,7 @@ AppRow {
             text: root.label
             elide: Text.ElideRight
             color: root.usable ? root.c.text : root.c.dim
-            font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+            font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
         }
         Text {
             width: parent.width

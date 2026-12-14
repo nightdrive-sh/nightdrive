@@ -36,7 +36,7 @@ uninstall_app() {
   command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" 2>/dev/null
   "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
   "$HOME/.local/bin/nightdrive" plugins installed >/dev/null 2>&1 || true      # its key and key-list line go
-  echo "Home is out of your apps; your rooms stay for when it comes back."
+  echo "Home is out of your apps; your groups stay for when it comes back."
   echo "Install it again from launcher › System › Install › Recommended, or: nightdrive plugins install home"
 }
 

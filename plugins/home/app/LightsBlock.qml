@@ -6,7 +6,7 @@ import "Page.js" as Page
 
 // Several lights as one (#5068): a press turns them all on or off, the slider dims those that are on (all of them when
 // none is), and its chevron opens the lights under it. Without a list of its own it stands for the page's lights.
-// Opened among cards it takes the section's whole width, so its lights are rows in it.
+// Opened among cards it takes the section's whole width, so its lights are rows in it, on one ground with it.
 Rectangle {
     id: root
     required property QtObject c
@@ -30,9 +30,10 @@ Rectangle {
     readonly property var now: Groups.together(store.lights, ids)      // { on, bright, dimmable, usable, lit, of }
     readonly property Item face: head
     function member(id) { for (let i = 0; i < members.count; i++) if (members.itemAt(i) && members.itemAt(i).entity === id) return members.itemAt(i); return null }
-    color: card && open ? c.raised : "transparent"
+    readonly property bool panel: open && (card || grounded)
+    color: panel ? c.raised : "transparent"
     radius: c.radius
-    implicitHeight: head.height + (open ? list.height + (card ? 6 : 0) : 0)
+    implicitHeight: head.height + (open ? list.height + (panel ? 6 : 0) : 0)
     height: implicitHeight
 
     function lit() { const on = ids.filter(id => { const s = store.stateOf(id); return s && s.on }); return on.length ? on : ids }

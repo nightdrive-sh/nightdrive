@@ -17,7 +17,7 @@ ClaudeChat {
     sayWith: room ? ["--room=" + room.id] : []
     emptyTitle: "Arrange the pages with Claude"
     emptyText: "Say what should be where. You see it at once, and ⌘Z takes it back. It switches nothing."
-    startHint: "Every room in the sidebar…"
+    startHint: "Every room as a group in the sidebar…"
 
     // Asked as the window opens, and again by ⌘J while there is none: it may have been installed since
     AppCli { id: asker; command: pane.command }

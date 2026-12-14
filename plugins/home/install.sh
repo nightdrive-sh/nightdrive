@@ -12,4 +12,4 @@ if ! ../home-assistant/bin/home-assistant configured; then
 fi
 
 bin/nighthome install
-echo "Home is ready: Hyper+H (Caps Lock + H) or the Launcher opens it. It suggests rooms from Home Assistant's areas; keep, change or remove them there."
+echo "Home is ready: Hyper+H (Caps Lock + H) or the Launcher opens it. It suggests groups from Home Assistant's areas; keep, change or remove them there."

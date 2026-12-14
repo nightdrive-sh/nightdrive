@@ -29,6 +29,7 @@ Item {
     readonly property var lights: room ? room.lights : []
     readonly property int onCount: room ? store.onCount(room) : 0
     readonly property var sections: Page.sections(room)
+    readonly property bool tiled: Page.tiled(store.types, room)      // rows among tiles: they have the cards' ground
     readonly property string roomId: room ? room.id : ""
 
     // Which closed sections and groups the user has opened, and which open ones closed: until the window closes
@@ -128,7 +129,7 @@ Item {
             c: page.c; large: true
             glyph: "power"; label: page.onCount ? "All off" : "All on"
             compact: page.width < 520
-            tip: page.onCount ? "Turn the room's lights off" : "Turn the room's lights on"; keys: "a"
+            tip: page.onCount ? "Turn the group's lights off" : "Turn the group's lights on"; keys: "a"
             onClicked: page.store.switchRoom(page.room)
         }
         AppButton {
@@ -204,7 +205,7 @@ Item {
         anchors.centerIn: parent
         c: page.c
         visible: !!page.room && !page.sections.length
-        title: "Nothing in " + (page.room ? page.room.name : "this room") + " yet."
+        title: "Nothing in " + (page.room ? page.room.name : "this group") + " yet."
         text: "Press n to add a light, or anything else, from Home Assistant."
     }
 }

@@ -30,7 +30,7 @@ Item {
         const cur = launcher.results[launcher.selIndex] || {}
         if (cur.kind === "haroom") return "Enter: open"
         if (cur.kind === "action" && cur.haApp) return "Enter: open the Home app"
-        if (cur.kind === "hakind") return app.on ? "Enter: show / hide  ·  in Home Assistant's areas only: the Home app's rooms show what its pages have"
+        if (cur.kind === "hakind") return app.on ? "Enter: show / hide  ·  in Home Assistant's areas only: the Home app's groups show what its pages have"
                                                  : "Enter: show / hide in Home  ·  pinned devices show anyway"
         if (cur.kind !== "haent") return ""
         const e = cur.ent
@@ -130,10 +130,11 @@ Item {
             if (Home.favorites.length) for (const e of Home.favorites) out.push(row(e))
             // Until something is pinned, say how: the footer only tells it on a device row, one level down
             else out.push({ kind: "note", name: "Shift+Enter on a device pins it here and to the top bar" })
-            // Under the app's headings (a room's group, neighbours sharing it); those before any under Rooms
+            // Under the app's headings (a room's group, neighbours sharing it); those before any under Groups, as the app calls its
+            // rooms (#5126), or Rooms for Home Assistant's areas
             let head = null
             for (const r of roomList()) {
-                if (r.group !== head) { out.push({ kind: "header", name: r.group || "Rooms" }); head = r.group }
+                if (r.group !== head) { out.push({ kind: "header", name: r.group || (app.on ? "Groups" : "Rooms") }); head = r.group }
                 out.push(roomRow(r))
             }
             if (app.on) out.push(openRow)

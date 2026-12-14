@@ -93,7 +93,7 @@ def clean(rooms):
     for r in rooms if isinstance(rooms, list) else []:
         if not isinstance(r, dict) or not isinstance(r.get("id"), str) or r["id"] in seen:
             continue
-        name = r.get("name") if isinstance(r.get("name"), str) and r.get("name").strip() else "Room"
+        name = r.get("name") if isinstance(r.get("name"), str) and r.get("name").strip() else "Group"
         lights, ids = [], set()
         for li in r.get("lights") if isinstance(r.get("lights"), list) else []:
             lid = li.get("id") if isinstance(li, dict) else None
@@ -162,7 +162,7 @@ def room_index(rooms, rid):
     for i, r in enumerate(rooms):
         if r["id"] == rid:
             return i
-    raise Refused(f"no room {rid}: it may have been removed on another machine")
+    raise Refused(f"no group {rid}: it may have been removed on another machine")
 
 
 def name_of(text):
@@ -177,7 +177,7 @@ def add_room(name, glyph=GLYPH):
 
     def change(rooms):
         if len(rooms) >= MAX_ROOMS:
-            raise Refused(f"Home has at most {MAX_ROOMS} rooms")
+            raise Refused(f"Home has at most {MAX_ROOMS} groups")
         added["id"] = new_id(rooms)
         return rooms + [{"id": added["id"], "name": name_of(name), "glyph": glyph or GLYPH, "lights": []}]
     rooms = edit(change)
@@ -275,7 +275,7 @@ def rename_light(rid, lid, name):
                 else:
                     li.pop("name", None)
                 return rooms
-        raise Refused(f"{lid} isn't in that room")
+        raise Refused(f"{lid} isn't in that group")
     return edit(change)
 
 
@@ -284,7 +284,7 @@ def move_light(rid, lid, to):
         lights = rooms[room_index(rooms, rid)]["lights"]
         i = next((i for i, li in enumerate(lights) if li["id"] == lid), None)
         if i is None:
-            raise Refused(f"{lid} isn't in that room")
+            raise Refused(f"{lid} isn't in that group")
         lights.insert(max(0, min(len(lights) - 1, to)), lights.pop(i))
         return rooms
     return edit(change)

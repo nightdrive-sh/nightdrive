@@ -8,7 +8,7 @@ Item {
     required property Item page          // RoomPage
     required property var block
     property bool card: false
-    property bool grounded: false        // a row among cards: it has their ground (BlockFrame)
+    property bool grounded: false        // a row on a page with cards: it has their ground (BlockFrame)
     readonly property string key: block.id
     readonly property QtObject c: page.c
     readonly property bool known: Page.known(page.store.types, block)
