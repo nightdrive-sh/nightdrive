@@ -251,7 +251,7 @@ QtObject {
                                          ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
         { title: "Projects", keys: [Shared.like("newFolder", "⇧N {in the list}  ⌘⇧N", "New project"), Shared.like("rename", "r  F2 {sidebar}", "Rename the project"),
                                     Shared.like("delete", "d  Del {sidebar}", "Delete it, with its tasks (Undo)"), ["⋯  right click", "Rename, pin, folder, delete"],
-                                    ["⇧A {in a project}", "Its actions: a build, a deploy, a script"],
+                                    ["⇧A {in a project}", "Its actions: a build, a deploy, a script"], ["→ {on an action}", "What its last run printed (⏎ runs it)"],
                                     Shared.like("copy", "c {an action's output}", "Copy it"), ["r {an action's output}", "Run the action again"],
                                     ["⌥↑  ⌥↓ {sidebar}", "Move a project (or drag it)"],
                                     ["Space {sidebar}", "Open or close More: the projects not pinned"]] },

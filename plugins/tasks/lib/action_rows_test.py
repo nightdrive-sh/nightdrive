@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The rows of the Actions menu (#5013, app/ActionRows.js, under Node): `.github/ci/check.py --test
-plugins/tasks/lib/action_rows_test.py`. How an action stands in its words, the groups as sections, the log of one that
-runs or failed, New action… always there; and what the form saves is what changed."""
+plugins/tasks/lib/action_rows_test.py`. How an action stands in its words, the groups as sections, the output of one that
+runs or printed something on its own row, New action… always there; and what the form saves is what changed."""
 
 import json
 import shutil
@@ -63,20 +63,23 @@ class ActionRows(unittest.TestCase):
     def test_the_menu(self):
         got = self.rows([action("Staging", group="Website", icon="globe", running={"at": "T"}),
                          action("Loose", icon="nosuch"),
-                         action("Dev", group="Push", last={**AT, "ok": False, "code": 1}),
+                         action("Dev", group="Push", last={**AT, "ok": False, "code": 1}, printed=True),
                          action("Production", group="Website")])
         self.assertEqual([(r["text"], r["section"], r["act"]) for r in got],
-                         [("Loose", "", "run"), ("Staging", "Website", "run"), ("Staging: output", "Website", "log"),
-                          ("Production", "Website", "run"), ("Dev", "Push", "run"), ("Dev: output", "Push", "log"),
-                          ("New action…", " ", "new"), ("Edit or remove…", " ", "edit")])
-        self.assertEqual([(r["glyph"], r.get("tint"), r.get("busy")) for r in got[:5:2]],
-                         [("play", "", False), ("file-text", None, None), ("triangle-alert", "red", False)])
+                         [("Loose", "", "run"), ("Staging", "Website", "run"), ("Production", "Website", "run"), ("Dev", "Push", "run"),
+                          ("New action…", "", "new"), ("Edit or remove…", "", "edit")])
+        self.assertEqual([(r["glyph"], r["tint"], r["busy"], r["detailTint"]) for r in (got[0], got[3])],
+                         [("play", "", False, ""), ("triangle-alert", "red", False, "red")])
+        self.assertEqual([(r.get("aside") or {}).get("tip") for r in got], [None, "Output so far", None, "Last output", None, None])
         self.assertEqual((got[1]["glyph"], got[1]["busy"]), ("globe", True))
 
-    def test_a_good_runs_output_stays_in_reach(self):
-        last = {**AT, "ok": True, "code": 0}
-        self.assertEqual([(r["text"], r["act"]) for r in self.rows([action("A", last=last, printed=True), action("B", last=last)])][:3],
-                         [("A", "run"), ("A: output", "log"), ("B", "run")])
+    def test_the_output_is_on_its_own_row(self):
+        good, bad = {**AT, "ok": True, "code": 0}, {**AT, "ok": False, "code": 1}
+        got = self.rows([action("Good", last=good, printed=True), action("Silent", last=good), action("Bad", last=bad, printed=True),
+                         action("BadSilent", last=bad), action("Never"), action("Terminal", log="", running={"at": "T"}),
+                         action("Claude", "claude", log="", number=7, last={"at": "T1", "ok": None})])
+        self.assertEqual([r["text"] for r in got if r.get("aside")], ["Good", "Bad"])
+        self.assertEqual([r["act"] for r in got], ["run"] * 7 + ["new", "edit"])
 
     def test_how_one_went(self):
         at, end = "2026-12-13T16:00:00+00:00", "2026-12-13T16:00:{}+00:00"
@@ -98,12 +101,13 @@ class ActionRows(unittest.TestCase):
             self.assertEqual((at_end(**other), at_end(front=False, **other)), ("toast", ""), other)
         self.assertEqual(at_end(visible=False, front=False), "")
 
-    def test_no_gap_without_groups(self):
-        self.assertEqual([(r["section"], r["act"]) for r in self.rows([action("A")])],
-                         [("", "run"), ("", "new"), ("", "edit")])
+    def test_a_line_before_new_action(self):
+        for group in ("", "Website"):
+            self.assertEqual([(r["section"], r["act"], bool(r.get("line"))) for r in self.rows([action("A", group=group)])],
+                             [(group, "run", False), ("", "new", True), ("", "edit", False)])
 
     def test_no_actions(self):
-        self.assertEqual([r["act"] for r in self.rows([])], ["new"])
+        self.assertEqual([(r["act"], r["line"]) for r in self.rows([])], [("new", False)])
 
     def test_the_form_saves_what_changed(self):
         a = {"name": "A", "command": "x", "group": "G", "own_dir": "", "confirm": True, "terminal": False,

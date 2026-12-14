@@ -41,17 +41,16 @@ function rows(actions, of, known, colors) {
     for (const a of ordered(actions)) {
         const s = of(a)
         out.push({ text: a.name, act: "run", id: a.id, action: a, detail: s.text, section: a.group || "",
+                   detailTint: s.failed ? colors.danger : "",
+                   // Its output opens from the same row (#5138), a good run's too: it may be what it was run for (#5050)
+                   aside: a.log && (s.running || a.printed) ? { glyph: "file-text", tip: s.running ? "Output so far" : "Last output" } : null,
                    busy: s.running, glyph: s.failed ? "triangle-alert" : s.asks ? "message-circle-question"
                                          : a.icon && known(a.icon) ? a.icon : GLYPHS[a.kind] || "play",
                    tint: s.failed ? colors.danger : s.running || s.asks || s.news ? colors.primary : "" })
-        // What it printed stays in reach after a good run too: it may be what it was run for (#5050)
-        if ((s.running || s.failed || a.printed) && a.log)
-            out.push({ text: a.name + ": output", act: "log", id: a.id, action: a, section: a.group || "", glyph: "file-text" })
     }
-    // Under a group, a section of a blank name: a gap, so these don't look like the group's. None without groups
-    const gap = out.length && out[out.length - 1].section ? " " : ""
-    out.push({ text: "New action…", act: "new", id: "", section: gap, glyph: "plus", note: "Plan it with Claude: a build, a deploy, a script" })
-    if (actions.length) out.push({ text: "Edit or remove…", act: "edit", id: "", section: gap, glyph: "pencil" })
+    // A line before these, so they don't look like the last group's, or like actions
+    out.push({ text: "New action…", act: "new", id: "", section: "", line: actions.length > 0, glyph: "plus", note: "Plan it with Claude: a build, a deploy, a script" })
+    if (actions.length) out.push({ text: "Edit or remove…", act: "edit", id: "", section: "", glyph: "pencil" })
     return out
 }
 

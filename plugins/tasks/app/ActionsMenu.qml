@@ -19,7 +19,7 @@ Item {
     property Item anchor: null
     readonly property bool shown: menu.shown || editMenu.shown || ask.visible || form.visible || result.visible
     // Every row in sight: at the kit's 9 the New action… under two groups was scrolled away (as ProjectMenu's, #4516)
-    readonly property int fitRows: Math.max(6, Math.floor((app.height - 124) / menu.rowHeight))
+    readonly property int fitRows: Math.max(6, Math.floor((app.height - 168) / menu.rowHeight))
     signal closed()
 
     function open(item) {
@@ -31,11 +31,15 @@ Item {
         menu.open(anchor, actions.rows(listId, c), -1)      // no row picked: the first may be a deploy
     }
     // An action that begins or ends while the menu is open shows there. The same rows in the same places all the same:
-    // a log's row come or gone would put another action under the pointer, or the keys
+    // one come or gone would put another action under the pointer, or the keys. So does a row keep its output's button:
+    // one that ended with nothing printed would lose it under a press, which would then run the action again
     function refresh() {
         if (!menu.shown) return
         const at = menu.current, now = actions.rows(listId, c)
-        menu.items = menu.items.map(r => now.find(n => n.act === r.act && n.id === r.id) || r)
+        menu.items = menu.items.map(r => {
+            const n = now.find(n => n.act === r.act && n.id === r.id) || r
+            return r.aside && !n.aside ? Object.assign({}, n, { aside: r.aside }) : n
+        })
         menu.current = at
     }
     Connections {
@@ -47,7 +51,6 @@ Item {
         const a = item.action
         if (item.act === "new") startNew()
         else if (item.act === "edit") Qt.callLater(pickEdit)
-        else if (item.act === "log") Qt.callLater(show, a.id)
         else {
             const s = actions.stand(a), t = actions.taskOf(a)
             if ((s.running || s.asks) && t) app.openNumber(t.number)
@@ -138,7 +141,11 @@ Item {
         menuWidth: 400
         maxRows: root.fitRows
         search: root.actions.forList(root.listId).length > 8
+        readonly property bool hasOutput: items.some(r => !!r.aside)
+        hintKeys: hasOutput ? "→" : ""
+        hint: hasOutput ? "Last output" : ""
         onPicked: item => root.pick(item)
+        onAsidePicked: item => Qt.callLater(root.show, item.id)
         onClosed: root.closed()
     }
     AppMenu {

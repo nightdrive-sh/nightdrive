@@ -7,13 +7,17 @@ import qs
 // no room below), inside the window's edges; typing narrows the rows, ↑ ↓ move, ⏎ or a click picks, Esc or a click
 // outside closes. picked(item, modifiers) gives the app the row and the keys held with it (⌘⏎: Ctrl or Meta), closed()
 // comes out either way and the keys go back where they were.
-// items: [{ text, detail, keys, icon, glyph, tint, dot, section, checked, note, busy }]: detail is quiet text at the row's right ("default"),
+// items: [{ text, detail, detailTint, aside, keys, icon, glyph, tint, dot, section, line, checked, note, busy }]: detail is quiet text at the row's right ("default"),
 // keys the row's shortcut there instead, as caps (KeyCap: "⌘C", "⇧R"; Mail's thread menu, #4296), icon a theme
 // icon's name or a file's path (a row without one, or whose icon can't be found, shows glyph, an Icons name, else
 // a window's, in tint's colour if given: a project's, as in the sidebar; dot a colour's dot in its place, a calendar's), section a heading shown
 // above the first row of it that is left after the search. A setting's row (Tasks' project menu, #3946) names the
 // setting, not what a click would do: checked (true or false) draws a switch at its right in that state, and note a quiet
-// second line under the text that says what the setting means as it stands. busy turns a spinner in the glyph's place (Tasks' action that runs, #5013). The menu knows nothing of what the rows are: the app does.
+// second line under the text that says what the setting means as it stands. busy turns a spinner in the glyph's place (Tasks' action that runs, #5013).
+// aside { glyph, tip } makes the detail a button of its own at the row's right end (Tasks' action: its last output,
+// #5138): a click on it or → gives asidePicked(item) in place of picked; detailTint colours the detail (a failure), and
+// its glyph is then never faint. line: a thin line above the row, between rows of two kinds (what there is, and what
+// adds to it or edits it); it is no row, and isn't drawn where the search leaves nothing above it. The menu knows nothing of what the rows are: the app does.
 // Like Tip and AppDatePicker's grid, what shows moves up to the window's content item, so a pane that comes later in
 // the tree or a parent that clips can't cover or cut it. Part of the apps' kit (README.md).
 Item {
@@ -37,7 +41,9 @@ Item {
     // A soft shadow lifts it off the window, no edge (#3875): the rows a little roomier, their rounding smaller
     readonly property int inset: 8        // the card's padding around the rows
     readonly property int rowRadius: 5
+    readonly property int lineRoom: 13    // a line's, with the air around it
     signal picked(var item, int modifiers)
+    signal asidePicked(var item)
     signal closed()
 
     property var items: []
@@ -90,6 +96,18 @@ Item {
         if (!it) return
         close()
         picked(it, modifiers)
+    }
+    function pickAside(i) {
+        const it = shownItems[i]
+        if (!it || !it.aside) return
+        close()
+        asidePicked(it)
+    }
+    // Whether a line goes above the i-th row shown: its own, or that of a row the search took away between it and the
+    // one above it, so the two kinds stay apart
+    function lined(i) {
+        if (i < 1) return false
+        return items.slice(items.indexOf(shownItems[i - 1]) + 1, items.indexOf(shownItems[i]) + 1).some(r => r.line)
     }
     // Under the anchor at its left, above it where there's no room below; never past the window's edges. The anchor's
     // place is taken here, before the menu shows, and the card's x and y are bindings on it: placed later
@@ -191,6 +209,9 @@ Item {
                             else if (k === Qt.Key_PageDown) root.move(root.maxRows - 1)
                             else if (k === Qt.Key_PageUp) root.move(1 - root.maxRows)
                             else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!e.isAutoRepeat) root.pick(root.current, e.modifiers) }   // a held ⏎ picks once (#4599)
+                            // In a search → goes through the text first
+                            else if (k === Qt.Key_Right && !(e.modifiers & ~Qt.KeypadModifier) && field.cursorPosition === field.length
+                                     && (root.shownItems[root.current] || {}).aside) { if (!e.isAutoRepeat) root.pickAside(root.current) }
                             else if (k === Qt.Key_Escape) root.close()
                             else return
                             e.accepted = true
@@ -208,7 +229,8 @@ Item {
                     TouchScroll { view: rows }
                     visible: root.shownItems.length > 0
                     width: parent.width
-                    height: Math.min(contentHeight, root.maxRows * root.rowHeight + 34)     // room for one heading ("Other apps")
+                    height: Math.min(contentHeight, root.maxRows * root.rowHeight + 34     // room for one heading ("Other apps")
+                                     + root.shownItems.filter(r => r.line).length * root.lineRoom)
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.shownItems
@@ -220,6 +242,11 @@ Item {
                         width: rows.width
                         readonly property bool heading: !!modelData.section
                             && (index === 0 || root.shownItems[index - 1].section !== modelData.section)
+                        Item {
+                            visible: root.lined(entry.index)
+                            width: parent.width; height: root.lineRoom
+                            Rectangle { x: 8; width: parent.width - 16; height: 1; anchors.verticalCenter: parent.verticalCenter; color: root.c.divider }
+                        }
                         Text {
                             textFormat: Text.PlainText
                             visible: entry.heading
@@ -240,7 +267,16 @@ Item {
                             selected: entry.index === root.current
                             apart: true         // the list's marks behind the menu (Tasks' page, #5107) don't dim its row
                             // the handler's point has the keys held; the tapped event point passed in has none (#4775: ⌘-click lost its ⌘)
-                            TapHandler { id: tap; onTapped: root.pick(entry.index, tap.point.modifiers) }
+                            // One handler for the row and its aside, by where the press began. Beside the button is
+                            // neither: a press that just misses it mustn't run the row (a deploy, #5138)
+                            TapHandler {
+                                id: tap
+                                onTapped: {
+                                    const x = tap.point.pressPosition.x
+                                    if (!aside.visible || x < aside.x - 12) root.pick(entry.index, tap.point.modifiers)
+                                    else if (x >= aside.x) root.pickAside(entry.index)
+                                }
+                            }
                             Image {
                                 id: icon
                                 x: 8; anchors.verticalCenter: parent.verticalCenter
@@ -270,7 +306,7 @@ Item {
                             }
                             readonly property bool keyed: !!entry.modelData.keys
                             // What stands at the row's right: the text's room ends before it
-                            readonly property Item side: switched ? toggle : keyed ? caps : detail
+                            readonly property Item side: switched ? toggle : keyed ? caps : aside.visible ? aside : detail
                             KeyCap {
                                 id: caps
                                 visible: row.keyed && !row.switched
@@ -279,11 +315,43 @@ Item {
                             }
                             Text {
                                 id: detail
+                                z: 1                // over its button's ground (aside)
                                 textFormat: Text.PlainText
                                 visible: !row.switched && !row.keyed
                                 anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                 text: entry.modelData.detail || ""
-                                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
+                                color: entry.modelData.detailTint || (aside.visible && aside.near ? root.c.dim : root.c.faint)
+                                font.family: root.c.font; font.pixelSize: Theme.size.small
+                            }
+                            // The detail as a button: as tall as the row and out to its edge to press, its ground inset
+                            Item {
+                                id: aside
+                                readonly property var given: entry.modelData.aside || null
+                                readonly property bool near: row.hovered || row.selected
+                                readonly property bool over: asideHover.hovered && row.hovered
+                                visible: !!given && !row.switched && !row.keyed
+                                anchors.right: parent.right
+                                width: detail.width + 40; height: parent.height
+                                HoverHandler { id: asideHover }
+                                Rectangle {
+                                    anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: 4; anchors.rightMargin: 4
+                                    radius: root.rowRadius
+                                    visible: aside.near
+                                    color: aside.over ? root.c.codeBlock : root.c.raised
+                                    border.width: 1; border.color: root.c.line
+                                }
+                                Text {
+                                    textFormat: Text.PlainText
+                                    x: 10; anchors.verticalCenter: parent.verticalCenter
+                                    text: aside.given ? Icons.g(aside.given.glyph) : ""; font.family: Icons.family; font.pixelSize: 14
+                                    color: entry.modelData.detailTint || (aside.over ? root.c.text : aside.near ? root.c.dim : root.c.faint)
+                                }
+                                Tip {
+                                    c: root.c
+                                    x: parent.width - width; y: parent.height + 4
+                                    text: aside.given ? aside.given.tip || "" : ""; keys: "→"
+                                    hovered: aside.over
+                                }
                             }
                             // A setting's state, as a switch: on is the accent's, its knob to the right
                             Rectangle {

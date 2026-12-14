@@ -132,8 +132,8 @@ at your screen's scale, with the menu or launcher level the change is in open, a
 `sandbox:desktop` pick what opens). A branch that changes only documentation (`*.md`, `docs/`) has no Try, only Land.
 
 **Actions** are what a project needs run by hand (publish the website to staging, deploy to production), kept on this
-computer alone. The **Actions** button left of New task (`⇧A`) opens their menu, in groups, with how each last went, what it
-printed (*NAME: output*), and **Edit or remove…**; the button turns while one runs and has a red dot after a
+computer alone. The **Actions** button left of New task (`⇧A`) opens their menu, in groups, with how each last went
+(*ok, Fri*; a click on that, or `→`, opens what it printed), and **Edit or remove…**; the button turns while one runs and has a red dot after a
 failure. The output opens in Tasks, followed while the action runs, with **Copy** (`c`), **Run again** (`r`) and **Open as file**. As
 one you started ends, a line says so, with **Show**; with **Show the result when done** (in Edit, or `--show-result`)
 its output opens by itself instead, for one run for what it prints (a list, a report), unless you are writing
@@ -262,7 +262,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `⇧M` | Show or hide the Project Manager (`⌘J`: to its field, as every app's Claude) |
 | `⌘End`, the round ↓ | Read back in a conversation (a task's or the Project Manager's), new lines don't pull it down: a round ↓ shows over its end, and it or `⌘End` goes back to the newest line and follows again |
 | Dictation | With no field in use: into the task's message field (when it has a session), in a project's list the Project Manager's, to send with ⏎ |
-| `⇧A` | The project's actions: run one, see what its last run printed (there `c` copies it, `r` runs it again), or plan a new one with Claude |
+| `⇧A` | The project's actions: run one (`⏎`), see what its last run printed (`→`; there `c` copies it, `r` runs it again), or plan a new one with Claude |
 | `⇧S` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
 | `c` | Copy the number (a click on it does too); `⇧C` copies the note |
 | `⌘C` | Copy the text selected with the mouse in the conversation, the note, Claude's question or Yours to do; with none, the number |
