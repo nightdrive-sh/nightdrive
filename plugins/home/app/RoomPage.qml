@@ -155,12 +155,11 @@ Item {
             tip: "Change the page"; keys: "m"
             onClicked: page.buttonMenuAsked()
         }
-        AppButton {
+        ClaudeButton {
             visible: page.claudeButton
-            c: page.c; large: true
-            glyph: "bot"; label: page.claudeAsks ? "Claude asks" : ""
-            strong: page.claudeAsks
-            tip: "Arrange the pages with Claude"; keys: "⌘J"; tipAlign: "right"
+            c: page.c
+            asks: page.claudeAsks
+            tip: "Arrange the pages with Claude"
             onClicked: page.claudeAsked()
         }
     }

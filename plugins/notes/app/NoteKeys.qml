@@ -37,7 +37,8 @@ QtObject {
             else if (k === Qt.Key_X) batch.cutNotes()
             else if (k === Qt.Key_V) batch.paste()
             else if (k === Qt.Key_Backspace) batch.trash(batch.targets())
-            else if (k === Qt.Key_Z) return toast.act()
+            // What the toast offers, else Claude's last change in the note shown (#5131)
+            else if (k === Qt.Key_Z) return !shift && toast.act() || view.undoOutside(!!shift)
             else return false
             return true
         }

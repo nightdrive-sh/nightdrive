@@ -4,8 +4,11 @@ import qs
 // An app's own Claude beside its work (Story's #4117, Forge's #4626): ClaudeThread over the app's chat command, which is
 // Tasks' `tasks chat` with the app's key, folder and rules (plugins/tasks/lib/chat.py). One conversation per `where`,
 // kept across closing and opening the window. What is written goes to it at once, faint until it has it, Queued while a
-// turn runs (ClaudeOutbox); Stop while it works, ⋯ New conversation, ✕ hides the pane (⌘J brings it back). A FocusScope,
+// turn runs (ClaudeOutbox); Stop while it works, ⋯ New conversation, and the robot hides the pane (⌘J too): the lit one of
+// ClaudeButton, which stands in the same corner of the window while it is hidden (#5131), so there is no ✕. A FocusScope,
 // so the window can tell when the keys are in it (activeFocus).
+// Every app's is the same (#5131): ⌘J (SharedKeys' "claude") is turn(), which shows it with the keys in its field, and
+// from there hides it; canArgs is the app's `chat can` (claude_chat.py), and without a Claude there is no button.
 FocusScope {
     id: pane
     required property var c
@@ -13,11 +16,33 @@ FocusScope {
     property string failure: "That didn't work."
     property var chat: []                 // its arguments before show, say, stop, permit and new; [] when nothing is open
     property string where: ""             // the conversation's key in the outbox: the folder it works in
-    property var sayWith: []              // options for say: what the app's command adds to the turn (Forge: its fields)
+    // Options for say: what the app's command adds to the turn (Forge: its fields), or a function giving them as it goes
+    property var sayWith: []
+    function extra() { return typeof sayWith === "function" ? sayWith() : sayWith }
     property var toast: null
     property string emptyTitle: ""
     property string emptyText: ""
     property string startHint: ""         // the field's hint before the first message
+    property string hint: "Message Claude…"     // and after it
+    // Before a line goes: a function (go) that calls go() once the app is ready (Notes: what is written is saved first)
+    property var ahead: null
+    property var canArgs: []              // the app's arguments that say whether there is a Claude; [] for always
+    property bool can: canArgs.length === 0
+    property string why: "Claude isn't here."
+    // Asked as the window opens, and again by ⌘J while there is none: it may have been installed since
+    function look(then) {
+        if (!canArgs.length) { if (then) then(); return }
+        asker.run(canArgs, d => {
+            if (d) { can = d.can; why = d.why }
+            if (then) then()
+        })
+    }
+    Component.onCompleted: look()
+    // ⌘J, shown being whether the pane shows now: show(on) is called with whether it should
+    function turn(shown, show) {
+        if (can) show(!(shown && activeFocus))
+        else look(() => { if (can) show(true); else if (toast) toast.show(why) })
+    }
     signal hide()
     signal leave()                        // Esc in the field: the keys back to the window
     property alias undoes: thread.undoes  // the window has an undo: undoAsked from the empty field (ClaudeThread)
@@ -43,6 +68,7 @@ FocusScope {
     property var refs: null
     signal openRef(string id)
 
+    AppCli { id: asker; command: pane.command }
     AppCli { id: cli; command: pane.command; failure: pane.failure }
     ClaudeOutbox { id: outbox }
 
@@ -80,17 +106,20 @@ FocusScope {
         }
         busy = true
         const sent = outbox.add(key, text, info.thread || [])
-        cli.run(chat.concat(["say", "--json"], sayWith, ["--", text]), (d, err) => {
+        const to = chat
+        ready(() => cli.run(to.concat(["say", "--json"], extra(), ["--", text]), (d, err) => {
             busy = false
             outbox.set(key, sent, d ? (d.queued ? "queued" : "sent") : "failed", err)
             read()
-        })
+        }))
     }
+    function ready(go) { if (ahead) ahead(go); else go() }
     // A queued message changed in its place (↑ in the field, #4052)
     function edit(old, text) {
         const key = where
         outbox.edit(key, old, text, info.thread || [])
-        cli.run(chat.concat(["say", "--json"], sayWith, ["--replace=" + old, "--", text]), (d, err) => {
+        const to = chat
+        ready(() => cli.run(to.concat(["say", "--json"], extra(), ["--replace=" + old, "--", text]), (d, err) => {
             // Failed: the new words come back to the field (#4773)
             if (!d) { outbox.editLost(key, old, text); if (toast) toast.show(err, { danger: true }); return }
             if (!d.replaced) {
@@ -99,7 +128,7 @@ FocusScope {
                 if (toast) toast.show("Claude had it already: sent as a new message")
             }
             read()
-        })
+        }))
     }
     // request: the id of the ask answered (ClaudePermit), refused once it asks another (runs.answer, #4705)
     function permit(allow, chosen, said, request) {
@@ -152,7 +181,7 @@ FocusScope {
         hasSession: !!pane.info.session
         emptyTitle: pane.emptyTitle
         emptyText: pane.emptyText
-        hint: pane.info.session ? "Message Claude…" : pane.startHint
+        hint: pane.info.session ? pane.hint : pane.startHint
         toast: pane.toast
         ask: pane.ask
         where: pane.where
@@ -168,7 +197,7 @@ FocusScope {
         onOpenRef: id => pane.openRef(id)
     }
 
-    // Stop while a turn runs, ⋯ and ✕ on the heading's line, as the PM pane's
+    // Stop while a turn runs, ⋯ and the robot on the heading's line, as the PM pane's
     Row {
         anchors.right: parent.right; anchors.rightMargin: 10
         y: 9
@@ -201,8 +230,9 @@ FocusScope {
         }
         AppIconButton {
             c: pane.c
-            glyph: "x"; glyphSize: 15
-            tip: "Hide"
+            glyph: "bot"; glyphSize: 16
+            glyphColor: pane.c.primary; hoverGlyphColor: pane.c.primary
+            tip: "Hide Claude"
             keys: "⌘J"
             tipAlign: "right"
             onClicked: pane.hide()

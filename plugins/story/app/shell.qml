@@ -34,7 +34,7 @@ ShellRoot {
         Timer { interval: 5000; running: true; repeat: true; onTriggered: store.refresh() }
 
         property bool sidebarShown: true            // ⌘\ hides the tree for writing alone
-        // ⌘J or the pane's ✕ hides the story's Claude, and the choice is kept (story prefs)
+        // ⌘J or the robot in the corner hides the story's Claude, and the choice is kept (story prefs)
         property bool claudeShown: true
         Process {
             id: prefsReader
@@ -51,7 +51,10 @@ ShellRoot {
             else if (!on && claude.activeFocus) toTree()
         }
         // c in the tree, ⌘J: the keys into Claude's field (its question card when one waits), the pane shown
-        function toClaude() { showClaude(true, false); Qt.callLater(claude.focusForward) }
+        function toClaude() {
+            if (!claude.can) { toast.show(claude.why); return }
+            showClaude(true, false); Qt.callLater(claude.focusForward)
+        }
         function failed(message) { toast.show(message, { danger: true }) }
 
         // A change to the tree waits for what was written to be saved: a rename or move of the open file would leave a
@@ -231,7 +234,7 @@ ShellRoot {
         // Shown and in it: hidden; else into its field
         Shortcut {
             sequences: ["Ctrl+J", "Meta+J"]
-            onActivated: win.claudeShown && claude.activeFocus ? win.showClaude(false) : win.toClaude()
+            onActivated: claude.turn(win.claudeShown, on => { if (on) win.toClaude(); else win.showClaude(false) })
         }
 
         RowLayout {
@@ -299,7 +302,7 @@ ShellRoot {
             }
             // The story's Claude, on the right (#4117): a card with room around it, as Tasks' PM pane
             Item {
-                visible: win.claudeShown
+                visible: win.claudeShown && claude.can
                 // 45% of what the sidebar leaves, at every width (#4194, Jari): a fixed width read too narrow in a wide
                 // window, and at 720 its 360 left the editor ~150 px
                 Layout.preferredWidth: (win.width - (tree.visible ? tree.width : 0)) * 0.45
@@ -313,10 +316,22 @@ ShellRoot {
                     toast: toast
                     onHide: win.showClaude(false)
                     onLeave: win.toTree()
+                    onAskChanged: if (ask && !win.claudeShown) toast.show("Claude asks you something", { action: "Answer", run: () => win.toClaude(), duration: 8000 })
                     refs: win.draftIds.length ? new RegExp("\\b(" + win.draftIds.join("|") + ")\\b", "g") : null
                     onOpenRef: id => win.openDraft(id)
                 }
             }
+        }
+
+        // While Claude is hidden: in the window's corner, as in every app that has it (#5131)
+        ClaudeButton {
+            visible: claude.can && !win.claudeShown
+            anchors.right: parent.right; anchors.rightMargin: 24
+            anchors.top: parent.top; anchors.topMargin: 20
+            c: win.look
+            asks: claude.ask !== null
+            tip: "Ask Claude about the story"
+            onClicked: win.toClaude()
         }
 
         AppPrompt {

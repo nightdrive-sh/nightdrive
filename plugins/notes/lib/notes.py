@@ -34,6 +34,7 @@ terminal and Claude's tools (mcp.json), and the three changes Claude can make, e
     notes.py trash [--json] NOTE                 to the desktop's trash (`nightdrive files trash`), where Files puts
                                                  it back, with its own pictures (pictures.py); nothing is deleted for
                                                  good
+    notes.py chat … | current | change | unchange   the window's Claude and its tools (note_chat.py, note_edit.py)
     notes.py folders | mkdir | rmdir | move …    the folders and tags, and a note moved between folders (folders.py)
 
 Without --json they print text for a terminal. An error goes to stderr in plain words, with exit status 1.
@@ -48,6 +49,7 @@ import sys
 from pathlib import Path
 
 import folders
+import note_chat
 import rename as renaming
 import pictures
 import signal_emit
@@ -340,6 +342,9 @@ def renamed(command, rest, as_json, output=output):
 def signalled(command):
     """output, then the change's signal (signal_emit.py): only once the change is made and told"""
     def out(result, as_json, text):
+        # Claude's conversation beside the note goes on with it under its new name (note_chat.follow)
+        if result.get("old_id") and result["old_id"] != result.get("id"):
+            note_chat.follow(result["old_id"], result["id"])
         output(result, as_json, text)
         try:
             signal_emit.after(command, result)
@@ -353,6 +358,11 @@ def main(argv):
         sys.exit(__doc__)
     command, rest = argv[0], argv[1:]
     out = signalled(command)
+    if command == "chat":
+        return note_chat.main(rest)
+    if command in ("current", "change", "unchange"):
+        import note_edit    # here: it needs config/mcp's mask, which the other commands don't
+        return note_edit.main(command, rest, output if command == "current" else signalled("write"))
     if command in ("folders", "mkdir", "rmdir", "move"):
         return folders.main(command, rest, out)
     # list's filters and create's folder: taken out before the rest is read as the note or its title

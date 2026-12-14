@@ -16,9 +16,9 @@ import sys
 import guard
 from layout import Refused
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-TASKS_CLI = os.path.join(HERE, "..", "..", "tasks", "lib", "cli.py")
-ACTIONS = ("show", "say", "stop", "permit", "new")
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "kit"))
+import claude_chat  # noqa: E402  (after the path above)
+
 KEY = "home:pages"
 TOOLS = ("home_devices", "home_layout", "home_layout_set")
 
@@ -43,17 +43,8 @@ change that.
 to see the pages and Modify to change them."""
 
 
-def claude():
-    """Claude Code as Tasks starts it (runs.CLAUDE)"""
-    return os.environ.get("NIGHTDRIVE_CLAUDE") or os.path.expanduser("~/.local/bin/claude")
-
-
 def why_not():
-    if not os.path.isfile(TASKS_CLI):
-        return "Claude in Home runs through Nightdrive Tasks, which isn't here."
-    if not os.access(claude(), os.X_OK):
-        return "Claude Code isn't installed on this computer."
-    return ""
+    return claude_chat.why_not("Home")
 
 
 def folder():
@@ -89,28 +80,23 @@ def showing(rooms):
 
 def argv(action, rest):
     """tasks chat's command line: OPTION… before the action and the key, TEXT… after"""
-    if action not in ACTIONS:
-        raise Refused("chat takes can, " + ", ".join(ACTIONS))
+    if action not in claude_chat.ACTIONS:
+        raise Refused("chat takes can, " + ", ".join(claude_chat.ACTIONS))
     why = why_not()
     if why:
         raise Refused(why)
-    cut = rest.index("--") if "--" in rest else len(rest)
-    options, words = rest[:cut], rest[cut + 1:]
-    room = next((o[len("--room="):] for o in options if o.startswith("--room=")), "")
-    options = [o for o in options if not o.startswith("--room=")]
+    options, words = claude_chat.split(rest)
+    room, options = claude_chat.take(options, "room")
     if action == "say":
         os.makedirs(guard.state_dir(), exist_ok=True)
         show_page(room)
         options = ["--dir", folder(), "--name", "Pages · Home", "--system", SYSTEM, "--only-tools", ",".join(TOOLS), *options]
-    return [sys.executable, TASKS_CLI, "chat", *options, action, KEY, "--", *words]
+    return claude_chat.command(options, action, KEY, words)
 
 
 def main(args):
     action, rest = (args[0], args[1:]) if args else ("", [])
     if action == "can":
-        why = why_not()
-        print(json.dumps({"can": not why, "why": why}))
+        print(json.dumps(claude_chat.can("Home")))
         return
-    cmd = argv(action, rest)
-    sys.stdout.flush()
-    os.execv(cmd[0], cmd)
+    claude_chat.become(argv(action, rest))

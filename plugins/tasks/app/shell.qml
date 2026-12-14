@@ -207,6 +207,14 @@ ShellRoot {
         readonly property bool sideTight: pmShown && pmWide && width < 1400
         function togglePm() { pmChoice = !pmShown }
         function focusPm() { if (view.kind !== "list") return; pmChoice = true; Qt.callLater(pmPane.focusForward) }
+        // ⌘J, as in every app with a Claude beside its work (#5131): into the manager's field, or away when the keys are there
+        function turnPm() {
+            if (view.kind !== "list" || openTask || covered()) return
+            let at = pmShown ? pmPane.Window.activeFocusItem : null
+            while (at && at !== pmPane) at = at.parent
+            if (at) { pmChoice = false; keysBack() } else focusPm()
+        }
+        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; onActivated: win.turnPm() }
         function startPm() { if (view.kind !== "list") return; pmChoice = true; pmPane.startKey() }
 
         property string openId: ""

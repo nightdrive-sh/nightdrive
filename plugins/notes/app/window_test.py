@@ -57,8 +57,15 @@ class Window(unittest.TestCase):
             app, notes = tmp / "plugins/notes/app", tmp / "Notes"
             app.mkdir(parents=True)
             for f in HERE.iterdir():
-                if f.suffix == ".qml" and f.name != "shell.qml" or f.name == "kit":
+                if f.suffix == ".qml" and f.name != "shell.qml":
                     (app / f.name).symlink_to(f.resolve())
+            # The big preview in Claude's replies is a layer over the screen, which offscreen has none of
+            (app / "kit").mkdir()
+            for f in (HERE / "kit").iterdir():
+                if f.name != "AppImagePreview.qml":
+                    (app / "kit" / f.name).symlink_to(f.resolve())
+            (app / "kit/AppImagePreview.qml").write_text(
+                "import QtQuick\nItem { property var c; signal dismissed(); function open(list, i) {} }\n")
             for d in ("bin", "lib"):
                 (app.parent / d).symlink_to(HERE.parent / d)
             shell = (HERE / "shell.qml").read_text()

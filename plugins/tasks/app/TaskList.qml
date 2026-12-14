@@ -214,7 +214,7 @@ Item {
             glyph: "bot"
             label: ""
             tip: page.pmOn ? "Hide the Project Manager" : "Project Manager"
-            keys: "⇧M"
+            keys: "⌘J"
             tipAlign: "right"
             onClicked: page.togglePm()
         }

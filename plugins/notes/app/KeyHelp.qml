@@ -41,6 +41,12 @@ QtObject {
             Shared.like("copy", "⌘C", "Copy, as Markdown"),
             ["{Select text}", "A bar over it: heading, bold, italic, code, link, lists, quote"],
             Shared.like("undo", "⌘Z  ⇧⌘Z", "Undo, redo")] },
+        { title: "Claude", keys: [
+            Shared.line("claude", "Claude beside the note: into its field; in the field, hide it"),
+            ["⏎", "Send (⇧⏎ a new line), about the open note, or what is selected in it"],
+            Shared.like("undo", "⌘Z  ⇧⌘Z", "In the empty field or the list: take back its last change, make it again"),
+            ["{Click a note's name}", "Open it"],
+            Shared.line("close", "The keyboard back to the list")] },
         Shared.group("Window", ["help", "quit"])
     ]
 }

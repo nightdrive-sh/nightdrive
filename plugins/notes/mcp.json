@@ -54,6 +54,47 @@
       "area": "notes"
     },
     {
+      "name": "notes_open",
+      "title": "Read the open note",
+      "description": "The note the user has open in Notes' window as they wrote to you last, whole and as it is now: note (its id, for the other tools), title, text (Markdown, what is under the title), rev (what notes_edit checks), selection (what the user has selected in it: text, or hidden when it is one of the places kept from you; null with nothing selected; selection_lost when they had something selected that can't be found any more) and cursor (the text just before and after it, when they have put it somewhere). conflict says why it can't be changed now. Call it again for each message: the user writes in the note too, and may have opened another. note null: none is open.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["notes", "current", "--json"],
+      "env": "NIGHTDRIVE_MCP_ONLY",
+      "mask": ["title", "text", "selection.text", "cursor.before", "cursor.after"],
+      "class": "read",
+      "area": "nightdrive"
+    },
+    {
+      "name": "notes_edit",
+      "title": "Change the open note",
+      "description": "Changes the text of the note the user has open, as notes_open gave it; only its title stays (notes_rename changes that). Give one of: edits, a few places changed, each old (text that is in the note exactly once, word for word, line breaks too) replaced by new (\"\" takes it out; to add, repeat old and go on); selected, what takes the place of the user's selection and of nothing else; or text, the whole new text under the title, for a short note or when most of it changes. rev is notes_open's, or the last change's answer: if the note has changed since, nothing is written and you read it again. All or nothing. One call for one request, as each call is one undo. Places hidden from you (\"[code hidden]\") can't be written: leave them, with edits around them. The user sees it in the note at once, and can undo it there (⌘Z) or from the notification. Answers with its id, title and the new rev.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note": {"type": "string", "title": "Note", "description": "notes_open's note", "minLength": 1},
+          "rev": {"type": "string", "title": "Version", "description": "notes_open's rev", "maxLength": 40},
+          "edits": {
+            "type": "array", "title": "Changes", "minItems": 1, "maxItems": 100,
+            "items": {"type": "object", "properties": {"old": {"type": "string"}, "new": {"type": "string"}}, "required": ["old", "new"], "additionalProperties": false}
+          },
+          "selected": {"type": "string", "title": "In place of the selection", "description": "Markdown"},
+          "text": {"type": "string", "title": "The whole text", "description": "Markdown, without the title"}
+        },
+        "required": ["note", "rev"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "change", "--json"],
+      "stdin": "json",
+      "env": "NIGHTDRIVE_MCP_ONLY",
+      "mask": ["title"],
+      "reply": ["id", "title", "rev"],
+      "undo": ["notes", "unchange", "--json", "--expect", "{rev}", "{id}", "{back}"],
+      "notice": "Changed the note {title}",
+      "notice_many": "Changed the open note {count} times",
+      "class": "change",
+      "area": "notes"
+    },
+    {
       "name": "notes_create",
       "title": "New note",
       "description": "Writes a new note in ~/Notes, or in its folder when one is given (made if it isn't there): the file is named after the title (a number added when that name is taken), and starts with the title as its heading (# title), then text, which is Markdown; tags are #words in the text (#idea). Returns the new note's id. The user is told and can undo it, which moves the note to the trash.",

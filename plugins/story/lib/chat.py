@@ -7,6 +7,7 @@ What the session knows of the story comes from the story's .claude/CLAUDE.md, wh
 works in: made when the story is (projects.new_project) or on its first line here, never written over, so it is the
 user's to add to. Hidden (a dot folder), so the tree doesn't list it among the story's files.
 
+    story.py chat can                                     {can, why}: whether there is a Claude to talk to
     story.py -p NAME chat ACTION [OPTION…] [-- TEXT…]    tasks chat ACTION with the story's key; ACTION show, say,
                                                           stop, permit, new; say adds --dir, --name and --system
 """
@@ -22,9 +23,12 @@ from pathlib import Path
 import projects
 from projects import CHARACTERS, OVERVIEW, StoryError
 
-TASKS_CLI = Path(__file__).resolve().parents[2] / "tasks" / "lib" / "cli.py"
+sys.path.append(str(Path(__file__).resolve().parents[1] / "app" / "kit"))    # last: the kit has a drafts.py too
+import claude_chat  # noqa: E402
+
+TASKS_CLI = Path(claude_chat.TASKS_CLI).resolve()
 STORY = Path(__file__).resolve().parents[1] / "bin" / "story"
-ACTIONS = ("show", "say", "stop", "permit", "new")
+ACTIONS = claude_chat.ACTIONS
 CLAUDE_MD = Path(".claude") / "CLAUDE.md"
 
 GUIDE = """# {name}

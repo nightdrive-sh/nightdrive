@@ -178,6 +178,9 @@ def run(args):
     if args.command == "prefs":
         prefs = projects.prefs(claude=args.claude)
         return prefs, "\n".join(f"{k}: {v}" for k, v in prefs.items())
+    if args.command == "chat" and args.action == "can":       # with no story yet, too
+        can = chat.claude_chat.can("Story")
+        return can, json.dumps(can)
     name, root = project(args)
     if args.command == "chat":
         chat.run(name, root, args.action, args.rest)

@@ -17,6 +17,9 @@ Item {
     property bool conflicted: false
     property string status: ""           // NoteEditor.status
     property int margin: 40              // the note's own, so the first button stands over its text
+    property bool claudeButton: false    // the robot at the window's corner, when Claude isn't beside the note
+    property bool claudeAsks: false
+    signal claudeAsked()
     signal back()
     signal newNote()
     signal rename()
@@ -45,7 +48,8 @@ Item {
     // alone, and the tips say the rest. Measured from copies with their names, as Mail measures its bar.
     readonly property real start: onePane ? backButton.x + backButton.width + 8 : margin - 10
     readonly property real endWidth: editing ? statusText.implicitWidth : newFull.implicitWidth
-    readonly property bool labels: fullRow.implicitWidth + 16 + endWidth + 14 <= width - start
+    readonly property bool labels: fullRow.implicitWidth + 16 + endWidth + 14 + claudeRoom <= width - start
+    readonly property real claudeRoom: claudeButton ? claude.width + 10 : 0
 
     // No line under it (#3977, as the other apps'). Its buttons' middle level with the sidebar's logo and the search
     readonly property real lineOffset: c.top - (c.compact ? 0 : 2) - 7 + 18 - height / 2
@@ -69,7 +73,7 @@ Item {
     Row {
         id: buttons
         // In one pane centred in the room after the back button, as in Mail
-        readonly property real end: root.width - 14 - (statusText.visible ? statusText.width : newButton.width) - 16
+        readonly property real end: root.width - 14 - root.claudeRoom - (statusText.visible ? statusText.width : newButton.width) - 16
         x: root.onePane ? Math.max(root.start, Math.min((root.width - width) / 2, end - width)) : root.start
         anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: root.lineOffset
         spacing: 2
@@ -84,12 +88,23 @@ Item {
             }
         }
     }
+    readonly property real edge: onePane ? 14 : c.pad + 16
+    ClaudeButton {
+        id: claude
+        visible: root.claudeButton
+        anchors.right: parent.right; anchors.rightMargin: root.edge; anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.lineOffset
+        c: root.c
+        asks: root.claudeAsks
+        tip: "Ask Claude about your notes"
+        onClicked: root.claudeAsked()
+    }
     // New note at the bar's end, as Tasks' New task (Jari, #3977): the kit's large pill button, apart from what acts on
     // the open note (it shows with no note at all, too)
     AppButton {
         id: newButton
         visible: !root.editing
-        anchors.right: parent.right; anchors.rightMargin: root.onePane ? 14 : root.c.pad + 16; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: root.edge + root.claudeRoom; anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.lineOffset; large: true
         c: root.c; glyph: "plus"; label: !root.labels && root.hasNote ? "" : "New note"
         tip: "New note"; keys: "n"; tipAlign: "right"
@@ -100,7 +115,7 @@ Item {
     Text {
         id: statusText
         visible: root.editing
-        anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: root.claudeButton ? root.edge + root.claudeRoom + 4 : 20; anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.lineOffset
         textFormat: Text.PlainText
         text: root.status

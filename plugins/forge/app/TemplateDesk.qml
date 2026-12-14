@@ -2,7 +2,7 @@ import QtQuick
 import qs.kit
 
 // A template's page and, beside it, Claude (#4626): the model and its fields on the left, the conversation on the right. In
-// a narrow window they take turns, and Claude's ✕ or ⌘J goes between them.
+// a narrow window they take turns, and the robot in the corner or ⌘J goes between them.
 Item {
     id: desk
     required property QtObject c
@@ -16,7 +16,8 @@ Item {
     signal done(var p, bool printIt)
     signal leave()                          // Esc in Claude's field: the keys back to the window
     readonly property bool both: width >= 620
-    readonly property bool claude: designs.can && designs.shown
+    readonly property bool can: designs.can && pane.can     // a template Claude can change, and a Claude to do it
+    readonly property bool claude: can && designs.shown
 
     function show(on) {
         designs.shown = on
@@ -24,7 +25,7 @@ Item {
         else leave()
     }
     // ⌘J: to Claude, or away when the keys are there
-    function turn() { if (designs.can) show(!(claude && pane.activeFocus)) }
+    function turn() { if (designs.can) pane.turn(claude, on => show(on)) }
 
     TemplatePage {
         id: page
@@ -36,7 +37,7 @@ Item {
         form: desk.form
         working: pane.working || desk.designs.beginning
         asks: pane.ask !== null
-        claudeButton: desk.designs.can && !desk.claude
+        claudeButton: desk.can && !desk.claude
         preview: desk.preview
         onBack: desk.back()
         onLeave: desk.leave()

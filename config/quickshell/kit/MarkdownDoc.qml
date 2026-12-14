@@ -50,11 +50,15 @@ QtObject {
     // don't open and close under a selection dragged back and forth over them (#5004)
     property int cursorLine: -1
 
-    property var undos: []                      // each { text, anchor, cursor } as it was before a step
+    property var undos: []                      // each { text, anchor, cursor, kind } as it was before a step of that kind
     property var redos: []
     property string lastKind: ""                // the last step's kind ("type", "delete"): typing goes on in one step
     property int lastEnd: -1
     property double lastTime: 0
+    // The step ⌘Z takes back next, or ⇧⌘Z makes again, is a change from elsewhere (kind "outside", #5131): an app may
+    // take that back while the keys aren't in the text
+    readonly property bool undoesOutside: undos.length > 0 && undos[undos.length - 1].kind === "outside"
+    readonly property bool redoesOutside: redos.length > 0 && redos[redos.length - 1].kind === "outside"
     readonly property int keep: 200
     readonly property int pause: 1200           // ms: typing after a pause this long is a step of its own
 
@@ -107,7 +111,7 @@ QtObject {
 
     // The one way the Markdown changes: changes in order, each [at, text] (an insert) or [at, -n] (n characters taken),
     // then the selection anchor..cursor. kind: "type" and "delete" go on in the last step while the cursor does; any
-    // other change is a step of its own; "none" takes no step (the empty pair dropped as the cursor leaves it)
+    // other change is a step of its own, as each from elsewhere ("outside"); "none" takes no step (the empty pair dropped as the cursor leaves it)
     function edit(changes, a, cur, kind) {
         if (!changes.length && a === undefined) return
         let t = text
@@ -123,10 +127,10 @@ QtObject {
     }
     function step(kind, at) {
         const now = Date.now()
-        const goesOn = kind && kind === lastKind && at === lastEnd && now - lastTime < pause
+        const goesOn = kind && kind !== "outside" && kind === lastKind && at === lastEnd && now - lastTime < pause
         lastKind = kind; lastTime = now
         if (goesOn) return
-        const u = undos.concat([{ text: text, anchor: anchor(), cursor: area.cursorPosition }])
+        const u = undos.concat([{ text: text, anchor: anchor(), cursor: area.cursorPosition, kind: kind }])
         undos = u.length > keep ? u.slice(u.length - keep) : u
         redos = []
     }
@@ -136,7 +140,7 @@ QtObject {
         if (!from.length) return
         const s = from[from.length - 1]
         setFrom(from.slice(0, -1))
-        setTo(to.concat([{ text: text, anchor: anchor(), cursor: area.cursorPosition }]))
+        setTo(to.concat([{ text: text, anchor: anchor(), cursor: area.cursorPosition, kind: s.kind }]))
         lastKind = ""; pending = null
         text = s.text
         render(s.anchor, s.cursor)

@@ -20,6 +20,9 @@ Item {
     signal trash()
     signal message(string text, bool danger)   // for the window's toast
     signal tagPicked(string tag)               // ⌘ and a click on a #tag in the note: its notes in the list (Store.pickTag)
+    signal claudeAsked()
+    property bool claudeButton: false          // the button that brings Claude beside the note (NotesClaude)
+    property bool claudeAsks: false            // it waits for an answer there
     signal wroteIn(string id, string was)      // NoteEditor's: its file may follow its title (shell.qml)
     readonly property var note: store.note
     readonly property int margin: width < 520 ? 24 : 40
@@ -80,6 +83,8 @@ Item {
         if (editor.open && !editor.conflicted) editor.flush(false)
         if (editor.focused) forceActiveFocus()
     }
+    // ⌘Z while the keys aren't in the text: the last change when it came from outside the window, Claude's as a rule
+    function undoOutside(redo) { return editor.markdown.undoOutside(redo) }
     function flush(close) { editor.flush(close) }
     // Rename: the title written in where it is, all of it selected. Not while the list has the whole window (one pane).
     function renameTitle() {
@@ -109,6 +114,9 @@ Item {
         conflicted: editor.conflicted
         status: editor.status
         margin: root.margin
+        claudeButton: root.claudeButton
+        claudeAsks: root.claudeAsks
+        onClaudeAsked: root.claudeAsked()
         onBack: root.back()
         onNewNote: root.newNote()
         onRename: root.rename()

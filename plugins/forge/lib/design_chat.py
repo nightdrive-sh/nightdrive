@@ -4,6 +4,7 @@ without a terminal, its questions and what it may not run by itself come to the 
 folder. Forge gives it its key, its name and its rules.
 
     design_cli.py chat ID ACTION [OPTION…] [-- TEXT…]    tasks chat ACTION; ACTION show, say, stop, permit, new
+    design_cli.py chat - can                             {can, why}: whether there is a Claude to talk to
                                                           say also takes --field NAME=VALUE: what the window's fields have
 """
 import json
@@ -20,11 +21,14 @@ import templates
 from templates import TemplateError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TASKS_CLI = os.path.join(HERE, "..", "..", "tasks", "lib", "cli.py")
+sys.path.append(os.path.join(HERE, "..", "app", "kit"))
+import claude_chat  # noqa: E402  (after the path above)
+
+TASKS_CLI = claude_chat.TASKS_CLI
 NIGHTFORGE = os.path.join(os.path.dirname(HERE), "bin", "nightforge")
 STOP_WAIT = 30              # s
 STOP_LOOK = 0.5             # s: how often a stopped turn is looked at until it has ended
-ACTIONS = ("show", "say", "stop", "permit", "new")
+ACTIONS = claude_chat.ACTIONS
 EXAMPLE = "hook"
 
 SYSTEM = """You design 3D models for printing in Forge, Nightdrive's app for 3D printing. The user doesn't know CAD: they say \

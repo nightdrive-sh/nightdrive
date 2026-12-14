@@ -2,6 +2,7 @@
 """nightforge design (#4626): templates of the user's own, designed with Claude. The window runs these with --json, and the
 Claude it has beside the model runs check, versions and back."""
 import argparse
+import json
 import os
 import sys
 
@@ -79,6 +80,9 @@ def main():
     argv = sys.argv[1:]
     try:
         if argv[:1] == ["chat"]:            # its options are tasks chat's, not argparse's
+            if argv[1:] == ["-", "can"]:     # whether there is a Claude to design with, whatever the template
+                print(json.dumps(design_chat.claude_chat.can("Forge")))
+                return
             if len(argv) < 3:
                 raise cli.Stop("chat takes an ID and show, say, stop, permit or new")
             design_chat.run(argv[1], argv[2], argv[3:])

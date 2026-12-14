@@ -31,6 +31,7 @@ Scope {
                 picked: root.store.picked, folder: root.store.scopeFolder, tag: root.store.scopeTag,
                 query: root.list.field.text, queryCursor: root.list.field.cursorPosition,
                 sidebar: root.win.sidebarChoice, nav: root.win.navChoice, listOpen: root.win.listOpen, navOpen: root.win.navOpen,
+                claude: root.win.claudeShown,
                 keys: e.typing ? "text" : root.list.field.focus ? "search" : root.nav.focus ? "nav" : "",
                 note: e.open ? e.fileId : "", cursor: e.open ? e.cursor : 0, y: e.open ? e.scrollY : 0,
                 writing: root.view.noteEditor.writing,         // a new note left empty goes, one written in is refiled
@@ -52,6 +53,7 @@ Scope {
             root.win.navChoice = k.nav === undefined ? null : k.nav
             root.win.listOpen = !!k.listOpen
             root.win.navOpen = !!k.navOpen
+            root.win.claudeShown = !!k.claude
             if (k.query) { root.list.field.text = k.query; root.search.query = k.query }
         }
     }

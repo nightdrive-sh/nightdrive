@@ -24,6 +24,8 @@ AppSidebar {
     required property QtObject marks     // Marks
     property var cutSet: ({})            // Batch.cutSet: {id: true} for the notes x cut
     signal picked(string id)
+    property bool claudeButton: false    // one pane too: the robot at the window's corner
+    signal claudeAsked()
     signal newNote()
     signal showNav()
     // Beside the folders, the one picked shows there, and the search field takes the title's line; without them the
@@ -51,6 +53,11 @@ AppSidebar {
             visible: root.showNew
             c: root.c; glyph: "plus"; tip: "New note"; keys: "n"; tipAlign: "right"
             onClicked: root.newNote()
+        },
+        AppIconButton {
+            visible: root.claudeButton
+            c: root.c; glyph: "bot"; glyphSize: 16; tip: "Ask Claude about your notes"; keys: "⌘J"; tipAlign: "right"
+            onClicked: root.claudeAsked()
         }
     ]
 

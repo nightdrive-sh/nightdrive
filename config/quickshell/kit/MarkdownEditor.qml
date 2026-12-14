@@ -61,6 +61,9 @@ Item {
     property bool tagLinks: false               // each #tag a link: ⌘ and a click on one says so (tagClicked)
     property bool numberLinks: false            // each #123 a link the same (Tasks' task numbers): tagClicked("123")
     property bool merges: false                 // the command merges a save with what changed meanwhile (above)
+    // A change from elsewhere taken in is a step of ⌘Z, and what was written before it stays one (Notes, where Claude
+    // beside the note changes it, #5131); else the steps go with it
+    property bool undoesOutside: false
     property bool fit: false                    // as tall as the text, scrolled by the app (above)
     signal caretMoved(real top, real bottom)    // fit: the cursor's line, in the editor's own coordinates
     // The open file, absolute (Notes' note, Story's text): its pictures are read from beside it, and others put there.
@@ -85,6 +88,9 @@ Item {
     readonly property string text: head + doc.text      // the file's Markdown as it is now, saved or not
     readonly property bool raw: doc.raw                 // the Markdown shown as it is (⌘⇧M)
     readonly property int cursor: head.length + area.cursorPosition    // where the cursor is in text
+    // What is selected, the same way; both at the cursor with nothing selected
+    readonly property int selectionStart: head.length + area.selectionStart
+    readonly property int selectionEnd: head.length + area.selectionEnd
     readonly property bool focused: area.activeFocus    // the keyboard is in the text
     // The text has the keys in the window, in front or not (activeFocus goes with the window): AppKeep keeps it
     readonly property bool typing: area.focus
@@ -103,6 +109,12 @@ Item {
         const inBody = changes.map(c => [c[0] - h, c[1]])
         const at = cursor >= 0 ? cursor - h : ListEdit.moved(inBody, area.cursorPosition)
         doc.edit(inBody, at, at)
+    }
+    // The last step taken back (redo: made again) when it was a change from elsewhere: whether there was one
+    function undoOutside(redo) {
+        if (!open || conflicted || !(redo ? doc.redoesOutside : doc.undoesOutside)) return false
+        if (redo) doc.redo(); else doc.undo()
+        return true
     }
     // The text scrolled by d pixels (an app's Space and Page keys while the keyboard is elsewhere)
     function scroll(d) { flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + d)) }
@@ -218,7 +230,15 @@ Item {
         while (same < at && same < body.length && was[same] === body[same]) same++
         base = text
         head = text.slice(0, n)
-        doc.reset(body, Math.max(0, Math.min(same < at ? at + body.length - was.length : at, body.length)))
+        const cursor = Math.max(0, Math.min(same < at ? at + body.length - was.length : at, body.length))
+        if (!undoesOutside) { doc.reset(body, cursor); return }
+        // Only what differs changes, as one step
+        let from = 0, end = 0
+        const most = Math.min(was.length, body.length)
+        while (from < most && was[from] === body[from]) from++
+        while (end < most - from && was[was.length - 1 - end] === body[body.length - 1 - end]) end++
+        const gone = was.length - from - end, put = body.slice(from, body.length - end)
+        if (gone || put) doc.edit((gone ? [[from, -gone]] : []).concat(put ? [[from, put]] : []), cursor, cursor, "outside")
     }
     function cut(text) { return split ? Math.max(0, Math.min(split(text), text.length)) : 0 }
 

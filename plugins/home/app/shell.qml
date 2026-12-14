@@ -55,11 +55,6 @@ ShellRoot {
             if (on) Qt.callLater(claude.focusForward)
             else keys.forceActiveFocus()
         }
-        // ⌘J: to Claude, or away when the keys are there
-        function turnClaude() {
-            if (claude.can) { showClaude(!(claudeShown && claude.activeFocus)); return }
-            claude.look(() => { if (claude.can) showClaude(true); else toast.show(claude.why) })
-        }
         // ⌘B where the rooms made way for Claude: they come back in its place
         function turnSidebar() {
             if (crowded) { showClaude(false); if (onePane) inPage = false; else sidebarChoice = true }
@@ -83,7 +78,7 @@ ShellRoot {
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; onActivated: win.newRoom() }
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+N", "Meta+N"]; onActivated: edits.add() }
         Shortcut { enabled: !win.asking; sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.turnSidebar() }
-        Shortcut { enabled: !win.asking; sequences: ["Ctrl+J", "Meta+J"]; onActivated: win.turnClaude() }
+        Shortcut { enabled: !win.asking; sequences: ["Ctrl+J", "Meta+J"]; onActivated: claude.turn(win.claudeShown, on => win.showClaude(on)) }
         // While something is written to Claude ⌘Z is the field's own; from the empty one, where the keys are after asking for
         // a change, it takes that back (undoAsked)
         readonly property bool writing: claude.activeFocus && claude.draft !== ""
@@ -139,6 +134,8 @@ ShellRoot {
                 active: keys.activeFocus && !win.inPage
                 onPicked: id => { win.pickRoom(id); win.inPage = win.onePane; keys.forceActiveFocus() }
                 onNewRoom: win.newRoom()
+                claudeButton: win.onePane && claude.can && !win.claudeShown
+                onClaudeAsked: win.showClaude(true)
                 onMoved: (id, to, group) => edits.moveRoom(id, to, group)
                 onMenuAsked: id => { win.pickRoom(id); win.inPage = false; keys.forceActiveFocus(); edits.openMenu(sidebar.pickedRow) }
             }

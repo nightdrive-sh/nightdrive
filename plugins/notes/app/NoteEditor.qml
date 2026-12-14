@@ -123,6 +123,7 @@ Item {
         command: root.store.command
         margin: root.margin
         tagLinks: true
+        undoesOutside: true          // Claude's change beside it (NotesClaude) is one step of ⌘Z
         // Its pictures beside it, in its folder (#4141)
         filePath: fileId ? root.store.root + "/" + fileId : ""
         // The note's title as notes.py has it: its heading, else its file's name

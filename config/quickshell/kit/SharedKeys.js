@@ -35,6 +35,7 @@ const DATA = (
     { "id": "copy",      "keys": "c  ⌘C",             "what": "Copy",                          "group": "Changing" },
     { "id": "paste",     "keys": "v  p  ⌘V",          "what": "Paste, or move what was cut here", "group": "Changing" },
     { "id": "undo",      "keys": "⌘Z",                "what": "Undo",                          "group": "Changing" },
+    { "id": "claude",    "keys": "⌘J",                "what": "The app's Claude: into its field; in the field, hide it", "group": "Window" },
     { "id": "help",      "keys": "?",                 "what": "These keys",                    "group": "Window" },
     { "id": "quit",      "keys": "⌘Q",                "what": "Quit",                          "group": "Window" }
   ],

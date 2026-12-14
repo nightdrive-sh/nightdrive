@@ -9,6 +9,7 @@ ClaudeChat {
     required property var form              // Form
     command: form.store.command
     failure: form.store.failure
+    canArgs: ["design", "chat", "-", "can"]
     chat: designs.id ? ["design", "chat", designs.id] : []
     where: designs.folder
     sayWith: form.typed.map(f => "--field=" + f)

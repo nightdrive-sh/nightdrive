@@ -9,7 +9,7 @@ import qs.kit
 // picked, newest first (NoteList), and the open one, written in where it is (NoteView, NoteEditor: Enter or a click
 // puts the keyboard in its text, Esc takes it out). Apostrophe still opens one (⇧Enter), and Claude writes through the
 // notes command (mcp.json). This file holds the window together: the narrow window's turns, the IPC, the changes to a
-// note as a whole and quitting once what was written is saved. The list's keys are NoteKeys.qml's, the marks Marks.qml's,
+// note as a whole and quitting once what was written is saved. Claude beside the note (⌘J) is NotesClaude.qml's. The list's keys are NoteKeys.qml's, the marks Marks.qml's,
 // what acts on several notes at once (move, trash, cut) Batch.qml's.
 ShellRoot {
     FloatingWindow {
@@ -64,16 +64,50 @@ ShellRoot {
         property var navChoice: null                // f's, over what the width says
         property bool listOpen: false               // in one pane: the list shows instead of the note
         property bool navOpen: false                // in one pane, with the list open: the folders show instead of it
-        readonly property bool sidebarShown: onePane ? listOpen && !navOpen : sidebarChoice !== null ? sidebarChoice : true
-        readonly property bool navShown: onePane ? listOpen && navOpen
-            : sidebarShown && (navChoice !== null ? navChoice : width >= navMin)
+        readonly property bool sidebarShown: covered || crowded ? false
+            : onePane ? listOpen && !navOpen : sidebarChoice !== null ? sidebarChoice : true
+        readonly property bool navShown: covered || crowded ? false : onePane ? listOpen && navOpen
+            : sidebarShown && (navChoice !== null ? navChoice : width >= (claudeShown ? claudeNavMin : navMin))
+
+        // Claude beside the note (NotesClaude), as Home's beside its pages: with it the folders make way up to
+        // claudeNavMin and the list up to claudeRoom, and in one pane so does the note
+        property bool claudeShown: false
+        readonly property int claudeNavMin: 1380
+        readonly property int claudeRoom: 1000
+        readonly property bool crowded: claudeShown && !onePane && width < claudeRoom
+        readonly property bool covered: claudeShown && onePane
+        function showClaude(on) {
+            if (on) { view.release(); claudeShown = true; Qt.callLater(claude.focusForward) }
+            else { claudeShown = false; view.forceActiveFocus() }
+        }
+        // What made way for Claude comes back in its place
+        function roomForLists() { if (covered || crowded) showClaude(false) }
+        // ⌘Z from Claude's empty field, or the list: its last change in the note
+        function undoClaude(redo) {
+            if (!view.undoOutside(redo)) toast.show(redo ? "Nothing to make again" : "No change of Claude's to take back here: ⌘Z in the note undoes yours")
+        }
+        // A note's link in Claude's reply: by its id (or the title, should it write that), wherever the list is now
+        function openNote(who) {
+            const want = who.toLowerCase()
+            const n = store.notes.find(n => n.id === who) || store.notes.find(n => n.title.toLowerCase() === want || n.id.toLowerCase() === want + ".md")
+            if (!n) { toast.show("That note isn't here any more"); return }
+            if (!store.shown.some(s => s.id === n.id)) {
+                if (!view.leave()) return
+                list.field.text = ""; search.query = ""
+                store.picked = n.id
+                store.pickFolder("")
+            }
+            if (covered) showClaude(false)
+            pick(n.id)
+        }
         onOnePaneChanged: { listOpen = false; navOpen = false }
-        function toggleSidebar() { if (onePane) { listOpen = !listOpen; navOpen = false } else sidebarChoice = !sidebarShown }
+        function toggleSidebar() { if (covered || crowded) { roomForLists(); if (!onePane) sidebarChoice = true } else if (onePane) { listOpen = !listOpen; navOpen = false } else sidebarChoice = !sidebarShown }
         // f: the folders and tags shown and the keys in them (NavSidebar's), or back to the notes; hidden again on the
         // way back only if f showed them
         property bool navForKeys: false
         function toFolders() {
             if (nav.activeFocus) return fromFolders()
+            roomForLists()
             view.release()
             navForKeys = !navShown
             if (onePane) { listOpen = true; navOpen = true }
@@ -94,6 +128,7 @@ ShellRoot {
         // Search (/, ⌘F): the field in the sidebar, shown first if it was hidden; what was written saved first.
         // ⏎ or ↓ there goes to the notes found (the keys move in them), Esc ends the search: every note again.
         function find() {
+            roomForLists()
             view.release()
             if (onePane) listOpen = true; else sidebarChoice = true
             list.field.forceActiveFocus()
@@ -110,6 +145,7 @@ ShellRoot {
         // (NoteEditor).
         function newNote(title) {
             if (!view.leave()) return
+            if (covered) showClaude(false)
             if (namePanel.visible) namePanel.answer(false)     // a rename being asked
             store.create(title.trim(), note => { win.listOpen = false; view.home(); view.editNew(note) }, win.failed)
         }
@@ -202,6 +238,9 @@ ShellRoot {
             target: "notes"
             function refresh(): void { store.refresh() }
             function pick(id: string): void { win.pick(id); store.refresh() }
+            // Claude shown or hidden, and a line to it as its field sends it (tests)
+            function claude(shown: bool): void { win.showClaude(shown) }
+            function ask(text: string): void { win.showClaude(true); claude.send(text) }
             function newNote(title: string): void { win.newNote(title) }
             // `notes find [WORDS]`: the search, its words given or to type
             function find(words: string): void { win.find(); list.field.text = words; search.query = words }
@@ -215,6 +254,11 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.newFolder() }
         Shortcut { sequence: "F2"; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.renameNote() }
         Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.find() }
+
+        Shortcut {
+            sequences: ["Ctrl+J", "Meta+J"]; enabled: !namePanel.visible && !movePanel.visible
+            onActivated: claude.turn(win.claudeShown, on => win.showClaude(on))
+        }
 
         RowLayout {
             id: content
@@ -245,6 +289,8 @@ ShellRoot {
                 drag: drag
                 onShowNav: win.toFolders()
                 onNewNote: win.newNote("")
+                claudeButton: win.onePane && claude.can
+                onClaudeAsked: win.showClaude(true)
                 Layout.preferredWidth: win.onePane ? -1 : win.navShown && win.width < 1100 ? 250 : 280
                 Layout.fillWidth: win.onePane
                 c: win.look
@@ -260,8 +306,8 @@ ShellRoot {
             // move between the notes, as in Garage
             NoteView {
                 id: view
-                Layout.preferredWidth: win.onePane && win.listOpen ? 0 : -1
-                Layout.fillWidth: !(win.onePane && win.listOpen)
+                Layout.preferredWidth: win.onePane && win.listOpen || win.covered ? 0 : -1
+                Layout.fillWidth: !(win.onePane && win.listOpen || win.covered)
                 Layout.fillHeight: true
                 clip: true
                 c: win.look
@@ -269,6 +315,9 @@ ShellRoot {
                 onePane: win.onePane
                 marks: search.words
                 focus: true
+                claudeButton: claude.can && !win.claudeShown
+                claudeAsks: claude.ask !== null
+                onClaudeAsked: win.showClaude(true)
                 onBack: if (view.leave()) { win.listOpen = true; win.navOpen = false }
                 onNewNote: win.newNote("")
                 onRename: win.renameNote()
@@ -283,8 +332,36 @@ ShellRoot {
                     sheet.pressed(e)
                     // Writing: the editor has the keys, and what it lets through (an arrow at the text's end) isn't one of these
                     if (e.accepted || view.editing) return
+                    // One pane, Claude's: the note and the list are out of sight, so no key may reach them (d would trash)
+                    if (win.covered) {
+                        if (e.key === Qt.Key_Escape) win.showClaude(false)
+                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) claude.focusForward()
+                        e.accepted = !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
+                        return
+                    }
                     e.accepted = keys.press(e)
                 }
+            }
+            // A card with room around it, as Home's
+            NotesClaude {
+                id: claude
+                visible: win.claudeShown && can
+                Layout.fillWidth: win.onePane
+                Layout.preferredWidth: win.onePane ? -1 : Math.round(Math.min(460, (win.width - (nav.visible ? nav.width : 0) - (list.visible ? list.width : 0)) * 0.48))
+                Layout.fillHeight: true
+                Layout.topMargin: 14; Layout.bottomMargin: 14; Layout.rightMargin: 14; Layout.leftMargin: win.onePane ? 14 : 0
+                c: win.look
+                store: store
+                view: view
+                toast: toast
+                // What is written in the note is saved first: Claude reads the file
+                ahead: go => { view.flush(false); win.whenSaved(go) }
+                onHide: win.showClaude(false)
+                onLeave: view.forceActiveFocus()
+                onUndoAsked: back => win.undoClaude(!back)
+                onOpenNote: id => win.openNote(id)
+                // Asked while it is hidden: said once, and the note's button says it until it is answered
+                onAskChanged: if (ask && !win.claudeShown) toast.show("Claude asks you something", { action: "Answer", run: () => win.showClaude(true), duration: 8000 })
             }
         }
 
@@ -310,6 +387,14 @@ ShellRoot {
     // Where the window is, and what is being written, over a reload on save (#4178)
     NotesKeep { id: place; win: win; store: store; view: view; list: list; nav: nav; search: search }
 
+    // What is written to Claude and not sent, on disk until it is (#5048)
+    AppDraft {
+        name: "notes"
+        value: claude.unsent
+        put: saved => { claude.putBack(saved); return true }
+        leave: () => win.quit()
+        onFailed: why => toast.show(why, { danger: true })
+    }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }

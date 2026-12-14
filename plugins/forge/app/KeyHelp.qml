@@ -34,7 +34,7 @@ QtObject {
             Shared.line("delete", "One of yours to the trash"),
             Shared.line("undo")] },
         { title: "A template's page", keys: [
-            ["⌘J", "To Claude, who changes it; in its field, hide Claude"],
+            Shared.line("claude", "To Claude, who changes it; in its field, hide it"),
             ["e  ↓", "Settings: its sizes and text, over the model"],
             ["Tab", "In Settings: the next field"],
             ["↑ ↓", "In a number: a step up or down"],

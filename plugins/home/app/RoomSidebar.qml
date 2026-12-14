@@ -25,6 +25,13 @@ AppSidebar {
         return ""
     }
     title: "Home"
+    property bool claudeButton: false    // one pane: the robot at the window's corner, as on the page
+    signal claudeAsked()
+    titleItems: AppIconButton {
+        visible: root.claudeButton
+        c: root.c; glyph: "bot"; glyphSize: 16; tip: "Arrange the pages with Claude"; keys: "⌘J"; tipAlign: "right"
+        onClicked: root.claudeAsked()
+    }
     // The logo as Tasks' and the others' (#3977): 19 px, its top 2 px over the page's line, the rows as there
     titleSize: 19
     titleY: c.top - (c.compact ? 0 : 2) - 2

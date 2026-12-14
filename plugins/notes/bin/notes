@@ -74,6 +74,7 @@ Usage: notes [command]
   mkdir FOLDER     a new folder (Work, Work/Plans) (--json)
   rmdir FOLDER     an empty folder taken away (--json)
   move NOTE FOLDER NOTE into FOLDER ("" for the top), made if it isn't there (--json)
+  chat can|show|say|stop|new  the conversation with Claude beside the open note (say -- TEXT)
   restore NAME…    back from the trash (the names trash --json gives)
   install          Notes among the desktop's apps (the installer), and ~/Notes
   uninstall        take it out again (your notes stay)
@@ -89,8 +90,8 @@ case ${1:-open} in
   find)      open_ready; ipc find "${*:2}" ;;
   show)      id=$(python3 "$NOTES_PY" read --json "${*:2}" | jq -r .id) || exit 1; open_ready; ipc pick "$id" ;;
   edit)      edit "${@:2}" ;;
-  list|search|read|folders) python3 "$NOTES_PY" "$@" ;;
-  create|append|unappend|write|discard|rename|unrename|refile|trash|mkdir|rmdir|move) python3 "$NOTES_PY" "$@"; changed ;;
+  list|search|read|folders|chat|current) python3 "$NOTES_PY" "$@" ;;
+  create|append|unappend|change|unchange|write|discard|rename|unrename|refile|trash|mkdir|rmdir|move) python3 "$NOTES_PY" "$@"; changed ;;
   restore)   "$APP_DIR/../../bin/nightdrive" files restore "${@:2}"; changed ;;   # trash's undo: back from the trash
   install)   install_app ;;
   uninstall) uninstall_app ;;

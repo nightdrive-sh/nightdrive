@@ -45,14 +45,16 @@ Item {
         title: page.t ? page.t.name : "Your own model"
         subtitle: page.form.made ? page.form.made.size.map(n => Math.round(n)).join(" × ") + " mm" : " "
         AppIconButton {
-            c: page.c; visible: page.claudeButton
-            glyph: "sparkles"; glyphSize: 16; tip: page.t && page.t.own ? "Change it with Claude" : "Change a copy with Claude"; keys: "⌘J"; tipAlign: "right"
-            onClicked: page.toClaude()
-        }
-        AppIconButton {
             c: page.c; visible: page.preview !== null && stage.shows
             glyph: "maximize"; glyphSize: 18; tip: "Full screen: the model alone"; keys: "f"; tipAlign: "right"
             onClicked: stage.enlarge()
+        }
+        // Last: the window's corner, as in every app (#5131)
+        ClaudeButton {
+            c: page.c; visible: page.claudeButton
+            asks: page.asks
+            tip: page.empty ? "Design it with Claude" : page.t && page.t.own ? "Change it with Claude" : "Change a copy with Claude"
+            onClicked: page.toClaude()
         }
     }
     PageBack { id: backButton; c: page.c; head: head; keys: "Esc"; onClicked: page.back() }

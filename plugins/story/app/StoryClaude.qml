@@ -8,7 +8,9 @@ ClaudeChat {
     required property var store
     command: store.command
     failure: "That didn't work: story log says why."
-    chat: store.project ? ["-p", store.project, "chat"] : []
+    canArgs: ["chat", "can"]
+    watches: true                       // the button says it when Claude asks while the pane is hidden
+    chat: can && store.project ? ["-p", store.project, "chat"] : []
     where: store.path
     emptyTitle: store.project ? "Ask Claude about " + store.project : "No story open"
     emptyText: store.project ? "It reads the overview and the characters before it answers: who someone is, "
