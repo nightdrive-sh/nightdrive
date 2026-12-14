@@ -28,8 +28,11 @@ MISSING = re.compile(r"^(.+) does not exist, skipping$")
 # restic's exit codes (0.17 and newer; an older one's 1 gives its own error line)
 NO_REPOSITORY, WRONG_PASSWORD = 10, 12
 # What ssh itself says, as restic passes it on ("subprocess ssh: box@host: Permission denied (publickey)."): restic's own
-# error line knows only that the connection closed
-SSH_SAID = re.compile(r"^subprocess ssh: (.+?)\s*$", re.M)
+# error line knows only that the connection closed. Not its warnings, which come on a connection that works too
+SSH_SAID = re.compile(r"^subprocess ssh: (?!\*\*|Warning:)(.+?)\s*$", re.M)
+NO_SESSION = "unable to start the sftp session"
+# Seconds setup waits for the repository to open: with wrong S3 keys restic tries again for minutes without a word
+OPEN_TIMEOUT = 60
 
 
 class Missing(RuntimeError):
@@ -104,32 +107,33 @@ def tags(tag):
     return [tag, mt] if mt else [tag]
 
 
-def exists(cfg):
-    """True when the repository has been initialised (restic cat config reads its config file)."""
-    return run(cfg, ["cat", "config"], check=False).returncode == 0
-
-
 def why_not(cfg):
-    """Why the repository can't be opened, in a sentence; None when it can. restic's exit code tells a wrong password
-    from no repository and from a server that turns us away: a new computer whose key the server doesn't know yet was
-    told its password was wrong (#1614)."""
-    r = run(cfg, ["cat", "config"], check=False)
+    """(kind, why the repository can't be opened, in a sentence); (None, None) when it can. kind: "none" (no
+    repository there), "password", "timeout" or "other". restic's exit code tells a wrong password from no repository
+    and from a server that turns us away: a new computer whose key the server doesn't know yet was told its password
+    was wrong (#1614)."""
+    try:
+        r = subprocess.run([binary(), "cat", "config"], env=env(cfg), text=True, stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=OPEN_TIMEOUT)
+    except subprocess.TimeoutExpired as e:
+        err = e.stderr or b""       # bytes even with text=True
+        last = last_error(err.decode(errors="replace") if isinstance(err, bytes) else err)
+        return "timeout", "The repository didn't open in %d seconds%s" % (OPEN_TIMEOUT, ": " + last if last else ".")
     if not r.returncode:
-        return None
+        return None, None
     if r.returncode == NO_REPOSITORY:
-        return "There is no repository at %s." % cfg["repository"]
+        return "none", "There is no repository at %s." % cfg["repository"]
     if r.returncode == WRONG_PASSWORD:
-        return "That isn't the password of the repository at %s." % cfg["repository"]
-    said = SSH_SAID.findall(r.stderr or "")
-    text = "Can't open the repository: %s" % (
-        said[-1] if said else last_error(r.stderr or "") or "restic's exit code %d" % r.returncode)
-    if cfg["repository"].startswith("sftp:"):
-        rest = cfg["repository"][len("sftp:"):]
-        # sftp takes both of restic's forms: user@host, and sftp://user@host:port
-        host = "sftp://" + urlparse("sftp:" + rest).netloc if rest.startswith("//") else rest.split(":", 1)[0]
-        text += ("\nLog in to the server once by hand (sftp %s): that asks whether to trust it, and shows whether it has "
-                 "this computer's SSH key." % host)
-    return text
+        return "password", "That isn't the password of the repository at %s." % cfg["repository"]
+    error = last_error(r.stderr) or "restic's exit code %d" % r.returncode
+    if NO_SESSION not in error:
+        return "other", "Can't open the repository: %s" % error
+    said = SSH_SAID.findall(r.stderr)
+    rest = cfg["repository"][len("sftp:"):]
+    # sftp takes both of restic's forms: user@host, and sftp://user@host:port
+    host = "sftp://" + urlparse("sftp:" + rest).netloc if rest.startswith("//") else rest.split(":", 1)[0]
+    return "other", ("Can't open the repository: %s\nLog in to the server once by hand (sftp %s): that asks whether to "
+                     "trust it, and shows whether it has this computer's SSH key." % (said[-1] if said else error, host))
 
 
 def init(cfg):

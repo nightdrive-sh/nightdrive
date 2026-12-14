@@ -342,16 +342,17 @@ def cmd_setup(a):
             keyring_store(a.repository, had)
         elif stored:
             keyring_clear(a.repository)
-    if not password_cmd and (not had or (a.existing and not restic.exists(cfg))):
+    kind, why = restic.why_not(cfg) if password_cmd or had else ("password", None)
+    if not password_cmd and (not had or (a.existing and kind == "password")):
         password = getpass.getpass("The repository's password: ") if a.existing else new_password()
         keyring_store(a.repository, password)
         generated, stored = (None if a.existing else password), True
-    if restic.exists(cfg):
+        kind, why = restic.why_not(cfg)
+    if not kind:
         print("Using the repository at %s." % a.repository)
-    elif a.existing:
-        why = restic.why_not(cfg)       # before undo, which takes the password away
+    elif a.existing or kind == "timeout":
         undo()
-        print(why or "Can't open the repository: try again.", file=sys.stderr)
+        print(why, file=sys.stderr)
         return 1
     else:
         try:

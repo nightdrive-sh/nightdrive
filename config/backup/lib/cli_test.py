@@ -226,12 +226,28 @@ class Whole(unittest.TestCase):
         # A new computer whose key the server doesn't have (#1614): what ssh said, and no word of the password
         said = ("subprocess ssh: box@box: Permission denied (publickey).\n"
                 "Fatal: unable to open repository at sftp:me@box:/x: unable to start the sftp session\n")
-        failed = subprocess.CompletedProcess([], 1, "", said)
-        with mock.patch.object(restic, "run", return_value=failed):
-            why = restic.why_not({"repository": "sftp:me@box:/x"})
+        why = self.why_not(said)
         self.assertTrue(why.startswith("Can't open the repository: box@box: Permission denied (publickey)."), why)
         self.assertIn("(sftp me@box)", why)
         self.assertNotIn("password", why)
+
+    def test_ssh_warning_does_not_hide_restics_error(self):
+        # ssh warns on every connection to an older server: the repository's own trouble is restic's line
+        why = self.why_not("subprocess ssh: ** The server may need to be upgraded.\n"
+                           "Fatal: config cannot be loaded: permission denied\n")
+        self.assertEqual(why, "Can't open the repository: Fatal: config cannot be loaded: permission denied")
+
+    def test_wrong_keys_tried_for_minutes_stop_the_setup(self):
+        slow = subprocess.TimeoutExpired([], 60, stderr=b"Load(<config/0>) failed: InvalidAccessKeyId\n")
+        with mock.patch.object(restic.subprocess, "run", side_effect=slow):
+            kind, why = restic.why_not({"repository": "s3:https://x/y", "password-cmd": "echo pw"})
+        self.assertEqual(kind, "timeout")
+        self.assertIn("InvalidAccessKeyId", why)
+
+    def why_not(self, stderr):
+        failed = subprocess.CompletedProcess([], 1, "", stderr)
+        with mock.patch.object(restic.subprocess, "run", return_value=failed):
+            return restic.why_not({"repository": "sftp:me@box:/x", "password-cmd": "echo pw"})[1]
 
     @unittest.skipIf(os.geteuid() == 0, "root writes into a read-only folder")
     def test_folder_not_made_is_not_an_existing_repository(self):

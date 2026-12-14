@@ -116,19 +116,19 @@ keys are inside the backup.
    git ls-files --others --exclude=__pycache__
    ```
 
-5. **Move the files into place**, all but Nightdrive's own folder and what belongs to the old computer (its screens, its
-   mouse wheel, its backups' state), and reboot at once, so that no program writes its new settings over the old ones:
+5. **Move the files into place**, all but Nightdrive's own folder and what belongs to the old computer: its screens and
+   mouse wheel, its backups' state and timer, and what its Hub sync last saw (without it the first sync only adds, and
+   never deletes). It takes no more space, and reboots at once, so that no program writes its new settings over the old:
 
    ```sh
-   cd ~/restored$HOME
-   s=/.local/state/nightdrive
-   rsync -aHX --remove-source-files --exclude=/dotfiles --exclude=$s/backup --exclude=$s/display \
-     --exclude=$s/arrangement --exclude=$s/virtual-displays --exclude=$s/mouse-scroll ./ ~/
-   ~/dotfiles/link.sh
-   sudo reboot
+   cd ~/restored$HOME && s=/.local/state/nightdrive &&
+   rsync -aHX --link-dest="$PWD" --exclude=/dotfiles --exclude=$s/{backup,hub,display,arrangement} \
+     --exclude=$s/{virtual-displays,mouse-scroll} \
+     --exclude=/.config/systemd/user/timers.target.wants/nightdrive-backup.timer ./ ~/ &&
+   ~/dotfiles/link.sh && sudo reboot
    ```
 
-   rsync's *failed to remove* is about a read-only folder: its files were copied all the same.
+   If it stops with an error, see to that (a full disk) and run it again before you reboot.
 
 6. **Install the programs** you had and this computer doesn't. Look through `missing.txt` first: on a different kind
    of computer, take out kernels and drivers.
@@ -137,24 +137,25 @@ keys are inside the backup.
    cd ~/restored$HOME/.local/state/nightdrive/backup/programs
    comm -13 <(dnf repoquery --userinstalled --queryformat '%{name}\n' | sort) <(sort dnf.txt) > ~/missing.txt
    sudo dnf install --skip-unavailable $(cat ~/missing.txt)
-   flatpak install --user flathub $(cat flatpak.txt)
+   for app in $(cat flatpak.txt); do flatpak install --user -y flathub "$app"; done
    ```
 
-   dnf names those it can't find: they came from a repository of their own (RPM Fusion, a COPR), which you add first.
-7. **Look around**, then remove what is left of the restore and turn the daily backup on:
+   Both name what they can't find: it came from a repository of its own (RPM Fusion, a COPR), which you add first.
+7. **Look around**, then remove the restored copy and turn the daily backup on (only the folders' rights are changed, as
+   the files are the same ones as in your home):
 
    ```sh
-   chmod -R u+w ~/restored && rm -rf ~/restored
+   find ~/restored -type d -exec chmod u+w {} + && rm -rf ~/restored
    nightdrive backup timer on
    ```
 
 **What doesn't come back**: `/etc` (Wi-Fi networks, printers, other dnf repositories, a plugin's part there: run
 `nightdrive plugins install ID` again), and what the backup leaves out: caches, Steam's games, Garage's VMs, speech and
-language models. Log in to Tailscale again.
+language models. Log in to Tailscale again. A note or task deleted after the backup may come back from it.
 
 **The old computer's backups** stay in the repository, apart from the new one's. With another name for the new computer
-nothing prunes them: `nightdrive backup restic forget --host OLD --keep-last 1 --prune` leaves only the last. With the
-same name the weekly prune thins them as before. `restore` without an id takes this computer's own latest, so give the id
+nothing prunes them: `nightdrive backup restic forget --host OLD --keep-last 1 --prune` leaves only the last (not if
+another computer in use has that name too: its backups would go as well). With the same name the weekly prune thins them as before. `restore` without an id takes this computer's own latest, so give the id
 when you want the old one's.
 
 **Was the old one stolen?** Its SSH keys came back with your home: make new ones, and take the old ones off the servers.
