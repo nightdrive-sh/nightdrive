@@ -33,9 +33,16 @@ json.dump(keys, open(path, "w"))
 """
 
 
+# dnf and flatpak print what the test wrote beside them (dnf.out, flatpak.out), and fail without it: the lists of
+# programs (programs.py) are never this machine's
+FAKE_LISTER = """#!/bin/sh
+exec cat "$0.out"
+"""
+
+
 def isolate(prefix):
-    """A temporary folder with home/ as HOME, the desktop's bus taken away and the fake secret-tool first on PATH.
-    Returns the folder."""
+    """A temporary folder with home/ as HOME, the desktop's bus taken away and the fake secret-tool, dnf and
+    flatpak first on PATH. Returns the folder."""
     tmp = tempfile.mkdtemp(prefix=prefix)
     os.environ["HOME"] = os.path.join(tmp, "home")
     for var in BUS_ENV:
@@ -44,9 +51,10 @@ def isolate(prefix):
     os.environ["NIGHTDRIVE_SIGNALS"] = "/bin/true"      # backup.done/failed go nowhere
     bindir = os.path.join(tmp, "bin")
     os.makedirs(bindir)
-    tool = os.path.join(bindir, "secret-tool")
-    with open(tool, "w") as f:
-        f.write(FAKE_SECRET_TOOL)
-    os.chmod(tool, stat.S_IRWXU)
+    for name, text in (("secret-tool", FAKE_SECRET_TOOL), ("dnf", FAKE_LISTER), ("flatpak", FAKE_LISTER)):
+        tool = os.path.join(bindir, name)
+        with open(tool, "w") as f:
+            f.write(text)
+        os.chmod(tool, stat.S_IRWXU)
     os.environ["PATH"] = bindir + os.pathsep + os.environ.get("PATH", "")
     return tmp

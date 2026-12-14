@@ -74,6 +74,10 @@ they go. Everything at once (a new computer) is `restore`, below.
 - **What it leaves out** is in `~/.config/nightdrive/backup-excludes.txt` (caches, the trash, Flatpak and Steam,
   Garage's VMs, Podman's images but not its volumes, downloaded speech and language models; yours to edit), and other
   disks and network mounts always. The file is written once: a later default doesn't change yours.
+- **The programs installed** are listed in the backup, as the programs themselves aren't in it: your dnf packages in
+  `~/.local/state/nightdrive/backup/programs/dnf.txt` and the Flatpak apps in `flatpak.txt` beside it, a name a line,
+  as `dnf install` and `flatpak install` take them. They go along with other folders than your home (`path =`) too.
+  Web apps and plugins come back with the home folder. `/etc` isn't backed up.
 - **What it keeps**: 7 daily, 8 weekly, 24 monthly and 10 yearly snapshots, pruned weekly (`keep-daily =` … in the
   settings). Each computer's own, and each set of paths apart, so computers sharing a repository (even of the same
   name) never prune each other's. Monthly, 5 % of the data is read back to check it.

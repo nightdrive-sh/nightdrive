@@ -35,6 +35,7 @@ import conf  # noqa: E402
 import restic  # noqa: E402
 import backup_signal  # noqa: E402
 import kept  # noqa: E402
+import programs  # noqa: E402
 import running  # noqa: E402
 import versions  # noqa: E402
 
@@ -138,7 +139,8 @@ def run_backup(only_if_due=False):
                 st.update(state="waiting", error="the keyring is locked")
             else:
                 restic.reachable(cfg)
-                summary = restic.backup(cfg, conf.ensure_excludes(), TAG, running.progress)
+                programs.save()
+                summary = restic.backup(programs.with_lists(cfg), conf.ensure_excludes(), TAG, running.progress)
                 files = summary.pop("unreadable_files")
                 st.update(state="ok", last_ok=conf.now(), summary=summary)
                 for_later(kept.save_unreadable, cfg, files)
