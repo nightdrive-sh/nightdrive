@@ -1,16 +1,40 @@
 # Chat
 
 Channels and conversations with one person in one window: talk with people about what you like, without knowing
-anything about IRC, servers or commands. **A prototype**: its channels, people and messages are made up, and nothing
-reaches a network yet (#5147). It has no `plugin.conf` yet, so it is offered nowhere and its command isn't linked:
-open it with `qs -p plugins/chat/app`, or `plugins/chat/bin/chat demo` to skip the first start.
+anything about IRC, servers or commands. **A prototype**, on real networks (#5149): a
+[soju](https://codeberg.org/emersion/soju) on this computer stays on them for you, keeps the history, and keeps
+receiving while the window is closed. It has no `plugin.conf` yet, so it is offered nowhere and its command isn't
+linked: open it with `plugins/chat/bin/chat`; `chat demo` shows a made-up world instead, for pictures.
 
 - The sidebar has your channels in one list, whatever network each is on, then a small divider and your conversations with one person. A count is unread lines; a filled badge, a line naming you (or anything from one person). A network's name shows small only beside two channels with the same name.
 - A channel reads quietly, its messages as a feed's posts (a round mark with the initial, the name bold and how long ago, a line between people): joins and leaves folded into one line, one person's lines under one name, a New line where you left off, a divider for each day. Who is here is a panel on the right (`w`), and a click on a name messages that person.
 - A conversation with one person shows as bubbles, as a phone's messages; ⋯ › As a channel shows it as a channel does, to compare. It says when the other one isn't here (a message wouldn't reach them), and that it isn't end-to-end encrypted.
-- Find a channel (`/`, the + by the title): one search over every network, the biggest first. Add a server… is last.
-- The first start asks for a nickname, then offers #nightdrive and a few more to join.
+- Find a channel (`/`, the + by the title): one search over every network, the biggest first, from a list of their channels fetched at most once a day (the first time takes up to a minute). Channels with fewer than three people aren't listed. Add a server… is last, and not there yet.
+- The first start asks for a nickname, then offers #nightdrive and a few more to join. A network is connected only once you join a channel on it.
+- A message to someone who isn't on the network isn't kept for them: Chat says it wasn't delivered.
 - In a narrow window the parts take turns: up to 1000 px who is here comes in the sidebar's place, and below 620 px one part shows at a time (`Esc` back to the list).
+
+## Networks
+
+Libera, OFTC, Rizon, DALnet and hackint: those whose TLS certificate checks out. EFnet (self-signed) and QuakeNet (no
+TLS) are left out for now, and so are IRCnet and Undernet, whose servers checked on 14.12.2026 didn't offer a TLS
+certificate for their own name. The list is `backend/networks.json`.
+
+### Who sees your address
+
+Chat connects from this computer, so the networks see its internet address, and on some so do the people there (in
+a name's details), which tells roughly where you are. The first start says so in one line.
+
+| Network | What others see | How it is hidden |
+| --- | --- | --- |
+| Libera | your address | a cloak with a registered account (automatic for new ones with a verified email) |
+| OFTC | your address | a registered account and NickServ `SET CLOAK ON` |
+| hackint | not documented, taken as your address | a registered account and HostServ |
+| Rizon | only your provider's name (+x, automatic) | a vhost asked from staff |
+| DALnet | nothing (+H, automatic) | |
+
+Sources: libera.chat/guides/cloaks, oftc.net/UserCloaks, hackint.org/faq, wiki.rizon.net (User Modes, VHost),
+dal.net/kb 450 (read 14.12.2026). Registering a name isn't in Chat yet.
 
 ## Keys
 
@@ -31,5 +55,12 @@ open it with `qs -p plugins/chat/app`, or `plugins/chat/bin/chat demo` to skip t
 | Command | |
 | --- | --- |
 | `chat` | Open Chat, or bring it forward |
-| `chat demo [NICK]` | Open it as after a while of use: every channel and conversation, the first start skipped |
+| `chat demo [NICK]` | Open it with a made-up world, as after a while of use (for pictures): the connection stops until `chat restart` |
 | `chat restart`, `chat quit`, `chat log` | After a change to the app; quit; its log |
+
+## Where things are
+
+`backend/chatd.py` is the window's connection (its README); soju's data, the nickname and the search's list are in
+`~/.local/share/nightdrive/chat`. soju runs as the user unit `nightdrive-chat-soju`, started by opening Chat (not at
+login yet): `systemctl --user stop nightdrive-chat-soju` takes Chat off the networks. soju and sojuctl are built by
+`backend/build-poc.sh` into `~/.cache/nightdrive/chat/bin`; without them Chat says so.

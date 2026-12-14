@@ -174,6 +174,25 @@ class ChatdTest(unittest.TestCase):
         finally:
             d.stop()
 
+    def test_own_soju_in_its_folder(self):
+        """Without --addr chatd keeps a soju of its own: started (no systemd here: the tests have no desktop), an
+        account made once and kept 0600, and the same account the next time."""
+        from soju_service import Soju
+        home = os.path.join(self.tmp, "own")
+        soju = Soju(home)
+        try:
+            user, password = soju.ensure()
+            self.assertEqual(0o600, os.stat(soju.account).st_mode & 0o777)
+            self.assertEqual(0o700, os.stat(soju.dir).st_mode & 0o777)
+            import ircclient
+            ircclient.Bouncer(soju.addr, user, password).close()
+            self.assertEqual((user, password), Soju(home).ensure())     # running: found, not started again
+        finally:
+            if soju.proc:
+                soju.proc.terminate()
+                soju.proc.wait(5)
+        self.assertIsNotNone(soju.proc, "started by systemd-run: a test mustn't reach the user's systemd")
+
     def test_split(self):
         import network
         parts = network.split("word " * 200, 100)

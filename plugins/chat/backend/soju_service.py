@@ -36,6 +36,7 @@ class Soju:
         self.admin = os.path.join(self.dir, "admin.sock")
         self.account = os.path.join(self.dir, "account")
         self.addr = "unix:" + self.sock
+        self.proc = None        # the soju started here without systemd (tests stop it)
 
     def missing(self):
         """Why soju can't run here ('' when it can)."""
@@ -85,14 +86,16 @@ class Soju:
     def _start(self):
         cmd = [find("soju"), "-config", self.conf]
         if shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR"):
-            # A unit of the user's own: it outlives the window and shows in `systemctl --user status`
+            # A unit of the user's own: it outlives the window and shows in `systemctl --user status`. One left
+            # stuck (its socket not answering) is stopped first, or the name would be taken
+            subprocess.run(["systemctl", "--user", "stop", UNIT], capture_output=True, timeout=20)
             r = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit", UNIT,
                                 "-p", "Description=Chat's IRC bouncer (soju)", *cmd],
                                capture_output=True, text=True, timeout=20)
             if r.returncode == 0:
                 return
         log = open(os.path.join(self.dir, "log"), "a")
-        subprocess.Popen(cmd, cwd=self.dir, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+        self.proc = subprocess.Popen(cmd, cwd=self.dir, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                          start_new_session=True)
 
     @staticmethod

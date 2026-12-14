@@ -6,8 +6,8 @@ import qs
 import qs.kit
 
 // Chat (#5146, #5147): channels and conversations with one person in one window, made easy for someone who has never
-// used IRC: no servers, no commands. A prototype with made-up content (FakeChat), to click through before the real
-// connection (#5148, #5149) takes its place behind the same interface. The sidebar on the left (ChatSidebar), the
+// used IRC: no servers, no commands. The connection is IrcChat (#5149: soju on this computer, through
+// ../backend/chatd.py); `chat demo` fills it with FakeChat's made-up world instead, for pictures (#5147). The sidebar on the left (ChatSidebar), the
 // conversation open (ConversationView) or Find a channel (FindView) in the middle, who is here (PeoplePanel) on the
 // right; the first start (Welcome) over them all. In a narrow window they take turns (Panes.qml). The top right
 // corner is kept for Claude's robot, and ⌘J for Claude, as in every app.
@@ -22,7 +22,7 @@ ShellRoot {
 
         AppLook { id: c; compact: win.width < 900 }
         readonly property QtObject look: c
-        FakeChat { id: chat }
+        IrcChat { id: chat }
         Store { id: store; chat: chat }
         KeyHelp { id: keyHelp }
         Panes { id: panes; width: win.width; channel: store.channel !== null }
@@ -34,6 +34,11 @@ ShellRoot {
                 if (id === store.picked && store.view === "conv" && panes.main) return
                 toast.show(from + ": " + text, { action: "Open", run: () => win.open(id, true) })
             }
+            // A message not delivered, a channel not joined, the connection's state: said, and gone
+            function onFailed(text) { toast.show(text) }
+            // Opened again: the keys to the sidebar (the first start's field isn't there to take them)
+            function onLoadedChanged() { if (chat.started) win.toSide(); else welcome.focusNow() }
+            function onStatusChanged() { if (chat.status) toast.show(chat.status) }
         }
 
         // The keys: in the sidebar (rows), in the field (writing), in the search (find)
@@ -49,8 +54,15 @@ ShellRoot {
         // What is written and not sent stays with its conversation
         property var drafts: ({})
         property string draftOf: ""
+        // The first row open once soju has told the rows, as the window opens
+        property bool firstPicked: false
         Connections {
             target: store
+            function onRowsChanged() {
+                if (win.firstPicked || !chat.started || store.picked || !store.rows.length) return
+                win.firstPicked = true
+                store.pickAt(0)
+            }
             function onPickedChanged() {
                 if (win.draftOf) win.drafts[win.draftOf] = conv.field.text
                 win.draftOf = store.picked
@@ -64,6 +76,7 @@ ShellRoot {
         }
         function find() {
             store.view = "find"
+            chat.wantDirectory()
             findView.reset()
             panes.go("main")
             Qt.callLater(findView.focusField)
@@ -146,7 +159,10 @@ ShellRoot {
         IpcHandler {
             target: "chat"
             // Everything at once, as after a while of use: for the pictures and a quick look
-            function demo(nick: string): void { chat.demo(nick || "aurora"); store.pickAt(0); win.toSide() }
+            function demo(nick: string): void {
+                if (!chat.demo) { store.picked = ""; chat.showDemo(nick || "aurora") }
+                store.pickAt(0); win.toSide()
+            }
             function open(name: string): void {
                 const id = store.rows.map(r => r.id).find(x => x.endsWith("/" + name.toLowerCase()))
                 if (id) win.open(id, false)
@@ -263,7 +279,7 @@ ShellRoot {
                     onePane: panes.onePane
                     onPicked: r => win.joined(r)
                     onAddServer: serverPrompt.ask("Add a server", "", address => {
-                        if (address) toast.show("The prototype has no connection yet: " + address + " would be added here (#5149)")
+                        if (address) toast.show("Chat can't add a server of your own yet: only the networks in the search")
                     }, -1, "For a place not in the search: its address, as chat.example.org")
                     onBack: win.fromFind()
                 }
@@ -293,7 +309,7 @@ ShellRoot {
         Welcome {
             id: welcome
             anchors.fill: parent
-            visible: !chat.started
+            visible: chat.loaded && !chat.started
             c: win.look
             chat: chat
             onDone: (nick, picks) => {
@@ -326,17 +342,15 @@ ShellRoot {
         Component.onCompleted: Qt.callLater(welcome.focusNow)
     }
 
-    // Over a reload (a change to the app's QML): the made-up world as it was, the first start not asked again
+    // Over a reload (a change to the app's QML): the conversation open and its look; the made-up world as it was. The
+    // real one comes back from soju by itself (chatd runs anew), the row open once it is there again.
     AppKeep {
         name: "chat"
-        state: ({ me: chat.me, channels: chat.channels.map(x => [x.network, x.name]),
-                  people: chat.conversations.map(x => [x.network, x.nick]), picked: store.picked, look: store.personLook })
+        state: ({ demo: chat.demo, me: chat.me, picked: store.picked, look: store.personLook })
         onLoaded: k => {
-            if (!k || !k.me) return
-            chat.me = k.me
-            for (const x of k.channels) chat.join(x[0], x[1])
-            for (const x of k.people) chat.talkTo(x[1], x[0])
-            store.personLook = k.look
+            if (!k) return
+            store.personLook = k.look || "bubbles"
+            if (k.demo && k.me) chat.showDemo(k.me)
             if (k.picked) store.pick(k.picked)
             win.toSide()
         }

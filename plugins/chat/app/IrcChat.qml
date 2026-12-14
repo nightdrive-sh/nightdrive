@@ -1,0 +1,296 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "Fake.js" as Fake
+import "Nick.js" as Nick
+
+// The real connection (#5149), behind FakeChat's interface (its comment lists it), so the window doesn't change. It
+// runs ../backend/chatd.py and keeps what it tells in memory: chatd speaks to soju, which stays on the networks and
+// keeps the history, so the window has nothing of its own to save and gets everything anew when opened again.
+// Beyond FakeChat's: loaded (chatd has said hello), status (connecting, or why it can't), directoryNote and
+// wantDirectory() for the search, addressNote (who sees this computer's address), failed(text) (a message not
+// delivered, a channel not joined); showDemo(nick) fills it with FakeChat's made-up world instead, for pictures.
+QtObject {
+    id: root
+    property string me: ""
+    readonly property bool started: me !== ""
+    property bool loaded: false
+    property string status: ""
+    property var channels: []
+    property var conversations: []
+    property int revision: 0
+    signal arrived(string id, string from, string text)
+    signal failed(string text)
+
+    property var nets: ({})             // key → { name, address: shown | partly | hidden }
+    property var suggested: []
+    property var directory: []          // [{ network, name, people, topic }], biggest first
+    property bool fetching: false
+    readonly property string directoryNote: fetching && !directory.length
+        ? "Fetching the channels from the networks, a moment…" : ""
+
+    // id → { network, target, lines, read, marker, ids, names, away }
+    property var log: ({})
+
+    // Said before the first connection, calmly: what others on the networks see of this computer
+    readonly property string addressNote: {
+        const by = w => Object.keys(nets).filter(k => nets[k].address === w).map(k => nets[k].name)
+        const list = l => l.join(", ").replace(/, ([^,]*)$/, " and $1")
+        const shown = by("shown"), hidden = by("hidden"), partly = by("partly")
+        if (!shown.length) return ""
+        const rest = (hidden.length ? list(hidden) + (hidden.length > 1 ? " hide it" : " hides it") : "")
+            + (hidden.length && partly.length ? "; " : "") + (partly.length ? list(partly) + " shows only your provider's name" : "")
+        return "Chat connects from this computer: others on " + list(shown)
+            + " can see its internet address, which tells roughly where you are." + (rest ? " " + rest + "." : "")
+    }
+
+    property bool demo: false
+    property Process proc: Process {
+        command: ["python3", Quickshell.shellDir + "/../backend/chatd.py"]
+        running: true
+        stdinEnabled: true
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: data => { try { root.handle(JSON.parse(data)) } catch (e) { console.warn("chat:", e, data.slice(0, 200)) } }
+        }
+        stderr: SplitParser { onRead: data => console.warn("chatd:", data) }
+        onExited: code => { if (!root.demo) root.status = "Chat's connection stopped (" + code + "): chat restart opens it again" }
+    }
+    function cmd(c) { if (!demo) proc.write(JSON.stringify(c) + "\n") }
+
+    function networkName(n) { return nets[n] ? nets[n].name : n }
+    function idOf(network, name) { return network + "/" + name.toLowerCase() }
+    function isChannel(name) { return /^[#&]/.test(name) }
+    function changed() { revision++ }
+    function entry(network, target) {
+        const id = idOf(network, target)
+        if (!log[id]) log[id] = { network: network, target: target, lines: [], read: 0, marker: "", ids: {}, names: [], away: [] }
+        return log[id]
+    }
+
+    // -- what chatd tells
+    function handle(e) {
+        const net = e.network
+        switch (e.event) {
+        case "hello":
+            nets = e.networks; suggested = e.suggested; me = e.nick; loaded = true; break
+        case "status": status = e.text; break
+        case "down": failed("Couldn't connect to " + networkName(net) + ": " + e.why); break
+        case "joined": addChannel(net, e.channel); break
+        case "parted":
+            channels = channels.filter(c => c.id !== idOf(net, e.channel))
+            if (e.why) failed(e.why)
+            changed(); break
+        case "topic": patchChannel(net, e.channel, { topic: e.topic }); break
+        case "names": {
+            const l = entry(net, e.channel)
+            l.names = e.nicks; l.away = e.away
+            patchChannel(net, e.channel, { people: e.nicks.length }); break
+        }
+        case "member": {
+            const l = entry(net, e.channel)
+            if (e.kind === "join" && l.names.indexOf(e.nick) < 0) l.names = l.names.concat([e.nick])
+            if (e.kind === "part") l.names = l.names.filter(n => n !== e.nick)
+            push(l, { from: e.nick, text: "", time: new Date().toISOString(), kind: e.kind })
+            patchChannel(net, e.channel, { people: l.names.length }); break
+        }
+        case "away":
+            for (const id in log) if (log[id].network === net && log[id].names.length) {
+                const a = log[id].away.filter(n => n !== e.nick)
+                log[id].away = e.away ? a.concat([e.nick]) : a
+            }
+            changed(); break
+        case "here":
+            conversations = conversations.map(c => c.network === net && c.nick.toLowerCase() === e.nick.toLowerCase()
+                                              ? Object.assign({}, c, { here: e.here }) : c)
+            break
+        case "conversation": addConversation(net, e.nick); break
+        case "msg": message(e); break
+        case "history": history(e); break
+        case "marker": {
+            const l = log[idOf(net, e.target)]
+            if (l) { l.marker = e.time; l.read = Math.max(l.read, readUpTo(l)); changed() }
+            break
+        }
+        case "failed": failed(e.why); break
+        case "directory": directory = e.channels; fetching = !!e.fetching; break
+        }
+    }
+
+    function addChannel(net, name) {
+        entry(net, name)
+        if (channels.some(c => c.id === idOf(net, name))) return
+        const d = directory.find(c => c.network === net && c.name.toLowerCase() === name.toLowerCase())
+        channels = channels.concat([{ id: idOf(net, name), name: name, network: net, networkName: networkName(net),
+                                      topic: d ? d.topic : "", people: d ? d.people : 0 }])
+        changed()
+    }
+    function patchChannel(net, name, what) {
+        channels = channels.map(c => c.id === idOf(net, name) ? Object.assign({}, c, what) : c)
+        changed()
+    }
+    function addConversation(net, nick) {
+        entry(net, nick)
+        if (conversations.some(c => c.id === idOf(net, nick))) return false
+        conversations = conversations.concat([{ id: idOf(net, nick), nick: nick, network: net,
+                                                networkName: networkName(net), here: true }])
+        changed()
+        return true
+    }
+    function push(l, line) {
+        if (line.id && l.ids[line.id]) return false
+        if (line.id) l.ids[line.id] = true
+        l.lines.push(line)
+        if (line.from === me) l.read = l.lines.length      // one's own, from here or another device: read
+        changed()
+        return true
+    }
+    function message(e) {
+        const person = !isChannel(e.target)
+        if (person && addConversation(e.network, e.target)) cmd({ cmd: "talk", network: e.network, nick: e.target })
+        const l = entry(e.network, e.target)
+        if (!person && !channels.some(c => c.id === idOf(e.network, e.target))) return
+        const line = { from: e.from, text: e.text, time: e.time || new Date().toISOString(), kind: e.kind, id: e.id }
+        if (push(l, line) && e.from !== me) arrived(idOf(e.network, e.target), e.from, e.text)
+    }
+    // The latest lines, read up to the marker; the lines that came live meanwhile kept after them
+    function history(e) {
+        const l = entry(e.network, e.target)
+        const ids = {}
+        for (const m of e.lines) if (m.id) ids[m.id] = true
+        const live = l.lines.filter(m => !m.id || !ids[m.id]).filter(m => !e.lines.length || m.time > e.lines[e.lines.length - 1].time)
+        // Read up to the marker; without one, up to what was seen here, and a channel just joined has nothing new
+        const seenTo = l.read > 0 ? l.lines[l.read - 1].time : ""
+        l.lines = e.lines.concat(live)
+        l.ids = {}
+        for (const m of l.lines) if (m.id) l.ids[m.id] = true
+        l.marker = e.marker || (seenTo > l.marker ? seenTo : l.marker)
+        l.read = e.marker || seenTo ? readUpTo(l) : isChannel(l.target) ? l.lines.length : 0
+        changed()
+    }
+    function readUpTo(l) {
+        let n = 0
+        while (n < l.lines.length && l.lines[n].time <= l.marker) n++
+        return n
+    }
+
+    // -- the interface
+    function messages(id) { return log[id] ? log[id].lines : [] }
+    function read(id) { return log[id] ? log[id].read : 0 }
+    function seen(id) {
+        const l = log[id]
+        if (!l || l.read === l.lines.length) return
+        l.read = l.lines.length
+        const last = l.lines.length ? l.lines[l.lines.length - 1].time : ""
+        if (last > l.marker) { l.marker = last; cmd({ cmd: "seen", network: l.network, target: l.target, time: last }) }
+        changed()
+    }
+    function unread(id) {
+        const l = log[id]
+        return l ? l.lines.slice(l.read).filter(m => (m.kind === "msg" || m.kind === "action") && m.from !== me).length : 0
+    }
+    function mentions(id) {
+        const l = log[id]
+        if (!l) return 0
+        if (!isChannel(l.target)) return unread(id)
+        return l.lines.slice(l.read).filter(m => m.from !== me && named(m.text)).length
+    }
+    function named(text) { return Nick.names(text, me) }
+
+    function people(id) {
+        const l = log[id]
+        if (!l) return []
+        return l.names.map(n => ({ nick: n, here: l.away.indexOf(n) < 0 }))
+    }
+    function person(nick, network) {
+        const c = conversations.find(x => x.id === idOf(network, nick))
+        if (c) return { nick: nick, here: c.here }
+        const inChannel = channels.some(ch => ch.network === network && (log[ch.id].names || []).indexOf(nick) >= 0)
+        return { nick: nick, here: inChannel }
+    }
+
+    function send(id, text) {
+        const l = log[id]
+        if (!l || !text.trim()) return
+        if (demo) {
+            const action = text.startsWith("/me ")
+            push(l, { from: me, text: action ? text.slice(4) : text, time: new Date().toISOString(), kind: action ? "action" : "msg" })
+            return
+        }
+        cmd({ cmd: "send", network: l.network, target: l.target, text: text })
+    }
+    function join(network, name) {
+        addChannel(network, name)
+        cmd({ cmd: "join", network: network, name: name })
+        return idOf(network, name)
+    }
+    function leave(id) {
+        const l = log[id]
+        if (!l) return
+        if (isChannel(l.target)) { cmd({ cmd: "part", network: l.network, name: l.target }); channels = channels.filter(c => c.id !== id) }
+        else { cmd({ cmd: "close", network: l.network, nick: l.target }); conversations = conversations.filter(c => c.id !== id) }
+        changed()
+    }
+    function talkTo(nick, network) {
+        addConversation(network, nick)
+        cmd({ cmd: "talk", network: network, nick: nick })
+        return idOf(network, nick)
+    }
+
+    // Biggest first, at most 200: the directory has tens of thousands; an empty search lists the biggest
+    function search(text) {
+        const q = text.trim().toLowerCase().replace(/^#+/, "")
+        const out = []
+        for (const c of directory) {
+            if (q && c.name.toLowerCase().indexOf(q) < 0 && c.topic.toLowerCase().indexOf(q) < 0) continue
+            out.push({ network: c.network, networkName: networkName(c.network), name: c.name, topic: c.topic,
+                       people: c.people, joined: channels.some(x => x.id === idOf(c.network, c.name)) })
+            if (out.length >= 200) break
+        }
+        return out
+    }
+    function wantDirectory() { cmd({ cmd: "directory" }) }
+    function suggestions() {
+        return suggested.map(s => {
+            const d = directory.find(c => c.network === s.network && c.name === s.name)
+            return { network: s.network, networkName: networkName(s.network), name: s.name, why: s.why, picked: s.picked,
+                     people: d ? d.people : 0 }
+        })
+    }
+    function start(nick, picks) {
+        me = nick
+        for (const p of picks) addChannel(p.network, p.name)
+        cmd({ cmd: "start", nick: nick, picks: picks.map(p => ({ network: p.network, name: p.name })) })
+    }
+
+    // The made-up world (Fake.js, through FakeChat), for pictures and a quick look: the connection stops, nothing is sent
+    property Component fakeKind: Component { FakeChat {} }
+    function showDemo(nick) {
+        demo = true
+        proc.running = false
+        const f = fakeKind.createObject(root)
+        f.demo(nick)
+        const n = {}
+        for (const k in Fake.NETWORKS) n[k] = { name: Fake.NETWORKS[k], address: "shown" }
+        nets = n
+        const made = {}
+        for (const c of f.channels) {
+            const l = f.log[c.id]
+            made[c.id] = { network: c.network, target: c.name, lines: l.lines, read: l.read, marker: "", ids: {},
+                           names: l.here.concat(l.away), away: l.away.slice() }
+        }
+        for (const c of f.conversations) {
+            const l = f.log[c.id]
+            made[c.id] = { network: c.network, target: c.nick, lines: l.lines, read: l.read, marker: "", ids: {}, names: [], away: [] }
+        }
+        log = made
+        directory = Fake.DIRECTORY
+        suggested = Fake.SUGGESTED
+        me = nick
+        channels = f.channels
+        conversations = f.conversations
+        loaded = true
+        f.destroy()
+        changed()
+    }
+}

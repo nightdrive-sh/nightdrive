@@ -173,11 +173,22 @@ Rectangle {
                         anchors.right: parent.right; anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
-                        text: pick.modelData.people + " people"
+                        text: pick.modelData.people ? pick.modelData.people + " people" : ""
                         font.family: root.c.font; font.pixelSize: Theme.size.small
                         color: root.c.faint
                     }
                 }
+            }
+            // Before the first connection, calmly: who sees this computer's address (#5149)
+            Text {
+                visible: root.stepAt === 1 && text !== ""
+                Layout.fillWidth: true
+                Layout.topMargin: 20
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: root.chat.addressNote
+                font.family: root.c.font; font.pixelSize: Theme.size.small
+                color: root.c.faint
             }
             RowLayout {
                 visible: root.stepAt === 1

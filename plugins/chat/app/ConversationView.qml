@@ -38,6 +38,10 @@ Item {
         // At the end, or the user's own line just sent: the end, to see it
         const end = list.atYEnd || list.contentHeight <= list.height || msgs.length > 0 && msgs[msgs.length - 1].from === chat.me
         const y = list.contentY
+        // The history came after the conversation opened (from soju, a moment later): where the user left off is
+        // known only now. And one's own lines right after that place are read: no New line before what one just sent
+        if (same && shownCount === 0 && msgs.length) readAt = chat.read(id)
+        while (readAt < msgs.length && msgs[readAt].from === chat.me) readAt++
         shownId = id
         shownCount = msgs.length
         lines = Lines.build(msgs, readAt, chat.me)

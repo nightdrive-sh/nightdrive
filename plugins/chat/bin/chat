@@ -1,6 +1,6 @@
 #!/bin/bash
 # chat: Nightdrive Chat (plugins/chat, README.md), channels and conversations with one person in one window. A
-# prototype with made-up content (#5147): no network yet.
+# prototype on real networks through soju on this computer (#5149); `chat demo` shows a made-up world instead.
 set -uo pipefail
 
 APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
@@ -18,13 +18,13 @@ usage() {
 Usage: chat [command]
 
   (none), open       open Chat, or bring it forward if it is open
-  demo [NICK]        open it as after a while of use: every channel and conversation, the first start skipped
+  demo [NICK]        open it with a made-up world, as after a while of use (the connection stops until restart)
   restart            close and open again (after a change to the app)
   quit               close Chat
   log                follow the app's log (QML errors show up here)
   help               this text
 
-A prototype with made-up content: nothing reaches a network yet.
+A prototype: it connects to real IRC networks once you join a channel.
 USAGE
 }
 

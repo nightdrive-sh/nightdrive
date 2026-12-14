@@ -1,15 +1,25 @@
-# Chat's connection (a trial)
+# Chat's connection
 
-Chat speaks to one thing only: a [soju](https://codeberg.org/emersion/soju) bouncer, on this computer or the Hub,
-which stays on the networks, keeps the history and the read markers. This folder is the trial of that (#5148), for
-the task that connects the window to it (#5149). Nothing here runs on its own or ships yet.
+Chat speaks to one thing only: a [soju](https://codeberg.org/emersion/soju) bouncer, on this computer (later the Hub
+too), which stays on the networks and keeps the history and the read markers. #5148 tried it; #5149 put the window on
+it.
 
+- `chatd.py`: what the window runs (`app/IrcChat.qml`). JSON lines both ways: commands on stdin (`start`, `join`,
+  `part`, `send`, `seen`, `talk`, `close`, `directory`), events on stdout (`hello`, `status`, `joined`, `parted`,
+  `topic`, `names`, `member`, `away`, `here`, `msg`, `history`, `marker`, `conversation`, `failed`, `directory`). It
+  keeps the nickname and the conversations closed (`state.json`) and the search's list (`directory.json`, fetched
+  straight from the networks with `list_direct`, at most once a day) in `~/.local/share/nightdrive/chat`.
+- `network.py`: one thread per network, a Session bound to it; every line read tells the window what changed.
+- `soju_service.py`: soju in Chat's folder, started as the transient user unit `nightdrive-chat-soju` (without systemd,
+  in a session of its own), and the account Chat logs in with.
+- `networks.json`: the networks Chat knows, what others see of the computer there, the first start's places.
 - `ircclient.py`: the client. `Bouncer` lists and adds networks; `Session` is bound to one network (channels,
   history, the people one has talked with, send, read markers, search, the network's LIST); `list_direct` asks a
   network for its channels without soju. A CLI for trying it by hand: `ircclient.py --help`.
 - `testnet.py`: two Ergo test networks and a soju in a temporary folder, all on loopback; alone it starts them and
-  waits.
-- `ircclient_test.py`: the client against them. It skips itself without the programs (CI).
+  waits. The window on it: `CHAT_ADDR=unix:<its socket> CHAT_USER=tester CHAT_PASSWORD=testpass
+  CHAT_NETWORKS=<a networks.json of its ports> CHAT_HOME=<a folder> qs -p ../app` (in `nightdrive testwin`).
+- `ircclient_test.py`, `chatd_test.py`: the client and chatd against it. They skip themselves without the programs (CI).
 - `build-poc.sh`: builds soju and Ergo from pinned tags into `~/.cache/nightdrive/chat/bin` (Go ≥ 1.26 and gcc).
 
 ## What a client has to know

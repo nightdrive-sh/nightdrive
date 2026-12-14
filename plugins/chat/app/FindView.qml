@@ -30,7 +30,7 @@ Item {
             Layout.fillWidth: true
             c: root.c
             title: "Find a channel"
-            subtitle: "Places to talk about something. Join one to read along and write."
+            subtitle: root.chat.directoryNote || "Places to talk about something. Join one to read along and write."
             AppIconButton {
                 visible: root.onePane
                 c: root.c; glyph: "arrow-left"; tip: "Back"; keys: "Esc"
