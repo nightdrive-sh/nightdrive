@@ -89,20 +89,26 @@ def moved(snap, text, now_ms=None):
 
 # MARK: Recording
 
-def _record_handler(server, book):
-    """The demo's Handler, every GET answer kept in `book` as it goes out (its event stream aside)"""
+def _record_handler(server, book, busy):
+    """The demo's Handler, every GET answer kept in `book` as it goes out (its event stream aside). `busy` counts the
+    answers under way: the crawl may have read one before its handler has kept it, so the book is read once it is 0."""
     class Recording(server.Handler):
         def do_GET(self):
             if self.path.split("?")[0] == "/api/events":
                 return super().do_GET()
+            with busy:
+                busy.n += 1
             real, tee = self.wfile, _Tee(self.wfile)
             self.wfile = tee
             try:
                 super().do_GET()
             finally:
                 self.wfile = real
-            path, _, query = self.path.partition("?")
-            book[key(path, query)] = _parse(bytes(tee.data))
+                path, _, query = self.path.partition("?")
+                with busy:
+                    book[key(path, query)] = _parse(bytes(tee.data))
+                    busy.n -= 1
+                    busy.notify_all()
     return Recording
 
 
@@ -197,9 +203,11 @@ def record(out_path=None):
     sys.path.insert(0, here)
     import server
     book = {}
+    busy = threading.Condition()
+    busy.n = 0
     server.Handler.state = server.State(True)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _record_handler(server, book))
-    httpd.daemon_threads = True
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _record_handler(server, book, busy))
+    httpd.daemon_threads = True     # the event stream's handler never ends
     server.Handler.port = port = httpd.server_address[1]
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     threading.Thread(target=server.Handler.state.loop, daemon=True).start()
@@ -222,6 +230,9 @@ def record(out_path=None):
                     todo += _names(path, json.loads(body))
                 except ValueError:
                     pass
+        with busy:
+            busy.wait_for(lambda: busy.n == 0, timeout=30)
+            book = dict(book)
     finally:
         httpd.shutdown()
         httpd.server_close()
