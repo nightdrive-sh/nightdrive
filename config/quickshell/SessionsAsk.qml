@@ -25,7 +25,7 @@ Rectangle {
 
     // --- Tunables ---
     readonly property int pad: 9
-    readonly property int iconW: 18
+    readonly property int iconW: 19
     readonly property int labelGap: 7
     readonly property int resizeMs: 260
     readonly property int hopEvery: 6000  // as SessionChip's asking hop
