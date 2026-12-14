@@ -18,10 +18,15 @@ Item {
     readonly property int restMs: 900        // how long they stay: still most of the time, so it is quiet beside your work
     readonly property int blinkMs: 80        // shut, and again open
 
+    // Drawn 2/24 higher than its box: the head, which the eye takes for the icon, is 8-20 of 24 under a thin antenna, so
+    // centred by the box it sat low beside its text (as LauncherRow's nudge, #4955). On a whole pixel of the screen
+    readonly property real lift: Math.round(size / 12 * Screen.devicePixelRatio) / Screen.devicePixelRatio
+
     implicitWidth: size
     implicitHeight: size
 
     Item {
+        y: -g.lift
         width: 24
         height: 24
         scale: g.size / 24

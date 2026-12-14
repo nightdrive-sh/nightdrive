@@ -78,7 +78,9 @@ Item {
             visible: mod.icon !== ""
             width: mod.isz.size; height: mod.isz.size
             x: mod.snap(mod.label ? mod.pad : (mod.width - width) / 2)
-            y: mod.snap((mod.height - height) / 2)
+            // The bot is lifted so its head, not its antenna and head, is level with the text (AskClaudeGlyph's lift);
+            // bot-bar is drawn lifted already (TopBar.qml)
+            y: mod.snap((mod.height - height) / 2 - (/^bot(-left|-right|-blink)?$/.test(mod.shownIcon) ? height / 12 : 0))
             sourceSize: Qt.size(Math.ceil(width * mod.dpr), Math.ceil(height * mod.dpr))
             source: TopBar.iconUrl(mod.shownIcon, mod.fg)
             opacity: mod.fg.a * mod.pulse * (mod.isMic ? 0.45 : 1)   // the microphone's level fills it at full colour

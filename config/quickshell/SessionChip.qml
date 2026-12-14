@@ -95,7 +95,8 @@ Rectangle {
     Text {
         id: ic
         anchors { left: parent.left; leftMargin: chip.iconOnly ? (chip.width - width) / 2 : chip.padding
-                  verticalCenter: parent.verticalCenter }
+                  verticalCenter: parent.verticalCenter
+                  verticalCenterOffset: chip.icon === "bot" ? -1 : 0 }   // its head level with the name (AskClaudeGlyph's lift)
         width: 16
         horizontalAlignment: Text.AlignHCenter
         text: Icons.g(chip.icon)
