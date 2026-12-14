@@ -51,6 +51,7 @@ dal.net/kb 450 (read 14.12.2026).
 
 | Keys | |
 | --- | --- |
+| Hyper K | Open Chat, or bring it forward |
 | `?` | Chat's keys |
 | ↑ ↓ or `j` `k`, `1`–`9`, `gg` ⇧G | Move in the sidebar, each conversation opening as you go |
 | `Enter`, `l` or `o` | Write in it; `Enter` sends, ⇧Enter a new line, `Esc` back to the sidebar |
@@ -79,3 +80,4 @@ login yet): `systemctl --user stop nightdrive-chat-soju` takes Chat off the netw
 Chat says so. `chat uninstall` takes Chat out of the apps and off the networks, and leaves its history.
 
 Needs: Go 1.26 or later and a C compiler, to build soju
+Keys: Hyper K
