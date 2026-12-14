@@ -91,9 +91,10 @@ Item {
     // and throwing the message away takes it out of Drafts too.
     property bool autoSaved: false
 
-    // Receivers Claude added from outside the thread (Strangers.qml, #5133): Send asks once more
+    // Receivers Claude added, or of a Reply-To elsewhere (Strangers.qml, #5133): Send asks once more
     property alias outside: strangersLine.outside
     readonly property alias strangers: strangersLine.still
+    readonly property alias unsure: strangersLine
     function trySend() {
         const ask = strangersLine.ask()
         if (ask) { failed = true; status = ask } else send(fields())
@@ -155,7 +156,7 @@ Item {
         to.text = f.to || ""; cc.text = f.cc || ""; bcc.text = f.bcc || ""; subject.text = f.subject || ""; body.text = f.body || ""
         inReplyTo = f.in_reply_to || ""; references = f.references || ""; replyId = ""; gen++
         draftId = f.draft_id || ""; copies = f.copies || []; forwardId = ""; attachments = f.attachments || []
-        status = ""; failed = false; armed = false; outside = []
+        status = ""; failed = false; armed = false; strangersLine.start()
         showCc = cc.text !== ""; showBcc = bcc.text !== ""
         // Set text leaves the cursor at its end, which scrolls a long To or Cc to its last address and hides the
         // first ones, as if a name had lost its start (#3593): each shows from the start.

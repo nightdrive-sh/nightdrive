@@ -607,7 +607,7 @@ Rectangle {
     // drop under the thread doesn't take them
     ClaudeFileDrop { id: fileDrop; anchors.fill: parent; thread: thread; c: thread.c }
     // A right click on a link: Open Link, Copy URL (#4085); on an app's own ref, a copy of it (#4148)
-    AppLinkMenu { id: linkMenu; c: thread.c; onCopied: what => { if (thread.toast) thread.toast.show(what ? "Copied " + what : "Copied") } }
+    AppLinkMenu { id: linkMenu; c: thread.c; openLink: link => { if (!thread.refsOnly) Qt.openUrlExternally(link) }; onCopied: what => { if (thread.toast) thread.toast.show(what ? "Copied " + what : "Copied") } }
     // The kit's reply, when the app gives none of its own
     Component {
         id: plainReply

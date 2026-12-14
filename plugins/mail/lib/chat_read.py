@@ -7,11 +7,14 @@ show. Access › Mail's list (blocked.py) and its hidden codes (mask) hold as in
 its reader is left out (hidden_html.py)."""
 
 import json
+import os
 import re
 import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from email.utils import getaddresses
+from pathlib import Path
 
 import blocked
 import browse
@@ -21,6 +24,9 @@ import hidden_html
 import ids
 import mail_chat
 from mail_chat import ChatError
+
+sys.path.append(str(Path(__file__).resolve().parents[3] / "config" / "mcp"))
+import mask  # noqa: E402  (after the path above)
 
 HITS = 100            # threads one search gives
 HITS_DEFAULT = 30
@@ -165,8 +171,17 @@ def here(_):
             "proposals": [{"id": o["id"], "what": o["action"], "state": o["state"]} for o in offers[-10:]], "note": browse.NOTE}
 
 
+# What would tell a search's answer of mail it may not give: {…} looks in all of a thread's messages, also blocked ones and
+# Spam's; a number's start (4829*) or a pattern of a subject finds a hidden code a digit at a time
+PROBES = ((re.compile(r"[{}]"), "a query in a query ({…})"), (re.compile(r"\d\*"), "a star after a digit: give the whole number"),
+          (re.compile(r"\bsubject:\s*\"?/", re.I), "a pattern (/…/) for a subject: give its words"))
+
+
 def find(args):
     query, limit = str(args.get("query") or "").strip(), max(1, min(int(args.get("limit") or HITS_DEFAULT), HITS))
+    for probe, what in PROBES:
+        if probe.search(query):
+            raise ChatError("mail_find doesn't take " + what)
     with mail_chat.alone():
         show, seen = started()
         wide = ["--exclude=false"] if show["folder"] in CLOSED else []
@@ -186,7 +201,17 @@ def find(args):
 def text_of(m):
     """(the message's text as its reader sees it, how many characters it hides from them)"""
     parts, left = hidden_html.body(m.get("body", []))
-    return compose.plain_text(parts).strip(), left
+    return unsecret(compose.plain_text(parts).strip()), left
+
+
+def unsecret(text):
+    """Codes and passwords hidden before anything is cut: half of a line doesn't say any more that it has a code (the
+    server's mask comes after the cut). Access's choice leaves them in, as there"""
+    try:
+        options = json.loads(os.environ.get("NIGHTDRIVE_MCP_OPTIONS") or "{}")
+    except ValueError:
+        options = {}
+    return text if isinstance(options, dict) and options.get("secrets") is True else mask.mask(text)
 
 
 def whole(t, messages, room):

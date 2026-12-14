@@ -2,8 +2,8 @@ import QtQuick
 import qs
 import "addresses.js" as Addresses
 
-// The receivers of a reply that Claude added and no message of the thread is from or to (lib/chat_offer.py, #5133), as long as
-// they are still in To, Cc or Bcc: a mail may have talked it into them. Shown under the fields, and Send asks once more
+// The receivers of a reply of Claude's to look at twice (lib/chat_offer.py's outside, #5133): those it added, and a Reply-To
+// of an address the thread doesn't have, as long as they are still in To, Cc or Bcc: a mail may be behind them. Shown under the fields, and Send asks once more
 // (ask): its first press says who, the next one sends. Another one among them asks again.
 Text {
     id: root
@@ -14,19 +14,26 @@ Text {
         const there = Addresses.split(receivers).map(p => p.address.toLowerCase())
         return outside.filter(a => there.indexOf(a.toLowerCase()) >= 0)
     }
-    property string agreed: ""          // those Send was pressed for once
+    // A draft's are asked for as it opens (Writing.markOutside): nothing is sent before they are known, and if they can't be,
+    // the first press says so
+    property bool checking: false
+    property bool unknown: false
+    property string agreed: ""          // what Send was pressed for once
     onOutsideChanged: agreed = ""
+    function start() { outside = []; checking = false; unknown = false; agreed = "" }
     // What to say instead of sending, "" to send
     function ask() {
-        const now = still.join(", ")
+        if (checking) return "Not sent yet: looking up whether Claude added receivers. Send again in a moment"
+        const now = unknown ? "?" : still.join(", ")
         if (now === "" || agreed === now) return ""
         agreed = now
-        return "Not sent yet. " + now + (still.length === 1 ? " isn't" : " aren't") + " in this thread: Claude added "
-               + (still.length === 1 ? "it" : "them") + ". Send again (Ctrl+Enter) if that is right"
+        return unknown ? "Not sent yet. Couldn't look up whether Claude added receivers: check them, then send again (Ctrl+Enter)"
+                       : "Not sent yet. Check " + now + ": " + why + ". Send again (Ctrl+Enter) if that is right"
     }
+    readonly property string why: "Claude added it, or the mail asks for the answer there"
     visible: still.length > 0
     textFormat: Text.PlainText
     wrapMode: Text.Wrap
-    text: "Not in this thread, added by Claude: " + still.join(", ")
+    text: "Check " + still.join(", ") + ": " + why
     color: c.warning; font.family: c.font; font.pixelSize: Theme.size.small
 }

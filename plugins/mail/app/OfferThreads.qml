@@ -12,6 +12,9 @@ Rectangle {
     required property var win
     required property var offer             // lib/chat_offer.py's: { id, action, to, threads: [{ thread, subject, from, date, messages }] }
     property bool busy: false
+    property int keyAt: -1                  // the keys' button (OfferButtons.qml)
+    function press() { buttons.press() }
+    function scroll(d) { list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY + d * 80)) }
     property var off: ({})                  // the threads left out
     readonly property var chosen: offer.threads.filter(t => !off[t.thread])
     signal accept(var threads)
@@ -113,20 +116,17 @@ Rectangle {
             text: "Scroll for all " + root.offer.threads.length
             color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
-        Flow {
+        OfferButtons {
+            id: buttons
+            c: root.c
             width: parent.width
-            spacing: 8
-            AppButton {
-                c: root.c
-                strong: true
-                enabled: root.chosen.length > 0 && !root.busy
-                busy: root.busy
-                glyph: root.busy ? "loader-circle" : { archive: "archive", move: "folder-input", read: "mail-open", unread: "mail" }[root.offer.action]
-                label: root.words(root.chosen.length)
-                maxWidth: col.width
-                onClicked: root.accept(root.chosen)
-            }
-            AppButton { c: root.c; quiet: true; label: "Dismiss"; enabled: !root.busy; onClicked: root.dismiss() }
+            glyph: ({ archive: "archive", move: "folder-input", read: "mail-open", unread: "mail" })[root.offer.action]
+            label: root.words(root.chosen.length)
+            able: root.chosen.length > 0
+            busy: root.busy
+            keyAt: root.keyAt
+            onAccept: root.accept(root.chosen)
+            onDismiss: root.dismiss()
         }
     }
 }

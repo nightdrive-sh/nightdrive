@@ -30,6 +30,11 @@ ClaudeChat {
         return t ? t.from.replace(/\s+/g, " ") + ": " + (t.subject || "(no subject)") : ""
     }
 
+    // What Access says may have changed since (the intro sends the user there)
+    readonly property bool inFront: visible && Window.active
+    onVisibleChanged: if (visible) look()
+    onInFrontChanged: if (inFront) look()
+
     // What a link leads to, as the index has it: a link's words are Claude's
     property var known: ({})
 
@@ -41,6 +46,10 @@ ClaudeChat {
     // Into the pane: what must be answered first has the keys
     function takeKeys() { if (intro.visible) intro.forceActiveFocus(); else focusForward() }
 
+    Shortcut { sequence: "Shift+Tab"; enabled: pane.visible && pane.activeFocus && !cards.activeFocus && pane.proposed.length > 0; onActivated: cards.takeKeys() }
+
+    readonly property alias offers: cards      // (tests)
+
     // What it has proposed and read: asked again as the conversation goes on, as each of its steps is a line there
     property var proposed: []
     property var counted: ({ threads: [], left: 0 })
@@ -50,6 +59,8 @@ ClaudeChat {
 
     over: [
         ClaudeOffers {
+            id: cards
+            onLeave: pane.focusField()
             width: parent.width
             most: pane.height * 0.5
             c: pane.c

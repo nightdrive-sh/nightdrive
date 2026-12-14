@@ -6,8 +6,9 @@ A message that has talked Claude over can only fill such a card, so the card tel
 says of it: the senders, subjects and dates are read from the index here, and only threads found in this conversation go in
 one. The messages are fixed as it is made, so what comes into a thread later stays. Never to Trash or Spam.
 
-A reply's receivers are the mail's own. Any other (one Claude adds, or a Reply-To address nobody in the thread writes from)
-is `outside`: the card and the writing window show it as such, and sending asks once more (app/Compose.qml)."""
+A reply's receivers are the mail's own. Any other is `outside`: one Claude adds, also when the thread has it (anyone can
+write into a thread, or put an address in its Cc, to have it there), and a Reply-To address nobody in the thread writes from.
+The card and the writing window show it as such, and sending asks once more (app/Strangers.qml)."""
 
 import re
 import secrets
@@ -164,17 +165,17 @@ def reply(args):
         to, cc = receivers(r["to"], known), receivers(r["cc"], known)
         have = {p["address"].lower() for p in to + cc}
         # Only To and Cc are ever written to: Mail shows no Bcc, so none is taken
-        cc += [{"name": "", "address": a, "outside": a.lower() not in known} for a in dict.fromkeys(added) if a.lower() not in have]
+        cc += [{"name": "", "address": a, "outside": True, "added": True} for a in dict.fromkeys(added) if a.lower() not in have]
         fields = {"to": line(to), "cc": line(cc), "subject": r["subject"], "body": text + r["body"], "account": r["account"],
                   "in_reply_to": r["in_reply_to"], "references": r["references"]}
         outside = [p["address"] for p in to + cc if p["outside"]]
         drafts = [d for d in redraft.answering(mid) if not blocked.among([d], blocked.query(blocked.entries()))]
         oid = put({"action": "reply", "thread": t, "message": mid, "subject": r["subject"], "to": to, "cc": cc, "text": text,
-                   "fields": fields, "outside": outside, "drafts": len(drafts),
+                   "fields": fields, "outside": outside, "quotes": any(x.startswith(">") for x in r["body"].split("\n")), "drafts": len(drafts),
                    # What the text may hold of others: the user is told how many threads Claude had read by then
                    "others": len([x for x in seen["read"] if x != t])}, str(args.get("replaces") or ""))
         mark(mid, outside)
-    return {"proposal": oid, "to": [p["address"] for p in to], "cc": [p["address"] for p in cc], "outside_the_thread": outside,
+    return {"proposal": oid, "to": [p["address"] for p in to], "cc": [p["address"] for p in cc], "user_is_warned_of": outside,
             **({"drafts": f"{len(drafts)} of the user's drafts already answer this message: tell them"} if drafts else {}),
             "note": "Not saved and not sent: the user sees it in a card, opens it in the writing window and sends it, or not."}
 

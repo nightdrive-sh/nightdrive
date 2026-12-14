@@ -109,6 +109,20 @@ class ClaudeBeside(unittest.TestCase):
         self.m.until("!ops.steps.working")
         self.assertEqual(self.m.notmuch("count", "tag:inbox").strip(), b"4")
 
+    def test_the_keys_on_the_cards(self):
+        self.start()
+        ids = self.ids()
+        self.tool("propose", action="archive", ids=[ids["boat"]])
+        self.tool("propose", action="archive", ids=[ids["sale"]])
+        self.cards(2)
+        self.m.js("claude.offers.takeKeys()")
+        self.m.until("claude.offers.keyIndex === 1")
+        self.m.js("claude.offers.card().press()")
+        self.m.until("claude.proposed.length === 1 && !ops.steps.working")
+        self.assertEqual(self.files("Archive"), ["sale"])
+        self.assertFalse(self.m.js("claude.offers.activeFocus"))        # its card went: ⏎ now is the field's, not the next card's
+        self.assertTrue(self.m.js("claude.activeFocus"))
+
     def test_a_thread_left_out_stays_and_dismiss_does_nothing(self):
         self.start()
         ids = self.ids()
@@ -154,7 +168,7 @@ class ClaudeBeside(unittest.TestCase):
     def test_a_stranger_is_asked_about_once_more(self):
         self.start()
         self.propose_reply(add=[EVIL])
-        self.assertTrue(any(EVIL in t and "not in this thread" in t for t in self.texts()))
+        self.assertTrue(any(EVIL in t and "added by Claude" in t for t in self.texts()))
         self.press("Open")
         self.m.until("composeWin.visible")
         self.assertEqual(self.m.js("composeWin.composer.strangers"), [EVIL])
@@ -186,6 +200,19 @@ class ClaudeBeside(unittest.TestCase):
         self.m.until("win.threads.length === 1 && win.messages.length > 0")
         self.m.js("win.compose('resume')")
         self.m.until("composeWin.visible && composeWin.composer.strangers.length === 1")
+        # Not known yet, or not to be known: the first press doesn't send
+        self.m.js("composeWin.composer.unsure.checking = true; composeWin.composer.trySend()")
+        self.assertIn("looking up", self.m.js("composeWin.composer.status"))
+        self.m.js("composeWin.composer.unsure.start(); composeWin.composer.unsure.unknown = true; composeWin.composer.trySend()")
+        self.assertIn("Couldn't look up", self.m.js("composeWin.composer.status"))
+        # Back from the outbox
+        job = {"heading": "Reply", "f": self.m.js("composeWin.composer.fields()"), "replyId": "boat@harbour.example", "forwardId": "",
+               "error": "x", "kept": True}
+        self.m.js("composeWin.visible = false")
+        self.m.until("!composeWin.visible && composeWin.autosave.idle")
+        self.m.js(f"writer.take({json.dumps(job)}, false)")
+        self.m.until("composeWin.visible && composeWin.composer.strangers.length === 1")
+        self.assertEqual(self.m.smtp.began, 0)
 
     def test_only_a_thread_is_a_link(self):
         self.start()

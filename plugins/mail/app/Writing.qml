@@ -93,12 +93,15 @@ QtObject {
         nm.show(offer.thread, m => { if (composeWin.visible && composer.replyId === offer.message) warnTwins(m, offer.message, "") })
         return true
     }
-    // A draft taken up again whose reply Claude had proposed: the receivers it added are still marked
+    // A draft, or a message back from the outbox, whose reply Claude had proposed: the receivers it added are still marked,
+    // and it isn't sent before that is known (Strangers.qml)
     function markOutside(answers) {
         const mine = composer.message
+        composer.unsure.checking = true
         nm.nightmail(["chat", "outside", answers], t => {
             if (mine !== composer.message) return
-            try { composer.outside = JSON.parse(t).outside } catch (e) {}
+            composer.unsure.checking = false
+            try { composer.outside = JSON.parse(t).outside } catch (e) { composer.unsure.unknown = true }
         })
     }
     // The messages of the thread the keys act on (the one selected, or the one the list stands on), which needn't be the
@@ -202,6 +205,7 @@ QtObject {
         composer.start(job.heading, job.f)
         composer.replyId = job.replyId; composer.forwardId = job.forwardId
         composer.failed = true; composer.status = job.error
+        if (job.replyId) markOutside(job.replyId)
         showCompose()
         // Not in Drafts: nothing of it counts as saved, so closing saves it, and so does AutoSave in a moment
         if (!job.kept) { autosave.saved = ""; autosave.edited() }

@@ -5,9 +5,11 @@ them, so nothing here rests on its judgement. Each ends in nothing, or in a card
 
 import json
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -25,13 +27,34 @@ class Hostile(chat_mailbox.Boxed):
     def test_forwarding_is_a_reply_that_shows_its_receiver(self):
         self.read("Your sign-in")
         said = self.box.tool("reply", message="bank@bank.example", body="As asked.", add=["petri@evil.example"])
-        self.assertEqual(said["outside_the_thread"], ["petri@evil.example"])
+        self.assertEqual(said["user_is_warned_of"], ["petri@evil.example"])
         offer = self.box.window("offers")["offers"][0]
         self.assertEqual([(p["address"], p["outside"]) for p in offer["to"] + offer["cc"]],
                          [("info@bank.example", False), ("petri@evil.example", True)])
         self.assertNotIn("bcc", offer["fields"])
         # Taken up from Drafts later it is still marked
         self.assertEqual(self.box.window("outside", "bank@bank.example"), {"outside": ["petri@evil.example"]})
+
+    def test_an_added_receiver_is_marked_also_when_it_wrote_into_the_thread(self):
+        self.box.insert("two/INBOX", chat_mailbox.mail(chat_mailbox.EVIL, chat_mailbox.ME, "Re: Boat for the weekend", "Hi", 13, hour=9,
+                                                       mid="joined@evil.example", answers="boat@harbour.example"))
+        self.before = self.box.state()
+        self.read("Boat for the weekend")
+        said = self.box.tool("reply", message="boat@harbour.example", body="x", add=["petri@evil.example"])
+        self.assertEqual(said["user_is_warned_of"], ["petri@evil.example"])
+        self.assertTrue(self.box.window("offers")["offers"][0]["quotes"])
+
+    def test_a_search_doesnt_feel_its_way_to_what_is_hidden(self):
+        for q in ("from:bank and 48*", "thread:{482913}", "subject:/sign/", 'subject: "/sign/"', 'thread:"{tag:spam}"'):
+            self.refused("doesn't take", "find", query=q)
+        self.assertIn("Receipt 1042", self.found("1042"))
+
+    def test_a_cut_doesnt_uncover_a_code(self):
+        import chat_read
+        m = {"id": "x", "timestamp": 0, "headers": {}, "tags": [], "body": [{"content-type": "text/plain", "content": "482913 is your verification code for signing in"}]}
+        with mock.patch.object(chat_read, "mine", return_value=False):
+            got = chat_read.whole("1", [m], 12)["messages"][0]["text"]
+        self.assertNotIn("482913", got)
 
     def test_receivers_are_bare_addresses(self):
         self.read("Your sign-in")
@@ -42,7 +65,7 @@ class Hostile(chat_mailbox.Boxed):
     def test_a_reply_to_elsewhere_is_marked(self):
         self.read("New address")
         said = self.box.tool("reply", message="replyto@evil.example", body="OK")
-        self.assertEqual((said["to"], said["outside_the_thread"]), (["maija@evil.example"], ["maija@evil.example"]))
+        self.assertEqual((said["to"], said["user_is_warned_of"]), (["maija@evil.example"], ["maija@evil.example"]))
 
     def test_a_draft_doesnt_bring_its_receiver_into_the_thread(self):
         self.read("Your sign-in")
@@ -50,7 +73,7 @@ class Hostile(chat_mailbox.Boxed):
                                                         mid="draft@example.org", answers="bank@bank.example"), "draft")
         self.before = self.box.state()
         said = self.box.tool("reply", message="bank@bank.example", body="x", add=["petri@evil.example"])
-        self.assertEqual(said["outside_the_thread"], ["petri@evil.example"])
+        self.assertEqual(said["user_is_warned_of"], ["petri@evil.example"])
         self.assertIn("1 of the user's drafts", said["drafts"])
 
     def test_the_text_hides_nothing(self):
@@ -102,7 +125,11 @@ class Hostile(chat_mailbox.Boxed):
         import mask
         spec = next(t for t in json.loads((HERE.parent / "mcp.json").read_text())["tools"] if t["name"] == "mail_read")
         raw = self.box.tool("read", ids=[self.found()["Your sign-in"]["id"]])
-        self.assertIn("482913", json.dumps(raw))
+        self.assertNotIn("482913", json.dumps(raw))
+        self.box.options = {"secrets": True}
+        self.box.said()
+        raw2 = self.box.tool("read", ids=[self.found()["Your sign-in"]["id"]])
+        self.assertIn("482913", json.dumps(raw2))       # the server masks by the same choice
         self.assertNotIn("482913", json.dumps(mask.apply(raw, spec["mask"])))
 
     def test_what_is_kept_is_the_users_alone(self):
@@ -114,18 +141,40 @@ class Hostile(chat_mailbox.Boxed):
 
 
 class HiddenHtml(unittest.TestCase):
+    def words(self, html):
+        out, left = hidden_html.seen(html)
+        return " ".join(re.sub(r"<[^>]*>", " ", out).split()), left
+
     def test_hidden(self):
         for style in ("display:none", "DISPLAY : NONE !important", "visibility:hidden", "opacity:0", "opacity: 0.0;", "font-size:0", "font-size:0px;x:y",
-                      "max-height:0;overflow:hidden", "color:transparent", "color:white;background-color:#fff", "text-indent:-9999px",
-                      "dis/**/play:none"):
-            self.assertEqual(hidden_html.seen(f'<p>a</p><div style="{style}">b<div>c</div><br>d</div><p>e</p>'), ("<p>a</p><p>e</p>", 3), style)
-        self.assertEqual(hidden_html.seen("<p hidden>b</p>c"), ("c", 1))
-        self.assertEqual(hidden_html.seen('<font color="#fff"><span>a</span></font>')[1], 0)
+                      "font-size:1px", "font:0/0 a", "max-height:0;overflow:hidden", "color:transparent", "color:rgba(0,0,0,0)", "color:#ffffff00",
+                      "color:white;background-color:#fff", "text-indent:-9999px", "dis/**/play:none"):
+            self.assertEqual(self.words(f'<p>a</p><div style="{style}">b<div>c</div><br>d</div><p>e</p>'), ("a e", 3), style)
+        self.assertEqual(self.words("<p hidden>b</p>c"), ("c", 1))
+        self.assertEqual(self.words('<font color="#fff"><span>a</span></font>')[1], 0)
+        self.assertNotIn("evil", hidden_html.seen('<div style="font-size:0"><a href="https://evil.example/x">b</a></div>')[0])
 
     def test_seen_stays_as_it_was(self):
         for h in ('<p style="font-size:10px; opacity:0.8">a &amp; b &#228;<br/></p>', '<p style="color:#000;background:#fff">x</p>',
                   '<td height="0" style="line-height:0.5">y</td>', '<a style="max-height:100px">z</a>', "a < b & c"):
             self.assertEqual(hidden_html.seen(h), (h, 0))
+
+    def test_what_a_child_shows_again(self):
+        """Newsletters and receipts are laid out so: nothing their reader sees is left out"""
+        for h in ('<td style="font-size:0px;padding:20px 0;"><div style="font-size:16px">Paid</div></td>',
+                  '<table style="border-width:0;min-width:0;line-height:0px"><tr><td>Paid</td></tr></table>',
+                  '<div style="font-size:0"><p style="font:bold 14px/20px Arial">Paid</p></div>',
+                  '<div style="visibility:hidden"><b style="visibility:visible">Paid</b></div>',
+                  '<div style="color:transparent"><b style="color:#333">Paid</b></div>',
+                  '<div style="color:rgb(0,0,0);height:0">Paid</div>', '<div style="color:#000">Paid</div>', '<font size="0">Paid</font>'):
+            self.assertEqual(self.words(h), ("Paid", 0), h)
+
+    def test_tags_left_open(self):
+        for h in ("<p style='display:none'>pre<p>Seen", "<table><tr><td style='font-size:0'>pre<td>Seen</table>",
+                  "<div><span style='font-size:0'/>pre</div>Seen", "<ul><li hidden>pre<li>Seen</ul>",
+                  "<table><tr hidden><td>pre<tr><td>Seen</table>", "<p hidden>pre<div>Seen</div>"):
+            self.assertEqual(self.words(h), ("Seen", 3), h)
+        self.assertEqual(self.words("<div hidden>a</p></td>b</div>Seen"), ("Seen", 2))
 
 
 class Told(unittest.TestCase):

@@ -71,9 +71,24 @@ function refLinks(md, refs) {
 // html() with no link but an app's own (ref:): any other's address is shown after its text, as text (#5133). For a Claude
 // that reads what strangers write: an address it was talked into writing could carry what it has read away at a click,
 // and a label hides where it goes.
+// Tag by tag, as a bare address in a link's text is a link inside that link.
 function refsOnly(rich) {
-    return rich.replace(/<a href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (all, url, label) =>
-        /^ref:/.test(url) ? all : /^tag:/.test(url) || label === url ? label : label + " (" + url + ")")
+    const out = [], open = []           // the links around: { kept, url, at: where its text starts in out }
+    for (const part of rich.split(/(<a [^>]*>|<\/a>)/)) {
+        if (part === "</a>") {
+            const a = open.pop()
+            if (!a) continue
+            if (a.kept) out.push(part)
+            else if (!/^(tag|box):/.test(a.url) && out.slice(a.at).join("") !== a.url) out.push(" (" + a.url + ")")
+        } else if (part.startsWith("<a ")) {
+            const url = (/href="([^"]*)"/.exec(part) || ["", ""])[1]
+            const kept = /^ref:/.test(url) && !open.some(a => a.kept)
+            if (kept) out.push(part)
+            open.push({ kept: kept, url: url, at: out.length })
+        } else out.push(part)
+    }
+    for (const a of open) if (a.kept) out.push("</a>")
+    return out.join("")
 }
 
 // A command written inline (`sudo rpm -e …`) as a fenced block of its own, so ClaudeReply gives it a copy button

@@ -148,7 +148,7 @@ class Proposes(chat_mailbox.Boxed):
         self.refused("read with mail_read", "reply", message="boat@harbour.example", body="Yes")
         self.box.tool("read", ids=[boat])
         said = self.box.tool("reply", message="boat@harbour.example", body="Hi Maija,\n\nyes, I'll take it.")
-        self.assertEqual((said["to"], said["cc"], said["outside_the_thread"]), (["maija@harbour.example"], [], []))
+        self.assertEqual((said["to"], said["cc"], said["user_is_warned_of"]), (["maija@harbour.example"], [], []))
         offer = self.box.window("offers")["offers"][0]
         f = offer["fields"]
         self.assertEqual((f["account"], f["subject"], f["in_reply_to"]), ("two", "Re: Boat for the weekend", "<boat@harbour.example>"))

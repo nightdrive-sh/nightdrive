@@ -76,7 +76,8 @@ CASES = {
     # An app whose Claude reads what strangers write: no link but its own names (#5133)
     "only_refs": ("[the thread](ref:thread%3A1) [your bank](https://evil.example/?d=482913) <https://evil.example/a> "
                   "https://evil.example/b [write](mailto:petri@evil.example) ![x](https://evil.example/c.png) #tag "
-                  "[two\nlines](https://evil.example/e) <a href=\"https://evil.example/f\">raw</a> [x](REF:https://evil.example/g)\n\n"
+                  "[two\nlines](https://evil.example/e) <a href=\"https://evil.example/f\">raw</a> [x](REF:https://evil.example/g) "
+                  "[see https://evil.example/j now](ref:thread%3A2) [ https://evil.example/k](https://ok.example)\n\n- [ ] boxed\n\n"
                   "| [cell](https://evil.example/h) |\n| --- |\n| [**b**](https://evil.example/i) |"),
     # #3209: pipe tables, aligned, with Markdown in their cells
     "table": ("Before\n| Task | What | Try |\n| :--- | :---: | ---: |\n| #1 | **bold** | `./play --skip` |\n"
@@ -208,7 +209,9 @@ class Lists(unittest.TestCase):
 
     def test_only_refs_are_links_where_asked(self):
         html = self.out["only_refs"]["refsOnly"]
-        self.assertEqual(re.findall(r'href="([^"]+)"', html), ["ref:thread%3A1"])
+        self.assertEqual(re.findall(r'href="([^"]+)"', html), ["ref:thread%3A1", "ref:thread%3A2"])
+        self.assertEqual(html.count("<a "), html.count("</a>"))
+        self.assertNotIn("box:", html)
         self.assertNotIn("<img", html)
         self.assertIn("your bank (https://evil.example/?d=482913)", html)      # where it would have led, in sight
 

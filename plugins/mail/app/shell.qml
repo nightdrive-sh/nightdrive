@@ -537,7 +537,7 @@ ShellRoot {
                                      Shared.like("open", "⏎", "Continue a draft (in Drafts)"), ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
                                      ["⌘⇧A", "Attach files"], Shared.like("paste", "⌘V", "Paste: copied files are attached"),
                                      ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], Shared.line("close", "Close (Esc Esc: throw away)")] },
-            { title: "Claude", keys: [Shared.line("claude", "Ask about your mail; in its field, hide it")] },
+            { title: "Claude", keys: [Shared.line("claude", "Ask about your mail; in its field, hide it"), ["⇧Tab", "To its newest card: ← → its button, ↑ ↓ another card, ⏎ press"]] },
             { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], Shared.line("views", "Go to a folder"), Shared.like("back", "h  ←  Tab", "To the folders"), Shared.line("move", "In the folders: previous, next"), Shared.like("open", "l  →  ⏎  Tab", "Back to the list"), ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], Shared.line("newFolder", "New folder of your own"), ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], Shared.like("rename", "F2", "In the folders: rename your own folder (or double-click it)"), ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
         ]
 

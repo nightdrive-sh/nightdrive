@@ -5,7 +5,8 @@ import qs.kit
 
 // What Claude proposes (#5133), over its field: a card for each, the newest last, and under them how much it read for your
 // last message, as Mail counted it (lib/chat_read.py), not as Claude tells it. The cards say what is true of the mail: the
-// senders, subjects and receivers are the index's. The keys stay in the field, and ⏎ there never accepts a card.
+// senders, subjects and receivers are the index's. The keys stay in the field, and ⏎ there never accepts a card: ⇧Tab
+// takes them to the newest one, ← → (h l) choose its button, ↑ ↓ (k j) another card, ⏎ presses, Esc goes back.
 Column {
     id: root
     required property QtObject c
@@ -17,6 +18,41 @@ Column {
     property real most: 300                 // the cards' height at most, then they scroll
     signal done()
     signal openThread(string id)
+    signal leave()                          // the keys back to the field
+    // The card the keys are on, by its id, as one may come or go meanwhile, and its button
+    property string keyCard: ""
+    property int keyAt: 0
+    readonly property int keyIndex: activeFocus ? offers.findIndex(o => o.id === keyCard) : -1
+    onOffersChanged: if (activeFocus && !offers.some(o => o.id === keyCard)) leave()
+    function takeKeys() {
+        if (!offers.length) return
+        keyCard = offers[offers.length - 1].id
+        keyAt = 0
+        forceActiveFocus()
+        show()
+    }
+    function card() { const l = keyIndex < 0 ? null : list.itemAt(keyIndex); return l ? l.item : null }
+    function show() {
+        const l = keyIndex < 0 ? null : list.itemAt(keyIndex)
+        if (l) view.contentY = Math.max(0, Math.min(l.y, view.contentHeight - view.height))
+    }
+    Keys.onPressed: e => {
+        const k = e.key, it = card()
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
+        e.accepted = true
+        if (k === Qt.Key_Escape || k === Qt.Key_Tab || !it) leave()
+        else if (k === Qt.Key_Left || k === Qt.Key_H) keyAt = 0
+        else if (k === Qt.Key_Right || k === Qt.Key_L) keyAt = 1
+        else if (k === Qt.Key_Up || k === Qt.Key_K || k === Qt.Key_Down || k === Qt.Key_J) {
+            const to = keyIndex + (k === Qt.Key_Up || k === Qt.Key_K ? -1 : 1)
+            if (to >= offers.length) leave()
+            else if (to >= 0) { keyCard = offers[to].id; keyAt = 0; show() }
+        }
+        // What the card holds that doesn't fit it
+        else if (k === Qt.Key_PageUp || k === Qt.Key_PageDown || k === Qt.Key_Space)
+            it.scroll(k === Qt.Key_PageUp || k === Qt.Key_Space && e.modifiers & Qt.ShiftModifier ? -1 : 1)
+        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !e.isAutoRepeat) it.press()
+    }
     spacing: 8
     bottomPadding: 10
 
@@ -37,17 +73,20 @@ Column {
             width: view.width
             spacing: 8
             Repeater {
+                id: list
                 // By id: the same card stays, with its ticks, as the list is read again
                 model: ScriptModel { values: root.offers; objectProp: "id" }
                 delegate: Loader {
                     id: slot
                     required property var modelData
+                    required property int index
+                    readonly property int keyAt: index === root.keyIndex ? root.keyAt : -1
                     width: cards.width
                     sourceComponent: modelData.action === "reply" ? reply : threads
                     Component {
                         id: threads
                         OfferThreads {
-                            c: root.c; win: root.win; offer: slot.modelData
+                            c: root.c; win: root.win; offer: slot.modelData; keyAt: slot.keyAt
                             busy: root.acts.busy === offer.id
                             onAccept: ts => root.acts.accept(offer, ts, root.done)
                             onDismiss: root.acts.dismiss(offer, root.done)
@@ -57,7 +96,7 @@ Column {
                     Component {
                         id: reply
                         OfferReply {
-                            c: root.c; offer: slot.modelData
+                            c: root.c; offer: slot.modelData; keyAt: slot.keyAt
                             onAccept: root.acts.write(offer, root.done)
                             onDismiss: root.acts.dismiss(offer, root.done)
                             onOpenThread: id => root.openThread(id)
