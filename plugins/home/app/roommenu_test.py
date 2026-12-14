@@ -64,7 +64,7 @@ ShellRoot {
                     out.rows = edits.rows().map(r => [r.section, r.text, r.keys || ""])
                     store.asked = []; edits.move(-1); out.up = store.asked
                     store.asked = []; edits.move(1); out.down = store.asked
-                    // Icon…: both in one edit; a colour only when another was picked
+                    // Icon…: both in one edit, each only when another was picked
                     const look = pick => {
                         edits.rows().find(r => r.text === "Icon…").run()
                         const opened = [roomLook.title, roomLook.icon, roomLook.color, roomLook.visible]
@@ -74,6 +74,8 @@ ShellRoot {
                     const room = colour => { page.room = Object.assign({}, store.rooms[1], { colour: colour, glyph: "sofa" }) }
                     room("teal"); out.recoloured = look(() => { roomLook.color = "#ff0000" })
                     out.cleared = look(() => { roomLook.color = "" })
+                    out.both = look(() => { roomLook.icon = "lamp"; roomLook.color = "#ff0000" })
+                    out.neither = look(() => {})
                     room("neon"); out.unknown = look(() => { roomLook.icon = "lamp" })
                     page.room = store.rooms[0]
                     store.asked = []; edits.move(-1); out.top = store.asked
@@ -109,8 +111,10 @@ class RoomMenu(unittest.TestCase):
             # first under the next one, the first out from under its own
             "up": [["room", "move", "hall", "0", "Down"]],
             "down": [["room", "move", "hall", "1", "Up"]],
-            "recoloured": [["Hall", "sofa", "#00ffff", True], [["room", "glyph", "hall", "sofa", "red"]], False],
-            "cleared": [["Hall", "sofa", "#00ffff", True], [["room", "glyph", "hall", "sofa", ""]], False],
+            "recoloured": [["Hall", "sofa", "#00ffff", True], [["room", "colour", "hall", "red"]], False],
+            "cleared": [["Hall", "sofa", "#00ffff", True], [["room", "colour", "hall", ""]], False],
+            "both": [["Hall", "sofa", "#00ffff", True], [["room", "glyph", "hall", "lamp", "red"]], False],
+            "neither": [["Hall", "sofa", "#00ffff", True], [], False],
             # Shown as none, and not written over by a new icon alone
             "unknown": [["Hall", "sofa", "", True], [["room", "glyph", "hall", "lamp"]], False],
             "top": [["room", "move", "kitchen", "0", ""]],
