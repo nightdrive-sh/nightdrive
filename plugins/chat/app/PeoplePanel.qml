@@ -102,7 +102,7 @@ Rectangle {
                     id: row
                     readonly property var modelData: slot.modelData
                     x: root.inset - 12; width: parent.width - x - 8
-                    height: modelData.head ? 32 : 30
+                    height: 32
                     Text {
                         visible: !!row.modelData.head
                         x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 6
@@ -114,22 +114,18 @@ Rectangle {
                     }
                     radius: 7
                     color: hover.hovered && !modelData.head ? root.c.hover : "transparent"
-                    Rectangle {
-                        visible: !row.modelData.head
-                        x: 12; anchors.verticalCenter: parent.verticalCenter
-                        width: 7; height: 7; radius: 3.5
-                        color: row.modelData.here ? root.c.ok : "transparent"
-                        border.color: row.modelData.here ? root.c.ok : root.c.faint; border.width: 1
-                    }
+                    // No here/away dot (Jari, #5206): the group headings say it, and Away's names are quieter. The
+                    // name starts at the sidebar's text edge, where an avatar would go (#5201)
                     Text {
                         id: name
                         visible: !row.modelData.head
-                        x: 30; anchors.verticalCenter: parent.verticalCenter
+                        x: 12; anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, ago.x - x - 8)
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: row.modelData.nick || ""
-                        font.family: root.c.font; font.pixelSize: Theme.size.body
+                        // The sidebar's rows' size (ChatRow), so both sides match (Jari, #5206)
+                        font.family: root.c.font; font.pixelSize: Theme.size.text
                         color: row.modelData.here ? Nick.color(row.modelData.nick || "") : root.c.faint
                     }
                     // How long since they last spoke here: now, 5 min, 2h, yesterday ("" when not in the lines Chat has)

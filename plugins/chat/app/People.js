@@ -2,7 +2,7 @@
 // The people panel's groups (#5202, after Rolle's Lobby: the idea only): Ops, Talking now, Earlier today, Here and
 // Away, each with its count and only when it has someone, and beside each name how long since they last spoke in the
 // channel (now, 5 min, 2h, yesterday), from the lines Chat has (soju's latest history and what came since).
-// An operator is under Ops even when away (dot hollow there); away beats talking, as away-notify is said on purpose.
+// An operator is under Ops even when away (the name quieter there); away beats talking, as away-notify is said on purpose.
 
 const HOUR = 3600 * 1000
 
