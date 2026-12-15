@@ -316,7 +316,8 @@ def main(argv=None):
     elif argv[:1] == ["--wire"]:
         argv = unwire(argv[1:])
     a = parser().parse_args(argv)
-    if a.verb in ("copy", "move", "drop", "version-restore"):
+    # offer-accept too: a conversion of many pictures takes minutes, and cut there it would leave its claim and no Undo
+    if a.verb in ("copy", "move", "drop", "version-restore", "offer-accept"):
         return detached(lambda: answer(a))
     return answer(a)
 

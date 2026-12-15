@@ -157,6 +157,43 @@ class Convert(unittest.TestCase):
         self.assertFalse(Path(bad["path"]).with_suffix(".jpg").exists())
         self.assertFalse([p for p in self.dl.iterdir() if p.name.endswith(".part")])
 
+    def test_the_progress_counts_a_failed_picture_too(self):
+        bad = next(i for i in self.offer["items"] if i["action"] == "convert" and i["path"].endswith(".avif"))
+        st = os.stat(bad["path"])
+        Path(bad["path"]).write_bytes(b"\0" * st.st_size)
+        os.utime(bad["path"], ns=(st.st_atime_ns, st.st_mtime_ns))
+        _, out = fx.window(self.home, "offer-accept", self.offer["id"], "all", raw=True)
+        steps = [p["progress"] for p in fx.progress(out)]
+        self.assertEqual(steps, list(range(len(steps))))
+
+    def test_a_private_picture_stays_private(self):
+        conv = next(i for i in self.offer["items"] if i["action"] == "convert" and i["state"] == "open")
+        os.chmod(conv["path"], 0o600)
+        fx.window(self.home, "offer-accept", self.offer["id"], str(conv["n"]))
+        self.assertEqual(os.stat(Path(conv["path"]).with_suffix(".jpg")).st_mode & 0o777, 0o600)
+
+    @unittest.skipUnless(shutil.which("magick"), "needs ImageMagick to make a TIFF of two pages and an animated WebP")
+    def test_only_a_first_page_or_frame_is_never_converted(self):
+        tmp = self.home / "Downloads"
+        for colour in ("red", "blue"):
+            subprocess.run(["magick", "-size", "40x30", f"xc:{colour}", "-type", "TrueColor",
+                            str(tmp / f"{colour}.png")], check=True, stdin=subprocess.DEVNULL)
+        subprocess.run(["magick", str(tmp / "red.png"), str(tmp / "blue.png"), str(tmp / "scan.tiff")], check=True,
+                       stdin=subprocess.DEVNULL)
+        subprocess.run(["magick", "-delay", "20", str(tmp / "red.png"), str(tmp / "blue.png"), str(tmp / "anim.webp")],
+                       check=True, stdin=subprocess.DEVNULL)
+        fx.run(self.home, "list", stdin={"folder": str(tmp)})
+        both = [str(tmp / "scan.tiff"), str(tmp / "anim.webp")]
+        p = fx.run(self.home, "propose", stdin={"changes": [{"action": "convert", "paths": both, "to": "jpg"},
+                                                            {"action": "trash", "paths": both}]})
+        r = fx.window(self.home, "offer-accept", p["proposal"], "all")
+        whys = sorted(f["why"] for f in r["failed"])
+        self.assertTrue(any("2 pages" in w for w in whys), whys)
+        self.assertTrue(any("animated" in w for w in whys), whys)
+        for path in both:
+            self.assertTrue(Path(path).exists(), "kept: none of it was converted")
+            self.assertFalse(Path(path).with_suffix(".jpg").exists())
+
     def test_undo_leaves_a_jpg_changed_since(self):
         r = fx.window(self.home, "offer-accept", self.offer["id"], "all")
         jpg = self.dl / "IMG_0550.jpg"

@@ -129,13 +129,15 @@ def accept(oid, which, report=None):
         raise Refused("That proposal has been answered already, or Claude replaced it.")
     done = {"moved": [], "made": [], "trashed": [], "converted": [], "made_now": set()}
     results, failed = {}, []
-    pictures = sum(i["action"] == "convert" for i in items)
+    pictures, tried = sum(i["action"] == "convert" for i in items), 0
     try:
         for item in order(items):
             if fsops.stopping():
                 break
-            if item["action"] == "convert" and report:
-                report(len(done["converted"]), pictures, Path(item["path"]).name)
+            if item["action"] == "convert":
+                if report:
+                    report(tried, pictures, Path(item["path"]).name)
+                tried += 1          # a failed one counts too, or the bar would never reach its end
             try:
                 one(dict(item, oid=oid), done)
                 results[item["n"]] = ("accepted", "")

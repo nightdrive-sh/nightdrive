@@ -17,8 +17,10 @@ RENAME_NOREPLACE: one that came meanwhile is never written over, and a failed on
 
 import os
 import shutil
+import struct
 import subprocess
 import tempfile
+import warnings
 from pathlib import Path
 
 import fsops
@@ -29,6 +31,8 @@ SAME = {".jpeg": "jpg", ".jpg": "jpg", ".png": "png"}
 QUALITY = "92"
 MOST = (256, 16384)            # the longer side's limits a resize may ask for
 WHITE = 0xFFFFFF               # what a see-through part becomes in a JPG
+MOVING = (".webp", ".avif", ".png")     # those that may be animated (APNG, an AVIF sequence)
+IFDS = 1000                    # a TIFF's pages counted at most
 
 
 class Failed(Exception):
@@ -70,6 +74,50 @@ def ready():
     return ""
 
 
+def tiff_pages(path):
+    """A TIFF's pages: its IFDs but the reduced-resolution ones (a preview of a page). 1 when it can't tell"""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(8)
+            order = {b"II": "<", b"MM": ">"}.get(head[:2])
+            if not order or len(head) < 8:
+                return 1
+            at, pages, seen = struct.unpack(order + "I", head[4:8])[0], 0, set()
+            while at and at not in seen and len(seen) < IFDS:
+                seen.add(at)
+                f.seek(at)
+                (n,) = struct.unpack(order + "H", f.read(2))
+                entries = f.read(12 * n)
+                reduced = False
+                for k in range(n):
+                    tag, kind, _count, value = struct.unpack(order + "HHII", entries[12 * k:12 * k + 12])
+                    if tag == 0x00FE:
+                        reduced = bool((value if kind == 4 else value >> 16 if order == ">" else value & 0xFFFF) & 1)
+                pages += not reduced
+                (at,) = struct.unpack(order + "I", f.read(4))
+            return max(pages, 1)
+    except (OSError, struct.error):
+        return 1
+
+
+def single(src):
+    """"" when src is one still picture; else why only its first page or frame would be converted, and its
+    original then trashed with the rest of it"""
+    suffix = Path(src).suffix.lower()
+    if suffix in (".tif", ".tiff"):
+        pages = tiff_pages(src)
+        return f"it has {pages} pages, and only the first would be converted" if pages > 1 else ""
+    if suffix in MOVING:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", DeprecationWarning)     # still the way to ask, as of GdkPixbuf 2.44
+                moves = not _pixbuf().PixbufAnimation.new_from_file(str(src)).is_static_image()
+        except Exception:       # noqa: BLE001  (unreadable: _read says so)
+            return ""
+        return "it is animated, and only its first frame would be converted" if moves else ""
+    return ""
+
+
 def _read(src, most):
     GdkPixbuf = _pixbuf()
     try:
@@ -88,7 +136,8 @@ def _read(src, most):
 
 
 def flatten(pb):
-    """A picture with see-through parts on white, with no alpha left: a JPG has none, and glycin's encoder refuses one"""
+    """A picture with see-through parts on white, with no alpha left: a JPG has none, and glycin's encoder refuses
+    one"""
     if not pb.get_has_alpha():
         return pb
     GdkPixbuf = _pixbuf()
@@ -147,6 +196,9 @@ def convert(src, to, most=None):
     if os.path.lexists(dst):
         raise Failed(f"{dst.name} is there already: nothing is written over")
     st = src.stat()
+    why = single(src)
+    if why:
+        raise Failed(why)
     pb = _read(src, most)
     fd, part = tempfile.mkstemp(dir=dst.parent, prefix=f".{dst.name}.", suffix=".part")
     os.close(fd)
@@ -156,9 +208,7 @@ def convert(src, to, most=None):
         size = [pb.get_width(), pb.get_height()]
         if opens(part, size):
             raise Failed(f"the {to.upper()} written didn't open")
-        umask = os.umask(0)
-        os.umask(umask)
-        os.chmod(part, 0o666 & ~umask)
+        os.chmod(part, st.st_mode & 0o777)     # as private as its original: it may take its place
         os.utime(part, ns=(st.st_atime_ns, st.st_mtime_ns))
         with open(part, "rb") as f:
             os.fsync(f.fileno())        # whole on the disk before its original may go to the trash
