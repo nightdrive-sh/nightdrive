@@ -219,6 +219,13 @@ Toast {
         function draft(text: string): void { toast.draft(text) }
         function cancel(): void { toast.cancel() }
         function toggle(): string { toast.toggle(); return "ok" }
+        // ⌘W while a layer has the keyboard (hypr/bindings.lua, #5233): closes the toast when it is the one with the
+        // keys, "ok"; else "no", and the bind tries the launcher and the menus, never the window under them
+        function closeKeys(): string {
+            if (!toast.takesKeys) return "no"
+            toast.close()
+            return "ok"
+        }
         // A request from an app (Logs' Inspect with Claude, #4433): a new conversation in the open toast, as the
         // launcher's. "busy" while one runs: the toast opens with the text in its field, to send once it is done
         function ask(text: string): string {

@@ -12,9 +12,10 @@ local M = {}
 
 local NONE = 0   -- keyboard_interactivity: 0 none, 1 exclusive, 2 on demand
 
+-- Hyprland 0.56 named the field interactivity (the sandbox's, #5233): without it no layer ever had the keyboard there
 function M.held()
     for _, l in ipairs(hl.get_layers() or {}) do
-        if l.mapped and (l.keyboard_interactivity or NONE) ~= NONE then return true end
+        if l.mapped and (l.keyboard_interactivity or l.interactivity or NONE) ~= NONE then return true end
     end
     return false
 end

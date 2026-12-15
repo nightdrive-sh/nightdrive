@@ -289,8 +289,23 @@ hl.bind(mod .. " + ALT + right", hl.dsp.send_shortcut({ mods = "CTRL", key = "Ne
 
 -- Windows
 -- ⌘W and ⌘Q go through scripts/close-guard: a fullscreen window (a game) asks for a second press within 2 s (#2555)
-hl.bind(mod .. " + W",          hl.dsp.exec_cmd(scripts .. "/close-guard ⌘W " .. scripts .. "/close-or-hide"))   -- closes; background apps (hypr/background-apps) are hidden in the background instead
-hl.bind(mod .. " + Q",           hl.dsp.exec_cmd(scripts .. "/close-guard ⌘Q " .. scripts .. "/quit-app"))   -- quits the app for real, background apps too (Deck, WhatsApp…); ⌘W hides them
+-- While a layer has the keyboard (Ask Claude's open toast, the launcher, a menu, a dialog) the keys are its, never the
+-- window's under it, which Hyprland's close would hit (#5233): ⌘W closes Ask Claude's toast when it has the keys, else
+-- the launcher and the menus (a dialog keeps its own way out); ⌘Q is the launcher's (its selected app) or nothing
+hl.bind(mod .. " + W", function ()   -- closes; background apps (hypr/background-apps) are hidden in the background instead
+    if NIGHTDRIVE_LAYER_HAS_KEYBOARD() then
+        hl.dispatch(hl.dsp.exec_cmd('test "$(qs ipc call askClaude closeKeys 2>/dev/null)" = ok || { qs ipc call launcher close; qs ipc call menu close; }'))
+    else
+        hl.dispatch(hl.dsp.exec_cmd(scripts .. "/close-guard ⌘W " .. scripts .. "/close-or-hide"))
+    end
+end)
+hl.bind(mod .. " + Q", function ()   -- quits the app for real, background apps too (Deck, WhatsApp…); ⌘W hides them
+    if NIGHTDRIVE_LAYER_HAS_KEYBOARD() then
+        hl.dispatch(hl.dsp.exec_cmd("qs ipc call launcher quitSelected"))
+    else
+        hl.dispatch(hl.dsp.exec_cmd(scripts .. "/close-guard ⌘Q " .. scripts .. "/quit-app"))
+    end
+end)
 hl.bind(mod .. " + SHIFT + U",   hl.dsp.exec_cmd(scripts .. "/reopen"))   -- opens the window last closed with ⌘W again, where it was; again: the one before it
 -- The window's own keys are ⌘⇧: fullscreen, floating, split direction and the arrows that move it. ⌘F / ⌘T / ⌘J are the
 -- apps' (find, new tab, downloads: the list below the copy keys)
