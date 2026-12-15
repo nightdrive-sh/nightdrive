@@ -5,7 +5,7 @@ import "Nick.js" as Nick
 
 // A message as a channel shows it (#5147), and a conversation with one person "like a channel", in the way of a social
 // feed's posts (Threads, Jari's pick): a run starts with a round mark of the person (their initial in their colour:
-// IRC has no pictures), their name bold and how long ago faint on one line, the text a size up under it, and a thin line
+// IRC has no pictures), their name bold and how long ago faint on one line, the text under it, and a thin line
 // between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
 // the column stays a readable width, centred, its text to the left. A line naming the user is tinted, with a bar in the
 // theme's colour; an action (/me) is one quiet line in italics. A click on the name or the mark: that person's menu;
@@ -99,8 +99,10 @@ Item {
             content: root.action ? root.line.from + " " + root.line.text : root.line.text
             links: true
             linkMenu: root.linkMenu
-            lineHeight: 1.35
-            font.pixelSize: root.action ? Theme.size.text : Theme.size.lead
+            // As big as a Claude conversation's text (ClaudeReply: Theme.size.text, 1.3), so the desk's threads read
+            // alike (Jari, #5206)
+            lineHeight: 1.3
+            font.pixelSize: Theme.size.text
             font.italic: root.action
             color: root.action ? root.c.dim : root.c.body
             onLinkActivated: link => Qt.openUrlExternally(link)
