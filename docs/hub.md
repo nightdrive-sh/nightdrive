@@ -304,7 +304,7 @@ that machine.
 - **Your phone:** a mention or a private message goes to [Companion](companion.md) after a minute, unless you read it
   on a device meanwhile, and never from a channel you muted. It needs Companion's notifications on a computer, and
   python3-cryptography on the Hub's machine.
-- **Updating:** `nightdrive update` builds the Hub's soju again when Nightdrive moves its version (a security fix),
+- **Updating:** `nightdrive update` builds the Hub's soju again when Nightdrive raises its version (a security fix),
   over ssh to where `chat on` reached it, and restarts it; where it can't (no key for ssh, no Go), it lists the command
   (`nightdrive hub setup you@server chat update`). `chat on` again brings Nightdrive's code there too; both keep the
   password and the history.

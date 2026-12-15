@@ -9,6 +9,7 @@ written here for every computer, and off takes it out again and leaves soju's da
 import json
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import unittest
@@ -126,7 +127,7 @@ class HubSetupTest(unittest.TestCase):
         self.assertIsNone(hubupdate.pending(), "just built: nothing behind")
 
         whole = hubsetup.hubconf._read("hub.json", {})
-        whole["soju"] = "0" * 40                       # built before the pin moved
+        whole.update(soju="0" * 40, soju_tag="v0.1.0")    # built before the pin moved
         hubsetup.hubconf.write("hub.json", whole)
         self.assertIsNotNone(hubupdate.pending())
         self.assertIsNone(hubupdate.by_hand(hubupdate.pending()), "reachable from here: update runs it")
@@ -146,20 +147,45 @@ class HubSetupTest(unittest.TestCase):
         self.assertNotIn("sudo", self.log.read_text(), "nothing needs root")
         self.assertIsNone(hubupdate.pending())
         self.assertEqual("localpass", hubsetup.hubconf.hub()["password"], "hub.json otherwise as it was")
+        self.assertEqual(hubupdate.pin_tag(), hubsetup.hubconf.hub()["soju_tag"])
+
+        # A newer soju there (a computer on dev raised the pin; this one is on stable): never taken back
+        whole = hubsetup.hubconf._read("hub.json", {})
+        whole.update(soju="2" * 40, soju_tag="v99.0")
+        hubsetup.hubconf.write("hub.json", whole)
+        self.assertIsNone(hubupdate.pending())
+        self.log.write_text("")
+        self.assertEqual(0, hubupdate.update("jari@hub", ssh=self.machine, build_fn=newer))
+        self.assertNotIn("restart", self.log.read_text(), "nothing built or restarted")
+        self.assertEqual("v99.0", hubsetup.hubconf.hub()["soju_tag"])
+
+        # Aimed at another machine than the one set up (an old Hub never turned off): refused, nothing reached
+        whole.update(soju_tag="v0.1.0")
+        hubsetup.hubconf.write("hub.json", whole)
+        self.assertEqual(1, hubupdate.update("jari@oldbox", ssh=self.machine, build_fn=newer))
+        self.assertNotIn("restart", self.log.read_text())
 
         # Not set up there (chat off from elsewhere): said, nothing copied, the stamp left behind
         (self.home / ".config/systemd/user/nightdrive-hub-chat.service").unlink()
         whole = hubsetup.hubconf._read("hub.json", {})
-        whole["soju"] = "1" * 40
+        whole.update(soju="1" * 40, soju_tag="v0.1.0")
         hubsetup.hubconf.write("hub.json", whole)
         self.assertEqual(1, hubupdate.update("jari@hub", ssh=self.machine, build_fn=newer))
         self.assertIsNotNone(hubupdate.pending())
 
     def test_by_hand_when_update_cant_reach_it(self):
         h = {"host": "hub", "user": "me", "password": "p", "soju": "0" * 40}
+        self.assertTrue(hubupdate.behind(h), "set up before the stamp: behind")
         self.assertIn("USER@HOST chat update", hubupdate.by_hand(h), "set up before the stamp: where isn't known")
         h["setup"] = {"where": "here", "from": "another-box"}
         self.assertEqual("on another-box: nightdrive hub setup here chat update", hubupdate.by_hand(h))
+        hubsetup.hubconf.write("hub.json", h)
+        self.assertEqual(1, hubupdate.update("here"), "here, set up on another machine: refused")
+        # Two default installs are both "fedora": `from` has the machine id, so the name alone isn't this computer
+        name = socket.gethostname().split(".")[0]
+        if name != hubsetup.hubconf.host():        # no /etc/machine-id: nothing to tell them apart by
+            h["setup"] = {"where": "here", "from": name}
+            self.assertIn("here chat update", hubupdate.by_hand(h))
         h["setup"] = {"where": "-oProxyCommand=x", "from": "me"}
         self.assertIn("USER@HOST", hubupdate.by_hand(h), "never an option for ssh")
         h["setup"] = {"where": "jari@hub", "from": "me"}
