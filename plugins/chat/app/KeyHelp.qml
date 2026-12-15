@@ -13,14 +13,16 @@ QtObject {
             Shared.line("search", "Find a channel"),
             Shared.line("new", "Find a channel to join"),
             Shared.like("delete", "d  Del  ⌘⌫", "Leave the channel, close the conversation (⌘Z: back)"),
-            ["w", "Who is here: show, hide"],
+            ["w", "Users: show, hide"],
             ["PgUp  PgDn", "Scroll the conversation"],
             ["{Click a name}", "Message that person"]] },
         { title: "Writing", keys: [
             Shared.like("open", "⏎", "Send"),
             ["⇧⏎", "A new line"],
             Shared.line("close", "Back to the channels"),
-            ["/me {and words}", "Say what you do: “otso waves”"]] },
+            ["/me {and words}", "Say what you do: “otso waves”"],
+            ["/msg {name} {words}", "A message to that person alone"],
+            ["/join {#channel}", "Join a channel"]] },
         { title: "Find a channel", keys: [
             Shared.like("move", "↑ ↓", "Pick"),
             Shared.like("open", "⏎", "Join it, or open it if you're in"),

@@ -29,6 +29,7 @@ QtObject {
     signal arrived(string id, string from, string text)
     signal failed(string text)
     signal passwordShown(string network, string account, string password)
+    signal opened(string id)            // /msg name typed (#5176): its conversation, to show
 
     // One's name on each network (#5158): its reservation (reserve.py's states: offer, asking, code, link, browser,
     // done, none, unknown; "" nothing to show) and what the network calls one (taken: not the name asked for)
@@ -133,7 +134,10 @@ QtObject {
             conversations = conversations.map(c => c.network === net && c.nick.toLowerCase() === e.nick.toLowerCase()
                                               ? Object.assign({}, c, { here: e.here }) : c)
             break
-        case "conversation": addConversation(net, e.nick); break
+        case "conversation":
+            addConversation(net, e.nick)
+            if (e.open) opened(idOf(net, e.nick))
+            break
         case "msg": message(e); break
         case "history": history(e); break
         case "marker": {
@@ -283,6 +287,26 @@ QtObject {
     function search(text) {
         const q = text.trim().toLowerCase().replace(/^#+/, "")
         const out = []
+        const joined = (net, name) => channels.some(x => x.id === idOf(net, name))
+        // #5179: a channel left could not be found again when the directory hasn't it (a new one such as #nightdrive,
+        // under three people, or a network that didn't answer). The first start's channels are always found, and a
+        // whole name typed can be joined on the networks one is on (all of them before any), as /join does
+        const listed = (net, name) => directory.some(c => c.network === net && c.name.toLowerCase() === name.toLowerCase())
+        for (const s of suggested) {
+            if (listed(s.network, s.name) || q && s.name.toLowerCase().indexOf(q) < 0 && s.why.toLowerCase().indexOf(q) < 0) continue
+            out.push({ network: s.network, networkName: networkName(s.network), name: s.name, topic: s.why, people: 0,
+                       joined: joined(s.network, s.name) })
+        }
+        const whole = text.trim()
+        if (/^#{1,2}[^\s,#][^\s,]*$/.test(whole)) {      // with its # typed: a name, not a word looked for
+            const name = whole
+            const mine = channels.map(c => c.network).filter((n, i, a) => a.indexOf(n) === i)
+            for (const net of mine.length ? mine : Object.keys(nets)) {
+                if (listed(net, name) || out.some(r => r.network === net && r.name.toLowerCase() === name.toLowerCase())) continue
+                out.push({ network: net, networkName: networkName(net), name: name, people: 0, joined: joined(net, name),
+                           topic: joined(net, name) ? "" : "Join " + name + " on " + networkName(net) + ": not in the list, or new" })
+            }
+        }
         for (const c of directory) {
             if (q && c.name.toLowerCase().indexOf(q) < 0 && c.topic.toLowerCase().indexOf(q) < 0) continue
             out.push({ network: c.network, networkName: networkName(c.network), name: c.name, topic: c.topic,

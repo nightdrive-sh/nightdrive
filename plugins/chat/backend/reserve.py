@@ -14,7 +14,8 @@ own data) for when the user asks to see it. NickServ's words never reach the win
 
 States (state.json's "names", one per network): offer, code, link, browser, done (said once, then seen), none and
 unknown (said once, then seen), later (the user said Not now), code-later (Not now while the code was awaited: asked
-again the next time Chat opens), asking (a reply awaited: not kept over a restart).
+again the next time Chat opens), asking (a reply awaited: not kept over a restart). A code awaited when Chat opens is
+first checked with NickServ's INFO: the mail's link (Libera's has one) confirms it without Chat, and then it is done.
 """
 
 import json
@@ -34,6 +35,16 @@ REGISTERED = re.compile(r"created|registered to|now registered|nickname \S+ regi
                         r"|verification code|activation", re.I)
 VERIFIED = re.compile(r"logged in|verified|confirmed|activated|account created|now identified", re.I)
 REFUSED = re.compile(r"already (registered|exists)|is reserved|not available", re.I)
+# A code typed for an account confirmed already (by the mail's link, #5175): Atheme "is not awaiting", Ergo "already
+# logged into an account"
+CONFIRMED = re.compile(r"not awaiting|already (verified|confirmed|activated|logged in)", re.I)
+# NickServ's INFO on the account (#5175): asked when Chat opens while it waits for the code, as the mail's link may have
+# confirmed it meanwhile. An account shown, and not said to wait, is confirmed: Atheme (Libera) "Registered : …" and
+# "has not completed registration verification" while it waits, Anope (Rizon) "Time registered", Ergo "Registered at"
+# (Ergo shows no unconfirmed account at all: "not registered")
+INFO_SHOWN = re.compile(r"registered\s*(at)?\s*:|time registered|information on", re.I)
+UNCONFIRMED = re.compile(r"not (yet )?(completed|been)?\s*\w*\s*(verif|confirm|activat)|unverified|unconfirmed"
+                         r"|pending verification|awaiting", re.I)
 URL = re.compile(r"https?://\S+")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -134,8 +145,11 @@ class Names:
         if st.get("state") == "asking":
             self._set(**{**st, "state": "offer" if st.get("stage") == "register" else "code",
                          "error": "No answer came: try again."})
-        elif st.get("state") == "code-later":      # Not now while the mail was on its way: asked again
-            self._set(**{**st, "state": "code"})
+        elif st.get("state") in ("code", "code-later") and st.get("account"):
+            # Waiting for the code: the mail's link may have confirmed it while Chat was closed (#5175). NickServ is
+            # asked first, and the code asked again only if it still waits (Not now on it: asked again too)
+            self.net.sess.send(f"PRIVMSG NickServ :INFO {st['account']}")
+            self._ask("check")
         elif st.get("state") in SHOWN:
             self.tell()
 
@@ -212,7 +226,10 @@ class Names:
         self.pending = None
         st, text = self.state, " ".join(p["lines"])
         name = self.net.info.get("name", self.net.key)
-        if not p["lines"]:
+        if p["stage"] == "check":
+            confirmed = INFO_SHOWN.search(text) and not UNCONFIRMED.search(text)
+            self._set(**{**st, "state": "done" if confirmed else "code", "error": ""})
+        elif not p["lines"]:
             self._set(**{**st, "state": "offer" if p["stage"] == "register" else "code",
                          "error": f"{name} didn't answer: try again in a moment."})
         elif p["stage"] == "register":
@@ -223,7 +240,7 @@ class Names:
             else:
                 self._forget()
                 self._set(**{**st, "state": "offer", "error": said(p["lines"]) or f"{name} didn't take it."})
-        elif VERIFIED.search(text):
+        elif VERIFIED.search(text) or CONFIRMED.search(text):
             self._set(**{**st, "state": "done", "error": ""})
         else:
             self._set(**{**st, "state": "code", "error": said(p["lines"]) or "That code didn't work."})

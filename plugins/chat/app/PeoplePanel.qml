@@ -19,10 +19,11 @@ Rectangle {
     color: c.raised
     readonly property var people: (chat.revision, chat.people(channelId))
     readonly property int hereCount: people.filter(p => p.here).length
-    // A heading before those here and before those away, as rows of the one list
+    // Those here first, with no heading of their own (Jari, #5181: the panel's name says it); a heading before those away
+    readonly property int inset: 28         // the name's and the rows' left edge: the sidebar's rows' text (Jari, #5181)
     readonly property var rows: {
         const here = people.filter(p => p.here), away = people.filter(p => !p.here)
-        return (here.length ? [{ head: "Here" }] : []).concat(here, away.length ? [{ head: "Away" }] : [], away)
+        return here.concat(away.length ? [{ head: "Away" }] : [], away)
     }
 
     Rectangle { width: 1; height: parent.height; color: root.c.divider; visible: !root.onePane }
@@ -33,12 +34,12 @@ Rectangle {
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 20; Layout.rightMargin: 60
+            Layout.leftMargin: root.inset; Layout.rightMargin: 60
             spacing: 8
             Text {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                text: "Who is here"
+                text: "Users"
                 textFormat: Text.PlainText
                 font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.demibold
                 color: root.c.title
@@ -49,7 +50,7 @@ Rectangle {
             }
         }
         Text {
-            Layout.leftMargin: 20
+            Layout.leftMargin: root.inset
             Layout.topMargin: 4
             text: root.total > root.people.length ? root.total + " people in the channel" : root.hereCount + " here"
             textFormat: Text.PlainText
@@ -65,39 +66,46 @@ Rectangle {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: root.rows
-            delegate: Rectangle {
-                id: row
+            // In an Item: a vertical ListView puts each delegate at its left edge, so the row's x is its place inside
+            delegate: Item {
+                id: slot
                 required property var modelData
-                width: list.width - 16; x: 8
-                height: modelData.head ? 32 : 30
-                Text {
-                    visible: !!row.modelData.head
-                    x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-                    text: (row.modelData.head || "").toUpperCase()
-                    font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
-                    font.letterSpacing: 0.6
-                    color: root.c.faint
-                }
-                radius: 7
-                color: hover.hovered && !modelData.head ? root.c.hover : "transparent"
+                width: list.width
+                height: row.height
                 Rectangle {
-                    visible: !row.modelData.head
-                    x: 12; anchors.verticalCenter: parent.verticalCenter
-                    width: 7; height: 7; radius: 3.5
-                    color: row.modelData.here ? root.c.ok : "transparent"
-                    border.color: row.modelData.here ? root.c.ok : root.c.faint; border.width: 1
+                    id: row
+                    readonly property var modelData: slot.modelData
+                    x: root.inset - 12; width: parent.width - x - 8
+                    height: modelData.head ? 32 : 30
+                    Text {
+                        visible: !!row.modelData.head
+                        x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 6
+                        text: (row.modelData.head || "").toUpperCase()
+                        font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
+                        font.letterSpacing: 0.6
+                        color: root.c.faint
+                    }
+                    radius: 7
+                    color: hover.hovered && !modelData.head ? root.c.hover : "transparent"
+                    Rectangle {
+                        visible: !row.modelData.head
+                        x: 12; anchors.verticalCenter: parent.verticalCenter
+                        width: 7; height: 7; radius: 3.5
+                        color: row.modelData.here ? root.c.ok : "transparent"
+                        border.color: row.modelData.here ? root.c.ok : root.c.faint; border.width: 1
+                    }
+                    Text {
+                        id: name
+                        visible: !row.modelData.head
+                        x: 30; anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: row.modelData.nick || ""
+                        font.family: root.c.font; font.pixelSize: Theme.size.body
+                        color: row.modelData.here ? Nick.color(row.modelData.nick || "") : root.c.faint
+                    }
+                    HoverHandler { id: hover; enabled: !row.modelData.head; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { enabled: !row.modelData.head; onTapped: root.nickClicked(name, row.modelData.nick) }
                 }
-                Text {
-                    id: name
-                    visible: !row.modelData.head
-                    x: 30; anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: row.modelData.nick || ""
-                    font.family: root.c.font; font.pixelSize: Theme.size.body
-                    color: row.modelData.here ? Nick.color(row.modelData.nick || "") : root.c.faint
-                }
-                HoverHandler { id: hover; enabled: !row.modelData.head; cursorShape: Qt.PointingHandCursor }
-                TapHandler { enabled: !row.modelData.head; onTapped: root.nickClicked(name, row.modelData.nick) }
             }
         }
     }

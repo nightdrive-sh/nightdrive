@@ -8,12 +8,12 @@ Plugins (tagged PREVIEW), which builds soju from source (Go 1.26 or later, a min
 apps; `chat demo` shows a made-up world instead, for pictures.
 
 - The sidebar has your channels in one list, whatever network each is on, then a small divider and your conversations with one person. A count is unread lines; a filled badge, a line naming you (or anything from one person). A network's name shows small only beside two channels with the same name.
-- A channel reads quietly, its messages as a feed's posts (a round mark with the initial, the name bold and how long ago, a line between people): joins and leaves folded into one line, one person's lines under one name, a New line where you left off, a divider for each day. Who is here is a panel on the right (`w`), and a click on a name messages that person.
+- A channel reads quietly, its messages as a feed's posts (a round mark with the initial, the name bold and how long ago, a line between people): joins and leaves folded into one line, one person's lines under one name, a New line where you left off, a divider for each day. Users is a panel on the right (`w`), and a click on a name messages that person. `/msg name words` in the field messages them too, `/join #channel` joins one, and `/me` says what you do; another command is said, never sent (`//` starts a line with `/`).
 - A conversation with one person shows as bubbles, as a phone's messages; ⋯ › As a channel shows it as a channel does, to compare. It says when the other one isn't here (a message wouldn't reach them), and that it isn't end-to-end encrypted.
-- Find a channel (`/`, the + by the title): one search over every network, the biggest first, from a list of their channels fetched at most once a day (the first time takes up to a minute). Channels with fewer than three people aren't listed. Add a server… is last, and not there yet.
+- Find a channel (`/`, the + by the title): one search over every network, the biggest first, from a list of their channels fetched at most once a day (the first time takes up to a minute). Channels with fewer than three people aren't listed, but a whole name (`#nightdrive`) can always be joined, and the first start's channels are always found. On Libera a name with two hashes (`##linux`) is a topic channel without a project behind it: that is its real name. Add a server… is last, and not there yet.
 - The first start asks for a nickname, then offers #nightdrive and a few more to join; reserving the name comes later, where it matters (Your name on a network). soju joins a network only once you join a channel on it; Find a channel asks every network for its list straight from this computer.
 - A message to someone who isn't on the network isn't kept for them: Chat says it wasn't delivered.
-- In a narrow window the parts take turns: up to 1000 px who is here comes in the sidebar's place, and below 620 px one part shows at a time (`Esc` back to the list).
+- In a narrow window the parts take turns: up to 1000 px Users comes in the sidebar's place, and below 620 px one part shows at a time (`Esc` back to the list).
 
 ## Networks
 
@@ -40,7 +40,7 @@ dal.net/kb 450 (read 14.12.2026).
 ### Your name on a network
 
 - **Reserving it.** The first time you join a channel on a network, a card above the field offers to reserve your name there, so no one else uses it while you're away; on Libera it also hides your address, and from a VPN or a cloud computer Libera lets in only reserved names. You give an e-mail address, then:
-  - Libera, Rizon: type the code from the mail into the card.
+  - Libera, Rizon: type the code from the mail into the card, or open the mail's link (Libera's has one): the next time Chat opens it sees the name is yours.
   - DALnet: open the link in the mail.
   - OFTC: one step is on its web page, which the card opens.
   - hackint: not in Chat yet. IRCnet and EFnet (not in the list yet) have no way to reserve a name at all.
@@ -71,7 +71,7 @@ their networks, channels and reserved names the first time Chat opens, without a
 | `Enter`, `l` or `o` | Write in it; `Enter` sends, ⇧Enter a new line, `Esc` back to the sidebar |
 | `/`, ⌘F, `n` or ⌘N | Find a channel |
 | `d`, `Delete` or ⌘⌫ | Leave the channel, close the conversation (⌘Z or Undo brings it back) |
-| `w` | Who is here: show, hide |
+| `w` | Users: show, hide |
 | PgUp PgDn | Scroll the conversation |
 
 ⌘J and the window's top right corner are kept for Chat's Claude, to come.

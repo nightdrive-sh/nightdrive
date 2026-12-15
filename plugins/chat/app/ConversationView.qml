@@ -79,6 +79,7 @@ Item {
             id: header
             Layout.fillWidth: true
             c: root.c
+            titleSize: root.c.compact ? Theme.size.display : Theme.size.titleCompact     // a step under a page's (Jari, #5177)
             glyph: root.person ? "user" : "hash"
             title: root.person ? root.person.nick : root.ch ? root.ch.name.replace(/^#/, "") : ""
             subtitle: root.person ? (root.person.here ? "Here now" : "Not here now")
@@ -89,15 +90,20 @@ Item {
                 c: root.c; glyph: "arrow-left"; tip: "Channels"; keys: "Esc"
                 onClicked: root.back()
             }
-            AppIconButton {
+            // Pills of a page's size, as Tasks' and Home's (Jari, #5178: the bare glyphs were small targets)
+            AppButton {
                 visible: root.ch !== null
-                c: root.c; glyph: "users"; tip: root.peopleShown ? "Hide who is here" : "Who is here"; keys: "w"
-                picked: root.peopleShown
+                c: root.c; large: true; width: 44
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "users"; glyphSize: 16; on: root.peopleShown
+                tip: root.peopleShown ? "Hide users" : "Users"; keys: "w"
                 onClicked: root.peopleToggled()
             }
-            AppIconButton {
+            AppButton {
                 id: moreButton
-                c: root.c; glyph: "ellipsis"; tip: "More"
+                c: root.c; large: true; width: 44
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "ellipsis"; glyphSize: 16
                 onClicked: root.more(moreButton)
             }
             Item { width: 44; height: 1 }

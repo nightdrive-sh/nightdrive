@@ -25,6 +25,7 @@ For tests and trials, another soju and other networks: --addr, --user, $CHAT_PAS
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -37,6 +38,7 @@ import ircclient  # noqa: E402
 import mention  # noqa: E402
 import move  # noqa: E402
 import network  # noqa: E402
+from reserve import SERVICES  # noqa: E402
 from soju_service import Soju  # noqa: E402
 
 HOME = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "nightdrive", "chat")
@@ -46,6 +48,7 @@ DIRECTORY_MIN = 3             # a channel with fewer people isn't worth searchin
 TOPIC_MAX = 160
 DIRECTORY_RETRY = 3600        # a network that didn't answer is asked again after an hour
 NAME_CMDS = {"reserve", "code", "dismiss", "password", "rename"}
+COMMAND = re.compile(r"^/([A-Za-z]+)(?:\s+(.*))?$", re.S)     # /msg name text; not //text, nor a path (/usr/bin)
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 HUB_JOINED = os.path.expanduser("~/.config/nightdrive/hub.json")      # config/hub/lib/settings.py's: a Hub joined
 HUB_SYNC_WAIT = 30            # seconds the first sync of Chat's shared folder may take, on a computer new to it
@@ -231,6 +234,34 @@ class Chatd:
             self.nets[key].do(self.nets[key].part, name)
 
     def send(self, key, target, text):
+        """A line typed in the window: a message to the conversation open, or one of the few commands IRC's users
+        type out of habit. /msg went to the channel as text (#5176): a command is never sent as a message, and one
+        Chat doesn't know is said, not sent."""
+        m = COMMAND.match(text)
+        if m and m.group(1).lower() != "me":
+            word, rest = m.group(1).lower(), (m.group(2) or "").strip()
+            if word in ("msg", "query", "q", "m"):
+                nick, _, body = rest.partition(" ")
+                if not nick or nick.startswith(("#", "&")) and word in ("query", "q"):
+                    self.emit("failed", why=f"/{word} takes a name: /{word} name message")
+                    return
+                if nick.lower() in SERVICES:      # NickServ's words are Chat's own (#5158): never typed or shown
+                    self.emit("failed", why=f"Chat speaks to {nick} itself: reserve your name from the card instead")
+                    return
+                if not nick.startswith(("#", "&")):
+                    self.talk(key, nick)
+                    self.emit("conversation", network=key, nick=nick, latest="", open=True)
+                if body.strip():
+                    self.send(key, nick, body.strip())
+            elif word == "join" and rest:
+                name = rest.split()[0]
+                self.join(key, name if name.startswith(("#", "&")) else "#" + name)
+            else:
+                self.emit("failed", why=f"Chat doesn't know /{word}: only /me, /msg and /join. "
+                                        "To send a line starting with /, begin it with //")
+            return
+        if text.startswith("//"):         # IRC's usual way to say a line that starts with /
+            text = text[1:]
         action = text.startswith("/me ")
         for ln in text.split("\n"):         # a line each: IRC has no line breaks in a message
             if ln.strip():

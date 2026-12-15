@@ -30,6 +30,19 @@ def say(sock, line):
     sock.sendall(line.encode() + b"\r\n")
 
 
+def read_until(sock, text, timeout=10):
+    """What a plain client got, up to a line with text in it."""
+    sock.settimeout(timeout)
+    buf = b""
+    end = time.monotonic() + timeout
+    while text.encode() not in buf and time.monotonic() < end:
+        data = sock.recv(65536)
+        if not data:
+            break
+        buf += data
+    return buf.decode(errors="replace")
+
+
 def rnd(prefix):
     return prefix + "".join(random.choice(string.ascii_lowercase) for _ in range(5))
 
@@ -254,6 +267,76 @@ class ChatdTest(unittest.TestCase):
         finally:
             d.stop()
 
+    def test_msg_typed_in_a_channel_goes_to_the_person(self):
+        """#5176: /msg name text typed in a channel's field went to the channel as it was. It goes to the person, in
+        a conversation of its own; /join joins; a command Chat doesn't know is said and sent nowhere; //x says /x."""
+        home, env = self.fresh("msg")
+        nick, dave = rnd("msg"), rnd("dave")
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            d.expect(lambda e: e["event"] == "hello")
+            d.cmd(cmd="start", nick=nick, picks=[{"network": "testa", "name": "#msgs"}])
+            d.expect(lambda e: e["event"] == "history" and e["target"] == "#msgs", 30, "joined")
+            sock = self.other(dave, "JOIN #msgs")
+            d.expect(lambda e: e["event"] == "member" and e["nick"] == dave, what="dave joins")
+
+            d.cmd(cmd="send", network="testa", target="#msgs", text=f"/msg {dave} just for you")
+            got = d.expect(lambda e: e["event"] == "conversation" and e["nick"] == dave, what="the conversation")
+            self.assertTrue(got["open"])
+            got = d.expect(lambda e: e["event"] == "msg" and e["text"] == "just for you", what="the echo")
+            self.assertEqual((dave, nick), (got["target"], got["from"]))
+            self.assertIn(f"PRIVMSG {dave} :just for you", read_until(sock, "just for you"))
+
+            d.cmd(cmd="send", network="testa", target="#msgs", text="/frobnicate now")
+            self.assertIn("/frobnicate", d.expect(lambda e: e["event"] == "failed", what="unknown command")["why"])
+            d.cmd(cmd="send", network="testa", target="#msgs", text="//slash at the start")
+            d.expect(lambda e: e["event"] == "msg" and e["text"] == "/slash at the start", what="// said as /")
+            d.cmd(cmd="send", network="testa", target="#msgs", text="/join #msgs2")
+            d.expect(lambda e: e["event"] == "joined" and e["channel"] == "#msgs2", 15, "/join")
+            time.sleep(0.5)
+        finally:
+            d.stop()
+        everything = d.seen + list(d.q.queue)
+        # Nothing of the commands reached the channel
+        sent = [e["text"] for e in everything if e["event"] == "msg" and e["target"] == "#msgs"]
+        self.assertFalse([t for t in sent if "just for you" in t or "frobnicate" in t or "#msgs2" in t])
+
+    def test_code_confirmed_by_the_mails_link(self):
+        """#5175: the code awaited, but the account was confirmed outside Chat (Libera's mail has a link): Chat
+        opened again asks NickServ and says it's done instead of asking for the code again."""
+        import re
+        home, env = self.fresh("lnk")
+        nick, email = rnd("lnk"), rnd("mail") + "@example.test"
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            d.expect(lambda e: e["event"] == "hello")
+            d.cmd(cmd="start", nick=nick, picks=[{"network": "testa", "name": "#lnk"}])
+            d.expect(lambda e: e["event"] == "reserve" and e["state"] == "offer", 30, "the offer")
+            d.cmd(cmd="reserve", network="testa", value=email)
+            d.expect(lambda e: e["event"] == "reserve" and e["state"] == "code", 30, "asked for the code")
+            d.cmd(cmd="dismiss", network="testa")           # Not now: the mail is read elsewhere
+            d.expect(lambda e: e["event"] == "reserve" and e["state"] == "", what="the card gone")
+        finally:
+            d.stop()
+
+        # Chat opened again while the code still waits: asked again
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            d.expect(lambda e: e["event"] == "reserve" and e["state"] == "code", 30, "the code asked again")
+        finally:
+            d.stop()
+
+        # The mail's link, opened in a browser: the account is confirmed without Chat
+        code = re.search(r"Verification code: (\S+)", self.net.mail.wait(email)).group(1)
+        browser = self.other(rnd("web"), f"PRIVMSG NickServ :VERIFY {nick} {code}")
+        read_until(browser, "logged in")
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            d.expect(lambda e: e["event"] == "reserve" and e["state"] == "done", 30, "done, not the code again")
+            self.assertFalse([e for e in d.seen if e["event"] == "reserve" and e["state"] == "code"])
+        finally:
+            d.stop()
+
     def test_a_taken_name_is_told_and_changed_and_no_reservation_said(self):
         """#5158: someone has the name on TestB already: Chat says so and takes another there, kept for next time;
         TestB can't reserve names, and says so once."""
@@ -331,8 +414,20 @@ class ChatdTest(unittest.TestCase):
         self.assertEqual("code", names.state["state"])
         names.dismiss()                                     # Not now while the mail is on its way
         self.assertEqual("", told[-1][1]["state"])
-        names.burst()                                       # Chat opened again
+        names.burst()                                       # Chat opened again: NickServ asked first (#5175)
+        self.assertEqual("PRIVMSG NickServ :INFO aurora", sent[-1])
+        names.heard("Information on aurora (account aurora):")
+        names.heard("aurora has not completed registration verification")
+        names.pending["last"] -= 10
+        names.tick()
         self.assertEqual("code", told[-1][1]["state"])
+        names.dismiss()
+        names.burst()                                       # confirmed by the mail's link meanwhile (Atheme's words)
+        names.heard("Information on aurora (account aurora):")
+        names.heard("Registered : Dec 14 21:40:02 2026 (12h 3m ago)")
+        names.pending["last"] -= 10
+        names.tick()
+        self.assertEqual("done", told[-1][1]["state"])
 
     def test_own_soju_in_its_folder(self):
         """Without --addr chatd keeps a soju of its own: started (no systemd here: the tests have no desktop), an

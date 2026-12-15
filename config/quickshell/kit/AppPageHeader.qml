@@ -14,6 +14,7 @@ Item {
     property string glyph: ""                   // e.g. a project's icon
     property color glyphColor: c.dim
     property real indent: c.pad + 16            // the name's and the buttons' distance from the edges
+    property int titleSize: c.titleSize         // the name's size: a page about one thing among many (Chat's channel) a step smaller
     property bool clickableSubtitle: false      // a click on the subtitle (Tasks: a project's folder) gives subtitleClicked
     // false: the name and subtitle make way for something in their place (a search field), which lines up with nameItem
     property bool titleShown: true
@@ -38,7 +39,7 @@ Item {
         x: root.indent
         anchors.verticalCenter: heading.verticalCenter
         text: Icons.g(root.glyph || "folder")
-        font.family: Icons.familyLight; font.pixelSize: Math.round(root.c.titleSize * 0.95)   // the capitals' size
+        font.family: Icons.familyLight; font.pixelSize: Math.round(root.titleSize * 0.95)   // the capitals' size
         color: root.glyphColor
     }
     Text {
@@ -51,7 +52,7 @@ Item {
         textFormat: Text.PlainText
         text: root.title
         font.family: root.c.font
-        font.pixelSize: root.c.titleSize
+        font.pixelSize: root.titleSize
         font.weight: Theme.weight.demibold
         font.letterSpacing: -0.4
         color: root.c.title

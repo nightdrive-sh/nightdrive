@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// Where a message is written (#5147): a rounded field at the conversation's foot. ⏎ sends, ⇧⏎ a new line, Esc goes
+// Where a message is written (#5147): a rounded field at the conversation's foot, an arrow at its end. ⏎ sends, ⇧⏎ a new line, Esc goes
 // back to the sidebar (the window's keys: keyFilter). Disabled (the other one isn't here), it shows why as its
 // placeholder and takes nothing.
 Item {
@@ -29,7 +29,7 @@ Item {
         TextEdit {
             id: input
             x: 16; y: 11
-            width: parent.width - 32
+            width: parent.width - 32 - sendGlyph.width - 8
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText     // a draft put back stays as typed: no tag turns rich, nothing is fetched
             font.family: root.c.font; font.pixelSize: Theme.size.text
@@ -42,9 +42,7 @@ Item {
                 if (TextKeys.key(e, input)) return
                 if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) {
                     e.accepted = true
-                    if (input.text.trim() === "" || !root.enabled) return
-                    root.sent(input.text.trim())
-                    input.text = ""
+                    root.send()
                 }
             }
             Text {
@@ -57,5 +55,22 @@ Item {
         }
         TapHandler { onTapped: input.forceActiveFocus() }
         HoverHandler { cursorShape: Qt.IBeamCursor }
+        // Send, at the field's end as in Claude's conversations (Jari, #5180): lit once there is something to send
+        Text {
+            id: sendGlyph
+            textFormat: Text.PlainText
+            anchors.right: parent.right; anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: Icons.g("arrow-up")
+            font.family: Icons.familyMedium; font.pixelSize: 16
+            color: input.text.trim() && root.enabled ? root.c.primary : root.c.faint
+            TapHandler { onTapped: root.send() }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+        }
+    }
+    function send() {
+        if (input.text.trim() === "" || !root.enabled) return
+        root.sent(input.text.trim())
+        input.text = ""
     }
 }

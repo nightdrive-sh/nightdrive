@@ -36,6 +36,7 @@ ShellRoot {
             }
             // A message not delivered, a channel not joined, the connection's state: said, and gone
             function onFailed(text) { toast.show(text) }
+            function onOpened(id) { win.open(id, true) }
             // Opened again: the keys to the sidebar (the first start's field isn't there to take them)
             function onLoadedChanged() { if (chat.started) win.toSide(); else welcome.focusNow() }
             function onStatusChanged() { if (chat.status) toast.show(chat.status) }
@@ -209,6 +210,10 @@ ShellRoot {
                 else if (action === "type") n.fieldText = value
                 else if (action === "submit") n.submit()
                 else if (action === "dismiss") chat.dismissName(n.network)
+                // The demo has no network to ask: a card in the state given (code, offer, done …), as it would be
+                else if (action === "card") chat.names = chat.patch(chat.names, n.network, { state: value, how: "code",
+                    nick: chat.me, email: chat.me + "@example.com", error: "", url: "",
+                    why: "So no one else can use it on " + chat.networkName(n.network) + " while you're away." })
             }
         }
 

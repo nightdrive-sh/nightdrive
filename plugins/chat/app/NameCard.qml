@@ -61,7 +61,7 @@ Rectangle {
             + ". Pick another name for " + netName + ", or keep " + nick.nick + ". Your other places keep " + nick.wanted + "."
         case "offer": return name.why + (askEmail ? " " + netName + " sends a mail to confirm it's you: it isn't shown to anyone." : "")
         case "asking": return "A moment."
-        case "code": return "It went to " + name.email + " and comes in a minute or two: look in the spam folder too."
+        case "code": return "It went to " + name.email + " and comes in a minute or two: look in the spam folder too. Its link does the same: Chat sees it the next time it opens."
         case "link": return "It went to " + name.email + ". Once it's opened, Chat logs you in by itself whenever it connects."
         case "browser": return "Open the page and finish there; " + netName + " also mails " + name.email
             + ". From then on Chat logs you in by itself."
@@ -84,16 +84,17 @@ Rectangle {
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: root.title
-            font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+            font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold   // #5174
             color: root.c.title
         }
         Text {
             Layout.fillWidth: true
-            Layout.topMargin: 4
+            Layout.topMargin: 6
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
+            lineHeight: 1.15
             text: root.words
-            font.family: root.c.font; font.pixelSize: Theme.size.small
+            font.family: root.c.font; font.pixelSize: Theme.size.body
             color: root.c.dim
         }
         Text {
@@ -103,7 +104,7 @@ Rectangle {
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: root.mode === "taken" ? (root.nick.why || "") : root.name && root.name.error ? root.name.error : ""
-            font.family: root.c.font; font.pixelSize: Theme.size.small
+            font.family: root.c.font; font.pixelSize: Theme.size.body
             color: root.c.danger
         }
         AppField {
