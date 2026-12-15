@@ -106,6 +106,13 @@ class Tracked(ircclient.Session):
             net.emit("failed", target=p[1], why=f"{p[1]} isn't here, the message wasn't delivered")
         elif c in ("404", "412", "417") and len(p) > 1:          # can't send there (moderated, not registered), too long
             net.emit("failed", target=p[1], why=f"Couldn't send to {p[1]}: {p[-1]}")
+        elif c == "MODE" and len(p) > 1 and self.ischannel(p[0]):     # a channel's mode set, /op'd: said there
+            net.emit("msg", target=p[0], **{"from": m.nick or "The server"}, text="sets " + " ".join(p[1:]),
+                     time=m.tags.get("time", ""), id=m.tags.get("msgid", ""), kind="note")
+        # An owner's command refused (#5192): not an operator, no such name, an unknown mode. Not a JOIN's or a PART's
+        # (403, 442, 471-477): those are told by their own (join(), "parted")
+        elif c in ("441", "443", "461", "467", "472", "481", "482", "501", "502", "421") and len(p) > 1:
+            net.emit("failed", why=f"{p[1]}: {p[-1]}" if len(p) > 2 else p[-1])
         elif c in ("433", "432", "435", "437") and len(p) > 2 and p[1] != "*":      # a new name refused: taken, not allowed
             net.refused(p[1], p[-1])
         elif c == "330" and len(p) > 2 and p[1] == self.nick:     # WHOIS: logged in as
@@ -322,6 +329,12 @@ class Network(threading.Thread):
         for chunk in split(text, ircclient.MAX_TEXT - (9 if action else 0)):
             body = f"\x01ACTION {chunk}\x01" if action else chunk
             self.sess.send(f"PRIVMSG {target} :{body}")
+
+    def raw(self, line):
+        """A line the user typed as IRC (/mode, /topic, /quote …, commands.py); what comes back is told in _track."""
+        if any(c in line for c in "\r\n\0"):
+            raise ValueError("one line only")
+        self.sess.send(line)
 
     def seen(self, target, stamp):
         if stamp:

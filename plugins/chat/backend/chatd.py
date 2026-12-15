@@ -33,6 +33,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import commands  # noqa: E402
 import hubconf  # noqa: E402
 import ircclient  # noqa: E402
 import mention  # noqa: E402
@@ -249,8 +250,8 @@ class Chatd:
             self.nets[key].do(self.nets[key].part, name)
 
     def send(self, key, target, text):
-        """A line typed in the window: a message to the conversation open, or one of the few commands IRC's users
-        type out of habit. /msg went to the channel as text (#5176): a command is never sent as a message, and one
+        """A line typed in the window: a message to the conversation open, or one of the commands IRC's users
+        type out of habit (commands.py has a channel owner's). /msg went to the channel as text (#5176): a command is never sent as a message, and one
         Chat doesn't know is said, not sent."""
         m = COMMAND.match(text)
         if m and m.group(1).lower() != "me":
@@ -277,8 +278,23 @@ class Chatd:
             elif word == "join" and rest:
                 name = rest.split()[0]
                 self.join(key, name if name.startswith(("#", "&")) else "#" + name)
+            elif commands.known(word):     # an owner's commands (#5192): /mode, /topic, /op, /kick, /quote …
+                try:
+                    out = commands.lines(word, rest, target)
+                except ValueError as e:
+                    why = str(e)
+                    self.emit("failed", why=why if why.startswith(("/", "Not in", "Chat")) else
+                              f"/{word}: {commands.USAGE[commands.known(word)]}")
+                    return
+                if key not in self.nets:
+                    self.emit("failed", why=f"Not connected to {key}")
+                elif commands.known(word) == "part":
+                    self.part(key, out[0].split()[1])
+                else:
+                    for ln in out:
+                        self.nets[key].do(self.nets[key].raw, ln)
             else:
-                self.emit("failed", why=f"Chat doesn't know /{word}: only /me, /msg and /join. "
+                self.emit("failed", why=f"Chat doesn't know /{word}: it knows {commands.HELP}. "
                                         "To send a line starting with /, begin it with //")
             return
         if text.startswith("//"):         # IRC's usual way to say a line that starts with /

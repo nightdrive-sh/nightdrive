@@ -311,6 +311,69 @@ class ChatdTest(unittest.TestCase):
         self.assertFalse([e for e in everything if e["event"] == "joined" and e["channel"] == "#nope"])
         self.assertFalse([e for e in everything if e["event"] == "conversation" and "," in e["nick"]])
 
+    def test_a_channel_owners_commands(self):
+        """#5192: ChanServ told the owner to /MODE #chan -s, and Chat knew only /me, /msg and /join. The first in a
+        channel is its operator (Ergo): /mode, /topic, /op, /kick and /quote reach it, a mode set is said in the
+        channel, and what the server refuses (not an operator) is said too."""
+        home, env = self.fresh("own")
+        nick, erin = rnd("own"), rnd("erin")
+        ch = "#" + rnd("owned")
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            d.expect(lambda e: e["event"] == "hello")
+            d.cmd(cmd="start", nick=nick, picks=[{"network": "testa", "name": ch}])
+            d.expect(lambda e: e["event"] == "history" and e["target"] == ch, 30, "joined")
+            sock = self.other(erin, "JOIN " + ch)
+            d.expect(lambda e: e["event"] == "member" and e["nick"] == erin, what="erin joins")
+
+            d.cmd(cmd="send", network="testa", target=ch, text=f"/mode {ch} +s")
+            got = d.expect(lambda e: e["event"] == "msg" and e.get("kind") == "note" and e["text"] == "sets +s",
+                           what="+s said in the channel")
+            self.assertEqual((ch, nick), (got["target"], got["from"]))
+            d.cmd(cmd="send", network="testa", target=ch, text="/MODE -s")       # the channel open, as ChanServ says it
+            d.expect(lambda e: e["event"] == "msg" and e["text"] == "sets -s", what="-s")
+
+            d.cmd(cmd="send", network="testa", target=ch, text="/topic Owned by a test")
+            got = d.expect(lambda e: e["event"] == "topic" and e["channel"] == ch, what="the topic")
+            self.assertEqual("Owned by a test", got["topic"])
+            d.cmd(cmd="send", network="testa", target=erin, text=f"/topic {ch} From a private one")
+            d.expect(lambda e: e["event"] == "topic" and e["topic"] == "From a private one", what="topic by name")
+
+            d.cmd(cmd="send", network="testa", target=ch, text=f"/op {erin}")
+            d.expect(lambda e: e["event"] == "msg" and e["text"] == f"sets +o {erin}", what="/op")
+            d.cmd(cmd="send", network="testa", target=ch, text=f"/deop {erin}")
+            d.expect(lambda e: e["event"] == "msg" and e["text"] == f"sets -o {erin}", what="/deop")
+            d.cmd(cmd="send", network="testa", target=ch, text="/quote MODE " + ch + " +m")
+            d.expect(lambda e: e["event"] == "msg" and e["text"] == "sets +m", what="/quote")
+
+            # Erin, no longer an operator, can't: the server's word comes back as Chat's
+            say(sock, f"MODE {ch} -m")
+            self.assertIn("482", read_until(sock, " 482 "))
+            d.cmd(cmd="send", network="testa", target=ch, text=f"/kick {erin} bye now")
+            d.expect(lambda e: e["event"] == "member" and e["nick"] == erin and e["kind"] == "part", what="kicked")
+            self.assertIn(f"KICK {ch} {erin} :bye now", read_until(sock, "bye now"))
+
+            d.cmd(cmd="send", network="testa", target=erin, text="/op someone")
+            self.assertIn("Not in a channel", d.expect(lambda e: e["event"] == "failed", what="no channel")["why"])
+            d.cmd(cmd="send", network="testa", target=ch, text="/quote MODE " + ch + "\nPRIVMSG " + ch + " :sneaked")
+            self.assertIn("one line", d.expect(lambda e: e["event"] == "failed", what="a line break")["why"])
+
+            # A second channel erin made: not its operator, and the server's 482 is said
+            ch2 = "#" + rnd("theirs")
+            say(sock, "JOIN " + ch2)
+            read_until(sock, " 366 ")
+            d.cmd(cmd="send", network="testa", target=ch, text="/join " + ch2)
+            d.expect(lambda e: e["event"] == "history" and e["target"] == ch2, 15, "joined theirs")
+            d.cmd(cmd="send", network="testa", target=ch2, text="/topic mine now")
+            got = d.expect(lambda e: e["event"] == "failed", what="482")
+            self.assertIn(ch2, got["why"])
+            time.sleep(0.5)
+        finally:
+            d.stop()
+        everything = d.seen + list(d.q.queue)
+        self.assertFalse([e for e in everything if e["event"] == "msg" and "sneaked" in e["text"]])
+        self.assertFalse([e for e in everything if e["event"] == "msg" and e["text"].startswith("/")])
+
     def test_code_confirmed_by_the_mails_link(self):
         """#5175: the code awaited, but the account was confirmed outside Chat (Libera's mail has a link): Chat
         opened again asks NickServ and says it's done instead of asking for the code again."""

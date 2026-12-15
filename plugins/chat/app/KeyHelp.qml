@@ -22,7 +22,9 @@ QtObject {
             Shared.line("close", "Back to the channels"),
             ["/me {and words}", "Say what you do: “otso waves”"],
             ["/msg {name} {words}", "A message to that person alone"],
-            ["/join {#channel}", "Join a channel"]] },
+            ["/join {#channel}", "Join a channel"],
+            ["/topic  /mode  /op  /kick", "A channel's owner: its topic, modes, operators (README › Commands)"],
+            ["/quote {IRC line}", "Anything else, sent as it is"]] },
         { title: "Find a channel", keys: [
             Shared.like("move", "↑ ↓", "Pick"),
             Shared.like("open", "⏎", "Join it, or open it if you're in"),

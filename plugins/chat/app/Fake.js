@@ -119,7 +119,8 @@ const PEOPLE = {
     mirkku: { network: "libera", here: true },
     lumi: { network: "libera", here: false },
     nova_: { network: "libera", here: true },
-    vallu: { network: "ircnet", here: true }
+    vallu: { network: "ircnet", here: true },
+    ChanServ: { network: "libera", here: true }
 }
 
 // Conversations with one person, as they would be after a while: who, and what was said
@@ -139,7 +140,17 @@ const CONVERSATIONS = [
     { network: "libera", nick: "lumi", read: 3, lines: [
         [2000, "lumi", "hi! are you the one who made the wallpaper pack?"],
         [1990, "{me}", "not me, I think it was hazel"],
-        [1985, "lumi", "ah ok, thanks!"]] }
+        [1985, "lumi", "ah ok, thanks!"]] },
+    // A service's reply comes a line each, blank lines between: one bubble (#5192)
+    { network: "libera", nick: "ChanServ", read: 9, lines: [
+        [31, "{me}", "REGISTER #aurora-desk"],
+        [30, "ChanServ", "#aurora-desk is now registered to {me}."],
+        [30, "ChanServ", ""],
+        [30, "ChanServ", "Please read the channel guidelines on the network's website before you invite people."],
+        [30, "ChanServ", ""],
+        [30, "ChanServ", "New channels are secret (+s). To list it, use: /MODE #aurora-desk -s"],
+        [30, "ChanServ", ""],
+        [29, "{me}", "thanks!"]] }
 ]
 
 // The first message of a new private conversation, a little after the first start: shows how one comes in
