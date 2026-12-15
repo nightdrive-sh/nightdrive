@@ -17,11 +17,12 @@ const ABOUT = {
     rizon: "Anime, games and chat, with many fan groups"
 }
 
-// The channels the user can be on, with their history. read: how many of the lines the user has seen.
+// The channels the user can be on, with their history. read: how many of the lines the user has seen; ops: the
+// channel's operators (#5202), here or away. The lines' times give the people panel's (Talking now, 5 min).
 const CHANNELS = [
     { network: "libera", name: "#nightdrive", topic: "Nightdrive, a desktop for Fedora · questions welcome, be kind",
       people: 142, read: 22, here: ["otso", "mirkku", "pixelbard", "tundra", "nova_", "quill", "sprocket", "birchwood",
-      "hazel", "juniper_k"], away: ["ferrous", "moss", "lumi"], lines: [
+      "hazel", "juniper_k", "ChanServ"], away: ["ferrous", "moss", "lumi"], ops: ["ChanServ", "otso"], lines: [
         [1450, "pixelbard", "morning all"],
         [1448, "tundra", "o/"],
         [1440, "pixelbard", "is there a way to have the top bar only on one screen?"],
@@ -53,7 +54,7 @@ const CHANNELS = [
         [11, "mirkku", "the same keys in every app, j k and friends"],
         [3, "juniper_k", "{me} are you on the dev channel? the new Chat is there to try"]] },
     { network: "ircnet", name: "#kahvila", topic: "kahvia, kissoja ja kaikkea muuta",
-      people: 9, read: 12, here: ["vallu", "kettle", "hazel", "moss", "lumi"], away: ["otso"], lines: [
+      people: 9, read: 12, here: ["vallu", "kettle", "hazel", "moss", "lumi"], away: ["otso"], ops: ["vallu"], lines: [
         [2900, "vallu", "huomenta"],
         [2890, "kettle", "huomenta! lunta tuli yöllä 20 senttiä"],
         [2889, "kettle", "kissa ei suostu menemään ulos"],

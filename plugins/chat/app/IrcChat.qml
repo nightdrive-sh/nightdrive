@@ -66,7 +66,7 @@ QtObject {
         ? "Asking the networks for their channels, a moment… They see this computer's address as it asks."
         : !directory.length && directoryNotes.length ? "Couldn't reach the networks to list their channels: try again later." : ""
 
-    // id → { network, target, lines, read, marker, ids, names, away }
+    // id → { network, target, lines, read, marker, ids, names, away, ops }
     property var log: ({})
 
     // Said before the first connection, calmly: what others on the networks see of this computer
@@ -101,7 +101,7 @@ QtObject {
     function changed() { revision++ }
     function entry(network, target) {
         const id = idOf(network, target)
-        if (!log[id]) log[id] = { network: network, target: target, lines: [], read: 0, marker: "", ids: {}, names: [], away: [] }
+        if (!log[id]) log[id] = { network: network, target: target, lines: [], read: 0, marker: "", ids: {}, names: [], away: [], ops: [] }
         return log[id]
     }
 
@@ -128,13 +128,13 @@ QtObject {
         case "topic": patchChannel(net, e.channel, { topic: e.topic }); break
         case "names": {
             const l = entry(net, e.channel)
-            l.names = e.nicks; l.away = e.away
+            l.names = e.nicks; l.away = e.away; l.ops = e.ops || []
             patchChannel(net, e.channel, { people: e.nicks.length }); break
         }
         case "member": {
             const l = entry(net, e.channel)
             if (e.kind === "join" && l.names.indexOf(e.nick) < 0) l.names = l.names.concat([e.nick])
-            if (e.kind === "part") l.names = l.names.filter(n => n !== e.nick)
+            if (e.kind === "part") { l.names = l.names.filter(n => n !== e.nick); l.ops = l.ops.filter(n => n !== e.nick) }
             push(l, { from: e.nick, text: "", time: new Date().toISOString(), kind: e.kind })
             patchChannel(net, e.channel, { people: l.names.length }); break
         }
@@ -269,7 +269,7 @@ QtObject {
     function people(id) {
         const l = log[id]
         if (!l) return []
-        return l.names.map(n => ({ nick: n, here: l.away.indexOf(n) < 0 }))
+        return l.names.map(n => ({ nick: n, here: l.away.indexOf(n) < 0, op: l.ops.indexOf(n) >= 0 }))
     }
     function person(nick, network) {
         const c = conversations.find(x => x.id === idOf(network, nick))
@@ -358,11 +358,11 @@ QtObject {
         for (const c of f.channels) {
             const l = f.log[c.id]
             made[c.id] = { network: c.network, target: c.name, lines: l.lines, read: l.read, marker: "", ids: {},
-                           names: l.here.concat(l.away), away: l.away.slice() }
+                           names: l.here.concat(l.away), away: l.away.slice(), ops: (l.ops || []).slice() }
         }
         for (const c of f.conversations) {
             const l = f.log[c.id]
-            made[c.id] = { network: c.network, target: c.nick, lines: l.lines, read: l.read, marker: "", ids: {}, names: [], away: [] }
+            made[c.id] = { network: c.network, target: c.nick, lines: l.lines, read: l.read, marker: "", ids: {}, names: [], away: [], ops: [] }
         }
         log = made
         directory = Fake.DIRECTORY

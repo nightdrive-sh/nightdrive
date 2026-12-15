@@ -41,6 +41,7 @@ class NewLine(unittest.TestCase):
         t = network.Tracked.__new__(network.Tracked)
         t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
         t.topics, t.names, t.away, t._names_in, t.asked_join, t.opped = {}, {}, set(), {}, {"#x"}, set()
+        t.ops, t._ops_in = {}, {}
         t._track(ircclient.parse(":irc.test 353 me = #x :" + line))
         t._track(ircclient.parse(":irc.test 366 me #x :End of /NAMES list."))
         return [kw["text"] for ev, kw in told if ev == "msg"]

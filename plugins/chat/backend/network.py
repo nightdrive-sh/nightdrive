@@ -14,6 +14,7 @@ import threading
 import time
 
 import ircclient
+import ops
 from reserve import SERVICES, Names
 
 READ_WAIT = 0.2          # seconds a read waits before the queue is looked at again
@@ -57,6 +58,7 @@ class Tracked(ircclient.Session):
         self.asked_join = set()     # channels the window joined: one found empty is new, and said so (#5197)
         self.opped = set()          # channels whose NAMES gave oneself an operator's mark
         self._names_in = {}         # channel -> nicks of a NAMES reply still coming
+        self.ops, self._ops_in = {}, {}     # channel -> its operators' nicks (#5202), and a NAMES reply's still coming
         super().__init__(*a, **kw)
 
     def ischannel(self, t):
@@ -101,23 +103,27 @@ class Tracked(ircclient.Session):
             for ch, ns in self.names.items():
                 if m.nick in ns:
                     ns[ns.index(m.nick)] = p[0]
-                    net.emit("names", channel=ch, nicks=self._shown(ns), away=sorted(self.away))
+                    if m.nick in self.ops.get(ch, ()):
+                        self.ops[ch] = (self.ops[ch] - {m.nick}) | {p[0]}
+                    self._emit_names(ch)
         elif c in ("332", "TOPIC") and len(p) > 1:
             ch = p[1] if c == "332" else p[0]
             self.topics[ch] = plain(p[-1])
             net.emit("topic", channel=ch, topic=self.topics[ch])
         elif c == "353" and len(p) > 3:
-            prefixes = "~&@%+"
             for n in p[-1].split():
-                nick = n.lstrip(prefixes).split("!")[0]
+                nick, op = ops.split_name(n, self.isupport)
                 self._names_in.setdefault(p[2], []).append(nick)
+                if op:
+                    self._ops_in.setdefault(p[2], set()).add(nick)
                 # On Libera an empty channel registered by someone else can be joined too: ChanServ takes the op
                 # away, so a channel is new only with one's own @ (or more) in its NAMES
-                if nick.lower() == self.nick.lower() and set(n[:len(n) - len(n.lstrip(prefixes))]) & set("~&@"):
+                if nick.lower() == self.nick.lower() and op:
                     self.opped.add(p[2].lower())
         elif c == "366" and len(p) > 1:
             self.names[p[1]] = self._names_in.pop(p[1], [])
-            net.emit("names", channel=p[1], nicks=self._shown(self.names[p[1]]), away=sorted(self.away))
+            self.ops[p[1]] = self._ops_in.pop(p[1], set())
+            self._emit_names(p[1])
             if p[1].lower() in self.asked_join:
                 self.asked_join.discard(p[1].lower())
                 opped = p[1].lower() in self.opped
@@ -138,6 +144,11 @@ class Tracked(ircclient.Session):
         elif c in ("404", "412", "417") and len(p) > 1:          # can't send there (moderated, not registered), too long
             net.emit("failed", target=p[1], why=f"Couldn't send to {p[1]}: {p[-1]}")
         elif c == "MODE" and len(p) > 1 and self.ischannel(p[0]):     # a channel's mode set, /op'd: said there
+            given = ops.changes(self.isupport, p[1], p[2:])
+            if given and p[0] in self.names:
+                had = self.ops.get(p[0], set())
+                self.ops[p[0]] = {n for n in had if (n, False) not in given} | {n for n, on in given if on}
+                self._emit_names(p[0])
             net.emit("msg", target=p[0], **{"from": m.nick or "The server"}, text="sets " + " ".join(p[1:]),
                      time=m.tags.get("time", ""), id=m.tags.get("msgid", ""), kind="note")
         # An owner's command refused (#5192): not an operator, no such name, an unknown mode. Not a JOIN's or a PART's
@@ -162,12 +173,18 @@ class Tracked(ircclient.Session):
         elif c == "MARKREAD" and len(p) > 1 and p[1] != "*":
             net.emit("marker", target=self.conversation(p[0], ""), time=p[1].removeprefix("timestamp="))
 
+    def _emit_names(self, channel):
+        ns = self.names.get(channel, [])
+        self.net.emit("names", channel=channel, nicks=self._shown(ns), away=sorted(self.away),
+                      ops=sorted(n for n in self.ops.get(channel, ()) if n in ns))
+
     def _member(self, channel, nick, joined):
         ns = self.names.setdefault(channel, [])
         if joined and nick not in ns:
             ns.append(nick)
         elif not joined and nick in ns:
             ns.remove(nick)
+            self.ops.get(channel, set()).discard(nick)
         self.net.emit("member", channel=channel, nick=nick, kind="join" if joined else "part")
 
     def _shown(self, nicks):

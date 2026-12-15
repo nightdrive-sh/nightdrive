@@ -23,6 +23,8 @@ it.
   subscriptions, for the Hub's notifier).
 - `move.py`: this computer's own soju moved to the Hub's once (networks, SASL logins from `names.json`, channels,
   read markers), then stopped and marked `soju/moved`; `hub setup … chat on` copies the database whole instead.
+- `ops.py`: a channel's operators (#5202), from NAMES's marks and MODE +o / -o, as `names`'s `ops` for the
+  people panel's Ops.
 - `mention.py`: what notifies (a line naming you, one person's line), for chatd's signals and the Hub's notifier.
 - `networks.json`: the networks Chat knows, what others see of the computer there, the first start's places.
 - `ircclient.py`: the client. `Bouncer` lists and adds networks; `Session` is bound to one network (channels,

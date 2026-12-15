@@ -519,6 +519,7 @@ class ChatdTest(Base):
         t = network.Tracked.__new__(network.Tracked)
         t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
         t.topics, t.names, t.away, t._names_in = {}, {}, set(), {}
+        t.ops, t._ops_in = {}, {}
         t._track(ircclient.parse(":irc.test 401 me nobody :No such nick/channel"))
         t._track(ircclient.parse(":irc.test 404 me #quiet :Cannot send to channel (+m)"))
         self.assertIn(("failed", {"target": "nobody", "why": "nobody isn't here, the message wasn't delivered"}), told)

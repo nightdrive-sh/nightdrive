@@ -3,9 +3,11 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 import "Nick.js" as Nick
+import "People.js" as People
 
-// Who is in the channel (#5147), on the window's right until closed (the header's Users, w): those here first, the ones away quieter
-// under them. A click on a name: Message, which opens a conversation with that person. Its top right corner, where
+// Who is in the channel (#5147), on the window's right until closed (the header's Users, w), in groups after Rolle's Lobby
+// (#5202, People.js): Ops, Talking now, Earlier today, Here and Away (quieter), each with its count, and beside each name
+// how long since they last spoke there. A click on a name: Message, which opens a conversation with that person. Its top right corner, where
 // Claude's robot goes, stays free: ✕ is at the heading's left of it.
 Rectangle {
     id: root
@@ -19,11 +21,15 @@ Rectangle {
     color: c.raised
     readonly property var people: (chat.revision, chat.people(channelId))
     readonly property int hereCount: people.filter(p => p.here).length
-    // Those here first, with no heading of their own (Jari, #5181: the panel's name says it); a heading before those away
     readonly property int inset: 28         // the name's and the rows' left edge: the sidebar's rows' text (Jari, #5181)
-    readonly property var rows: {
-        const here = people.filter(p => p.here), away = people.filter(p => !p.here)
-        return here.concat(away.length ? [{ head: "Away" }] : [], away)
+    // Every group has its heading now, those here too (Jari, #5202, in place of #5181's none)
+    readonly property var rows: (chat.revision, People.rows(people, chat.messages(channelId), now))
+    // The times move on without a new line: "now" turns "1 min" while the panel is open
+    property real now: Date.now()
+    Timer {
+        interval: 30000; repeat: true; running: root.visible
+        triggeredOnStart: true
+        onTriggered: root.now = Date.now()
     }
 
     Rectangle { width: 1; height: parent.height; color: root.c.divider; visible: !root.onePane }
@@ -82,7 +88,7 @@ Rectangle {
                     Text {
                         visible: !!row.modelData.head
                         x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-                        text: (row.modelData.head || "").toUpperCase()
+                        text: row.modelData.head ? row.modelData.head.toUpperCase() + " · " + row.modelData.count : ""
                         font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
                         font.letterSpacing: 0.6
                         color: root.c.faint
@@ -100,10 +106,23 @@ Rectangle {
                         id: name
                         visible: !row.modelData.head
                         x: 30; anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, ago.x - x - 8)
+                        elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: row.modelData.nick || ""
                         font.family: root.c.font; font.pixelSize: Theme.size.body
                         color: row.modelData.here ? Nick.color(row.modelData.nick || "") : root.c.faint
+                    }
+                    // How long since they last spoke here: now, 5 min, 2h, yesterday ("" when not in the lines Chat has)
+                    Text {
+                        id: ago
+                        visible: !row.modelData.head
+                        anchors.right: parent.right; anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: row.modelData.ago || ""
+                        font.family: root.c.font; font.pixelSize: Theme.size.small
+                        color: root.c.faint
                     }
                     HoverHandler { id: hover; enabled: !row.modelData.head; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: !row.modelData.head; onTapped: root.nickClicked(name, row.modelData.nick) }
