@@ -476,6 +476,9 @@ class Chatd(Directory):
                 elif cmd == "older" and c["network"] in self.nets:
                     net = self.nets[c["network"]]
                     net.do(net.older, str(c["target"]), str(c["before"]))
+                elif cmd == "older":        # its network gone or reconnecting: the window stops waiting
+                    self.emit("older", network=c["network"], target=c["target"], lines=[], more=True,
+                              edge=c["before"], before=c["before"], error="not connected")
                 elif cmd == "close":
                     self.close(c["network"], c["nick"])
                 elif cmd == "server":

@@ -15,6 +15,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import history  # noqa: E402
+import ircclient  # noqa: E402
 import testnet  # noqa: E402
 from chatd_test import Base, Chatd, rnd, say  # noqa: E402
 
@@ -23,10 +24,43 @@ LINES = 300
 READ = 50
 
 
+class FakeSess:
+    """soju's CHATHISTORY over made-up lines, a millisecond apart: LATEST and BEFORE, as _batch gives them."""
+
+    def __init__(self, msgs):
+        self.msgs, self.isupport, self.fail = msgs, {}, False
+
+    def _batch(self, line, kind):
+        if self.fail:
+            raise ircclient.IRCError("no reply")
+        _, verb, _, when, n = line.split()
+        older = [m for m in self.msgs if verb == "LATEST" or m.tags["time"] < when.removeprefix("timestamp=")]
+        return older[-int(n):]
+
+
+class FakeNet:
+    def __init__(self, count, hidden=()):
+        hide = set(hidden)
+        self.sess = FakeSess([types.SimpleNamespace(command="PRIVMSG", tags={"time": self.stamp(i), "msgid": str(i)},
+                                                    hidden=i in hide) for i in range(count)])
+        self.told = []
+
+    @staticmethod
+    def stamp(i):
+        return f"2026-12-15T10:00:{i // 1000:02d}.{i % 1000:03d}Z"
+
+    def line(self, m, sess):
+        return None if m.hidden else {"time": m.tags["time"], "id": m.tags["msgid"], "kind": "msg"}
+
+    def emit(self, event, **kw):
+        self.told.append((event, kw))
+
+
 class HelpersTest(unittest.TestCase):
     def test_a_millisecond_later(self):
         self.assertEqual("2026-12-15T12:00:00.124Z", history.later("2026-12-15T12:00:00.123Z"))
         self.assertEqual("2026-12-16T00:00:00.000Z", history.later("2026-12-15T23:59:59.999Z"))
+        self.assertEqual("2026-12-15T12:00:00.001Z", history.later("2026-12-15T12:00:00Z"))
         self.assertEqual("", history.later("yesterday"))
 
     def test_page_size_follows_soju(self):
@@ -39,24 +73,38 @@ class HelpersTest(unittest.TestCase):
 
     def test_cap_on_opening(self):
         """A marker older than CAP lines: opening stops at CAP, and the rest comes by scrolling."""
-        lines = [{"time": f"2026-12-15T10:00:{i // 1000:02d}.{i % 1000:03d}Z", "id": str(i), "text": str(i)}
-                 for i in range(5000)]
-
-        def page(net, target, before=None):
-            older = [ln for ln in lines if not before or ln["time"] < history.later(before)]
-            return older[-history.PAGE:], len(older) >= history.PAGE
-
-        real, history.page = history.page, page
-        try:
-            got, more = history.opening(None, "#x", lines[0]["time"])
-        finally:
-            history.page = real
+        net = FakeNet(5000)
+        got, more, edge = history.opening(net, "#x", net.stamp(0))
         self.assertTrue(more)
         self.assertGreaterEqual(len(got), history.CAP)
         self.assertLess(len(got), history.CAP + history.PAGE)
-        self.assertEqual(lines[-1], got[-1])
+        self.assertEqual("4999", got[-1]["id"])
         self.assertEqual(len(got), len({ln["id"] for ln in got}))
+        self.assertEqual(got[0]["time"], edge)
 
+    def test_a_page_chat_doesnt_show_doesnt_end_the_history(self):
+        """A full page of lines Chat leaves out (CTCP): more stays, and the next page starts past it."""
+        net = FakeNet(400, hidden=range(150, 301))     # the page before 300 repeats it
+        lines, more, edge = history.page(net, "#x")
+        lines, more, edge = history.page(net, "#x", edge)
+        self.assertEqual([], lines)
+        self.assertTrue(more)
+        lines, more, edge = history.page(net, "#x", edge)
+        self.assertEqual("149", lines[-1]["id"])
+
+    def test_the_beginning(self):
+        net = FakeNet(150)
+        lines, more, edge = history.page(net, "#x")
+        lines, more, edge = history.page(net, "#x", edge)
+        self.assertEqual(("0", False), (lines[0]["id"], more))
+
+    def test_a_failed_page_is_told(self):
+        net = FakeNet(10)
+        net.sess.fail = True
+        history.older(net, "#x", net.stamp(5))
+        self.assertEqual("older", net.told[0][0])
+        self.assertTrue(net.told[0][1]["error"])
+        self.assertEqual([], net.told[0][1]["lines"])
 
 
 @unittest.skipUnless(not WHY, WHY)
@@ -96,12 +144,12 @@ class HistoryTest(Base):
             # Scrolled to the top: page by page, until soju has no more
             pages = 0
             while h["more"]:
-                d.cmd(cmd="older", network="testa", target=chan, before=h["lines"][0]["time"])
+                d.cmd(cmd="older", network="testa", target=chan, before=h["edge"])
                 o = d.expect(lambda e: e["event"] == "older" and e["target"] == chan, what="older page")
-                self.assertEqual(h["lines"][0]["time"], o["before"])
+                self.assertNotIn("error", o)
                 have = {ln["id"] for ln in h["lines"]}
                 new = [ln for ln in o["lines"] if ln["id"] not in have]     # as IrcChat.older keeps them
-                h = {"lines": new + h["lines"], "more": o["more"] and bool(new)}
+                h = {"lines": new + h["lines"], "more": o["more"], "edge": o["edge"]}
                 pages += 1
                 self.assertLess(pages, 10)
             texts = [ln["text"] for ln in h["lines"] if ln["text"].startswith("line ")]

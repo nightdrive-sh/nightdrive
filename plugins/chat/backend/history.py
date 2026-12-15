@@ -12,6 +12,8 @@ and BEFORE that time exactly would skip those not yet shown. The few already the
 
 from datetime import datetime, timedelta, timezone
 
+import ircclient
+
 PAGE = 100       # lines a page asks for; soju may cap it lower (its CHATHISTORY in ISUPPORT)
 CAP = 1000       # lines loaded back to the read marker on opening; past them the window's scrolling loads more
 
@@ -26,18 +28,23 @@ def page_size(sess):
 
 def later(stamp):
     """The time a millisecond after an IRCv3 server-time ("2026-12-15T12:00:00.123Z"); "" for one that isn't."""
-    try:
-        t = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=timezone.utc)
-    except ValueError:
+    for form in ("%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):     # another server may give whole seconds
+        try:
+            t = datetime.strptime(stamp, form).replace(tzinfo=timezone.utc)
+            break
+        except ValueError:
+            pass
+    else:
         return ""
     t += timedelta(milliseconds=1)
     return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
 
 
 def page(net, target, before=None):
-    """One page of a conversation's lines, oldest first, and whether older ones may be left (the page came full).
-    Only the lines shown (net.line): a service's greetings before one's own first line to it are left out (the quiet
-    line they made in a channel is for when they come, not history's)."""
+    """One page of a conversation's lines, oldest first; whether older ones may be left (the page came full); and the
+    page's own oldest time (edge), where the next page starts: lines Chat doesn't show (CTCP, a service's) count too,
+    so a page of only those doesn't end the history. Only the lines shown (net.line): a service's greetings before
+    one's own first line to it are left out (the quiet line they made in a channel is for when they come)."""
     size = page_size(net.sess)
     when = "*"
     if before:
@@ -49,28 +56,28 @@ def page(net, target, before=None):
             ln = net.line(m, net.sess)
             if ln and ln["kind"] != "note":
                 lines.append(ln)
-    return lines, len(got) >= size
+    edge = next((m.tags["time"] for m in got if m.tags.get("time")), "")
+    # A page that reaches no further back (a full page in the oldest one's millisecond) can't go on
+    more = len(got) >= size and bool(edge) and (not before or edge < before)
+    return lines, more, edge
 
 
-def oldest(lines):
-    return next((ln["time"] for ln in lines if ln["time"]), "")
-
-
-def opening(net, target, marker, lines=None, more=None):
+def opening(net, target, marker, got=None):
     """The latest page, and the pages back to the read marker when it is older than them (at most CAP lines)."""
-    if lines is None:
-        lines, more = page(net, target)
-    while more and marker and len(lines) < CAP and oldest(lines) and oldest(lines) > marker:
-        got, more = page(net, target, oldest(lines))
+    lines, more, edge = got or page(net, target)
+    while more and marker and len(lines) < CAP and edge > marker:
+        older, more, edge = page(net, target, edge)
         ids = {ln["id"] for ln in lines if ln["id"]}
-        new = [ln for ln in got if not ln["id"] or ln["id"] not in ids]
-        if not new:
-            break           # a full page of lines already here: nothing older comes this way
-        lines = new + lines
-    return lines, bool(more)
+        lines = [ln for ln in older if not ln["id"] or ln["id"] not in ids] + lines
+    return lines, more, edge
 
 
 def older(net, target, before):
-    """The page before a time the window has: told as `older`, which it puts before its lines."""
-    lines, more = page(net, target, before)
-    net.emit("older", target=target, lines=lines, more=more, before=before)
+    """The page before a time the window has: told as `older`, which it puts before its lines. One that fails is told
+    too (error), so the window stops saying it is loading and may ask again."""
+    try:
+        lines, more, edge = page(net, target, before)
+    except ircclient.IRCError as e:
+        net.emit("older", target=target, lines=[], more=True, edge=before, before=before, error=str(e))
+        return
+    net.emit("older", target=target, lines=lines, more=more, edge=edge, before=before)

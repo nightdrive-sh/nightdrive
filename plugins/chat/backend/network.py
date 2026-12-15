@@ -453,13 +453,13 @@ class Network(threading.Thread):
         return target
 
     def _lines(self, target):
-        """A conversation's latest page of lines, and whether older ones are left (history.py)."""
+        """A conversation's latest page: its lines, whether older ones are left and its oldest time (history.py)."""
         return history.page(self, target)
 
     def _history(self, target, got=None):
         marker = self.sess.joined.get(target, "") if self.sess.ischannel(target) else self.sess.read_marker(target)
-        lines, more = history.opening(self, target, marker, *(got or (None, None)))
-        self.emit("history", target=target, lines=lines, marker=marker, more=more)
+        lines, more, edge = history.opening(self, target, marker, got)
+        self.emit("history", target=target, lines=lines, marker=marker, more=more, edge=edge)
 
     def older(self, target, before):
         """Scrolled to the top: the page before the oldest line the window has (#5234)."""

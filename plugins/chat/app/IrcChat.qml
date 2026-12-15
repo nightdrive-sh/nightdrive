@@ -121,7 +121,7 @@ QtObject {
     function entry(network, target) {
         const id = idOf(network, target)
         if (!log[id]) log[id] = { network: network, target: target, lines: [], read: 0, marker: "", ids: {}, names: [], away: [], ops: [], voices: [],
-                                     more: false, loading: false }
+                                     more: false, loading: false, edge: "" }
         return log[id]
     }
 
@@ -278,35 +278,43 @@ QtObject {
         l.lines = before.concat(e.lines, live)
         l.ids = {}
         for (const m of l.lines) if (m.id) l.ids[m.id] = true
-        l.more = before.length ? l.more : !!e.more
+        // Where the next older page starts: the oldest time soju gave, shown or not (history.py's edge)
+        if (!before.length) { l.more = !!e.more; l.edge = e.edge || "" }
+        l.loading = false       // a page asked before a reconnect gets no answer
         l.marker = e.marker || (seenTo > l.marker ? seenTo : l.marker)
         l.read = e.marker || seenTo ? readUpTo(l) : isChannel(l.target) ? l.lines.length : 0
         changed()
     }
-    // Scrolled to the top (#5234): the page before the oldest line with soju's id, asked once at a time
+    // Scrolled to the top (#5234): the page before the oldest time soju gave, asked once at a time
     function loadOlder(id) {
         const l = log[id]
         if (!l || !l.more || l.loading) return
         const first = l.lines.find(m => m.id && m.time)
-        if (!first) { l.more = false; changed(); return }
+        const before = l.edge || (first ? first.time : "")
+        if (!before) { l.more = false; changed(); return }
         l.loading = true
         changed()
-        cmd({ cmd: "older", network: l.network, target: l.target, before: first.time })
+        cmd({ cmd: "older", network: l.network, target: l.target, before: before })
     }
     // The page put before the lines; those already here (a burst sharing the oldest one's millisecond) go by their id.
-    // Every line added is older than where the user read to, so that place moves down by as many
+    // A page that failed (error) leaves things as they were, to be asked again on the next scroll to the top
     function older(e) {
         const l = log[idOf(e.network, e.target)]
-        if (!l) return
+        if (!l || !l.loading) return
+        l.loading = false
+        if (e.error) { changed(); return }
         const added = e.lines.filter(m => !m.id || !l.ids[m.id])
         for (const m of added) if (m.id) l.ids[m.id] = true
         l.lines = added.concat(l.lines)
-        // Nothing read and no marker: the older lines are new too; a marker older than every line: read up to it
+        // Every line added is older than where the user read to, so that place moves down by as many. Nothing read
+        // and no marker: the older lines are new too; a marker older than every line: read up to it
         l.read = l.read > 0 ? l.read + added.length : l.marker ? readUpTo(l) : 0
-        l.loading = false
-        l.more = !!e.more && added.length > 0
+        l.more = !!e.more
+        l.edge = e.edge || l.edge
         changed()
     }
+    // The read marker as it is now (the view keeps where the user left off on opening)
+    function marker(id) { return log[id] ? log[id].marker : "" }
     function hasOlder(id) { return !!log[id] && log[id].more }
     function loadingOlder(id) { return !!log[id] && log[id].loading }
     function readUpTo(l) {

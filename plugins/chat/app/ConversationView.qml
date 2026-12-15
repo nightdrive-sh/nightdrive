@@ -55,10 +55,11 @@ Item {
         // as many, and the view stays on the line it showed
         const grown = same && shownFirst && msgs.length && msgs[0] !== shownFirst ? msgs.indexOf(shownFirst) : -1
         const anchor = grown > 0 && list.contentHeight > list.height ? topRow() : null
-        if (grown > 0) readAt += grown
+        // Where the user left off was further back than the lines opened with (past history.py's CAP): found in a page
+        if (grown > 0) readAt = readAt > 0 ? readAt + grown : leftAt ? msgs.filter(m => m.time <= leftAt).length : 0
         // The history came after the conversation opened (from soju, a moment later): where the user left off is
         // known only now. And one's own lines right after that place are read: no New line before what one just sent
-        if (same && shownCount === 0 && msgs.length) readAt = chat.read(id)
+        if (same && shownCount === 0 && msgs.length) { readAt = chat.read(id); leftAt = markerOf(id) }
         // nor before a service's note (#5193): it isn't anything to read
         while (readAt < msgs.length && (msgs[readAt].from === chat.me || msgs[readAt].kind === "note")) readAt++
         shownId = id
@@ -72,12 +73,20 @@ Item {
     }
     // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened
     property int readAt: 0
-    onIdChanged: { readAt = chat.read(id); settled = false; rebuild(); info.open = false }
+    property string leftAt: ""          // the read marker's time then
+    function markerOf(id) { return chat.marker ? chat.marker(id) : "" }
+    onIdChanged: { readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
     function arrive() {
         const i = lines.findIndex(l => l.type === "new")
-        if (i > 0) list.positionViewAtIndex(i, ListView.Center); else list.positionViewAtEnd()
+        const msgs = chat.messages(id)
+        // Read up to a line older than all of these: every one is new, so from the first, and the pages before come
+        // on scrolling up (the New line among them)
+        const further = i < 0 && leftAt !== "" && msgs.length > 0 && msgs[0].time > leftAt
+        if (i > 0) list.positionViewAtIndex(i, ListView.Center)
+        else if (further) list.positionViewAtBeginning()
+        else list.positionViewAtEnd()
         if (visible) chat.seen(id)
-        settled = chat.messages(id).length > 0
+        settled = msgs.length > 0
         placing = false
         nearTop()
     }
