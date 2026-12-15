@@ -188,7 +188,11 @@ ShellRoot {
             if (!ch) return
             opPrompt.okLabel = "Invite"
             opPrompt.ask("Invite someone to " + ch.name, "",
-                         name => { if (name) chat.command(ch.id, Running.command("invite", ch.name, "", name)) }, -1,
+                         name => {
+                             const line = Running.command("invite", ch.name, "", name)
+                             if (line) chat.command(ch.id, line)
+                             else if (name) toast.show("A name has no spaces: invite one person at a time")
+                         }, -1,
                          "Their name on " + chat.networkName(ch.network) + ": they're told, and can join even where the channel asks an invite")
         }
         function rowMenu(anchor, id) {

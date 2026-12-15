@@ -45,6 +45,8 @@ class Rows(unittest.TestCase):
     def test_only_for_an_operator(self):
         self.assertEqual([], run('personRows(false, {nick: "vallu", op: false, voice: false})'))
         self.assertEqual([], run("personRows(true, null)"))
+        # One's own row, under the name the network gave (aurora_): nothing to remove oneself with
+        self.assertEqual([], run('personRows(true, {nick: "aurora_", op: true, voice: false, self: true})'))
 
     def test_each_pair_turns_with_its_mark(self):
         acts = [r["act"] for r in run('personRows(true, {nick: "vallu", op: false, voice: false})')]
@@ -78,6 +80,8 @@ class Lines(unittest.TestCase):
         self.assertEqual(["MODE #kahvila +s"], irc(line("hidden")))
         self.assertEqual(["INVITE otso #kahvila"], irc(line("invite", value=" otso ")))
         self.assertEqual("", line("invite", value=""))
+        # Two words: not "bob to #carol" (the review's finding)
+        self.assertEqual("", line("invite", value="bob carol"))
 
     def test_sent_from_a_conversation_with_one_person(self):
         # The topic and modes name the channel, so they don't depend on where they were sent from

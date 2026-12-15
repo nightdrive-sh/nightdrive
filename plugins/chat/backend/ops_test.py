@@ -75,6 +75,10 @@ class VoicesAndFlags(unittest.TestCase):
         self.assertEqual(["quill"], names[0]["voices"])
         self.assertEqual(["nova"], names[-1]["voices"])
         self.assertEqual(["nt", "nst"], [kw["modes"] for ev, kw in told if ev == "modes"])
+        # Left and joined again: the same flags are told anew, as the window's row is new
+        t._track(ircclient.parse(":me!m@h PART #x"))
+        t._track(ircclient.parse(":irc.test 324 me #x +nst"))
+        self.assertEqual(["nt", "nst", "nst"], [kw["modes"] for ev, kw in told if ev == "modes"])
         # Not typed: the 324 isn't said in the channel
         self.assertFalse([kw for ev, kw in told if ev == "msg" and "modes are" in kw.get("text", "")])
 

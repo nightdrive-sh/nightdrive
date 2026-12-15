@@ -88,11 +88,13 @@ class Tracked(ircclient.Session):
                 self._member(p[0], m.nick, True)
         elif c == "PART" and p:
             if own:
+                self.modes.pop(p[0], None)      # joined again, its flags are told anew (#5205)
                 net.emit("parted", channel=p[0])
             else:
                 self._member(p[0], m.nick, False)
         elif c == "KICK" and len(p) > 1:
             if p[1] == self.nick:
+                self.modes.pop(p[0], None)
                 net.emit("parted", channel=p[0], why=f"You were removed from {p[0]}" + (f": {p[2]}" if len(p) > 2 else ""))
             else:
                 self._member(p[0], p[1], False)

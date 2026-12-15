@@ -29,7 +29,9 @@ Item {
     // The topic being edited: its field in place of the topic's text, ⏎ saves, Esc lets it be
     property bool editing: false
     onOpenChanged: if (!open) editing = false
-    onChannelChanged: editing = false
+    // Another channel, not the same one anew: every join or part there makes its object again (patchChannel)
+    readonly property string channelId: channel ? channel.id : ""
+    onChannelIdChanged: editing = false
     function editTopic() {
         if (!canTopic) return
         open = true; editing = true

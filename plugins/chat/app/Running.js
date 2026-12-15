@@ -8,7 +8,8 @@
 // A name's menu after Message and Mention: only what one may do there. meOp: one is the channel's operator; them:
 // { nick, op, voice } as IrcChat's people() has them (null: not in the channel). An op's mark isn't voice: both shown
 function personRows(meOp, them) {
-    if (!meOp || !them) return []
+    // Not on one's own row: Remove operator there is one click that may not be won back
+    if (!meOp || !them || them.self) return []
     return [
         { text: them.op ? "Remove operator" : "Make operator", glyph: them.op ? "shield-off" : "shield",
           act: them.op ? "deop" : "op", line: true },
@@ -35,7 +36,8 @@ function command(act, channel, nick, value) {
     case "topic": return v ? "/topic " + channel + " " + v : "/quote TOPIC " + channel + " :"
     case "visible": return "/mode " + channel + " -s"
     case "hidden": return "/mode " + channel + " +s"
-    case "invite": return v ? "/invite " + v + " " + channel : ""
+    // One name: a second word would be read as the channel (/invite name #channel)
+    case "invite": return v && !/\s/.test(v) ? "/invite " + v + " " + channel : ""
     }
     return ""
 }
