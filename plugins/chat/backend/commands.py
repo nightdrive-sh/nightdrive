@@ -4,6 +4,8 @@ the IRC lines to send, or a ValueError saying how it is typed; chatd.py sends th
 /me, /msg and /join stay in chatd.py, as they open or join something in the window.
 """
 
+import re
+
 import ircclient
 
 HELP = "/me, /msg, /join, /part, /topic, /mode, /op, /deop, /voice, /kick, /invite and /quote"
@@ -18,6 +20,32 @@ USAGE = {
 }
 ALIASES = {"raw": "quote", "t": "topic", "leave": "part", "k": "kick"}
 _SET = {"op": "+o", "deop": "-o", "voice": "+v", "devoice": "-v"}
+
+
+# /msg name text; a line break may follow the word too (⇧⏎). Not //text, which says /text
+COMMAND = re.compile(r"^/([A-Za-z]+)(?:\s+(.*))?$", re.S)
+
+
+def typed(text):
+    """What a line typed in the field is (#5207): ("say", text, action) to send, ("command", word, rest) for chatd.py
+    to do, or ("wrong", why) to say on the field's line. Nothing that starts with a single / is said as text: a bare
+    /me went to #nightdrive as the line "/me", and a path (/usr/bin) or "/ hi" would have; // is how one is said."""
+    if text.startswith("//"):         # IRC's usual way to say a line that starts with /
+        return ("say", text[1:], False)
+    if not text.startswith("/"):
+        return ("say", text, False)
+    m = COMMAND.match(text)
+    if not m:
+        first = text.split(None, 1)[0] if text.strip() != "/" else "/"
+        return ("wrong", f"{first} isn't a command. Start the line with // to send it as it is.")
+    word, rest = m.group(1).lower(), (m.group(2) or "").strip()
+    if word == "me":
+        if not rest:
+            return ("wrong", "/me needs words: /me waves")
+        return ("say", rest, True)
+    if word == "join" and not rest:
+        return ("wrong", "/join needs a channel: /join #channel")
+    return ("command", word, rest)
 
 
 def known(word):

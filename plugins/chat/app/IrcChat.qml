@@ -313,12 +313,16 @@ QtObject {
         if (!l || !text.trim()) return
         if (demo) {
             // A command has no connection to go to: said where it was typed, as chatd says what it can't do
-            if (/^\/(?!me |\/)/.test(text)) {
-                handle({ event: "failed", network: l.network, target: l.target, why: "The demo has no connection: " + text.split(" ")[0] + " goes nowhere" })
+            // A bare /me says what it needs, as chatd does (#5207); // says a line that starts with /
+            const bare = /^\/me\s*$/i.test(text)
+            if (bare || /^\/(?!me\s|\/)/i.test(text)) {
+                handle({ event: "failed", network: l.network, target: l.target,
+                         why: bare ? "/me needs words: /me waves" : "The demo has no connection: " + text.split(/\s/)[0] + " goes nowhere" })
                 return
             }
-            const action = text.startsWith("/me ")
-            push(l, { from: me, text: action ? text.slice(4) : text, time: new Date().toISOString(), kind: action ? "action" : "msg" })
+            const action = /^\/me\s/i.test(text)
+            push(l, { from: me, text: action ? text.slice(4).trim() : text.startsWith("//") ? text.slice(1) : text,
+                      time: new Date().toISOString(), kind: action ? "action" : "msg" })
             return
         }
         cmd({ cmd: "send", network: l.network, target: l.target, text: text })

@@ -26,7 +26,6 @@ For tests and trials, another soju and other networks: --addr, --user, $CHAT_PAS
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 import threading
@@ -51,7 +50,6 @@ DIRECTORY_MIN = 3             # a channel with fewer people isn't worth searchin
 TOPIC_MAX = 160
 DIRECTORY_RETRY = 3600        # a network that didn't answer is asked again after an hour
 NAME_CMDS = {"reserve", "code", "dismiss", "password", "rename"}
-COMMAND = re.compile(r"^/([A-Za-z]+)(?:\s+(.*))?$", re.S)     # /msg name text; not //text, nor a path (/usr/bin)
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 HUB_JOINED = os.path.expanduser("~/.config/nightdrive/hub.json")      # config/hub/lib/settings.py's: a Hub joined
 HUB_SYNC_WAIT = 30            # seconds the first sync of Chat's shared folder may take, on a computer new to it
@@ -304,9 +302,12 @@ class Chatd:
         # not in a toast that goes before a long one is read (Jari, #5202)
         def said(why):
             self.emit("failed", network=key, target=target, why=why)
-        m = COMMAND.match(text)
-        if m and m.group(1).lower() != "me":
-            word, rest = m.group(1).lower(), (m.group(2) or "").strip()
+        kind, *what = commands.typed(text)
+        if kind == "wrong":
+            said(what[0])
+            return
+        if kind == "command":
+            word, rest = what
             if word in ("msg", "query", "q", "m"):
                 # The name up to any space or line break (⇧⏎ after it), checked before anything is opened or sent
                 parts = rest.split(None, 1)
@@ -325,8 +326,10 @@ class Chatd:
                     self.talk(key, nick)
                     self.emit("conversation", network=key, nick=nick, latest="", open=True)
                 if body.strip():
-                    self.say(key, nick, body.strip())       # said as it is: /msg bob /join #x isn't a join
-            elif word == "join" and rest:
+                    # Said as it is (/msg bob /join #x isn't a join), but /msg bob /me waves is an action, as it was
+                    me = commands.typed(body.strip())
+                    self.say(key, nick, *(me[1:] if me[0] == "say" and me[2] else (body.strip(),)))
+            elif word == "join":
                 name = rest.split()[0]
                 self.join(key, name if name.startswith(("#", "&")) else "#" + name)
             elif commands.known(word):     # an owner's commands (#5192): /mode, /topic, /op, /kick, /quote …
@@ -349,15 +352,13 @@ class Chatd:
                 said(f"Chat doesn't know /{word}. Most things are in a name's menu or the channel's details; "
                      "? lists the commands.")
             return
-        if text.startswith("//"):         # IRC's usual way to say a line that starts with /
-            text = text[1:]
-        self.say(key, target, text)
+        self.say(key, target, *what)
 
-    def say(self, key, target, text):
-        action = text[:4].lower() == "/me "
+    def say(self, key, target, text, action=False):
+        """text as it is, a message a line (an action, /me, its first line only)."""
         for ln in text.split("\n"):         # a line each: IRC has no line breaks in a message
             if ln.strip():
-                self.nets[key].do(self.nets[key].send, target, ln[4:] if action else ln, action)
+                self.nets[key].do(self.nets[key].send, target, ln, action)
                 action = False
 
     def seen(self, key, target, stamp):

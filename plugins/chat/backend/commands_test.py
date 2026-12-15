@@ -46,6 +46,23 @@ class Lines(unittest.TestCase):
             with self.assertRaises(ValueError, msg=(word, rest)):
                 commands.lines(word, rest, target)
 
+    def test_typed(self):
+        """#5207: a bare /me went to #nightdrive as the line "/me". A command without what it needs says what is
+        missing, and nothing that starts with a single / is said as text; // says one."""
+        for text in ("/me", "/me ", "/ME   ", "/me\n"):
+            self.assertEqual(("wrong", "/me needs words: /me waves"), commands.typed(text), repr(text))
+        self.assertEqual(("say", "waves", True), commands.typed("/me waves"))
+        self.assertEqual(("say", "waves\nagain", True), commands.typed("/me\nwaves\nagain"))
+        self.assertEqual(("wrong", "/join needs a channel: /join #channel"), commands.typed("/join "))
+        self.assertEqual(("command", "msg", ""), commands.typed("/msg"))        # chatd.py: "/msg takes a name"
+        self.assertEqual(("command", "topic", ""), commands.typed("/topic"))    # asked, or "Not in a channel"
+        for text in ("/usr/bin is here", "/", "/ hi", "/123"):
+            kind, why = commands.typed(text)
+            self.assertEqual("wrong", kind, text)
+            self.assertIn("//", why)
+        self.assertEqual(("say", "/usr/bin", False), commands.typed("//usr/bin"))
+        self.assertEqual(("say", "hi /me", False), commands.typed("hi /me"))
+
     def test_known(self):
         self.assertEqual("quote", commands.known("raw"))
         self.assertIsNone(commands.known("frobnicate"))
@@ -103,6 +120,16 @@ class OwnerCommands(Base):
 
             d.cmd(cmd="send", network="testa", target=erin, text="/op someone")
             self.assertIn("Not in a channel", d.expect(lambda e: e["event"] == "failed", what="no channel")["why"])
+            # Without what they need (#5207): said on the field's line, nothing sent
+            for text, why in [("/me", "/me needs words"), ("/me ", "/me needs words"), ("/msg", "/msg takes a name")]:
+                d.cmd(cmd="send", network="testa", target=ch, text=text)
+                got = d.expect(lambda e: e["event"] == "failed", what=text)
+                self.assertIn(why, got["why"])
+                self.assertEqual(ch, got.get("target"))
+            d.cmd(cmd="send", network="testa", target=erin, text="/topic")
+            self.assertIn("Not in a channel", d.expect(lambda e: e["event"] == "failed", what="bare /topic")["why"])
+            d.cmd(cmd="send", network="testa", target=ch, text="/me waves")
+            d.expect(lambda e: e["event"] == "msg" and e["text"] == "waves" and e.get("kind") == "action", what="/me")
             d.cmd(cmd="send", network="testa", target=ch, text="/quote MODE " + ch + "\nPRIVMSG " + ch + " :sneaked")
             self.assertIn("one line", d.expect(lambda e: e["event"] == "failed", what="a line break")["why"])
 
