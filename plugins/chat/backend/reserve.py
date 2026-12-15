@@ -162,6 +162,10 @@ class Names:
             self._set(**{**st, "state": "asking", "stage": "check"})
         elif st.get("state") in SHOWN:
             self.tell()
+        # Reserved, but its password never reached the keyring (locked and left unanswered, Chat closed meanwhile):
+        # tried again each time Chat opens, until it is there (#5182's review)
+        if st.get("state") in ("done", "seen") and st.get("keyring") != "saved":
+            threading.Thread(target=self._to_keyring, daemon=True).start()
 
     def account(self, name):
         """The network says who one is logged in as (WHOIS 330, 900): reserved, whichever way it was done."""

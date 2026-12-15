@@ -478,6 +478,11 @@ class ChatdTest(unittest.TestCase):
         with open(os.path.join(home, "stdin")) as f:
             self.assertEqual("made-up-pw", f.read())
         self.assertEqual("saved", told[-1][1]["keyring"])
+        os.unlink(os.path.join(home, "args"))
+        names._set(state="seen", keyring="no")              # it didn't go: tried again when Chat opens
+        with mock.patch.dict(os.environ, env), mock.patch.object(threading, "Thread") as thread:
+            names.burst()
+        self.assertEqual(names._to_keyring, thread.call_args.kwargs["target"])
         names.show_password("card")
         self.assertEqual(("password", True), (told[-1][0], told[-1][1]["card"]))
 
