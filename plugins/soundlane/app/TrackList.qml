@@ -1,0 +1,88 @@
+import QtQuick
+import QtQuick.Layouts
+import qs
+import qs.kit
+
+// The sidebar: the song's tracks (a double click renames one), buttons to add a synth, a drum or a recorded-instrument
+// track, and the MIDI keyboards found.
+AppSidebar {
+    id: side
+    property var tracks: []
+    property int picked: 0
+    property var midiPorts: []
+    property bool recording: false
+    signal pick(int i)
+    signal rename(int i, string name)
+    signal add(string kind)
+    title: "Soundlane"
+    spacing: 2
+
+    readonly property var glyphs: ({ synth: "audio-waveform", drums: "drum", sampled: "piano" })
+    property int editing: -1
+
+    Repeater {
+        model: side.tracks
+        delegate: AppNavRow {
+            id: row
+            required property var modelData
+            required property int index
+            c: side.c
+            glyph: side.glyphs[modelData.kind] || "music"
+            label: side.editing === index ? "" : modelData.name
+            selected: side.picked === index
+            count: modelData.mute ? "M" : modelData.solo ? "S" : ""
+            countColor: modelData.solo ? side.c.accent : side.c.faint
+            onClicked: side.pick(index)
+            TapHandler { onDoubleTapped: side.editing = row.index }
+            TextInput {
+                visible: side.editing === row.index
+                anchors.left: parent.left; anchors.leftMargin: 41
+                anchors.right: parent.right; anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: row.modelData.name
+                font.family: side.c.font; font.pixelSize: 13
+                color: side.c.title
+                selectionColor: side.c.primary
+                onVisibleChanged: if (visible) { forceActiveFocus(); selectAll() }
+                onAccepted: { side.rename(row.index, text.trim() || row.modelData.name); side.editing = -1 }
+                Keys.onEscapePressed: side.editing = -1
+                onActiveFocusChanged: if (!activeFocus && side.editing === row.index) side.editing = -1
+            }
+        }
+    }
+
+    Item { Layout.preferredHeight: 10 }
+    Text {
+        Layout.leftMargin: 26
+        text: "Add a track"
+        font.family: side.c.font; font.pixelSize: 10; color: side.c.faint
+    }
+    Flow {
+        Layout.leftMargin: 22; Layout.rightMargin: 12; Layout.topMargin: 4
+        Layout.fillWidth: true
+        spacing: 5
+        Chip { c: side.c; text: "Synth"; onClicked: side.add("synth") }
+        Chip { c: side.c; text: "Drums"; onClicked: side.add("drums") }
+        Chip { c: side.c; text: "Instrument"; onClicked: side.add("sampled") }
+    }
+
+    Item { Layout.fillHeight: true }
+
+    // The keyboards Soundlane hears, and whether it is recording them
+    RowLayout {
+        Layout.leftMargin: 26; Layout.rightMargin: 12
+        spacing: 8
+        Text {
+            text: Icons.g(side.recording ? "circle" : "keyboard-music")
+            font.family: Icons.family; font.pixelSize: 13
+            color: side.recording ? side.c.danger : side.midiPorts.length ? side.c.accent : side.c.faint
+        }
+        Text {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            text: side.midiPorts.length ? side.midiPorts.join(", ") : "No MIDI keyboard"
+            font.family: side.c.font; font.pixelSize: 10
+            color: side.midiPorts.length ? side.c.dim : side.c.faint
+        }
+    }
+}

@@ -1,0 +1,175 @@
+import QtQuick
+
+// The song being made: its data (the project as the engine reads it, engine/docs/protocol.md), which track is picked, undo and
+// redo, and every change to it. A change goes to the engine at once (the whole song, or one track while a control is
+// dragged) and to the disk a moment later. Nothing else in the window changes the project: it calls these functions.
+QtObject {
+    id: song
+    required property QtObject engine
+    property string folder: ""
+    property string path: ""
+    property var project: null
+    property int picked: 0
+    property int rev: 0                       // bumped on every change, for views that draw from the project
+    readonly property var track: project && project.tracks.length ? project.tracks[Math.min(picked, project.tracks.length - 1)] : null
+    readonly property real beats: project ? project.bars * project.beatsPerBar : 32
+    readonly property int undoDepth: 200
+    readonly property int saveDelay: 800
+
+    property var undoStack: []
+    property var redoStack: []
+    property bool gesture: false              // a drag is under way: its changes make one undo step
+
+    function clone(o) { return JSON.parse(JSON.stringify(o)) }
+
+    function pushUndo() {
+        if (!project) return
+        undoStack.push(JSON.stringify(project))
+        if (undoStack.length > undoDepth) undoStack.shift()
+        redoStack = []
+    }
+
+    // The song changed: tell the engine (onlyTrack: just that track, which is cheap while a control is dragged)
+    function changed(onlyTrack) {
+        rev++
+        if (onlyTrack !== undefined && onlyTrack !== null) engine.send({ cmd: "track", track: project.tracks[onlyTrack] })
+        else engine.send({ cmd: "project", project: project })
+        saveTimer.restart()
+    }
+
+    function apply(p, onlyTrack) {
+        if (!gesture) pushUndo()
+        project = p
+        changed(onlyTrack)
+    }
+
+    function beginGesture() { if (!gesture) { pushUndo(); gesture = true } }
+    function endGesture() { gesture = false }
+
+    function undo() {
+        if (!undoStack.length) return
+        redoStack.push(JSON.stringify(project))
+        project = JSON.parse(undoStack.pop())
+        picked = Math.min(picked, project.tracks.length - 1)
+        changed()
+    }
+    function redo() {
+        if (!redoStack.length) return
+        undoStack.push(JSON.stringify(project))
+        project = JSON.parse(redoStack.pop())
+        picked = Math.min(picked, project.tracks.length - 1)
+        changed()
+    }
+
+    // ---- The song as a whole
+
+    function open(p, file) {
+        project = p
+        path = file
+        picked = 0
+        undoStack = []
+        redoStack = []
+        rev++
+        engine.send({ cmd: "project", project: project })
+    }
+
+    function setSong(changes) {
+        const p = clone(project)
+        for (const k in changes) p[k] = changes[k]
+        apply(p)
+    }
+
+    function save() {
+        if (project && path) engine.send({ cmd: "save", path: path, project: project })
+    }
+
+    property Timer saveTimer: Timer { interval: song.saveDelay; onTriggered: song.save() }
+
+    // ---- Tracks
+
+    function nextId() {
+        let id = 1
+        for (const t of project.tracks) id = Math.max(id, t.id + 1)
+        return id
+    }
+
+    function newTrack(kind, name) {
+        return {
+            id: 0, name: name, kind: kind, kit: "808", program: 0,
+            synth: { wave: 0.67, bright: 0.55, shape: 0.3, length: 0.5, width: 0.3, motion: 0, bite: 0.3,
+                     sub: 0, resonance: 0.2, glide: 0, octave: 0, mono: false },
+            volume: 0.8, pan: 0, reverb: 0.15, delay: 0, mute: false, solo: false, notes: []
+        }
+    }
+
+    function addTrack(kind) {
+        const p = clone(project)
+        const names = { synth: "Synth", drums: "Drums", sampled: "Instrument" }
+        const t = newTrack(kind, names[kind])
+        t.id = nextId()
+        p.tracks.push(t)
+        apply(p)
+        picked = p.tracks.length - 1
+    }
+
+    function removeTrack(i) {
+        if (project.tracks.length <= 1) return
+        const p = clone(project)
+        p.tracks.splice(i, 1)
+        apply(p)
+        picked = Math.min(picked, p.tracks.length - 1)
+    }
+
+    function duplicateTrack(i) {
+        const p = clone(project)
+        const t = clone(p.tracks[i])
+        t.id = nextId()
+        t.name = t.name + " 2"
+        p.tracks.splice(i + 1, 0, t)
+        apply(p)
+        picked = i + 1
+    }
+
+    function moveTrack(i, d) {
+        const j = i + d
+        if (j < 0 || j >= project.tracks.length) return
+        const p = clone(project)
+        const t = p.tracks.splice(i, 1)[0]
+        p.tracks.splice(j, 0, t)
+        apply(p)
+        picked = j
+    }
+
+    // Changes to one track's own keys (volume, kit, name…). A change of kind, kit or program builds a new instrument,
+    // which needs the whole song sent; anything else goes as the track alone.
+    function setTrack(i, changes) {
+        const p = clone(project)
+        let whole = false
+        for (const k in changes) {
+            if (k === "kind" || k === "solo") whole = true
+            p.tracks[i][k] = changes[k]
+        }
+        apply(p, whole ? null : i)
+    }
+
+    function setSynth(i, changes) {
+        const p = clone(project)
+        for (const k in changes) p.tracks[i].synth[k] = changes[k]
+        apply(p, i)
+    }
+
+    function setNotes(i, notes) {
+        const p = clone(project)
+        p.tracks[i].notes = notes
+        apply(p, i)
+    }
+
+    function pick(i) { if (project) picked = Math.max(0, Math.min(project.tracks.length - 1, i)) }
+
+    // ---- The first track of a kind, for MIDI pads (drums) and the like
+    function firstOfKind(kind) {
+        if (!project) return null
+        for (const t of project.tracks) if (t.kind === kind) return t
+        return null
+    }
+}

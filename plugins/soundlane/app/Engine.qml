@@ -1,0 +1,76 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// The sound engine (engine/, `soundlane-engine serve`) as the window's child process: commands go to its stdin as JSON lines,
+// its events come back on stdout (engine/docs/protocol.md). It lives as long as the window; one that dies is started again,
+// and the song is sent to it anew (restarted). The window's other files only ever call send() and read the properties.
+Item {
+    id: eng
+    // The engine built by install.sh, else a development build in the plugin's engine/ (bin/soundlane sets SOUNDLANE_ENGINE)
+    readonly property string binary: Quickshell.env("SOUNDLANE_ENGINE") || (Quickshell.env("HOME") + "/.local/bin/soundlane-engine")
+    readonly property int restartDelay: 1500
+
+    property bool ready: false
+    property bool audioOk: false
+    property string audioError: ""
+    property string soundfont: ""
+    property var kits: []
+    property var programs: []
+    property var drumRows: []
+    property var midiPorts: []
+    property real beat: 0
+    property bool playing: false
+    property real peak: 0
+
+    signal started()
+    signal midi(var m)
+    signal loaded(string path, var project)
+    signal saved(string path)
+    signal exported(string path)
+    signal songs(var list)
+    signal failed(string message)
+
+    function send(obj) {
+        if (proc.running) proc.write(JSON.stringify(obj) + "\n")
+    }
+
+    function handle(line) {
+        let m
+        try { m = JSON.parse(line) } catch (e) { return }
+        switch (m.ev) {
+        case "pos": beat = m.beat; playing = m.playing; peak = m.peak; break
+        case "midi": eng.midi(m); break
+        case "midiPorts": midiPorts = m.ports; break
+        case "ready":
+            audioOk = m.audio.ok
+            audioError = m.audio.ok ? "" : (m.audio.error || "")
+            soundfont = m.soundfont || ""
+            kits = m.kits; programs = m.programs; drumRows = m.drumRows
+            ready = true
+            eng.started()
+            break
+        case "loaded": eng.loaded(m.path, m.project); break
+        case "saved": eng.saved(m.path); break
+        case "exported": eng.exported(m.path); break
+        case "songs": eng.songs(m.songs); break
+        case "error": eng.failed(m.message); break
+        }
+    }
+
+    Process {
+        id: proc
+        command: [eng.binary, "serve"]
+        running: true
+        stdinEnabled: true
+        stdout: SplitParser { onRead: line => eng.handle(line) }
+        stderr: SplitParser { onRead: line => console.log("soundlane-engine:", line) }
+        onExited: code => {
+            eng.ready = false
+            eng.playing = false
+            if (code !== 0) eng.failed("The sound engine stopped (" + code + "): starting it again")
+            again.start()
+        }
+    }
+    Timer { id: again; interval: eng.restartDelay; onTriggered: proc.running = true }
+}

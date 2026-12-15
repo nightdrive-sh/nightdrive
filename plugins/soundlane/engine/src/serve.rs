@@ -1,0 +1,269 @@
+// `soundlane-engine serve`: the engine as the window runs it, a child process spoken to in JSON lines. Commands come on
+// stdin, one object a line ({"cmd": "play", "from": 0}); events go out on stdout the same way ({"ev": "pos", …}).
+// Every command and event is listed in docs/protocol.md.
+use crate::audio;
+use crate::control::Control;
+use crate::demo;
+use crate::drums;
+use crate::engine::{Cmd, Engine, Shared};
+use crate::midi::{self, MidiEvent, MidiMsg};
+use crate::project::{Project, Track};
+use crate::render;
+use crate::sampled::{SoundBank, GM_NAMES};
+use serde_json::{json, Value};
+use std::io::BufRead;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc;
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+/// How often the play position goes out while playing: enough for a smooth playhead
+const POS_EVERY: Duration = Duration::from_millis(33);
+/// General MIDI's drum channel (10, counted from 0): where an MPK Mini's pads play
+const MIDI_DRUM_CHANNEL: u8 = 9;
+
+enum Input {
+    Line(String),
+    Midi(MidiEvent),
+    Tick,
+    Done(Value),
+}
+
+fn emit(v: Value) {
+    println!("{v}");
+}
+
+fn error(message: impl std::fmt::Display) {
+    emit(json!({"ev": "error", "message": message.to_string()}));
+}
+
+pub fn run() {
+    let (tx, rx) = mpsc::channel::<Input>();
+    let bank = SoundBank::find().map(Arc::new);
+
+    let (cmd_tx, cmd_rx) = mpsc::channel();
+    let shared = Arc::new(Shared::default());
+    let s2 = shared.clone();
+    let output = audio::open(move |sr| Engine::new(sr, cmd_rx, s2));
+    let (sr, audio_state) = match &output {
+        Ok(o) => (o.sample_rate as f32, json!({"ok": true, "device": o.device})),
+        Err(e) => (48000.0, json!({"ok": false, "error": e})),
+    };
+    let mut control = Control::new(cmd_tx, sr, bank.clone());
+
+    let kits: Vec<Value> = drums::KITS
+        .iter()
+        .filter(|(id, _)| bank.is_some() || drums::sampled_kit(id).is_none())
+        .map(|(id, name)| json!({"id": id, "name": name}))
+        .collect();
+    let rows: Vec<Value> = drums::ROWS.iter().map(|(k, n)| json!({"key": k, "name": n})).collect();
+    emit(json!({
+        "ev": "ready",
+        "audio": audio_state,
+        "sampleRate": sr,
+        "soundfont": bank.as_ref().map(|b| b.name.clone()),
+        "kits": kits,
+        "drumRows": rows,
+        "programs": if bank.is_some() { json!(GM_NAMES.to_vec()) } else { json!([]) },
+    }));
+
+    let t = tx.clone();
+    thread::spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            let Ok(line) = line else { break };
+            if t.send(Input::Line(line)).is_err() {
+                break;
+            }
+        }
+        // The window has gone: so does the engine
+        std::process::exit(0);
+    });
+    let (mtx, mrx) = mpsc::channel();
+    midi::watch(mtx);
+    let t = tx.clone();
+    thread::spawn(move || {
+        while let Ok(e) = mrx.recv() {
+            if t.send(Input::Midi(e)).is_err() {
+                break;
+            }
+        }
+    });
+    let t = tx.clone();
+    thread::spawn(move || loop {
+        thread::sleep(POS_EVERY);
+        if t.send(Input::Tick).is_err() {
+            break;
+        }
+    });
+
+    let mut target: Option<u32> = None;
+    let mut drum_target: Option<u32> = None;
+    let mut was_playing = false;
+    let mut last_peak = Instant::now();
+    for input in rx {
+        match input {
+            Input::Line(line) => {
+                let Ok(v) = serde_json::from_str::<Value>(&line) else {
+                    error(format!("Not JSON: {line}"));
+                    continue;
+                };
+                handle(&v, &mut control, &bank, &tx, &mut target, &mut drum_target);
+            }
+            Input::Done(v) => emit(v),
+            Input::Midi(MidiEvent::Ports(ports)) => emit(json!({"ev": "midiPorts", "ports": ports})),
+            Input::Midi(MidiEvent::Msg(m)) => {
+                // Where the song was when the key went down or up: the window records the note there
+                let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));
+                // The pads (channel 10) play the drum track, the keys the track picked: straight to the engine for
+                // no delay, and to the window, which records them while recording
+                let to = |ch: u8| if ch == MIDI_DRUM_CHANNEL { drum_target.or(target) } else { target };
+                match m {
+                    MidiMsg::NoteOn { ch, key, vel } => {
+                        if let Some(track) = to(ch) {
+                            control.send(Cmd::NoteOn { track, key, vel, secs: None });
+                        }
+                        emit(
+                            json!({"ev": "midi", "type": "on", "ch": ch, "key": key, "vel": vel, "track": to(ch), "beat": beat}),
+                        );
+                    }
+                    MidiMsg::NoteOff { ch, key } => {
+                        if let Some(track) = to(ch) {
+                            control.send(Cmd::NoteOff { track, key });
+                        }
+                        emit(json!({"ev": "midi", "type": "off", "ch": ch, "key": key, "track": to(ch), "beat": beat}));
+                    }
+                    MidiMsg::Cc { ch, cc, value } => {
+                        emit(json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value}))
+                    }
+                }
+            }
+            Input::Tick => {
+                let playing = shared.playing.load(Ordering::Relaxed);
+                let peak = f32::from_bits(shared.peak.swap(0, Ordering::Relaxed));
+                if playing || was_playing || (peak > 0.001 && last_peak.elapsed() > POS_EVERY) {
+                    let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));
+                    emit(json!({"ev": "pos", "beat": beat, "playing": playing, "peak": peak}));
+                    last_peak = Instant::now();
+                }
+                was_playing = playing;
+            }
+        }
+    }
+    drop(output);
+}
+
+fn handle(
+    v: &Value,
+    control: &mut Control,
+    bank: &Option<Arc<SoundBank>>,
+    tx: &mpsc::Sender<Input>,
+    target: &mut Option<u32>,
+    drum_target: &mut Option<u32>,
+) {
+    let num = |k: &str| v.get(k).and_then(Value::as_f64);
+    let id = |k: &str| v.get(k).and_then(Value::as_u64).map(|n| n as u32);
+    let byte = |k: &str, d: u8| v.get(k).and_then(Value::as_u64).map(|n| n.min(127) as u8).unwrap_or(d);
+    let path = v.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+    match v.get("cmd").and_then(Value::as_str).unwrap_or("") {
+        "project" => match serde_json::from_value::<Project>(v["project"].clone()) {
+            Ok(p) => control.set_project(&p),
+            Err(e) => error(format!("Bad project: {e}")),
+        },
+        "track" => match serde_json::from_value::<Track>(v["track"].clone()) {
+            Ok(t) => control.set_track(&t),
+            Err(e) => error(format!("Bad track: {e}")),
+        },
+        "play" => control.send(Cmd::Play(num("from").unwrap_or(0.0))),
+        "stop" => control.send(Cmd::Stop),
+        "locate" => control.send(Cmd::Locate(num("beat").unwrap_or(0.0))),
+        "noteOn" => {
+            if let Some(track) = id("track") {
+                let secs = num("secs").map(|s| s as f32);
+                control.send(Cmd::NoteOn { track, key: byte("key", 60), vel: byte("vel", 100), secs });
+            }
+        }
+        "noteOff" => {
+            if let Some(track) = id("track") {
+                control.send(Cmd::NoteOff { track, key: byte("key", 60) });
+            }
+        }
+        "midiTarget" => {
+            *target = id("track");
+            *drum_target = id("drums");
+        }
+        "save" => match serde_json::from_value::<Project>(v["project"].clone()) {
+            Ok(p) => match save(&path, &p) {
+                Ok(()) => emit(json!({"ev": "saved", "path": path})),
+                Err(e) => error(format!("Couldn't save {path}: {e}")),
+            },
+            Err(e) => error(format!("Bad project: {e}")),
+        },
+        "load" => match std::fs::read_to_string(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|s| serde_json::from_str::<Project>(&s).map_err(|e| e.to_string()))
+        {
+            Ok(p) => emit(json!({"ev": "loaded", "path": path, "project": p})),
+            Err(e) => error(format!("Couldn't open {path}: {e}")),
+        },
+        "export" => match serde_json::from_value::<Project>(v["project"].clone()) {
+            Ok(p) => {
+                // Rendered beside the live engine, on a thread of its own, so the window and the sound go on
+                let (bank, tx) = (bank.clone(), tx.clone());
+                thread::spawn(move || {
+                    let samples = render::render(&p, bank);
+                    let ev = match render::write_wav(&path, &samples) {
+                        Ok(()) => json!({"ev": "exported", "path": path}),
+                        Err(e) => json!({"ev": "error", "message": format!("Couldn't export {path}: {e}")}),
+                    };
+                    let _ = tx.send(Input::Done(ev));
+                });
+            }
+            Err(e) => error(format!("Bad project: {e}")),
+        },
+        "songs" => emit(json!({"ev": "songs", "songs": songs(&path)})),
+        // The first song a new user finds: the demo, saved where asked and opened
+        "demo" => {
+            let p = demo::song();
+            match save(&path, &p) {
+                Ok(()) => emit(json!({"ev": "loaded", "path": path, "project": p})),
+                Err(e) => error(format!("Couldn't save {path}: {e}")),
+            }
+        }
+        "quit" => std::process::exit(0),
+        other => error(format!("Unknown command: {other}")),
+    }
+}
+
+/// Written beside and moved over, so a crash mid-save never leaves half a song
+pub fn save(path: &str, p: &Project) -> std::io::Result<()> {
+    if let Some(dir) = std::path::Path::new(path).parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = format!("{path}.part");
+    std::fs::write(&tmp, serde_json::to_string_pretty(p)?)?;
+    std::fs::rename(tmp, path)
+}
+
+/// The .soundlane files in a folder, newest first: { path, name, modified (Unix seconds) }
+fn songs(dir: &str) -> Vec<Value> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut list: Vec<(u64, Value)> = entries
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "soundlane"))
+        .map(|e| {
+            let modified = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let p = e.path();
+            let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            (modified, json!({"path": p.to_string_lossy(), "name": name, "modified": modified}))
+        })
+        .collect();
+    list.sort_by(|a, b| b.0.cmp(&a.0));
+    list.into_iter().map(|(_, v)| v).collect()
+}

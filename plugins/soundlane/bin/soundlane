@@ -1,0 +1,57 @@
+#!/bin/bash
+# soundlane [open | render SONG.soundlane OUT.wav | install | uninstall | restart | quit | log]: Soundlane, Nightdrive's music app.
+# Its window (app/, a Quickshell config of its own) runs the sound engine (engine/, `soundlane-engine serve`) as its child.
+# install builds the engine into ~/.local/bin and puts Soundlane among the desktop's apps; render makes a WAV of a song
+# without the window. Songs are kept in the Music folder's Soundlane/.
+set -u
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app
+ENGINE_SRC=$APP_DIR/engine
+ENGINE=$HOME/.local/bin/soundlane-engine
+DEV_ENGINE=$ENGINE_SRC/target/release/soundlane-engine   # a build made by hand in the checkout (cargo build --release)
+
+# The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
+APP_TITLE=Soundlane
+APP_IPC=soundlane
+. "$QS_DIR/kit/app.sh"
+
+# A development build newer than the installed engine wins, so a change to the engine can be tried without installing
+if [[ -x $DEV_ENGINE && ( ! -x $ENGINE || $DEV_ENGINE -nt $ENGINE ) ]]; then
+  export SOUNDLANE_ENGINE=$DEV_ENGINE
+fi
+MUSIC=$(xdg-user-dir MUSIC 2>/dev/null)
+[[ -n $MUSIC && $MUSIC != "$HOME" ]] || MUSIC=$HOME/Music
+export SOUNDLANE_SONGS=$MUSIC/Soundlane
+
+install_app() {
+  (cd "$ENGINE_SRC" && cargo build --release) || { echo "Building Soundlane's engine failed." >&2; return 1; }
+  mkdir -p "$HOME/.local/bin" "$SOUNDLANE_SONGS"
+  install -m 755 "$DEV_ENGINE" "$ENGINE"
+  local apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+  mkdir -p "$apps"
+  sed "s|^Exec=soundlane|Exec=$HOME/.local/bin/soundlane|" "$APP_DIR/share/soundlane.desktop" > "$apps/soundlane.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $ENGINE, $apps/soundlane.desktop"
+}
+
+# Takes Soundlane out of the desktop's apps (and so back into Install › Recommended). The songs stay in the Music folder.
+uninstall_app() {
+  app_command quit >/dev/null 2>&1 || true
+  rm -f "$ENGINE" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/soundlane.desktop"
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+}
+
+engine() {
+  if [[ -x $DEV_ENGINE && ( ! -x $ENGINE || $DEV_ENGINE -nt $ENGINE ) ]]; then echo "$DEV_ENGINE"; else echo "$ENGINE"; fi
+}
+
+case ${1:-open} in
+  render)   [[ $# -eq 3 ]] || { echo "usage: soundlane render SONG.soundlane OUT.wav" >&2; exit 2; }
+            exec "$(engine)" render "$2" "$3" ;;
+  install)  install_app ;;
+  uninstall) uninstall_app ;;
+  help|-h|--help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)        app_command "$@"; rc=$?; ((rc == 2)) && { sed -n '2p' "$0" | sed 's/^# //' >&2; }; exit $rc ;;
+esac

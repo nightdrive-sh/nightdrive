@@ -1,0 +1,34 @@
+# Soundlane
+
+Make music by drawing it. Pick a track, draw notes on it with the pencil and hear each one as you draw. Play them on Soundlane's own synth, three drum machines or a hundred recorded instruments, with a reverb and an echo for the room.
+
+## Using it
+
+| Keys | |
+| --- | --- |
+| Hyper N | Open Soundlane |
+| `?` | Soundlane's keys |
+| Click, drag | Draw a note: drag right for a longer one, up or down for another pitch |
+| Drag a note | Move it. Drag its right end to make it longer or shorter |
+| ⇧ drag | Paint a note on every step. On a drum track any drag does |
+| Right drag | Erase what it passes. A double click erases one note |
+| Ctrl scroll, `+` `−` | Zoom |
+| `1`–`4` | Grid: 1/4, 1/8, 1/16, 1/32 |
+| `Space` | Play from the marker, or stop. Stopping twice silences everything |
+| `R` | Record the MIDI keyboard into the track |
+| ↑ ↓ | Pick a track. `M` mutes it, `S` solos it |
+| ⌘Z ⌘⇧Z | Undo, redo |
+| ⌘N ⌘O | New song, your songs |
+| ⌘E | Export as WAV |
+| ⌘, | The song's name, length, tempo, reverb and delay |
+
+- **A scale** (the chip beside the grid) makes the roll show only its notes, so every row you draw on fits. All notes shows every key, as a piano does.
+- **The synth** has a pad instead of a wall of knobs. Drag the dot from dark to bright and from a short pluck to a long pad, and pick a preset to start from. Wave, Length, Width, Motion and Bite then shape the sound. Vary nudges them all a little, for something close to what you have. The picture in the pad shows a note's sound as you turn the controls. More holds sub, resonance, glide, octave and mono.
+- **Drum tracks** play the 808, 909 and Lo-fi machines, which Soundlane makes itself, or the SoundFont's recorded kits. **Instrument tracks** play the SoundFont's 128 General MIDI instruments: piano, bass, strings, brass, organ and more.
+- **The ruler** over the roll puts the marker where you click. Drag on it to set a loop, and `L` removes the loop.
+- **A MIDI keyboard** (an Akai MPK Mini, say) plays the picked track as soon as it is plugged in. Its pads play the first drum track, and its eight knobs turn the synth's controls. `R` records what you play, snapped to the grid.
+- Songs are saved as you go, in Music › Soundlane. Export writes a WAV file beside them, and `soundlane render SONG.soundlane OUT.wav` does the same without the window.
+- For better recorded instruments, put any General MIDI `.sf2` file (GeneralUser GS, say) in `~/.local/share/soundlane/soundfonts/`. Soundlane uses it instead of Fedora's FluidR3.
+
+Needs: Rust, ALSA and a General MIDI SoundFont, which the installer puts in. A MIDI keyboard is optional
+Keys: Hyper+N

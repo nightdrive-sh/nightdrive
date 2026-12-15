@@ -1,0 +1,71 @@
+// A song rendered faster than real time into a WAV file (Export, and `soundlane-engine render`): the same engine as live,
+// fed from a loop here instead of the sound card.
+use crate::control::Control;
+use crate::engine::{Cmd, Engine, Shared};
+use crate::project::Project;
+use crate::sampled::SoundBank;
+use std::io::{BufWriter, Write};
+use std::sync::mpsc;
+use std::sync::Arc;
+
+pub const SAMPLE_RATE: u32 = 48000;
+/// After the last bar: room for the reverb's and the echoes' tails
+const TAIL_SECS: f64 = 2.5;
+const BLOCK: usize = 512;
+
+/// Renders the whole song once (not the loop) and returns the interleaved stereo samples
+pub fn render(p: &Project, bank: Option<Arc<SoundBank>>) -> Vec<f32> {
+    let sr = SAMPLE_RATE as f32;
+    let (tx, rx) = mpsc::channel();
+    let mut engine = Engine::new(sr, rx, Arc::new(Shared::default()));
+    let mut control = Control::new(tx, sr, bank);
+    // No loop: the song plays to its end and on through the tail, which the engine sees as silence
+    let mut song = p.clone();
+    let tail_beats = TAIL_SECS * p.tempo / 60.0;
+    song.loop_start = 0.0;
+    song.loop_end = p.song_beats() + tail_beats + 1.0;
+    song.bars += (tail_beats / p.beats_per_bar.max(1) as f64).ceil() as u32 + 1;
+    control.set_project(&song);
+    control.send(Cmd::Play(0.0));
+    let frames = ((p.song_beats() * 60.0 / p.tempo + TAIL_SECS) * sr as f64) as usize;
+    let mut out = Vec::with_capacity(frames * 2);
+    let (mut l, mut r) = (vec![0f32; BLOCK], vec![0f32; BLOCK]);
+    let mut done = 0;
+    while done < frames {
+        let n = BLOCK.min(frames - done);
+        engine.render(&mut l[..n], &mut r[..n]);
+        for i in 0..n {
+            out.push(l[i]);
+            out.push(r[i]);
+        }
+        done += n;
+    }
+    out
+}
+
+/// 16-bit stereo PCM, which every player and editor opens
+pub fn write_wav(path: &str, samples: &[f32]) -> std::io::Result<()> {
+    let tmp = format!("{path}.part");
+    {
+        let mut w = BufWriter::new(std::fs::File::create(&tmp)?);
+        let data_len = (samples.len() * 2) as u32;
+        w.write_all(b"RIFF")?;
+        w.write_all(&(36 + data_len).to_le_bytes())?;
+        w.write_all(b"WAVEfmt ")?;
+        w.write_all(&16u32.to_le_bytes())?;
+        w.write_all(&1u16.to_le_bytes())?; // PCM
+        w.write_all(&2u16.to_le_bytes())?; // stereo
+        w.write_all(&SAMPLE_RATE.to_le_bytes())?;
+        w.write_all(&(SAMPLE_RATE * 4).to_le_bytes())?;
+        w.write_all(&4u16.to_le_bytes())?;
+        w.write_all(&16u16.to_le_bytes())?;
+        w.write_all(b"data")?;
+        w.write_all(&data_len.to_le_bytes())?;
+        for s in samples {
+            let v = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
+            w.write_all(&v.to_le_bytes())?;
+        }
+        w.flush()?;
+    }
+    std::fs::rename(tmp, path)
+}
