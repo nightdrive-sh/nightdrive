@@ -1,8 +1,9 @@
 {
-  "_": "The networks Chat knows (#5149): each a key (soju's network name), the name shown, and a server whose TLS certificate verifies (checked 14.12.2026; IRCnet 15.12.2026). Left out for now: EFnet (self-signed) and QuakeNet (no TLS), #5148; Undernet (no TLS on irc.undernet.org). IRCnet (#5198): its round-robin names (open.ircnet.net, irc.ircnet.com, ssl.ircnet.io) hand out a server whose certificate names only that server, and its Finnish servers have no TLS, so it is one server by its own name, which lets in a Finnish home connection. address: what others on it see of the computer by default (shown, partly: the provider's name, hidden; README: Who sees your address). suggested: the first start's places. reserve: how a nickname is reserved there without commands (#5158, reserve.py): code (mailed, typed in Chat; verify is NickServ's line for it), link (in the mail), browser (a step on the web: url when NickServ gives none), none (impossible: IRCnet, EFnet), unknown; hides: the address hidden once reserved; needed: required from VPN and cloud addresses.",
+  "_": "The networks Chat knows (#5149): each a key (soju's network name), the name shown, and a server whose TLS certificate verifies (checked 14.12.2026; IRCnet 15.12.2026). Left out for now: EFnet (self-signed) and QuakeNet (no TLS), #5148; Undernet (no TLS on irc.undernet.org). IRCnet (#5198): its round-robin names (open.ircnet.net, irc.ircnet.com, ssl.ircnet.io) hand out a server whose certificate names only that server, and its Finnish servers have no TLS, so it is one server by its own name, which lets in a Finnish home connection. about: a line on what it is, in Find a channel › Other networks (#5197). address: what others on it see of the computer by default (shown, partly: the provider's name, hidden; README: Who sees your address). suggested: the first start's places. reserve: how a nickname is reserved there without commands (#5158, reserve.py): code (mailed, typed in Chat; verify is NickServ's line for it), link (in the mail), browser (a step on the web: url when NickServ gives none), none (impossible: IRCnet, EFnet), unknown; hides: the address hidden once reserved; needed: required from VPN and cloud addresses.",
   "networks": {
     "libera": {
       "name": "Libera",
+      "about": "The biggest: free software projects, Fedora and Nightdrive among them",
       "host": "irc.libera.chat",
       "port": 6697,
       "tls": true,
@@ -16,6 +17,7 @@
     },
     "oftc": {
       "name": "OFTC",
+      "about": "Free software projects: Debian, Tor and others",
       "host": "irc.oftc.net",
       "port": 6697,
       "tls": true,
@@ -27,6 +29,7 @@
     },
     "rizon": {
       "name": "Rizon",
+      "about": "Anime, games and chat, with many fan groups",
       "host": "irc.rizon.net",
       "port": 6697,
       "tls": true,
@@ -38,6 +41,7 @@
     },
     "dalnet": {
       "name": "DALnet",
+      "about": "One of the oldest: chat, games and help channels",
       "host": "irc.dal.net",
       "port": 6697,
       "tls": true,
@@ -48,6 +52,7 @@
     },
     "hackint": {
       "name": "hackint",
+      "about": "Hackers and makers, many around the Chaos Computer Club",
       "host": "irc.hackint.org",
       "port": 6697,
       "tls": true,
@@ -58,6 +63,7 @@
     },
     "ircnet": {
       "name": "IRCnet",
+      "about": "One of the first networks, strong in Finland and Europe",
       "host": "ircnet.tngnet.nl",
       "port": 6697,
       "tls": true,

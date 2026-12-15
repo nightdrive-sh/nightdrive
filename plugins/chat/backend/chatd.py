@@ -9,14 +9,14 @@ what happens comes back on stdout the same way ({"event": "msg", "network": …}
 opened again, it gets the channels, the people and their history from soju anew.
 
 Commands: start {nick, picks}, join/part {network, name}, send {network, target, text}, seen {network, target, time},
-talk/close {network, nick}, directory {}, focus {on}: whether the window has the keyboard (a mention or a
+talk/close {network, nick}, server {value: host[:port]} (one's own, #5197), directory {}, focus {on}: whether the window has the keyboard (a mention or a
 private line notifies only without it), mute {network, target, on}; one's name on a network (#5158): reserve {network, value: e-mail},
 code {network, value}, dismiss {network}, password {network}, rename {network, value: nick}.
 Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, marker,
-conversation, failed, directory, reserve, account, password, nick, muted, notify (README.md, the backend's).
+conversation, failed, directory, networks, server, reserve, account, password, nick, muted, notify (README.md, the backend's).
 
 Kept in its folder (~/.local/share/nightdrive/chat, or --home): state.json (the nickname, the conversations closed,
-the name on each network and its reservation's state), names.json (0600: the passwords Chat made, reserve.py) and
+the name on each network and its reservation's state, one's own servers), names.json (0600: the passwords Chat made, reserve.py) and
 directory.json (the networks' channels for the search, fetched at most once a day).
 
 For tests and trials, another soju and other networks: --addr, --user, $CHAT_PASSWORD, --networks (testnet.py's).
@@ -39,6 +39,7 @@ import ircclient  # noqa: E402
 import mention  # noqa: E402
 import move  # noqa: E402
 import network  # noqa: E402
+import servers  # noqa: E402
 from reserve import SERVICES  # noqa: E402
 from soju_service import Soju  # noqa: E402
 
@@ -74,7 +75,9 @@ class Chatd:
         self.home, self.known = home, known
         os.makedirs(home, mode=0o700, exist_ok=True)
         self.statefile = os.path.join(home, "state.json")
-        self.state = self._load(self.statefile, {"nick": "", "closed": {}})
+        self.state = self._load(self.statefile, {"nick": "", "closed": {}, "servers": {}})
+        for k, v in self.state["servers"].items():      # one's own servers (#5197), beside networks.json's
+            known.setdefault(k, v)
         self.nick = self.state["nick"]
         self.addr, self.user, self.password = addr, user, password
         self.hub = None
@@ -121,10 +124,12 @@ class Chatd:
         return self.known.get(key) or {"name": key}
 
     # -- start
+    def shown_networks(self):
+        return {k: {"name": v["name"], "address": v.get("address", "shown"), "about": v.get("about", ""),
+                    "own": bool(v.get("own"))} for k, v in self.known.items()}
+
     def hello(self):
-        self.emit("hello", nick=self.nick, suggested=self.suggested,
-                  networks={k: {"name": v["name"], "address": v.get("address", "shown")}
-                            for k, v in self.known.items()})
+        self.emit("hello", nick=self.nick, suggested=self.suggested, networks=self.shown_networks())
         self.emit("muted", keys=sorted(self.muted))
         if self.nick:
             self.connect()
@@ -324,6 +329,22 @@ class Chatd:
         if key in self.nets:
             self.nets[key].do(self.nets[key].untalk, nick)
 
+    def server(self, text, tls=True):
+        """A server of one's own (#5197, servers.py): known from now on, and the window told its key, to look for a
+        channel there. Nothing connects yet: soju adds it with the first channel joined, as a network Chat knows."""
+        try:
+            host, port = servers.parse(text)
+        except ValueError as e:
+            self.emit("failed", why=str(e))
+            return
+        with self.lock:
+            key, new = servers.add(self.known, self.state["servers"], host, port, tls)
+            if new:
+                self._save()
+        if new:
+            self.emit("networks", networks=self.shown_networks())
+        self.emit("server", network=key)
+
     # -- one's name on a network (#5158): reserved, or another where it is taken
     def name_cmd(self, cmd, key, value):
         net = self.nets[key]
@@ -399,6 +420,8 @@ class Chatd:
                     self.talk(c["network"], c["nick"])
                 elif cmd == "close":
                     self.close(c["network"], c["nick"])
+                elif cmd == "server":
+                    self.server(str(c["value"]), bool(c.get("tls", True)))
                 elif cmd == "directory":
                     self.directory()
                 elif cmd == "focus":

@@ -18,6 +18,9 @@ from reserve import SERVICES, Names
 
 READ_WAIT = 0.2          # seconds a read waits before the queue is looked at again
 CONNECT_WAIT = float(os.environ.get("CHAT_CONNECT_WAIT") or 120)   # a first connection: EFnet took 46 s (#5148)
+# Said in a channel the window joined and found no one in (#5197): it was made by joining, and is one's own while one
+# stays. Registering is left to the user, by hand (README: Your own channel)
+NEW_CHANNEL = "A new channel: you're its operator. To keep it yours, register it: /msg ChanServ REGISTER {channel}"
 HISTORY = 100            # lines of history per channel or person, on connecting
 # Services that speak unasked (#5193): ChanServ's greeting on a join, SaslServ's login lines, MemoServ, Global's news.
 # Their words become a conversation only once the user has written to one (/msg ChanServ REGISTER …); until then a
@@ -39,6 +42,7 @@ class Tracked(ircclient.Session):
         self.net = net
         self.topics, self.names, self.away = {}, {}, set()
         self.typed = set()          # channels a typed command named (Network.raw): their 403 and 442 are said
+        self.asked_join = set()     # channels the window joined: one found empty is new, and said so (#5197)
         self._names_in = {}         # channel -> nicks of a NAMES reply still coming
         super().__init__(*a, **kw)
 
@@ -95,6 +99,11 @@ class Tracked(ircclient.Session):
         elif c == "366" and len(p) > 1:
             self.names[p[1]] = self._names_in.pop(p[1], [])
             net.emit("names", channel=p[1], nicks=self._shown(self.names[p[1]]), away=sorted(self.away))
+            if p[1].lower() in self.asked_join:
+                self.asked_join.discard(p[1].lower())
+                if [n.lower() for n in self.names[p[1]]] == [self.nick.lower()]:
+                    net.emit("msg", target=p[1], **{"from": ""}, text=NEW_CHANNEL.format(channel=p[1]),
+                             time="", id="", kind="note")
         elif c == "AWAY" and m.nick:
             (self.away.add if p and p[-1] else self.away.discard)(m.nick)
             net.emit("away", nick=m.nick, away=bool(p and p[-1]))
@@ -336,6 +345,7 @@ class Network(threading.Thread):
         except ircclient.IRCError as e:
             self.emit("parted", channel=channel, why=f"Couldn't join {channel}: {str(e).split(':', 1)[-1].strip()}")
             return
+        self.sess.asked_join.add(channel.lower())
         self.sess.send(f"NAMES {channel}")
         self._history(channel)
 
