@@ -10,15 +10,17 @@ Item {
     required property QtObject c
     required property var line
     property var linkMenu: null
-    // A wide pane keeps the two sides within a column of a phone's proportions, not at the window's far edges
-    readonly property real side: Math.max(26, (width - 760) / 2)
-    readonly property real most: Math.min(520, (width - 2 * side) * 0.75)
+    // A wide pane keeps the two sides within a column of a phone's proportions, not at the window's far edges: its
+    // left and right edges ConversationView's (colLeft, colSpan, #5211), these the narrow defaults
+    property real side: 26
+    property real end: width - 26
+    readonly property real most: Math.min(520, (end - side) * 0.75)
     implicitHeight: (stamp.visible ? stamp.height + 14 : 0) + bubble.height + (line.last ? 10 : 3)
 
     Text {
         id: stamp
         visible: root.line.pause
-        anchors.horizontalCenter: parent.horizontalCenter
+        x: root.side + (root.end - root.side - width) / 2
         y: 8
         textFormat: Text.PlainText
         text: Regional.format(new Date(root.line.time), "time")   // a Date: Dates.js reads an ISO text as local time
@@ -40,7 +42,7 @@ Item {
         width: Math.min(measure.implicitWidth, root.most - 28) + 28
         // lineHeight's room is put under each line, the last one's too: without it, as much over the text as under it (Jari, #5202)
         height: body.implicitHeight - tail.height * (body.lineHeight - 1) + 16
-        x: root.line.mine ? root.width - width - root.side : root.side
+        x: root.line.mine ? root.end - width : root.side
         radius: 17
         color: root.line.mine ? Qt.tint(root.c.raised, Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.55))
                               : root.c.raised

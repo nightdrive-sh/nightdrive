@@ -74,8 +74,12 @@ Item {
             if (root.visible) root.chat.seen(root.id)
         }
     }
-    // The column the lines keep in a wide pane, centred (MessageLine's and BubbleLine's), for the dividers to match
-    function side(w) { return Math.max(26, (w - (bubbles ? 760 : 720)) / 2) }
+    // The column the lines keep (MessageLine's and BubbleLine's), for the dividers to match. A narrow pane centres it
+    // with 26 at each side, as before; a wide one starts it under the header's name, the marks level with the title,
+    // and leaves the free room on the right (Jari, #5211: centred in a big window, it was far from the title)
+    readonly property real columnMax: bubbles ? 760 : 720
+    function colLeft(w) { return Math.max(26, Math.min((w - columnMax) / 2, header.nameItem.x)) }
+    function colSpan(w) { return Math.max(0, Math.min(columnMax, w - colLeft(w) - 26)) }
     function scroll(pages) { list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY + pages * list.height * 0.85)) }
 
     ColumnLayout {
@@ -140,7 +144,8 @@ Item {
                 Row {
                     id: privacy
                     visible: root.person !== null
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    // Centred over the column the lines keep
+                    x: root.colLeft(list.width) + (root.colSpan(list.width) - width) / 2
                     y: 20
                     spacing: 8
                     width: Math.min(implicitWidth, list.width - 48)
@@ -170,11 +175,12 @@ Item {
                     id: message
                     MessageLine {
                         c: root.c; line: slot.modelData; linkMenu: root.linkMenu
+                        side: root.colLeft(width); end: side + root.colSpan(width)
                         named: !slot.modelData.mine && !root.person && root.chat.named(slot.modelData.text, root.ch ? root.ch.network : "")
                         onNickClicked: (anchor, nick) => root.nickClicked(anchor, nick)
                     }
                 }
-                Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu } }
+                Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu; side: root.colLeft(width); end: side + root.colSpan(width) } }
             }
         }
 
@@ -183,8 +189,9 @@ Item {
             id: nameCard
             Layout.fillWidth: true
             Layout.maximumWidth: 760
-            Layout.alignment: Qt.AlignHCenter
-            Layout.leftMargin: 20; Layout.rightMargin: 20; Layout.bottomMargin: 2
+            // Under the lines' column, its left edge with theirs in a wide pane
+            Layout.alignment: Qt.AlignLeft
+            Layout.leftMargin: Math.max(20, root.colLeft(root.width) - 6); Layout.rightMargin: 20; Layout.bottomMargin: 2
             c: root.c
             chat: root.chat
             network: root.ch ? root.ch.network : root.person ? root.person.network : ""
@@ -240,9 +247,9 @@ Item {
         Item {
             implicitHeight: 40
             readonly property var line: parent ? parent.modelData : null
-            Rectangle { anchors.verticalCenter: parent.verticalCenter; x: root.side(parent.width); width: parent.width - 2 * x; height: 1; color: root.c.divider }
+            Rectangle { id: dayRule; anchors.verticalCenter: parent.verticalCenter; x: root.colLeft(parent.width); width: root.colSpan(parent.width); height: 1; color: root.c.divider }
             Rectangle {
-                anchors.centerIn: parent
+                anchors.centerIn: dayRule
                 width: dayText.implicitWidth + 20; height: 20; radius: 10
                 color: root.c.solid
                 Text {
@@ -267,10 +274,10 @@ Item {
         id: newLine
         Item {
             implicitHeight: 28
-            Rectangle { anchors.verticalCenter: parent.verticalCenter; x: root.side(parent.width); width: parent.width - 2 * x; height: 1; color: root.c.primary; opacity: 0.6 }
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; id: newRule; x: root.colLeft(parent.width); width: root.colSpan(parent.width); height: 1; color: root.c.primary; opacity: 0.6 }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right; anchors.rightMargin: root.side(parent.width)
+                anchors.right: newRule.right
                 width: newText.implicitWidth + 14; height: 18; radius: 9
                 color: root.c.solid
                 Text {
@@ -295,7 +302,7 @@ Item {
             Text {
                 visible: ev.own
                 // Centred in the posts' marks' column (MessageLine's 36), or before the text where bubbles have none
-                x: root.side(parent.width) + (root.bubbles ? 0 : 18 - width / 2)
+                x: root.colLeft(parent.width) + (root.bubbles ? 0 : 18 - width / 2)
                 y: quiet.y + (quiet.lineCount > 1 ? 1 : (quiet.height - height) / 2)
                 textFormat: Text.PlainText
                 text: Icons.g(ev.line && ev.line.own ? ev.line.own : "info"); font.family: Icons.family; font.pixelSize: 16
@@ -305,7 +312,7 @@ Item {
                 id: quiet
                 // In line with the posts' text, past their marks (MessageLine's textX); bubbles have none (Chat's own
                 // line: past its icon). Wrapped: a new channel's line (#5197) says how to keep it, and must be read whole
-                x: root.side(parent.width) + (root.bubbles ? (ev.own ? 26 : 0) : 50); width: parent.width - x - root.side(parent.width)
+                x: root.colLeft(parent.width) + (root.bubbles ? (ev.own ? 26 : 0) : 50); width: root.colLeft(parent.width) + root.colSpan(parent.width) - x
                 anchors.verticalCenter: parent.verticalCenter
                 wrapMode: Text.Wrap
                 maximumLineCount: ev.own ? 5 : 3

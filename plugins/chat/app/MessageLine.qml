@@ -7,7 +7,7 @@ import "Nick.js" as Nick
 // feed's posts (Threads, Jari's pick): a run starts with a round mark of the person (their initials in their colour:
 // IRC has no pictures), their name bold and how long ago faint on one line, the text under it, and room (no
 // line, Jari #5206) between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
-// the column stays a readable width, centred, its text to the left. A line naming the user is tinted, with a bar in the
+// the column stays a readable width, from under the header's name (ConversationView's colLeft, #5211), its text to the left. A line naming the user is tinted, with a bar in the
 // theme's colour; an action (/me) is one quiet line in italics. A click on the name or the mark: that person's menu;
 // a right click anywhere on the line too (#5205), but on a link, whose own menu it is.
 Item {
@@ -18,7 +18,9 @@ Item {
     property bool named: false            // it names the user
     signal nickClicked(Item anchor, string nick)
     readonly property real column: 720    // the whole post's widest: long lines are hard to read
-    readonly property real side: Math.max(26, (width - column) / 2)
+    // The column's left and right edges, ConversationView's (colLeft, colSpan): set by it, these the narrow defaults
+    property real side: 26
+    property real end: width - 26
     readonly property int mark: 36
     readonly property real textX: side + mark + 14
     readonly property bool action: line.kind === "action"
@@ -38,7 +40,7 @@ Item {
     Rectangle {
         visible: root.named
         x: root.textX - 12; y: col.y - 4
-        width: Math.min(root.width - x - root.side + 12, root.column - root.mark + 10); height: col.implicitHeight + 8
+        width: Math.min(root.end - x + 12, root.column - root.mark + 10); height: col.implicitHeight + 8
         radius: 8
         color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.10)
         Rectangle { width: 3; height: parent.height; radius: 1.5; color: root.c.primary }
@@ -66,7 +68,7 @@ Item {
         id: col
         x: root.textX
         y: root.line.head ? 16 : 6
-        width: Math.min(root.width - x - root.side, root.column - root.mark - 14)
+        width: Math.min(root.end - x, root.column - root.mark - 14)
         spacing: 4
         Row {
             visible: root.line.head && !root.action
