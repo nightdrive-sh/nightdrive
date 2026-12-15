@@ -20,17 +20,6 @@ Rectangle {
     signal nickClicked(Item anchor, string nick)
     color: c.raised
     readonly property var people: (chat.revision, chat.people(channelId))
-    readonly property string network: channelId.split("/")[0]
-    // Once its names have come: chatd is on the network then (a first start's channel is shown before chatd has started)
-    property string askedFor: ""
-    function askRealnames() {
-        const l = chat.log ? chat.log[channelId] : null
-        if (!visible || !l || !people.length || askedFor === channelId) return
-        askedFor = channelId
-        chat.wantRealnames(l.network, l.target)
-    }
-    onPeopleChanged: askRealnames()
-    onVisibleChanged: askRealnames()
     readonly property int hereCount: people.filter(p => p.here).length
     readonly property int inset: 28         // the name's and the rows' left edge: the sidebar's rows' text (Jari, #5181)
     // Every group has its heading now, those here too (Jari, #5202, in place of #5181's none)
@@ -126,7 +115,8 @@ Rectangle {
                     radius: 7
                     color: hover.hovered && !modelData.head ? root.c.hover : "transparent"
                     // No here/away dot (Jari, #5206): the group headings say it, and Away's names are quieter. The
-                    // name starts at the sidebar's text edge, where an avatar would go (#5201)
+                    // name starts at the sidebar's text edge, where an avatar would go (#5201). No description
+                    // beside it (Jari, #5225): too much in a list; the name's card shows it and asks for it on opening
                     Text {
                         id: name
                         visible: !row.modelData.head
@@ -140,18 +130,6 @@ Rectangle {
                         // The sidebar's text colour, not each name's own (Jari, #5206): a list of colours read as
                         // meaning something; a name's colour stays on its avatar and name in the conversation
                         color: row.modelData.here ? root.c.text : root.c.faint
-                    }
-                    // Their realname, quiet after the name, cut where the time begins (#5220)
-                    Text {
-                        visible: !row.modelData.head && text !== ""
-                        anchors.left: name.right; anchors.leftMargin: 8
-                        anchors.right: ago.left; anchors.rightMargin: 8
-                        anchors.baseline: name.baseline
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        text: row.modelData.head ? "" : (root.chat.revision, root.chat.realname(root.network, row.modelData.nick))
-                        font.family: root.c.font; font.pixelSize: Theme.size.small
-                        color: root.c.faint
                     }
                     // How long since they last spoke here: now, 5 min, 2h, yesterday ("" when not in the lines Chat has)
                     Text {

@@ -64,8 +64,8 @@ quakenet.org/help (user modes, Q's HELLO and AUTH) and its server (15.12.2026).
 
 A few words others see with your name (IRC's realname: what `/whois` shows under it), the same on every network and
 every computer: ⋯ › Your description, or click your own name. Up to 50 letters; empty is just your nickname. A network
-with IRCv3 `setname` takes a change at once, another reconnects once to take it. Others' descriptions show beside
-their name in Users and at the top of their name's menu, unless it is only their name again.
+with IRCv3 `setname` takes a change at once, another reconnects once to take it. Others' descriptions show at the
+top of their name's menu, unless it is only their name again.
 
 ## With a Hub
 
