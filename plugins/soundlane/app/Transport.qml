@@ -30,6 +30,10 @@ Item {
 
     readonly property int bpb: project ? project.beatsPerBar : 4
     readonly property var scale: project && project.scale ? project.scale : { root: 0, mode: "chromatic" }
+    // A narrow window (720) drops what has keys of its own (the grid: 1–4) or can go: the meter, then the position and
+    // Export's word, so the song's buttons stay on the bar
+    readonly property bool narrow: width < 900
+    readonly property bool tight: width < 600
 
     RowLayout {
         anchors.fill: parent
@@ -52,11 +56,12 @@ Item {
             glyph: "circle"
             glyphColor: bar.recording ? bar.c.danger : bar.c.dim
             tip: bar.recording ? "Stop recording" : "Record the MIDI keyboard into the track"
-            keys: "R"
+            keys: "r"
             onClicked: bar.record()
         }
         // Where the song is: bar and beat
         Text {
+            visible: !bar.tight
             Layout.preferredWidth: 58
             text: (Math.floor(bar.beat / bar.bpb) + 1) + "." + (Math.floor(bar.beat % bar.bpb) + 1)
             font.family: bar.c.font; font.pixelSize: 15
@@ -87,6 +92,7 @@ Item {
         }
         // The level meter: a thin bar that shows what plays is heard, and warns before it's too loud
         Rectangle {
+            visible: !bar.narrow
             Layout.preferredWidth: 46; Layout.preferredHeight: 4
             radius: 2
             color: Qt.rgba(1, 1, 1, 0.08)
@@ -97,12 +103,13 @@ Item {
             }
         }
 
-        Item { Layout.preferredWidth: 8 }
-        Text { text: "Grid"; font.family: bar.c.font; font.pixelSize: 11; color: bar.c.faint }
+        Item { visible: !bar.narrow; Layout.preferredWidth: 8 }
+        Text { visible: !bar.narrow; text: "Grid"; font.family: bar.c.font; font.pixelSize: 11; color: bar.c.faint }
         Repeater {
             model: Music.GRIDS.slice(0, 4)
             delegate: Chip {
                 required property var modelData
+                visible: !bar.narrow
                 c: bar.c
                 text: modelData.name
                 on: Math.abs(bar.grid - modelData.beats) < 1e-6
@@ -123,7 +130,8 @@ Item {
         AppIconButton { c: bar.c; glyph: "redo-2"; tip: "Redo"; keys: "⌘⇧Z"; tipAlign: "right"; onClicked: bar.redo() }
         AppIconButton { c: bar.c; glyph: "sliders-horizontal"; tip: "Song: name, tempo, length, reverb and delay"; keys: "⌘,"; tipAlign: "right"; onClicked: bar.openSettings() }
         AppIconButton { c: bar.c; glyph: "folder-open"; tip: "Songs"; keys: "⌘O"; tipAlign: "right"; onClicked: bar.openSongs() }
-        AppButton { c: bar.c; glyph: "download"; label: "Export"; tip: "Save the song as a WAV file"; keys: "⌘E"; onClicked: bar.exportSong() }
+        AppIconButton { visible: bar.tight; c: bar.c; glyph: "download"; tip: "Export: save the song as a WAV file"; keys: "⌘E"; tipAlign: "right"; onClicked: bar.exportSong() }
+        AppButton { visible: !bar.tight; c: bar.c; glyph: "download"; label: "Export"; tip: "Save the song as a WAV file"; keys: "⌘E"; onClicked: bar.exportSong() }
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: bar.c.divider }
 }
