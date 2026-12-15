@@ -146,8 +146,10 @@ class Tracked(ircclient.Session):
         elif c == "MODE" and len(p) > 1 and self.ischannel(p[0]):     # a channel's mode set, /op'd: said there
             given = ops.changes(self.isupport, p[1], p[2:])
             if given and p[0] in self.names:
-                had = self.ops.get(p[0], set())
-                self.ops[p[0]] = {n for n in had if (n, False) not in given} | {n for n, on in given if on}
+                # A MODE between NAMES's lines and its end goes to the reply still coming too, or 366 would undo it
+                pending = p[0] in self._names_in
+                for ch_ops, ns in ((self.ops, self.names[p[0]]),) + (((self._ops_in, self._names_in[p[0]]),) if pending else ()):
+                    ch_ops[p[0]] = ops.apply(ch_ops.get(p[0], set()), given, ns)
                 self._emit_names(p[0])
             net.emit("msg", target=p[0], **{"from": m.nick or "The server"}, text="sets " + " ".join(p[1:]),
                      time=m.tags.get("time", ""), id=m.tags.get("msgid", ""), kind="note")

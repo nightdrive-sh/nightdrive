@@ -89,6 +89,12 @@ class Groups(unittest.TestCase):
         lines = [said("a", "2026-12-15T13:50:00Z"), said("a", "2026-12-15T10:00:00Z")]
         self.assertEqual("10 min", rows([{"nick": "a", "here": True}], lines)[1]["ago"])
 
+    def test_ones_own_lines_under_another_name(self):
+        # The network calls one aurora_, but one's lines come as aurora (#5158)
+        out = run("rows(" + json.dumps([{"nick": "aurora_", "here": True, "self": True}, {"nick": "aurora", "here": True}])
+                  + ", " + json.dumps([said("aurora", "2026-12-15T13:58:00Z")]) + ", NOW, 'aurora')")
+        self.assertEqual("2 min", [r for r in out if r.get("nick") == "aurora_"][0]["ago"])
+
 
 if __name__ == "__main__":
     unittest.main()

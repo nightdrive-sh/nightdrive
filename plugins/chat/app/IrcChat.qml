@@ -269,7 +269,10 @@ QtObject {
     function people(id) {
         const l = log[id]
         if (!l) return []
-        return l.names.map(n => ({ nick: n, here: l.away.indexOf(n) < 0, op: l.ops.indexOf(n) >= 0 }))
+        // One's own row (self): one's lines come under me even where the network gives another name (#5158)
+        const own = (nickOn(l.network) || {}).nick || me
+        return l.names.map(n => ({ nick: n, here: l.away.indexOf(n) < 0, op: l.ops.indexOf(n) >= 0,
+                                   self: n.toLowerCase() === own.toLowerCase() }))
     }
     function person(nick, network) {
         const c = conversations.find(x => x.id === idOf(network, nick))

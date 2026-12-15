@@ -23,7 +23,7 @@ Rectangle {
     readonly property int hereCount: people.filter(p => p.here).length
     readonly property int inset: 28         // the name's and the rows' left edge: the sidebar's rows' text (Jari, #5181)
     // Every group has its heading now, those here too (Jari, #5202, in place of #5181's none)
-    readonly property var rows: (chat.revision, People.rows(people, chat.messages(channelId), now))
+    readonly property var rows: (chat.revision, People.rows(people, chat.messages(channelId), now, chat.me))
     // The times move on without a new line: "now" turns "1 min" while the panel is open
     property real now: Date.now()
     Timer {

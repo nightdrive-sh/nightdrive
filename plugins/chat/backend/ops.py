@@ -43,3 +43,17 @@ def changes(isupport, modes, params):
             if ch in op_letters and arg:
                 out.append((arg, adding))
     return out
+
+
+def apply(had, given, names):
+    """A channel's operators after changes' [(nick, gave_op)], a nick matched to names in any case (a server may spell
+    it otherwise in a MODE than in NAMES) and kept as names has it."""
+    spelt = {n.lower(): n for n in names}
+    out = {n.lower(): n for n in had}
+    for nick, on in given:
+        k = nick.lower()
+        if on:
+            out[k] = spelt.get(k, nick)
+        else:
+            out.pop(k, None)
+    return set(out.values())

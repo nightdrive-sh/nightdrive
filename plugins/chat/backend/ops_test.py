@@ -58,12 +58,27 @@ class Tracked(unittest.TestCase):
         self.assertEqual(["nova", "otso"], last()["ops"])
         t._track(ircclient.parse(":otso!o@h MODE #x -o+o otso quill"))
         self.assertEqual(["nova", "quill"], last()["ops"])
+        t._track(ircclient.parse(":otso!o@h MODE #x +o-o Otso NOVA"))
+        self.assertEqual(["otso", "quill"], last()["ops"], "a MODE's nick in another case is NAMES's")
+        t._track(ircclient.parse(":otso!o@h MODE #x -o+o otso nova"))
         t._track(ircclient.parse(":quill!q@h NICK quill_"))
         self.assertEqual(["nova", "quill_"], last()["ops"])
         t._track(ircclient.parse(":nova!n@h PART #x"))
         t._track(ircclient.parse(":nova!n@h JOIN #x"))
         t._track(ircclient.parse(":quill_!q@h NICK quill"))
         self.assertEqual(["quill"], last()["ops"], "one who left is no operator on coming back")
+
+    def test_a_mode_inside_a_names_reply(self):
+        told = []
+        net = type("N", (), {"me": "me", "info": {}, "emit": lambda self, ev, **kw: told.append((ev, kw))})()
+        t = network.Tracked.__new__(network.Tracked)
+        t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
+        t.topics, t.names, t.away, t._names_in, t.asked_join, t.opped = {}, {"#x": []}, set(), {}, set(), set()
+        t.ops, t._ops_in = {}, {}
+        t._track(ircclient.parse(":irc.test 353 me = #x :me nova"))
+        t._track(ircclient.parse(":x!x@h MODE #x +o nova"))
+        t._track(ircclient.parse(":irc.test 366 me #x :End of /NAMES list."))
+        self.assertEqual(["nova"], [kw for ev, kw in told if ev == "names"][-1]["ops"])
 
 
 if __name__ == "__main__":

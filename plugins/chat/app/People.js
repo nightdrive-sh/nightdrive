@@ -44,14 +44,16 @@ function byName(a, b) {
 }
 function byLatest(a, b) { return (b.last || 0) - (a.last || 0) || byName(a, b) }
 
-// people [{ nick, here, op }], lines as lastSpoken's, now (ms) → the panel's rows: { head, count } before each group,
+// people [{ nick, here, op, self }], lines as lastSpoken's, now (ms), me: one's usual name, under which one's own lines
+// come even where the network calls one otherwise (aurora_, #5158) → the panel's rows: { head, count } before each group,
 // then { nick, here, op, last, ago } (last: ms or 0, ago: its label)
-function rows(people, lines, now) {
+function rows(people, lines, now, me) {
     const spoke = lastSpoken(lines)
     const hour = now - HOUR, today = startOfDay(now)
     const groups = { ops: [], now: [], today: [], here: [], away: [] }
     for (const p of people || []) {
-        const last = spoke[p.nick.toLowerCase()] || 0
+        const own = p.self && me ? spoke[me.toLowerCase()] || 0 : 0
+        const last = Math.max(spoke[p.nick.toLowerCase()] || 0, own)
         const r = { nick: p.nick, here: !!p.here, op: !!p.op, last: last, ago: label(last, now) }
         const g = r.op ? "ops" : !r.here ? "away" : last >= hour ? "now" : last >= today ? "today" : "here"
         groups[g].push(r)
