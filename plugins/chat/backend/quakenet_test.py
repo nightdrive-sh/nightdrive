@@ -141,5 +141,85 @@ class NameCardTest(unittest.TestCase):
         self.assertIn("can't be reserved", self.told[-1][1]["why"])
 
 
+class DirectoryTest(unittest.TestCase):
+    """A network networks.json gained after the day's list was kept (QuakeNet in #5221) is listed at once, not after
+    the day: the user's search had no #pulina until then."""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        os.environ["CHAT_HUB_DIR"] = os.path.join(self.tmp, "hub")
+        self.home = os.path.join(self.tmp, "home")
+        os.makedirs(self.home)
+
+    def tearDown(self):
+        os.environ.pop("CHAT_HUB_DIR", None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_a_network_gained_since_is_listed_at_once(self):
+        import time
+        from unittest import mock
+        import chatd
+        old = {"fetched": time.time() - 3600, "notes": [],      # an hour old, kept before #5221: no "networks"
+               "channels": [{"network": "libera", "name": "#fedora", "people": 900, "topic": ""}]}
+        with open(os.path.join(self.home, "directory.json"), "w") as f:
+            json.dump(old, f)
+        known = {"libera": CONF["networks"]["libera"], "quakenet": QUAKENET}
+        d = chatd.Chatd(self.home, known, addr="unix:/nonexistent", user="u", password="p")
+        told, asked = [], []
+        d.emit = lambda ev, **kw: told.append((ev, kw))
+
+        def listed(host, port, tls=True):
+            asked.append(host)
+            return [{"name": "#pulina", "users": 102, "topic": "löpinää"}], []
+        with mock.patch.object(chatd.ircclient, "list_direct", listed):
+            d.directory()
+            for _ in range(100):
+                if not d._fetching:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(["irc.quakenet.org"], asked)       # only the new one: Libera's list is an hour old
+            got = told[-1][1]
+            self.assertEqual(["#fedora", "#pulina"], [c["name"] for c in got["channels"]])
+            d.directory()                                        # listed now: not again until the day is over
+            time.sleep(0.2)
+            self.assertEqual(["irc.quakenet.org"], asked)
+
+    def test_one_that_didnt_answer_is_asked_again_after_an_hour(self):
+        import time
+        from unittest import mock
+        import chatd
+        old = {"fetched": time.time() - 3600, "notes": [],
+               "channels": [{"network": "libera", "name": "#fedora", "people": 900, "topic": ""}]}
+        with open(os.path.join(self.home, "directory.json"), "w") as f:
+            json.dump(old, f)
+        import hubconf
+        # One's own with no channels listed: never asked here (it is listed as it is added)
+        hubconf.set_servers({"irc.example.org": {"name": "irc.example.org", "host": "irc.example.org", "port": 6697}})
+        known = {"libera": CONF["networks"]["libera"], "quakenet": QUAKENET}
+        d = chatd.Chatd(self.home, known, addr="unix:/nonexistent", user="u", password="p")
+        self.assertTrue(d.known["irc.example.org"]["own"])
+        d.emit = lambda ev, **kw: None
+        asked = []
+
+        def down(host, port, tls=True):
+            asked.append(host)
+            raise ircclient.IRCError("no reply")
+
+        def wait():
+            for _ in range(100):
+                if not d._fetching:
+                    return
+                time.sleep(0.05)
+        with mock.patch.object(chatd.ircclient, "list_direct", down):
+            d.directory()
+            wait()
+            d.directory()                                        # within the hour: not again
+            wait()
+            self.assertEqual(["irc.quakenet.org"], asked)
+            d._tried["quakenet"] -= 3601                         # an hour later
+            d.directory()
+            wait()
+            self.assertEqual(["irc.quakenet.org", "irc.quakenet.org"], asked)
+
+
 if __name__ == "__main__":
     unittest.main()

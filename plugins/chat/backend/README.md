@@ -11,6 +11,8 @@ it.
   `renamed`, `about`, `realnames`). It
   keeps the nickname and the conversations closed (`state.json`) and the search's list (`directory.json`, fetched
   straight from the networks with `list_direct`, at most once a day) in `~/.local/share/nightdrive/chat`.
+- `directory.py`: the search's list, a part of chatd: every network's channels with `list_direct`, at most once a day,
+  and at once for a server just added or a network `networks.json` gained since the list was kept (#5221).
 - `network.py`: one thread per network, a Session bound to it; every line read tells the window what changed. It
   also tells what the network calls one (`nick`: a name taken there) and takes another (`rename`).
 - `reserve.py`: a nickname reserved through NickServ for the user (#5158), as `networks.json`'s `reserve` says the

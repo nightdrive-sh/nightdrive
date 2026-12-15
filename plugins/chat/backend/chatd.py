@@ -32,10 +32,10 @@ import subprocess
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import commands  # noqa: E402
+from directory import Directory  # noqa: E402
 import hubconf  # noqa: E402
 import ircclient  # noqa: E402
 import mention  # noqa: E402
@@ -48,10 +48,6 @@ from soju_service import Soju  # noqa: E402
 
 HOME = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "nightdrive", "chat")
 NETWORKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "networks.json")
-DIRECTORY_AGE = 24 * 3600     # the channel list is fetched at most once a day (#5148: ~45 s, 3 MB, nine networks)
-DIRECTORY_MIN = 3             # a channel with fewer people isn't worth searching: most are someone's own
-TOPIC_MAX = 160
-DIRECTORY_RETRY = 3600        # a network that didn't answer is asked again after an hour
 NAME_CMDS = {"reserve", "code", "dismiss", "password", "rename"}
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 HUB_JOINED = os.path.expanduser("~/.config/nightdrive/hub.json")      # config/hub/lib/settings.py's: a Hub joined
@@ -72,7 +68,7 @@ def signal(topic, data):
         print(f"chatd: {topic}: {e}", file=sys.stderr)
 
 
-class Chatd:
+class Chatd(Directory):
     def __init__(self, home, known, addr=None, user=None, password=None):
         self.home, self.known = home, known
         os.makedirs(home, mode=0o700, exist_ok=True)
@@ -92,6 +88,7 @@ class Chatd:
         self.nets = {}
         self._out = threading.Lock()
         self._fetching = False
+        self._tried = {}
         self.suggested = []
 
     # -- out
@@ -448,84 +445,12 @@ class Chatd:
         self.emit("unserver", network=key, name=info["name"], why=why)
         return True
 
-    def _write_directory(self, path, data):
-        # Under the lock, and a temporary file of its own: a removal and a fetch may write at once (#5200's review)
-        with self.lock:
-            tmp = f"{path}.{threading.get_ident()}.tmp"
-            with open(tmp, "w") as f:
-                json.dump(data, f, ensure_ascii=False)
-            os.replace(tmp, path)
-
     # -- one's name on a network (#5158): reserved, or another where it is taken
     def name_cmd(self, cmd, key, value):
         net = self.nets[key]
         fn = {"reserve": net.names.reserve, "code": net.names.code, "dismiss": net.names.dismiss,
               "password": net.names.show_password, "rename": net.rename}[cmd]
         net.do(fn, *([value] if cmd in ("reserve", "code", "rename", "password") else []))
-
-    # -- the search's directory
-    def directory(self):
-        new = self.own_servers()
-        if new is not None:         # another computer added or removed one of one's own (#5200)
-            self.emit("networks", networks=self.shown_networks())
-        path = os.path.join(self.home, "directory.json")
-        cached = self._load(path, {"fetched": 0, "channels": [], "notes": []})
-        if cached["channels"]:
-            self.emit("directory", **cached)
-        if time.time() - cached["fetched"] < DIRECTORY_AGE or self._fetching:
-            if new:
-                self.list_one(*new)
-            return
-        self._fetching = True
-        if not cached["channels"]:
-            self.emit("directory", fetched=0, channels=[], notes=[], fetching=True)
-        threading.Thread(target=self._fetch, args=(path, cached), daemon=True).start()
-
-    def list_one(self, *keys):
-        """A server just added (#5197), here or on another computer: its channels at once, put with the others', not
-        after the day's wait. A full fetch running asks it already (it is in known)."""
-        if self._fetching:
-            return
-        self._fetching = True
-        path = os.path.join(self.home, "directory.json")
-        cached = self._load(path, {"fetched": 0, "channels": [], "notes": []})
-        threading.Thread(target=self._fetch, args=(path, cached, set(keys)), daemon=True).start()
-
-    def _fetch(self, path, cached, only=None):
-        def one(item):
-            key, n = item
-            try:
-                chans, _ = ircclient.list_direct(n["host"], int(n["port"]), tls=n.get("tls", True))
-                return key, chans, ""
-            except Exception as e:      # noqa: BLE001: one network's trouble (a timeout, a line not as expected)
-                return key, None, f"{n['name']}: {e or type(e).__name__}"
-        out, notes, failed = [], [], set()
-        try:
-            asked = {k: v for k, v in self.known.items() if not only or k in only}
-            with ThreadPoolExecutor(len(asked) or 1) as pool:
-                for key, chans, note in pool.map(one, asked.items()):
-                    if chans is None:
-                        notes.append(note)
-                        failed.add(key)
-                        continue
-                    out += [{"network": key, "name": c["name"], "people": c["users"],
-                             "topic": network.plain(c["topic"])[:TOPIC_MAX]}
-                            for c in chans if c["users"] >= DIRECTORY_MIN and c["name"] != "*"]
-            # A network that didn't answer keeps what it had, and is asked again in an hour, not a day. Not for a server
-            # of one's own: a mistyped one would have every network listed again each hour (#5197's review)
-            out += [c for c in cached["channels"] if c["network"] in failed or only and c["network"] not in only]
-            out = [c for c in out if c["network"] in self.known]       # not a server removed meanwhile (#5200)
-            out.sort(key=lambda c: -c["people"])
-            retry = {k for k in failed if not asked[k].get("own")}
-            fetched = cached["fetched"] if only else time.time() - (DIRECTORY_AGE - DIRECTORY_RETRY if retry else 0)
-            got = {"fetched": fetched, "channels": out, "notes": cached.get("notes", []) if only else notes}
-            if only and failed:
-                self.emit("failed", why=f"Couldn't list the channels of {notes[0]}")
-            if out:         # nothing at all (offline): the next search tries again
-                self._write_directory(path, got)
-            self.emit("directory", **got)
-        finally:
-            self._fetching = False
 
     # -- in
     def serve(self, stream):
