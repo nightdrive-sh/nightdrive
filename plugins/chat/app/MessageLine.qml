@@ -4,7 +4,7 @@ import qs.kit
 import "Nick.js" as Nick
 
 // A message as a channel shows it (#5147), and a conversation with one person "like a channel", in the way of a social
-// feed's posts (Threads, Jari's pick): a run starts with a round mark of the person (their initial in their colour:
+// feed's posts (Threads, Jari's pick): a run starts with a round mark of the person (their initials in their colour:
 // IRC has no pictures), their name bold and how long ago faint on one line, the text under it, and room (no
 // line, Jari #5206) between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
 // the column stays a readable width, centred, its text to the left. A line naming the user is tinted, with a bar in the
@@ -42,7 +42,7 @@ Item {
         color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.10)
         Rectangle { width: 3; height: parent.height; radius: 1.5; color: root.c.primary }
     }
-    // The person's mark: their initial in their colour
+    // The person's mark: their initials in their colour
     Rectangle {
         id: avatar
         visible: root.line.head && !root.action
@@ -52,9 +52,10 @@ Item {
         Text {
             anchors.centerIn: parent
             textFormat: Text.PlainText
-            // IRC's own characters (_ [ ] ^ | …) skipped; a nickname of only those keeps its first, and Ä stays Ä
-            text: (root.line.from.replace(/^[_\-\[\]\\^{}|`]+/, "").charAt(0) || root.line.from.charAt(0)).toUpperCase()
-            font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.demibold
+            // Two letters, as one mixed people up (Nick.js: JamesCalligeros[m] → JC, jvoisin → JV, #5206)
+            text: Nick.initials(root.line.from)
+            // A size down from one letter's (large): two fit the round mark with room around them
+            font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
             color: root.line.mine ? root.c.title : root.c.solid
         }
         HoverHandler { cursorShape: root.line.mine ? Qt.ArrowCursor : Qt.PointingHandCursor }
