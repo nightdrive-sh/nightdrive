@@ -20,7 +20,7 @@ it.
   in a session of its own), and the account Chat logs in with.
 - `hubconf.py`: what every computer shares through the Hub (#5164), `~/.local/share/nightdrive/chat-hub`, the Hub's
   collection `chat` (config/hub/lib/chat_rule.py): `hub.json` (the Hub's soju: with it chatd connects there over TLS
-  instead of starting its own), `settings.json` (muted, and one's own servers: `servers.py`, #5200), `push/<host>.json` (Companion's key and the phones'
+  instead of starting its own), `settings.json` (muted), `servers.json` (one's own servers: `servers.py`, #5200), `push/<host>.json` (Companion's key and the phones'
   subscriptions, for the Hub's notifier).
 - `move.py`: this computer's own soju moved to the Hub's once (networks, SASL logins from `names.json`, channels,
   read markers), then stopped and marked `soju/moved`; `hub setup … chat on` copies the database whole instead.

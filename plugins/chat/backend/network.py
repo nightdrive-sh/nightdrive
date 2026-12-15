@@ -261,9 +261,11 @@ class Network(threading.Thread):
         except Exception as e:      # noqa: BLE001: whatever stops a network is told, not a crash of chatd
             self.d.forget(self)        # the next join tries again; the window drops the rows it added for it
             why = str(e) or type(e).__name__
-            if isinstance(e, NeverUp) and self.info.get("own"):
-                self.d.unserver(self.key, why)      # its row goes with it, and the window says why
-                why += ", so it is no longer among your servers"
+            try:
+                if isinstance(e, NeverUp) and self.info.get("own") and self.d.unserver(self.key, why):
+                    why += ", so it is no longer among your servers"     # its row goes with it, and the window says why
+            except OSError:
+                pass        # the shared folder unwritable: the down is told all the same
             self.emit("down", why=why)
             return
         while not self.dropped:
@@ -296,6 +298,9 @@ class Network(threading.Thread):
         b = ircclient.Bouncer(d.addr, d.user, d.password)
         try:
             net = next((n for n in b.networks() if n.get("name") == self.key), None)
+            if not net and self.key not in d.known:
+                # A server of one's own removed while this thread started (#5200): not added back to soju
+                raise ircclient.IRCError(f"{self.info.get('name', self.key)} was removed")
             if not net:
                 # New: added, and waited for, so the joins that follow reach it. One that doesn't come up is taken
                 # out of soju again, not left trying for ever. One soju has already is bound at once, up or not:
@@ -350,13 +355,8 @@ class Network(threading.Thread):
         self.names.first()      # never offered here yet (a first join; or Chat stopped before it was): offered now
 
     def drop(self):
-        """A server of one's own removed (#5200, chatd.unserver): out of soju, which leaves its channels there, and this
-        thread ends. Run on this thread, between reads."""
-        b = ircclient.Bouncer(self.d.addr, self.d.user, self.d.password)
-        try:
-            b.del_network(self.netid)
-        finally:
-            b.close()
+        """A server of one's own removed (#5200, chatd.unserver, which took it out of soju): this thread ends. Run on
+        this thread, between reads."""
         self.dropped = True
         try:
             self.sess.sock.close()
@@ -374,7 +374,9 @@ class Network(threading.Thread):
             time.sleep(delay)
             # A server of one's own removed on another computer (#5200): soju has no such network any more, and the
             # binds would fail for ever
-            if self.info.get("own") and self.d.own_servers() is not None and self.key not in self.d.known:
+            if self.info.get("own"):
+                self.d.own_servers()        # read anew: known may be up to date already (a search, another thread)
+            if self.info.get("own") and self.key not in self.d.known:
                 self.dropped = True
                 self.d.forget(self)
                 self.d.emit("networks", networks=self.d.shown_networks())

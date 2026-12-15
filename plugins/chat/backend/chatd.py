@@ -18,7 +18,7 @@ conversation, failed, directory, networks, server, unserver, reserve, account, p
 Kept in its folder (~/.local/share/nightdrive/chat, or --home): state.json (the nickname, the conversations closed,
 the name on each network and its reservation's state), names.json (0600: the passwords Chat made, reserve.py) and
 directory.json (the networks' channels for the search, fetched at most once a day). One's own servers are in
-the folder shared through the Hub (hubconf.py's settings.json, #5200).
+the folder shared through the Hub (hubconf.py's servers.json, #5200).
 
 For tests and trials, another soju and other networks: --addr, --user, $CHAT_PASSWORD, --networks (testnet.py's).
 """
@@ -158,13 +158,17 @@ class Chatd:
         made and synced once first, so a computer new to Chat finds the Hub's soju rather than starting one of its own."""
         if self.addr and not self.hub:
             return None         # another soju given (tests, trials)
-        if os.path.exists(HUB_JOINED) and not os.path.isdir(hubconf.folder()):
+        # Once per computer, not "while the folder is missing": a mute or a server of one's own makes the folder before
+        # any Hub is joined (#5200's review), and that skipped the sync, so a local soju started beside the Hub's
+        synced = os.path.join(self.home, "hub-synced")
+        if os.path.exists(HUB_JOINED) and not hubconf.hub() and not os.path.exists(synced):
             os.makedirs(hubconf.folder(), mode=0o700, exist_ok=True)
             try:
                 subprocess.run([os.path.join(REPO, "bin/nightdrive"), "hub", "sync"], capture_output=True,
                                timeout=HUB_SYNC_WAIT)
             except (OSError, subprocess.SubprocessError):
                 pass
+            open(synced, "w").close()
         return hubconf.hub()
 
     def connect(self):
@@ -208,8 +212,10 @@ class Chatd:
         slow.start()
         try:
             b = ircclient.Bouncer(self.addr, self.user, self.password)
-            keys = [n.get("name") for n in b.networks()]
+            listed = b.networks()
             b.close()
+            keys = [n.get("name") for n in listed]
+            self.adopt(listed)
         except (OSError, ircclient.IRCError) as e:
             slow.cancel()
             self.emit("status", text=f"Chat can't connect: {e}")
@@ -220,6 +226,23 @@ class Chatd:
         for k in keys:
             self.network(k)
         return True
+
+    def adopt(self, listed):
+        """A network soju is on that Chat doesn't know is a server of one's own whose entry was lost (a computer's
+        servers.json lost to another's in a sync conflict, a Chat before #5200): kept again from soju's own record of
+        it, so it has its name and can be removed, rather than staying in soju for good under a bare key."""
+        lost = {}
+        with self.lock:
+            for n in listed:
+                key = n.get("name")
+                if key and key not in self.known and n.get("host"):
+                    lost[key] = self.known[key] = {
+                        "name": key, "host": n["host"], "port": int(n.get("port") or servers.PORT),
+                        "tls": n.get("tls", "1") != "0", "address": "shown", "reserve": {"how": "unknown"}, "own": True}
+            if lost:
+                hubconf.set_servers(lost)
+        if lost:
+            self.emit("networks", networks=self.shown_networks())
 
     def forget(self, net):
         if self.nets.get(net.key) is net:
@@ -370,28 +393,54 @@ class Chatd:
 
     def unserver(self, key, why=""):
         """A server of one's own taken out (#5200): ⋯ › Remove in Other networks, or by itself when its first connection
-        never came up (network.py's NeverUp; why says so). Out of every computer's (the shared folder), of soju (it
-        leaves its channels there), and of the search."""
+        never came up (network.py's NeverUp, which took it out of soju already; why says so). Out of soju first (it
+        leaves its channels there), whether or not a thread of this computer's is on it: one soju can't be told is
+        kept, not forgotten with soju still on it. Then out of every computer's (the shared folder) and of the search.
+        False when it wasn't one's own (any more: removed meanwhile)."""
         with self.lock:
             if not self.known.get(key, {}).get("own"):
-                self.emit("failed", why=f"{self.info(key)['name']} isn't a server you added")
-                return
-            name = self.known.pop(key)["name"]
+                if not why:
+                    self.emit("failed", why=f"{self.info(key)['name']} isn't a server you added")
+                return False
+        if not why and self.addr:
+            try:
+                b = ircclient.Bouncer(self.addr, self.user, self.password)
+                try:
+                    for n in b.networks():
+                        if n.get("name") == key:
+                            b.del_network(n["id"])
+                finally:
+                    b.close()
+            except (OSError, ircclient.IRCError) as e:
+                self.emit("failed", why=f"Couldn't remove {self.info(key)['name']}: {e}")
+                return False
+        with self.lock:
+            info = self.known.pop(key, None)
             hubconf.set_servers({key: None})
+        if not info:
+            return False
         net = self.nets.get(key)
         if net:
             net.do(net.drop)
         path = os.path.join(self.home, "directory.json")
-        cached = self._load(path, {"fetched": 0, "channels": [], "notes": []})
-        kept = [c for c in cached["channels"] if c["network"] != key]
-        if len(kept) != len(cached["channels"]):
-            cached["channels"] = kept
-            with open(path + ".tmp", "w") as f:
-                json.dump(cached, f, ensure_ascii=False)
-            os.replace(path + ".tmp", path)
-            self.emit("directory", **cached)
+        with self.lock:
+            cached = self._load(path, {"fetched": 0, "channels": [], "notes": []})
+            kept = [c for c in cached["channels"] if c["network"] != key]
+            if len(kept) != len(cached["channels"]):
+                cached["channels"] = kept
+                self._write_directory(path, cached)
+                self.emit("directory", **cached)
         self.emit("networks", networks=self.shown_networks())
-        self.emit("unserver", network=key, name=name, why=why)
+        self.emit("unserver", network=key, name=info["name"], why=why)
+        return True
+
+    def _write_directory(self, path, data):
+        # Under the lock, and a temporary file of its own: a removal and a fetch may write at once (#5200's review)
+        with self.lock:
+            tmp = f"{path}.{threading.get_ident()}.tmp"
+            with open(tmp, "w") as f:
+                json.dump(data, f, ensure_ascii=False)
+            os.replace(tmp, path)
 
     # -- one's name on a network (#5158): reserved, or another where it is taken
     def name_cmd(self, cmd, key, value):
@@ -459,9 +508,7 @@ class Chatd:
             if only and failed:
                 self.emit("failed", why=f"Couldn't list the channels of {notes[0]}")
             if out:         # nothing at all (offline): the next search tries again
-                with open(path + ".tmp", "w") as f:
-                    json.dump(got, f, ensure_ascii=False)
-                os.replace(path + ".tmp", path)
+                self._write_directory(path, got)
             self.emit("directory", **got)
         finally:
             self._fetching = False

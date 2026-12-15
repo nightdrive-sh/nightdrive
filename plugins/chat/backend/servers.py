@@ -1,5 +1,5 @@
 """A server of one's own (#5197): a place on no network networks.json knows, typed as host or host:port in Find a
-channel › Other networks. Kept in the shared settings.json's "servers" (hubconf.py, #5200: with a Hub every computer
+channel › Other networks. Kept in the shared servers.json (hubconf.py, #5200: with a Hub every computer
 knows it, as soju there is on it for all of them), beside the networks Chat knows, so it comes back at the next start;
 soju stays on it as on Libera. ⋯ › Remove on its row in Other networks takes it out, and one whose first connection never
 came up goes by itself (a mistyped address). Over TLS only, as every network Chat knows (a server without it is refused by

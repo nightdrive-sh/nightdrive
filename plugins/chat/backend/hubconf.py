@@ -6,9 +6,10 @@ chat_rule.py) once it exists, and read on the Hub's machine straight from the Hu
 
 - hub.json: the Hub's soju ({host, port, user, password}), written by `nightdrive hub setup … chat on`. With it Chat
   connects there instead of to a soju on this computer, on every computer that syncs with the Hub.
-- settings.json: what the user chose for every computer ({muted: ["network/#channel"]}: no notifications from those;
-  servers: {key: {name, host, port, tls, …}}, the servers of one's own added in Find a channel › Other networks
-  (#5200): soju on the Hub is on them for every computer, so every computer's Chat knows them by name too).
+- settings.json: what the user chose for every computer ({muted: ["network/#channel"]}: no notifications from those).
+- servers.json: the servers of one's own added in Find a channel › Other networks ({key: {name, host, port, tls, …}},
+  #5200): soju on the Hub is on them for every computer, so every computer's Chat knows them by name too. A file of
+  its own, not in settings.json: the Hub keeps one whole file of two changed at once, and a mute mustn't cost a server.
 - push/<host>.json: this computer's Companion push key and its phones' subscriptions ({key: PEM, subs: {device:
   {endpoint, p256dh, auth, name, at}}}), so the Hub can notify the phone while the computer is off. The relay binds an
   address to the key it was made for (protocol.md › Push), so the Hub signs with this computer's own key.
@@ -85,24 +86,20 @@ def set_muted(key, on, base=None):
 
 def servers(base=None):
     """One's own servers (servers.py), key → the network as networks.json has one; a broken entry left out."""
-    got = _read("settings.json", {}, base).get("servers", {})
-    if not isinstance(got, dict):
-        return {}
+    got = _read("servers.json", {}, base)
     return {k: {**v, "own": True} for k, v in got.items() if isinstance(k, str) and isinstance(v, dict)
             and isinstance(v.get("host"), str) and isinstance(v.get("port"), int)}
 
 
 def set_servers(changes, base=None):
     """changes: key → the network, or None to take it out. Read anew first: another computer may have added one."""
-    s = _read("settings.json", {}, base)
-    now = s.get("servers") if isinstance(s.get("servers"), dict) else {}
+    now = _read("servers.json", {}, base)
     for k, v in changes.items():
         if v is None:
             now.pop(k, None)
         else:
             now[k] = {**v, "own": True}
-    s["servers"] = now
-    write("settings.json", s, base)
+    write("servers.json", now, base)
     return servers(base)
 
 

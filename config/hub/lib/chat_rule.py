@@ -1,6 +1,6 @@
 """Chat's rule for the Hub (apps.py, #5164): ~/.local/share/nightdrive/chat-hub, the few files every computer's Chat
 shares (plugins/chat/backend/hubconf.py says what each holds): the Hub's soju and its password (hub.json), the
-channels muted (settings.json), and each computer's Companion push key and subscriptions (push/<host>.json), which
+channels muted (settings.json), one's own servers (servers.json), and each computer's Companion push key and subscriptions (push/<host>.json), which
 the Hub's notifier reads from the Hub's data folder to notify the phone while the computers are off.
 
 - Synced once Chat has made the folder (wanted): Chat makes it when it starts on a computer joined to a Hub, so a
@@ -22,7 +22,7 @@ import apps
 import tree_watch
 
 LOCAL_SOJU = "nightdrive-chat-soju"      # Chat's own soju on this computer (plugins/chat/backend/soju_service.py)
-FILES = re.compile(r"(hub|settings)\.json|push/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.json")
+FILES = re.compile(r"(hub|settings|servers)\.json|push/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.json")
 
 
 def root():
