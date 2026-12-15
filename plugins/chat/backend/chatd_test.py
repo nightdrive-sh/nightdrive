@@ -51,7 +51,7 @@ class Chatd:
     """chatd.py in a process of its own, as the window runs it."""
 
     def __init__(self, net, home, networks, extra=None):
-        env = {**os.environ, "CHAT_ADDR": net.addr, "CHAT_USER": net.user, "CHAT_PASSWORD": net.password, **(extra or {})}
+        env = {**os.environ, "CHAT_NO_KEYRING": "1", "CHAT_ADDR": net.addr, "CHAT_USER": net.user, "CHAT_PASSWORD": net.password, **(extra or {})}
         self.p = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "chatd.py"), "--home", home,
                                    "--networks", networks], env=env, text=True,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -447,6 +447,39 @@ class ChatdTest(unittest.TestCase):
         names.tick()
         self.assertEqual("offer", told[-1][1]["state"])
         self.assertIn("lapsed", told[-1][1]["error"])
+
+    def test_reserved_name_goes_to_the_keyring(self):
+        """Jari 15.12.2026: once the name is the user's, its password goes to the login keyring too, under Chat's own
+        attributes. A fake secret-tool here: the user's keyring is never reached (#4751)."""
+        import reserve
+        from unittest import mock
+        home = os.path.join(self.tmp, "keys")
+        os.makedirs(home)
+        tool = os.path.join(home, "secret-tool")
+        with open(tool, "w") as f:
+            f.write(f"#!/bin/sh\necho \"$@\" > {home}/args\ncat > {home}/stdin\n")
+        os.chmod(tool, 0o755)
+        told = []
+        d = type("D", (), {})()
+        d.home, d.state, d.lock, d.nick = home, {}, threading.RLock(), "aurora"
+        d._save = lambda: None
+        sess = type("S", (), {"nick": "aurora", "send": lambda self, line: None})()
+        net = type("N", (), {"key": "testa", "d": d, "sess": sess, "info": {"name": "TestA", "reserve": {"how": "code"}},
+                             "emit": lambda self, ev, **kw: told.append((ev, kw))})()
+        names = reserve.Names(net)
+        names._keep("aurora", "made-up-pw")
+        env = {"PATH": home + os.pathsep + os.environ.get("PATH", ""), "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent"}
+        with mock.patch.dict(os.environ, env):
+            os.environ.pop("CHAT_NO_KEYRING", None)
+            names._set(state="done")
+            names._to_keyring()
+        with open(os.path.join(home, "args")) as f:
+            self.assertEqual("store --label=Chat: TestA aurora service nightdrive-chat network testa account aurora", f.read().strip())
+        with open(os.path.join(home, "stdin")) as f:
+            self.assertEqual("made-up-pw", f.read())
+        self.assertEqual("saved", told[-1][1]["keyring"])
+        names.show_password("card")
+        self.assertEqual(("password", True), (told[-1][0], told[-1][1]["card"]))
 
     def test_own_soju_in_its_folder(self):
         """Without --addr chatd keeps a soju of its own: started (no systemd here: the tests have no desktop), an

@@ -47,6 +47,10 @@ ShellRoot {
             }
         }
         ClipCopy { id: clip }
+        Connections {
+            target: conv.nameCard
+            function onCopyPassword(password) { clip.copy(password, true); toast.show("Copied the password") }
+        }
 
         // The keys: in the sidebar (rows), in the field (writing), in the search (find)
         function toSide() { panes.go("side"); sideKeys.forceActiveFocus() }
@@ -198,6 +202,7 @@ ShellRoot {
             function find(text: string): void { win.find(); findView.searchField.text = text }
             function look(name: string): void { store.personLook = name }
             function people(shown: bool): void { panes.peopleWanted = shown }
+            function info(shown: bool): void { conv.infoOpen = shown }       // a channel's details (#5182), for pictures
             function pane(where: string): void { panes.go(where) }
             function nick(name: string): void { welcome.nickField.text = name }
             function places(): void { welcome.next() }
@@ -212,7 +217,8 @@ ShellRoot {
                 else if (action === "dismiss") chat.dismissName(n.network)
                 // The demo has no network to ask: a card in the state given (code, offer, done …), as it would be
                 else if (action === "card") chat.names = chat.patch(chat.names, n.network, { state: value, how: "code",
-                    nick: chat.me, email: chat.me + "@example.com", error: "", url: "",
+                    nick: chat.me, email: chat.me + "@example.com", error: "", url: "", keyring: "saved",
+                    password: value === "done" ? "q7Rw2mXc9LpT4vKz8NbY3hJd" : "",      // gitleaks:allow (made up, for the demo picture)
                     why: "So no one else can use it on " + chat.networkName(n.network) + " while you're away." })
             }
         }

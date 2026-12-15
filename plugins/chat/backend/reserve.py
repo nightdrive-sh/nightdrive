@@ -23,6 +23,8 @@ import os
 import re
 import secrets
 import string
+import subprocess
+import threading
 import time
 
 SERVICES = {"nickserv", "bouncerserv"}      # spoken to by Chat itself, never shown as conversations
@@ -48,6 +50,7 @@ LAPSE = 3 * 86400       # seconds after REGISTER past which an unconfirmed name 
 UNCONFIRMED = re.compile(r"not (yet )?(completed|been)?\s*\w*\s*(verif|confirm|activat)|unverified|unconfirmed"
                          r"|pending verification|awaiting", re.I)
 URL = re.compile(r"https?://\S+")
+KEYRING_SERVICE = "nightdrive-chat"     # the login keyring's item: service, network, account (secret-tool's attributes)
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -117,7 +120,8 @@ class Names:
         self.net.emit("reserve", state=st.get("state", "") if st.get("state") in SHOWN else "",
                       how=self.conf.get("how", "unknown"), nick=st.get("account") or self.net.sess.nick,
                       email=st.get("email", ""), url=st.get("url", ""), error=st.get("error", ""),
-                      why=self.why(name), reserved=st.get("state") in ("done", "seen") and self.net.key in self._secrets()[1])
+                      why=self.why(name), reserved=st.get("state") in ("done", "seen") and self.net.key in self._secrets()[1],
+                      keyring=st.get("keyring", ""))
 
     def why(self, name):
         how = self.conf.get("how")
@@ -206,12 +210,41 @@ class Names:
         self._set(**{**st, "state": later, "error": ""})
         self.pending = None
 
-    def show_password(self):
+    def show_password(self, where=""):
+        """where "card": for the done card, which shows it with Copy (Jari, 15.12.2026); else asked in ⋯ (a toast)."""
         _, kept = self._secrets()
         k = kept.get(self.net.key)
         if not k:
             raise ValueError("Chat didn't reserve a name here, so it has no password for it.")
-        self.net.emit("password", account=k["account"], password=k["password"])
+        self.net.emit("password", account=k["account"], password=k["password"], card=where == "card")
+
+    # -- reserved
+    def _done(self, st):
+        """The name is the user's: said on the card with its password, and the password put in the login keyring too, so
+        it can be found without Chat (Passwords and Keys: "Chat: Libera aurora"). Chat itself never needs it there: soju
+        logs in with its own copy. On a thread of its own: a locked keyring asks the user, which mustn't stop the network."""
+        self._set(**{**st, "state": "done", "error": "", "keyring": ""})
+        threading.Thread(target=self._to_keyring, daemon=True).start()
+
+    def _to_keyring(self):
+        _, kept = self._secrets()
+        k = kept.get(self.net.key)
+        # Only on the desktop's own bus: a test's chatd (no session bus, or CHAT_NO_KEYRING) never reaches the user's
+        # keyring, where a secret-tool asked the user for a password once (#4751)
+        if not k or os.environ.get("CHAT_NO_KEYRING") or not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+            return
+        name = self.net.info.get("name", self.net.key)
+        try:
+            done = subprocess.run(["secret-tool", "store", f"--label=Chat: {name} {k['account']}", "service",
+                                   KEYRING_SERVICE, "network", self.net.key, "account", k["account"]],
+                                  input=k["password"], text=True, capture_output=True, timeout=120)
+            saved = done.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            saved = False
+        with self.d.lock:
+            st = self.state
+            if st.get("state") in ("done", "seen"):
+                self._set(**{**st, "keyring": "saved" if saved else "no"})
 
     # -- NickServ's replies
     def _ask(self, stage):
@@ -242,7 +275,7 @@ class Names:
                 self._set(**{**st, "state": "offer", "stage": "", "error": f"The reservation on {name} lapsed, "
                              "as its mail wasn't confirmed in time: reserve it again."})
             else:
-                self._set(**{**st, "state": "done" if confirmed else "code", "stage": "verify", "error": ""})
+                self._done(st) if confirmed else self._set(**{**st, "state": "code", "stage": "verify", "error": ""})
         elif not p["lines"]:
             self._set(**{**st, "state": "offer" if p["stage"] == "register" else "code",
                          "error": f"{name} didn't answer: try again in a moment."})
@@ -255,6 +288,6 @@ class Names:
                 self._forget()
                 self._set(**{**st, "state": "offer", "error": said(p["lines"]) or f"{name} didn't take it."})
         elif VERIFIED.search(text) or CONFIRMED.search(text):
-            self._set(**{**st, "state": "done", "error": ""})
+            self._done(st)
         else:
             self._set(**{**st, "state": "code", "error": said(p["lines"]) or "That code didn't work."})

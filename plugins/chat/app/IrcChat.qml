@@ -41,7 +41,7 @@ QtObject {
     function confirmCode(net, code) { cmd({ cmd: "code", network: net, value: code }) }
     function dismissName(net) { cmd({ cmd: "dismiss", network: net }) }
     function rename(net, nick) { cmd({ cmd: "rename", network: net, value: nick }) }
-    function showPassword(net) { cmd({ cmd: "password", network: net }) }
+    function showPassword(net, where) { cmd({ cmd: "password", network: net, value: where || "" }) }
     function patch(map, key, what) { const m = Object.assign({}, map); m[key] = what; return m }
 
     property var nets: ({})             // key → { name, address: shown | partly | hidden }
@@ -146,13 +146,16 @@ QtObject {
             break
         }
         case "failed": failed(e.why); break
-        case "reserve": names = patch(names, net, e); break
+        case "reserve": names = patch(names, net, Object.assign({}, e, e.state === "done" && names[net] ? { password: names[net].password } : {})); break
         case "account": names = patch(names, net, Object.assign({}, names[net] || {}, { account: e.account })); break
         case "nick":
             nicks = patch(nicks, net, e)
             if (e.taken && e.why) failed(e.why)
             break
-        case "password": passwordShown(net, e.account, e.password); break
+        case "password":        // for the done card (kept with its name while the card shows), or asked in ⋯ (a toast)
+            if (e.card) names = patch(names, net, Object.assign({}, names[net] || {}, { password: e.password }))
+            else passwordShown(net, e.account, e.password)
+            break
         case "directory": directory = e.channels; fetching = !!e.fetching; directoryNotes = e.notes || []; break
         }
     }

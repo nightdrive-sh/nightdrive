@@ -14,6 +14,7 @@ Rectangle {
     required property QtObject chat
     property string network: ""
     signal escaped()
+    signal copyPassword(string password)        // the window's clipboard, kept out of its history
     property alias fieldText: field.text        // the window's IPC, for pictures
 
     readonly property var name: network ? chat.nameOn(network) : null
@@ -23,8 +24,10 @@ Rectangle {
     readonly property string mode: nick && nick.taken ? "taken" : name && name.state ? name.state : ""
     property bool askEmail: false               // the offer's Reserve pressed: the e-mail asked
     // The code asked for right after Reserve: the keys go there, as the user's next step is to type it
-    onModeChanged: { askEmail = false; field.text = ""; if (mode === "code") Qt.callLater(focusField) }
-    onNetworkChanged: askEmail = false
+    onModeChanged: { askEmail = false; field.text = ""; if (mode === "code") Qt.callLater(focusField); wantPassword() }
+    onNetworkChanged: { askEmail = false; wantPassword() }
+    // Reserved: the password shown on the card, once, so the user knows it (Jari, 15.12.2026); chatd sends it on asking
+    function wantPassword() { if (mode === "done" && !(name && name.password)) chat.showPassword(network, "card") }
     readonly property bool fieldShown: mode === "code" || mode === "taken" || (mode === "offer" && askEmail)
     visible: mode !== ""
     implicitHeight: col.implicitHeight + 28
@@ -65,7 +68,11 @@ Rectangle {
         case "link": return "It went to " + name.email + ". Once it's opened, Chat logs you in by itself whenever it connects."
         case "browser": return "Open the page and finish there; " + netName + " also mails " + name.email
             + ". From then on Chat logs you in by itself."
-        case "done": return "Chat logs you in by itself whenever it connects. The password is kept for you: ⋯ › Show the password."
+        case "done": return "Chat logs you in by itself whenever it connects: there's nothing to do on " + netName + "'s side."
+            + " You need the password only to use the name from another app"
+            + (name.keyring === "saved" ? ". It's in your keyring too, as “Chat: " + netName + " " + name.nick + "” (Passwords and Keys)."
+               : name.keyring === "no" ? ". It couldn't go in your keyring, so keep it somewhere safe." : ".")
+            + " Later: ⋯ › Show the password."
         case "none": return "Someone else may use your name there while you're away."
         case "unknown": return name.why
         }
@@ -107,6 +114,17 @@ Rectangle {
             font.family: root.c.font; font.pixelSize: Theme.size.body
             color: root.c.danger
         }
+        // The password, on the done card: in the mono font, selectable, with Copy beside OK
+        TextEdit {
+            visible: root.mode === "done" && !!root.name && !!root.name.password
+            Layout.topMargin: 10
+            readOnly: true; selectByMouse: true
+            textFormat: TextEdit.PlainText
+            text: root.name && root.name.password ? root.name.password : ""
+            font.family: root.c.mono; font.pixelSize: Theme.size.text
+            color: root.c.title
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
+        }
         AppField {
             id: field
             visible: root.fieldShown
@@ -131,6 +149,11 @@ Rectangle {
                      : root.mode === "offer" || root.mode === "code" ? "Not now"
                      : root.mode === "browser" ? "Done" : "OK"
                 onClicked: root.mode === "taken" ? root.chat.rename(root.network, root.nick.nick) : root.chat.dismissName(root.network)
+            }
+            AppButton {
+                visible: root.mode === "done" && !!root.name && !!root.name.password
+                c: root.c; glyph: "copy"; label: "Copy the password"
+                onClicked: root.copyPassword(root.name.password)
             }
             AppButton {
                 visible: root.mode === "offer" || root.mode === "code" || root.mode === "taken" || root.mode === "browser"

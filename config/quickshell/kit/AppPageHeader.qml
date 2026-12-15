@@ -16,11 +16,16 @@ Item {
     property real indent: c.pad + 16            // the name's and the buttons' distance from the edges
     property int titleSize: c.titleSize         // the name's size: a page about one thing among many (Chat's channel) a step smaller
     property bool clickableSubtitle: false      // a click on the subtitle (Tasks: a project's folder) gives subtitleClicked
+    property bool clickableTitle: false         // a click on the name (Chat: a channel's details) gives titleClicked
+    // The subtitle ends before the buttons, on one line cut at its end (Chat's topic: it ran under them, Jari #5182),
+    // a little further under the name; false: as wide as the page, cut in its middle (a folder)
+    property bool subtitleShort: false
     // false: the name and subtitle make way for something in their place (a search field), which lines up with nameItem
     property bool titleShown: true
     readonly property Item nameItem: heading
     default property alias actions: actionRow.data
     signal subtitleClicked()
+    signal titleClicked()
     // The name and the line under it this much higher than level with the sidebar's name, what follows the header
     // staying where it was (Tasks: 4, beside its bigger logo, #3977)
     property int lift: 0
@@ -56,15 +61,17 @@ Item {
         font.weight: Theme.weight.demibold
         font.letterSpacing: -0.4
         color: root.c.title
+        TapHandler { enabled: root.clickableTitle; onTapped: root.titleClicked() }
+        HoverHandler { enabled: root.clickableTitle; cursorShape: Qt.PointingHandCursor }
     }
     Text {
         id: sub
         anchors.left: heading.left
-        anchors.top: heading.bottom; anchors.topMargin: 6
+        anchors.top: heading.bottom; anchors.topMargin: root.subtitleShort ? 9 : 6
         visible: root.titleShown
         // A long one (a folder) is cut in its middle, so its start and its own name stay in sight
-        width: Math.min(implicitWidth, root.width - x - root.indent)
-        elide: Text.ElideMiddle
+        width: Math.min(implicitWidth, (root.subtitleShort ? actionRow.x - 24 : root.width - root.indent) - x)
+        elide: root.subtitleShort ? Text.ElideRight : Text.ElideMiddle
         textFormat: Text.PlainText
         text: root.subtitle
         font.family: root.c.font; font.pixelSize: Theme.size.body

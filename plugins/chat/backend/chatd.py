@@ -296,7 +296,7 @@ class Chatd:
         net = self.nets[key]
         fn = {"reserve": net.names.reserve, "code": net.names.code, "dismiss": net.names.dismiss,
               "password": net.names.show_password, "rename": net.rename}[cmd]
-        net.do(fn, *([value] if cmd in ("reserve", "code", "rename") else []))
+        net.do(fn, *([value] if cmd in ("reserve", "code", "rename", "password") else []))
 
     # -- the search's directory
     def directory(self):

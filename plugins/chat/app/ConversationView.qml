@@ -18,6 +18,7 @@ Item {
     property var linkMenu: null
     readonly property alias field: composer
     readonly property alias nameCard: nameCard
+    property alias infoOpen: info.open
     signal back()                          // one pane: ← to the sidebar
     signal peopleToggled()
     signal nickClicked(Item anchor, string nick)
@@ -51,7 +52,7 @@ Item {
     }
     // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened
     property int readAt: 0
-    onIdChanged: { readAt = chat.read(id); rebuild() }
+    onIdChanged: { readAt = chat.read(id); rebuild(); info.open = false }
     function arrive() {
         const i = lines.findIndex(l => l.type === "new")
         if (i > 0) list.positionViewAtIndex(i, ListView.Center); else list.positionViewAtEnd()
@@ -84,13 +85,25 @@ Item {
             title: root.person ? root.person.nick : root.ch ? root.ch.name.replace(/^#/, "") : ""
             subtitle: root.person ? (root.person.here ? "Here now" : "Not here now")
                     : root.ch ? (root.ch.topic || "") : ""
-            // The robot's corner (ClaudeButton's place) kept free
+            // The topic on one line before the buttons; the whole of it, and where the channel is, a click on the name
+            // away (Jari, #5182)
+            subtitleShort: true
+            clickableTitle: root.ch !== null
+            onTitleClicked: info.open = !info.open
+            // No robot's corner kept: Chat has no Claude (#5146), so the buttons sit at the right edge (Jari, #5182)
             AppIconButton {
                 visible: root.onePane
                 c: root.c; glyph: "arrow-left"; tip: "Channels"; keys: "Esc"
                 onClicked: root.back()
             }
             // Pills of a page's size, as Tasks' and Home's (Jari, #5178: the bare glyphs were small targets)
+            AppButton {
+                id: moreButton
+                c: root.c; large: true; width: 44
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "ellipsis"; glyphSize: 16
+                onClicked: root.more(moreButton)
+            }
             AppButton {
                 visible: root.ch !== null
                 c: root.c; large: true; width: 44
@@ -99,14 +112,6 @@ Item {
                 tip: root.peopleShown ? "Hide users" : "Users"; keys: "w"
                 onClicked: root.peopleToggled()
             }
-            AppButton {
-                id: moreButton
-                c: root.c; large: true; width: 44
-                anchors.verticalCenter: parent.verticalCenter
-                glyph: "ellipsis"; glyphSize: 16
-                onClicked: root.more(moreButton)
-            }
-            Item { width: 44; height: 1 }
         }
         Rectangle { Layout.fillWidth: true; Layout.topMargin: 14; implicitHeight: 1; color: root.c.divider }
 
@@ -205,6 +210,18 @@ Item {
                        : root.ch ? "Message #" + root.ch.name.replace(/^#/, "") : ""
             onSent: text => root.chat.send(root.id, text)
         }
+    }
+
+    // A channel's details, under its name: the whole topic, the network, how many are there (Jari, #5182)
+    ChannelInfo {
+        id: info
+        c: root.c
+        chat: root.chat
+        channel: root.ch
+        anchors.fill: parent
+        cardX: header.nameItem.x - 18
+        cardY: header.y + header.height + 6
+        cardWidth: Math.min(520, root.width - cardX - 24)
     }
 
     Component {

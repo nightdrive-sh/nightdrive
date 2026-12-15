@@ -4,7 +4,7 @@ import qs
 import qs.kit
 import "Nick.js" as Nick
 
-// Who is in the channel (#5147), on the window's right until closed (✕, w): those here first, the ones away quieter
+// Who is in the channel (#5147), on the window's right until closed (the header's Users, w): those here first, the ones away quieter
 // under them. A click on a name: Message, which opens a conversation with that person. Its top right corner, where
 // Claude's robot goes, stays free: ✕ is at the heading's left of it.
 Rectangle {
@@ -44,8 +44,10 @@ Rectangle {
                 font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.demibold
                 color: root.c.title
             }
+            // No ✕ (Jari, #5182): the header's Users button and w close it; one pane at a time, ← back
             AppIconButton {
-                c: root.c; glyph: root.onePane ? "arrow-left" : "x"; tip: "Close"; keys: "w"; tipAlign: "right"
+                visible: root.onePane
+                c: root.c; glyph: "arrow-left"; tip: "Back"; keys: "w"; tipAlign: "right"
                 onClicked: root.closed()
             }
         }
