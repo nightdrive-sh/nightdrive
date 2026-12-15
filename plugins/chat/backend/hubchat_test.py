@@ -22,7 +22,8 @@ sys.path.insert(0, HERE)
 import hubconf  # noqa: E402
 import ircclient  # noqa: E402
 import testnet  # noqa: E402
-from chatd_test import Chatd, rnd, saved_channels, say  # noqa: E402
+from chatd_test import Chatd, rnd, say  # noqa: E402
+from kept_test import saved_channels  # noqa: E402
 
 WHY = testnet.available()
 

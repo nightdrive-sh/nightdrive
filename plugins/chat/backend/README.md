@@ -31,8 +31,8 @@ it.
 - `testnet.py`: two Ergo test networks and a soju in a temporary folder, all on loopback; alone it starts them and
   waits. TestA verifies a reserved name by mail, to `testmail.py`'s sink (with `--keep DIR`, also `DIR/mail/`). The window on it: `CHAT_ADDR=unix:<its socket> CHAT_USER=tester CHAT_PASSWORD=testpass
   CHAT_NETWORKS=<a networks.json of its ports> CHAT_HOME=<a folder> qs -p ../app` (in `nightdrive testwin`).
-- `ircclient_test.py`, `chatd_test.py`, `hubchat_test.py` (two computers on a TLS soju, the move): the client and
-  chatd against it. They skip themselves without the programs (CI).
+- `ircclient_test.py`, `chatd_test.py`, `hubchat_test.py` (two computers on a TLS soju, the move), `kept_test.py` (the
+  channels soju keeps with Chat closed): the client and chatd against it. They skip themselves without the programs (CI).
 - `build-poc.sh`: builds soju and Ergo from pinned tags into `~/.cache/nightdrive/chat/bin` (Go ≥ 1.26 and gcc).
 
 ## What a client has to know
