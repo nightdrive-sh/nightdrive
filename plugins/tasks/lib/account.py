@@ -156,6 +156,7 @@ def choose(lst, sid, given="", transcript=""):
             raise ValueError(f"Its session is on the {name_of(kept)} account: Claude Code finds the conversation "
                              f"only there.")
         return norm(want)
+    kept = usable(kept) if kept else ""
     if kept:
         return norm(kept)
     default = project(lst)
@@ -163,18 +164,31 @@ def choose(lst, sid, given="", transcript=""):
         return norm(dir_of(default))
     caller = os.environ.get("CLAUDE_CONFIG_DIR", "")
     # A session still on an account turned off: its runs go to the default, not on with it
-    if caller and any(a.get("off") and norm(a.get("dir", "")) == norm(caller) for a in every()):
-        caller = ""
-    return norm(caller)
+    return norm("" if caller and off_dir(caller) else caller)
 
 
-def fallback(lst, given, conf, sid=""):
-    """The quiet line when an account turned off was passed over (given, or the project's default for a new session:
-    a session's later turns go on where it began, nothing passed over), "" otherwise"""
-    if given:
-        passed = given if is_off(given) else ""
+def usable(conf):
+    """The folder a session on conf goes on with: conf, or when its account is off (#5230) one that is on and finds the
+    conversation too (sharing its projects folder, the default first); where none does, conf, as only there can it go
+    on"""
+    return next((d for d in sharers(conf) if not off_dir(d)), conf) if off_dir(conf) else conf
+
+
+def off_dir(conf):
+    """Whether the config folder is an account turned off"""
+    return any(a.get("off") and norm(a.get("dir", "")) == norm(conf) for a in every())
+
+
+def fallback(lst, given, conf, kept=""):
+    """The quiet line when an account turned off was passed over, "" otherwise: the one given, the one the session
+    began on (kept: of_session() before this turn's choose() records the new one), or the project's default for a
+    new session"""
+    if given and is_off(given):
+        passed = given
+    elif kept:
+        passed = name_of(kept) if off_dir(kept) else ""
     else:
-        passed = "" if sid and of_session(sid) else project(lst) if is_off(project(lst)) else ""
+        passed = "" if given else project(lst) if is_off(project(lst)) else ""
     if not passed or name_of(conf) == passed:
         return ""
     return f"The {passed} account is off: on the {name_of(conf)} account instead."

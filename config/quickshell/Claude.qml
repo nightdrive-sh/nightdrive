@@ -194,7 +194,8 @@ Singleton {
                                                                 { since: since(s), hop: s.asking && !askSeen[s.address] }))
                                         .sort((a, b) => (b.wants - a.wants) || (b.started - a.started))
     // Which account's a session is: its place in accounts (claude-accounts' order); 0, the default's, also for one on a
-    // config dir no account lists. The bar's claude / claude2 icons and their menus go by it.
+    // config dir no account lists, or one turned off (#5230: it has no icon of its own, so its sessions show there). The
+    // bar's claude / claude2 icons and their menus go by it.
     function accountIndex(s) {
         const i = s.accountDefault ? 0 : accounts.findIndex(a => a.name === s.account)
         return i < 0 ? 0 : i

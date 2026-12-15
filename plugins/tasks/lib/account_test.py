@@ -189,6 +189,30 @@ print(json.dumps({{"type": "result", "result": "ok"}}), flush=True)
                            timeout=30)
         self.assertEqual(p.stdout.strip(), "feature", p.stderr)
 
+    def test_session_on_an_account_turned_off(self):
+        # #5230's review: a run begun on feature, then feature turned off: where the default finds the conversation
+        # (a shared projects folder) its next turn goes on there, with the note; where none does, it stays
+        (self.home / ".claude/projects").mkdir(parents=True)
+        self.feature.mkdir()
+        (self.feature / "projects").symlink_to(self.home / ".claude/projects")
+        out = self.tasks("start", "--json", "--account", "feature", "1")
+        self.until_ended(out["session"])
+        self.turn_feature_off()
+        out = self.tasks("say", "--json", "1", "Go on")
+        self.assertEqual((out["account"], self.calls(2)[1]["conf"]), ("default", None))
+        self.assertIn("feature account is off", out["note"])
+        self.until_ended(out["session"])
+        self.assertNotIn("note", self.tasks("say", "--json", "1", "More"))     # moved for good: nothing passed over
+        self.until_ended(out["session"])
+
+    def test_session_on_an_account_turned_off_alone(self):
+        out = self.tasks("start", "--json", "--account", "feature", "1")
+        self.until_ended(out["session"])
+        self.turn_feature_off()
+        out = self.tasks("say", "--json", "1", "Go on")     # its own projects folder: only there can it go on
+        self.assertEqual((out["account"], self.calls(2)[1]["conf"]), ("feature", str(self.feature)))
+        self.until_ended(out["session"])
+
     def until_ended(self, sid):
         for _ in range(100):
             r = self.tasks("runs", "--json").get(sid)

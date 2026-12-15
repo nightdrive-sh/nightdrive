@@ -116,7 +116,7 @@ def place(sid, given):
 
 def config(sid):
     """The Claude account's CLAUDE_CONFIG_DIR for launch: the one the session is on, else None (the caller's)"""
-    kept = account.of_session(sid, work.transcript(sid)) if sid else ""
+    kept = account.usable(account.of_session(sid, work.transcript(sid))) if sid else ""
     return (account.env_value(kept) or "") if kept else None
 
 

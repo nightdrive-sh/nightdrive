@@ -248,7 +248,9 @@ def _start(lst, text, opener, acct):
                 "dir": runs.settings(sid).get("dir", ""), "account": "",
                 "delivered": runs.say(sid, pm_news.before(lst, text))}
     where = place(lst, sid)                 # before a session is given: a project without a folder gets none
+    began = account.of_session(sid, work.transcript(sid))
     conf = account.choose(lst, sid, acct, work.transcript(sid))     # a wrong name or account: before a session too
+    note = account.fallback(lst, acct, conf, began)     # an account turned off, passed over (#5230)
     brief = ""
     if not sid:
         sid = str(uuid.uuid4())
@@ -281,7 +283,6 @@ def _start(lst, text, opener, acct):
         raise
     out = {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
            "account": account.name_of(conf)}
-    note = account.fallback(lst, acct, conf, sid if resumed else "")    # an account turned off, passed over (#5230)
     if note:
         out["note"] = note
     return out if how == "turn" else dict(out, already=True, delivered=how)

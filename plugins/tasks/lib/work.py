@@ -302,7 +302,9 @@ def _start(ref, kind, text, model, effort, given, opener, acct, extra):
                 "already": True, "delivered": runs.say(sid, text)}
     track.unready(ref)     # a new turn is more work: no longer ready for the user's Done (#4054)
     extra = extra.replace("{n}", str(n))
+    began = account.of_session(sid, transcript(sid))
     conf = account.choose(lst, sid, acct, transcript(sid))
+    note = account.fallback(lst, acct, conf, began)     # an account turned off, passed over (#5230)
     # The done tasks' worktrees whose turn was still running when they were done; not this one's, made again by
     # place() for its turn (a done task's session given a message: #4013's crashed in a removed folder, #4015)
     tidy(but=task.get("UID"))
@@ -332,7 +334,6 @@ def _start(ref, kind, text, model, effort, given, opener, acct, extra):
         raise
     out = {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
            "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
-    note = account.fallback(lst, acct, conf, sid if resumed else "")    # an account turned off, passed over (#5230)
     if note:
         out["note"] = note
     return out if how == "turn" else dict(out, already=True, delivered=how)
@@ -374,7 +375,9 @@ def _terminal(ref, kind, text, model, effort, given, background, acct):
         raise ValueError(f"#{n}'s Claude still runs a command in the background here: Stop it first.")
     if remote.parse(where):
         raise ValueError(remote.terminal_hint(where, sid))
+    began = account.of_session(sid, transcript(sid))
     conf = account.choose(lst, sid, acct, transcript(sid))
+    note = account.fallback(lst, acct, conf, began)     # an account turned off, passed over (#5230)
     kept = runs.remember(sid, dir=where, model=model, effort=effort, config=conf)
     resumed = bool(transcript(sid))
     argv = [str(TERMINAL), "--dir", where, "--name", f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], "--task", str(n)]
@@ -395,7 +398,6 @@ def _terminal(ref, kind, text, model, effort, given, background, acct):
                      start_new_session=True, env=env)
     out = {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
            "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
-    note = account.fallback(lst, acct, conf, sid if resumed else "")    # an account turned off, passed over (#5230)
     return dict(out, note=note) if note else out
 
 

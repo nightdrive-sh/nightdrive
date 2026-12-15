@@ -87,7 +87,7 @@ usage() {
   row "defaults [set KIND APP]"  "Default apps (browser, email, files…), e.g. nightdrive defaults set pdf org.gnome.Papers"
   row "terminal [-- COMMAND]"    "Open the terminal chosen in Default apps (--dir DIR, --class CLASS, --hold; --wait says Done or Failed at its end)"
   row "ask \"MESSAGE\""            "Claude Code in a new terminal, MESSAGE as its first prompt (--dir DIR, --name NAME, --model MODEL (opus), --effort LEVEL (medium), --account NAME, --background, --workspace WS)"
-  row "claude accounts"          "Your Claude Code accounts, NAME and config dir, off ones marked (--json); ~/.config/nightdrive/claude-accounts names them"
+  row "claude accounts"          "Your Claude Code accounts, NAME and config dir, off ones marked (--json: those on, --all --json: all); ~/.config/nightdrive/claude-accounts names them"
   row "claude accounts off NAME" "Turn an account off for now: no bar icon, not offered for new sessions (on NAME brings it back)"
   row "inbox [COMMAND]"           "Messages to look at later (docs/inbox.md): post TITLE, update, list, show, read, archive, delete, press, count (--json)"
   row "sessions [resume ID]"     "Claude Code's sessions, running and closed, the newest first (--json, --query TEXT, --limit N)"
