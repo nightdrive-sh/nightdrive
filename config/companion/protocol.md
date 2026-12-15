@@ -441,6 +441,12 @@ it, the page asks for that every 20 s, every 1.5 s while a request runs (`web/as
 tile ("On the Hub") and the view says *On the Hub: Tasks, Notes and Inbox only*. Without one, the app answers `503`
 (or the Hub's machine `404`) and the tile stays dimmed. `429` past its requests a day.
 
+The view shows the newer of the two conversations by its last change (`at`, `ended`; `web/askpick.js`, #5105), not
+the one requests reach: a computer woken for a moment no longer puts its old conversation in place of the Hub's. The
+page keeps each machine's latest (`{ id, at, ended, status }`) and the shown one's entries in localStorage
+(`nightdrive.ask`), so it still shows with its machine out of reach; a request then goes with `fresh`, since that
+conversation can't go on on the other machine.
+
 ## Cards
 
 Nightdrive's confirmation cards (`config/mcp/confirm.py`, docs/claude.md › The card) on the phone while you are away

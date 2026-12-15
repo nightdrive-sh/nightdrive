@@ -11,8 +11,11 @@
 // only Tasks, Notes and Inbox there. No state stream comes from it, so its GET /api/ask/state is asked for now and then
 // (often while a request runs) in place of the state's `ask`; its "hub": true says it is there, and the tile isn't
 // dimmed (tilecards.js), the view says so (ask.js). Without one (no hub-ask, no Hub, a browser) it answers 404/503.
+// The view shows the newer of the two conversations, not the one it reaches (#5105, askpick.js): the other's is what
+// was read of it, kept here and in localStorage, and a request then starts a new conversation where it goes.
 import { store, subscribe, toast } from "./api.js";
 import { inApp, onOff } from "./off.js";
+import { brief, pick, trim } from "./askpick.js";
 
 const Events = await import("./shared/AskClaudeEvents.js").catch(() => null);
 const Unsure = await import("./shared/AskClaudeUnsure.js").catch(() => null);
@@ -26,8 +29,40 @@ const changed = () => { for (const fn of listeners) fn(conv); };
 let hub = null, off = false, hubTimer = null;
 const HUB_BUSY_MS = 1500, HUB_IDLE_MS = 20000;
 export const onHub = () => !!hub;
-// The conversation the page shows: the Hub's while it is there, else the computer's (the state's)
-const latest = () => hub ? hub.ask : store.state?.ask;
+
+// What is known of each machine's latest conversation ({ id, at, ended, status }, askpick.brief), and the shown one's
+// entries (conv: { source, id, from, entries, cards, dictated, unsure }), kept for when its machine is out of reach
+const KEEP = "nightdrive.ask";
+const KEEP_MOST = 300000;      // characters of the kept entries' JSON
+let kept = {};
+try { kept = JSON.parse(localStorage.getItem(KEEP) || "null") || {}; } catch { /* none kept */ }
+let keptSig = JSON.stringify(kept);
+function save() {
+  const sig = JSON.stringify(kept);
+  if (sig === keptSig) return;
+  keptSig = sig;
+  try { localStorage.setItem(KEEP, sig); } catch { /* private mode, full: kept for this load only */ }
+}
+function know(source, ask) {
+  const b = brief(ask);
+  if (JSON.stringify(b) === JSON.stringify(kept[source] || null)) return;
+  kept[source] = b;
+  save();
+}
+// The computer's state, while it is the computer's own (not the kept one a page opened with it off shows)
+const computerAsk = () => !off && store.state && !store.state.cached ? store.state.ask : undefined;
+// Where a request goes now: "hub", "computer" or "" (neither there)
+const route = () => hub ? "hub" : computerAsk() !== undefined ? "computer" : "";
+// Which conversation the page shows: the newer one (askpick.js)
+const shown = () => pick(kept.computer, kept.hub, route());
+// Its state: the machine's own while requests reach it, else what was kept of it
+function latest() {
+  const s = shown();
+  if (s && s === route()) return s === "hub" ? hub.ask : computerAsk();
+  return s ? kept[s] : null;
+}
+// The shown conversation is the other machine's: "computer" or "hub", else "" (the view says a request starts anew)
+export const elsewhere = () => { const s = shown(), r = route(); return s && r && s !== r ? s : ""; };
 
 async function hubLook() {
   clearTimeout(hubTimer);
@@ -41,6 +76,7 @@ async function hubLook() {
   if (!off) return;
   const was = !!hub;
   hub = got?.hub ? got : null;
+  if (hub) know("hub", hub.ask);
   if (was !== !!hub) document.body.classList.toggle("hub-ask", !!hub);
   changed();
   load();
@@ -53,7 +89,7 @@ onOff(isOff => {
   clearTimeout(hubTimer);
   hubTimer = null;
   if (!hub) return;
-  hub = null;              // the computer back: its own conversation again, from its state
+  hub = null;              // the computer back: the newer of its conversation and the Hub's (load)
   document.body.classList.remove("hub-ask");
   changed();
   load();
@@ -62,7 +98,7 @@ onOff(isOff => {
 if (document.body.classList.contains("machine-off")) { off = true; hubLook(); }
 
 export const conv = {
-  id: "", from: 0, entries: [], live: "", busy: false, dictated: false, unsure: false, turnAt: 0, cards: [],
+  id: "", source: "", from: 0, entries: [], live: "", busy: false, dictated: false, unsure: false, turnAt: 0, cards: [],
   fresh: false,        // New pressed: the view is empty until the next request, which starts a conversation
   loaded: false,
   add(e) { this.entries = this.entries.concat([e]); },
@@ -83,16 +119,38 @@ export const conv = {
   look() { return this.busy || !Unsure ? "" : Unsure.look(this.entries, this.dictated, this.unsure); },
 };
 
-function reset(id) {
-  Object.assign(conv, { id, from: 0, entries: [], live: "", busy: false, dictated: false, unsure: false, turnAt: 0,
-                        cards: [], loaded: false });
+function reset(id, source = "", restore = true) {
+  Object.assign(conv, { id, source, from: 0, entries: [], live: "", busy: false, dictated: false, unsure: false,
+                        turnAt: 0, cards: [], loaded: false });
+  // what was kept of it: its machine out of reach shows that, and its own goes on reading from where it was (one cut
+  // to its latest entries is read whole again there)
+  const k = kept.conv;
+  if (restore && id && k?.id === id && k.source === source && Array.isArray(k.entries) && !(k.cut && source === route())) {
+    Object.assign(conv, { from: Number(k.from) || 0, entries: k.entries, cards: Array.isArray(k.cards) ? k.cards : [],
+                          dictated: !!k.dictated, unsure: !!k.unsure, loaded: true });
+  }
 }
 
-let loading = false, cardsWanted = false;
+// The shown conversation's entries kept, between turns only: one read halfway would go on wrong
+function keepConv() {
+  if (!conv.id || !conv.source || conv.busy || conv.live !== "" || !conv.loaded || conv.from === Infinity) return;
+  kept.conv = { source: conv.source, id: conv.id, from: conv.from, entries: trim(conv.entries, KEEP_MOST),
+                cards: conv.cards, dictated: conv.dictated, unsure: conv.unsure };
+  kept.conv.cut = kept.conv.entries.length < conv.entries.length;
+  save();
+}
+
+let loading = false, cardsWanted = false, wasElsewhere = "";
 async function load() {
-  const want = latest();
+  const source = shown(), want = latest();
+  if (elsewhere() !== wasElsewhere) { wasElsewhere = elsewhere(); changed(); }   // the view's line about it
   if (loading || !Events || !want?.id) return;
-  if (want.id !== conv.id) { reset(want.id); conv.fresh = false; }
+  if (want.id !== conv.id || source !== conv.source) {
+    reset(want.id, source);
+    conv.fresh = false;
+    if (source !== route()) changed();
+  }
+  if (source !== route()) return;        // the other machine's: only what was read of it (it doesn't serve it)
   if (want.size <= conv.from && conv.loaded) return;
   loading = true;
   try {
@@ -108,11 +166,12 @@ async function load() {
     }
     conv.loaded = true;
     if (cardsWanted) await loadCards();
+    keepConv();
   } catch { /* the next state tries again */ }
   loading = false;
   changed();
   const now = latest();
-  if (now?.id && (now.id !== conv.id || now.size > conv.from)) load();
+  if (now?.id && (now.id !== conv.id || shown() !== conv.source || (shown() === route() && now.size > conv.from))) load();
 }
 
 async function loadCards() {
@@ -131,11 +190,13 @@ export async function askClaude(text, dictated = false, attach = []) {
   if (!words) return false;
   try {
     const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" },
-                                       body: JSON.stringify({ text: words, dictated, fresh: conv.fresh,
+                                       // the other machine's conversation shown: it can't go on here, so one starts
+                                       body: JSON.stringify({ text: words, dictated, fresh: conv.fresh || !!elsewhere(),
                                                             ...(attach.length ? { attach } : {}) }) });
     const got = await r.json().catch(() => ({}));
     if (!r.ok) { toast(got.error || `It didn't work (${r.status})`, true); return false; }
-    if (got.id && got.id !== conv.id) reset(got.id);
+    if (got.id && got.id !== conv.id) reset(got.id, route());
+    if (got.id) know(route(), { id: got.id, at: Date.now() });   // the newest now, before its state says so
     conv.fresh = false;
     conv.busy = true;      // until its own lines say so: the button shows Stop at once
     changed();
@@ -156,7 +217,7 @@ export async function stop() {
 export function fresh() {
   if (conv.busy) return toast("Claude is still on the last request", true);
   const id = conv.id;
-  reset(id);
+  reset(id, conv.source, false);
   conv.from = Infinity;      // its events aren't read again
   conv.loaded = true;
   conv.fresh = true;
@@ -173,7 +234,7 @@ export const latestAt = () => { const a = latest(); return a?.at ? a.ended || a.
 export function tileState() {
   const a = latest();
   if (hub) return a?.running ? `<span class="need"><i></i>Working</span>` : "<span>On the Hub</span>";
-  if (store.state?.cached) return "";
+  if (store.state?.cached || off) return "";
   if (!a?.id) return "<span>Ask anything</span>";
   // the state alone (#4414): a small tile has one line under its name, and the request and its answer are in the view
   if (a.running) return `<span class="need"><i></i>Working</span>`;
@@ -181,4 +242,8 @@ export function tileState() {
   return `<span>${how}</span>`;
 }
 
-subscribe(() => load());
+subscribe(() => {
+  const a = computerAsk();
+  if (a !== undefined) know("computer", a);
+  load();
+});

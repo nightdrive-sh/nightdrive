@@ -8,7 +8,8 @@
 // It opens over the page as a session's view does (detail.js, whose looks it shares: app.css .detail), a step in the
 // browser's history, closed by ←, Esc, Back or the swipe from the left edge.
 // With the computer off, in the app, the conversation is the Hub's (#4422, askdata.js): a line at its top says Claude
-// reaches only Tasks, Notes and Inbox there.
+// reaches only Tasks, Notes and Inbox there. The view shows the newer of the computer's and the Hub's conversations
+// (#5105): when it is the other machine's, a line says a request starts a new one where it goes.
 import { esc, store, subscribe, toast } from "./api.js";
 import { icon } from "./icons.js";
 import { glyph } from "./glyph.js";
@@ -20,7 +21,7 @@ import { filesHTML } from "./msgpics.js";
 import { onViewport } from "./keyboard.js";
 import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
-import { askClaude, conv, fileUrl, fresh, latestAt, onAsk, onHub, stop } from "./askdata.js";
+import { askClaude, conv, elsewhere, fileUrl, fresh, latestAt, onAsk, onHub, stop } from "./askdata.js";
 import { players } from "./media.js";
 import { when } from "./off.js";
 
@@ -117,7 +118,11 @@ function draw(first = false) {
   else if (conv.busy) parts.push(`<div class="ask-step thinking">${icon("bot", 16)}<span>Claude is working…</span></div>`);
   // Claude wasn't sure what you meant, or the request failed: said large over its answer, the field open (#3122)
   if (look) parts.push(`<div class="ask-look">${look === "unsure" ? "Claude asks: answer it below" : "It didn't go through: say it again below"}</div>`);
+  const host = esc(store.state?.host || "the computer");
+  const other = elsewhere();
   const html = (onHub() ? `<div class="ask-hub">${icon("cloud", 14)}<span>On the Hub: Tasks, Notes and Inbox only</span></div>` : "") +
+    (other === "hub" && conv.entries.length ? `<div class="ask-hub">${icon("cloud", 14)}<span>This one was on the Hub: a request starts a new one on ${host}</span></div>` : "") +
+    (other === "computer" && conv.entries.length ? `<div class="ask-hub">${icon("monitor", 14)}<span>This one was on ${host}: a request starts a new one on the Hub</span></div>` : "") +
     (parts.join("") || (onHub()
       ? `<div class="ask-empty">${icon("bot", 32, 1.5)}
     <p>${esc(store.state?.host || "The computer")} is off, so Claude answers on the Hub: add a task, find a note, look through the Inbox…</p></div>`
