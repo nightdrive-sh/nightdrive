@@ -40,7 +40,8 @@ Rectangle {
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: root.inset; Layout.rightMargin: 60
+            // The count's right edge on the rows' times' (Chat has no robot's corner to keep free, #5182)
+            Layout.leftMargin: root.inset; Layout.rightMargin: 20
             spacing: 8
             Text {
                 Layout.fillWidth: true
@@ -50,20 +51,37 @@ Rectangle {
                 font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.demibold
                 color: root.c.title
             }
+            // How many: a quiet rounded count at the heading's right (Jari, #5202), in place of a line under it. The
+            // channel's own count when it has more than the names known here, else those here; the tip says which
+            Rectangle {
+                id: count
+                visible: countText.text !== "0"
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: Math.max(22, countText.implicitWidth + 14); implicitHeight: 20
+                radius: 10
+                color: root.c.hover
+                Text {
+                    id: countText
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: (root.total > root.people.length ? root.total : root.hereCount).toLocaleString(Qt.locale(), "f", 0)
+                    font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
+                    font.features: { "tnum": 1 }
+                    color: root.c.dim
+                }
+                HoverHandler { id: countHover }
+                Tip {
+                    c: root.c; hovered: countHover.hovered
+                    x: parent.width - width; y: parent.height + 8
+                    text: root.total > root.people.length ? root.total + " people in the channel" : root.hereCount + " here"
+                }
+            }
             // No ✕ (Jari, #5182): the header's Users button and w close it; one pane at a time, ← back
             AppIconButton {
                 visible: root.onePane
                 c: root.c; glyph: "arrow-left"; tip: "Back"; keys: "w"; tipAlign: "right"
                 onClicked: root.closed()
             }
-        }
-        Text {
-            Layout.leftMargin: root.inset
-            Layout.topMargin: 4
-            text: root.total > root.people.length ? root.total + " people in the channel" : root.hereCount + " here"
-            textFormat: Text.PlainText
-            font.family: root.c.font; font.pixelSize: Theme.size.small
-            color: root.c.faint
         }
         ListView {
             id: list
@@ -89,8 +107,9 @@ Rectangle {
                         visible: !!row.modelData.head
                         x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 6
                         text: row.modelData.head ? row.modelData.head.toUpperCase() + " · " + row.modelData.count : ""
-                        font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
-                        font.letterSpacing: 0.6
+                        // The sidebar's headings' (AppNavSection: CHANNELS), so both sides read alike (Jari, #5202)
+                        font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold
+                        font.letterSpacing: 1.1
                         color: root.c.faint
                     }
                     radius: 7
