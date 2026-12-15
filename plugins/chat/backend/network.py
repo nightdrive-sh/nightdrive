@@ -276,9 +276,10 @@ class Network(threading.Thread):
             lines = self._lines(t["target"])       # a QUIET service is asked once a line of one's own is among them
             if t["target"].lower() in QUIET and t["target"].lower() not in self.asked:
                 continue
-            self.emit("conversation", nick=t["target"], latest=t["latest"])
-            self._history(t["target"], lines)
-            self.watch(t["target"])
+            nick = self.shown_name(t["target"], lines)
+            self.emit("conversation", nick=nick, latest=t["latest"])
+            self._history(nick, lines)
+            self.watch(nick)
         self.sess.send(f"WHOIS {self.sess.nick}")      # logged in? 330 tells (_track), whoever reserved the name
         self.nickname()
         self.names.burst()
@@ -299,6 +300,18 @@ class Network(threading.Thread):
                 return
             except (OSError, ircclient.IRCError):
                 delay = min(delay * 2, 60)
+
+    def shown_name(self, target, lines):
+        """A person's name as they last wrote it: soju's TARGETS gives it casefolded ("chanserv", "otso", #5199), the
+        lines have it as it came. Their own latest line first, else the name one last wrote to; the key stays lower."""
+        low = target.lower()
+        for ln in reversed(lines):
+            if ln["from"] != self.me and ln["from"].lower() == low:
+                return ln["from"]
+        for ln in reversed(lines):
+            if ln["from"] == self.me and ln["target"].lower() == low:
+                return ln["target"]
+        return target
 
     def _lines(self, target):
         """A conversation's latest lines; a service's greetings before one's own first line to it are left out (the

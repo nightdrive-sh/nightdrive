@@ -192,6 +192,12 @@ QtObject {
     function message(e) {
         const person = !isChannel(e.target)
         if (person && addConversation(e.network, e.target)) cmd({ cmd: "talk", network: e.network, nick: e.target })
+        // Their name as they write it now (#5199): the key is lower case, the name shown follows the person
+        if (person && e.from === e.target && e.from !== me
+                && conversations.some(c => c.id === idOf(e.network, e.target) && c.nick !== e.from)) {
+            conversations = conversations.map(c => c.id === idOf(e.network, e.target) ? Object.assign({}, c, { nick: e.from }) : c)
+            changed()
+        }
         const l = entry(e.network, e.target)
         if (!person && !channels.some(c => c.id === idOf(e.network, e.target))) return
         const line = { from: e.from, text: e.text, time: e.time || new Date().toISOString(), kind: e.kind, id: e.id }
