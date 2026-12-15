@@ -40,6 +40,9 @@ it.
 - soju has no mode that carries several networks over one connection. One connection lists them
   (`BOUNCER LISTNETWORKS`); chatting on one takes a connection bound to it (`BOUNCER BIND id` before `CAP END`).
   Chat keeps one per network it has channels on.
+- soju keeps the channels it joins again by itself (BouncerServ's `channel status`; on a connection bound to a network,
+  only that network's) from a client's JOIN, and drops one only on a client's PART: closing or killing Chat leaves them.
+  A channel the network put one on (Ergo's multiclient, a second login of the account) isn't kept: JOIN it all the same.
 - One's own message comes back (echo-message) a moment before soju has stored it, so `CHATHISTORY` right after a
   send may not have it yet: show the echo, don't reread.
 - soju 0.11's `SEARCH` wants `in=<target>`: searching everything is a loop over `CHATHISTORY TARGETS`.

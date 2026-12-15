@@ -323,9 +323,14 @@ class Session(_Conn):
 
     def join(self, channel):
         check_target(channel)
-        if channel.lower() in (c.lower() for c in self.joined):
-            return      # the server says nothing to a JOIN of a channel one is on
         self.send(f"JOIN {channel}")
+        if channel.lower() in (c.lower() for c in self.joined):
+            # On it upstream already, and nothing answers a second JOIN. Sent all the same: soju puts a channel in its
+            # own list, the one it joins again by itself and keeps with every client closed, only from a client's JOIN,
+            # not from one the network made: Ergo's multiclient puts a second login of an account on the first one's
+            # channels, as a move to the Hub does while this computer's soju is still on them (#5194)
+            self.events.extend(self.sync())
+            return
         got = self.until(lambda m: m.command == "JOIN" and m.nick == self.nick and m.params[0].lower() == channel.lower(),
                          fail=("403", "405", "471", "473", "474", "475", "477", "FAIL"))
         self.events.extend(got[:-1] + self.sync())     # the read marker that follows a JOIN

@@ -2,7 +2,8 @@
 """Chat with the Hub's soju (#5164), against testnet.py's soju over TLS as a Hub's is reached: two computers' chatd
 (each a home of its own, the same hub.json) see the same channels, history and read marker; one closed while a
 mention comes has it when opened again; a mention and a private line notify only without the window's focus, and
-not from a muted channel; a computer's own soju, with a name reserved on it, moves to the Hub's and is logged in there.
+not from a muted channel; a computer's own soju, with a name reserved on it, moves to the Hub's and is logged in there,
+its channels in the Hub's soju's own list (#5194).
 
 Skips itself where soju or Ergo isn't built (CI): plugins/chat/backend/build-poc.sh builds them.
 """
@@ -21,7 +22,7 @@ sys.path.insert(0, HERE)
 import hubconf  # noqa: E402
 import ircclient  # noqa: E402
 import testnet  # noqa: E402
-from chatd_test import Chatd, rnd, say  # noqa: E402
+from chatd_test import Chatd, rnd, saved_channels, say  # noqa: E402
 
 WHY = testnet.available()
 
@@ -171,6 +172,14 @@ class HubChatTest(unittest.TestCase):
             b = ircclient.Bouncer(hubconf.addr(hub), hub["user"], hub["password"])
             self.assertEqual(["testa"], [n["name"] for n in b.networks()])
             b.close()
+            # and its own list of channels, the one it joins again by itself with every Chat closed (#5194). TestA is
+            # Ergo with multiclient: the Hub's login lands on the channels the local soju is on, and only a JOIN sent
+            # all the same puts them on that list
+            self.assertEqual({("#lobby", "testa"): "joined", ("#moving", "testa"): "joined"},
+                             saved_channels(hubconf.addr(hub), hub["user"], hub["password"]))
+            d.stop()
+            self.assertEqual({("#lobby", "testa"): "joined", ("#moving", "testa"): "joined"},
+                             saved_channels(hubconf.addr(hub), hub["user"], hub["password"]), "kept with Chat closed")
         finally:
             d.stop()
             local.stop()

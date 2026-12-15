@@ -48,6 +48,25 @@ def rnd(prefix):
     return prefix + "".join(random.choice(string.ascii_lowercase) for _ in range(5))
 
 
+def saved_channels(addr, user, password):
+    """{(channel, network): status} from BouncerServ's `channel status` on a connection bound to no network: the
+    channels soju keeps in its database and joins again by itself, the list the Hub keeps with Chat closed (#5194)."""
+    import ircclient
+    b = ircclient.Bouncer(addr, user, password)
+    try:
+        b.send("PRIVMSG BouncerServ :channel status")
+        lines = [m.params[-1] for m in b.sync() if m.command in ("PRIVMSG", "NOTICE") and m.nick.lower() == "bouncerserv"]
+    finally:
+        b.close()
+    out = {}
+    for ln in lines:
+        name, _, status = ln.partition(" [")     # "#lobby/testa [joined]"; "No channel configured." when none
+        if "/" in name:
+            ch, _, net = name.rpartition("/")
+            out[(ch, net)] = status.rstrip("]")
+    return out
+
+
 class Chatd:
     """chatd.py in a process of its own, as the window runs it."""
 
@@ -188,6 +207,47 @@ class ChatdTest(unittest.TestCase):
             d.expect(lambda e: e["event"] == "history" and e["target"] == "#lobby", 30, "history")
             time.sleep(0.5)
             self.assertNotIn(("conversation", carol), [(e["event"], e.get("nick")) for e in d.seen])
+        finally:
+            d.stop()
+
+    def test_channels_stay_in_soju_with_chat_closed(self):
+        """#5194: a channel joined is in soju's own list (BouncerServ's `channel status`), so soju stays on it with
+        Chat closed, whichever way it closes: its stdin ending, or killed with the window (Qt.quit since #5190). Only
+        leaving it takes it off the list."""
+        home, env = self.fresh("keep")
+        user = env["CHAT_USER"]
+        nick = rnd("me")
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            d.expect(lambda e: e["event"] == "hello")
+            d.cmd(cmd="start", nick=nick, picks=[{"network": "testb", "name": "#kept"}])
+            d.expect(lambda e: e["event"] == "joined" and e["channel"] == "#kept", 30, "joined #kept")
+            d.cmd(cmd="join", network="testb", name="#leaving")
+            d.expect(lambda e: e["event"] == "joined" and e["channel"] == "#leaving", 30, "joined #leaving")
+            self.assertEqual({("#kept", "testb"): "joined", ("#leaving", "testb"): "joined"},
+                             saved_channels(self.net.addr, user, self.net.password))
+        finally:
+            d.stop()        # stdin closed: the window's end gone
+        self.assertEqual({("#kept", "testb"): "joined", ("#leaving", "testb"): "joined"},
+                         saved_channels(self.net.addr, user, self.net.password), "kept with Chat closed")
+
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            got = set()
+            while got != {"#kept", "#leaving"}:
+                got.add(d.expect(lambda e: e["event"] == "joined", 30, "joined again")["channel"])
+        finally:
+            d.p.kill()      # killed, not a word to soju
+            d.p.wait(10)
+        self.assertEqual({("#kept", "testb"): "joined", ("#leaving", "testb"): "joined"},
+                         saved_channels(self.net.addr, user, self.net.password), "kept with Chat killed")
+
+        d = Chatd(self.net, home, self.networks, env)
+        try:
+            d.expect(lambda e: e["event"] == "joined" and e["channel"] == "#leaving", 30, "joined again")
+            d.cmd(cmd="part", network="testb", name="#leaving")      # the sidebar's Leave (d)
+            d.expect(lambda e: e["event"] == "parted" and e["channel"] == "#leaving", 30, "left #leaving")
+            self.assertEqual({("#kept", "testb"): "joined"}, saved_channels(self.net.addr, user, self.net.password))
         finally:
             d.stop()
 
