@@ -118,7 +118,7 @@ pub struct Shared {
 pub struct Track {
     mix: TrackMix,
     inst: Box<dyn Instrument>,
-    /// Song notes sounding now, with the beat they end at
+    /// Song notes sounding now, with the beat they end at (both lists have room for every MIDI key: Track::new)
     sounding: Vec<(u8, f64)>,
     /// Notes from outside with a duration: key and samples left
     timed: Vec<(u8, usize)>,
@@ -128,7 +128,7 @@ impl Track {
     /// On the control side: the instrument set up and the lists given their room before the audio thread has it
     pub fn new(mix: TrackMix, mut inst: Box<dyn Instrument>) -> Self {
         inst.set_synth(&mix.synth);
-        Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(16) }
+        Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(128) }
     }
 }
 
@@ -168,6 +168,11 @@ impl Engine {
     /// Full (the control side has stopped reading) or gone, it is dropped here after all: rarely, and better than kept
     fn discard(&self, t: Trash) {
         let _ = self.trash.try_send(t);
+    }
+
+    #[cfg(test)]
+    pub fn track_ids(&self) -> Vec<u32> {
+        self.tracks.iter().map(|t| t.mix.id).collect()
     }
 
     fn find(&mut self, id: u32) -> Option<&mut Track> {

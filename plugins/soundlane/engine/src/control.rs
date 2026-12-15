@@ -49,11 +49,28 @@ impl Control {
         while self.trash.try_recv().is_ok() {}
     }
 
-    /// Never waits: a queue full means the audio thread has stopped (no sound card), and a command for it is lost anyway
-    pub fn send(&self, cmd: Cmd) {
+    /// Never waits: a queue full means the audio thread has stalled (no sound card, a long xrun), and the command is
+    /// lost. False then.
+    fn offer(&self, cmd: Cmd) -> bool {
         self.sweep();
-        if let Err(TrySendError::Full(_)) = self.tx.try_send(cmd) {
-            eprintln!("soundlane-engine: the audio thread isn't reading its commands");
+        match self.tx.try_send(cmd) {
+            Err(TrySendError::Full(_)) => {
+                eprintln!("soundlane-engine: the audio thread isn't reading its commands");
+                false
+            }
+            _ => true,
+        }
+    }
+
+    pub fn send(&self, cmd: Cmd) {
+        self.offer(cmd);
+    }
+
+    /// A lost Tracks or Track command leaves keys saying the engine has instruments it may not: forgotten, the next
+    /// project builds them all again (an id the engine has is replaced whole), so no track stays silent
+    fn send_tracks(&mut self, cmd: Cmd) {
+        if !self.offer(cmd) {
+            self.keys.clear();
         }
     }
 
@@ -78,7 +95,7 @@ impl Control {
             })
             .collect();
         let room = Vec::with_capacity(list.len());
-        self.send(Cmd::Tracks { list, room });
+        self.send_tracks(Cmd::Tracks { list, room });
     }
 
     pub fn set_track(&mut self, t: &Track) {
@@ -90,6 +107,30 @@ impl Control {
             i.set_synth(&t.synth);
             i
         });
-        self.send(Cmd::Track(Box::new(mix_of(t)), inst));
+        self.send_tracks(Cmd::Track(Box::new(mix_of(t)), inst));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::{self, Engine, Shared};
+
+    #[test]
+    fn a_track_lost_to_a_full_queue_comes_back_with_the_next_project() {
+        let (ce, ee) = engine::link();
+        let mut engine = Engine::new(48000.0, ee, Arc::new(Shared::default()));
+        let mut control = Control::new(ce, 48000.0, None);
+        let one = Project { tracks: vec![Track { id: 1, ..Track::default() }], ..Project::default() };
+        // The audio thread stalls: the queue fills, and the project with track 9 is lost
+        while control.offer(Cmd::Stop) {}
+        let mut two = one.clone();
+        two.tracks.push(Track { id: 9, ..Track::default() });
+        control.set_project(&two);
+        let (mut l, mut r) = (vec![0f32; 64], vec![0f32; 64]);
+        engine.render(&mut l, &mut r);
+        control.set_project(&two);
+        engine.render(&mut l, &mut r);
+        assert_eq!(engine.track_ids(), vec![1, 9]);
     }
 }

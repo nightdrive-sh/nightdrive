@@ -67,7 +67,8 @@ impl Synth {
             voices: [Voice::default(); VOICES],
             lfo_phase: 0.0,
             clock: 0,
-            held: Vec::with_capacity(16),
+            // Every MIDI key, so holding many never grows it on the audio thread
+            held: Vec::with_capacity(128),
         };
         s.apply_envs();
         s

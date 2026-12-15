@@ -111,3 +111,22 @@ fn edits_reach_the_audio_thread_without_allocating_there() {
     }
     assert!(swept > 0, "what the edits replaced was dropped on the control side");
 }
+
+#[test]
+fn a_chord_of_many_keys_plays_without_allocating() {
+    let sr = 48000.0;
+    let (ce, ee) = engine::link();
+    let mut engine = Engine::new(sr, ee, Arc::new(Shared::default()));
+    let control = &mut Control::new(ce, sr, None);
+    let mut mono = track(1, Kind::Synth, "808", &[]);
+    mono.synth.mono = true;
+    control.set_project(&song(vec![mono]));
+    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+    engine.render(&mut l, &mut r);
+    // More keys than a short list would hold, each previewed with a duration (timed) on a mono synth (held)
+    for key in 40..80 {
+        control.send(Cmd::NoteOn { track: 1, key, vel: 100, secs: Some(1.0) });
+    }
+    let (allocs, frees) = count(|| engine.render(&mut l, &mut r));
+    assert_eq!((allocs, frees), (0, 0), "allocations and frees on the audio thread");
+}
