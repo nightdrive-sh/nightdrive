@@ -75,7 +75,8 @@ Item {
                 id: nick
                 textFormat: Text.PlainText
                 text: root.line.from
-                font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
+                // The text's size, set apart by its weight (Jari, #5206)
+                font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
                 color: root.c.title
                 HoverHandler { cursorShape: root.line.mine ? Qt.ArrowCursor : Qt.PointingHandCursor }
                 TapHandler { onTapped: root.nickClicked(nick, root.line.from) }
