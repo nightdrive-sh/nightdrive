@@ -47,12 +47,47 @@ class Shown(unittest.TestCase):
         self.assertEqual(("quill", "~q", ""), realname.who_reply(m.params))
 
 
+class Chosen(unittest.TestCase):
+    """Cleared is kept apart from never chosen: a clear reaches every network, a new computer changes none."""
+
+    def test_cleared_and_never(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as base:
+            self.assertIsNone(hubconf.about(base))
+            hubconf.set_about("Builds keyboards", base)
+            self.assertEqual("Builds keyboards", hubconf.about(base))
+            hubconf.set_about("", base)
+            self.assertEqual("", hubconf.about(base))
+
+    def test_given_again_once_when_soju_tells_another(self):
+        sent = []
+        net = network.Network.__new__(network.Network)
+        net.d = type("D", (), {"nick": "me"})()
+        net.sess = type("S", (), {"send": lambda _, line: sent.append(line)})()
+        net.realname, net.resent = "Old words", ""
+        orig = hubconf.about
+        hubconf.about = lambda base=None: "New words"
+        try:
+            net.describe(again=True)            # soju reconnected with the old one
+            self.assertEqual(["SETNAME :New words"], sent)
+            net.realname = "New wor"            # a network that cuts it: answered cut, not sent again
+            net.describe(again=True)
+            self.assertEqual(1, len(sent))
+            hubconf.about = lambda base=None: None      # never chosen here: soju's left alone
+            net.resent, net.realname = "", "Old words"
+            net.describe(again=True)
+            net.describe()
+            self.assertEqual(1, len(sent))
+        finally:
+            hubconf.about = orig
+
+
 class Tracked(unittest.TestCase):
     """Others' realnames as lines bring them, told to the window only when they change what it has."""
 
     def setUp(self):
         self.told = []
-        self.net = type("N", (), {"me": "me", "info": {}, "key": "x", "realname": "",
+        self.net = type("N", (), {"me": "me", "info": {}, "key": "x", "realname": "", "recheck": False,
                                   "emit": lambda _, ev, **kw: self.told.append((ev, kw))})()
         t = self.t = network.Tracked.__new__(network.Tracked)
         t.net, t.nick, t.isupport, t.joined = self.net, "me", {}, {}
@@ -77,6 +112,21 @@ class Tracked(unittest.TestCase):
         self.assertEqual([{"hazel": "Hazel, photos"}, {"otso": "Otso in Tampere"}], self.realnames()[1:])
         t._track(ircclient.parse(":otso!~otso@h NICK otso_afk"))
         self.assertEqual("Otso in Tampere", t.realnames["otso_afk"])
+
+    def test_a_rename_carries_it_and_a_quit_forgets_it(self):
+        t = self.t
+        t._track(ircclient.parse(":otso!~o@h JOIN #x otso :builds keyboards"))
+        t._track(ircclient.parse(":alice!~a@h JOIN #x alice :Alice from Oulu"))
+        t._track(ircclient.parse(":otso!~o@h NICK otso_afk"))
+        self.assertEqual({"otso_afk": "builds keyboards"}, self.realnames()[-1], "told under the new name")
+        t._track(ircclient.parse(":alice!~a@h QUIT :bye"))
+        self.assertEqual({"alice": None}, self.realnames()[-1])
+        self.assertNotIn("alice", t.realnames)
+        t._track(ircclient.parse(":carol!~c@h JOIN #x carol :Carol from Turku"))
+        t._track(ircclient.parse(":carol!~c@h NICK otso_afk"))
+        self.assertEqual({"otso_afk": "Carol from Turku"}, self.realnames()[-1], "not the previous holder's")
+        t._track(ircclient.parse(":bob!~b@h NICK otso_afk"))       # bob's never known: otso_afk's is forgotten
+        self.assertEqual({"otso_afk": None}, self.realnames()[-1])
 
     def test_own_setname_is_kept(self):
         self.t._track(ircclient.parse(":me!~me@h SETNAME :Builds keyboards"))

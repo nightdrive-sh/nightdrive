@@ -27,7 +27,7 @@ it.
 - `ops.py`: a channel's operators (#5202), from NAMES's marks and MODE +o / -o, as `names`'s `ops` for the
   people panel's Ops.
 - `realname.py`: one's short description and others' (#5220), IRC's realname: what is hidden as saying nothing, one's own
-  cleaned; its lines are read in network.py.
+  cleaned, the lines that carry them (SETNAME, WHO) and the commands (who, about) for network.py and chatd.py.
 - `mention.py`: what notifies (a line naming you, one person's line), for chatd's signals and the Hub's notifier.
 - `networks.json`: the networks Chat knows, what others see of the computer there, the first start's places.
 - `ircclient.py`: the client. `Bouncer` lists and adds networks; `Session` is bound to one network (channels,
@@ -62,8 +62,8 @@ it.
 - One's realname (#5220): a bound client's `SETNAME` is stored as the network's and passed on where the network has
   `setname` (else soju connects there again to give it). soju 0.11 stores it but keeps the old one in memory:
   `LISTNETWORKS` says the old until soju restarts, and a BouncerServ `network update` (OFTC's connect-command) puts the
-  old back. The SETNAME soju sends a bound client on connecting has the one in use; Chat sends its own again at the
-  next connect where they differ.
+  old back, as does soju's next connection to the network. The SETNAME soju sends a bound client then has the one in
+  use; Chat gives its own again (once) where they differ.
 - soju answers a channel's `WHO` from its cache once it has one; `extended-join` and `setname` keep others' realnames
   current after that, so Chat asks `WHO` once per channel or person a connection, when the window shows them.
 - soju sends Web Push only to public addresses (it refuses loopback and private ones), so a receiver on this computer

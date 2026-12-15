@@ -139,7 +139,8 @@ QtObject {
         case "about": about = e.text; break
         case "realnames": {
             const m = Object.assign({}, realnames[net] || {})
-            for (const n in e.names) m[n.toLowerCase()] = e.names[n]
+            // null: unknown again (they left, or the name is someone else's now): asked anew when shown
+            for (const n in e.names) { if (e.names[n] === null) delete m[n.toLowerCase()]; else m[n.toLowerCase()] = e.names[n] }
             realnames = patch(realnames, net, m)
             changed(); break
         }

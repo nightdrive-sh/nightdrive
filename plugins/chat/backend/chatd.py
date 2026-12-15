@@ -151,7 +151,7 @@ class Chatd:
         self.own_servers()
         self.emit("hello", nick=self.nick, suggested=self.suggested, networks=self.shown_networks())
         self.emit("muted", keys=sorted(self.muted))
-        self.emit("about", text=hubconf.about())
+        self.emit("about", text=hubconf.about() or "")
         if self.nick:
             self.connect()
 
@@ -273,15 +273,6 @@ class Chatd:
     def about(self):
         """The realname to send (#5220): one's description, every computer's, else the nick as before."""
         return hubconf.about() or self.nick
-
-    def describe(self, text):
-        """One's description changed: kept for every computer, and given to every network now."""
-        text = realname.clean(text)
-        hubconf.set_about(text)
-        self.emit("about", text=text)
-        for net in list(self.nets.values()):
-            if net.sess:
-                net.do(net.describe, True)
 
     def network(self, key):
         net = self.nets.get(key)
@@ -566,7 +557,7 @@ class Chatd:
                 elif cmd == "directory":
                     self.directory()
                 elif cmd == "about":
-                    self.describe(c.get("value", ""))
+                    realname.choose(self, c.get("value", ""))
                 elif cmd == "who" and c["network"] in self.nets:
                     net = self.nets[c["network"]]
                     net.do(net.who, str(c["target"]))

@@ -86,17 +86,15 @@ def set_muted(key, on, base=None):
 
 
 def about(base=None):
-    """One's own short description (realname.py), "" when none."""
-    got = _read("settings.json", {}, base).get("about", "")
-    return got if isinstance(got, str) else ""
+    """One's own short description (realname.py): "" cleared, None never chosen (a computer new to it leaves the
+    networks' as they are, where a clear goes to them all)."""
+    got = _read("settings.json", {}, base).get("about")
+    return got if isinstance(got, str) else None
 
 
 def set_about(text, base=None):
     s = _read("settings.json", {}, base)
-    if text:
-        s["about"] = text
-    else:
-        s.pop("about", None)
+    s["about"] = text           # "" kept too: cleared, not never chosen
     write("settings.json", s, base)
 
 
