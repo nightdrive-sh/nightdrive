@@ -18,6 +18,8 @@ Item {
     implicitHeight: box.height + 32
     function focusField() { input.forceActiveFocus() }
     function write(t) { input.forceActiveFocus(); input.insert(input.cursorPosition, t) }
+    // Mention from a name's menu (#5227): "nick: " at the start, the cursor after all that is written
+    function mention(nick) { const r = Mention.address(input.text, nick); input.text = r.text; input.cursorPosition = r.cursor }
     readonly property bool typing: input.activeFocus
 
     Rectangle {

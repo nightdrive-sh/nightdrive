@@ -63,3 +63,13 @@ function rewrite(text, nicks) {
     }
     return out
 }
+
+// Mention from a name's menu (#5227): "nick: " goes at the field's start, before whatever is written there already,
+// and the cursor at the end, after all of it, ready to type on. Already addressed to them ("nick: ", "nick, "), the
+// text stays as it is. → { text, cursor }
+function address(text, nick) {
+    const t = text || ""
+    const head = t.slice(0, nick.length + 1).toLowerCase()
+    const out = head === nick.toLowerCase() + ":" || head === nick.toLowerCase() + "," ? t : nick + ": " + t.replace(/^\s+/, "")
+    return { text: out, cursor: out.length }
+}

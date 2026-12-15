@@ -459,7 +459,7 @@ ShellRoot {
             c: win.look
             onPicked: item => {
                 if (item.act === "message") win.talkTo(nick)
-                else if (item.act === "mention") { win.toField(); conv.field.text = nick + ": " + conv.field.text }
+                else if (item.act === "mention") { conv.field.mention(nick); win.toField() }
                 else if (item.act === "leave") win.leave()
                 else if (item.act === "password") chat.showPassword(item.net)
                 else if (item.act === "mute") chat.mute(store.picked, !chat.isMuted(store.picked))

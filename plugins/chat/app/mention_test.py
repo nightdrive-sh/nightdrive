@@ -85,6 +85,15 @@ class Typing(unittest.TestCase):
                          ["jallu", "jaana", "jake", "jarmo"])
         self.assertEqual(run("candidates(" + json.dumps(people) + ", '', {}, 'jari', 2)"), ["jaana", "jake"])
 
+    def test_address_from_the_menu_puts_the_cursor_after_it(self):
+        # #5227: Mention from a name's menu; the cursor at the end, after what was written already
+        cases = ["", "hello", "  hello", "jari: hi", "Jari, hi", "jari_: hi", "@jari hi"]
+        self.assertEqual(run(json.dumps(cases) + ".map(t => address(t, 'jari'))"),
+                         [{"text": "jari: ", "cursor": 6}, {"text": "jari: hello", "cursor": 11},
+                          {"text": "jari: hello", "cursor": 11}, {"text": "jari: hi", "cursor": 8},
+                          {"text": "Jari, hi", "cursor": 8}, {"text": "jari: jari_: hi", "cursor": 15},
+                          {"text": "jari: @jari hi", "cursor": 14}])
+
 
 if __name__ == "__main__":
     unittest.main()
