@@ -16,11 +16,30 @@ commands and the window runs those (Ops.qml).
 - Unlike `nightdrive files` (Claude's rules), this is the user's own hand: hidden files and folders outside home are
   theirs to move too. What the user can't write, the system refuses, and the error says so.
 """
-import errno, os, re, shutil, signal, stat, tempfile, time
+import ctypes, errno, os, re, shutil, signal, stat, tempfile, time
 from pathlib import Path
 
 CHUNK = 1 << 20              # bytes read and written at a time: a progress line between chunks at most every TICK
 TICK = 0.1                   # seconds between progress lines
+
+
+AT_FDCWD = -100
+RENAME_NOREPLACE = 1
+_libc = ctypes.CDLL(None, use_errno=True)
+
+
+def rename_noreplace(src, dst):
+    """src to dst, never over what is at dst"""
+    fn = getattr(_libc, "renameat2", None)
+    if fn is not None:
+        if fn(AT_FDCWD, os.fsencode(src), AT_FDCWD, os.fsencode(dst), RENAME_NOREPLACE) == 0:
+            return
+        err = ctypes.get_errno()
+        if err not in (errno.EINVAL, errno.ENOSYS):     # a disk without it (some network ones): checked by hand
+            raise OSError(err, os.strerror(err), str(src))
+    if os.path.lexists(dst):
+        raise OSError(errno.EEXIST, os.strerror(errno.EEXIST), str(dst))
+    os.rename(src, dst)
 
 
 class Refused(Exception):
@@ -42,6 +61,11 @@ def _on_term(*_):
 def watch_stop():
     """From here on SIGTERM stops a copy between chunks instead of killing it mid-write."""
     signal.signal(signal.SIGTERM, _on_term)
+
+
+def stopping():
+    """SIGTERM came since watch_stop(): a long run of changes stops before its next one"""
+    return _stop
 
 
 def valid_name(name):

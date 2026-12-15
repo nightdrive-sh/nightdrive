@@ -24,10 +24,12 @@ QtObject {
             property bool began: false
             property var last: null
             property string label: ""     // "Copying", "Moving": the progress toast's word
+            property var onProgress: null // (d) for each progress line, as well: a card's own bar (#5169)
             stdout: SplitParser {
                 onRead: line => {
                     let d
                     try { d = JSON.parse(line) } catch (e) { return }
+                    if (d.progress !== undefined && p.onProgress) p.onProgress(d)
                     if (d.progress !== undefined && p.label) {
                         const pct = d.total ? Math.floor(100 * d.progress / d.total) : 0
                         root.app.toast.show((d.label || p.label) + " " + d.name + " – " + pct + " %",
@@ -51,9 +53,9 @@ QtObject {
             }
         }
     }
-    function run(args, then, label) {
+    function run(args, then, label, onProgress) {
         const p = runner.createObject(root, { command: ["python3", app.helper, "--args-from", "-"], args: args,
-                                              then: then, label: label || "" })
+                                              then: then, label: label || "", onProgress: onProgress || null })
         p.running = true
     }
 

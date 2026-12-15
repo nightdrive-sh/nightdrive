@@ -7,40 +7,26 @@ nothing twice. Then it is made only while the disk is as the card showed it: the
 modified time; a folder's device and inode) in the same folder, resolved, so one changed, moved, replaced or reached
 through a link put there since is left alone, and the card says why. Nothing is ever written over: a move or rename
 is renameat2's RENAME_NOREPLACE (an existing name fails it, also one that came in the moment between), a new folder
-mkdir. A move stays on its disk. The trash is Files' own, which puts back."""
+mkdir. A move stays on its disk. The trash is Files' own, which puts back.
 
-import ctypes
+A conversion (#5169) is convert.py's, one picture after another with a progress line each, so a long one shows in the
+card and its toast and the toast's Stop ends it between pictures. One that fails is named and the rest go on. An
+original that was to go once converted goes right after its own new file is written and opens, never when it
+wasn't made. Undo removes the new files (only while each is the one made) and puts the originals back."""
+
 import errno
 import json
 import os
 from pathlib import Path
 
 import chat_offer
+import convert
 from chat_guard import files_rules
 import fsops
 import trash
 import trash_signal
 from files_chat import ChatError
-from fsops import Refused
-
-AT_FDCWD = -100
-RENAME_NOREPLACE = 1
-_libc = ctypes.CDLL(None, use_errno=True)
-
-
-def rename_noreplace(src, dst):
-    """src to dst, never over what is at dst"""
-    fn = getattr(_libc, "renameat2", None)
-    if fn is not None:
-        if fn(AT_FDCWD, os.fsencode(src), AT_FDCWD, os.fsencode(dst), RENAME_NOREPLACE) == 0:
-            return
-        err = ctypes.get_errno()
-        if err not in (errno.EINVAL, errno.ENOSYS):     # a disk without it (some network ones): checked by hand
-            raise OSError(err, os.strerror(err), str(src))
-    if os.path.lexists(dst):
-        raise OSError(errno.EEXIST, os.strerror(errno.EEXIST), str(dst))
-    os.rename(src, dst)
-
+from fsops import Refused, rename_noreplace
 
 def unchanged(item):
     """Why the path isn't as the card showed it; "" when it is"""
@@ -71,6 +57,21 @@ def make_folder(path, made):
     made.append(path)
 
 
+def converted(item, done):
+    try:
+        made = convert.convert(item["path"], item["format"], item.get("most"))
+    except convert.Failed as e:
+        raise Refused(str(e)) from None
+    done["converted"].append([made["path"], made["fp"]])
+
+
+def waited(item, made_now):
+    """Why an original that goes once converted can't go yet; "" when its new file is there and opens"""
+    if item["after"] not in made_now and chat_offer.state(item["oid"], item["after"]) != "accepted":
+        return f"kept, as its {Path(item['made']).name} isn't made"
+    return convert.opens(item["made"]) and f"kept, as its {Path(item['made']).name} doesn't open"
+
+
 def one(item, done):
     """Makes one change, adding what it did to done; Refused with why it wasn't made"""
     action = item["action"]
@@ -84,6 +85,13 @@ def one(item, done):
     why = unchanged(item)
     if why:
         raise Refused(why)
+    if action == "convert":
+        converted(item, done)
+        return
+    if action == "trash" and "after" in item:
+        why = waited(item, done["made_now"])
+        if why:
+            raise Refused(why)
     if action == "trash":
         result = trash.trash([item["path"]])
         if result.get("error"):
@@ -104,22 +112,34 @@ def one(item, done):
     done["moved"].append([item["to"], item["path"]])
 
 
-def accept(oid, which):
-    """{made, failed: [{n, from, why}], moved, made_folders, trashed, undo}: what was made of the proposal's change n,
-    or all that wait, in order"""
+def order(items):
+    """In the proposal's order, but an original that goes once converted right after its conversion"""
+    return sorted(items, key=lambda i: (i["after"], 1) if "after" in i else (i["n"], 0))
+
+
+def accept(oid, which, report=None):
+    """{made, failed: [{n, from, why}], moved, made_folders, trashed, converted, undo}: what was made of the
+    proposal's changes which (all that wait, or their n comma-separated), in order. report(done, total, name) before
+    each picture converted"""
     try:
         items = chat_offer.claim(oid, which)
     except ChatError as e:
         raise Refused(str(e)) from None
     if not items:
         raise Refused("That proposal has been answered already, or Claude replaced it.")
-    done = {"moved": [], "made": [], "trashed": []}
+    done = {"moved": [], "made": [], "trashed": [], "converted": [], "made_now": set()}
     results, failed = {}, []
+    pictures = sum(i["action"] == "convert" for i in items)
     try:
-        for item in sorted(items, key=lambda i: i["n"]):
+        for item in order(items):
+            if fsops.stopping():
+                break
+            if item["action"] == "convert" and report:
+                report(len(done["converted"]), pictures, Path(item["path"]).name)
             try:
-                one(item, done)
+                one(dict(item, oid=oid), done)
                 results[item["n"]] = ("accepted", "")
+                done["made_now"].add(item["n"])
             except Exception as e:      # noqa: BLE001  (any: the claim is given back below, and the rest goes on)
                 why = str(e) if isinstance(e, Refused) else (getattr(e, "strerror", None) or str(e))
                 results[item["n"]] = ("open", why)
@@ -127,26 +147,41 @@ def accept(oid, which):
     finally:
         # What wasn't reached (a signal, an error above) waits again rather than staying claimed for good
         for item in items:
-            results.setdefault(item["n"], ("open", "not made: try again"))
+            results.setdefault(item["n"], ("open", "stopped before it" if fsops.stopping() else "not made: try again"))
         chat_offer.settle(oid, results)
-    out = {"accepted": len(items) - len(failed), "failed": failed, "moved": done["moved"], "made": done["made"],
-           "trashed": done["trashed"]}
+    done.pop("made_now")
+    accepted = sum(r[0] == "accepted" for r in results.values())
+    out = {"accepted": accepted, "failed": failed, "moved": done["moved"], "made": done["made"],
+           "trashed": done["trashed"], "converted": [c[0] for c in done["converted"]]}
+    if fsops.stopping():
+        out["stopped"] = True
     if failed:
         f = failed[0]
         out["error"] = (f"Not made: {f['from']} ({f['why']})" if not out["accepted"] else
                         f"Made {out['accepted']}, not {len(failed)}: {f['from']} ({f['why']})")
-    if done["moved"] or done["made"] or done["trashed"]:
+    if done["moved"] or done["made"] or done["trashed"] or done["converted"]:
         out["undo"] = ["offer-back", json.dumps(done, ensure_ascii=True)]
     return out
 
 
 def back(step):
-    """offer-accept undone: the trashed put back, the moved moved back (the last first), the folders made removed
-    while they are empty. {moved, restored, left: [names not taken back]}"""
+    """offer-accept undone: the trashed put back, the moved moved back (the last first), the pictures converted
+    removed while each is the one made, the folders made removed while they are empty. {moved, restored, removed,
+    left: [names not taken back]}"""
     done = json.loads(step)
     restored = trash.restore(done.get("trashed", []))
     moved = fsops.move_back(done.get("moved", []))
     left = restored["left"] + moved["left"]
+    removed = []
+    for path, fp in done.get("converted", []):
+        try:
+            gone = convert.remove(path, fp)
+        except OSError:
+            gone = False
+        if gone:
+            removed.append(path)
+        else:
+            left.append(Path(path).name)
     for folder in reversed(done.get("made", [])):
         try:
             os.rmdir(folder)
@@ -154,4 +189,4 @@ def back(step):
             pass
         except OSError:
             left.append(Path(folder).name)
-    return {"moved": moved["moved"], "restored": restored["restored"], "left": left}
+    return {"moved": moved["moved"], "restored": restored["restored"], "removed": removed, "left": left}

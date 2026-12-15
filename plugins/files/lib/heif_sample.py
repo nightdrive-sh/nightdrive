@@ -3,7 +3,7 @@ box, with its turn as an irot property and, optionally, an EXIF orientation as w
 turn: a reader must apply one, not both). No tool here writes HEIC (ImageMagick has no HEIF, libheif no HEVC encoder),
 so the boxes are written by hand: ftyp, meta (hdlr, pitm, iinf, iloc, iprp with hvcC, ispe, irot), mdat.
 
-    heif_sample.py OUT.heic [--rotate 90] [--exif 6] [--size WxH]
+    heif_sample.py OUT.heic [--rotate 90] [--exif 6] [--size WxH] [--taken 'YYYY:MM:DD HH:MM:SS']
 
 The picture is a test card that tells its own way up: its top half red, the bottom blue, a white block top left.
 """
@@ -51,10 +51,17 @@ def hvcc(vps, sps, pps):
     return box(b"hvcC", head, bytes([3]), arrays)
 
 
-def exif(orientation):
-    """A TIFF header with one IFD entry, Orientation, after the 4-byte offset HEIF's Exif item starts with"""
-    tiff = b"MM" + struct.pack(">HI", 42, 8) + struct.pack(">H", 1) + struct.pack(">HHIHH", 0x0112, 3, 1,
-                                                                                   orientation, 0) + struct.pack(">I", 0)
+def exif(orientation, taken=None):
+    """A TIFF header after the 4-byte offset HEIF's Exif item starts with: IFD0 with Orientation and, given taken
+    ("YYYY:MM:DD HH:MM:SS"), a pointer to an Exif IFD with DateTimeOriginal, where an iPhone keeps it"""
+    entries = [struct.pack(">HHIHH", 0x0112, 3, 1, orientation or 1, 0)]
+    if taken:
+        entries.append(struct.pack(">HHII", 0x8769, 4, 1, 8 + 2 + 12 * 2 + 4))
+    tiff = b"MM" + struct.pack(">HI", 42, 8) + struct.pack(">H", len(entries)) + b"".join(entries) + struct.pack(">I", 0)
+    if taken:
+        sub_end = len(tiff) + 2 + 12 + 4
+        tiff += struct.pack(">H", 1) + struct.pack(">HHII", 0x9003, 2, 20, sub_end) + struct.pack(">I", 0)
+        tiff += taken.encode()[:19].ljust(19, b"0") + b"\0"
     return struct.pack(">I", 0) + tiff
 
 
@@ -65,7 +72,7 @@ def card(w, h):
     return corner * (h // 4) + red * w * (h // 2 - h // 4) + blue * w * (h - h // 2)
 
 
-def make(out, w=320, h=240, rotate=0, orientation=None):
+def make(out, w=320, h=240, rotate=0, orientation=None, taken=None):
     if not shutil.which("ffmpeg"):
         raise RuntimeError("ffmpeg is missing")
     with tempfile.TemporaryDirectory() as tmp:
@@ -78,7 +85,7 @@ def make(out, w=320, h=240, rotate=0, orientation=None):
     kinds = {(n[0] >> 1) & 0x3F: n for n in nals}
     vps, sps, pps = kinds[32], kinds[33], kinds[34]
     slices = b"".join(struct.pack(">I", len(n)) + n for n in nals if ((n[0] >> 1) & 0x3F) < 32)
-    ex = exif(orientation) if orientation else b""
+    ex = exif(orientation, taken) if orientation or taken else b""
 
     props = [hvcc(vps, sps, pps), full(b"ispe", 0, 0, struct.pack(">II", w, h))]
     if rotate:
@@ -114,7 +121,8 @@ if __name__ == "__main__":
     a.add_argument("--rotate", type=int, default=0)
     a.add_argument("--exif", type=int)
     a.add_argument("--size", default="320x240")
+    a.add_argument("--taken", help="EXIF DateTimeOriginal, YYYY:MM:DD HH:MM:SS")
     o = a.parse_args()
     w, h = map(int, o.size.split("x"))
-    make(o.out, w, h, o.rotate, o.exif)
+    make(o.out, w, h, o.rotate, o.exif, o.taken)
     sys.exit(0)

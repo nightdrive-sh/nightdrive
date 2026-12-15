@@ -6,7 +6,11 @@ pictures' plan and puts a stand-in `claude` there, for a test window.
 
 run() calls `files chat …` as Claude's tool server would (NIGHTDRIVE_MCP, the folders as Access gives them), and
 window() Files' helper as the window does (cli.py offer-accept, offer-back). show() writes what the window sent with
-the user's message, as `files chat say` would, without a Claude."""
+the user's message, as `files chat say` would, without a Claude.
+
+photos() adds an iPhone's pictures to Downloads for the conversions (#5169): HEICs (heif_sample.py, where ffmpeg has
+libx265) with their taken dates, an AVIF, a WebP, and a JPG by the WebP's name already. `chat_fixture.py HOME
+--convert` proposes converting them to JPG and trashing the originals, for a test window."""
 
 import json
 import os
@@ -68,7 +72,13 @@ def env(home, folders=None):
 def answer(r, what):
     if r.returncode:
         raise RuntimeError(f"{what}: {r.stderr.strip()}")
-    return json.loads(r.stdout) if r.stdout.strip().startswith("{") else r.stdout
+    # The window's helper prints progress lines before its answer (a conversion's): the last line is the answer
+    lines = r.stdout.strip().splitlines()
+    return json.loads(lines[-1]) if lines and lines[-1].startswith("{") else r.stdout
+
+
+def progress(r):
+    return [json.loads(line) for line in r.strip().splitlines()[:-1] if line.startswith("{")]
 
 
 def run(home, *args, stdin=None, folders=None):
@@ -78,13 +88,15 @@ def run(home, *args, stdin=None, folders=None):
     return answer(r, "files chat " + " ".join(args))
 
 
-def window(home, *args):
-    """Files' helper as the window runs it (Ops.qml): not Claude's, so no NIGHTDRIVE_MCP"""
+def window(home, *args, raw=False):
+    """Files' helper as the window runs it (Ops.qml): not Claude's, so no NIGHTDRIVE_MCP. raw: its stdout too"""
     e = env(home)
     for k in ("NIGHTDRIVE_MCP", "NIGHTDRIVE_MCP_OPTIONS"):
         e.pop(k)
-    r = subprocess.run(["python3", "-I", str(CLI), *args], cwd=home, env=e, capture_output=True, text=True, timeout=60)
-    return answer(r, "cli.py " + " ".join(args[:1]))
+    r = subprocess.run(["python3", "-I", str(CLI), *args], cwd=home, env=e, capture_output=True, text=True,
+                       timeout=180, stdin=subprocess.DEVNULL)
+    out = answer(r, "cli.py " + " ".join(args[:1]))
+    return (out, r.stdout) if raw else out
 
 
 def show(home, folder, selected=(), look=""):
@@ -112,6 +124,44 @@ def plan(home):
         {"action": "trash", "path": str(dl / "meeting-notes.md")}]})
 
 
+TAKEN = {"IMG_0546": "2024:05:06 07:08:09", "IMG_0547": "2024:05:06 07:12:40", "IMG_0548": "2024:05:07 18:30:00",
+         "IMG_0549": "2024:05:08 09:00:00"}
+
+
+def photos(home, heic=True):
+    """Downloads/IMG_0546–0549.heic (heic: where ffmpeg has libx265; turned on their side by irot and EXIF, as an
+    iPhone's), IMG_0550.avif, IMG_0551.webp and a JPG already by IMG_0551's name. The pictures made"""
+    import convert
+    import heif_sample
+    import gi
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf
+    dl = Path(home) / "Downloads"
+    dl.mkdir(parents=True, exist_ok=True)
+    made = []
+    if heic:
+        for n, (name, taken) in enumerate(TAKEN.items()):
+            heif_sample.make(dl / f"{name}.heic", 320, 240, 90 if n % 2 else 0, 6 if n % 2 else None, taken)
+            made.append(dl / f"{name}.heic")
+    card = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 200, 150)
+    card.fill(0x2040E0FF)
+    for name, fmt in (("IMG_0550.avif", "avif"), ("IMG_0551.webp", "webp")):
+        card.savev(str(dl / name), fmt, [], [])
+        made.append(dl / name)
+    convert.flatten(card).savev(str(dl / "IMG_0551.jpg"), "jpeg", [], [])
+    return made
+
+
+def convert_plan(home, heic=True):
+    """Every picture photos() made to JPG and its original to the trash once converted, as Claude proposes it"""
+    home = Path(home)
+    made = [str(p) for p in photos(home, heic)]
+    show(home, home / "Downloads", made)
+    run(home, "here")
+    return run(home, "propose", stdin={"changes": [{"action": "convert", "paths": made, "to": "jpg"},
+                                                   {"action": "trash", "paths": made}]})
+
+
 def stand_in(home):
     """A `claude` that does nothing, where Files looks for Claude Code, so a test window's panel shows (pictures)"""
     stub = Path(home) / ".local/bin/claude"
@@ -123,4 +173,5 @@ def stand_in(home):
 if __name__ == "__main__":
     # In a test window: nightdrive testwin -- bash -c 'python3 …/chat_fixture.py "$HOME" && exec …/files "$HOME/Downloads"'
     stand_in(sys.argv[1])
-    print(json.dumps(plan(build(sys.argv[1])), indent=1))
+    build(sys.argv[1])
+    print(json.dumps(convert_plan(sys.argv[1]) if "--convert" in sys.argv else plan(sys.argv[1]), indent=1))

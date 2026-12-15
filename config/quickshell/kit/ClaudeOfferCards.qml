@@ -4,8 +4,8 @@ import qs
 
 // What Claude proposes, over ClaudeChat's field (its `over`): a card for each proposal that waits, the newest last
 // (Calendar's #5132, Files' #5154). The app gives the card (`cardType`: a Component whose item has offer, busy, keyRow,
-// keyAt, signals accept(items) and drop(which), and press() and dropKey() for the keys) and what its buttons do (`acts`:
-// accept(offer, items), drop(offer, which), busy: the proposal under way).
+// keyAt, signals accept(items) and drop(which), press() and dropKey() for the keys, and optionally rows, those they go
+// through) and what its buttons do (`acts`: accept(offer, items), drop(offer, which), busy: the proposal under way).
 // The keys stay in the field, and ⏎ there never accepts: ⇧Tab takes them to the newest card's buttons, as Mail's
 // (#5133). ↑ ↓ (k j) go through its changes and the cards, ⏎ accepts the one the keys are on, d (Del) drops it, ← → (h l)
 // choose between the buttons under a card, Esc goes back.
@@ -27,7 +27,11 @@ Column {
         if (keyIndex < 0) { leave(); return }
         keyRow = Math.min(keyRow, open(keyIndex) - 1)
     }
-    function open(i) { return offers[i].items.filter(x => x.state === "open").length }
+    // The rows the keys go through: a card may show its own (Files' folds an original's trash into its conversion)
+    function open(i) {
+        const l = list.itemAt(i)
+        return l && l.item && l.item.rows !== undefined ? l.item.rows.length : offers[i].items.filter(x => x.state === "open").length
+    }
     function takeKeys() {
         if (!offers.length) return
         keyCard = offers[offers.length - 1].id

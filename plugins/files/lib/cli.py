@@ -37,7 +37,7 @@ the window closes (detached), and one that fails partway has "error" beside what
   version-peek SNAPSHOT PATH --slot SLOT [--size N] [--long]   peek of a version, fetched into the window's slot
   version-restore SNAPSHOT PATH [--replace]   beside the present one, or in its place   undo: trash it; version-back
   version-back PATH ID INODE   the version at PATH to the trash, the one it replaced (ID, INODE) back
-  offer-accept ID N|all        Claude's proposal made, one change or all that wait (chat_apply.py)   undo: offer-back
+  offer-accept ID N[,N…]|all   Claude's proposal made, some changes or all that wait (chat_apply.py)   undo: offer-back
   offer-back STEP              that undone
 
 `cli.py --args-from -` reads the command's arguments from stdin instead, separated by NUL (no NUL after the last, so
@@ -207,7 +207,10 @@ def run(a):
         return fsops.move_back(pairs(a.paths))
     if v in ("offer-accept", "offer-back"):
         import chat_apply                       # only here: it brings Claude's conversation in
-        return chat_apply.accept(a.id, a.which) if v == "offer-accept" else chat_apply.back(a.step)
+        if v == "offer-back":
+            return chat_apply.back(a.step)
+        fsops.watch_stop()                      # the toast's Stop ends a long conversion between pictures (#5169)
+        return chat_apply.accept(a.id, a.which, lambda *p: progress(*p, label="Converting"))
     if v == "restore":
         return trash.restore(a.ids)
     if v == "trash-list":
