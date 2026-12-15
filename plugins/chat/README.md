@@ -56,12 +56,8 @@ their networks, channels and reserved names the first time Chat opens, without a
 
 ## Notifications
 
-- A line naming you in a channel, or a message from one person, gives a notification while Chat's window isn't the
-  one you're using: Open shows the conversation. They are the signals `chat.mention` and `chat.message`, so
-  Notifications' rules and Do not disturb apply (`nightdrive rules mute default:chat.mention`). The text shows as it
-  was written, never as links or formatting.
-- With a Hub, your phone gets them too, from the Hub (Companion's notifications), a minute later and only if you
-  haven't read it on any device meanwhile.
+- A line naming you in a channel, or a message from one person, gives a notification while Chat's window isn't the one you're using: Open shows the conversation. They are the signals `chat.mention` and `chat.message`, so Notifications' rules and Do not disturb apply (`nightdrive rules mute default:chat.mention`). The text shows as it was written, never as links or formatting.
+- With a Hub, your phone gets them too, from the Hub (Companion's notifications), a minute later and only if you haven't read it on any device meanwhile.
 - ⋯ › Mute notifications on a channel or a conversation stops both, on every computer.
 - With Chat closed the desktop isn't told: the phone is, with a Hub, and the line waits in Chat.
 
