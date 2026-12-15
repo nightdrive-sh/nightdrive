@@ -191,6 +191,22 @@ class ReserveTest(unittest.TestCase):
         self.assertEqual(("code", ""), (f.last()["state"], f.last()["error"]))
         self.assertFalse([s for s in f.sent if "connect-command" in s])     # SASL there: no IDENTIFY
 
+    def test_a_success_misread_before_is_taken_up(self):
+        """Jari's OFTC name (15.12.2026): the success kept as an error, its password set anew and put back."""
+        f = self.net()
+        misread = reserve.said(OFTC_REGISTERED[:1])[:200]
+        f.names._set(state="offer", stage="register", account="aurora", email="a@example.test", error=misread)
+        f.names.burst()                                     # no password: still the offer
+        self.assertEqual("offer", f.last()["state"])
+        f.names._keep("aurora", "made-up-pw")
+        f.names.burst()
+        self.assertIn('PRIVMSG BouncerServ :network update oftc -connect-command "PRIVMSG NickServ :IDENTIFY '
+                      'made-up-pw aurora"', f.sent)
+        self.assertEqual("PRIVMSG NickServ :REVERIFY", f.sent[-1])
+        self.assertEqual(("browser", ""), (f.last()["state"], f.last()["error"]))
+        f.answer(OFTC_NEW_LINK)
+        self.assertTrue(f.last()["url"].endswith("madeup2"))
+
     def test_said_is_whole(self):
         self.assertEqual(OFTC_TAKEN[0], reserve.said(OFTC_TAKEN))
 

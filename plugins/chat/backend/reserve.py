@@ -160,6 +160,13 @@ class Names:
         """Connected again: what still waits for the user is shown again; a reply awaited when Chat closed isn't
         coming any more."""
         st = self.state
+        # A success read as a refusal before #5210 (OFTC's words, kept as the error): taken up as the success it was
+        # once its password is in names.json again (set anew with NickServ while still identified)
+        said_ = st.get("error", "")
+        if (st.get("state") == "offer" and REGISTERED.search(said_) and not REFUSED.search(said_)
+                and (self._secrets()[1].get(self.net.key) or {}).get("account") == st.get("account")):
+            self._registered(st, said_)
+            st = self.state
         if st.get("state") == "asking" and st.get("stage") == "check":     # closed while it checked: checked again
             st = {**st, "state": "code"}
         if st.get("state") == "asking" and st.get("stage") == "reverify":     # closed while it asked: asked again
