@@ -21,7 +21,7 @@ Canvas {
     property real viewY: 0
     property bool drums: false
     property color noteColor: c.primary
-    readonly property real ghostAlpha: 0.14
+    readonly property real ghostAlpha: 0.08
 
     renderStrategy: Canvas.Cooperative
     onRowsChanged: requestPaint()
