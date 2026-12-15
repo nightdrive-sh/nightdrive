@@ -66,8 +66,8 @@ Rectangle {
         case "asking": return "A moment."
         case "code": return "It went to " + name.email + " and comes in a minute or two: look in the spam folder too. Its link does the same: Chat sees it the next time it opens."
         case "link": return "It went to " + name.email + ". Once it's opened, Chat logs you in by itself whenever it connects."
-        case "browser": return "Open the page and finish there; " + netName + " also mails " + name.email
-            + ". From then on Chat logs you in by itself."
+        case "browser": return "The name is yours, and Chat logs you in by itself. To keep it, " + netName
+            + " asks you to solve a puzzle on its page, which shows you're a person; then press Done."
         case "done": return "Chat logs you in by itself whenever it connects: there's nothing to do on " + netName + "'s side."
             + " You need the password only to use the name from another app"
             + (name.keyring === "saved" ? ". It's in your keyring too, as “Chat: " + netName + " " + name.nick + "” (Passwords and Keys)."
@@ -114,6 +114,19 @@ Rectangle {
             text: root.mode === "taken" ? (root.nick.why || "") : root.name && root.name.error ? root.name.error : ""
             font.family: root.c.font; font.pixelSize: Theme.size.text
             color: root.c.danger
+        }
+        // The network's own words when Chat can't tell what they mean (#5210): shown whole, not as an error, as they
+        // may say it worked
+        Text {
+            visible: text !== "" && root.mode !== "taken"
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            lineHeight: 1.15
+            text: root.name && root.name.note ? root.name.note : ""
+            font.family: root.c.font; font.pixelSize: Theme.size.body
+            color: root.c.text
         }
         // The password, on the done card: in the mono font, selectable, with Copy beside OK
         TextEdit {

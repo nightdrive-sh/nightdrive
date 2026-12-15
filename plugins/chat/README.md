@@ -48,7 +48,7 @@ dal.net/kb 450 (read 14.12.2026); IRCnet: what its server showed of this compute
 - **Reserving it.** The first time you join a channel on a network, a card above the field offers to reserve your name there, so no one else uses it while you're away; on Libera it also hides your address, and from a VPN or a cloud computer Libera lets in only reserved names. You give an email address, then:
   - Libera, Rizon: type the code from the mail into the card, or open the mail's link (Libera's has one): the next time Chat opens it sees the name is yours.
   - DALnet: open the link in the mail.
-  - OFTC: one step is on its web page, which the card opens.
+  - OFTC: the name is yours at once; to keep it, solve the puzzle on the page the card opens (its link works for an hour, and Chat gets a new one when it's older), then press Done. OFTC has no SASL login, so soju sends NickServ's IDENTIFY each time it connects instead.
   - hackint: not in Chat yet. IRCnet, and EFnet (not in the list yet), have no way to reserve a name at all.
 - Chat makes the password and soju keeps it, so every connection after that logs in by itself: you never need the network's own pages or commands. Once the name is yours, the card shows the password with Copy, and it goes in your login keyring too (Passwords and Keys: "Chat: Libera aurora"); you need it only to use the name from another app. Later, ⋯ › Show the password. Not now on the offer means it isn't asked again; on the code, it is asked again the next time Chat opens, as the mail may still be on its way.
 - **A name someone else has.** Chat says so where it happens: on that network you're `aurora_` for the moment, and the card offers to pick another name there or keep that one. Your other networks keep the name you chose.

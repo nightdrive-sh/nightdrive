@@ -54,6 +54,8 @@ it.
 - A message to a nickname nobody has gets `401` back, passed on by soju: nothing is kept for later.
 - soju reads one's own `PRIVMSG NickServ :REGISTER <password> <email>` (and IDENTIFY) and saves it as the network's
   SASL PLAIN login, so the next connection logs in by itself. Its echo carries the password: never show it.
+- A network without SASL (OFTC) never uses that login: `network update <name> -connect-command "PRIVMSG NickServ
+  :IDENTIFY …"` makes soju identify on each connection instead (it reconnects the network once).
 - A name taken upstream gets a `_` from soju; a `NICK` from a bound client changes it upstream and in soju's network.
 - soju sends Web Push only to public addresses (it refuses loopback and private ones), so a receiver on this computer
   can't take them.

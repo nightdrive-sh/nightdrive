@@ -263,8 +263,10 @@ ShellRoot {
                 else if (action === "type") n.fieldText = value
                 else if (action === "submit") n.submit()
                 else if (action === "dismiss") chat.dismissName(n.network)
+                else if (action === "note") chat.names = chat.patch(chat.names, n.network, Object.assign({}, chat.names[n.network], { note: value }))
                 // The demo has no network to ask: a card in the state given (code, offer, done …), as it would be
-                else if (action === "card") chat.names = chat.patch(chat.names, n.network, { state: value, how: "code",
+                else if (action === "card") chat.names = chat.patch(chat.names, n.network, { state: value,
+                    how: value === "browser" ? "browser" : "code", note: "",
                     nick: chat.me, email: chat.me + "@example.com", error: "", url: "", keyring: "saved",
                     password: value === "done" ? "q7Rw2mXc9LpT4vKz8NbY3hJd" : "",      // gitleaks:allow (made up, for the demo picture)
                     why: "So no one else can use it on " + chat.networkName(n.network) + " while you're away." })
