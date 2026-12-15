@@ -3,9 +3,12 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// Chat's sidebar (#5147): the channels in one list, whatever network each is on, then a small divider and the
-// conversations with one person. No servers: a network's name shows small only beside a channel whose name another
-// shares. With no conversations yet, the divider isn't there either. Find a channel is the + at the title.
+// Chat's sidebar (#5147): the channels in one list, whatever network each is on, then the conversations with one
+// person, each group under a heading of the kit's (AppNavSection, as Tasks' Projects) that shows only while the group
+// has rows, so an empty one takes no room at all (#5191). "Private", not "Direct": IRC's own word for them (a private
+// message), and the services (ChanServ, SASLServ) that talk there aren't people one writes to directly. No servers: a
+// network's name shows small only beside a channel whose name another shares. Find a channel is the + at the title.
+// The keys go through Store's order, the rows alone, so they never land on a heading.
 AppSidebar {
     id: root
     required property QtObject store
@@ -24,6 +27,11 @@ AppSidebar {
         }
     ]
 
+    AppNavSection {
+        visible: root.chat.channels.length > 0
+        c: root.c
+        text: "Channels"
+    }
     Repeater {
         model: root.chat.channels
         ChatRow {
@@ -41,14 +49,10 @@ AppSidebar {
             TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.rowMenu(crow, crow.modelData.id) }
         }
     }
-    // The divider: the conversations with one person under it
-    Rectangle {
+    AppNavSection {
         visible: root.chat.conversations.length > 0
-        Layout.fillWidth: true
-        Layout.leftMargin: 26; Layout.rightMargin: 26
-        Layout.topMargin: 10; Layout.bottomMargin: 10
-        implicitHeight: 1
-        color: root.c.divider
+        c: root.c
+        text: "Private"
     }
     Repeater {
         model: root.chat.conversations

@@ -11,7 +11,7 @@ QtObject {
     // A conversation with one person as a phone's messages (bubbles) or the same as a channel (lines): to compare
     property string personLook: "bubbles"
 
-    // The channels, then the people: one list for the keys, which the sidebar draws with a divider between
+    // The channels, then the people: one list for the keys, which the sidebar draws under a heading each
     readonly property var rows: chat.channels.map(c => ({ id: c.id, person: false }))
         .concat(chat.conversations.map(c => ({ id: c.id, person: true })))
     readonly property int index: rows.findIndex(r => r.id === picked)
