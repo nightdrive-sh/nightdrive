@@ -10,13 +10,15 @@ changes.
 
 prints one JSON line per file it has a thumbnail for, {"path", "thumb"}, as each is ready: those in the cache first,
 then the ones drawn, a few at a time. Files of other kinds print nothing. Pictures are drawn with GdkPixbuf, a PDF's
-first page with pdftoppm and a video's frame with ffmpeg (the same kinds the preview draws, peek.py).
+first page with pdftoppm, a video's frame with ffmpeg and a 3MF's or STL's picture with model3d.py (the same kinds the
+preview draws, peek.py).
 """
 import hashlib, json, os, stat, subprocess, shutil, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
 
+import model3d
 from peek import IMAGES, VIDEOS
 
 SIZES = {"large": 256, "x-large": 512}
@@ -42,7 +44,8 @@ def uri(path):
 
 def kind(path):
     s = Path(path).suffix.lower()
-    return "image" if s in IMAGES else "pdf" if s == ".pdf" else "video" if s in VIDEOS else None
+    return ("image" if s in IMAGES else "pdf" if s == ".pdf" else "video" if s in VIDEOS
+            else "model" if s in model3d.MODELS else None)
 
 
 def names(path, size):
@@ -95,7 +98,9 @@ def _save(pb, out, u, st):
 
 
 def _render(path, k, px, tmpdir):
-    """A PDF's first page or a video's frame as a PNG in tmpdir; None when the tool is missing or fails"""
+    """A PDF's first page, a video's frame or a model's picture in tmpdir; None when the tool is missing or fails"""
+    if k == "model":
+        return model3d.picture(path, tmpdir)
     out = Path(tmpdir) / "frame.png"
     if k == "pdf":
         cmd = ["pdftoppm", "-png", "-f", "1", "-l", "1", "-singlefile", "-scale-to", str(px), str(path), str(out)[:-4]]

@@ -2,10 +2,10 @@ import QtQuick
 import qs
 import "Format.js" as Format
 
-// A file or folder in the grid (FileGrid): its thumbnail (Thumbs: a picture, a PDF's first page, a video's frame), or
-// its glyph large while there is none, and its name under it in two lines at most. The same hands as a list's row
-// (FileRow): a click picks it, a double click opens it, Ctrl-click and ⇧-click mark, a drag takes it out with the other
-// marked ones, and a folder's tile takes a drop. Marked it has the list's bar colour and a tick at its corner; cut, it is faded.
+// A file or folder in the grid (FileGrid): its thumbnail (Thumbs: a picture, a PDF's first page, a video's frame, a
+// 3D model's picture), or its glyph large while there is none, and its name under it in two lines at most. The same
+// hands as a list's row (FileRow): a click picks it, a double click opens it, Ctrl-click and ⇧-click mark, a drag
+// takes it out with the other marked ones, and a folder's tile takes a drop. Marked it has the list's bar colour and a tick at its corner; cut, it is faded.
 Rectangle {
     id: tile
     required property var modelData

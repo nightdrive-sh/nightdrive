@@ -7,6 +7,8 @@ or, for a kind Qt has no reader for (HEIC, AVIF), the picture drawn into the cac
 import contextlib, datetime, fcntl, hashlib, mimetypes, os, shutil, stat, subprocess, tempfile, time
 from pathlib import Path
 
+import model3d
+
 TEXT_BYTES = 8192            # the start of a text that the pane shows
 TEXT_LINES = 120
 LONG_BYTES = 262144          # and the big preview (Space), which scrolls
@@ -158,6 +160,49 @@ def rendered(p, st, kind):
                 out.touch()
             return None
     return str(out)
+
+
+def model_picture(p, st):
+    """A 3MF's or STL's picture in the cache (model3d.py: the 3MF's own thumbnail, else the model drawn), named like
+    rendered()'s; None when it has none. A model that can't be drawn leaves an empty file, so it isn't tried again
+    until it changes (#5213)"""
+    key = hashlib.sha1(f"{p}\0{st.st_size}\0{st.st_mtime_ns}".encode()).hexdigest()
+    folder = cache_dir() / "models"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def ready():
+        for ext in ("png", "jpg"):
+            f = folder / f"{key}.{ext}"
+            if f.exists():
+                return str(f) if f.stat().st_size else ""
+        return None
+
+    if (got := ready()) is not None:
+        return got or None
+    with _drawing(folder):
+        if (got := ready()) is not None:
+            return got or None
+        _keep_newest(folder)
+        _sweep_dirs(folder)
+        with tempfile.TemporaryDirectory(dir=folder, prefix=".draw-") as tmp:
+            made = model3d.picture(p, tmp)
+            if not made:
+                (folder / f"{key}.png").touch()
+                return None
+            out = folder / f"{key}{made.suffix}"
+            os.replace(made, out)
+            return str(out)
+
+
+def _sweep_dirs(folder):
+    """A drawing's own folder left by a peek stopped mid-draw (the next file picked)"""
+    now = time.time()
+    for d in folder.glob(".draw-*"):
+        try:
+            if now - d.stat().st_mtime > PART_AGE:
+                shutil.rmtree(d, ignore_errors=True)
+        except OSError:
+            pass
 
 
 def needs_decoding(p):
@@ -330,6 +375,8 @@ def peek(path, long=False):
         if needs_decoding(p):
             out["decoded"] = decoded(p, st, out["pixels"])     # None: the window says it can't show it
             out["pixels"] = _turned_as(out["pixels"], out["decoded"])
+    elif model3d.is_model(p):
+        out["picture"] = model_picture(p, st)
     elif t == "application/pdf" or p.suffix.lower() == ".pdf":
         out["picture"] = rendered(p, st, "pdf")
     elif t.startswith("video/") or p.suffix.lower() in VIDEOS:
