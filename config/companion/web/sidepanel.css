@@ -10,16 +10,22 @@
   body.side-hidden .side { display: none; }
 }
 /* A phone: a drawer from the right over the page, under the top bar, so its button closes it again. Out to the
-   screen's edge past the body's padding (its own instead); a scrim over the rest closes it on a tap. */
+   screen's edge past the body's padding (its own instead); a scrim over the rest closes it on a tap.
+   Closed, the drawer waits past the screen's right edge, and a hidden box still widens the page: it was 372 px wider
+   than the screen, so a swipe slid the tiles off and left them there (#5231). So the board reaches the screen's edges
+   (the body's padding as its own) and clips what is past them sideways: nothing to pan to. clip, not hidden, so the
+   board doesn't become a scroller and the page scrolls up and down as before. */
 @media (max-width: 600px) {
-  .board { position: relative; }
-  .side { position: absolute; z-index: 8; top: 0; bottom: 0; right: calc(-1 * max(16px, env(safe-area-inset-right)));
+  .board { position: relative; overflow-x: clip;
+           margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left)));
+           padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+  .side { position: absolute; z-index: 8; top: 0; bottom: 0; right: 0;
           width: min(340px, calc(100vw - 48px)); padding: 0 max(16px, env(safe-area-inset-right)) 0 14px;
           background: var(--bg); box-shadow: -12px 0 32px rgba(0, 0, 0, .5); overflow-y: auto;
           transform: translateX(calc(100% + 32px)); visibility: hidden;
           transition: transform .25s ease, visibility 0s .25s; }
   body.side-over .side { transform: none; visibility: visible; transition: transform .25s ease; }
-  .side-scrim { display: block; position: absolute; z-index: 7; inset: 0 -16px; background: rgb(0 0 0 / .5);
+  .side-scrim { display: block; position: absolute; z-index: 7; inset: 0; background: rgb(0 0 0 / .5);
                 opacity: 0; pointer-events: none; transition: opacity .25s; }
   body.side-over .side-scrim { opacity: 1; pointer-events: auto; }
   /* the drawer is narrower than the panel beside a column: a smaller microphone */
