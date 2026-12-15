@@ -45,6 +45,11 @@ VERIFIED = re.compile(r"logged in|verified|confirmed|activated|account created|n
 # Nothing registered: the name is someone's, the address or password wasn't taken, or it must wait
 REFUSED = re.compile(r"already (registered|exists)|is reserved|not available|not a valid|invalid"
                      r"|must (wait|be connected)|too (short|soon|weak)", re.I)
+TAKEN = re.compile(r"already (registered|exists)", re.I)
+# IDENTIFY's answers: OFTC "You are successfully identified as", Atheme "You are now identified for", Ergo "You're now
+# logged in as"; failures "Identify failed", "Invalid password", "Authentication failed"
+OWN = re.compile(r"identified (as|for)|logged in as|now recognized", re.I)
+NOT_OWN = re.compile(r"failed|invalid|incorrect|not identified", re.I)
 # OFTC's REVERIFY (#5210): "You're already verified." once its web page was done, else a new link
 VERIFIED_PAGE = re.compile(r"already verified", re.I)
 LINK_LIFE = 55 * 60     # seconds a web page's link is taken to work (OFTC's: an hour); a new one asked after
@@ -173,8 +178,9 @@ class Names:
             self._set(**{**st, "state": "browser"})
             st = self.state
         if st.get("state") == "asking":
+            # A REGISTER unanswered may still have registered: unclear, so a refusal of the next try is checked
             self._set(**{**st, "state": "offer" if st.get("stage") == "register" else "code",
-                         "error": "No answer came: try again."})
+                         "error": "No answer came: try again.", "unclear": st.get("stage") == "register" or st.get("unclear", False)})
         elif st.get("state") in ("code", "code-later") and st.get("account"):
             # Waiting for the code: the mail's link may have confirmed it while Chat was closed (#5175). NickServ is
             # asked first, and the code asked again only if it still waits (Not now on it: asked again too)
@@ -239,7 +245,10 @@ class Names:
         if now == "browser":
             # Done on the web page's step: asked whether it was (OFTC's REVERIFY), then the done card with the
             # password, as on a network that mails a code (#5210). A network that can't tell: taken as done
-            self.check_page() if self.conf.get("reverify") else self._done(st)
+            if self.conf.get("reverify"):
+                self.check_page()
+            else:
+                self._done(st)
             return
         later = "later" if now == "offer" else "code-later" if now in ("code", "asking") else "seen"
         self._set(**{**st, "state": later, "error": ""})
@@ -257,6 +266,9 @@ class Names:
         """The web page's step (OFTC): REVERIFY says "already verified" once it is done, else gives a new link.
         quiet: asked by Chat itself (it opened, or the link is old), so the card stays as it is meanwhile."""
         if self.pending:
+            if not quiet and self.pending["stage"] == "refresh":    # Done while Chat asked itself: the same answer
+                self.pending["stage"] = "reverify"
+                self._set(**{**self.state, "state": "asking", "stage": "reverify", "error": "", "note": ""})
             return
         self.net.sess.send("PRIVMSG NickServ :" + self.conf["reverify"])
         self._ask("refresh" if quiet else "reverify")
@@ -269,7 +281,10 @@ class Names:
         """A network without SASL (OFTC): soju sends NickServ's IDENTIFY on each connection instead. soju's network
         update reconnects it, once, right after the REGISTER."""
         line = self.conf["identify"].format(account=account, password=pw)
-        self.net.sess.send(f'PRIVMSG BouncerServ :network update {self.net.key} -connect-command "PRIVMSG NickServ :{line}"')
+        # soju's BouncerServ reads \ and " as escapes even in quotes (a nick may have a \). It replaces the network's
+        # connect-commands: Chat made this network, and sets none of its own there otherwise
+        cmd = ("PRIVMSG NickServ :" + line).replace("\\", "\\\\").replace('"', '\\"')
+        self.net.sess.send(f'PRIVMSG BouncerServ :network update {self.net.key} -connect-command "{cmd}"')
 
     # -- reserved
     def _done(self, st):
@@ -354,21 +369,44 @@ class Names:
                 self._done(st) if confirmed else self._set(**{**st, "state": "code", "stage": "verify", "error": ""})
         elif p["stage"] in ("reverify", "refresh"):
             url = URL.search(text)
-            if VERIFIED_PAGE.search(text):
+            if VERIFIED_PAGE.search(text) or (p["stage"] == "reverify" and p["lines"] and st.get("nudged")):
+                # Done, or Done again after it said not yet: the done card all the same, so the card (and Chat's
+                # asking every hour) can end (review of #5210)
                 self._done(st)
             else:
                 # Not done yet (or no answer): the card again, with the new link when one came. Asked by Chat
                 # itself, it says nothing; it asks again after LINK_LIFE, not at the next tick
-                told = p["stage"] == "reverify" and p["lines"]
+                note, error = st.get("note", ""), ""
+                if p["stage"] == "reverify" and p["lines"]:
+                    note = f"{name} doesn't see it done yet: open the page again, or press Done again to leave it."
+                elif p["stage"] == "reverify":
+                    note, error = "", f"{name} didn't answer: press Done again in a moment."
                 self._set(**{**st, "state": "browser", "url": url[0].rstrip(".,)") if url else st.get("url", ""),
-                             "linked": time.time(),
-                             "note": f"{name} doesn't see it done yet: open the page again." if told else st.get("note", "")})
+                             "linked": time.time(), "note": note, "error": error,
+                             "nudged": st.get("nudged") or bool(p["stage"] == "reverify" and p["lines"])})
         elif not p["lines"]:
-            self._set(**{**st, "state": "offer" if p["stage"] == "register" else "code",
-                         "error": f"{name} didn't answer: try again in a moment."})
+            self._set(**{**st, "state": "offer" if p["stage"] in ("register", "own") else "code",
+                         "error": f"{name} didn't answer: try again in a moment.",
+                         "unclear": p["stage"] in ("register", "own") or st.get("unclear", False)})
+        elif p["stage"] == "own":
+            # The name refused after an unclear try: one's own if its kept password logs in
+            if OWN.search(text) and not NOT_OWN.search(text):
+                self._registered(st, text)
+            else:
+                self._forget()
+                self._set(**{**st, "state": "offer", "unclear": False, "note": "",
+                             "error": f"{st.get('account', '')} is someone else's on {name}."})
         elif p["stage"] == "register":
             if REGISTERED.search(text) and not REFUSED.search(text):
                 self._registered(st, text)
+            elif TAKEN.search(text) and st.get("unclear"):
+                # Taken, after a try whose answer never came or wasn't understood: maybe by that try. Its password,
+                # the same one, tells: IDENTIFY with it (review of #5210)
+                k = self._secrets()[1].get(self.net.key) or {}
+                line = self.conf.get("identify", "IDENTIFY {account} {password}")
+                self.net.sess.send("PRIVMSG NickServ :" + line.format(account=k.get("account", ""), password=k.get("password", "")))
+                self._ask("own")
+                self._set(**{**st, "state": "asking", "stage": "own", "error": "", "note": ""})
             elif REFUSED.search(text) and not st.get("unclear"):
                 self._forget()
                 self._set(**{**st, "state": "offer", "error": said(p["lines"]) or f"{name} didn't take it."})

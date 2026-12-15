@@ -122,6 +122,38 @@ class ReserveTest(unittest.TestCase):
         f.names.show_password("card")
         self.assertEqual(f.kept()["password"], f.told[-1][1]["password"])
 
+    def test_oftc_page_can_be_left_and_done_is_never_silent(self):
+        f = self.net()
+        f.names.first()
+        f.names.reserve("a@example.test")
+        f.answer(OFTC_REGISTERED)
+        f.names.burst()                                     # Chat asks itself …
+        f.names.dismiss()                                   # … and Done meanwhile: Asking shown, one REVERIFY
+        self.assertEqual("asking", f.last()["state"])
+        self.assertEqual(1, f.sent.count("PRIVMSG NickServ :REVERIFY"))
+        f.names.pending["until"] = 0                        # no answer
+        f.names.tick()
+        self.assertIn("didn't answer", f.last()["error"])
+        f.names.dismiss()
+        f.answer(OFTC_NEW_LINK)
+        self.assertIn("doesn't see it done", f.last()["note"])
+        f.names.dismiss()                                   # Done again, still not done: left, no more asking
+        f.answer(OFTC_NEW_LINK)
+        self.assertEqual("done", f.last()["state"])
+        f.names._set(**{**f.names.state, "linked": 0})
+        n = len(f.sent)
+        f.names.tick()
+        self.assertEqual(n, len(f.sent))
+
+    def test_identify_is_escaped_for_soju(self):
+        f = self.net()
+        f.names.net.sess.nick = 'a\\b"'
+        f.names.first()
+        f.names.reserve("a@example.test")
+        pw = f.kept()["password"]
+        f.answer(OFTC_REGISTERED)
+        self.assertIn(f'-connect-command "PRIVMSG NickServ :IDENTIFY {pw} a\\\\b\\""', f.sent[-1 if "network" in f.sent[-1] else -2])
+
     def test_oftc_page_checked_by_chat_itself(self):
         """Chat opening, or the link getting old: REVERIFY asked without the card saying Asking."""
         f = self.net()
@@ -178,10 +210,36 @@ class ReserveTest(unittest.TestCase):
         self.assertNotIn("PRIVMSG BouncerServ :sasl reset", f.sent)
         f.names.reserve("a@example.test")                   # again: the same password
         self.assertIn(f"PRIVMSG NickServ :REGISTER {pw} a@example.test", f.sent)
-        # "already registered" after such words may be the first try's success: still not thrown away
+        # "already registered" after such words may be the first try's success: its password tells (review)
         f.answer(OFTC_TAKEN)
-        self.assertEqual("", f.last()["error"])
+        self.assertEqual(f"PRIVMSG NickServ :IDENTIFY {pw} aurora", f.sent[-1])
+        self.assertEqual("asking", f.last()["state"])
+        f.answer(["You are successfully identified as aurora."])
+        self.assertEqual("browser", f.last()["state"])
         self.assertEqual(pw, f.kept()["password"])
+        self.assertTrue([x for x in f.sent if "-connect-command" in x])
+
+    def test_unanswered_register_then_taken_is_checked(self):
+        """Review of #5210: a REGISTER whose answer never came may have registered; the next try's "already
+        registered" asks with IDENTIFY, and a failed one is someone else's."""
+        f = self.net()
+        f.names.first()
+        f.names.reserve("a@example.test")
+        f.names.pending["until"] = 0                        # no answer in time
+        f.names.tick()
+        self.assertTrue(f.names.state["unclear"])
+        f.names.reserve("a@example.test")
+        f.answer(OFTC_TAKEN)
+        self.assertIn("IDENTIFY", f.sent[-1])
+        f.answer(["Identify failed as aurora. You may have entered an incorrect password."])
+        self.assertEqual("offer", f.last()["state"])
+        self.assertIn("someone else's", f.last()["error"])
+        self.assertIsNone(f.kept())
+        # Chat closed while REGISTER was asked: unclear too
+        f.names.reserve("a@example.test")
+        f.names.pending = None
+        f.names.burst()
+        self.assertTrue(f.names.state["unclear"])
 
     def test_libera_success_still_asks_for_the_code(self):
         f = self.net("libera", {"name": "Libera", "reserve": {"how": "code"}})
