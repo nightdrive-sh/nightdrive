@@ -111,7 +111,7 @@ Rectangle {
             left: row.noIcon ? parent.left : slot.right; leftMargin: 16
             right: keyFrames.visible ? keyFrames.left : shortcut.visible ? shortcut.left : trailing.left; rightMargin: (row.modelData.kind === "key" ? 24 : 12) + (dot.visible ? 19 : 0) + (badge.visible ? badge.implicitWidth + 10 : 0) + (note.visible ? note.implicitWidth + 10 : 0)   // keybindings get more room before the keys (description is elided with …)
             verticalCenter: parent.verticalCenter
-            verticalCenterOffset: twoLines ? (subLine ? (row.plain ? -row.lineH / 2 : -9 - row.subGap / 2) - row.extraLines * row.lineH / 2 : -7) : 0
+            verticalCenterOffset: twoLines ? (subLine ? (row.plain ? -row.lineH / 2 : -9 - row.subGap / 2) - row.extraLines * row.lineH / 2 : -9) : 0
         }
         visible: !row.isQuote
         elide: Text.ElideRight
@@ -185,10 +185,12 @@ Rectangle {
         color: Theme.primary
         font { family: Theme.font; pixelSize: row.launcher.fontSize - 7; letterSpacing: 1 }
     }
-    Text {      // the description wraps (subMaxLines at most): the row grows with it
+    // The description wraps (subMaxLines at most): the row grows with it. An album's artist (one line of capitals)
+    // sits 2 px under the name and the pair 2 px higher: at -1 its capitals touched the name's descenders (#5171)
+    Text {
         id: subText
         visible: nameText.twoLines
-        anchors { left: nameText.left; right: nameText.right; top: nameText.bottom; topMargin: nameText.subLine ? row.subGap : -1 }
+        anchors { left: nameText.left; right: nameText.right; top: nameText.bottom; topMargin: nameText.subLine ? row.subGap : 2 }
         wrapMode: nameText.subLine ? Text.Wrap : Text.NoWrap
         maximumLineCount: row.modelData.subMax || row.view.subMaxLines
         lineHeightMode: Text.FixedHeight
