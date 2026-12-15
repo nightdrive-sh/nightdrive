@@ -52,6 +52,7 @@ COMMAND = re.compile(r"^/([A-Za-z]+)(?:\s+(.*))?$", re.S)     # /msg name text; 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 HUB_JOINED = os.path.expanduser("~/.config/nightdrive/hub.json")      # config/hub/lib/settings.py's: a Hub joined
 HUB_SYNC_WAIT = 30            # seconds the first sync of Chat's shared folder may take, on a computer new to it
+SLOW_CONNECT = 1.0            # past this the window says it is connecting (#5190: the Hub over tailscale takes ~0.1 s)
 
 
 def signal(topic, data):
@@ -170,13 +171,27 @@ class Chatd:
                 self.emit("status", text=f"Chat can't connect: soju didn't start ({e})")
                 return False
             self.addr = self.soju.addr
+        # A Hub asleep or out of reach (tailscale down) takes up to ircclient's TIMEOUT to say so: the window, open
+        # with an empty sidebar meanwhile, says why it waits rather than looking empty (#5190)
+        said = []
+
+        def connecting():
+            said.append(True)
+            self.emit("status", text="Connecting to Chat on your Hub…" if self.hub else "Connecting…", busy=True)
+        slow = threading.Timer(SLOW_CONNECT, connecting)
+        slow.daemon = True
+        slow.start()
         try:
             b = ircclient.Bouncer(self.addr, self.user, self.password)
             keys = [n.get("name") for n in b.networks()]
             b.close()
         except (OSError, ircclient.IRCError) as e:
+            slow.cancel()
             self.emit("status", text=f"Chat can't connect: {e}")
             return False
+        slow.cancel()
+        if said:
+            self.emit("status", text="")
         for k in keys:
             self.network(k)
         return True

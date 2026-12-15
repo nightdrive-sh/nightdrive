@@ -16,6 +16,7 @@ QtObject {
     readonly property bool started: me !== ""
     property bool loaded: false
     property string status: ""
+    property bool statusBusy: false     // connecting (#5190): the toast turns and stays until the next status
     property var channels: []
     property var conversations: []
     property int revision: 0
@@ -100,7 +101,7 @@ QtObject {
         case "hello":
             nets = e.networks; suggested = e.suggested; me = e.nick; loaded = true
             cmd({ cmd: "focus", on: focused }); break
-        case "status": status = e.text; break
+        case "status": statusBusy = !!e.busy; status = e.text; break
         case "muted": muted = e.keys; break
         case "down":       // never came up: the rows added for it would wait for ever
             channels = channels.filter(c => c.network !== net)

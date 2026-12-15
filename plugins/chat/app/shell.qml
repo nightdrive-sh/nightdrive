@@ -19,6 +19,9 @@ ShellRoot {
         implicitWidth: 1280
         implicitHeight: 800
         color: c.bg
+        // Closed is quit, as in every app (#5190): left running without a window, the next `chat` found no window to
+        // bring forward and killed and started it again, a wait of seconds; and chatd kept notifying with Chat closed
+        onClosed: Qt.quit()
 
         AppLook { id: c; compact: win.width < 900 }
         readonly property QtObject look: c
@@ -39,7 +42,11 @@ ShellRoot {
             function onOpened(id) { win.open(id, true) }
             // Opened again: the keys to the sidebar (the first start's field isn't there to take them)
             function onLoadedChanged() { if (chat.started) win.toSide(); else welcome.focusNow() }
-            function onStatusChanged() { if (chat.status) toast.show(chat.status) }
+            // Connecting stays shown, turning, until the connection is there ("" then) or says why it isn't (#5190)
+            function onStatusChanged() {
+                if (chat.status) toast.show(chat.status, { busy: chat.statusBusy })
+                else if (toast.busy) toast.hide()
+            }
             // Asked for in ⋯ (#5158): shown in the toast a while, copied only on Copy, and out of the clipboard's history
             function onPasswordShown(network, account, password) {
                 toast.show("Your password for " + account + " on " + chat.networkName(network) + ": " + password,

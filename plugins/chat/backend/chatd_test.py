@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -556,6 +557,39 @@ class ChatdTest(unittest.TestCase):
         self.assertTrue(all(len(p.encode()) <= 100 for p in parts))
         self.assertEqual(("word " * 200).split(), " ".join(parts).split())
         self.assertEqual(["äö" * 10], network.split("äö" * 10, 100))
+
+
+class SlowConnectTest(unittest.TestCase):
+    """#5190: a soju that doesn't answer (a Hub out of reach) is said as connecting, turning, after a second; hello
+    comes first, so the window shows at once. No soju needed: a socket that takes the connection and says nothing."""
+
+    def test_connecting_is_said(self):
+        import socket
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        tmp = tempfile.mkdtemp(prefix="chatd-slow-")
+        try:
+            with open(os.path.join(tmp, "state.json"), "w") as f:
+                json.dump({"nick": "someone"}, f)
+            nets = os.path.join(tmp, "networks.json")
+            with open(nets, "w") as f:
+                json.dump({"networks": {}}, f)
+            d = Chatd(types.SimpleNamespace(addr=f"127.0.0.1:{srv.getsockname()[1]}", user="u", password="p"), tmp, nets,
+                      {"CHAT_NO_SIGNALS": "1"})
+            try:
+                start = time.monotonic()
+                d.expect(lambda e: e["event"] == "hello", 5, "hello")
+                self.assertLess(time.monotonic() - start, 3)
+                e = d.expect(lambda e: e["event"] == "status", 5, "connecting")
+                self.assertTrue(e.get("busy"))
+                self.assertIn("Connecting", e["text"])
+            finally:
+                d.p.kill()
+                d.p.wait(5)
+        finally:
+            srv.close()
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

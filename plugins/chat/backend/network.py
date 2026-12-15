@@ -203,7 +203,7 @@ class Network(threading.Thread):
                 # New: added, and waited for, so the joins that follow reach it. One that doesn't come up is taken
                 # out of soju again, not left trying for ever. One soju has already is bound at once, up or not:
                 # its channels and history are there, and soju reconnects it by itself
-                self.emit("status", text=f"Connecting to {self.info.get('name', self.key)}…")
+                self.emit("status", text=f"Connecting to {self.info.get('name', self.key)}…", busy=True)
                 attrs = {"name": self.key, "host": self.info["host"], "port": str(self.info["port"]),
                          "tls": "1" if self.info.get("tls", True) else "0", "nickname": d.nick, "realname": d.nick}
                 net = {"id": b.add_network(**attrs)}
