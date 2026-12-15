@@ -111,18 +111,41 @@ class Curate(Home):
         with self.assertRaisesRegex(curate.Failed, "rate limiting"):
             curate.submit(self.ALBUMS, dry_run=True)
 
-    def test_undo_brings_the_list_back(self):
+    def test_undo_brings_the_list_back_and_keeps_not_for_me(self):
         data = self.home / ".local/share/deck"
         data.mkdir(parents=True)
-        (data / "curated.json").write_text('{"round": "old"}')
+        old = {"round": "2026-W49", "created": "old", "albums": []}
+        (data / "curated.json").write_text(json.dumps(old))
+        (data / "curated-history.json").write_text(json.dumps([{"uri": "u0", "round": "2026-W49", "rejected": False}]))
         snap = curate.snapshot()["snapshot"]
-        (data / "curated.json").write_text('{"round": "new"}')
-        (data / "curated-history.json").write_text("[1]")      # there was none before
-        curate.restore(snap)
-        self.assertEqual((data / "curated.json").read_text(), '{"round": "old"}')
-        self.assertFalse((data / "curated-history.json").exists())
+        # The write, then Not for me to one of its albums
+        (data / "curated.json").write_text(json.dumps({"round": "2026-W51", "created": "new", "albums": []}))
+        (data / "curated-history.json").write_text(json.dumps([
+            {"uri": "u0", "round": "2026-W49", "rejected": False},
+            {"uri": "u1", "round": "2026-W51", "rejected": False},
+            {"uri": "u2", "round": "2026-W51", "rejected": True}]))
+        curate.restore(snap, "new")
+        self.assertEqual(json.loads((data / "curated.json").read_text()), old)
+        self.assertEqual([h["uri"] for h in json.loads((data / "curated-history.json").read_text())], ["u0", "u2"])
         with self.assertRaises(curate.Failed):
-            curate.restore(str(self.home))
+            curate.restore(str(self.home), "new")
+
+    def test_undo_leaves_a_newer_list(self):
+        data = self.home / ".local/share/deck"
+        data.mkdir(parents=True)
+        snap = curate.snapshot()["snapshot"]
+        newer = '{"round": "2026-W51", "created": "newer", "albums": []}'
+        (data / "curated.json").write_text(newer)       # New list ran after Claude's
+        with self.assertRaisesRegex(curate.Failed, "newer list"):
+            curate.restore(snap, "claudes")
+        self.assertEqual((data / "curated.json").read_text(), newer)
+
+    def test_write_says_which_list(self):
+        data = self.home / ".local/share/deck"
+        data.mkdir(parents=True)
+        self.deck(f"cat >/dev/null; echo '{{\"round\": \"W\", \"created\": \"c1\", \"albums\": []}}' > {data}/curated.json; "
+                  "echo '{\"accepted\": []}'")
+        self.assertEqual(curate.submit(self.ALBUMS, dry_run=False)["list_created"], "c1")
 
 
 class Chat(Home):

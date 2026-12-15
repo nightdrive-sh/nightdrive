@@ -14,8 +14,14 @@ AppPanel {
     c: win.look
     onVisibleChanged: if (visible) forceActiveFocus()
     onOutsideTapped: setup.dismissSetup()
+    // With the Spotify app there the taste is Claude's beside the music: the offer goes once that pane can open (review
+    // of #5215: without a Claude it stays, and the toast says why)
+    function answer() {
+        if (setup.hasApp && win.claudeCan) setup.dismissSetup()
+        setup.startSetup()
+    }
     Keys.onPressed: e => {
-        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (setup.hasApp) setup.dismissSetup(); setup.startSetup() }
+        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) answer()
         else if (e.key === Qt.Key_Escape) setup.dismissSetup()
         e.accepted = true
     }
@@ -36,7 +42,7 @@ AppPanel {
         AppButton {
             c: root.c; large: true; strong: true; panelAnswer: true; glyph: "sparkles"; cap: "⏎"
             label: root.setup.hasApp ? "Tell Claude your taste" : root.setup.setupStarted ? "Open Claude again" : "Set up with Claude"
-            onClicked: { if (root.setup.hasApp) root.setup.dismissSetup(); root.setup.startSetup() }
+            onClicked: root.answer()
         }
         AppButton {
             c: root.c; large: true; quiet: true; panelAnswer: true; cap: "Esc"

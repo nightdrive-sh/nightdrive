@@ -6,9 +6,11 @@ from the conversation.
 
     curate.py check               stdin's JSON {"albums": [{artist, album, reason, genre}…]}: Deck's report of a dry
                                   run (accepted, rejected and why, unused, missing, searches_left); nothing is written
-    curate.py write               the same, written as Curated's list: Deck's report
+    curate.py write               the same, written as Curated's list: Deck's report, with list_created (the new list's)
     curate.py snapshot            before a write: copies of curated.json and curated-history.json, {"snapshot": DIR}
-    curate.py restore SNAPSHOT    back to those copies: the list before, and its history without the albums written
+    curate.py restore SNAPSHOT CREATED   the list before, while the one there is still the write's (CREATED), and the
+                                  history without the rows the write added; what the user said Not for me to stays,
+                                  and so does any other change to the history since (review of #5215)
 
 Errors go to stderr in words for a reader, with exit status 1: Claude reads them.
 """
@@ -79,10 +81,32 @@ def submit(given, dry_run):
         why = why[-1].removeprefix("deck: ") if why else f"exit status {res.returncode}"
         raise Failed(f"deck curate submit failed: {why}")
     try:
-        return json.loads(res.stdout)
+        report = json.loads(res.stdout)
     except ValueError:
         # A Deck whose report isn't JSON: its words as they are
-        return {"report": res.stdout.strip()}
+        report = {"report": res.stdout.strip()}
+    if not isinstance(report, dict):
+        report = {"report": report}
+    if not dry_run:
+        # Which list this wrote, for the undo: it takes back only this one, not a newer list made since
+        report["list_created"] = (load(data_dir() / "curated.json") or {}).get("created", "")
+    return report
+
+
+def load(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        raise Failed(f"Can't read {path}.")
+
+
+def put(path, data):
+    """Through a file beside it, so Deck and the window never read half of one"""
+    tmp = path.with_name(f".{path.name}.restore")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
 
 
 def snapshot():
@@ -100,20 +124,29 @@ def snapshot():
     return {"snapshot": str(copy)}
 
 
-def restore(name):
+def restore(name, created):
     copy = Path(name)
     # Only a copy this made: the undo's argument comes from the log
     if copy.parent != snapshots() or not copy.name.startswith("curated-") or not copy.is_dir():
         raise Failed("That isn't a copy of Curated this made, or it is gone (copies are kept for six hours).")
-    for name in FILES:
-        src, dst = copy / name, data_dir() / name
-        if src.exists():
-            # Through a file beside it, so Deck and the window never read half of one
-            tmp = dst.with_name(f".{name}.restore")
-            shutil.copy2(src, tmp)
-            tmp.replace(dst)
-        else:
-            dst.unlink(missing_ok=True)
+    data = data_dir()
+    now = load(data / "curated.json") or {}
+    # A newer list (New list, the weekly run, another of Claude's) is the user's now: undoing this one would lose it
+    if not created or now.get("created") != created:
+        raise Failed("Curated has a newer list since, so this one wasn't undone.")
+    before_list = load(copy / "curated.json")
+    before_history = load(copy / "curated-history.json") or []
+    history = load(data / "curated-history.json") or []
+    if not isinstance(history, list) or not isinstance(before_history, list):
+        raise Failed("Curated's history isn't a list, so nothing was undone.")
+    # The rows the write added go, unless the user has said Not for me to one since: Deck's check keeps that out
+    had = {(h.get("uri"), h.get("round")) for h in before_history if isinstance(h, dict)}
+    kept = [h for h in history if not isinstance(h, dict) or (h.get("uri"), h.get("round")) in had or h.get("rejected")]
+    put(data / "curated-history.json", kept)
+    if before_list is None:
+        (data / "curated.json").unlink(missing_ok=True)
+    else:
+        put(data / "curated.json", before_list)
     return {"restored": True}
 
 
@@ -127,9 +160,9 @@ def main(argv):
         return submit(given, dry_run=action == "check")
     if action == "snapshot" and len(argv) == 1:
         return snapshot()
-    if action == "restore" and len(argv) == 2:
-        return restore(argv[1])
-    raise Failed("usage: curate.py check | write | snapshot | restore SNAPSHOT")
+    if action == "restore" and len(argv) == 3:
+        return restore(argv[1], argv[2])
+    raise Failed("usage: curate.py check | write | snapshot | restore SNAPSHOT CREATED")
 
 
 if __name__ == "__main__":

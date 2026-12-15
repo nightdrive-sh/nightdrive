@@ -93,7 +93,7 @@ Item {
     // With the Spotify app there, only the taste is missing: that is Deck's own Claude's (#5215), beside the music, which
     // goes on knowing it, not a terminal's one-off session
     function startSetup() {
-        if (hasApp) { win.showClaude(true); return }
+        if (hasApp) { win.showClaude(true); return }    // says why when there is no Claude (ClaudeChat.turn)
         setupStarted = true
         Quickshell.execDetached([win.home + "/.local/bin/deck-window", "setup"])
     }

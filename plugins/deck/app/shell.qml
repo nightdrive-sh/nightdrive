@@ -95,10 +95,13 @@ ShellRoot {
         property bool claudeShown: false
         readonly property int claudeSidebarMin: 1180
         readonly property bool claudeHere: claude.can && !claudeShown
+        readonly property bool claudeCan: claude.can
         readonly property bool claudeCovers: claudeShown && nav.onePane
         readonly property bool claudeAsks: claude.ask !== null
         readonly property bool sidebarRoom: !claudeShown || width >= claudeSidebarMin || nav.sidebarChoice === true
         function showClaude(on) {
+            // Without a Claude (no Claude Code, no Tasks, or not asked yet) nothing would show: the sections stay, and why
+            if (on && !claude.can) { claude.turn(false, shown => { if (shown) win.showClaude(true) }); return }
             claudeShown = on
             if (on) Qt.callLater(claude.focusForward); else list.forceActiveFocus()
         }
