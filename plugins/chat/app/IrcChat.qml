@@ -120,7 +120,8 @@ QtObject {
     function changed() { revision++ }
     function entry(network, target) {
         const id = idOf(network, target)
-        if (!log[id]) log[id] = { network: network, target: target, lines: [], read: 0, marker: "", ids: {}, names: [], away: [], ops: [], voices: [] }
+        if (!log[id]) log[id] = { network: network, target: target, lines: [], read: 0, marker: "", ids: {}, names: [], away: [], ops: [], voices: [],
+                                     more: false, loading: false }
         return log[id]
     }
 
@@ -191,6 +192,7 @@ QtObject {
             break
         case "msg": message(e); break
         case "history": history(e); break
+        case "older": older(e); break
         case "marker": {
             const l = log[idOf(net, e.target)]
             if (l) { l.marker = e.time; l.read = Math.max(l.read, readUpTo(l)); changed() }
@@ -262,21 +264,51 @@ QtObject {
         const line = { from: e.from, text: e.text, time: e.time || new Date().toISOString(), kind: e.kind, id: e.id }
         if (push(l, line) && e.from !== me && e.kind !== "note" && e.text.trim()) arrived(idOf(e.network, e.target), e.from, e.text)
     }
-    // The latest lines, read up to the marker; the lines that came live meanwhile kept after them
+    // The latest lines (back to the read marker, history.py), read up to the marker; the lines that came live meanwhile
+    // kept after them, and the older pages scrolled to before (a reconnect's history) kept before them where they meet
     function history(e) {
         const l = entry(e.network, e.target)
         const ids = {}
         for (const m of e.lines) if (m.id) ids[m.id] = true
         const live = l.lines.filter(m => !m.id || !ids[m.id]).filter(m => !e.lines.length || m.time > e.lines[e.lines.length - 1].time)
+        const meet = e.lines.length ? l.lines.findIndex(m => m.id && ids[m.id]) : -1
+        const before = meet > 0 ? l.lines.slice(0, meet) : []
         // Read up to the marker; without one, up to what was seen here, and a channel just joined has nothing new
         const seenTo = l.read > 0 ? l.lines[l.read - 1].time : ""
-        l.lines = e.lines.concat(live)
+        l.lines = before.concat(e.lines, live)
         l.ids = {}
         for (const m of l.lines) if (m.id) l.ids[m.id] = true
+        l.more = before.length ? l.more : !!e.more
         l.marker = e.marker || (seenTo > l.marker ? seenTo : l.marker)
         l.read = e.marker || seenTo ? readUpTo(l) : isChannel(l.target) ? l.lines.length : 0
         changed()
     }
+    // Scrolled to the top (#5234): the page before the oldest line with soju's id, asked once at a time
+    function loadOlder(id) {
+        const l = log[id]
+        if (!l || !l.more || l.loading) return
+        const first = l.lines.find(m => m.id && m.time)
+        if (!first) { l.more = false; changed(); return }
+        l.loading = true
+        changed()
+        cmd({ cmd: "older", network: l.network, target: l.target, before: first.time })
+    }
+    // The page put before the lines; those already here (a burst sharing the oldest one's millisecond) go by their id.
+    // Every line added is older than where the user read to, so that place moves down by as many
+    function older(e) {
+        const l = log[idOf(e.network, e.target)]
+        if (!l) return
+        const added = e.lines.filter(m => !m.id || !l.ids[m.id])
+        for (const m of added) if (m.id) l.ids[m.id] = true
+        l.lines = added.concat(l.lines)
+        // Nothing read and no marker: the older lines are new too; a marker older than every line: read up to it
+        l.read = l.read > 0 ? l.read + added.length : l.marker ? readUpTo(l) : 0
+        l.loading = false
+        l.more = !!e.more && added.length > 0
+        changed()
+    }
+    function hasOlder(id) { return !!log[id] && log[id].more }
+    function loadingOlder(id) { return !!log[id] && log[id].loading }
     function readUpTo(l) {
         let n = 0
         while (n < l.lines.length && l.lines[n].time <= l.marker) n++

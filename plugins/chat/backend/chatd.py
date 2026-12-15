@@ -9,11 +9,11 @@ what happens comes back on stdout the same way ({"event": "msg", "network": …}
 opened again, it gets the channels, the people and their history from soju anew.
 
 Commands: start {nick, picks}, join/part {network, name}, send {network, target, text}, seen {network, target, time},
-talk/close {network, nick}, server {value: host[:port]} (one's own, #5197), unserver {network} (#5200), directory {}, focus {on}: whether the window has the keyboard (a mention or a
+talk/close {network, nick}, older {network, target, before} (the page before that time, #5234), server {value: host[:port]} (one's own, #5197), unserver {network} (#5200), directory {}, focus {on}: whether the window has the keyboard (a mention or a
 private line notifies only without it), mute {network, target, on}; one's name on a network (#5158): reserve {network, value: email},
 code {network, value}, dismiss {network}, password {network}, rename {network, value: nick}; about {value} (one's short
 description, #5220), who {network, target} (realnames of a channel's people or a person).
-Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, marker,
+Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, older, marker,
 conversation, failed, directory, networks, server, unserver, reserve, account, password, nick, muted, notify, about,
 realnames (README.md, the backend's).
 
@@ -473,6 +473,9 @@ class Chatd(Directory):
                     self.seen(c["network"], c["target"], c.get("time", ""))
                 elif cmd == "talk":
                     self.talk(c["network"], c["nick"])
+                elif cmd == "older" and c["network"] in self.nets:
+                    net = self.nets[c["network"]]
+                    net.do(net.older, str(c["target"]), str(c["before"]))
                 elif cmd == "close":
                     self.close(c["network"], c["nick"])
                 elif cmd == "server":

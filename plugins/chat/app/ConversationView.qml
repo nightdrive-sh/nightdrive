@@ -38,14 +38,24 @@ Item {
     property var lines: []
     property int shownCount: -1
     property string shownId: ""
+    property var shownFirst: null       // the oldest message drawn: another before it is an older page (#5234)
+    property bool settled: false        // placed where the user left off: only then does the top load older lines
+    property bool placing: false        // new lines given to the list put it at its top until placed: no load then
     function rebuild() {
         const msgs = chat.messages(id)
         if (id === shownId && msgs.length === shownCount) return
         const same = id === shownId
+        // The history came after the conversation opened: placed where the user left off, as on opening
+        const first = same && shownCount === 0 && msgs.length > 0
         // At the end, or the user's own line just sent, or what is wrong with it (#5202): the end, to see it
         const last = msgs.length ? msgs[msgs.length - 1] : null
         const end = list.atYEnd || list.contentHeight <= list.height || !!last && (last.from === chat.me || !!last.answer)
         const y = list.contentY
+        // An older page put before the lines (scrolled to the top): the place where the user left off moves down by
+        // as many, and the view stays on the line it showed
+        const grown = same && shownFirst && msgs.length && msgs[0] !== shownFirst ? msgs.indexOf(shownFirst) : -1
+        const anchor = grown > 0 && list.contentHeight > list.height ? topRow() : null
+        if (grown > 0) readAt += grown
         // The history came after the conversation opened (from soju, a moment later): where the user left off is
         // known only now. And one's own lines right after that place are read: no New line before what one just sent
         if (same && shownCount === 0 && msgs.length) readAt = chat.read(id)
@@ -53,17 +63,50 @@ Item {
         while (readAt < msgs.length && (msgs[readAt].from === chat.me || msgs[readAt].kind === "note")) readAt++
         shownId = id
         shownCount = msgs.length
+        shownFirst = msgs.length ? msgs[0] : null
+        placing = true
         lines = Lines.build(msgs, readAt, chat.me)
-        if (!same) Qt.callLater(arrive)
-        else Qt.callLater(() => { if (end) list.positionViewAtEnd(); else list.contentY = y })
+        if (!same || first) Qt.callLater(arrive)
+        else if (anchor) Qt.callLater(() => keep(anchor))
+        else Qt.callLater(() => { if (end) list.positionViewAtEnd(); else list.contentY = y; placing = false; nearTop() })
     }
     // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened
     property int readAt: 0
-    onIdChanged: { readAt = chat.read(id); rebuild(); info.open = false }
+    onIdChanged: { readAt = chat.read(id); settled = false; rebuild(); info.open = false }
     function arrive() {
         const i = lines.findIndex(l => l.type === "new")
         if (i > 0) list.positionViewAtIndex(i, ListView.Center); else list.positionViewAtEnd()
         if (visible) chat.seen(id)
+        settled = chat.messages(id).length > 0
+        placing = false
+        nearTop()
+    }
+    // The first message at the top of the view, counted from the end (the rows before it change with the page:
+    // a day's divider moves up, a burst may join its first line) and how far it is past the top
+    function rowKey(r) { return r ? r.type + "|" + (r.time || "") + "|" + (r.text || "").slice(0, 40) : "" }
+    function topRow() {
+        let i = Math.max(0, list.indexAt(list.width / 2, list.contentY + 1))
+        while (i < lines.length && lines[i].type !== "msg") i++
+        const item = i < lines.length ? list.itemAtIndex(i) : null
+        return item ? { key: rowKey(lines[i]), back: lines.length - i, off: list.contentY - item.y } : null
+    }
+    function keep(anchor) {
+        let n = lines.length - anchor.back
+        if (rowKey(lines[n]) !== anchor.key) {
+            const found = lines.findIndex(r => rowKey(r) === anchor.key)
+            if (found >= 0) n = found
+        }
+        n = Math.max(0, Math.min(lines.length - 1, n))
+        list.positionViewAtIndex(n, ListView.Beginning)
+        const item = list.itemAtIndex(n)
+        if (item) list.contentY = item.y + anchor.off
+        placing = false
+        nearTop()
+    }
+    // Half a screen from the top: the page before, while soju has more (IrcChat.loadOlder asks once at a time)
+    function nearTop() {
+        if (settled && !placing && list.contentY - (list.originY - list.topMargin) < list.height * 0.5 && chat.hasOlder && chat.hasOlder(id))
+            chat.loadOlder(id)
     }
     // One pane: j k pick rows without showing them, so they are seen once the conversation comes
     onVisibleChanged: if (visible && id) chat.seen(id)
@@ -81,7 +124,11 @@ Item {
     readonly property real columnMax: bubbles ? 760 : 720
     function colLeft(w) { return Math.max(26, Math.min((w - columnMax) / 2, header.nameItem.x)) }
     function colSpan(w) { return Math.max(0, Math.min(columnMax, w - colLeft(w) - 26)) }
-    function scroll(pages) { list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY + pages * list.height * 0.85)) }
+    // Up to the header too (where the history begins, #5234): it sits above the first line, before y 0
+    function scroll(pages) {
+        const top = list.originY - list.topMargin, bottom = list.originY + list.contentHeight - list.height
+        list.contentY = Math.max(top, Math.min(bottom, list.contentY + pages * list.height * 0.85))
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -135,19 +182,33 @@ Item {
             Layout.fillHeight: true
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            onContentYChanged: root.nearTop()
             // A short conversation sits at the foot, by the field, as in every messages app
             topMargin: Math.max(0, height - contentHeight)
             model: root.lines
-            // The calm word about privacy, first in a conversation with one person, where it scrolls away
+            // Where the history begins, or an older page coming (#5234), quietly at the top; then, in a conversation
+            // with one person, the calm word about privacy, where it scrolls away. The top line keeps its height either
+            // way, so the lines don't move when a page comes
             header: Item {
                 width: list.width
-                height: root.person ? privacy.height + 28 : 8
+                height: begins.height + (root.person ? privacy.height + 20 : 0)
+                Text {
+                    id: begins
+                    width: list.width; height: 30
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: (root.chat.revision, !root.chat.hasOlder || root.shownCount <= 0 ? ""
+                           : root.chat.loadingOlder(root.id) ? "Loading earlier messages…"
+                           : root.chat.hasOlder(root.id) ? "" : "The history begins here")
+                    font.family: root.c.font; font.pixelSize: Theme.size.caption
+                    color: root.c.faint
+                }
                 Row {
                     id: privacy
                     visible: root.person !== null
                     // Centred over the column the lines keep
                     x: root.colLeft(list.width) + (root.colSpan(list.width) - width) / 2
-                    y: 20
+                    y: begins.height + 6
                     spacing: 8
                     width: Math.min(implicitWidth, list.width - 48)
                     Text {

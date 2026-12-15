@@ -13,6 +13,7 @@ import re
 import threading
 import time
 
+import history
 import ircclient
 import ops
 import realname
@@ -35,7 +36,6 @@ def new_channel(info, channel):
         return f"{NEW_CHANNEL} To keep it yours, register it: {how.format(channel=channel)}"
     return f"{NEW_CHANNEL} To keep it yours, register it with the network's ChanServ, if it has one."
 
-HISTORY = 100            # lines of history per channel or person, on connecting
 # Services that speak unasked (#5193): ChanServ's greeting on a join, SaslServ's login lines, MemoServ, Global's news.
 # Their words become a conversation only once the user has written to one (/msg ChanServ REGISTER …); until then a
 # line about a channel ("[#chan] Welcome …") is a quiet line in that channel, and the rest is dropped. A network's
@@ -389,12 +389,13 @@ class Network(threading.Thread):
         for t in self.sess.people():
             if self.d.closed(self.key, t["target"], t["latest"]) or t["target"].lower() in SERVICES:
                 continue
-            lines = self._lines(t["target"])       # a QUIET service is asked once a line of one's own is among them
+            got = self._lines(t["target"])       # a QUIET service is asked once a line of one's own is among them
+            lines = got[0]
             if t["target"].lower() in self.quiet and t["target"].lower() not in self.asked:
                 continue
             nick = self.shown_name(t["target"], lines)
             self.emit("conversation", nick=nick, latest=t["latest"])
-            self._history(nick, lines)
+            self._history(nick, got)
             self.watch(nick)
         self.sess.send(f"WHOIS {self.sess.nick}")      # logged in? 330 tells (_track), whoever reserved the name
         self.nickname()
@@ -452,20 +453,17 @@ class Network(threading.Thread):
         return target
 
     def _lines(self, target):
-        """A conversation's latest lines; a service's greetings before one's own first line to it are left out (the
-        quiet line they made in a channel is for when they come, not history's)."""
-        lines = []
-        for m in self.sess._batch(f"CHATHISTORY LATEST {target} * {HISTORY}", "chathistory"):
-            if m.command in ("PRIVMSG", "NOTICE"):
-                ln = self.line(m, self.sess)
-                if ln and ln["kind"] != "note":
-                    lines.append(ln)
-        return lines
+        """A conversation's latest page of lines, and whether older ones are left (history.py)."""
+        return history.page(self, target)
 
-    def _history(self, target, lines=None):
-        lines = self._lines(target) if lines is None else lines
+    def _history(self, target, got=None):
         marker = self.sess.joined.get(target, "") if self.sess.ischannel(target) else self.sess.read_marker(target)
-        self.emit("history", target=target, lines=lines, marker=marker)
+        lines, more = history.opening(self, target, marker, *(got or (None, None)))
+        self.emit("history", target=target, lines=lines, marker=marker, more=more)
+
+    def older(self, target, before):
+        """Scrolled to the top: the page before the oldest line the window has (#5234)."""
+        history.older(self, target, before)
 
     # -- the window's commands (run on this thread through do())
     def join(self, channel):

@@ -5,9 +5,9 @@ too), which stays on the networks and keeps the history and the read markers. #5
 it.
 
 - `chatd.py`: what the window runs (`app/IrcChat.qml`). JSON lines both ways: commands on stdin (`start`, `join`,
-  `part`, `send`, `seen`, `talk`, `close`, `server`, `unserver`, `directory`, `reserve`, `code`, `dismiss`, `password`, `rename`, `about`, `who`), events on
+  `part`, `send`, `seen`, `talk`, `close`, `older`, `server`, `unserver`, `directory`, `reserve`, `code`, `dismiss`, `password`, `rename`, `about`, `who`), events on
   stdout (`hello`, `status`, `joined`, `parted`, `topic`, `names`, `member`, `away`, `here`, `msg`, `history`,
-  `marker`, `conversation`, `failed`, `directory`, `networks`, `server`, `unserver`, `reserve`, `account`, `password`, `nick`,
+  `older`, `marker`, `conversation`, `failed`, `directory`, `networks`, `server`, `unserver`, `reserve`, `account`, `password`, `nick`,
   `renamed`, `about`, `realnames`). It
   keeps the nickname and the conversations closed (`state.json`) and the search's list (`directory.json`, fetched
   straight from the networks with `list_direct`, at most once a day) in `~/.local/share/nightdrive/chat`.
@@ -15,6 +15,8 @@ it.
   and at once for a server just added or a network `networks.json` gained since the list was kept (#5221).
 - `network.py`: one thread per network, a Session bound to it; every line read tells the window what changed. It
   also tells what the network calls one (`nick`: a name taken there) and takes another (`rename`).
+- `history.py`: a conversation's history a page at a time (#5234): the latest 100 on opening, back to the read marker
+  when it is older (at most 1000), and the page before the oldest line shown when the window scrolls to the top.
 - `reserve.py`: a nickname reserved through NickServ for the user (#5158), as `networks.json`'s `reserve` says the
   network does it (a mailed code, a link, a web page, none). soju keeps the REGISTER's password as the network's SASL
   login by itself; NickServ's lines never reach the window.
