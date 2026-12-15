@@ -2,12 +2,17 @@
   <!-- Chat's app icon: Lucide's message-circle as a neon sign, made like Notes' and Mail's (near black, a glow under the
        line) in cyan and violet, apart from Notes' amber and Contacts' green -->
   <defs>
+    <clipPath id="tile"><rect width="512" height="512" rx="102"/></clipPath>
     <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ff2ff"/><stop offset=".5" stop-color="#7aa8ff"/><stop offset="1" stop-color="#b57aff"/></linearGradient>
     <filter id="glow" filterUnits="userSpaceOnUse" x="-8" y="-8" width="40" height="40"><feGaussianBlur stdDeviation="16"/></filter>
   </defs>
-  <rect width="512" height="512" fill="#16141f"/>
-  <g transform="translate(76 76) scale(15)" fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke-width="2.2" filter="url(#glow)" d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>
-    <path stroke-width="1.5" d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>
+  <!-- A rounded tile, a fifth of the side (#5170): the rect's own rx for Qt, whose SVG renderer ignores clip-path;
+       the clip keeps the glow within it everywhere else -->
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" rx="102" fill="#16141f"/>
+    <g transform="translate(76 76) scale(15)" fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke-width="2.2" filter="url(#glow)" d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>
+      <path stroke-width="1.5" d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>
+    </g>
   </g>
 </svg>

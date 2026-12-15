@@ -51,6 +51,11 @@ update() {
   local moved; moved=$(python3 -I "$scripts/ndsettings.py" migrate) || missed+=("Settings: nightdrive settings migrate")
   if [[ -n $moved ]]; then sed 's/^/    /' <<<"$moved"; else echo "    up to date"; fi
 
+  # The installed apps' icons: each app's install copied its icon once, so a changed one is copied again (#5170)
+  echo "==> App icons"
+  local icons; icons=$("$scripts/app-icons") || missed+=("App icons: $scripts/app-icons")
+  if [[ -n $icons ]]; then echo "    ${icons//$'\n'/ }"; else echo "    up to date"; fi
+
   # Fonts, ble.sh, GTK settings, default apps (the same steps as install.sh): what was added since this install
   echo "==> Fonts, ble.sh, GTK, default apps"
   "$repo/setup-user.sh" >/dev/null || { echo "    failed: run $repo/setup-user.sh to see why"; missed+=("Fonts, ble.sh, GTK: $repo/setup-user.sh"); }

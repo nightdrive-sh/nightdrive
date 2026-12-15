@@ -2,18 +2,23 @@
   <!-- Home's app icon: Lucide's house as a neon sign, made like Garage's and Forge's but in a lamp's warm amber, the
        colour of a light that is on in the window. The gradient is in user space, as Garage's -->
   <defs>
+    <clipPath id="tile"><rect width="512" height="512" rx="102"/></clipPath>
     <linearGradient id="neon" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#fff1c9"/><stop offset=".5" stop-color="#ffc861"/><stop offset="1" stop-color="#e8913a"/></linearGradient>
     <filter id="glow" filterUnits="userSpaceOnUse" x="-8" y="-8" width="40" height="40"><feGaussianBlur stdDeviation="16"/></filter>
   </defs>
-  <rect width="512" height="512" fill="#1e1b17"/>
-  <g transform="translate(76 76) scale(15)" fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
-    <g stroke-width="2.2" filter="url(#glow)">
-      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
-      <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-    </g>
-    <g stroke-width="1.5">
-      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
-      <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+  <!-- A rounded tile, a fifth of the side (#5170): the rect's own rx for Qt, whose SVG renderer ignores clip-path;
+       the clip keeps the glow within it everywhere else -->
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" rx="102" fill="#1e1b17"/>
+    <g transform="translate(76 76) scale(15)" fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
+      <g stroke-width="2.2" filter="url(#glow)">
+        <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
+        <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+      </g>
+      <g stroke-width="1.5">
+        <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
+        <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+      </g>
     </g>
   </g>
 </svg>
