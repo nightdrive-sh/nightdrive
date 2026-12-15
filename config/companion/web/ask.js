@@ -94,13 +94,14 @@ function entry(e, i, list) {
 // Each says where it came from and its licence; Save is the desktop's (the file stays on the computer).
 function cardsHtml(list) {
   if (!list.length) return "";
+  const here = !elsewhere();     // the other machine's files aren't reachable where requests go: the cards' words only
   return `<div class="ask-cards">${list.map(c => {
     const src = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(Cards.domain(c.url) || "Open")}</a>` : "";
     const lic = `<span class="lic ${Cards.licenceTone(c.licence)}">${esc(c.licence || "Licence unknown")}</span>`;
     let body = "";
-    if (c.type === "image" && c.file) body = `<a href="${esc(fileUrl(c.file))}" target="_blank" rel="noopener"><img src="${esc(fileUrl(c.file))}" alt="${esc(c.title)}"></a>`;
-    if (c.type === "sound" && c.file) body = players([{ type: c.mime || "audio/mpeg", url: fileUrl(c.file), name: c.file }]);
-    if (c.type === "file" && c.file) body = `<a class="file" href="${esc(fileUrl(c.file))}" target="_blank" rel="noopener">${icon("paperclip", 14)}${esc(c.file)}<span>${esc(Cards.size(c.size))}</span></a>`;
+    if (c.type === "image" && c.file && here) body = `<a href="${esc(fileUrl(c.file))}" target="_blank" rel="noopener"><img src="${esc(fileUrl(c.file))}" alt="${esc(c.title)}"></a>`;
+    if (c.type === "sound" && c.file && here) body = players([{ type: c.mime || "audio/mpeg", url: fileUrl(c.file), name: c.file }]);
+    if (c.type === "file" && c.file && here) body = `<a class="file" href="${esc(fileUrl(c.file))}" target="_blank" rel="noopener">${icon("paperclip", 14)}${esc(c.file)}<span>${esc(Cards.size(c.size))}</span></a>`;
     return `<div class="ask-card"><div class="t">${esc(c.title)}</div>${body}<div class="src">${src}${lic}</div></div>`;
   }).join("")}</div>`;
 }

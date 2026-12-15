@@ -142,7 +142,7 @@ class Ask:
         """The new lines' turns and ends, read from where the last look stopped"""
         got = self.seen.get(cid)
         if not got or size < got[0]:
-            got = self.seen[cid] = [0, "", "", 0, False]
+            got = self.seen[cid] = [0, "", "", 0, False, 0]
         if size == got[0]:
             return got
         with open(self._events(cid), "rb") as f:
@@ -158,19 +158,21 @@ class Ask:
             except ValueError:
                 continue
             if ev.get("type") == "nightdrive_turn":
-                got[1:] = [str(ev.get("prompt") or "")[:PROMPT_SHOWN], "", 0, True]
+                got[1:] = [str(ev.get("prompt") or "")[:PROMPT_SHOWN], "", 0, True, int(ev.get("at") or 0)]
             elif ev.get("type") == "nightdrive_end":
-                got[2:] = [str(ev.get("status") or ""), int(ev.get("at") or 0), False]
+                got[2:5] = [str(ev.get("status") or ""), int(ev.get("at") or 0), False]
         return got
 
     def state(self):
-        """For the state: {id, size, at, running, prompt, status} of the latest conversation, or {}"""
+        """For the state: {id, size, at, running, prompt, status, ended, turn} of the latest conversation, or {}.
+        turn: when its last request was made (ms), which orders it against the Hub's on the page (#5105): `at` and
+        `ended` move when a cut-off turn gets its end written long after (seal), or a title comes"""
         cid = self.current()
         if not cid:
             return {}
         try:
             st = os.stat(self._events(cid))
-            bytes_read, prompt, status, ended, running = self._scan(cid, st.st_size)
+            bytes_read, prompt, status, ended, running, turn_at = self._scan(cid, st.st_size)
         except OSError:
             return {}
         # A turn that ended without its end line (killed with the session, the machine off): --current writes it
@@ -181,7 +183,7 @@ class Ask:
             self.fixing = threading.Thread(target=self._current, daemon=True)
             self.fixing.start()
         return {"id": cid, "size": bytes_read, "at": int(st.st_mtime * 1000), "running": running,
-                "prompt": prompt, "status": status, "ended": ended}
+                "prompt": prompt, "status": status, "ended": ended, "turn": turn_at}
 
     def _current(self):
         try:

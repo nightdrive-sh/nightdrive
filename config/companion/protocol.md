@@ -414,7 +414,7 @@ and its cards deciding as on the desktop.
 
 The state's `ask`: `id` (the conversation), `size` (bytes of its `events.jsonl` read so far, whole lines), `at` (ms,
 its last change), `running`, `prompt` (the last request's start, 80 characters), `status` and `ended` (how and when the
-last turn ended: `done`, `error`, `timeout`, `cancelled`); `{}` before the first. As `size` grows, the page asks for the
+last turn ended: `done`, `error`, `timeout`, `cancelled`), `turn` (ms, when its last request was made); `{}` before the first. As `size` grows, the page asks for the
 new events:
 
 | Request | Answers |
@@ -441,11 +441,14 @@ it, the page asks for that every 20 s, every 1.5 s while a request runs (`web/as
 tile ("On the Hub") and the view says *On the Hub: Tasks, Notes and Inbox only*. Without one, the app answers `503`
 (or the Hub's machine `404`) and the tile stays dimmed. `429` past its requests a day.
 
-The view shows the newer of the two conversations by its last change (`at`, `ended`; `web/askpick.js`, #5105), not
+The view shows the newer of the two conversations by its last request (`turn`; `at` and `ended` without one, which a
+turn cut off and given its end on waking moves; `web/askpick.js`, #5105), not
 the one requests reach: a computer woken for a moment no longer puts its old conversation in place of the Hub's. The
 page keeps each machine's latest (`{ id, at, ended, status }`) and the shown one's entries in localStorage
 (`nightdrive.ask`), so it still shows with its machine out of reach; a request then goes with `fresh`, since that
-conversation can't go on on the other machine.
+conversation can't go on on the other machine. The Hub's answer to a request says `"hub": true`, so the page knows
+which machine took it as the app changes its route. A turn the other machine was in when it went is shown stopped (it is
+read whole again once its machine is back), without its cards' files or an unsure answer's *answer it below*.
 
 ## Cards
 

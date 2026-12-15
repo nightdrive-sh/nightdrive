@@ -43,7 +43,12 @@ function save() {
   keptSig = sig;
   try { localStorage.setItem(KEEP, sig); } catch { /* private mode, full: kept for this load only */ }
 }
+// A request's conversation, before its machine's state has it: a state looked at before (the old id, or none while the
+// new one starts) would put the other conversation back for a moment
+const GUESS_MS = 30000;
+let guess = null;     // { source, id, until }
 function know(source, ask) {
+  if (guess?.source === source && Date.now() < guess.until && ask?.id !== guess.id) return;
   const b = brief(ask);
   if (JSON.stringify(b) === JSON.stringify(kept[source] || null)) return;
   kept[source] = b;
@@ -58,8 +63,9 @@ const shown = () => pick(kept.computer, kept.hub, route());
 // Its state: the machine's own while requests reach it, else what was kept of it
 function latest() {
   const s = shown();
-  if (s && s === route()) return s === "hub" ? hub.ask : computerAsk();
-  return s ? kept[s] : null;
+  if (!s) return null;
+  const live = s !== route() ? null : s === "hub" ? hub.ask : computerAsk();
+  return live?.id === kept[s]?.id ? live : kept[s];      // a state before the request's (know) isn't the shown one
 }
 // The shown conversation is the other machine's: "computer" or "hub", else "" (the view says a request starts anew)
 export const elsewhere = () => { const s = shown(), r = route(); return s && r && s !== r ? s : ""; };
@@ -115,19 +121,20 @@ export const conv = {
   checkChanges() {},
   ended() {},
   reloadCards() { cardsWanted = true; },
-  // "unsure", "error" or "": the finished dictated request needs a look (#3122), shown large
-  look() { return this.busy || !Unsure ? "" : Unsure.look(this.entries, this.dictated, this.unsure); },
+  // "unsure", "error" or "": the finished dictated request needs a look (#3122), shown large; never the other
+  // machine's, which a request doesn't go on with
+  look() { return this.busy || !Unsure || elsewhere() ? "" : Unsure.look(this.entries, this.dictated, this.unsure); },
 };
 
 function reset(id, source = "", restore = true) {
   Object.assign(conv, { id, source, from: 0, entries: [], live: "", busy: false, dictated: false, unsure: false,
-                        turnAt: 0, cards: [], loaded: false });
+                        turnAt: 0, cards: [], loaded: false, whole: false });
   // what was kept of it: its machine out of reach shows that, and its own goes on reading from where it was (one cut
   // to its latest entries is read whole again there)
   const k = kept.conv;
   if (restore && id && k?.id === id && k.source === source && Array.isArray(k.entries) && !(k.cut && source === route())) {
     Object.assign(conv, { from: Number(k.from) || 0, entries: k.entries, cards: Array.isArray(k.cards) ? k.cards : [],
-                          dictated: !!k.dictated, unsure: !!k.unsure, loaded: true });
+                          dictated: !!k.dictated, unsure: !!k.unsure, loaded: true, whole: !!k.cut });
   }
 }
 
@@ -145,12 +152,22 @@ async function load() {
   const source = shown(), want = latest();
   if (elsewhere() !== wasElsewhere) { wasElsewhere = elsewhere(); changed(); }   // the view's line about it
   if (loading || !Events || !want?.id) return;
-  if (want.id !== conv.id || source !== conv.source) {
+  // read whole again where its machine serves it: one left in a turn, or kept cut (`whole`)
+  if (want.id !== conv.id || source !== conv.source || (conv.whole && source === route())) {
     reset(want.id, source);
     conv.fresh = false;
     if (source !== route()) changed();
   }
-  if (source !== route()) return;        // the other machine's: only what was read of it (it doesn't serve it)
+  if (source !== route()) {              // the other machine's: only what was read of it (it doesn't serve it)
+    if (conv.busy || conv.live !== "") {
+      // a turn it was in when its machine went: what came of it, stopped here, so the view can ask the other
+      conv.flush();
+      conv.update(e => e.kind === "step" && e.state === "run", () => ({ state: "stop" }));
+      Object.assign(conv, { busy: false, whole: true });
+      changed();
+    }
+    return;
+  }
   if (want.size <= conv.from && conv.loaded) return;
   loading = true;
   try {
@@ -188,15 +205,21 @@ export async function askClaude(text, dictated = false, attach = []) {
   const words = String(text || "").trim();
   if (!words && attach.length) toast("Say what to ask about the picture");
   if (!words) return false;
+  const to = route(), other = !!elsewhere();     // as it was sent: the route may change before the answer
   try {
     const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" },
                                        // the other machine's conversation shown: it can't go on here, so one starts
-                                       body: JSON.stringify({ text: words, dictated, fresh: conv.fresh || !!elsewhere(),
+                                       body: JSON.stringify({ text: words, dictated, fresh: conv.fresh || other,
                                                             ...(attach.length ? { attach } : {}) }) });
     const got = await r.json().catch(() => ({}));
     if (!r.ok) { toast(got.error || `It didn't work (${r.status})`, true); return false; }
-    if (got.id && got.id !== conv.id) reset(got.id, route());
-    if (got.id) know(route(), { id: got.id, at: Date.now() });   // the newest now, before its state says so
+    // the machine that answered: the Hub's says so; else by the conversation it went on with, else where it was sent
+    const by = got.hub === true || got.id === kept.hub?.id ? "hub" : got.id === kept.computer?.id ? "computer" : to || "computer";
+    if (got.id) {
+      guess = { source: by, id: got.id, until: Date.now() + GUESS_MS };
+      know(by, { id: got.id, at: Date.now() });       // the newest now, before its state says so
+    }
+    if (got.id && (got.id !== conv.id || conv.source !== by)) reset(got.id, by);
     conv.fresh = false;
     conv.busy = true;      // until its own lines say so: the button shows Stop at once
     changed();

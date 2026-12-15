@@ -67,7 +67,7 @@ class State(Base):
         with open(os.path.join(self.dir, CID, "events.jsonl"), "a") as f:
             f.write(json.dumps(END) + "\n")
         got = self.ask.state()
-        self.assertEqual((got["running"], got["status"], got["ended"]), (False, "done", 2))
+        self.assertEqual((got["running"], got["status"], got["ended"], got["turn"]), (False, "done", 2, 1))
         self.assertEqual(got["size"], os.path.getsize(os.path.join(self.dir, CID, "events.jsonl")))
 
     def test_a_half_written_line_waits(self):

@@ -114,7 +114,7 @@ class HubAsk(ask.Ask):
             raise ask.AskError(429, "The Hub's Ask Claude has had its %d requests today" % self.counter.limit)
         if not self.runner.start(cid, text, name, resumed):
             raise ask.AskError(409, "Claude is still on the last request")
-        return {"id": cid}
+        return {"id": cid, "hub": True}      # the page knows which machine answered (#5105)
 
     def cancel(self):
         self.runner.cancel()

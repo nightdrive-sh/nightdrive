@@ -28,6 +28,7 @@ const cut = P.trim(big, 1500);
 console.log(JSON.stringify({
   newer_hub: P.pick({ id: "c", at: 100 }, { id: "h", at: 200 }, "computer"),
   newer_computer: P.pick({ id: "c", at: 100, ended: 300 }, { id: "h", at: 200 }, "hub"),
+  sealed: P.pick({ id: "c", at: 900, ended: 900, turn: 100 }, { id: "h", at: 200 }, "computer"),
   tie: [P.pick({ id: "c", at: 5 }, { id: "h", at: 5 }, "hub"), P.pick({ id: "c", at: 5 }, { id: "h", at: 5 }, "")],
   one: [P.pick(null, { id: "h", at: 1 }, "computer"), P.pick({}, null, "hub"), P.pick(null, null, "hub")],
   brief: [P.brief({ id: "h", at: 1, size: 9, running: true, prompt: "p" }), P.brief({})],
@@ -42,7 +43,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const [dir, keptFile, phase] = process.argv.slice(1);
 const store = JSON.parse(readFileSync(keptFile, "utf8"));
 globalThis.localStorage = { getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); } };
-globalThis.MACHINE_OFF = phase !== "reload-on";
+globalThis.MACHINE_OFF = !["reload-on", "mid-turn"].includes(phase);
 globalThis.document = { body: { classList: { contains: c => c === "machine-off" && globalThis.MACHINE_OFF,
                                              toggle() {}, remove() {} } } };
 const DAY = 86400000, now = Date.now();
@@ -53,7 +54,8 @@ const machines = {
   computer: { latest: "c-old", convs: { "c-old": { at: now - 2 * DAY, lines: turn("ffmpeg?", "I can't use ffmpeg", now - 2 * DAY) } } },
   hub: { latest: "h-1", convs: { "h-1": { at: now - 60000, lines: turn("add a task", "Added", now - 60000) } } },
 };
-const stateOf = m => { const c = m.convs[m.latest]; return c ? { id: m.latest, size: c.lines.length, at: c.at, running: false, status: "done", ended: c.at } : {}; };
+const stateOf = m => { const c = m.convs[m.latest]; return c ? { id: m.latest, size: c.lines.length, at: c.at, running: !!c.running,
+  status: c.running ? "" : "done", ended: c.running ? 0 : c.at, turn: c.turn ?? c.at } : {}; };
 let off = globalThis.MACHINE_OFF, n = 0;
 const posted = [];
 const json = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
@@ -68,7 +70,7 @@ globalThis.fetch = async (url, opts = {}) => {
     m.convs[id] = { at: Date.now(), lines: (m.convs[id]?.lines || []).concat(turn(body.text, "ok: " + body.text, Date.now())) };
     m.latest = id;
     if (!off) api.emit({ ask: stateOf(m), host: "nightdrive" });
-    return json({ id });
+    return json(off ? { id, hub: true } : { id });
   }
   if (u.pathname === "/api/ask") {
     const c = m.convs[u.searchParams.get("id")];
@@ -97,6 +99,11 @@ if (phase === "flow") {
   await D.askClaude("play jazz");                    // a request with the Hub's shown goes to the computer, anew
   await settle();
   out.asked = look();
+  api.emit({ ask: { id: "c-old", size: 4, at: now - 2 * DAY, turn: now - 2 * DAY }, host: "nightdrive" });
+  await settle();
+  out.stale_state = look();                          // a state looked at before the request's: still the new one
+  api.emit({ ask: stateOf(machines.computer), host: "nightdrive" });
+  await settle();
   await computerOff();
   out.newer_computer = look();                       // the computer's is the newest now: it stays as it sleeps
   await D.askClaude("what's due");                   // to the Hub, anew: the computer's can't go on there
@@ -110,6 +117,24 @@ if (phase === "flow") {
   machines.computer.latest = "c-desk";
   await computerOn();
   out.desk = look();                                 // asked at the desk after the Hub: the computer's wins
+} else if (phase === "sealed") {
+  await settle();
+  // the computer's old turn was cut off as it slept; woken, its end is written now, but it was asked days ago
+  machines.computer.convs["c-old"].at = now;
+  machines.computer.convs["c-old"].turn = now - 2 * DAY;
+  await computerOn();
+  out.sealed = look();
+} else if (phase === "mid-turn") {
+  off = false;
+  machines.computer.convs["c-run"] = { at: now, running: true, lines: [{ type: "nightdrive_turn", prompt: "play", at: now },
+    { type: "stream_event", event: { type: "content_block_start", content_block: { type: "tool_use", id: "t1", name: "deck_play_album" } } },
+    { type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "Playing" } } }] };
+  machines.computer.latest = "c-run";
+  api.emit({ ask: stateOf(machines.computer), host: "nightdrive" });
+  await settle();
+  out.running = D.conv.busy;
+  await computerOff();                               // the computer sleeps in the turn: the view isn't left working
+  out.left = { ...look(), busy: D.conv.busy, steps: D.conv.entries.filter(e => e.kind === "step").map(e => e.state) };
 } else if (phase === "reload-on") {
   off = false;
   api.emit({ ask: stateOf(machines.computer), host: "nightdrive" });
@@ -161,9 +186,10 @@ class AskPick(unittest.TestCase):
         got = self.node(PURE)
         self.assertEqual(got["newer_hub"], "hub")
         self.assertEqual(got["newer_computer"], "computer")
+        self.assertEqual(got["sealed"], "hub")       # its end written on waking, its request older
         self.assertEqual(got["tie"], ["hub", "computer"])
         self.assertEqual(got["one"], ["hub", "", ""])
-        self.assertEqual(got["brief"], [{"id": "h", "at": 1, "ended": 0, "status": ""}, None])
+        self.assertEqual(got["brief"], [{"id": "h", "at": 1, "ended": 0, "turn": 0, "status": ""}, None])
         self.assertEqual(got["cut"], [True, True, True])
 
     def test_a_computer_woken_keeps_the_hubs_conversation(self):
@@ -176,9 +202,21 @@ class AskPick(unittest.TestCase):
         # the request with the Hub's in view went to the computer as a new conversation, not on with the ffmpeg one
         self.assertEqual(got["posted"][0], {"to": "computer", "fresh": True})
         self.assertEqual(got["asked"], {"id": "c-new1", "said": ["ok: play jazz"], "elsewhere": "", "onHub": False})
+        self.assertEqual(got["stale_state"], got["asked"])
         self.assertEqual(got["newer_computer"], {**got["asked"], "elsewhere": "computer", "onHub": True})
         self.assertEqual(got["posted"][1], {"to": "hub", "fresh": True})
         self.assertEqual(got["asked_hub"], {"id": "h-new2", "said": ["ok: what's due"], "elsewhere": "", "onHub": True})
+
+    def test_a_cut_off_turn_sealed_on_waking_isnt_new(self):
+        got = self.node(FLOW, self.kept, "sealed")
+        self.assertEqual(got["sealed"], {"id": "h-1", "said": ["Added"], "elsewhere": "hub", "onHub": False})
+
+    def test_a_turn_left_as_its_computer_sleeps_isnt_working_still(self):
+        Path(self.kept).write_text(json.dumps({"nightdrive.ask": json.dumps({"hub": {"id": "h-1", "at": 1}})}))
+        got = self.node(FLOW, self.kept, "mid-turn")
+        self.assertTrue(got["running"])
+        self.assertEqual(got["left"], {"id": "c-run", "said": ["Playing"], "elsewhere": "computer", "onHub": True,
+                                       "busy": False, "steps": ["stop"]})
 
     def test_a_request_at_the_desk_after_the_hubs_wins(self):
         got = self.node(FLOW, self.kept, "desk-newer")
