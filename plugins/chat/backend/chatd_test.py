@@ -301,7 +301,9 @@ class ChatdTest(Base):
             self.assertIn("takes a name", d.expect(lambda e: e["event"] == "failed", what="a bad name")["why"])
 
             d.cmd(cmd="send", network="testa", target="#msgs", text="/frobnicate now")
-            self.assertIn("/frobnicate", d.expect(lambda e: e["event"] == "failed", what="unknown command")["why"])
+            got = d.expect(lambda e: e["event"] == "failed", what="unknown command")
+            self.assertIn("/frobnicate", got["why"])
+            self.assertEqual(("testa", "#msgs"), (got.get("network"), got.get("target")), "told where it was typed (#5202)")
             d.cmd(cmd="send", network="testa", target="#msgs", text="//slash at the start")
             d.expect(lambda e: e["event"] == "msg" and e["text"] == "/slash at the start", what="// said as /")
             d.cmd(cmd="send", network="testa", target="#msgs", text="/join #msgs2")

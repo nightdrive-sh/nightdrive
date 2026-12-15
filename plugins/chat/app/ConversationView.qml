@@ -37,8 +37,9 @@ Item {
         const msgs = chat.messages(id)
         if (id === shownId && msgs.length === shownCount) return
         const same = id === shownId
-        // At the end, or the user's own line just sent: the end, to see it
-        const end = list.atYEnd || list.contentHeight <= list.height || msgs.length > 0 && msgs[msgs.length - 1].from === chat.me
+        // At the end, or the user's own line just sent, or what is wrong with it (#5202): the end, to see it
+        const last = msgs.length ? msgs[msgs.length - 1] : null
+        const end = list.atYEnd || list.contentHeight <= list.height || !!last && (last.from === chat.me || !!last.answer)
         const y = list.contentY
         // The history came after the conversation opened (from soju, a moment later): where the user left off is
         // known only now. And one's own lines right after that place are read: no New line before what one just sent

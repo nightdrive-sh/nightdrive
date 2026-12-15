@@ -175,7 +175,16 @@ QtObject {
             if (l) { l.marker = e.time; l.read = Math.max(l.read, readUpTo(l)); changed() }
             break
         }
-        case "failed": failed(e.why); break
+        case "failed": {
+            // Told in its conversation when it has one (a line typed, a message not delivered): a quiet line that stays
+            // to be read, where a toast went before a long one was (Jari, #5202). Else, as before, a toast
+            const l = e.target ? log[idOf(net, e.target)] : null
+            if (l && (isChannel(e.target) ? channels.some(c => c.id === idOf(net, e.target))
+                                          : conversations.some(c => c.id === idOf(net, e.target))))
+                push(l, { from: "", text: e.why, time: new Date().toISOString(), kind: "note", answer: true })
+            else failed(e.why)
+            break
+        }
         case "reserve": names = patch(names, net, Object.assign({}, e, e.state === "done" && names[net] ? { password: names[net].password } : {})); break
         case "account": names = patch(names, net, Object.assign({}, names[net] || {}, { account: e.account })); break
         case "nick":
@@ -301,6 +310,11 @@ QtObject {
         const l = log[id]
         if (!l || !text.trim()) return
         if (demo) {
+            // A command has no connection to go to: said where it was typed, as chatd says what it can't do
+            if (/^\/(?!me |\/)/.test(text)) {
+                handle({ event: "failed", network: l.network, target: l.target, why: "The demo has no connection: " + text.split(" ")[0] + " goes nowhere" })
+                return
+            }
             const action = text.startsWith("/me ")
             push(l, { from: me, text: action ? text.slice(4) : text, time: new Date().toISOString(), kind: action ? "action" : "msg" })
             return

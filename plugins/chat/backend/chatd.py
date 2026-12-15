@@ -300,6 +300,10 @@ class Chatd:
         """A line typed in the window: a message to the conversation open, or one of the commands IRC's users
         type out of habit (commands.py has a channel owner's). /msg went to the channel as text (#5176): a command is never sent as a message, and one
         Chat doesn't know is said, not sent."""
+        # What is wrong with a line typed is told in its conversation (network, target), where it stays to be read,
+        # not in a toast that goes before a long one is read (Jari, #5202)
+        def said(why):
+            self.emit("failed", network=key, target=target, why=why)
         m = COMMAND.match(text)
         if m and m.group(1).lower() != "me":
             word, rest = m.group(1).lower(), (m.group(2) or "").strip()
@@ -312,10 +316,10 @@ class Chatd:
                     if nick.startswith(("#", "&")) and word in ("query", "q"):
                         raise ValueError
                 except ValueError:
-                    self.emit("failed", why=f"/{word} takes a name: /{word} name message")
+                    said(f"/{word} takes a name: /{word} name message")
                     return
                 if nick.lower() in SERVICES:      # NickServ's words are Chat's own (#5158): never typed or shown
-                    self.emit("failed", why=f"Chat speaks to {nick} itself: reserve your name from the card instead")
+                    said(f"Chat speaks to {nick} itself: reserve your name from the card instead")
                     return
                 if not nick.startswith(("#", "&")):
                     self.talk(key, nick)
@@ -330,19 +334,19 @@ class Chatd:
                     out = commands.lines(word, rest, target)
                 except ValueError as e:
                     why = str(e)
-                    self.emit("failed", why=why if why.startswith(("/", "Not in", "Chat")) else
-                              f"/{word}: {commands.USAGE[commands.known(word)]}")
+                    said(why if why.startswith(("/", "Not in", "Chat")) else
+                         f"/{word}: {commands.USAGE[commands.known(word)]}")
                     return
                 if key not in self.nets:
-                    self.emit("failed", why=f"Not connected to {key}")
+                    said(f"Not connected to {key}")
                 elif commands.known(word) == "part":
                     self.part(key, out[0].split()[1])
                 else:
                     for ln in out:
                         self.nets[key].do(self.nets[key].raw, ln)
             else:
-                self.emit("failed", why=f"Chat doesn't know /{word}: it knows {commands.HELP}. "
-                                        "To send a line starting with /, begin it with //")
+                said(f"Chat doesn't know /{word}: it knows {commands.HELP}. "
+                     "To send a line starting with /, begin it with //")
             return
         if text.startswith("//"):         # IRC's usual way to say a line that starts with /
             text = text[1:]
