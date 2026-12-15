@@ -22,7 +22,8 @@ Item {
     readonly property int mark: 36
     readonly property real textX: side + mark + 14
     readonly property bool action: line.kind === "action"
-    implicitHeight: col.y + col.implicitHeight + (line.last ? 16 : 4)
+    // 28 px between runs (12 after the last + 16 before the next head), 34 before (Jari, #5206)
+    implicitHeight: col.y + col.implicitHeight + (line.last ? 12 : 4)
 
     TapHandler {
         acceptedButtons: Qt.RightButton
@@ -64,7 +65,7 @@ Item {
     Column {
         id: col
         x: root.textX
-        y: root.line.head ? 18 : 6
+        y: root.line.head ? 16 : 6
         width: Math.min(root.width - x - root.side, root.column - root.mark - 14)
         spacing: 4
         Row {
