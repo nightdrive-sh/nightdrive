@@ -1,5 +1,5 @@
 {
-  "_": "The networks Chat knows (#5149): each a key (soju's network name), the name shown, and a server whose TLS certificate verifies (checked 14.12.2026). Left out for now: EFnet (self-signed) and QuakeNet (no TLS), #5148; IRCnet (open.ircnet.net and irc.ircnet.com: the certificate names another host) and Undernet (no TLS on irc.undernet.org). address: what others on it see of the computer by default (shown, partly: the provider's name, hidden; README: Who sees your address). suggested: the first start's places. reserve: how a nickname is reserved there without commands (#5158, reserve.py): code (mailed, typed in Chat; verify is NickServ's line for it), link (in the mail), browser (a step on the web: url when NickServ gives none), none (impossible: IRCnet, EFnet), unknown; hides: the address hidden once reserved; needed: required from VPN and cloud addresses.",
+  "_": "The networks Chat knows (#5149): each a key (soju's network name), the name shown, and a server whose TLS certificate verifies (checked 14.12.2026; IRCnet 15.12.2026). Left out for now: EFnet (self-signed) and QuakeNet (no TLS), #5148; Undernet (no TLS on irc.undernet.org). IRCnet (#5198): its round-robin names (open.ircnet.net, irc.ircnet.com, ssl.ircnet.io) hand out a server whose certificate names only that server, and its Finnish servers have no TLS, so it is one server by its own name, which lets in a Finnish home connection. address: what others on it see of the computer by default (shown, partly: the provider's name, hidden; README: Who sees your address). suggested: the first start's places. reserve: how a nickname is reserved there without commands (#5158, reserve.py): code (mailed, typed in Chat; verify is NickServ's line for it), link (in the mail), browser (a step on the web: url when NickServ gives none), none (impossible: IRCnet, EFnet), unknown; hides: the address hidden once reserved; needed: required from VPN and cloud addresses.",
   "networks": {
     "libera": {
       "name": "Libera",
@@ -54,6 +54,16 @@
       "address": "shown",
       "reserve": {
         "how": "unknown"
+      }
+    },
+    "ircnet": {
+      "name": "IRCnet",
+      "host": "ircnet.tngnet.nl",
+      "port": 6697,
+      "tls": true,
+      "address": "shown",
+      "reserve": {
+        "how": "none"
       }
     }
   },

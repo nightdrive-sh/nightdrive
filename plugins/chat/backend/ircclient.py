@@ -108,7 +108,9 @@ def parse(line):
         prefix, _, line = line.partition(" ")
         prefix = prefix[1:]
     head, sep, trailing = line.partition(" :")
-    params = head.split()
+    # Only a space separates parameters: str.split() would also split on the control characters that format text
+    # (\x1f underline is whitespace to Python), and an IRCnet channel named with them broke LIST's numbers (#5198).
+    params = [p for p in head.split(" ") if p]
     command = params.pop(0).upper() if params else ""
     if sep:
         params.append(trailing)
@@ -445,8 +447,8 @@ class Session(_Conn):
         self.send(f"LIST {mask}".rstrip())
         out = []
         for m in self.until(lambda m: m.command == "323", timeout=timeout, fail=("416",)):
-            if m.command == "322" and len(m.params) >= 3:
-                out.append({"name": m.params[1], "users": int(m.params[2] or 0), "topic": m.params[-1]})
+            if m.command == "322" and len(m.params) >= 3 and m.params[2].isdigit():
+                out.append({"name": m.params[1], "users": int(m.params[2]), "topic": m.params[-1]})
         out.sort(key=lambda c: -c["users"])
         return out
 
@@ -470,7 +472,7 @@ def list_direct(host, port, tls=True, timeout=LIST_TIMEOUT):
     """A network's channels straight from one of its servers, for the search's directory: a short connection
     under a random nickname (LIST needs no account), then QUIT. Not through soju, which would have to keep the
     network joined. Returns [{name, users, topic}], biggest first, and the notices the server said on the way
-    (IRCnet's: LIST is deprecated there and partial)."""
+    (IRCnet says LIST is deprecated there, but on 15.12.2026 it still gave all 5,113 channels)."""
     nick = "".join(random.choice(string.ascii_lowercase) for _ in range(7)) + str(random.randint(10, 99))
     sock = socket.create_connection((host, port), timeout=30)
     if tls:
@@ -501,8 +503,8 @@ def list_direct(host, port, tls=True, timeout=LIST_TIMEOUT):
             elif m.command in ("376", "422") and not listing:
                 listing = True
                 send("LIST")
-            elif m.command == "322" and len(m.params) >= 3:
-                out.append({"name": m.params[1], "users": int(m.params[2] or 0), "topic": m.params[-1]})
+            elif m.command == "322" and len(m.params) >= 3 and m.params[2].isdigit():    # a bad line costs one channel
+                out.append({"name": m.params[1], "users": int(m.params[2]), "topic": m.params[-1]})
             elif m.command == "323":
                 break
             elif m.command == "ERROR":
