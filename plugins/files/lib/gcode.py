@@ -15,6 +15,7 @@ from pathlib import Path
 
 GCODES = (".gcode", ".gco")
 HEAD_MAX = 16 << 20          # bytes read from the start for thumbnails: they come before the moves
+LINE_MAX = 64 << 10          # bytes of one line read at a time
 HEAD_MOVES = 400             # lines of moves after which no thumbnail is looked for any more
 THUMB_MAX = 16 << 20         # bytes of base64 in one thumbnail block
 FACTS_HEAD = 256 << 10       # bytes read from each end for the facts
@@ -36,13 +37,13 @@ def _is_move(line):
 
 def thumbnails(path):
     """[(w, h, bytes)] of each thumbnail in the file whose bytes are a PNG, JPEG or QOI; a broken block is left out"""
-    out, block, size, used = [], None, None, 0
+    out, block, size, used, held = [], None, None, 0, 0
     moves = 0
     with open(path, "rb") as f:
-        for line in f:
+        # A line at most LINE_MAX at a time: a file with no newline isn't read whole into peek.py's or thumbs.py's
+        # memory, which have no limit of their own (only toolpath.py's process has)
+        while used <= HEAD_MAX and moves <= HEAD_MOVES and (line := f.readline(LINE_MAX)):
             used += len(line)
-            if used > HEAD_MAX or moves > HEAD_MOVES:
-                break
             line = line.strip()
             if block is not None:
                 if END.match(line):
@@ -55,14 +56,15 @@ def thumbnails(path):
                     block = None
                 elif line.startswith(b";"):
                     block.append(line[1:].strip())
-                    if sum(map(len, block)) > THUMB_MAX:
+                    held += len(block[-1])          # a running count: summing the block on each line was quadratic
+                    if held > THUMB_MAX:
                         block = None
                 else:                   # a command inside a block: it was never closed
                     block = None
                 continue
             m = BEGIN.match(line)
             if m:
-                block, size = [], (int(m.group(2)), int(m.group(3)))
+                block, size, held = [], (int(m.group(2)), int(m.group(3))), 0
             elif _is_move(line):
                 moves += 1
     return out

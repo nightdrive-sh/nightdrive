@@ -104,6 +104,17 @@ class Thumbnails(Base):
     def test_none(self):
         self.assertIsNone(gcode.embedded(gcode_file(self.dir / "a.gcode")))
 
+    def test_hostile_files_read_quickly(self):
+        """A block never closed with many short lines, and a file with no newline: read in bounded time and memory"""
+        import time
+        f = self.dir / "a.gcode"
+        f.write_bytes(b"; thumbnail begin 10x10 100\n" + b"; A\n" * 300000)
+        start = time.monotonic()
+        self.assertIsNone(gcode.embedded(f))
+        f.write_bytes(b"; " + b"A" * (20 << 20) + b"\n")
+        self.assertIsNone(gcode.embedded(f))
+        self.assertLess(time.monotonic() - start, 10)
+
 
 class Facts(Base):
     def test_prusaslicer_at_the_end(self):
