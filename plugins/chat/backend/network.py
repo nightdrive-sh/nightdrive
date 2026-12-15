@@ -13,8 +13,10 @@ import re
 import threading
 import time
 
+import hubconf
 import ircclient
 import ops
+import realname
 from reserve import SERVICES, Names
 
 READ_WAIT = 0.2          # seconds a read waits before the queue is looked at again
@@ -61,6 +63,9 @@ class Tracked(ircclient.Session):
         self.ops, self._ops_in = {}, {}     # channel -> its operators' nicks (#5202), and a NAMES reply's still coming
         self.voices, self._voices_in = {}, {}   # the same for its voiced (+v), for a name's menu (#5205)
         self.modes = {}             # channel -> its flags ("nst"), for the channel's details (#5205)
+        self.realnames = {}         # nick in lower case -> what is shown of their realname ("" hidden), #5220
+        self.who_asked = set()      # channels and nicks a WHO went to on this connection: asked once
+        self._who_in = {}           # a WHO reply still coming: nick -> shown realname
         super().__init__(*a, **kw)
 
     def ischannel(self, t):
@@ -81,6 +86,8 @@ class Tracked(ircclient.Session):
                 net.emit("msg", **line)
                 net.d.notice(net, line, self)
         elif c == "JOIN" and p:
+            if len(p) > 2 and not own:      # extended-join: their account and realname
+                self._realnames({m.nick: realname.shown(m.nick, m.user, p[2])})
             if own:
                 self.names.setdefault(p[0], [])
                 net.emit("joined", channel=p[0])
@@ -104,6 +111,8 @@ class Tracked(ircclient.Session):
         elif c == "NICK" and p and p[0] == self.nick:        # one's own, renamed (_Conn._track has followed it)
             net.renamed()
         elif c == "NICK" and p and not own:
+            if m.nick.lower() in self.realnames:
+                self.realnames[p[0].lower()] = self.realnames.pop(m.nick.lower())
             # Before the names: the window carries the person's last-spoke time to the new name (#5203)
             if any(m.nick in ns for ns in self.names.values()):
                 net.emit("renamed", nick=m.nick, to=p[0])
@@ -142,6 +151,19 @@ class Tracked(ircclient.Session):
                     net.emit("msg", target=p[1], **{"from": ""}, text=new_channel(net.info, p[1]),
                              time="", id="", kind="note")
             self.opped.discard(p[1].lower())
+        elif c == "SETNAME" and p:
+            if own:
+                net.realname = p[0]         # soju's on connecting, and the echo of one's own (#5220)
+            self._realnames({m.nick: realname.shown(m.nick, m.user, p[0])})     # one's own row in Users too
+        elif c == "352":
+            got = realname.who_reply(p)
+            if got:
+                self._who_in[got[0]] = realname.shown(*got)
+        elif c == "315" and self._who_in:
+            self._realnames(self._who_in)
+            self._who_in = {}
+        elif c == "FAIL" and p[:1] == ["SETNAME"]:
+            net.emit("failed", why=f"{net.info.get('name', net.key)} didn't take your description: {p[-1]}")
         elif c == "AWAY" and m.nick:
             (self.away.add if p and p[-1] else self.away.discard)(m.nick)
             net.emit("away", nick=m.nick, away=bool(p and p[-1]))
@@ -200,6 +222,13 @@ class Tracked(ircclient.Session):
                       ops=sorted(n for n in self.ops.get(channel, ()) if n in ns),
                       voices=sorted(n for n in self.voices.get(channel, ()) if n in ns))
 
+    def _realnames(self, got):
+        """nick -> realname shown: kept, and told to the window when it changes what it has."""
+        new = {n: r for n, r in got.items() if self.realnames.get(n.lower()) != r}
+        if new:
+            self.realnames.update((n.lower(), r) for n, r in new.items())
+            self.net.emit("realnames", names=new)
+
     def _flags(self, channel, flags):
         if self.modes.get(channel) != flags:
             self.modes[channel] = flags
@@ -242,6 +271,7 @@ class Network(threading.Thread):
         self.names = Names(self)
         self.asked = set()      # the QUIET services the user has written to (or opened): shown as conversations
         self.dropped = False
+        self.realname = ""      # one's realname on this network as soju has it (#5220)
 
     @property
     def me(self):
@@ -330,7 +360,7 @@ class Network(threading.Thread):
                 # its channels and history are there, and soju reconnects it by itself
                 self.emit("status", text=f"Connecting to {self.info.get('name', self.key)}…", busy=True)
                 attrs = {"name": self.key, "host": self.info["host"], "port": str(self.info["port"]),
-                         "tls": "1" if self.info.get("tls", True) else "0", "nickname": d.nick, "realname": d.nick}
+                         "tls": "1" if self.info.get("tls", True) else "0", "nickname": d.nick, "realname": d.about()}
                 net = {"id": b.add_network(**attrs)}
                 end = time.monotonic() + CONNECT_WAIT
                 while time.monotonic() < end:
@@ -343,6 +373,7 @@ class Network(threading.Thread):
                     self.emit("status", text="")
                     raise NeverUp(f"{self.info.get('name', self.key)} didn't answer")
             self.netid = net["id"]
+            self.realname = net.get("realname", "")
         finally:
             b.close()
         self._open()
@@ -375,6 +406,7 @@ class Network(threading.Thread):
             self.watch(nick)
         self.sess.send(f"WHOIS {self.sess.nick}")      # logged in? 330 tells (_track), whoever reserved the name
         self.nickname()
+        self.describe()         # set on another computer while this one's soju was on its own, or never sent here
         self.names.burst()
         self.names.first()      # never offered here yet (a first join; or Chat stopped before it was): offered now
 
@@ -486,6 +518,26 @@ class Network(threading.Thread):
         if "MONITOR" in self.sess.isupport and nick.lower() not in self.monitored:
             self.monitored.add(nick.lower())
             self.sess.send(f"MONITOR + {nick}")
+
+    def who(self, target):
+        """Realnames (#5220) of a channel's people or one person, asked once a connection: the window asks when it shows
+        them (the people panel, a name's card), not at every join, so a burst of channels isn't a burst of WHOs. What
+        changes later comes by itself (extended-join, SETNAME, NICK)."""
+        ircclient.check_target(target)
+        low = target.lower()
+        if low in self.sess.who_asked or not self.sess.ischannel(target) and low in self.sess.realnames:
+            return
+        self.sess.who_asked.add(low)
+        self.sess.send(f"WHO {target}")
+
+    def describe(self, cleared=False):
+        """One's realname here made the description chosen (hubconf, every network's): SETNAME, which soju keeps for
+        the network and passes on where the network has it, else it connects there again to give it. None chosen is
+        the nick only when the user cleared it: a computer that has none yet (a new one) leaves soju's as it is."""
+        wanted = self.d.about() if cleared or hubconf.about() else ""
+        if wanted and wanted != self.realname:
+            self.realname = wanted
+            self.sess.send(f"SETNAME :{wanted}")
 
     def talk(self, nick):
         if nick.lower() in QUIET:

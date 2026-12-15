@@ -6,7 +6,8 @@ chat_rule.py) once it exists, and read on the Hub's machine straight from the Hu
 
 - hub.json: the Hub's soju ({host, port, user, password}), written by `nightdrive hub setup … chat on`. With it Chat
   connects there instead of to a soju on this computer, on every computer that syncs with the Hub.
-- settings.json: what the user chose for every computer ({muted: ["network/#channel"]}: no notifications from those).
+- settings.json: what the user chose for every computer ({muted: ["network/#channel"]}: no notifications from those;
+  about: one's short description, the realname on every network, #5220).
 - servers.json: the servers of one's own added in Find a channel › Other networks ({key: {name, host, port, tls, …}},
   #5200): soju on the Hub is on them for every computer, so every computer's Chat knows them by name too. A file of
   its own, not in settings.json: the Hub keeps one whole file of two changed at once, and a mute mustn't cost a server.
@@ -82,6 +83,21 @@ def set_muted(key, on, base=None):
     s["muted"] = sorted(now)
     write("settings.json", s, base)
     return set(s["muted"])
+
+
+def about(base=None):
+    """One's own short description (realname.py), "" when none."""
+    got = _read("settings.json", {}, base).get("about", "")
+    return got if isinstance(got, str) else ""
+
+
+def set_about(text, base=None):
+    s = _read("settings.json", {}, base)
+    if text:
+        s["about"] = text
+    else:
+        s.pop("about", None)
+    write("settings.json", s, base)
 
 
 def servers(base=None):

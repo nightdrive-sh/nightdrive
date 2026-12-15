@@ -67,6 +67,7 @@ class VoicesAndFlags(unittest.TestCase):
         t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
         t.topics, t.names, t.away, t._names_in, t.asked_join, t.opped, t.typed = {}, {}, set(), {}, set(), set(), set()
         t.ops, t._ops_in, t.voices, t._voices_in, t.modes = {}, {}, {}, {}, {}
+        t.realnames, t.who_asked, t._who_in = {}, set(), {}
         t._track(ircclient.parse(":irc.test 353 me = #x :@me +quill nova"))
         t._track(ircclient.parse(":irc.test 366 me #x :End of /NAMES list."))
         t._track(ircclient.parse(":irc.test 324 me #x +ntl 20"))
@@ -91,6 +92,7 @@ class Tracked(unittest.TestCase):
         t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
         t.topics, t.names, t.away, t._names_in, t.asked_join, t.opped = {}, {}, set(), {}, set(), set()
         t.ops, t._ops_in, t.voices, t._voices_in, t.modes = {}, {}, {}, {}, {}
+        t.realnames, t.who_asked, t._who_in = {}, set(), {}
 
         def last():
             return [kw for ev, kw in told if ev == "names"][-1]
@@ -119,6 +121,7 @@ class Tracked(unittest.TestCase):
         t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
         t.topics, t.names, t.away, t._names_in, t.asked_join, t.opped = {}, {"#x": []}, set(), {}, set(), set()
         t.ops, t._ops_in, t.voices, t._voices_in, t.modes = {}, {}, {}, {}, {}
+        t.realnames, t.who_asked, t._who_in = {}, set(), {}
         t._track(ircclient.parse(":irc.test 353 me = #x :me nova"))
         t._track(ircclient.parse(":x!x@h MODE #x +o nova"))
         t._track(ircclient.parse(":irc.test 366 me #x :End of /NAMES list."))

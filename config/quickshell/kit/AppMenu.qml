@@ -30,6 +30,8 @@ Item {
     id: root
     required property QtObject c
     property string title: ""             // a quiet line over the search ("Open report.pdf with")
+    // A few words over the rows about what the menu is on, wrapped (Chat's name card: what the person says of themselves, #5220)
+    property string about: ""
     property string hint: ""              // a quiet line under the rows ("the default for every PDF")
     property string hintKeys: ""          // its keys before it as caps, the launcher's way ("⌘⏎": [⌘][⏎])
     property string placeholder: "Search"
@@ -239,6 +241,15 @@ Item {
                     }
                     HoverHandler { id: backHover; enabled: root.backable; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: root.backable; onTapped: if (!root.justTurned()) root.wentBack() }
+                }
+                Text {
+                    visible: root.about !== ""
+                    width: parent.width
+                    leftPadding: 8; rightPadding: 8; topPadding: 4; bottomPadding: 4
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
+                    text: root.about
+                    color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
                 // Out of sight with search off but still there: the field holds the keys (↑ ↓, ⏎, Esc) either way
                 Item {

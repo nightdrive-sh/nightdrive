@@ -134,6 +134,15 @@ const PEOPLE = {
     ChanServ: { network: "libera", here: true }
 }
 
+// What some say of themselves (IRC's realname, #5220), lower-case nicks: the rest left theirs as their name
+const REALNAMES = {
+    otso: "Otso, builds keyboards in Tampere",
+    hazel: "Hazel · photos, mostly frost",
+    quill: "writes, slowly",
+    vallu: "Valtteri K.",
+    lumi: "Lumi (she/her)"
+}
+
 // Conversations with one person, as they would be after a while: who, and what was said
 const CONVERSATIONS = [
     { network: "libera", nick: "otso", read: 9, lines: [

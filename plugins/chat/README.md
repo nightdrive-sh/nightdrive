@@ -53,6 +53,13 @@ dal.net/kb 450 (read 14.12.2026); IRCnet: what its server showed of this compute
 - Chat makes the password and soju keeps it, so every connection after that logs in by itself: you never need the network's own pages or commands. Once the name is yours, the card shows the password with Copy, and it goes in your login keyring too (Passwords and Keys: "Chat: Libera aurora"); you need it only to use the name from another app. Later, ⋯ › Show the password. Not now on the offer means it isn't asked again; on the code, it is asked again the next time Chat opens, as the mail may still be on its way.
 - **A name someone else has.** Chat says so where it happens: on that network you're `aurora_` for the moment, and the card offers to pick another name there or keep that one. Your other networks keep the name you chose.
 
+### Your description
+
+A few words others see with your name (IRC's realname: what `/whois` shows under it), the same on every network and
+every computer: ⋯ › Your description, or click your own name. Up to 50 letters; empty is just your nickname. A network
+with IRCv3 `setname` takes a change at once, another reconnects once to take it. Others' descriptions show beside
+their name in Users and at the top of their name's menu, unless it is only their name again.
+
 ## With a Hub
 
 `nightdrive hub setup you@server chat on` puts Chat's soju on the [Hub's](../../docs/hub.md#chat-on-the-hub) machine:

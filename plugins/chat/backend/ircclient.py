@@ -37,6 +37,7 @@ CAPS = (
     "batch", "server-time", "message-tags", "echo-message", "labeled-response", "sasl",
     "draft/chathistory", "draft/event-playback", "draft/read-marker", "soju.im/search",
     "soju.im/bouncer-networks", "soju.im/bouncer-networks-notify", "soju.im/no-implicit-names", "away-notify",
+    "setname", "extended-join",     # others' realnames as they change and as they join (#5220)
 )
 ERR_NOSUCHNICK = "401"
 ERR_NOSUCHCHANNEL = "403"
@@ -94,6 +95,11 @@ class Message:
     @property
     def nick(self):
         return self.prefix.split("!", 1)[0] if self.prefix else ""
+
+    @property
+    def user(self):
+        """The ident (nick!user@host), "" without one."""
+        return self.prefix.split("!", 1)[1].split("@", 1)[0] if self.prefix and "!" in self.prefix else ""
 
     def __repr__(self):
         return f"Message({self.prefix!r}, {self.command!r}, {self.params!r})"

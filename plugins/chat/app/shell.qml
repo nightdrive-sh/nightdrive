@@ -161,12 +161,23 @@ ShellRoot {
         }
 
         // A name clicked (in a line, in who is here): what can be done with that person
+        // and what they say of themselves (their realname, #5220), asked for once if Chat hasn't it yet. One's own name:
+        // one's own description, to change
         function nickMenu(anchor, nick) {
-            if (nick === chat.me) return
+            const net = store.channel ? store.channel.network : store.conversation ? store.conversation.network : "libera"
+            menu.search = false
+            if (nick === chat.me) {
+                menu.kind = "me"
+                menu.about = chat.about
+                menu.open(anchor, [{ text: chat.about ? "Change your description" : "Describe yourself",
+                                     glyph: "pencil", act: "about" }])
+                return
+            }
             menu.kind = "nick"
             menu.nick = nick
-            menu.search = false
-            const here = chat.person(nick, store.channel ? store.channel.network : "libera").here
+            chat.wantRealnames(net, nick)
+            menu.about = Qt.binding(() => (chat.revision, chat.realname(net, nick)))
+            const here = chat.person(nick, net).here
             // An operator's rows (#5205), only for one: what /op, /voice and /kick do, behind clicks
             const ch = store.channel
             const them = ch ? chat.people(ch.id).find(p => p.nick === nick) || null : null
@@ -197,6 +208,12 @@ ShellRoot {
                          }, -1,
                          "Their name on " + chat.networkName(ch.network) + ": they're told, and can join even where the channel asks an invite")
         }
+        // One's short description (#5220): IRC's realname, on every network, what /whois shows under one's name
+        function askAbout() {
+            opPrompt.okLabel = "Save"
+            opPrompt.ask("Your description", chat.about, text => chat.setAbout(text), -1,
+                         "A few words others see with your name, on every network: up to 50 letters. Empty: just your name.")
+        }
         function rowMenu(anchor, id) {
             store.pick(id)
             menu.kind = "row"
@@ -224,7 +241,8 @@ ShellRoot {
             if (store.channel && Running.canTopic(chat.meOp(store.channel.id), store.channel.modes))
                 rows.push({ text: "Edit topic", glyph: "pencil", act: "topic", line: rows.length > 0 })
             if (name && name.reserved) rows.push({ text: "Show the password", glyph: "key-round", detail: chat.networkName(net), act: "password", net: net, line: rows.length > 0 })
-            rows.push({ text: store.channel ? "Leave the channel" : "Close the conversation", glyph: "log-out", detail: "d", act: "leave", line: rows.length > 0 })
+            rows.push({ text: "Your description", glyph: "circle-user-round", detail: chat.about ? "" : "none", act: "about", line: rows.length > 0 })
+            rows.push({ text: store.channel ? "Leave the channel" : "Close the conversation", glyph: "log-out", detail: "d", act: "leave", line: true })
             menu.open(anchor, rows)
         }
 
@@ -251,6 +269,7 @@ ShellRoot {
             // pictures (#5205)
             function person(name: string): void { win.nickMenu(panes.people ? peoplePanel : conv, name) }
             function topic(): void { conv.editTopic() }
+            function describe(): void { win.askAbout() }                 // one's description's field (#5220)
             function pane(where: string): void { panes.go(where) }
             function nick(name: string): void { welcome.nickField.text = name }
             function places(): void { welcome.next() }
@@ -444,10 +463,12 @@ ShellRoot {
                 else if (item.act === "bubbles" || item.act === "lines") store.personLook = item.act
                 else if (item.act === "unserver") chat.removeServer(item.net)
                 else if (item.act === "topic") conv.editTopic()
+                else if (item.act === "about") win.askAbout()
                 else if (["op", "deop", "voice", "devoice", "kick"].indexOf(item.act) >= 0) win.runPerson(item.act, nick)
             }
             // The keys back to the window's, unless a pick has put them in the field (picked comes after closed)
             onClosed: Qt.callLater(() => {
+                about = ""
                 if (kind === "server") findView.focusField()
                 else if (!conv.field.typing && !opPrompt.visible && !conv.infoOpen) sideKeys.forceActiveFocus()
             })

@@ -5,10 +5,10 @@ too), which stays on the networks and keeps the history and the read markers. #5
 it.
 
 - `chatd.py`: what the window runs (`app/IrcChat.qml`). JSON lines both ways: commands on stdin (`start`, `join`,
-  `part`, `send`, `seen`, `talk`, `close`, `server`, `unserver`, `directory`, `reserve`, `code`, `dismiss`, `password`, `rename`), events on
+  `part`, `send`, `seen`, `talk`, `close`, `server`, `unserver`, `directory`, `reserve`, `code`, `dismiss`, `password`, `rename`, `about`, `who`), events on
   stdout (`hello`, `status`, `joined`, `parted`, `topic`, `names`, `member`, `away`, `here`, `msg`, `history`,
   `marker`, `conversation`, `failed`, `directory`, `networks`, `server`, `unserver`, `reserve`, `account`, `password`, `nick`,
-  `renamed`). It
+  `renamed`, `about`, `realnames`). It
   keeps the nickname and the conversations closed (`state.json`) and the search's list (`directory.json`, fetched
   straight from the networks with `list_direct`, at most once a day) in `~/.local/share/nightdrive/chat`.
 - `network.py`: one thread per network, a Session bound to it; every line read tells the window what changed. It
@@ -26,6 +26,8 @@ it.
   read markers), then stopped and marked `soju/moved`; `hub setup … chat on` copies the database whole instead.
 - `ops.py`: a channel's operators (#5202), from NAMES's marks and MODE +o / -o, as `names`'s `ops` for the
   people panel's Ops.
+- `realname.py`: one's short description and others' (#5220), IRC's realname: what is hidden as saying nothing, one's own
+  cleaned; its lines are read in network.py.
 - `mention.py`: what notifies (a line naming you, one person's line), for chatd's signals and the Hub's notifier.
 - `networks.json`: the networks Chat knows, what others see of the computer there, the first start's places.
 - `ircclient.py`: the client. `Bouncer` lists and adds networks; `Session` is bound to one network (channels,
@@ -57,5 +59,12 @@ it.
 - A network without SASL (OFTC) never uses that login: `network update <name> -connect-command "PRIVMSG NickServ
   :IDENTIFY …"` makes soju identify on each connection instead (it reconnects the network once).
 - A name taken upstream gets a `_` from soju; a `NICK` from a bound client changes it upstream and in soju's network.
+- One's realname (#5220): a bound client's `SETNAME` is stored as the network's and passed on where the network has
+  `setname` (else soju connects there again to give it). soju 0.11 stores it but keeps the old one in memory:
+  `LISTNETWORKS` says the old until soju restarts, and a BouncerServ `network update` (OFTC's connect-command) puts the
+  old back. The SETNAME soju sends a bound client on connecting has the one in use; Chat sends its own again at the
+  next connect where they differ.
+- soju answers a channel's `WHO` from its cache once it has one; `extended-join` and `setname` keep others' realnames
+  current after that, so Chat asks `WHO` once per channel or person a connection, when the window shows them.
 - soju sends Web Push only to public addresses (it refuses loopback and private ones), so a receiver on this computer
   can't take them.

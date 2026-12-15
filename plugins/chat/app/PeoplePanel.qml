@@ -6,7 +6,8 @@ import "People.js" as People
 
 // Who is in the channel (#5147), on the window's right until closed (the header's Users, w), in groups after Rolle's Lobby
 // (#5202, People.js): Ops, Talking now, Earlier today, Here and Away (quieter), each with its count, and beside each name
-// how long since they last spoke there. A click on a name: its menu (Message; an operator's rows, #5205). Its top right corner, where
+// how long since they last spoke there, and what they say of themselves (their realname, #5220: asked once the panel
+// shows the channel, hidden where it is only their name). A click on a name: its menu (Message; an operator's rows, #5205). Its top right corner, where
 // Claude's robot goes, stays free: ✕ is at the heading's left of it.
 Rectangle {
     id: root
@@ -19,6 +20,17 @@ Rectangle {
     signal nickClicked(Item anchor, string nick)
     color: c.raised
     readonly property var people: (chat.revision, chat.people(channelId))
+    readonly property string network: channelId.split("/")[0]
+    // Once its names have come: chatd is on the network then (a first start's channel is shown before chatd has started)
+    property string askedFor: ""
+    function askRealnames() {
+        const l = chat.log ? chat.log[channelId] : null
+        if (!visible || !l || !people.length || askedFor === channelId) return
+        askedFor = channelId
+        chat.wantRealnames(l.network, l.target)
+    }
+    onPeopleChanged: askRealnames()
+    onVisibleChanged: askRealnames()
     readonly property int hereCount: people.filter(p => p.here).length
     readonly property int inset: 28         // the name's and the rows' left edge: the sidebar's rows' text (Jari, #5181)
     // Every group has its heading now, those here too (Jari, #5202, in place of #5181's none)
@@ -128,6 +140,18 @@ Rectangle {
                         // The sidebar's text colour, not each name's own (Jari, #5206): a list of colours read as
                         // meaning something; a name's colour stays on its avatar and name in the conversation
                         color: row.modelData.here ? root.c.text : root.c.faint
+                    }
+                    // Their realname, quiet after the name, cut where the time begins (#5220)
+                    Text {
+                        visible: !row.modelData.head && text !== ""
+                        anchors.left: name.right; anchors.leftMargin: 8
+                        anchors.right: ago.left; anchors.rightMargin: 8
+                        anchors.baseline: name.baseline
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: row.modelData.head ? "" : (root.chat.revision, root.chat.realname(root.network, row.modelData.nick))
+                        font.family: root.c.font; font.pixelSize: Theme.size.small
+                        color: root.c.faint
                     }
                     // How long since they last spoke here: now, 5 min, 2h, yesterday ("" when not in the lines Chat has)
                     Text {

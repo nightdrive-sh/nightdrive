@@ -11,9 +11,11 @@ opened again, it gets the channels, the people and their history from soju anew.
 Commands: start {nick, picks}, join/part {network, name}, send {network, target, text}, seen {network, target, time},
 talk/close {network, nick}, server {value: host[:port]} (one's own, #5197), unserver {network} (#5200), directory {}, focus {on}: whether the window has the keyboard (a mention or a
 private line notifies only without it), mute {network, target, on}; one's name on a network (#5158): reserve {network, value: email},
-code {network, value}, dismiss {network}, password {network}, rename {network, value: nick}.
+code {network, value}, dismiss {network}, password {network}, rename {network, value: nick}; about {value} (one's short
+description, #5220), who {network, target} (realnames of a channel's people or a person).
 Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, marker,
-conversation, failed, directory, networks, server, unserver, reserve, account, password, nick, muted, notify (README.md, the backend's).
+conversation, failed, directory, networks, server, unserver, reserve, account, password, nick, muted, notify, about,
+realnames (README.md, the backend's).
 
 Kept in its folder (~/.local/share/nightdrive/chat, or --home): state.json (the nickname, the conversations closed,
 the name on each network and its reservation's state), names.json (0600: the passwords Chat made, reserve.py) and
@@ -37,6 +39,7 @@ import commands  # noqa: E402
 import hubconf  # noqa: E402
 import ircclient  # noqa: E402
 import mention  # noqa: E402
+import realname  # noqa: E402
 import move  # noqa: E402
 import network  # noqa: E402
 import servers  # noqa: E402
@@ -148,6 +151,7 @@ class Chatd:
         self.own_servers()
         self.emit("hello", nick=self.nick, suggested=self.suggested, networks=self.shown_networks())
         self.emit("muted", keys=sorted(self.muted))
+        self.emit("about", text=hubconf.about())
         if self.nick:
             self.connect()
 
@@ -265,6 +269,19 @@ class Chatd:
     def mute(self, key, target, on):
         self.muted = hubconf.set_muted(f"{key}/{target}", on)
         self.emit("muted", keys=sorted(self.muted))
+
+    def about(self):
+        """The realname to send (#5220): one's description, every computer's, else the nick as before."""
+        return hubconf.about() or self.nick
+
+    def describe(self, text):
+        """One's description changed: kept for every computer, and given to every network now."""
+        text = realname.clean(text)
+        hubconf.set_about(text)
+        self.emit("about", text=text)
+        for net in list(self.nets.values()):
+            if net.sess:
+                net.do(net.describe, True)
 
     def network(self, key):
         net = self.nets.get(key)
@@ -548,6 +565,11 @@ class Chatd:
                     self.unserver(c["network"])
                 elif cmd == "directory":
                     self.directory()
+                elif cmd == "about":
+                    self.describe(c.get("value", ""))
+                elif cmd == "who" and c["network"] in self.nets:
+                    net = self.nets[c["network"]]
+                    net.do(net.who, str(c["target"]))
                 elif cmd == "focus":
                     self.focused = bool(c.get("on"))
                 elif cmd == "mute":

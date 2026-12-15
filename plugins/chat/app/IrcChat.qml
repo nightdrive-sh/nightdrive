@@ -47,6 +47,17 @@ QtObject {
     function dismissName(net) { cmd({ cmd: "dismiss", network: net }) }
     function rename(net, nick) { cmd({ cmd: "rename", network: net, value: nick }) }
     function showPassword(net, where) { cmd({ cmd: "password", network: net, value: where || "" }) }
+    // One's short description (#5220), the realname on every network ("" the nick), and others' as chatd tells them:
+    // key → { nick in lower case: theirs, "" when it says nothing beyond their name }. Asked for when shown (who)
+    property string about: ""
+    property var realnames: ({})
+    function setAbout(text) { if (demo) about = text.trim(); else cmd({ cmd: "about", value: text }) }
+    function realname(net, nick) { return ((realnames[net] || {})[(nick || "").toLowerCase()]) || "" }
+    function wantRealnames(net, target) {
+        if (!net || !target || demo) return
+        if (!isChannel(target) && (realnames[net] || {})[target.toLowerCase()] !== undefined) return
+        cmd({ cmd: "who", network: net, target: target })
+    }
     function patch(map, key, what) { const m = Object.assign({}, map); m[key] = what; return m }
 
     property var nets: ({})             // key → { name, address: shown | partly | hidden, about, own }
@@ -125,6 +136,13 @@ QtObject {
         case "unserver": serverRemoved(net, e.name, e.why || ""); break
         case "status": statusBusy = !!e.busy; status = e.text; break
         case "muted": muted = e.keys; break
+        case "about": about = e.text; break
+        case "realnames": {
+            const m = Object.assign({}, realnames[net] || {})
+            for (const n in e.names) m[n.toLowerCase()] = e.names[n]
+            realnames = patch(realnames, net, m)
+            changed(); break
+        }
         case "down":       // never came up: the rows added for it would wait for ever
             channels = channels.filter(c => c.network !== net)
             failed("Couldn't connect to " + networkName(net) + ": " + e.why)
@@ -419,6 +437,9 @@ QtObject {
         }
         log = made
         directory = Fake.DIRECTORY
+        const r = {}
+        for (const k in Fake.NETWORKS) r[k] = Fake.REALNAMES
+        realnames = r
         suggested = Fake.SUGGESTED
         me = nick
         channels = f.channels

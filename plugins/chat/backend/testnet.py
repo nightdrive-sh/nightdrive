@@ -243,10 +243,11 @@ class TestNet:
             shutil.rmtree(self.dir, ignore_errors=True)
 
 
-def direct(port, nick):
-    """A plain client straight to a test network, as someone else on it: the other side of a conversation."""
+def direct(port, nick, realname=None):
+    """A plain client straight to a test network, as someone else on it: the other side of a conversation. Its realname
+    is the nick unless given (#5220)."""
     s = socket.create_connection(("127.0.0.1", port), timeout=10)
-    s.sendall(f"NICK {nick}\r\nUSER {nick} 0 * :{nick}\r\n".encode())
+    s.sendall(f"NICK {nick}\r\nUSER {nick} 0 * :{realname or nick}\r\n".encode())
     buf = b""
     while b" 376 " not in buf and b" 422 " not in buf:
         data = s.recv(65536)
