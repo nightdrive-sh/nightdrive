@@ -197,6 +197,16 @@ update() {
   (( deck )) && [[ -x $HOME/.local/bin/deck ]] && { echo "==> Deck (rebuild)"; "$repo/plugins/deck/install.sh" \
     || missed+=("Deck (rebuild): $repo/plugins/deck/install.sh"); }
 
+  # Chat's soju (plugins/chat): built from a pinned commit (soju publishes only source), so a pin raised for a security
+  # fix reaches this computer only by building it again, which install.sh --update does when the build's stamp no longer
+  # matches, restarting a soju that runs (#5167). Before Ferry, whose step drops sudo: a package Go lacks may need it.
+  if [[ -x $HOME/.cache/nightdrive/chat/bin/soju && $(cat "$HOME/.cache/nightdrive/chat/bin/.soju-commit" 2>/dev/null) \
+        != "$(sed -n 's/^SOJU_COMMIT=\([0-9a-f]\{40\}\).*/\1/p' "$repo/plugins/chat/backend/build-poc.sh")" ]]; then
+    echo "==> Chat (soju rebuild)"
+    "$repo/plugins/chat/install.sh" --update \
+      || { echo "    failed" >&2; missed+=("Chat's soju: $repo/plugins/chat/install.sh --update"); }
+  fi
+
   # Ferry (plugins/ferry): its own app from its own repo, which the plugin installs, and Nightdrive's update brings the
   # release pinned there along. A Ferry from before (the plugin's own server, until 10.2026; its state is still in
   # Nightdrive's folder) is replaced by it here, with its phones and box: its old command and unit are gone from the plugin.

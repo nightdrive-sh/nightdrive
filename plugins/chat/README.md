@@ -92,7 +92,8 @@ their networks, channels and reserved names the first time Chat opens, without a
 Chat reserved (`names.json`, readable only by you) and the search's list are in `~/.local/share/nightdrive/chat`. soju runs as the user unit `nightdrive-chat-soju`, started by opening Chat (not at
 login yet): `systemctl --user stop nightdrive-chat-soju` takes Chat off the networks. soju and sojuctl are built by
 `backend/build-poc.sh` (the installer runs it with `--soju-only`) into `~/.cache/nightdrive/chat/bin`; without them
-Chat says so. `chat uninstall` takes Chat out of the apps and off the networks, and leaves its history. With a Hub,
+Chat says so. When soju's pinned commit moves (a fix), `nightdrive update` builds it again and restarts a soju that runs
+(`install.sh --update`). `chat uninstall` takes Chat out of the apps and off the networks, and leaves its history. With a Hub,
 what every computer shares (the Hub's soju and its password, the muted channels, the phone's keys) is in
 `~/.local/share/nightdrive/chat-hub`, synced by the Hub, and this computer's own soju stays stopped once moved
 (`soju/moved`). `hub/` is the Hub's side: its README.

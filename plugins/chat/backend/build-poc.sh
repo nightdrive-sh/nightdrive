@@ -39,7 +39,11 @@ echo "Building soju $SOJU_TAG from source into $BIN (a minute or so)…"
 clone "$SOJU_TAG" https://codeberg.org/emersion/soju.git "$work/soju"
 check() { [ "$(git -C "$1" rev-parse HEAD)" = "$2" ] || { echo "$1: not the pinned commit $2" >&2; exit 1; }; }
 check "$work/soju" "$SOJU_COMMIT"
-build "$work/soju" go build -trimpath -ldflags='-s -w' -o "$BIN/" ./cmd/soju ./cmd/sojuctl
+# Built beside the old ones and renamed over them: a soju that runs meanwhile (a rebuild from `install.sh --update`)
+# keeps its binary, where writing over it would fail as busy, and a failed build leaves the old pair working
+rm -rf "$BIN/.new"; mkdir -p "$BIN/.new"
+build "$work/soju" go build -trimpath -ldflags='-s -w' -o "$BIN/.new/" ./cmd/soju ./cmd/sojuctl
+mv -f "$BIN/.new/soju" "$BIN/.new/sojuctl" "$BIN/" && rmdir "$BIN/.new"
 echo "$SOJU_COMMIT" > "$STAMP"
 if ((!soju_only)); then
   echo "Building Ergo $ERGO_TAG (the tests' networks)…"
