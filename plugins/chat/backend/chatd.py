@@ -9,15 +9,16 @@ what happens comes back on stdout the same way ({"event": "msg", "network": …}
 opened again, it gets the channels, the people and their history from soju anew.
 
 Commands: start {nick, picks}, join/part {network, name}, send {network, target, text}, seen {network, target, time},
-talk/close {network, nick}, server {value: host[:port]} (one's own, #5197), directory {}, focus {on}: whether the window has the keyboard (a mention or a
+talk/close {network, nick}, server {value: host[:port]} (one's own, #5197), unserver {network} (#5200), directory {}, focus {on}: whether the window has the keyboard (a mention or a
 private line notifies only without it), mute {network, target, on}; one's name on a network (#5158): reserve {network, value: e-mail},
 code {network, value}, dismiss {network}, password {network}, rename {network, value: nick}.
 Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, marker,
-conversation, failed, directory, networks, server, reserve, account, password, nick, muted, notify (README.md, the backend's).
+conversation, failed, directory, networks, server, unserver, reserve, account, password, nick, muted, notify (README.md, the backend's).
 
 Kept in its folder (~/.local/share/nightdrive/chat, or --home): state.json (the nickname, the conversations closed,
-the name on each network and its reservation's state, one's own servers), names.json (0600: the passwords Chat made, reserve.py) and
-directory.json (the networks' channels for the search, fetched at most once a day).
+the name on each network and its reservation's state), names.json (0600: the passwords Chat made, reserve.py) and
+directory.json (the networks' channels for the search, fetched at most once a day). One's own servers are in
+the folder shared through the Hub (hubconf.py's settings.json, #5200).
 
 For tests and trials, another soju and other networks: --addr, --user, $CHAT_PASSWORD, --networks (testnet.py's).
 """
@@ -75,9 +76,12 @@ class Chatd:
         self.home, self.known = home, known
         os.makedirs(home, mode=0o700, exist_ok=True)
         self.statefile = os.path.join(home, "state.json")
-        self.state = self._load(self.statefile, {"nick": "", "closed": {}, "servers": {}})
-        for k, v in self.state["servers"].items():      # one's own servers (#5197), beside networks.json's
-            known.setdefault(k, v)
+        self.lock = threading.RLock()       # state.json and names.json: changed and saved from the networks' threads
+        self.state = self._load(self.statefile, {"nick": "", "closed": {}})
+        if self.state.get("servers"):       # #5197 kept them here, this computer's alone: to the shared folder
+            hubconf.set_servers(self.state.pop("servers"))
+            self._save()
+        self.own_servers()
         self.nick = self.state["nick"]
         self.addr, self.user, self.password = addr, user, password
         self.hub = None
@@ -86,7 +90,6 @@ class Chatd:
         self.muted = hubconf.muted()
         self.nets = {}
         self._out = threading.Lock()
-        self.lock = threading.RLock()       # state.json and names.json: changed and saved from the networks' threads
         self._fetching = False
         self.suggested = []
 
@@ -120,6 +123,21 @@ class Chatd:
         at = self.state["closed"].get(f"{key}/{nick.lower()}")
         return bool(at) and latest <= at
 
+    def own_servers(self):
+        """known brought up to date with one's own servers (#5197) as the shared folder has them now: another computer
+        may have added or removed one (#5200). The keys newly known, or None when nothing changed."""
+        shared = hubconf.servers()
+        with self.lock:
+            gone = [k for k, v in self.known.items() if v.get("own") and k not in shared]
+            new = [k for k in shared if k not in self.known]
+            for k in gone:
+                del self.known[k]
+            for k, v in shared.items():
+                if k in self.known and not self.known[k].get("own"):
+                    continue        # networks.json's own name for it now (a later Chat): it stays the one Chat knows
+                self.known[k] = v
+        return new if gone or new else None
+
     def info(self, key):
         return self.known.get(key) or {"name": key}
 
@@ -129,6 +147,7 @@ class Chatd:
                     "own": bool(v.get("own"))} for k, v in self.known.items()}
 
     def hello(self):
+        self.own_servers()
         self.emit("hello", nick=self.nick, suggested=self.suggested, networks=self.shown_networks())
         self.emit("muted", keys=sorted(self.muted))
         if self.nick:
@@ -337,15 +356,42 @@ class Chatd:
         except ValueError as e:
             self.emit("failed", why=str(e))
             return
+        self.own_servers()
         with self.lock:
-            key, new = servers.add(self.known, self.state["servers"], host, port, tls)
+            key, new = servers.add(self.known, host, port, tls)
             if new:
-                self._save()
+                self.known[key] = new
+                hubconf.set_servers({key: new})
         if new:
             self.emit("networks", networks=self.shown_networks())
         self.emit("server", network=key)
         if new:
             self.list_one(key)
+
+    def unserver(self, key, why=""):
+        """A server of one's own taken out (#5200): ⋯ › Remove in Other networks, or by itself when its first connection
+        never came up (network.py's NeverUp; why says so). Out of every computer's (the shared folder), of soju (it
+        leaves its channels there), and of the search."""
+        with self.lock:
+            if not self.known.get(key, {}).get("own"):
+                self.emit("failed", why=f"{self.info(key)['name']} isn't a server you added")
+                return
+            name = self.known.pop(key)["name"]
+            hubconf.set_servers({key: None})
+        net = self.nets.get(key)
+        if net:
+            net.do(net.drop)
+        path = os.path.join(self.home, "directory.json")
+        cached = self._load(path, {"fetched": 0, "channels": [], "notes": []})
+        kept = [c for c in cached["channels"] if c["network"] != key]
+        if len(kept) != len(cached["channels"]):
+            cached["channels"] = kept
+            with open(path + ".tmp", "w") as f:
+                json.dump(cached, f, ensure_ascii=False)
+            os.replace(path + ".tmp", path)
+            self.emit("directory", **cached)
+        self.emit("networks", networks=self.shown_networks())
+        self.emit("unserver", network=key, name=name, why=why)
 
     # -- one's name on a network (#5158): reserved, or another where it is taken
     def name_cmd(self, cmd, key, value):
@@ -356,26 +402,31 @@ class Chatd:
 
     # -- the search's directory
     def directory(self):
+        new = self.own_servers()
+        if new is not None:         # another computer added or removed one of one's own (#5200)
+            self.emit("networks", networks=self.shown_networks())
         path = os.path.join(self.home, "directory.json")
         cached = self._load(path, {"fetched": 0, "channels": [], "notes": []})
         if cached["channels"]:
             self.emit("directory", **cached)
         if time.time() - cached["fetched"] < DIRECTORY_AGE or self._fetching:
+            if new:
+                self.list_one(*new)
             return
         self._fetching = True
         if not cached["channels"]:
             self.emit("directory", fetched=0, channels=[], notes=[], fetching=True)
         threading.Thread(target=self._fetch, args=(path, cached), daemon=True).start()
 
-    def list_one(self, key):
-        """A server just added (#5197): its channels at once, put with the others', not after the day's wait. A full
-        fetch running asks it already (it is in known)."""
+    def list_one(self, *keys):
+        """A server just added (#5197), here or on another computer: its channels at once, put with the others', not
+        after the day's wait. A full fetch running asks it already (it is in known)."""
         if self._fetching:
             return
         self._fetching = True
         path = os.path.join(self.home, "directory.json")
         cached = self._load(path, {"fetched": 0, "channels": [], "notes": []})
-        threading.Thread(target=self._fetch, args=(path, cached, key), daemon=True).start()
+        threading.Thread(target=self._fetch, args=(path, cached, set(keys)), daemon=True).start()
 
     def _fetch(self, path, cached, only=None):
         def one(item):
@@ -387,7 +438,7 @@ class Chatd:
                 return key, None, f"{n['name']}: {e or type(e).__name__}"
         out, notes, failed = [], [], set()
         try:
-            asked = {only: self.known[only]} if only else dict(self.known)
+            asked = {k: v for k, v in self.known.items() if not only or k in only}
             with ThreadPoolExecutor(len(asked) or 1) as pool:
                 for key, chans, note in pool.map(one, asked.items()):
                     if chans is None:
@@ -399,7 +450,8 @@ class Chatd:
                             for c in chans if c["users"] >= DIRECTORY_MIN and c["name"] != "*"]
             # A network that didn't answer keeps what it had, and is asked again in an hour, not a day. Not for a server
             # of one's own: a mistyped one would have every network listed again each hour (#5197's review)
-            out += [c for c in cached["channels"] if c["network"] in failed or only and c["network"] != only]
+            out += [c for c in cached["channels"] if c["network"] in failed or only and c["network"] not in only]
+            out = [c for c in out if c["network"] in self.known]       # not a server removed meanwhile (#5200)
             out.sort(key=lambda c: -c["people"])
             retry = {k for k in failed if not asked[k].get("own")}
             fetched = cached["fetched"] if only else time.time() - (DIRECTORY_AGE - DIRECTORY_RETRY if retry else 0)
@@ -439,6 +491,8 @@ class Chatd:
                     self.close(c["network"], c["nick"])
                 elif cmd == "server":
                     self.server(str(c["value"]), bool(c.get("tls", True)))
+                elif cmd == "unserver":
+                    self.unserver(c["network"])
                 elif cmd == "directory":
                     self.directory()
                 elif cmd == "focus":

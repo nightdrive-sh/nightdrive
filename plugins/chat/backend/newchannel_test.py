@@ -26,11 +26,13 @@ class Parse(unittest.TestCase):
 
     def test_a_known_one_keeps_its_key(self):
         known = {"libera": {"name": "Libera", "host": "irc.libera.chat", "port": 6697}}
-        own = {}
-        self.assertEqual(("libera", False), servers.add(known, own, "irc.libera.chat", 6697))
-        self.assertEqual(("irc.libera.chat", True), servers.add(known, own, "irc.libera.chat", 7000))
-        self.assertEqual(("irc.libera.chat-7001", True), servers.add(known, own, "irc.libera.chat", 7001))
-        self.assertEqual({"irc.libera.chat", "irc.libera.chat-7001"}, set(own))
+        self.assertEqual(("libera", None), servers.add(known, "irc.libera.chat", 6697))
+        key, new = servers.add(known, "irc.libera.chat", 7000)
+        self.assertEqual("irc.libera.chat", key)
+        self.assertEqual(7000, new["port"])
+        known[key] = new
+        self.assertEqual("irc.libera.chat-7001", servers.add(known, "irc.libera.chat", 7001)[0])
+        self.assertEqual(("irc.libera.chat", None), servers.add(known, "irc.libera.chat", 7000))
 
 
 class NewLine(unittest.TestCase):

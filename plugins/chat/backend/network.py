@@ -204,6 +204,11 @@ class Tracked(ircclient.Session):
         return target if sender in ("", self.nick) else sender
 
 
+class NeverUp(ircclient.IRCError):
+    """A network soju didn't have that didn't come up in CONNECT_WAIT: taken out of soju again. A server of one's own
+    then goes from Chat too (#5200): most likely a mistyped address, never connected, so nothing is lost."""
+
+
 class Network(threading.Thread):
     def __init__(self, key, info, chatd):
         super().__init__(daemon=True, name="net-" + key)
@@ -213,6 +218,7 @@ class Network(threading.Thread):
         self.monitored = set()
         self.names = Names(self)
         self.asked = set()      # the QUIET services the user has written to (or opened): shown as conversations
+        self.dropped = False
 
     @property
     def me(self):
@@ -254,9 +260,13 @@ class Network(threading.Thread):
             self._connect()
         except Exception as e:      # noqa: BLE001: whatever stops a network is told, not a crash of chatd
             self.d.forget(self)        # the next join tries again; the window drops the rows it added for it
-            self.emit("down", why=str(e) or type(e).__name__)
+            why = str(e) or type(e).__name__
+            if isinstance(e, NeverUp) and self.info.get("own"):
+                self.d.unserver(self.key, why)      # its row goes with it, and the window says why
+                why += ", so it is no longer among your servers"
+            self.emit("down", why=why)
             return
-        while True:
+        while not self.dropped:
             try:
                 while True:
                     fn, args = self.q.get_nowait()
@@ -266,6 +276,8 @@ class Network(threading.Thread):
                         self.emit("failed", target=args[0] if args else "", why=str(e))
                     except OSError:
                         self._reconnect()
+                    if self.dropped:
+                        return
             except queue.Empty:
                 pass
             self.names.tick()
@@ -301,7 +313,7 @@ class Network(threading.Thread):
                 else:
                     b.del_network(net["id"])
                     self.emit("status", text="")
-                    raise ircclient.IRCError(f"{self.info.get('name', self.key)} didn't answer")
+                    raise NeverUp(f"{self.info.get('name', self.key)} didn't answer")
             self.netid = net["id"]
         finally:
             b.close()
@@ -337,6 +349,21 @@ class Network(threading.Thread):
         self.names.burst()
         self.names.first()      # never offered here yet (a first join; or Chat stopped before it was): offered now
 
+    def drop(self):
+        """A server of one's own removed (#5200, chatd.unserver): out of soju, which leaves its channels there, and this
+        thread ends. Run on this thread, between reads."""
+        b = ircclient.Bouncer(self.d.addr, self.d.user, self.d.password)
+        try:
+            b.del_network(self.netid)
+        finally:
+            b.close()
+        self.dropped = True
+        try:
+            self.sess.sock.close()
+        except OSError:
+            pass
+        self.d.forget(self)
+
     def _reconnect(self):
         try:
             self.sess.sock.close()
@@ -345,6 +372,15 @@ class Network(threading.Thread):
         delay = 2
         while True:
             time.sleep(delay)
+            # A server of one's own removed on another computer (#5200): soju has no such network any more, and the
+            # binds would fail for ever
+            if self.info.get("own") and self.d.own_servers() is not None and self.key not in self.d.known:
+                self.dropped = True
+                self.d.forget(self)
+                self.d.emit("networks", networks=self.d.shown_networks())
+                self.emit("status", text="")
+                self.emit("down", why="removed from your servers on another computer")
+                return
             try:
                 self.monitored.clear()
                 self._open()

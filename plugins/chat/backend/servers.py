@@ -1,6 +1,8 @@
 """A server of one's own (#5197): a place on no network networks.json knows, typed as host or host:port in Find a
-channel › Other networks. Kept in state.json's "servers" with the networks Chat knows, so it comes back at the next
-start; soju stays on it as on Libera. Over TLS only, as every network Chat knows (a server without it is refused by
+channel › Other networks. Kept in the shared settings.json's "servers" (hubconf.py, #5200: with a Hub every computer
+knows it, as soju there is on it for all of them), beside the networks Chat knows, so it comes back at the next start;
+soju stays on it as on Libera. ⋯ › Remove on its row in Other networks takes it out, and one whose first connection never
+came up goes by itself (a mistyped address). Over TLS only, as every network Chat knows (a server without it is refused by
 soju's check of its certificate, and told as a network that didn't come up)."""
 
 import re
@@ -25,14 +27,13 @@ def parse(text):
     return host.lower(), PORT
 
 
-def add(known, servers, host, port, tls=True):
-    """The network's key for host:port: one Chat knows already (networks.json's or one added before), else a new one,
-    put in both. The key is soju's network name and the window's id, so it is the host, with the port when another
+def add(known, host, port, tls=True):
+    """The network's key for host:port and, when Chat knows no such network yet (networks.json's or one added before),
+    the new one to keep (else None). The key is soju's network name and the window's id, so it is the host, with the port when another
     already has the host."""
     for k, v in known.items():
         if v.get("host", "").lower() == host and int(v.get("port", 0)) == port:
-            return k, False
+            return k, None
     key = host if host not in known else f"{host}-{port}"
-    servers[key] = known[key] = {"name": host, "host": host, "port": port, "tls": tls, "address": "shown",
-                                 "reserve": {"how": "unknown"}, "own": True}
-    return key, True
+    return key, {"name": host, "host": host, "port": port, "tls": tls, "address": "shown",
+                 "reserve": {"how": "unknown"}, "own": True}

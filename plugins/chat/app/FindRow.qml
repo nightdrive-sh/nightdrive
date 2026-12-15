@@ -5,7 +5,8 @@ import qs.kit
 // A row of Find a channel (FindView), by its kind (#5197): a channel found (its name, the topic under, how many are
 // there and the network small at the right); start, the name typed to join or start (also: on another network one is
 // on, a line); network, one of Other networks
-// with what it is; more (Other networks…) and server (a server of one's own…), a line with a mark. In an Item: a
+// with what it is, and ⋯ at its right on a server of one's own (Remove, #5200); more (Other networks…) and server (a
+// server of one's own…), a line with a mark. In an Item: a
 // vertical ListView puts each delegate at its left edge, so the row's margins are its place inside.
 Item {
     id: slot
@@ -15,7 +16,9 @@ Item {
     property bool selected: false
     readonly property string kind: modelData.kind || "channel"
     readonly property bool twoLines: kind === "channel" || kind === "start" || kind === "network"
+    readonly property bool own: kind === "network" && !!modelData.own
     signal chosen(int index)
+    signal more(Item anchor, int index)
     height: row.height + 2
 
     AppRow {
@@ -41,7 +44,7 @@ Item {
         Column {
             x: mark.visible ? mark.x + mark.width + 8 : 14
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - x - (people.visible ? people.width : 0) - 28
+            width: parent.width - x - (people.visible ? people.width : moreButton.visible ? moreButton.width : 0) - 28
             spacing: 4
             Row {
                 spacing: 8
@@ -75,6 +78,14 @@ Item {
                 font.family: slot.c.font; font.pixelSize: Theme.size.body
                 color: slot.c.dim
             }
+        }
+        AppIconButton {
+            id: moreButton
+            visible: slot.own
+            anchors.right: parent.right; anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            c: slot.c; glyph: "ellipsis"; tip: "More"
+            onClicked: slot.more(moreButton, slot.index)
         }
         Column {
             id: people

@@ -41,6 +41,8 @@ ShellRoot {
             function onFailed(text) { toast.show(text) }
             function onOpened(id) { win.open(id, true) }
             function onServerAdded(net) { findView.lookAt(net) }     // a server of one's own: its channels, a name to start
+            // Removed from ⋯ (#5200); one that went by itself is said by its "Couldn't connect" already
+            function onServerRemoved(net, name, why) { if (!why) toast.show("Removed " + name + " from your servers") }
             // Opened again: the keys to the sidebar (the first start's field isn't there to take them)
             function onLoadedChanged() { if (chat.started) win.toSide(); else welcome.focusNow() }
             // Connecting stays shown, turning, until the connection is there ("" then) or says why it isn't (#5190)
@@ -338,6 +340,12 @@ ShellRoot {
                     onAddServer: serverPrompt.ask("A server of your own", "", address => {
                         if (address) chat.addServer(address)
                     }, -1, "For a place on none of these networks: its address, as irc.example.org or irc.example.org:6697 (over TLS)")
+                    onServerMenu: (anchor, net) => {
+                        menu.kind = "server"
+                        menu.search = false
+                        menu.open(anchor, [{ text: "Remove the server", glyph: "trash-2", detail: "d", act: "unserver", net: net }])
+                    }
+                    onRemoveServer: net => chat.removeServer(net)
                     onBack: win.fromFind()
                 }
                 AppEmpty {
@@ -389,9 +397,13 @@ ShellRoot {
                 else if (item.act === "password") chat.showPassword(item.net)
                 else if (item.act === "mute") chat.mute(store.picked, !chat.isMuted(store.picked))
                 else if (item.act === "bubbles" || item.act === "lines") store.personLook = item.act
+                else if (item.act === "unserver") chat.removeServer(item.net)
             }
             // The keys back to the window's, unless a pick has put them in the field (picked comes after closed)
-            onClosed: Qt.callLater(() => { if (!conv.field.typing) sideKeys.forceActiveFocus() })
+            onClosed: Qt.callLater(() => {
+                if (kind === "server") findView.focusField()
+                else if (!conv.field.typing) sideKeys.forceActiveFocus()
+            })
         }
         AppPrompt { id: serverPrompt; behind: content; c: win.look; okLabel: "Add"; onClosed: findView.focusField() }
         AppLinkMenu { id: linkMenu; c: win.look; onCopied: toast.show("Copied the address") }

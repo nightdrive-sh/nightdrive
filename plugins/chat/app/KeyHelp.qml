@@ -28,6 +28,7 @@ QtObject {
         { title: "Find a channel", keys: [
             Shared.like("move", "↑ ↓", "Pick"),
             Shared.like("open", "⏎", "Join it, or open it if you're in; a new name starts a channel"),
+            Shared.like("delete", "d", "Other networks: remove a server you added"),
             Shared.line("close", "Back")] },
         Shared.group("Window", ["help", "quit"])
     ]

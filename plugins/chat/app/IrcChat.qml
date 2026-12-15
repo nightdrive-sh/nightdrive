@@ -32,6 +32,7 @@ QtObject {
     signal passwordShown(string network, string account, string password)
     signal opened(string id)            // /msg name typed (#5176): its conversation, to show
     signal serverAdded(string network)  // a server of one's own (#5197): known now, to look for a channel on
+    signal serverRemoved(string network, string name, string why)    // #5200: why when it went by itself
 
     // One's name on each network (#5158): its reservation (reserve.py's states: offer, asking, code, link, browser,
     // done, none, unknown; "" nothing to show) and what the network calls one (taken: not the name asked for)
@@ -57,6 +58,11 @@ QtObject {
     function addServer(text) {
         if (demo) failed("The demo has only its made-up networks")
         else cmd({ cmd: "server", value: text })
+    }
+    // ⋯ › Remove (#5200): out of every computer's Chat and of soju
+    function removeServer(net) {
+        if (demo) failed("The demo has only its made-up networks")
+        else cmd({ cmd: "unserver", network: net })
     }
     property var suggested: []
     property var directory: []          // [{ network, name, people, topic }], biggest first
@@ -115,6 +121,7 @@ QtObject {
             cmd({ cmd: "focus", on: focused }); break
         case "networks": nets = e.networks; break
         case "server": serverAdded(net); break
+        case "unserver": serverRemoved(net, e.name, e.why || ""); break
         case "status": statusBusy = !!e.busy; status = e.text; break
         case "muted": muted = e.keys; break
         case "down":       // never came up: the rows added for it would wait for ever

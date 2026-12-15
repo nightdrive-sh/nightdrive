@@ -5,9 +5,10 @@ too), which stays on the networks and keeps the history and the read markers. #5
 it.
 
 - `chatd.py`: what the window runs (`app/IrcChat.qml`). JSON lines both ways: commands on stdin (`start`, `join`,
-  `part`, `send`, `seen`, `talk`, `close`, `directory`, `reserve`, `code`, `dismiss`, `password`, `rename`), events on
+  `part`, `send`, `seen`, `talk`, `close`, `server`, `unserver`, `directory`, `reserve`, `code`, `dismiss`, `password`, `rename`), events on
   stdout (`hello`, `status`, `joined`, `parted`, `topic`, `names`, `member`, `away`, `here`, `msg`, `history`,
-  `marker`, `conversation`, `failed`, `directory`, `reserve`, `account`, `password`, `nick`, `renamed`). It
+  `marker`, `conversation`, `failed`, `directory`, `networks`, `server`, `unserver`, `reserve`, `account`, `password`, `nick`,
+  `renamed`). It
   keeps the nickname and the conversations closed (`state.json`) and the search's list (`directory.json`, fetched
   straight from the networks with `list_direct`, at most once a day) in `~/.local/share/nightdrive/chat`.
 - `network.py`: one thread per network, a Session bound to it; every line read tells the window what changed. It
@@ -19,7 +20,7 @@ it.
   in a session of its own), and the account Chat logs in with.
 - `hubconf.py`: what every computer shares through the Hub (#5164), `~/.local/share/nightdrive/chat-hub`, the Hub's
   collection `chat` (config/hub/lib/chat_rule.py): `hub.json` (the Hub's soju: with it chatd connects there over TLS
-  instead of starting its own), `settings.json` (muted), `push/<host>.json` (Companion's key and the phones'
+  instead of starting its own), `settings.json` (muted, and one's own servers: `servers.py`, #5200), `push/<host>.json` (Companion's key and the phones'
   subscriptions, for the Hub's notifier).
 - `move.py`: this computer's own soju moved to the Hub's once (networks, SASL logins from `names.json`, channels,
   read markers), then stopped and marked `soju/moved`; `hub setup … chat on` copies the database whole instead.

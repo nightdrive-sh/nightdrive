@@ -123,9 +123,11 @@ class Base(unittest.TestCase):
         return s
 
     def fresh(self, who):
-        """A new person: a soju user of their own (no networks yet) and a home of their own."""
+        """A new person: a soju user of their own (no networks yet), a home of their own and a shared folder of their
+        own (hubconf.py: muted, one's own servers), as a computer of theirs would have."""
         user = self.net.add_user(rnd(who))
-        return os.path.join(self.tmp, user), {"CHAT_USER": user}
+        home = os.path.join(self.tmp, user)
+        return home, {"CHAT_USER": user, "CHAT_HUB_DIR": home + "-hub"}
 
 
 @unittest.skipUnless(not WHY, WHY)

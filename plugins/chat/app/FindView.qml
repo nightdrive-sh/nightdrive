@@ -11,7 +11,8 @@ import "ChannelName.js" as ChannelName
 // is a channel's name too, on top: joined if it is there, made if not (one is then its operator; chatd says so in the
 // channel). On the networks one is on (Libera before any), unless a channel of exactly that name is among the found.
 // Last, Other networks…: the networks Chat knows that one isn't on, each with what it is; picking one looks at its
-// channels alone (lookAt), the name typed then started there. A server of one's own (host:port) only at their end.
+// channels alone (lookAt), the name typed then started there. A server of one's own (host:port) only at their end;
+// one added has ⋯ (or d on its row) to remove it (#5200).
 Item {
     id: root
     required property QtObject c
@@ -56,6 +57,8 @@ Item {
     }
     signal picked(var channel)
     signal addServer()
+    signal serverMenu(Item anchor, string network)
+    signal removeServer(string network)
     signal back()
     function focusField() { if (page === "networks") pageKeys.forceActiveFocus(); else field.forceActiveFocus() }
     function reset() { page = "find"; onNet = ""; field.text = ""; current = 0; list.positionViewAtBeginning() }
@@ -128,6 +131,8 @@ Item {
                 if (e.key === Qt.Key_Down || e.key === Qt.Key_J) root.step(1)
                 else if (e.key === Qt.Key_Up || e.key === Qt.Key_K) root.step(-1)
                 else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.choose(root.current)
+                else if ((e.key === Qt.Key_D || e.key === Qt.Key_Delete) && (root.rows[root.current] || {}).own)
+                    root.removeServer(root.rows[root.current].network)
                 else if (e.key === Qt.Key_Escape || e.key === Qt.Key_H || e.key === Qt.Key_Left) root.up()
                 else return
                 e.accepted = true
@@ -147,6 +152,7 @@ Item {
                 c: root.c
                 selected: index === root.current
                 onChosen: i => { root.current = i; root.choose(i) }
+                onMore: (anchor, i) => { root.current = i; root.serverMenu(anchor, root.rows[i].network) }
             }
         }
     }
@@ -160,6 +166,14 @@ Item {
         text: "No channels listed from " + root.chat.networkName(root.onNet) + " yet. Type a channel's name to join it, or to start it if no one is there."
         font.family: root.c.font; font.pixelSize: Theme.size.body
         color: root.c.dim
+    }
+    // A network looked at that is gone (removed here or on another computer): back to Other networks
+    Connections {
+        target: root.chat
+        function onNetsChanged() {
+            if (root.onNet && !root.chat.nets[root.onNet]) root.up()
+            root.current = Math.max(0, Math.min(root.count - 1, root.current))
+        }
     }
     onPageChanged: {
         list.positionViewAtBeginning()
