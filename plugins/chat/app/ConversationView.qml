@@ -38,12 +38,16 @@ Item {
     property var lines: []
     property int shownCount: -1
     property string shownId: ""
+    property string shownNick: ""
     property var shownFirst: null       // the oldest message drawn: another before it is an older page (#5234)
     property bool settled: false        // placed where the user left off: only then does the top load older lines
     property bool placing: false        // new lines given to the list put it at its top until placed: no load then
     function rebuild() {
         const msgs = chat.messages(id)
-        if (id === shownId && msgs.length === shownCount) return
+        // One's name on the network (another one given there, /nick) changes which lines name the user: drawn anew
+        const nick = chat.me + "|" + (ch && chat.nickOn && chat.nickOn(ch.network) ? chat.nickOn(ch.network).nick : "")
+        if (id === shownId && msgs.length === shownCount && nick === shownNick) return
+        shownNick = nick
         const same = id === shownId
         // The history came after the conversation opened: placed where the user left off, as on opening
         const first = same && shownCount === 0 && msgs.length > 0
@@ -107,7 +111,8 @@ Item {
     readonly property int seekMost: 12  // pages of 100 asked for one place at most
     function toPlace(msgs) {
         const p = places.get(id)
-        if (!p || markerOf(id) > (p.marker || "")) { seeking = null; return false }
+        // The marker as it was on opening (leftAt): seen() moves it to the latest line here while a page is sought
+        if (!p || leftAt > (p.marker || "")) { seeking = null; return false }
         const n = lines.findIndex(r => r.type === "msg" && r.time === p.time && r.from === p.from && (r.text || "").slice(0, 40) === p.text)
         if (n < 0) {
             const older = msgs[0].time > p.time && chat.hasOlder && chat.hasOlder(id) && seekPages < seekMost
@@ -131,7 +136,7 @@ Item {
     }
     // This conversation's place now: its top message and how far past the top, or null at the end
     function keepPlace(cid) {
-        if (!cid || cid !== shownId || !settled || placing || seeking || !lines.length || list.count !== lines.length) return
+        if (chat.demo || !cid || cid !== shownId || !settled || placing || seeking || !lines.length || list.count !== lines.length) return
         if (atEnd()) { places.put(cid, null); return }
         let i = Math.max(0, list.indexAt(list.width / 2, list.contentY + 1))
         while (i < lines.length && lines[i].type !== "msg") i++
@@ -140,6 +145,8 @@ Item {
         const r = lines[i]
         places.put(cid, { time: r.time, from: r.from, text: (r.text || "").slice(0, 40), off: list.contentY - item.y, marker: markerOf(cid) })
     }
+    // The window closing: this one's place on the disk now (shell.qml's quit)
+    function keepNow() { keepPlace(id); places.write() }
     ReadingPlace { id: places }
     Timer { id: placeSoon; interval: 400; onTriggered: root.keepPlace(root.id) }
     property bool pinned: true          // at the end when last scrolled: kept there as the view's height changes
@@ -152,7 +159,8 @@ Item {
         const i = list.indexAt(list.width / 2, list.contentY + list.height - 2)
         if (i < 0) { below = 0; return }
         let n = 0
-        for (let j = i + 1; j < lines.length; j++) if (lines[j].type === "msg") n++
+        // A burst is one row of many lines (Lines.js): each counts
+        for (let j = i + 1; j < lines.length; j++) if (lines[j].type === "msg") n += lines[j].text.split("\n").filter(t => t.trim()).length || 1
         below = n
     }
     // The ball and End (⌘End): to the latest line, gliding the last two screens of the way as the Claude threads do
@@ -169,7 +177,7 @@ Item {
     NumberAnimation {
         id: glide
         target: list; property: "contentY"; duration: 260; easing.type: Easing.OutCubic
-        onFinished: { list.positionViewAtEnd(); root.countBelow() }
+        onFinished: { list.positionViewAtEnd(); root.pinned = true; root.countBelow() }
     }
 
     // The first message at the top of the view, counted from the end (the rows before it change with the page:

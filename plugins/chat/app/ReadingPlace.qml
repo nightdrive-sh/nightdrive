@@ -18,6 +18,8 @@ Item {
         id: file
         path: root.dir + "/places.json"
         blockLoading: true                 // read before the first conversation opens, which looks for its place
+        blockWrites: true                  // the last one, on quitting, is on the disk before the process ends
+        atomicWrites: true                 // and one cut short leaves the old file, not half of it
         printErrors: false                 // none yet
         onLoaded: { try { const d = JSON.parse(text()); root.places = d && typeof d === "object" ? d : {} } catch (e) {} }
     }
@@ -48,6 +50,7 @@ Item {
     }
     // Switching away: written at once, as the window may close next
     function flush() { if (soon.running) write() }
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", dir])     // chatd makes it too; not the fake chat
+    // chatd makes it (0700) too, but may come second: the places hold the start of private lines
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", "-m", "700", dir])
     Component.onDestruction: flush()
 }

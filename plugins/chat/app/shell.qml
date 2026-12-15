@@ -22,7 +22,9 @@ ShellRoot {
         color: c.bg
         // Closed is quit, as in every app (#5190): left running without a window, the next `chat` found no window to
         // bring forward and killed and started it again, a wait of seconds; and chatd kept notifying with Chat closed
-        onClosed: Qt.quit()
+        onClosed: win.quit()
+        // The reading place written first (#5228): the window's last scroll may not be on the disk yet
+        function quit() { conv.keepNow(); Qt.quit() }
 
         AppLook { id: c; compact: win.width < 900 }
         readonly property QtObject look: c
@@ -295,7 +297,7 @@ ShellRoot {
             }
         }
 
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
         Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: chat.started; onActivated: win.find() }
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: chat.started; onActivated: win.find() }
         // A switch to another channel or person by a few letters of its name, from anywhere (#5208)
