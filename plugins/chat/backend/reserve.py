@@ -43,6 +43,8 @@ CONFIRMED = re.compile(r"not awaiting|already (verified|confirmed|activated|logg
 # "has not completed registration verification" while it waits, Anope (Rizon) "Time registered", Ergo "Registered at"
 # (Ergo shows no unconfirmed account at all: "not registered")
 INFO_SHOWN = re.compile(r"registered\s*(at)?\s*:|time registered|information on", re.I)
+NOT_REGISTERED = re.compile(r"is not registered|isn't registered|no such (account|nick)", re.I)
+LAPSE = 3 * 86400       # seconds after REGISTER past which an unconfirmed name is taken as dropped by the network
 UNCONFIRMED = re.compile(r"not (yet )?(completed|been)?\s*\w*\s*(verif|confirm|activat)|unverified|unconfirmed"
                          r"|pending verification|awaiting", re.I)
 URL = re.compile(r"https?://\S+")
@@ -142,14 +144,18 @@ class Names:
         """Connected again: what still waits for the user is shown again; a reply awaited when Chat closed isn't
         coming any more."""
         st = self.state
+        if st.get("state") == "asking" and st.get("stage") == "check":     # closed while it checked: checked again
+            st = {**st, "state": "code"}
         if st.get("state") == "asking":
             self._set(**{**st, "state": "offer" if st.get("stage") == "register" else "code",
                          "error": "No answer came: try again."})
         elif st.get("state") in ("code", "code-later") and st.get("account"):
             # Waiting for the code: the mail's link may have confirmed it while Chat was closed (#5175). NickServ is
             # asked first, and the code asked again only if it still waits (Not now on it: asked again too)
+            # The card says Asking meanwhile: a code typed then would be dropped (#5182's review)
             self.net.sess.send(f"PRIVMSG NickServ :INFO {st['account']}")
             self._ask("check")
+            self._set(**{**st, "state": "asking", "stage": "check"})
         elif st.get("state") in SHOWN:
             self.tell()
 
@@ -177,7 +183,7 @@ class Names:
         self._keep(account, pw)
         self.net.sess.send(f"PRIVMSG NickServ :REGISTER {pw} {email}")
         self._ask("register")
-        self._set(state="asking", stage="register", account=account, email=email)
+        self._set(state="asking", stage="register", account=account, email=email, since=time.time())
 
     def code(self, code):
         code = code.strip()
@@ -228,7 +234,15 @@ class Names:
         name = self.net.info.get("name", self.net.key)
         if p["stage"] == "check":
             confirmed = INFO_SHOWN.search(text) and not UNCONFIRMED.search(text)
-            self._set(**{**st, "state": "done" if confirmed else "code", "error": ""})
+            # Never confirmed, and long gone: the network dropped it (Libera after a day or so), so no code can work
+            # any more. Only by age: Ergo says "not registered" of an account waiting for its code, too
+            lapsed = NOT_REGISTERED.search(text) and time.time() - st.get("since", time.time()) > LAPSE
+            if lapsed:
+                self._forget()
+                self._set(**{**st, "state": "offer", "stage": "", "error": f"The reservation on {name} lapsed, "
+                             "as its mail wasn't confirmed in time: reserve it again."})
+            else:
+                self._set(**{**st, "state": "done" if confirmed else "code", "stage": "verify", "error": ""})
         elif not p["lines"]:
             self._set(**{**st, "state": "offer" if p["stage"] == "register" else "code",
                          "error": f"{name} didn't answer: try again in a moment."})

@@ -287,6 +287,13 @@ class ChatdTest(unittest.TestCase):
             self.assertEqual((dave, nick), (got["target"], got["from"]))
             self.assertIn(f"PRIVMSG {dave} :just for you", read_until(sock, "just for you"))
 
+            # The name ends at a line break too (⇧⏎ after it), and what follows is said as it is, not as a command
+            d.cmd(cmd="send", network="testa", target="#msgs", text=f"/msg {dave}\n/join #nope")
+            got = d.expect(lambda e: e["event"] == "msg" and e["text"] == "/join #nope", what="said, not joined")
+            self.assertEqual(dave, got["target"])
+            d.cmd(cmd="send", network="testa", target="#msgs", text="/msg bad,name hi")
+            self.assertIn("takes a name", d.expect(lambda e: e["event"] == "failed", what="a bad name")["why"])
+
             d.cmd(cmd="send", network="testa", target="#msgs", text="/frobnicate now")
             self.assertIn("/frobnicate", d.expect(lambda e: e["event"] == "failed", what="unknown command")["why"])
             d.cmd(cmd="send", network="testa", target="#msgs", text="//slash at the start")
@@ -300,6 +307,8 @@ class ChatdTest(unittest.TestCase):
         # Nothing of the commands reached the channel
         sent = [e["text"] for e in everything if e["event"] == "msg" and e["target"] == "#msgs"]
         self.assertFalse([t for t in sent if "just for you" in t or "frobnicate" in t or "#msgs2" in t])
+        self.assertFalse([e for e in everything if e["event"] == "joined" and e["channel"] == "#nope"])
+        self.assertFalse([e for e in everything if e["event"] == "conversation" and "," in e["nick"]])
 
     def test_code_confirmed_by_the_mails_link(self):
         """#5175: the code awaited, but the account was confirmed outside Chat (Libera's mail has a link): Chat
@@ -416,6 +425,7 @@ class ChatdTest(unittest.TestCase):
         self.assertEqual("", told[-1][1]["state"])
         names.burst()                                       # Chat opened again: NickServ asked first (#5175)
         self.assertEqual("PRIVMSG NickServ :INFO aurora", sent[-1])
+        self.assertEqual("asking", told[-1][1]["state"])    # not a code field that drops what is typed meanwhile
         names.heard("Information on aurora (account aurora):")
         names.heard("aurora has not completed registration verification")
         names.pending["last"] -= 10
@@ -428,6 +438,15 @@ class ChatdTest(unittest.TestCase):
         names.pending["last"] -= 10
         names.tick()
         self.assertEqual("done", told[-1][1]["state"])
+
+        # Never confirmed, and days old: the network dropped it, so the reservation is offered again (#5182's review)
+        names._set(**{**names.state, "state": "code", "since": time.time() - 5 * 86400})
+        names.burst()
+        names.heard("aurora is not registered.")
+        names.pending["last"] -= 10
+        names.tick()
+        self.assertEqual("offer", told[-1][1]["state"])
+        self.assertIn("lapsed", told[-1][1]["error"])
 
     def test_own_soju_in_its_folder(self):
         """Without --addr chatd keeps a soju of its own: started (no systemd here: the tests have no desktop), an

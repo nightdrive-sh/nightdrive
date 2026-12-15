@@ -241,8 +241,14 @@ class Chatd:
         if m and m.group(1).lower() != "me":
             word, rest = m.group(1).lower(), (m.group(2) or "").strip()
             if word in ("msg", "query", "q", "m"):
-                nick, _, body = rest.partition(" ")
-                if not nick or nick.startswith(("#", "&")) and word in ("query", "q"):
+                # The name up to any space or line break (⇧⏎ after it), checked before anything is opened or sent
+                parts = rest.split(None, 1)
+                nick, body = (parts + ["", ""])[:2]
+                try:
+                    ircclient.check_target(nick)
+                    if nick.startswith(("#", "&")) and word in ("query", "q"):
+                        raise ValueError
+                except ValueError:
                     self.emit("failed", why=f"/{word} takes a name: /{word} name message")
                     return
                 if nick.lower() in SERVICES:      # NickServ's words are Chat's own (#5158): never typed or shown
@@ -252,7 +258,7 @@ class Chatd:
                     self.talk(key, nick)
                     self.emit("conversation", network=key, nick=nick, latest="", open=True)
                 if body.strip():
-                    self.send(key, nick, body.strip())
+                    self.say(key, nick, body.strip())       # said as it is: /msg bob /join #x isn't a join
             elif word == "join" and rest:
                 name = rest.split()[0]
                 self.join(key, name if name.startswith(("#", "&")) else "#" + name)
@@ -262,7 +268,10 @@ class Chatd:
             return
         if text.startswith("//"):         # IRC's usual way to say a line that starts with /
             text = text[1:]
-        action = text.startswith("/me ")
+        self.say(key, target, text)
+
+    def say(self, key, target, text):
+        action = text[:4].lower() == "/me "
         for ln in text.split("\n"):         # a line each: IRC has no line breaks in a message
             if ln.strip():
                 self.nets[key].do(self.nets[key].send, target, ln[4:] if action else ln, action)
