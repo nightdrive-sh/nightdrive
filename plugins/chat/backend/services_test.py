@@ -28,8 +28,9 @@ class Sess:
 
 
 class Net(network.Network):
-    def __init__(self):     # no thread, no chatd: only what line() reads
+    def __init__(self, quiet=()):     # no thread, no chatd: only what line() reads
         self.asked = set()
+        self.quiet = network.QUIET | set(quiet)
         self.d = type("D", (), {"nick": ME})()
 
 
@@ -45,6 +46,14 @@ class ServicesTest(unittest.TestCase):
         self.assertIsNone(line(net, ":SaslServ!s@services NOTICE aurora :Last login from: aurora on Dec 15"))
         self.assertIsNone(line(net, ":ChanServ!s@services NOTICE aurora :You are now identified"))
         self.assertIsNone(line(net, ":Global!s@services NOTICE aurora :[Logon News] all is well"))
+
+    def test_quakenet_q_greets_quietly(self):
+        # Q's greeting as it came on joining #pulina (15.12.2026, #5221): a line in the channel, not a conversation.
+        # Q is QuakeNet's own (networks.json "quiet"): elsewhere a Q is a person
+        q = ":Q!TheQBot@CServe.quakenet.org NOTICE aurora :[#pulina] Tervetuloa löpisemään."
+        note = line(Net(quiet={"q"}), q)
+        self.assertEqual((note["target"], note["kind"]), ("#pulina", "note"))
+        self.assertEqual("msg", line(Net(), q)["kind"])
 
     def test_a_service_written_to_answers_in_its_conversation(self):
         net = Net()

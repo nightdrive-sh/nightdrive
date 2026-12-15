@@ -18,8 +18,12 @@ apps; `chat demo` shows a made-up world instead, for pictures.
 
 ## Networks
 
-Libera, OFTC, Rizon, DALnet, hackint and IRCnet: those whose TLS certificate checks out. EFnet (self-signed),
-QuakeNet and Undernet (no TLS) are left out for now. The list is `backend/networks.json`.
+Libera, OFTC, Rizon, DALnet, hackint, IRCnet and QuakeNet. All but QuakeNet use TLS with a certificate that checks
+out; EFnet (self-signed) and Undernet (no TLS) are left out for now. The list is `backend/networks.json`.
+
+QuakeNet, where #pulina and other Finnish channels are, has no TLS at all, so Chat reaches it unencrypted
+(irc.quakenet.org, port 6667): what you write there, and your password if you ever give one, crosses the internet as
+plain text. Find a channel › Other networks says so on its row.
 
 IRCnet, where most Finnish channels are, is reached through one server, ircnet.tngnet.nl in the Netherlands: its
 Finnish servers have no TLS, and its shared names (open.ircnet.net, irc.ircnet.com) hand out a server whose
@@ -39,9 +43,11 @@ a name's details), which tells roughly where you are. The first start says so in
 | Rizon | only your provider's name (+x, automatic) | a vhost asked from staff |
 | DALnet | nothing (+H, automatic) | |
 | IRCnet | your address | not possible |
+| QuakeNet | your address | a Q account, logged in with Q's AUTH, then user mode `+x` (by hand: not in Chat) |
 
 Sources: libera.chat/guides/cloaks, oftc.net/UserCloaks, hackint.org/faq, wiki.rizon.net (User Modes, VHost),
-dal.net/kb 450 (read 14.12.2026); IRCnet: what its server showed of this computer (15.12.2026).
+dal.net/kb 450 (read 14.12.2026); IRCnet: what its server showed of this computer (15.12.2026); QuakeNet:
+quakenet.org/help (user modes, Q's HELLO and AUTH) and its server (15.12.2026).
 
 ### Your name on a network
 
@@ -50,6 +56,7 @@ dal.net/kb 450 (read 14.12.2026); IRCnet: what its server showed of this compute
   - DALnet: open the link in the mail.
   - OFTC: the name is yours at once; to keep it, solve the puzzle on the page the card opens (its link works for an hour, and Chat gets a new one when it's older), then press Done. OFTC has no SASL login, so soju sends NickServ's IDENTIFY each time it connects instead.
   - hackint: not in Chat yet. IRCnet, and EFnet (not in the list yet), have no way to reserve a name at all.
+  - QuakeNet keeps no names either: its Q bot keeps accounts (made with `/msg Q HELLO`, its password from a page behind a puzzle), not nicknames, so the card only says so. A channel there is kept by asking for Q with such an account (`/msg R REQUESTBOT #name`).
 - Chat makes the password and soju keeps it, so every connection after that logs in by itself: you never need the network's own pages or commands. Once the name is yours, the card shows the password with Copy, and it goes in your login keyring too (Passwords and Keys: "Chat: Libera aurora"); you need it only to use the name from another app. Later, ⋯ › Show the password. Not now on the offer means it isn't asked again; on the code, it is asked again the next time Chat opens, as the mail may still be on its way.
 - **A name someone else has.** Chat says so where it happens: on that network you're `aurora_` for the moment, and the card offers to pick another name there or keep that one. Your other networks keep the name you chose.
 

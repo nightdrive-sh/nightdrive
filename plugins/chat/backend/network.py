@@ -38,7 +38,8 @@ def new_channel(info, channel):
 HISTORY = 100            # lines of history per channel or person, on connecting
 # Services that speak unasked (#5193): ChanServ's greeting on a join, SaslServ's login lines, MemoServ, Global's news.
 # Their words become a conversation only once the user has written to one (/msg ChanServ REGISTER …); until then a
-# line about a channel ("[#chan] Welcome …") is a quiet line in that channel, and the rest is dropped
+# line about a channel ("[#chan] Welcome …") is a quiet line in that channel, and the rest is dropped. A network's
+# own are its networks.json "quiet" (QuakeNet's Q)
 QUIET = {"chanserv", "saslserv", "memoserv", "operserv", "hostserv", "botserv", "global", "alis", "infoserv",
          "groupserv", "helpserv", "statserv", "histserv"}
 _ABOUT = re.compile(r"\[([#&][^\]\s]+)\]\s*(.*)", re.S)
@@ -252,7 +253,9 @@ class Network(threading.Thread):
         self.sess = None
         self.monitored = set()
         self.names = Names(self)
-        self.asked = set()      # the QUIET services the user has written to (or opened): shown as conversations
+        # A network's own services that speak unasked: QuakeNet's Q greets on a join as ChanServ does (#5221)
+        self.quiet = QUIET | {s.lower() for s in info.get("quiet", [])}
+        self.asked = set()      # the quiet services the user has written to (or opened): shown as conversations
         self.dropped = False
         self.realname = ""      # one's realname on this network as soju has it (#5220)
         self.recheck = False    # soju told one's realname: compared with the chosen one between reads
@@ -282,9 +285,9 @@ class Network(threading.Thread):
         if m.nick.lower() in SERVICES or m.params[0].lower() in SERVICES:
             return None             # Chat's own words with NickServ and soju (history too): REGISTER has the password
         who, to = m.nick.lower(), m.params[0].lower()
-        if to in QUIET:
+        if to in self.quiet:
             self.asked.add(to)      # one's own line to a service (from here or another device): its answers show
-        elif who in QUIET and who not in self.asked and not sess.ischannel(to):
+        elif who in self.quiet and who not in self.asked and not sess.ischannel(to):
             about = _ABOUT.match(text)
             if not about:
                 return None
@@ -387,7 +390,7 @@ class Network(threading.Thread):
             if self.d.closed(self.key, t["target"], t["latest"]) or t["target"].lower() in SERVICES:
                 continue
             lines = self._lines(t["target"])       # a QUIET service is asked once a line of one's own is among them
-            if t["target"].lower() in QUIET and t["target"].lower() not in self.asked:
+            if t["target"].lower() in self.quiet and t["target"].lower() not in self.asked:
                 continue
             nick = self.shown_name(t["target"], lines)
             self.emit("conversation", nick=nick, latest=t["latest"])
@@ -484,7 +487,7 @@ class Network(threading.Thread):
         to a network that has labeled-response, which Libera's and hackint's servers don't, so a send can't know its
         own reply. The echo comes as any line does, and so does a 401 or 404 (_track tells them)."""
         ircclient.check_target(target)
-        if target.lower() in QUIET:
+        if target.lower() in self.quiet:
             self.asked.add(target.lower())      # before its echo and the service's answer come
         for chunk in split(text, ircclient.MAX_TEXT - (9 if action else 0)):
             body = f"\x01ACTION {chunk}\x01" if action else chunk
@@ -515,7 +518,7 @@ class Network(threading.Thread):
         realname.describe(self, again)
 
     def talk(self, nick):
-        if nick.lower() in QUIET:
+        if nick.lower() in self.quiet:
             self.asked.add(nick.lower())        # opened by the user: what the service says shows there
         self.watch(nick)
         self._history(nick)

@@ -5,7 +5,8 @@ How each network does it is its networks.json entry's "reserve" (#5148's results
 - link: REGISTER, then a link in the mail (DALnet).
 - browser: REGISTER, then one step on the network's web page (OFTC: a CAPTCHA behind the link in NickServ's reply,
   good for an hour; "reverify" asks for a new one, and says when it was done already), opened from Chat.
-- none: the network has no way to reserve a name (IRCnet, EFnet): said plainly, once.
+- none: the network has no way to reserve a name (IRCnet, EFnet; QuakeNet, whose Q keeps an account, not the nickname,
+  #5221): said plainly, once, in the entry's own "why" when it has one.
 - unknown: Chat doesn't know the network's way yet: said too.
 
 The password is made here and never typed: soju notices NickServ's REGISTER and keeps it as the network's SASL login
@@ -138,12 +139,13 @@ class Names:
                       how=self.conf.get("how", "unknown"), nick=st.get("account") or self.net.sess.nick,
                       email=st.get("email", ""), url=st.get("url", ""), error=st.get("error", ""), note=st.get("note", ""),
                       why=self.why(name), reserved=st.get("state") in ("done", "seen") and self.net.key in self._secrets()[1],
-                      keyring=st.get("keyring", ""))
+                      keyring=st.get("keyring", ""), own_why=self.conf.get("why", "") if self.conf.get("how") == "none" else "")
 
     def why(self, name):
         how = self.conf.get("how")
         if how == "none":
-            return f"Names can't be reserved on {name}: someone else may use yours while you're away."
+            # QuakeNet (#5221) has accounts but no nicknames kept: its own line says so, rather than "can't"
+            return self.conf.get("why") or f"Names can't be reserved on {name}: someone else may use yours while you're away."
         if how == "unknown":
             return f"Chat can't reserve a name on {name} yet."
         out = f"So no one else can use it on {name} while you're away."

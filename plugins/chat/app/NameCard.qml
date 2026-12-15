@@ -73,7 +73,8 @@ Rectangle {
             + (name.keyring === "saved" ? ". It's in your keyring too, as “Chat: " + netName + " " + name.nick + "” (Passwords and Keys)."
                : name.keyring === "no" ? ". It couldn't go in your keyring, so keep it somewhere safe." : ".")
             + " Later: ⋯ › Show the password."
-        case "none": return "Someone else may use your name there while you're away."
+        // QuakeNet's (#5221): its accounts don't keep a name, which its entry says in a line of its own
+        case "none": return name.own_why || "Someone else may use your name there while you're away."
         case "unknown": return name.why
         }
         return ""
