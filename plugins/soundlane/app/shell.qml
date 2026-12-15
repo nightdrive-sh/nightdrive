@@ -34,6 +34,7 @@ ShellRoot {
             function openSettings(): void { studio.showSettings = true }
             // For checks and screenshots: the song as the window holds it
             function song(): string { return JSON.stringify(studio.project) }
+            function trackMenu(i: int): void { studio.trackMenu(i) }
         }
         // kit/app.sh's stop (`soundlane quit`, restart) asks this first, before it kills the window
         IpcHandler { target: "leave"; function quit(): void { studio.leave() } }

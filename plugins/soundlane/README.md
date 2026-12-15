@@ -18,6 +18,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | `Space` | Play from the marker, or stop. Stopping twice silences everything |
 | `r` | Record the MIDI keyboard into the track |
 | ↑ ↓ | Pick a track. `m` mutes it, `s` solos it |
+| Right click a track | Its menu: mute, solo, rename, duplicate, move up or down, delete |
 | ⌘Z ⌘⇧Z | Undo, redo |
 | `n` ⌘N, ⌘O | New song, your songs |
 | ⌘E | Export as WAV |

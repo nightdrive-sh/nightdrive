@@ -103,6 +103,8 @@ Item {
         while (names.indexOf(name) >= 0) name = base + " " + n++
         return name
     }
+    function trackMenu(i) { trackList.openMenu(i) }
+
     // Quitting (the window closed, ⌘Q, `soundlane quit`): what is still to be saved first, then the engine
     function leave() {
         if (recorder.on) recorder.stop()
@@ -191,6 +193,7 @@ Item {
         AppPointer { c: studio.look }
 
         TrackList {
+            id: trackList
             Layout.preferredWidth: 210
             c: studio.look
             tracks: studio.project ? studio.project.tracks : []
@@ -200,6 +203,7 @@ Item {
             onPick: i => { song.pick(i); studio.forceActiveFocus() }
             onRename: (i, name) => { song.setTrack(i, { name: name }); studio.forceActiveFocus() }
             onAdd: kind => song.addTrack(kind)
+            onMenu: (row, pos, i) => trackMenu.openAt(row, pos, i)
         }
 
         ColumnLayout {
@@ -345,6 +349,13 @@ Item {
         onOpen: path => { song.save(); studio.engine.send({ cmd: "load", path: path }) }
         onNewSong: { song.save(); studio.newSong() }
         onDone: { studio.showSongs = false; studio.forceActiveFocus() }
+    }
+
+    TrackMenu {
+        id: trackMenu
+        c: studio.look
+        song: song
+        onRenameAsked: i => trackList.editing = i
     }
 
     KeySheet { id: sheet; c: studio.look; groups: keyHelp.groups }

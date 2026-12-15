@@ -21,6 +21,7 @@ QtObject {
         { title: "Tracks", keys: [
             Shared.line("move", "Pick a track"),
             ["m  s", "Mute, solo"],
+            ["{Right click a track}", "Its menu: mute, solo, rename, duplicate, move, delete"],
             ["⌘D", "Duplicate the track"],
             Shared.like("delete", "⌘⌫", "Delete the track (⌘Z: back)")] },
         { title: "Song", keys: [

@@ -15,13 +15,21 @@ AppSidebar {
     signal pick(int i)
     signal rename(int i, string name)
     signal add(string kind)
+    signal menu(Item row, point pos, int i)     // a right click: the track's menu (TrackMenu.qml) at the pointer
     title: "Soundlane"
     spacing: 2
 
     readonly property var glyphs: ({ synth: "audio-waveform", drums: "drum", sampled: "piano" })
     property int editing: -1
 
+    // The menu of track i as a right click on its row opens it (IPC trackMenu, for checks and screenshots)
+    function openMenu(i) {
+        const row = rowsRep.itemAt(i)
+        if (row) { pick(i); menu(row, Qt.point(row.width / 2, row.height / 2), i) }
+    }
+
     Repeater {
+        id: rowsRep
         model: side.tracks
         delegate: AppNavRow {
             id: row
@@ -36,6 +44,10 @@ AppSidebar {
             countColor: modelData.solo ? side.c.accent : side.c.faint
             onClicked: side.pick(index)
             TapHandler { onDoubleTapped: side.editing = row.index }
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: ev => { side.pick(row.index); side.menu(row, ev.position, row.index) }
+            }
             TextInput {
                 visible: side.editing === row.index
                 anchors.left: parent.left; anchors.leftMargin: 41
