@@ -39,6 +39,11 @@ install_app() {
   mkdir -p "$HOME/.local/bin" "$SOUNDLANE_SONGS" "${STAMP%/*}"
   install -m 755 "$DEV_ENGINE" "$ENGINE"
   if [[ -n $tree ]]; then echo "$tree" > "$STAMP"; else rm -f "$STAMP"; fi
+  # An open window still runs the old engine (replacing the file doesn't touch it, and a reload at the pull started the old
+  # one again): its engine is stopped, and Engine.qml starts the new one and sends it the song anew. Only that window's
+  # child (-P), never another Soundlane's.
+  local qs; qs=$(pid)
+  if [[ -n $qs ]] && pkill -P "$qs" -f 'soundlane-engine serve'; then echo "Soundlane's open window now uses the new engine."; fi
   local apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
   mkdir -p "$apps"
   sed "s|^Exec=soundlane|Exec=$HOME/.local/bin/soundlane|" "$APP_DIR/share/soundlane.desktop" > "$apps/soundlane.desktop"
