@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
-import "Nick.js" as Nick
 import "People.js" as People
 
 // Who is in the channel (#5147), on the window's right until closed (the header's Users, w), in groups after Rolle's Lobby
@@ -126,7 +125,9 @@ Rectangle {
                         text: row.modelData.nick || ""
                         // The sidebar's rows' size (ChatRow), so both sides match (Jari, #5206)
                         font.family: root.c.font; font.pixelSize: Theme.size.text
-                        color: row.modelData.here ? Nick.color(row.modelData.nick || "") : root.c.faint
+                        // The sidebar's text colour, not each name's own (Jari, #5206): a list of colours read as
+                        // meaning something; a name's colour stays on its avatar and name in the conversation
+                        color: row.modelData.here ? root.c.text : root.c.faint
                     }
                     // How long since they last spoke here: now, 5 min, 2h, yesterday ("" when not in the lines Chat has)
                     Text {
