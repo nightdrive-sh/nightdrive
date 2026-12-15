@@ -10,7 +10,7 @@ import "Running.js" as Running
 // used IRC: no servers, no commands. The connection is IrcChat (#5149: soju on this computer, through
 // ../backend/chatd.py); `chat demo` fills it with FakeChat's made-up world instead, for pictures (#5147). The sidebar on the left (ChatSidebar), the
 // conversation open (ConversationView) or Find a channel (FindView) in the middle, who is here (PeoplePanel) on the
-// right; the first start (Welcome) over them all. In a narrow window they take turns (Panes.qml). The top right
+// right; the first start (Welcome) over them all, ⌘K's jump (JumpMenu) to any of them. In a narrow window they take turns (Panes.qml). The top right
 // corner is kept for Claude's robot, and ⌘J for Claude, as in every app.
 ShellRoot {
     FloatingWindow {
@@ -113,6 +113,8 @@ ShellRoot {
             panes.go("main")
             Qt.callLater(findView.focusField)
         }
+        // Find a channel with a name in its search: ⌘K's name joined nowhere (#5208)
+        function findText(text) { find(); findView.searchField.text = text; findView.current = findView.firstPick() }
         function fromFind() {
             store.view = "conv"
             if (panes.onePane || !store.picked) toSide(); else toField()
@@ -239,7 +241,8 @@ ShellRoot {
                 const id = store.rows.map(r => r.id).find(x => x.endsWith("/" + name.toLowerCase()))
                 if (id) win.open(id, false)
             }
-            function find(text: string): void { win.find(); findView.searchField.text = text; findView.current = findView.firstPick() }
+            function find(text: string): void { win.findText(text) }
+            function jump(): void { jumpMenu.jump() }                      // ⌘K's menu (#5208), for pictures
             function networks(net: string): void { win.find(); if (net) findView.lookAt(net); else findView.choose(findView.count - 1) }
             function look(name: string): void { store.personLook = name }
             function people(shown: bool): void { panes.peopleWanted = shown }
@@ -271,6 +274,8 @@ ShellRoot {
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
         Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: chat.started; onActivated: win.find() }
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: chat.started; onActivated: win.find() }
+        // A switch to another channel or person by a few letters of its name, from anywhere (#5208)
+        Shortcut { sequences: ["Ctrl+K", "Meta+K"]; enabled: chat.started && !jumpMenu.shown; onActivated: jumpMenu.jump() }
 
         // The keys of the sidebar's rows (and of the window while nothing else has them)
         Item {
@@ -294,7 +299,7 @@ ShellRoot {
                     e.accepted = true
                     return
                 }
-                // ⌘J and ⌘K aren't j and k: ⌘J is kept for Claude
+                // ⌘J isn't j: it is kept for Claude (⌘K is the jump's Shortcut)
                 if (ctrl && (k === Qt.Key_J || k === Qt.Key_K)) return
                 // One pane: j k move in the list without opening, as Notes'; wide, each opens as it goes
                 const step = d => store.pickAt(store.index < 0 ? 0 : store.index + d)
@@ -444,6 +449,12 @@ ShellRoot {
                 if (kind === "server") findView.focusField()
                 else if (!conv.field.typing && !opPrompt.visible && !conv.infoOpen) sideKeys.forceActiveFocus()
             })
+        }
+        JumpMenu {
+            id: jumpMenu
+            c: win.look; chat: chat; store: store
+            onPicked: id => win.open(id, true)
+            onFind: text => win.findText(text)
         }
         // An operator's question (#5205): a removal's reason, an invite's name
         AppPrompt { id: opPrompt; behind: content; c: win.look; onClosed: win.toField() }

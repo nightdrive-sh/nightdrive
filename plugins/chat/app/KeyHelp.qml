@@ -9,6 +9,7 @@ QtObject {
             Shared.line("move", "Previous, next: each opens as you go"),
             Shared.line("ends"),
             Shared.line("views", "A row by its place"),
+            ["⌘K", "Go to a channel or person: type a few letters, ⏎"],
             Shared.like("open", "l  o  ⏎", "Write in it"),
             Shared.line("search", "Find a channel"),
             Shared.line("new", "Find a channel to join"),

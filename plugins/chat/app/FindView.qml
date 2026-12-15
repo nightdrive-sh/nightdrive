@@ -53,7 +53,9 @@ Item {
     // half typed, "hypr", mustn't start #hypr); the name to join or start otherwise. It stays on top all the same
     function firstPick() {
         const q = field.text.trim().toLowerCase().replace(/^[#&]+/, "")
-        return q && starts.length && found.some(r => r.name.toLowerCase().indexOf(q) >= 0) ? starts.length : 0
+        // That row itself, not the first found: one found by its topic alone may come before it (⌘K's Find, #5208)
+        const at = q ? found.findIndex(r => r.name.toLowerCase().indexOf(q) >= 0) : -1
+        return starts.length && at >= 0 ? starts.length + at : 0
     }
     signal picked(var channel)
     signal addServer()
