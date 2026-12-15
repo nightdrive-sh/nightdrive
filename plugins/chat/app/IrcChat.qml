@@ -195,7 +195,7 @@ QtObject {
         const l = entry(e.network, e.target)
         if (!person && !channels.some(c => c.id === idOf(e.network, e.target))) return
         const line = { from: e.from, text: e.text, time: e.time || new Date().toISOString(), kind: e.kind, id: e.id }
-        if (push(l, line) && e.from !== me && e.kind !== "note") arrived(idOf(e.network, e.target), e.from, e.text)
+        if (push(l, line) && e.from !== me && e.kind !== "note" && e.text.trim()) arrived(idOf(e.network, e.target), e.from, e.text)
     }
     // The latest lines, read up to the marker; the lines that came live meanwhile kept after them
     function history(e) {
@@ -233,7 +233,7 @@ QtObject {
     }
     function unread(id) {
         const l = log[id]
-        return l ? l.lines.slice(l.read).filter(m => (m.kind === "msg" || m.kind === "action") && m.from !== me).length : 0
+        return l ? l.lines.slice(l.read).filter(m => (m.kind === "msg" || m.kind === "action") && m.from !== me && m.text.trim()).length : 0
     }
     function mentions(id) {
         const l = log[id]

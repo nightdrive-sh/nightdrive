@@ -26,8 +26,17 @@ def known(word):
     return word if word in USAGE else None
 
 
+# Names a MODE line takes at most: a server applies as many as its ISUPPORT MODES (3 to 4) and drops the rest unsaid
+MODES = 3
+
+
 def channel(t):
     return bool(t) and t[0] in "#&"
+
+
+def named(t):
+    """A channel typed as /join takes it: "foo" is #foo."""
+    return t if channel(t) else "#" + t
 
 
 def lines(word, rest, target):
@@ -73,7 +82,8 @@ def lines(word, rest, target):
         for n in args:
             ircclient.check_target(n)
         sign, letter = _SET[word]
-        return [f"MODE {ch} {sign}{letter * len(args)} {' '.join(args)}"]
+        groups = [args[i:i + MODES] for i in range(0, len(args), MODES)]
+        return [f"MODE {ch} {sign}{letter * len(g)} {' '.join(g)}" for g in groups]
     if word == "kick":
         if not args:
             raise ValueError(USAGE[word])
@@ -84,11 +94,12 @@ def lines(word, rest, target):
     if word == "invite":
         if not args:
             raise ValueError(USAGE[word])
-        ch = chan(args[1] if len(args) > 1 else None)
+        ch = named(args[1]) if len(args) > 1 else chan()
         ircclient.check_target(args[0])
+        ircclient.check_target(ch)
         return [f"INVITE {args[0]} {ch}"]
     if word == "part":
-        ch = chan(args[0] if args else None)
+        ch = named(args[0]) if args else chan()
         ircclient.check_target(ch)
         return [f"PART {ch}"]
     raise ValueError(f"Chat doesn't know /{word}")

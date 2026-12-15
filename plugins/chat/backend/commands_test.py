@@ -32,6 +32,11 @@ class Lines(unittest.TestCase):
         self.assertEqual(["KICK #x a"], commands.lines("kick", "a", "#x"))
         self.assertEqual(["INVITE a #y"], commands.lines("invite", "a #y", "bob"))
         self.assertEqual(["PART #x"], commands.lines("leave", "", "#x"))
+        # A name without # is a channel, as /join takes it: never the one open instead (the review)
+        self.assertEqual(["PART #foo"], commands.lines("part", "foo", "#x"))
+        self.assertEqual(["INVITE a #foo"], commands.lines("invite", "a foo", "#x"))
+        # No more names in one MODE than a server takes: the rest would be dropped unsaid
+        self.assertEqual(["MODE #x +ooo a b c", "MODE #x +o d"], commands.lines("op", "a b c d", "#x"))
         self.assertEqual(["WHO #x"], commands.lines("raw", "WHO #x", "bob"))
 
     def test_refused(self):
@@ -71,6 +76,11 @@ class OwnerCommands(Base):
             d.cmd(cmd="send", network="testa", target=ch, text="/MODE -s")       # the channel open, as ChanServ says it
             d.expect(lambda e: e["event"] == "msg" and e["text"] == "sets -s", what="-s")
 
+            d.cmd(cmd="send", network="testa", target=ch, text="/mode")        # asked: what they are, said there
+            got = d.expect(lambda e: e["event"] == "msg" and e["text"].startswith("modes are +"), what="324")
+            self.assertEqual(ch, got["target"])
+            d.cmd(cmd="send", network="testa", target=ch, text="/mode #nowhere" + rnd("") + " -s")
+            self.assertIn("#nowhere", d.expect(lambda e: e["event"] == "failed", what="403")["why"])
             d.cmd(cmd="send", network="testa", target=ch, text="/topic Owned by a test")
             got = d.expect(lambda e: e["event"] == "topic" and e["channel"] == ch, what="the topic")
             self.assertEqual("Owned by a test", got["topic"])

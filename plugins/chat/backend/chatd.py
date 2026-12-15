@@ -203,7 +203,7 @@ class Chatd:
 
     # -- notifications (#5164): a mention or a private line while the window doesn't have the keyboard
     def notice(self, net, line, sess):
-        if self.focused or line["kind"] not in ("msg", "action"):
+        if self.focused or line["kind"] not in ("msg", "action") or not line["text"].strip():   # a blank line: no news
             return
         what = mention.kind(line["target"], line["from"], line["text"], (self.nick, sess.nick), sess.ischannel)
         if not what:

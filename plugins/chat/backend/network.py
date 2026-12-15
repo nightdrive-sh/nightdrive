@@ -38,6 +38,7 @@ class Tracked(ircclient.Session):
     def __init__(self, net, *a, **kw):
         self.net = net
         self.topics, self.names, self.away = {}, {}, set()
+        self.typed = set()          # channels a typed command named (Network.raw): their 403 and 442 are said
         self._names_in = {}         # channel -> nicks of a NAMES reply still coming
         super().__init__(*a, **kw)
 
@@ -111,6 +112,15 @@ class Tracked(ircclient.Session):
                      time=m.tags.get("time", ""), id=m.tags.get("msgid", ""), kind="note")
         # An owner's command refused (#5192): not an operator, no such name, an unknown mode. Not a JOIN's or a PART's
         # (403, 442, 471-477): those are told by their own (join(), "parted")
+        elif c in ("403", "442") and len(p) > 2 and p[1].lower() in self.typed:
+            self.typed.discard(p[1].lower())
+            net.emit("failed", why=f"{p[1]}: {p[-1]}")
+        elif c == "324" and len(p) > 2 and p[1].lower() in self.typed:    # /mode #chan asked: its modes, said there
+            net.emit("msg", target=p[1], **{"from": m.nick or "The server"}, text="modes are " + " ".join(p[2:]),
+                     time=m.tags.get("time", ""), id=m.tags.get("msgid", ""), kind="note")
+        elif c == "331" and len(p) > 1:         # /topic asked, and there is none
+            self.topics[p[1]] = ""
+            net.emit("topic", channel=p[1], topic="")
         elif c in ("441", "443", "461", "467", "472", "481", "482", "501", "502", "421") and len(p) > 1:
             net.emit("failed", why=f"{p[1]}: {p[-1]}" if len(p) > 2 else p[-1])
         elif c in ("433", "432", "435", "437") and len(p) > 2 and p[1] != "*":      # a new name refused: taken, not allowed
@@ -331,9 +341,11 @@ class Network(threading.Thread):
             self.sess.send(f"PRIVMSG {target} :{body}")
 
     def raw(self, line):
-        """A line the user typed as IRC (/mode, /topic, /quote …, commands.py); what comes back is told in _track."""
+        """A line the user typed as IRC (/mode, /topic, /quote …, commands.py); what comes back is told in _track.
+        The channels it names are kept: a 403 or 442 about one is said, where a JOIN's or PART's has its own word."""
         if any(c in line for c in "\r\n\0"):
             raise ValueError("one line only")
+        self.sess.typed.update(w.lower() for w in line.split()[1:3] if self.sess.ischannel(w))
         self.sess.send(line)
 
     def seen(self, target, stamp):
