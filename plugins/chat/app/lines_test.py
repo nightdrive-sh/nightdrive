@@ -70,6 +70,30 @@ class Lines(unittest.TestCase):
         self.assertEqual(out[2], {"type": "events", "text": "ChanServ: Welcome to #x"})
         self.assertTrue(out[3]["head"])
 
+    def test_a_services_reply_is_one_bubble(self):
+        # ChanServ's answer to REGISTER (#5192): a line each in the same second, blank lines between; one bubble
+        t = lambda s: {"time": "2026-12-14T10:00:0" + s + "Z", "from": "ChanServ", "text": "", "kind": "msg"}
+        lines = ["Channel #x registered.", "", "To make it public:", "  /MODE #x -s", ""]
+        burst = [dict(t(str(i // 2)), text=x) for i, x in enumerate(lines)]
+        out = build([msg("09:59", "aurora")] + burst + [dict(t("9"), text=""), msg("10:01", "ChanServ", "later")])
+        bubbles = [o for o in out if o["type"] == "msg"]
+        self.assertEqual([b["text"] for b in bubbles], ["hi", "\n".join(lines[:4]), "later"])
+        self.assertEqual([b["head"] for b in bubbles], [True, True, False])
+
+    def test_a_burst_breaks_at_a_pause_a_join_or_an_action(self):
+        out = build([msg("10:00", "otso", "a"), msg("10:01", "otso", "b")])
+        self.assertEqual([o["text"] for o in out if o["type"] == "msg"], ["a", "b"])
+        same = "2026-12-14T10:00:00Z"
+        out = build([{"time": same, "from": "otso", "text": "a", "kind": "msg"},
+                     {"time": same, "from": "lumi", "text": "", "kind": "join"},
+                     {"time": same, "from": "otso", "text": "b", "kind": "msg"},
+                     {"time": same, "from": "otso", "text": "waves", "kind": "action"}])
+        self.assertEqual([o.get("text") for o in out[1:]], ["a", "lumi joined", "b", "waves"])
+
+    def test_a_blank_line_alone_is_no_bubble(self):
+        out = build([msg("10:00", "otso", "  "), msg("10:05", "lumi", "")])
+        self.assertEqual([o["type"] for o in out], ["day"])
+
     def test_someone_who_came_and_went_is_told_once(self):
         out = build([msg("10:01", "a", "", "join"), msg("10:05", "a", "", "part")])
         self.assertEqual(out[-1], {"type": "events", "text": "a left"})

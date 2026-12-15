@@ -8,6 +8,9 @@
 // head: the first of a run (its name and time show); last: the last of one (room after it); pause: the first after a
 // quiet half hour or more, or of its day (bubbles show the time only there, as a phone does). gap: minutes after which
 // the same person starts a new run (5). top: another message just before it, not a divider (a post's line between).
+// A burst (#5192): IRC has no line breaks, so a reply of many lines (ChanServ's help, a pasted block) comes as one
+// message a line; lines from the same sender within BURST of each other are one bubble, their breaks kept. A blank line
+// makes no bubble of its own (ChanServ spaces its replies with them); inside a burst it stays, at its end it goes.
 
 function sameDay(a, b) {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -30,6 +33,8 @@ function events(list) {
     return parts.join(" · ")
 }
 
+const BURST = 3000     // ms between two lines of one reply: a service's come in the same second, a person types slower
+
 function build(messages, read, me, gap) {
     const out = []
     const most = (gap || 5) * 60000
@@ -46,6 +51,15 @@ function build(messages, read, me, gap) {
         if (m.kind === "join" || m.kind === "part") { close(); held.push(m); return }
         // A service's unasked word about the channel (ChanServ's greeting on a join, #5193): a quiet line of its own
         if (m.kind === "note") { flush(); close(); out.push({ type: "events", text: m.from + ": " + m.text }); prev = null; return }
+        const last = out.length ? out[out.length - 1] : null
+        if (!held.length && last && last.type === "msg" && m.kind === "msg" && last.kind === "msg" && prev && prev.from === m.from
+                && at - new Date(prev.time) <= BURST) {
+            last.text += "\n" + m.text
+            prev = m
+            said = m
+            return
+        }
+        if (!m.text.trim() && m.kind === "msg") return
         flush()
         const head = !prev || prev.from !== m.from || at - new Date(prev.time) > most || m.kind === "action" || prev.kind === "action"
         if (head || !said || at - new Date(said.time) > 30 * 60000) close()
@@ -58,5 +72,6 @@ function build(messages, read, me, gap) {
     })
     flush()
     close()
+    for (const o of out) if (o.type === "msg") o.text = o.text.replace(/\s+$/, "")
     return out
 }
