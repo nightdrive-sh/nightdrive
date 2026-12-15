@@ -11,6 +11,9 @@ use std::sync::Arc;
 /// Notes start and stop on these boundaries: 32 samples is under a millisecond, which no one hears, and lets the
 /// instruments render in blocks
 const CHUNK: usize = 32;
+/// The tempos the engine plays: a song outside them plays at the nearest (render.rs exports it so too)
+pub const TEMPO_MIN: f64 = 20.0;
+pub const TEMPO_MAX: f64 = 400.0;
 
 /// A track's mix and notes: everything about it but the instrument object
 #[derive(Clone)]
@@ -150,7 +153,7 @@ impl Engine {
                 }
             }
             Cmd::Global(g) => {
-                self.tempo = g.tempo.clamp(20.0, 400.0);
+                self.tempo = g.tempo.clamp(TEMPO_MIN, TEMPO_MAX);
                 self.loop_range = (g.loop_start, g.loop_end.max(g.loop_start + 0.25));
                 self.reverb.set(&g.reverb);
                 self.delay.set(&g.delay, self.tempo);

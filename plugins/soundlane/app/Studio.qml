@@ -40,8 +40,9 @@ Item {
         target: studio.engine
         function onStarted() {
             if (song.project) {
-                // A restarted engine: give it the song again
+                // A restarted engine: give it the song again, and save it, as a save sent while it was down was lost
                 studio.engine.send({ cmd: "project", project: song.project })
+                song.save()
                 studio.sendMidiTarget()
             } else {
                 studio.engine.send({ cmd: "songs", path: studio.folder })
@@ -101,7 +102,17 @@ Item {
         while (names.indexOf(name) >= 0) name = base + " " + n++
         return name
     }
+    // Quitting (the window closed, ⌘Q, `soundlane quit`): what is still to be saved first, then the engine
+    function leave() {
+        if (recorder.on) recorder.stop()
+        song.flush()
+        engine.quit()
+    }
+
     function newSong() {
+        // The song open now keeps its last edit and its recording: neither may land in the new one
+        if (recorder.on) stop()
+        song.flush()
         const keys = engine.programs.length
             ? Object.assign(song.newTrack("sampled", "Keys"), { program: 0, reverb: 0.25 })
             : song.newTrack("synth", "Keys")
@@ -120,6 +131,8 @@ Item {
                     scale: { root: 9, mode: "minor" }, tracks: tracks }
         song.open(p, folder + "/" + name + ".soundlane")
         song.save()
+        // Known at once, so the next new song isn't given this name (and saved over it) before the list comes again
+        songList = songList.concat([{ name: name, path: folder + "/" + name + ".soundlane" }])
         marker = 0
         showSongs = false
         sendMidiTarget()

@@ -13,7 +13,7 @@ ShellRoot {
         implicitWidth: 1280
         implicitHeight: 820
         color: studio.look.bg
-        onClosed: { engine.send({ cmd: "quit" }); Qt.quit() }
+        onClosed: studio.leave()
 
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         Engine { id: engine }
@@ -35,7 +35,9 @@ ShellRoot {
             // For checks and screenshots: the song as the window holds it
             function song(): string { return JSON.stringify(studio.project) }
         }
+        // kit/app.sh's stop (`soundlane quit`, restart) asks this first, before it kills the window
+        IpcHandler { target: "leave"; function quit(): void { studio.leave() } }
 
-        Shortcut { sequence: "Ctrl+Q"; onActivated: { engine.send({ cmd: "quit" }); Qt.quit() } }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: studio.leave() }
     }
 }

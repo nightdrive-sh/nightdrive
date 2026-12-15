@@ -31,6 +31,18 @@ Item {
     signal songs(var list)
     signal failed(string message)
 
+    // Quitting: save and quit go to the engine in order, and the window ends once the engine has done them and exited
+    // (it handles one command at a time), or after quitWait if it doesn't. Quitting at once could lose the save.
+    property bool leaving: false
+    readonly property int quitWait: 2000
+    function quit() {
+        leaving = true
+        if (!proc.running) { Qt.quit(); return }
+        send({ cmd: "quit" })
+        quitTimer.start()
+    }
+    Timer { id: quitTimer; interval: eng.quitWait; onTriggered: Qt.quit() }
+
     function send(obj) {
         if (proc.running) proc.write(JSON.stringify(obj) + "\n")
     }
@@ -66,6 +78,7 @@ Item {
         stdout: SplitParser { onRead: line => eng.handle(line) }
         stderr: SplitParser { onRead: line => console.log("soundlane-engine:", line) }
         onExited: code => {
+            if (eng.leaving) { Qt.quit(); return }
             eng.ready = false
             eng.playing = false
             if (code !== 0) eng.failed("The sound engine stopped (" + code + "): starting it again")

@@ -85,6 +85,13 @@ QtObject {
 
     property Timer saveTimer: Timer { interval: song.saveDelay; onTriggered: song.save() }
 
+    // An edit still waiting for its timer, saved now: before another song takes this one's place, and before quitting
+    function flush() {
+        if (!saveTimer.running) return
+        saveTimer.stop()
+        save()
+    }
+
     // ---- Tracks
 
     function nextId() {
