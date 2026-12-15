@@ -45,7 +45,7 @@ dal.net/kb 450 (read 14.12.2026); IRCnet: what its server showed of this compute
 
 ### Your name on a network
 
-- **Reserving it.** The first time you join a channel on a network, a card above the field offers to reserve your name there, so no one else uses it while you're away; on Libera it also hides your address, and from a VPN or a cloud computer Libera lets in only reserved names. You give an e-mail address, then:
+- **Reserving it.** The first time you join a channel on a network, a card above the field offers to reserve your name there, so no one else uses it while you're away; on Libera it also hides your address, and from a VPN or a cloud computer Libera lets in only reserved names. You give an email address, then:
   - Libera, Rizon: type the code from the mail into the card, or open the mail's link (Libera's has one): the next time Chat opens it sees the name is yours.
   - DALnet: open the link in the mail.
   - OFTC: one step is on its web page, which the card opens.

@@ -202,7 +202,7 @@ class ChatdTest(Base):
             d.stop()
 
     def test_reserve_a_name_without_commands(self):
-        """#5158: a new user joins, is offered the reservation, gives an e-mail and the code mailed to it, and is
+        """#5158: a new user joins, is offered the reservation, gives an email and the code mailed to it, and is
         logged in on the next connection by soju itself; NickServ and the password never reach the window."""
         import re
         home, env = self.fresh("res")
@@ -217,7 +217,7 @@ class ChatdTest(Base):
             self.assertIn("hides this computer's address", got["why"])
 
             d.cmd(cmd="reserve", network="testa", value="not an address")
-            self.assertIn("e-mail", d.expect(lambda e: e["event"] == "failed", what="a bad address")["why"])
+            self.assertIn("email", d.expect(lambda e: e["event"] == "failed", what="a bad address")["why"])
             d.cmd(cmd="reserve", network="testa", value=email)
             d.cmd(cmd="reserve", network="testa", value=email)      # pressed twice: one REGISTER, one password
             got = d.expect(lambda e: e["event"] == "reserve" and e["state"] == "code", 30, "asked for the code")

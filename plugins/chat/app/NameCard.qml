@@ -4,7 +4,7 @@ import qs
 import qs.kit
 
 // One's name on the network of the conversation open (#5158), over the field: offered once, at the first join there,
-// never as a form before anything works. Reserving it takes an e-mail and, where the network mails a code, the code:
+// never as a form before anything works. Reserving it takes an email and, where the network mails a code, the code:
 // no commands, no password typed (reserve.py makes it, soju keeps it). A name someone else has there is said with
 // the one the network gave instead, and another can be picked for that network alone. A network that can't reserve
 // names says so, once. Gone with Not now or OK.
@@ -22,7 +22,7 @@ Rectangle {
     readonly property string netName: chat.networkName(network)
     // The taken name first: until it is settled, a reservation would reserve the wrong one
     readonly property string mode: nick && nick.taken ? "taken" : name && name.state ? name.state : ""
-    property bool askEmail: false               // the offer's Reserve pressed: the e-mail asked
+    property bool askEmail: false               // the offer's Reserve pressed: the email asked
     // The code asked for right after Reserve: the keys go there, as the user's next step is to type it
     onModeChanged: { askEmail = false; field.text = ""; if (mode === "code") Qt.callLater(focusField); wantPassword() }
     onNetworkChanged: { askEmail = false; wantPassword() }
@@ -101,7 +101,8 @@ Rectangle {
             textFormat: Text.PlainText
             lineHeight: 1.15
             text: root.words
-            font.family: root.c.font; font.pixelSize: Theme.size.body
+            // A step over the kit's body: the card's few lines are what the user reads to decide (Jari, #5209)
+            font.family: root.c.font; font.pixelSize: Theme.size.text
             color: root.c.dim
         }
         Text {
@@ -111,7 +112,7 @@ Rectangle {
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: root.mode === "taken" ? (root.nick.why || "") : root.name && root.name.error ? root.name.error : ""
-            font.family: root.c.font; font.pixelSize: Theme.size.body
+            font.family: root.c.font; font.pixelSize: Theme.size.text
             color: root.c.danger
         }
         // The password, on the done card: in the mono font, selectable, with Copy beside OK
@@ -129,22 +130,24 @@ Rectangle {
             id: field
             visible: root.fieldShown
             Layout.fillWidth: true
-            Layout.topMargin: 12
+            Layout.topMargin: 14
             c: root.c
-            label: root.mode === "taken" ? "Another name on " + root.netName : root.mode === "code" ? "The code" : "Your e-mail"
+            // AppPrompt's size, filled darker than the card: at 32 px with only an edge it hardly showed (Jari, #5209)
+            large: true; ground: root.c.solid
+            label: root.mode === "taken" ? "Another name on " + root.netName : root.mode === "code" ? "The code" : "Your email"
             hint: root.mode === "code" ? "as the mail has it" : ""
             onAccepted: root.submit()
             onEscaped: root.escaped()
         }
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 12
+            Layout.topMargin: 14
             spacing: 8
             Item { Layout.fillWidth: true }
             AppButton {
                 // The way out: Not now on what asks, Keep on a taken name, OK on what was only said
                 visible: root.mode !== "asking"
-                c: root.c; quiet: true
+                c: root.c; large: true; quiet: true
                 label: root.mode === "taken" ? "Keep " + root.nick.nick
                      : root.mode === "offer" || root.mode === "code" ? "Not now"
                      : root.mode === "browser" ? "Done" : "OK"
@@ -152,12 +155,12 @@ Rectangle {
             }
             AppButton {
                 visible: root.mode === "done" && !!root.name && !!root.name.password
-                c: root.c; glyph: "copy"; label: "Copy the password"
+                c: root.c; large: true; glyph: "copy"; label: "Copy the password"
                 onClicked: root.copyPassword(root.name.password)
             }
             AppButton {
                 visible: root.mode === "offer" || root.mode === "code" || root.mode === "taken" || root.mode === "browser"
-                c: root.c; strong: true
+                c: root.c; large: true; strong: true
                 label: root.mode === "browser" ? "Open the page"
                      : root.mode === "code" ? "Confirm"
                      : root.mode === "taken" ? "Use this name"

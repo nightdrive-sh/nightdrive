@@ -180,7 +180,7 @@ class Names:
         if self.pending or self.state.get("state") not in ("offer", "later", ""):
             return          # a second press, or one asked already: one REGISTER at a time
         if not EMAIL.match(email):
-            raise ValueError("That doesn't look like an e-mail address.")
+            raise ValueError("That doesn't look like an email address.")
         if self.conf.get("how") not in ("code", "link", "browser"):
             raise ValueError(self.why(self.net.info.get("name", self.net.key)))
         # A try that got no answer may still have registered: the same password again, so the two can't differ

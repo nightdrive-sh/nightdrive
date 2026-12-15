@@ -10,7 +10,7 @@ opened again, it gets the channels, the people and their history from soju anew.
 
 Commands: start {nick, picks}, join/part {network, name}, send {network, target, text}, seen {network, target, time},
 talk/close {network, nick}, server {value: host[:port]} (one's own, #5197), unserver {network} (#5200), directory {}, focus {on}: whether the window has the keyboard (a mention or a
-private line notifies only without it), mute {network, target, on}; one's name on a network (#5158): reserve {network, value: e-mail},
+private line notifies only without it), mute {network, target, on}; one's name on a network (#5158): reserve {network, value: email},
 code {network, value}, dismiss {network}, password {network}, rename {network, value: nick}.
 Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, marker,
 conversation, failed, directory, networks, server, unserver, reserve, account, password, nick, muted, notify (README.md, the backend's).

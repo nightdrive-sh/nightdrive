@@ -6,12 +6,17 @@ import qs
 // refused, so the panel can say why rather than the keys doing nothing. A part built on it (AppDatePicker) sees each key
 // first through keyFilter, a function(event) that accepts what it takes, and keeps endRoom free at the frame's right.
 // cap shows the panel's key to the field as the kit's KeyCap after the label (Recorder's Folder, f: #4973).
+// large is the kit's current panel size, AppPrompt's (#4959): a 40 px frame, the label and the text a step bigger, for
+// a field that is the card's one question (Chat's name card, #5209); ground fills the frame, so one on a raised card
+// shows as a field rather than a faint edge.
 Column {
     id: root
     required property QtObject c
     property string label
     property string hint: ""            // after the label, smaller and grey: what goes in ("GB", "1 to 8")
     property string cap: ""             // the key that takes the panel to the field ("f"), a cap after the label; "": none
+    property bool large: false
+    property color ground: "transparent"
     property alias text: input.text
     property alias input: input
     property var keyFilter: null        // function(e): sees each key before the field; e.accepted = true takes it
@@ -25,25 +30,25 @@ Column {
     Row {
         visible: root.label !== "" || root.hint !== "" || root.cap !== ""
         spacing: 8
-        Text { id: title; textFormat: Text.PlainText; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
+        Text { id: title; textFormat: Text.PlainText; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.body }
         Text {
             visible: root.hint !== ""
             anchors.baseline: title.baseline
             textFormat: Text.PlainText      // a template's own words, in Forge: no tags of somebody else's
-            text: root.hint; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
+            text: root.hint; color: root.c.dim; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.small : Theme.size.caption
         }
         KeyCap { visible: root.cap !== ""; anchors.verticalCenter: title.verticalCenter; c: root.c; keys: root.cap; capSize: 18 }
     }
     Rectangle {
         id: box
-        width: root.width; height: 32; radius: 7
-        color: "transparent"
+        width: root.width; height: root.large ? 40 : 32; radius: root.large ? 8 : 7
+        color: root.ground
         border.color: input.activeFocus ? root.c.primary : root.c.line
         TextInput {
             id: input
-            anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10 + root.endRoom
+            anchors.fill: parent; anchors.leftMargin: root.large ? 12 : 10; anchors.rightMargin: (root.large ? 12 : 10) + root.endRoom
             verticalAlignment: TextInput.AlignVCenter
-            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
+            color: root.c.text; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.body
             selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
             activeFocusOnTab: true
             clip: true
