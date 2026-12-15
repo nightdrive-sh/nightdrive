@@ -1,3 +1,0 @@
--- Soundlane's key (plugins/README.md › Keys): its window, started if it isn't running, or brought forward
-local p = ...
-hl.bind("MOD3 + A", hl.dsp.exec_cmd(p.dir .. "/bin/soundlane"))

@@ -8,7 +8,6 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 
 | Keys | |
 | --- | --- |
-| Hyper A | Open Soundlane |
 | `?` | Soundlane's keys |
 | Click, drag | Draw a note: drag right for a longer one, up or down for another pitch |
 | Drag a note | Move it. Drag its right end to make it longer or shorter |
@@ -33,4 +32,3 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 - For better recorded instruments, put any General MIDI `.sf2` file (GeneralUser GS, say) in `~/.local/share/soundlane/soundfonts/`. Soundlane uses it instead of Fedora's FluidR3.
 
 Needs: Rust, ALSA and a General MIDI SoundFont, which the installer puts in. A MIDI keyboard is optional
-Keys: Hyper+A
