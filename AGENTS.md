@@ -18,6 +18,9 @@ save valid, then check:
   Checking that it fails on the old code too (in a worktree of HEAD): unsetting `DBUS_SESSION_BUS_ADDRESS` isn't enough,
   as `DISPLAY` autolaunches D-Bus, and a test's `secret-tool` asked the user for a keyring password (#4751). A sender finds the bus only through `$XDG_RUNTIME_DIR` (or `signals emit`), never a `/run/user/UID` fallback, and
   sends nothing without it; a new one goes in `.github/ci/bus_isolation_test.py`, which fails until it is listed there.
+- A test on a real IRC network (Chat) is seen by real people: prefer `testnet.py`'s Ergo and soju. One that needs a real
+  network joins only a made-up channel checked empty first, with a throwaway nick, and sends nothing to real channels or
+  people (#5224; `plugins/chat/backend/README.md` › Testing).
 
 A Tasks run works in a worktree of its own instead (`plugins/tasks/README.md`), which isn't live until it lands: try it
 with Try on the task's page (an app's second window, a terminal, the sandbox), and run nothing from it that acts on the

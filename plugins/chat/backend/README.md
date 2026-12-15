@@ -40,6 +40,14 @@ it.
   channels soju keeps with Chat closed): the client and chatd against it. They skip themselves without the programs (CI).
 - `build-poc.sh`: builds soju and Ergo from pinned tags into `~/.cache/nightdrive/chat/bin` (Go ≥ 1.26 and gcc).
 
+## Testing
+
+A test on a real network shows up to real people (#5221's test user joined QuakeNet's #pulina). So:
+- Test against `testnet.py`'s Ergo and soju wherever a real network isn't the point.
+- On a real network, join only a made-up channel no one is on (`#nd-test-<random>`), checked empty first (`LIST` or
+  `NAMES` for it), and part it at the end. Use a throwaway nick, and send nothing to a real channel or person.
+- To check that the search finds a real channel, its `LIST` result is enough: don't join it.
+
 ## What a client has to know
 
 - soju has no mode that carries several networks over one connection. One connection lists them
