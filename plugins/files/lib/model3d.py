@@ -7,7 +7,7 @@ The drawing runs in a process of its own with a time and a memory limit: a big m
 one is given up on, and the file keeps its ordinary icon. It needs numpy, which Forge's install brings; without it a
 model without a thumbnail has no picture.
 
-    model3d.py --render MODEL OUT.png     # what picture() runs: the still, OUT written whole or not at all
+    model3d.py --render MODEL OUT.png [PARENT_PID]   # what picture() runs: the still, OUT whole or not at all
 """
 import os, posixpath, re, subprocess, sys, zipfile
 from pathlib import Path
@@ -72,12 +72,26 @@ def embedded(path):
     return None
 
 
-def _limit():
+RENDER_CPU = RENDER_TIMEOUT + 5   # s of CPU: the child's own end, should its parent be gone before the timeout
+
+
+def _limits(parent):
+    """Set in the drawing process itself, not by preexec_fn, which isn't safe in thumbs.py's threads: its memory, its
+    CPU time, and its end with the process that asked for it (Files moved on to another folder or file and stopped
+    that one, which would leave this drawing on with no timeout over it)"""
     try:
         import resource
         resource.setrlimit(resource.RLIMIT_AS, (RENDER_MEMORY, RENDER_MEMORY))
+        resource.setrlimit(resource.RLIMIT_CPU, (RENDER_CPU, RENDER_CPU))
     except (ImportError, ValueError, OSError):
         pass
+    try:
+        import ctypes, signal
+        ctypes.CDLL(None, use_errno=True).prctl(1, int(signal.SIGKILL), 0, 0, 0)    # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+    if parent and os.getppid() != parent:       # it was gone before the line above
+        sys.exit(1)
 
 
 def render(path, out, timeout=RENDER_TIMEOUT):
@@ -85,8 +99,8 @@ def render(path, out, timeout=RENDER_TIMEOUT):
     try:
         if os.path.getsize(path) > MODEL_MAX or not (FORGE_LIB / "render.py").exists():
             return False
-        r = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--render", str(path), str(out)],
-                           capture_output=True, timeout=timeout, preexec_fn=_limit)
+        r = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--render", str(path), str(out),
+                            str(os.getpid())], capture_output=True, timeout=timeout)
         return r.returncode == 0 and os.path.exists(out) and os.path.getsize(out) > 0
     except (OSError, subprocess.SubprocessError):
         return False
@@ -116,7 +130,8 @@ def _draw(src, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--render":
+    if len(sys.argv) in (4, 5) and sys.argv[1] == "--render":
+        _limits(int(sys.argv[4]) if len(sys.argv) == 5 else 0)
         try:
             _draw(sys.argv[2], sys.argv[3])
         except Exception as e:          # numpy missing, a broken model: no picture, said on stderr

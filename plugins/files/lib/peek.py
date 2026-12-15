@@ -375,7 +375,7 @@ def peek(path, long=False):
         if needs_decoding(p):
             out["decoded"] = decoded(p, st, out["pixels"])     # None: the window says it can't show it
             out["pixels"] = _turned_as(out["pixels"], out["decoded"])
-    elif model3d.is_model(p):
+    elif model3d.is_model(p) and stat.S_ISREG(st.st_mode):     # a FIFO named a.3mf would never open
         out["picture"] = model_picture(p, st)
     elif t == "application/pdf" or p.suffix.lower() == ".pdf":
         out["picture"] = rendered(p, st, "pdf")

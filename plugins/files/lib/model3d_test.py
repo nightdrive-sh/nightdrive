@@ -139,7 +139,31 @@ class Render(Base):
             self.assertTrue(0 < sum(a > 0 for a in alpha) < len(alpha))     # the model, and clear around it
 
 
+class Limits(Base):
+    def test_drawing_limits_itself(self):
+        """CPU and memory are bounded in the child, and it dies with its parent (no timeout once that is gone)"""
+        import subprocess
+        code = ("import resource, sys; sys.path.insert(0, sys.argv[1]); import model3d, os; model3d._limits(os.getppid());"
+                "print(resource.getrlimit(resource.RLIMIT_CPU)[0], resource.getrlimit(resource.RLIMIT_AS)[0])")
+        out = subprocess.run([sys.executable, "-I", "-c", code, str(Path(model3d.__file__).parent)],
+                             capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(out, [str(model3d.RENDER_CPU), str(model3d.RENDER_MEMORY)])
+
+    def test_parent_already_gone(self):
+        import subprocess
+        r = subprocess.run([sys.executable, "-I", model3d.__file__, "--render", str(stl(self.dir / "a.stl")),
+                            str(self.dir / "out.png"), "1"], capture_output=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse((self.dir / "out.png").exists())
+
+
 class Peek(Base):
+    def test_fifo_not_opened(self):
+        import peek
+        f = self.dir / "a.3mf"
+        os.mkfifo(f)
+        self.assertNotIn("picture", peek.peek(f))
+
     def test_picture_kept_and_failure_remembered(self):
         import peek
         f = three_mf(self.dir / "a.3mf", {"Metadata/thumbnail.png": png()})
