@@ -21,6 +21,7 @@ os.environ.pop("CHAT_HUB_DIR", None)
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[2] / "config/hub/ask"))
 import hubsetup  # noqa: E402
+import hubupdate  # noqa: E402
 from install_test import LOGGER, FakeMachine  # noqa: E402
 
 DATA = "/srv/hub-data"
@@ -114,6 +115,60 @@ class HubSetupTest(unittest.TestCase):
         self.assertFalse((self.home / ".config/systemd/user/nightdrive-hub-chat.service").exists())
         self.assertTrue((base / "soju/soju.db").exists(), "the history stays there")
         self.assertIn("tailscale serve --tls-terminated-tcp=6697 off", self.log.read_text())
+
+    @unittest.skipUnless(shutil.which("git") and shutil.which("tar"), "needs git and tar")
+    def test_update_after_the_pin_moved(self):
+        # #5188: hub.json says what the Hub's soju was built from; one behind the pin is built again and restarted
+        self.assertEqual(0, hubsetup.on("jari@hub", ssh=self.machine, build_fn=self.build, sync=False))
+        here = hubsetup.hubconf.hub()
+        self.assertEqual(hubupdate.pin(), here["soju"])
+        self.assertEqual("jari@hub", here["setup"]["where"])
+        self.assertIsNone(hubupdate.pending(), "just built: nothing behind")
+
+        whole = hubsetup.hubconf._read("hub.json", {})
+        whole["soju"] = "0" * 40                       # built before the pin moved
+        hubsetup.hubconf.write("hub.json", whole)
+        self.assertIsNotNone(hubupdate.pending())
+        self.assertIsNone(hubupdate.by_hand(hubupdate.pending()), "reachable from here: update runs it")
+        base = self.home / hubsetup.BASE
+        (base / "soju/soju.db").write_bytes(b"the history")
+        self.log.write_text("")
+
+        def newer(arch):
+            out = self.build(arch)
+            (out / "soju").write_text("new soju")
+            return out
+        self.assertEqual(0, hubupdate.update("jari@hub", ssh=self.machine, build_fn=newer))
+        self.assertEqual("new soju", (base / "bin/soju").read_text())
+        self.assertFalse((base / "bin.new").exists())
+        self.assertEqual(b"the history", (base / "soju/soju.db").read_bytes(), "only soju is replaced")
+        self.assertIn("systemctl --user restart nightdrive-hub-chat", self.log.read_text())
+        self.assertNotIn("sudo", self.log.read_text(), "nothing needs root")
+        self.assertIsNone(hubupdate.pending())
+        self.assertEqual("localpass", hubsetup.hubconf.hub()["password"], "hub.json otherwise as it was")
+
+        # Not set up there (chat off from elsewhere): said, nothing copied, the stamp left behind
+        (self.home / ".config/systemd/user/nightdrive-hub-chat.service").unlink()
+        whole = hubsetup.hubconf._read("hub.json", {})
+        whole["soju"] = "1" * 40
+        hubsetup.hubconf.write("hub.json", whole)
+        self.assertEqual(1, hubupdate.update("jari@hub", ssh=self.machine, build_fn=newer))
+        self.assertIsNotNone(hubupdate.pending())
+
+    def test_by_hand_when_update_cant_reach_it(self):
+        h = {"host": "hub", "user": "me", "password": "p", "soju": "0" * 40}
+        self.assertIn("USER@HOST chat update", hubupdate.by_hand(h), "set up before the stamp: where isn't known")
+        h["setup"] = {"where": "here", "from": "another-box"}
+        self.assertEqual("on another-box: nightdrive hub setup here chat update", hubupdate.by_hand(h))
+        h["setup"] = {"where": "-oProxyCommand=x", "from": "me"}
+        self.assertIn("USER@HOST", hubupdate.by_hand(h), "never an option for ssh")
+        h["setup"] = {"where": "jari@hub", "from": "me"}
+        can = hubsetup.can_build
+        try:
+            hubsetup.can_build = lambda: False
+            self.assertIn("golang git, then nightdrive hub setup jari@hub chat update", hubupdate.by_hand(h))
+        finally:
+            hubsetup.can_build = can
 
     def test_no_hub_there_says_so_and_changes_nothing(self):
         (self.home / ".config/systemd/user/nightdrive-hub.service").unlink()

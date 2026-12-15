@@ -1,4 +1,4 @@
-"""`nightdrive hub setup USER@HOST|here chat on|off` (#5164): Chat's soju on the Hub's machine, as Ask's install.py
+"""`nightdrive hub setup USER@HOST|here chat on|off|update` (#5164): Chat's soju on the Hub's machine, as Ask's install.py
 puts Ask Claude there.
 
 On: it looks first (nothing changed there): the machine as `hub setup` wants it (remote.py's probe), a Hub running
@@ -12,6 +12,7 @@ It says what it will do and asks; after a yes:
   - the user unit nightdrive-hub-chat (service.py: soju and the notifier), enabled and started;
   - with sudo there: `tailscale serve --tls-terminated-tcp=6697` to soju's loopback port (the tailnet's TLS);
   - hub.json in Chat's shared folder here, synced to every computer by the Hub: each one's Chat connects there next.
+    It says which commit soju was built from and where this ran from, for `chat update` (hubupdate.py, #5188).
 Off: the unit and the serve removed, hub.json taken out (every computer goes back to its own soju). soju's data there
 stays (…/hub-chat/soju), said so: the history is the person's.
 """
@@ -177,7 +178,7 @@ def start(ssh, password, host):
         raise RuntimeError("It doesn't answer yet. Its log there: journalctl --user -u %s -n 30" % NAME)
 
 
-def install(ssh, facts, build_fn, mine, mine_pw):
+def install(ssh, facts, build_fn, mine, mine_pw, where=None):
     """The steps after the yes; the host Chat connects to, or None when one stopped (said). The move comes last, once
     the Hub's soju answers on the tailnet: a step failing before it leaves this computer's soju as it was, and one
     failing during it leaves it stopped but not marked, so it is started again (and moved again by the next run)."""
@@ -215,7 +216,9 @@ def install(ssh, facts, build_fn, mine, mine_pw):
         start(ssh, password, host)
         move.mark(chatd.HOME, host)
     ssh.run(remote.sh('touch "$HOME/%s/filled"' % BASE))
-    hubconf.write("hub.json", {"host": host, "port": hubconf.PORT, "user": soju_service.USER, "password": password})
+    import hubupdate    # its stamp: the commit soju was built from, and where this ran from, for update (#5188)
+    hubconf.write("hub.json", {"host": host, "port": hubconf.PORT, "user": soju_service.USER, "password": password,
+                               **hubupdate.stamp(where or ssh.target)})
     return host
 
 
@@ -258,7 +261,7 @@ def on(target, ssh=None, build_fn=build, sync=True):
             print("Nothing changed on %s." % ssh.target)
             return 0
         try:
-            host = install(ssh, facts, build_fn, mine if moving else None, mine_pw)
+            host = install(ssh, facts, build_fn, mine if moving else None, mine_pw, target)
         except RuntimeError as e:
             print(e, file=sys.stderr)
             return 1
@@ -307,4 +310,7 @@ def main(where, state):
         if why:
             print(why, file=sys.stderr)
             return 2
+    if state == "update":
+        import hubupdate
+        return hubupdate.update(where)
     return on(where) if state == "on" else off(where)

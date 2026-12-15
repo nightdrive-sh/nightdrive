@@ -206,6 +206,14 @@ update() {
     "$repo/plugins/chat/install.sh" --update \
       || { echo "    failed" >&2; missed+=("Chat's soju: $repo/plugins/chat/install.sh --update"); }
   fi
+  # With Chat on the Hub, the soju facing the network is the Hub's: hub.json says what it was built from, and one behind
+  # the pin is built here and put there over ssh (BatchMode: a password to answer fails, listed with its command, #5188)
+  local hub_chat=$repo/plugins/chat/hub/hubupdate.py hub_chat_cmd
+  if [[ -d ${CHAT_HUB_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/nightdrive/chat-hub} ]] && ! python3 -I "$hub_chat" pending; then
+    echo "==> Chat (the Hub's soju)"
+    hub_chat_cmd=$(python3 -I "$hub_chat" run) \
+      || { echo "    failed" >&2; missed+=("Chat's soju on the Hub: ${hub_chat_cmd:-nightdrive hub setup USER@HOST chat update}"); }
+  fi
 
   # Soundlane's engine (a Rust build in ~/.local/bin): built again when its source changed, or the window pulled above
   # would talk to an old one (#5184). Only while installed; no sudo, its packages came with its installer.
