@@ -32,7 +32,7 @@ AppSidebar {
             label: side.editing === index ? "" : modelData.name
             selected: side.picked === index
             glyphColor: TrackColors.of(side.c.primary, modelData.id)   // the colour of its notes in the roll
-            count: modelData.mute ? "M" : modelData.solo ? "S" : ""
+            countGlyph: modelData.mute ? "volume-x" : modelData.solo ? "headphones" : ""
             countColor: modelData.solo ? side.c.accent : side.c.faint
             onClicked: side.pick(index)
             TapHandler { onDoubleTapped: side.editing = row.index }

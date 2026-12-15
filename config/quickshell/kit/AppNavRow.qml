@@ -13,6 +13,7 @@ Rectangle {
     property string label
     property string count: ""
     property color countColor: c.faint
+    property string countGlyph: ""      // an icon in the count's place, in its colour (Soundlane's mute and solo)
     // A glyph of its own colour (a project's, a calendar's): else the accent when picked, dim when not
     property color glyphColor: selected ? c.accent : c.dim
     property bool selected: false
@@ -62,7 +63,7 @@ Rectangle {
     Text {
         textFormat: Text.PlainText
         anchors.left: glyphText.right; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
-        anchors.right: countText.left; anchors.rightMargin: root.count === "" ? 0 : 8
+        anchors.right: countText.left; anchors.rightMargin: root.count === "" && root.countGlyph === "" ? 0 : 8
         elide: Text.ElideRight
         text: root.label; font.family: root.c.font; font.pixelSize: Theme.size.text
         font.weight: root.selected ? Theme.weight.demibold : Theme.weight.normal
@@ -72,8 +73,9 @@ Rectangle {
         id: countText
         textFormat: Text.PlainText
         anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-        text: root.count
-        font.family: root.c.font; font.pixelSize: Theme.size.small
+        text: root.countGlyph !== "" ? Icons.g(root.countGlyph) : root.count
+        font.family: root.countGlyph !== "" ? Icons.familyLight : root.c.font
+        font.pixelSize: root.countGlyph !== "" ? 15 : Theme.size.small
         font.features: { "tnum": 1 }        // figures of one width, so counts line up down the column
         color: root.countColor
     }
