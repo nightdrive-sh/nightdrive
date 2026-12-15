@@ -2,7 +2,7 @@
 
 Make music by drawing it. Pick a track, draw notes on it with the pencil and hear each one as you draw. Play them on Soundlane's own synth, three drum machines or a hundred recorded instruments, with a reverb and an echo for the room.
 
-**A preview.** It isn't installed by itself: install it from Launcher › System › Install › Plugins (tagged PREVIEW), which builds its engine from source (Rust, a minute or so) and puts Soundlane among the apps.
+**A preview.** It isn't installed by itself: install it from Launcher › System › Install › Plugins (tagged PREVIEW), which builds its engine from source (Rust, a minute or so) and puts Soundlane among the apps. `nightdrive update` builds the engine again when it changed, and `soundlane install` does it by hand.
 
 ## Using it
 

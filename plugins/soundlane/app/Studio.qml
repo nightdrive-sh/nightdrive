@@ -262,12 +262,15 @@ Item {
                 onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
 
                 Text {
-                    visible: studio.message !== "" || (studio.engine.ready && !studio.engine.audioOk)
+                    visible: studio.message !== "" || studio.engine.mismatch || (studio.engine.ready && !studio.engine.audioOk)
                     anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 12
                     // Within the roll, wrapped: the engine's errors can be long (ALSA's)
                     width: Math.min(implicitWidth, parent.width - 24)
                     wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight
-                    text: studio.message !== "" ? studio.message : "No sound output: " + studio.engine.audioError
+                    // A message passes; an engine of another protocol stays said until it is rebuilt (#5184)
+                    text: studio.message !== "" ? studio.message
+                        : studio.engine.mismatch ? "The sound engine is from another version: run soundlane install to build it again"
+                        : "No sound output: " + studio.engine.audioError
                     font.family: c.font; font.pixelSize: 11
                     color: studio.messageBad || studio.message === "" ? c.danger : c.accent
                 }

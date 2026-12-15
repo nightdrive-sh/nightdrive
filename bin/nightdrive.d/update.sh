@@ -207,6 +207,13 @@ update() {
       || { echo "    failed" >&2; missed+=("Chat's soju: $repo/plugins/chat/install.sh --update"); }
   fi
 
+  # Soundlane's engine (a Rust build in ~/.local/bin): built again when its source changed, or the window pulled above
+  # would talk to an old one (#5184). Only while installed; no sudo, its packages came with its installer.
+  if [[ -x $HOME/.local/bin/soundlane-engine ]]; then
+    echo "==> Soundlane engine"
+    "$repo/plugins/soundlane/bin/soundlane" update || missed+=("Soundlane engine: soundlane install")
+  fi
+
   # Ferry (plugins/ferry): its own app from its own repo, which the plugin installs, and Nightdrive's update brings the
   # release pinned there along. A Ferry from before (the plugin's own server, until 10.2026; its state is still in
   # Nightdrive's folder) is replaced by it here, with its phones and box: its old command and unit are gone from the plugin.

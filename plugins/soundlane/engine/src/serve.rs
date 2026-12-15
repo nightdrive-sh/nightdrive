@@ -11,6 +11,10 @@ use crate::project::{Project, Track};
 use crate::render;
 use crate::sampled::{SoundBank, GM_NAMES};
 use serde_json::{json, Value};
+
+// The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
+// they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
+pub const PROTOCOL: u32 = 1;
 use std::io::BufRead;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
@@ -60,6 +64,7 @@ pub fn run() {
     let rows: Vec<Value> = drums::ROWS.iter().map(|(k, n)| json!({"key": k, "name": n})).collect();
     emit(json!({
         "ev": "ready",
+        "protocol": PROTOCOL,
         "audio": audio_state,
         "sampleRate": sr,
         "soundfont": bank.as_ref().map(|b| b.name.clone()),

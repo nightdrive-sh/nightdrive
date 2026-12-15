@@ -10,8 +10,14 @@ Item {
     // The engine built by install.sh, else a development build in the plugin's engine/ (bin/soundlane sets SOUNDLANE_ENGINE)
     readonly property string binary: Quickshell.env("SOUNDLANE_ENGINE") || (Quickshell.env("HOME") + "/.local/bin/soundlane-engine")
     readonly property int restartDelay: 1500
+    // The protocol this window speaks (engine/docs/protocol.md › Its version): raised with PROTOCOL in engine/src/serve.rs
+    readonly property int protocol: 1
 
     property bool ready: false
+    // The engine's protocol differs (0 from one older than the version, #5184): built before an update, it would misread
+    // the window's commands, so the window says so (Studio) instead of failing quietly
+    property int engineProtocol: 0
+    readonly property bool mismatch: ready && engineProtocol !== protocol
     property bool audioOk: false
     property string audioError: ""
     property string soundfont: ""
@@ -55,6 +61,7 @@ Item {
         case "midi": eng.midi(m); break
         case "midiPorts": midiPorts = m.ports; break
         case "ready":
+            engineProtocol = m.protocol || 0
             audioOk = m.audio.ok
             audioError = m.audio.ok ? "" : (m.audio.error || "")
             soundfont = m.soundfont || ""

@@ -45,7 +45,7 @@ A song (a `.soundlane` file is this as JSON; `src/project.rs` holds the full sha
 
 | Event | When |
 | --- | --- |
-| `{"ev": "ready", "audio": {"ok", "device" or "error"}, "sampleRate", "soundfont", "kits": [{id, name}], "drumRows": [{key, name}], "programs": [128 names]}` | At start. Without a SoundFont, `soundfont` is null, `programs` is empty and the sampled kits are left out |
+| `{"ev": "ready", "protocol", "audio": {"ok", "device" or "error"}, "sampleRate", "soundfont", "kits": [{id, name}], "drumRows": [{key, name}], "programs": [128 names]}` | At start. `protocol` is this protocol's version (below). Without a SoundFont, `soundfont` is null, `programs` is empty and the sampled kits are left out |
 | `{"ev": "pos", "beat", "playing", "peak"}` | ~30 times a second while playing (and once after), and when something sounds. `peak` is the loudest sample since the last one |
 | `{"ev": "midi", "type": "on"/"off"/"cc", "ch", "key", "vel", "cc", "value", "track", "beat"}` | A MIDI keyboard's key, pad or knob. Its notes have already been played on `track`; `beat` is where the song was |
 | `{"ev": "midiPorts", "ports": [names]}` | The MIDI inputs connected, when that changes (checked every 2 s) |
@@ -53,3 +53,10 @@ A song (a `.soundlane` file is this as JSON; `src/project.rs` holds the full sha
 | `{"ev": "saved", "path"}`, `{"ev": "exported", "path"}` | Done |
 | `{"ev": "songs", "songs": [{path, name, modified}]}` | Newest first |
 | `{"ev": "error", "message"}` | Something failed, in words to show |
+
+## Its version
+
+`protocol` in `ready` is a number, now 1, raised whenever a command or event changes in a way the other side needs
+(`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
+differs: an engine built before an update, which `soundlane install` builds anew. `nightdrive update` rebuilds it by
+itself when `engine/` changed (`soundlane update`, which compares `engine/`'s git tree with the one it was built from).
