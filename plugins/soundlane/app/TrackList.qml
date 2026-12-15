@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
+import "TrackColors.js" as TrackColors
 
 // The sidebar: the song's tracks (a double click renames one), buttons to add a synth, a drum or a recorded-instrument
 // track, and the MIDI keyboards found.
@@ -30,6 +31,7 @@ AppSidebar {
             glyph: side.glyphs[modelData.kind] || "music"
             label: side.editing === index ? "" : modelData.name
             selected: side.picked === index
+            glyphColor: TrackColors.of(side.c.primary, modelData.id)   // the colour of its notes in the roll
             count: modelData.mute ? "M" : modelData.solo ? "S" : ""
             countColor: modelData.solo ? side.c.accent : side.c.faint
             onClicked: side.pick(index)

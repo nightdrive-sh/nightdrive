@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
+import "TrackColors.js" as TrackColors
 
 // Soundlane's window, inside: the tracks on the left, the transport over the pencil's roll, and the picked track's sound
 // (its synth, kit or instrument, and its mix) below. It holds the song (Song.qml) and talks to the engine (Engine.qml,
@@ -238,7 +239,9 @@ Item {
                 track: studio.track
                 // The other melodic tracks' notes, faint behind this one's: a melody drawn against the bass and chords
                 ghosts: studio.project && studio.track && studio.track.kind !== "drums"
-                        ? studio.project.tracks.filter((t, i) => i !== song.picked && t.kind !== "drums" && !t.mute).map(t => t.notes) : []
+                        ? studio.project.tracks.filter((t, i) => i !== song.picked && t.kind !== "drums" && !t.mute)
+                          .map(t => ({ notes: t.notes, color: TrackColors.of(c.primary, t.id) })) : []
+                noteColor: studio.track ? TrackColors.of(c.primary, studio.track.id) : c.primary
                 drumList: studio.engine.drumRows
                 root: studio.project && studio.project.scale ? studio.project.scale.root : 0
                 scale: studio.project && studio.project.scale ? studio.project.scale.mode : "chromatic"

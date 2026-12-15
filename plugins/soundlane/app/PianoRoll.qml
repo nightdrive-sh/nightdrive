@@ -10,7 +10,8 @@ Item {
     id: roll
     required property QtObject c
     property var track: null
-    property var ghosts: []
+    property var ghosts: []             // the other tracks' notes and colours, [{ notes, color }…] (RollCanvas)
+    property color noteColor: c.primary // this track's colour (TrackColors.js)
     property var drumList: []
     property int root: 9
     property string scale: "minor"
@@ -113,7 +114,7 @@ Item {
             c: roll.c
             rows: roll.rows; rowH: roll.rowH; ppb: roll.ppb
             beats: roll.beats; beatsPerBar: roll.beatsPerBar; grid: roll.grid
-            notes: roll.work; ghosts: roll.ghosts; active: roll.active
+            notes: roll.work; ghosts: roll.ghosts; noteColor: roll.noteColor; active: roll.active
             loopStart: roll.loopStart; loopEnd: roll.loopEnd
             viewX: flick.contentX; viewY: flick.contentY
             drums: roll.drums

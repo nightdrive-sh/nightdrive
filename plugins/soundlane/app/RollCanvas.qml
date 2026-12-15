@@ -13,7 +13,7 @@ Canvas {
     property int beatsPerBar: 4
     property real grid: 0.25
     property var notes: []
-    property var ghosts: []             // the other tracks' notes, [[note…]…], drawn faintly behind
+    property var ghosts: []             // the other tracks' notes, [{ notes, color }…], drawn faintly behind in their colours
     property int active: -1             // the note being drawn or moved, lit
     property real loopStart: 0
     property real loopEnd: 0
@@ -21,11 +21,13 @@ Canvas {
     property real viewY: 0
     property bool drums: false
     property color noteColor: c.primary
+    readonly property real ghostAlpha: 0.14
 
     renderStrategy: Canvas.Cooperative
     onRowsChanged: requestPaint()
     onNotesChanged: requestPaint()
     onGhostsChanged: requestPaint()
+    onNoteColorChanged: requestPaint()
     onActiveChanged: requestPaint()
     onPpbChanged: requestPaint()
     onViewXChanged: requestPaint()
@@ -89,14 +91,16 @@ Canvas {
             ctx.fillRect(Math.round(b * ppb), y0, 1, h)
         }
 
-        // The other tracks' notes, as outlines
-        ctx.strokeStyle = shade(c.text, 0.18)
-        ctx.lineWidth = 1
-        for (const list of ghosts) {
-            for (const n of list) {
+        // The other tracks' notes, filled faintly in their own colours: which track a note behind is can be told
+        for (const g of ghosts) {
+            ctx.fillStyle = shade(g.color, ghostAlpha)
+            for (const n of g.notes) {
                 const r = rowOf(n.key)
                 if (r < 0 || n.t * ppb > x1 || (n.t + n.len) * ppb < x0 || r * rowH > y1 || (r + 1) * rowH < y0) continue
-                ctx.strokeRect(n.t * ppb + 0.5, r * rowH + 2.5, Math.max(2, n.len * ppb - 1), rowH - 5)
+                const nw = Math.max(3, n.len * ppb - 1), rad = Math.min(4, nw / 2, (rowH - 2) / 2)
+                ctx.beginPath()
+                ctx.roundedRect(n.t * ppb, r * rowH + 1, nw, rowH - 2, rad, rad)
+                ctx.fill()
             }
         }
 
