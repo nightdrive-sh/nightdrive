@@ -16,7 +16,8 @@ Rectangle {
     implicitWidth: 28; implicitHeight: 28; radius: 8
     readonly property bool lit: ready && hovered
     // From the hover colour with no alpha, not "transparent" (black), so the fade doesn't pass through grey (AppButton)
-    color: lit && pressed ? c.sel : lit ? c.hover : Qt.rgba(c.hover.r, c.hover.g, c.hover.b, 0)
+    // Pressed counts without the pointer over it too: a touch has no hover
+    color: ready && pressed ? c.sel : lit ? c.hover : Qt.rgba(c.hover.r, c.hover.g, c.hover.b, 0)
     Behavior on color { ColorAnimation { duration: 90 } }
     HoverHandler { id: hover; cursorShape: root.ready ? Qt.PointingHandCursor : Qt.ArrowCursor }
     TapHandler { id: tap; onTapped: if (root.ready) root.clicked() }
