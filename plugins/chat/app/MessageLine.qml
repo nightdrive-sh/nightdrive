@@ -5,8 +5,8 @@ import "Nick.js" as Nick
 
 // A message as a channel shows it (#5147), and a conversation with one person "like a channel", in the way of a social
 // feed's posts (Threads, Jari's pick): a run starts with a round mark of the person (their initial in their colour:
-// IRC has no pictures), their name bold and how long ago faint on one line, the text under it, and a thin line
-// between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
+// IRC has no pictures), their name bold and how long ago faint on one line, the text under it, and room (no
+// line, Jari #5206) between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
 // the column stays a readable width, centred, its text to the left. A line naming the user is tinted, with a bar in the
 // theme's colour; an action (/me) is one quiet line in italics. A click on the name or the mark: that person's menu;
 // a right click anywhere on the line too (#5205), but on a link, whose own menu it is.
@@ -34,12 +34,6 @@ Item {
         }
     }
 
-    // Between runs: a post's line, where another post came just before (Lines.js' top)
-    Rectangle {
-        visible: root.line.head && !!root.line.top
-        x: root.side; width: Math.min(root.width - 2 * root.side, root.column); height: 1
-        color: root.c.divider
-    }
     Rectangle {
         visible: root.named
         x: root.textX - 12; y: col.y - 4

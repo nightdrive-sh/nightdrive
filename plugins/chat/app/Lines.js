@@ -4,10 +4,10 @@
 // leaves folded into one quiet line ("otso, lumi and 2 others joined"), and a service's note ("ChanServ: Welcome …") as one. Pure, for lines_test.py.
 //
 //   build(messages, read, me, gap) → [{ type: "day", time } | { type: "new" } | { type: "events", text, own (Chat's own line: its icon) }
-//                                     | { type: "msg", from, text, time, kind, head, last, mine, pause, top }]
+//                                     | { type: "msg", from, text, time, kind, head, last, mine, pause }]
 // head: the first of a run (its name and time show); last: the last of one (room after it); pause: the first after a
 // quiet half hour or more, or of its day (bubbles show the time only there, as a phone does). gap: minutes after which
-// the same person starts a new run (5). top: another message just before it, not a divider (a post's line between).
+// the same person starts a new run (5).
 // A burst (#5192): IRC has no line breaks, so a reply of many lines (ChanServ's help, a pasted block) comes as one
 // message a line; lines from the same sender within BURST of each other are one bubble, their breaks kept. A blank line
 // makes no bubble of its own (ChanServ spaces its replies with them); inside a burst it stays, at its end it goes.
@@ -72,9 +72,8 @@ function build(messages, read, me, gap) {
         const head = !prev || prev.from !== m.from || at - new Date(prev.time) > most || m.kind === "action" || prev.kind === "action"
         if (head || !said || at - new Date(said.time) > 30 * 60000) close()
         const pause = !said || !sameDay(new Date(said.time), at) || at - new Date(said.time) > 30 * 60000
-        const top = out.length > 0 && out[out.length - 1].type === "msg"
         out.push({ type: "msg", from: m.from, text: m.text, time: m.time, kind: m.kind, head: head || pause, last: false,
-                   mine: m.from === me, pause: pause, top: top })
+                   mine: m.from === me, pause: pause })
         prev = m
         said = m
     })
