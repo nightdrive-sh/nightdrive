@@ -182,11 +182,7 @@ Rectangle {
                     color: root.c.text; font.family: root.c.mono; font.pixelSize: Theme.size.caption
                 }
             }
-            Text {
-                visible: root.file === null && root.app.marked.length <= 1
-                text: root.app.trashShown ? "" : "Nothing picked"
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
-            }
+            // Nothing picked: the pane stays empty, keeping its width and background (#5212)
         }
     }
 }
