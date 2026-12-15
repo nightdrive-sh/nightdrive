@@ -16,6 +16,7 @@ QtObject {
             Shared.like("delete", "d  Del  ⌘⌫", "Leave the channel, close the conversation (⌘Z: back)"),
             ["w", "Users: show, hide"],
             ["PgUp  PgDn", "Scroll the conversation"],
+            ["⌘End", "The conversation's latest line; End too while writing nothing"],
             ["{Click a name}", "Its menu: message, mention; in a channel you run, operator, voice, remove"],
             ["{Click the channel's name}", "Its details: the topic; in one you run, edit it, searches, invite"]] },
         { title: "Writing", keys: [

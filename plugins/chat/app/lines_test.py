@@ -31,12 +31,13 @@ def names(text, me):
     return run(NICK, "names(" + json.dumps(text) + ", " + json.dumps(me) + ")")
 
 
-def build(messages, read=0, me="aurora"):
+def build(messages, read=0, me="aurora", named=None):
     src = JS.read_text(encoding="utf-8").replace(".pragma library", "", 1)
     with tempfile.TemporaryDirectory() as d:
         prog = Path(d) / "run.js"
         prog.write_text(src + "\nprocess.stdout.write(JSON.stringify(build(" + json.dumps(messages) + ", "
-                        + json.dumps(read) + ", " + json.dumps(me) + ")))\n", encoding="utf-8")
+                        + json.dumps(read) + ", " + json.dumps(me) + ", 5, "
+                        + ("t => t.includes(" + json.dumps(named) + ")" if named else "null") + ")))\n", encoding="utf-8")
         return json.loads(subprocess.run([NODE, str(prog)], capture_output=True, text=True, check=True,
                                          env={"TZ": "UTC"}).stdout)
 
@@ -88,6 +89,21 @@ class Lines(unittest.TestCase):
         bubbles = [o for o in out if o["type"] == "msg"]
         self.assertEqual([b["text"] for b in bubbles], ["hi", "\n".join(lines[:4]), "later"])
         self.assertEqual([b["head"] for b in bubbles], [True, True, False])
+
+    def test_a_burst_breaks_where_naming_the_user_starts_or_stops(self):
+        # #5228: a line naming the user is tinted across its row, and only it: a burst of one sender's lines (seconds
+        # apart) breaks there, its rows under one name still
+        t = lambda s, text, who="lumi": {"time": "2026-12-14T10:00:0" + s + "Z", "from": who, "text": text, "kind": "msg"}
+        out = build([t("0", "aurora: it fails"), t("1", "aurora, see the log"), t("2", "never mind"), t("3", "but aurora"),
+                     t("4", "aurora, mine", "aurora")], named="aurora")
+        rows = [o for o in out if o["type"] == "msg"]
+        self.assertEqual([r["text"] for r in rows], ["aurora: it fails\naurora, see the log", "never mind", "but aurora",
+                                                     "aurora, mine"])
+        self.assertEqual([r["named"] for r in rows], [True, False, True, False])     # one's own line isn't tinted
+        self.assertEqual([r["head"] for r in rows], [True, False, False, True])
+        # None given (a conversation with one person): nothing is named, the burst is one row
+        rows = [o for o in build([t("0", "aurora"), t("1", "x")]) if o["type"] == "msg"]
+        self.assertEqual([(r["text"], r["named"]) for r in rows], [("aurora\nx", False)])
 
     def test_a_burst_breaks_at_a_pause_a_join_or_an_action(self):
         out = build([msg("10:00", "otso", "a"), msg("10:01", "otso", "b")])

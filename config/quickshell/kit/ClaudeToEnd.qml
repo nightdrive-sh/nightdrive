@@ -9,6 +9,8 @@ Rectangle {
     id: toEnd
     required property var c
     required property var follow
+    // How many lines wait below the view (Chat, #5228): a badge in the theme's colour at the ball's corner, none at 0
+    property int count: 0
     readonly property bool shown: !follow.on && follow.view.count > 0 && follow.view.contentHeight > follow.view.height
     signal clicked()
 
@@ -28,6 +30,21 @@ Rectangle {
         text: Icons.g("arrow-down")
         font.family: Icons.familyMedium; font.pixelSize: 16
         color: hover.hovered ? toEnd.c.title : toEnd.c.text
+    }
+    Rectangle {
+        visible: toEnd.count > 0
+        x: parent.width - width / 2 - 6; y: -6
+        width: Math.max(18, badgeText.implicitWidth + 10); height: 18; radius: 9
+        color: toEnd.c.primary
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            textFormat: Text.PlainText
+            text: toEnd.count > 999 ? "999+" : String(toEnd.count)
+            font.family: toEnd.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.bold
+            font.features: { "tnum": 1 }
+            color: toEnd.c.solid
+        }
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { enabled: toEnd.shown; onTapped: toEnd.clicked() }

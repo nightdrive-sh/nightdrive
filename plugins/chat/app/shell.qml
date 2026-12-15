@@ -319,12 +319,15 @@ ShellRoot {
                     else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l") win.toField()
                     else if (k === Qt.Key_PageDown) conv.scroll(1)
                     else if (k === Qt.Key_PageUp) conv.scroll(-1)
+                    else if (k === Qt.Key_End) conv.toLatest()
                     else return
                     e.accepted = true
                     return
                 }
                 // ⌘J isn't j: it is kept for Claude (⌘K is the jump's Shortcut)
                 if (ctrl && (k === Qt.Key_J || k === Qt.Key_K)) return
+                // ⌘End: the conversation's latest line (#5228); End alone is the sidebar's last row
+                if (ctrl && k === Qt.Key_End) { conv.toLatest(); e.accepted = true; return }
                 // One pane: j k move in the list without opening, as Notes'; wide, each opens as it goes
                 const step = d => store.pickAt(store.index < 0 ? 0 : store.index + d)
                 if (k === Qt.Key_Down || k === Qt.Key_J) step(1)
@@ -393,6 +396,10 @@ ShellRoot {
                         if (e.key === Qt.Key_Escape) { win.toSide(); e.accepted = true }
                         else if (e.key === Qt.Key_PageDown) { conv.scroll(1); e.accepted = true }
                         else if (e.key === Qt.Key_PageUp) { conv.scroll(-1); e.accepted = true }
+                        // The latest line (#5228): End with nothing written, ⌘End always (End moves in what is written)
+                        else if (e.key === Qt.Key_End && (conv.field.text === "" || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
+                            conv.toLatest(); e.accepted = true
+                        }
                     }
                 }
                 FindView {

@@ -7,9 +7,9 @@ import "Nick.js" as Nick
 // feed's posts (Threads, Jari's pick): a run starts with a round mark of the person (their initials in their colour:
 // IRC has no pictures), their name bold and how long ago faint on one line, the text under it, and room (no
 // line, Jari #5206) between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
-// the column stays a readable width, from under the header's name (ConversationView's colLeft, #5211), its text to the left. A line naming the user is tinted, with a bar in the
-// theme's colour; an action (/me) is one quiet line in italics. A click on the name or the mark: that person's menu;
-// a right click anywhere on the line too (#5205), but on a link, whose own menu it is.
+// the column stays a readable width, from under the header's name (ConversationView's colLeft, #5211), its text to
+// the left. A line naming the user is tinted across the row; an action (/me) is one quiet line in italics. A click on
+// the name or the mark: that person's menu; a right click anywhere on the line too (#5205), but on a link, whose own menu it is.
 Item {
     id: root
     required property QtObject c
@@ -37,13 +37,19 @@ Item {
         }
     }
 
+    // A line naming the user: a soft tint across the whole row, its mark and name included, from edge to edge of the
+    // column and with no bar (Jari, #5228). Lines of one run that name the user in a row join into one tint
+    property bool joinUp: false           // the line before, in this run, names the user too
+    property bool joinDown: false         // and the one after
     Rectangle {
         visible: root.named
-        x: root.textX - 12; y: col.y - 4
-        width: Math.min(root.end - x + 12, root.column - root.mark + 10); height: col.implicitHeight + 8
-        radius: 8
+        x: root.side - 10
+        width: root.end - root.side + 20
+        y: root.joinUp || !root.line.head ? 0 : col.y - 10
+        height: (root.joinDown || !root.line.last ? root.height : col.y + col.implicitHeight + 8) - y
+        topLeftRadius: root.joinUp ? 0 : 10; topRightRadius: topLeftRadius
+        bottomLeftRadius: root.joinDown ? 0 : 10; bottomRightRadius: bottomLeftRadius
         color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.10)
-        Rectangle { width: 3; height: parent.height; radius: 1.5; color: root.c.primary }
     }
     // The person's mark: their initials in their colour
     Rectangle {

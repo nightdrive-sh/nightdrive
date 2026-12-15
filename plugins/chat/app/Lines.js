@@ -3,14 +3,16 @@
 // the day changes, the "New" line where the user left off, one person's messages in a row under one name, and joins and
 // leaves folded into one quiet line ("otso, lumi and 2 others joined"), and a service's note ("ChanServ: Welcome …") as one. Pure, for lines_test.py.
 //
-//   build(messages, read, me, gap) → [{ type: "day", time } | { type: "new" } | { type: "events", text, own (Chat's own line: its icon) }
-//                                     | { type: "msg", from, text, time, kind, head, last, mine, pause }]
+//   build(messages, read, me, gap, named) → [{ type: "day", time } | { type: "new" } | { type: "events", text, own (Chat's own line: its icon) }
+//                                     | { type: "msg", from, text, time, kind, head, last, mine, pause, named }]
 // head: the first of a run (its name and time show); last: the last of one (room after it); pause: the first after a
 // quiet half hour or more, or of its day (bubbles show the time only there, as a phone does). gap: minutes after which
 // the same person starts a new run (5).
 // A burst (#5192): IRC has no line breaks, so a reply of many lines (ChanServ's help, a pasted block) comes as one
 // message a line; lines from the same sender within BURST of each other are one bubble, their breaks kept. A blank line
 // makes no bubble of its own (ChanServ spaces its replies with them); inside a burst it stays, at its end it goes.
+// named(text): whether a line names the user (a channel's; none given, none does). Such a line is tinted across its
+// row (#5228), so a burst breaks where naming starts or stops: only the lines that name the user are tinted.
 
 function sameDay(a, b) {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -35,7 +37,8 @@ function events(list) {
 
 const BURST = 3000     // ms between two lines of one reply: a service's come in the same second, a person types slower
 
-function build(messages, read, me, gap) {
+function build(messages, read, me, gap, named) {
+    const naming = m => !!named && m.from !== me && (m.kind === "msg" || m.kind === "action") && !!named(m.text)
     const out = []
     const most = (gap || 5) * 60000
     let day = null, prev = null, held = [], said = null
@@ -61,7 +64,7 @@ function build(messages, read, me, gap) {
         }
         const last = out.length ? out[out.length - 1] : null
         if (!held.length && last && last.type === "msg" && m.kind === "msg" && last.kind === "msg" && prev && prev.from === m.from
-                && at - new Date(prev.time) <= BURST) {
+                && at - new Date(prev.time) <= BURST && last.named === naming(m)) {
             last.text += "\n" + m.text
             prev = m
             said = m
@@ -73,7 +76,7 @@ function build(messages, read, me, gap) {
         if (head || !said || at - new Date(said.time) > 30 * 60000) close()
         const pause = !said || !sameDay(new Date(said.time), at) || at - new Date(said.time) > 30 * 60000
         out.push({ type: "msg", from: m.from, text: m.text, time: m.time, kind: m.kind, head: head || pause, last: false,
-                   mine: m.from === me, pause: pause })
+                   mine: m.from === me, pause: pause, named: naming(m) })
         prev = m
         said = m
     })

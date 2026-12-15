@@ -66,19 +66,27 @@ Item {
         shownCount = msgs.length
         shownFirst = msgs.length ? msgs[0] : null
         placing = true
-        lines = Lines.build(msgs, readAt, chat.me)
-        if (!same || first) Qt.callLater(arrive)
+        // A channel's lines naming the user are tinted (MessageLine, #5228)
+        const net = ch ? ch.network : ""
+        lines = Lines.build(msgs, readAt, chat.me, 0, ch ? text => chat.named(text, net) : null)
+        if (!same || first || seeking) Qt.callLater(arrive)
         else if (anchor) Qt.callLater(() => keep(anchor))
         else Qt.callLater(() => { if (end) list.positionViewAtEnd(); else list.contentY = y; placing = false; nearTop() })
+        Qt.callLater(countBelow)
     }
     // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened
     property int readAt: 0
     property string leftAt: ""          // the read marker's time then
+    // A line naming the user (MessageLine's tint; Lines.js says which)
+    function namedAt(i) { return i >= 0 && i < lines.length && !!lines[i].named }
+    readonly property bool atEndNow: (list.contentY, list.contentHeight, list.height, atEnd())
     function markerOf(id) { return chat.marker ? chat.marker(id) : "" }
-    onIdChanged: { readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
+    // The place of the one left is kept; not where none follows (the window going: its list may be emptied already)
+    onIdChanged: { if (id) { keepPlace(shownId); places.flush() } seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
     function arrive() {
         const i = lines.findIndex(l => l.type === "new")
         const msgs = chat.messages(id)
+        if (msgs.length && toPlace(msgs)) return
         // Read up to a line older than all of these: every one is new, so from the first, and the pages before come
         // on scrolling up (the New line among them)
         const further = i < 0 && leftAt !== "" && msgs.length > 0 && msgs[0].time > leftAt
@@ -90,6 +98,80 @@ Item {
         placing = false
         nearTop()
     }
+    // Where the user was reading in this conversation on this computer (ReadingPlace, #5228): its top line, found again
+    // among the lines; one older than them all is in a page before, asked for (#5234's older history) until it comes.
+    // Used while the read marker hasn't moved on since (read to a later line on another device: from there instead).
+    // Returns whether the view is placed or a page is on its way
+    property var seeking: null          // the place looked for in the older pages
+    property int seekPages: 0
+    readonly property int seekMost: 12  // pages of 100 asked for one place at most
+    function toPlace(msgs) {
+        const p = places.get(id)
+        if (!p || markerOf(id) > (p.marker || "")) { seeking = null; return false }
+        const n = lines.findIndex(r => r.type === "msg" && r.time === p.time && r.from === p.from && (r.text || "").slice(0, 40) === p.text)
+        if (n < 0) {
+            const older = msgs[0].time > p.time && chat.hasOlder && chat.hasOlder(id) && seekPages < seekMost
+            if (!older) { seeking = null; return false }
+            if (!chat.loadingOlder(id)) { seekPages++; chat.loadOlder(id) }
+            seeking = p
+            placing = false
+            list.positionViewAtBeginning()
+            return true
+        }
+        seeking = null
+        list.positionViewAtIndex(n, ListView.Beginning)
+        const item = list.itemAtIndex(n)
+        if (item) list.contentY = Math.min(item.y + p.off, list.originY + list.contentHeight - list.height)
+        if (visible) chat.seen(id)
+        settled = true
+        placing = false
+        countBelow()
+        nearTop()
+        return true
+    }
+    // This conversation's place now: its top message and how far past the top, or null at the end
+    function keepPlace(cid) {
+        if (!cid || cid !== shownId || !settled || placing || seeking || !lines.length || list.count !== lines.length) return
+        if (atEnd()) { places.put(cid, null); return }
+        let i = Math.max(0, list.indexAt(list.width / 2, list.contentY + 1))
+        while (i < lines.length && lines[i].type !== "msg") i++
+        const item = i < lines.length ? list.itemAtIndex(i) : null
+        if (!item) return
+        const r = lines[i]
+        places.put(cid, { time: r.time, from: r.from, text: (r.text || "").slice(0, 40), off: list.contentY - item.y, marker: markerOf(cid) })
+    }
+    ReadingPlace { id: places }
+    Timer { id: placeSoon; interval: 400; onTriggered: root.keepPlace(root.id) }
+    property bool pinned: true          // at the end when last scrolled: kept there as the view's height changes
+    function atEnd() { return list.atYEnd || list.contentHeight <= list.height }
+
+    // The messages under the view's foot, on the ↓ ball (#5228)
+    property int below: 0
+    function countBelow() {
+        if (atEnd()) { below = 0; return }
+        const i = list.indexAt(list.width / 2, list.contentY + list.height - 2)
+        if (i < 0) { below = 0; return }
+        let n = 0
+        for (let j = i + 1; j < lines.length; j++) if (lines[j].type === "msg") n++
+        below = n
+    }
+    // The ball and End (⌘End): to the latest line, gliding the last two screens of the way as the Claude threads do
+    function toLatest() {
+        glide.stop()
+        const from = list.contentY
+        list.positionViewAtEnd()
+        const to = list.contentY
+        if (Math.abs(to - from) < 2) return
+        list.contentY = Math.max(from, to - list.height * 2)
+        glide.to = to
+        glide.start()
+    }
+    NumberAnimation {
+        id: glide
+        target: list; property: "contentY"; duration: 260; easing.type: Easing.OutCubic
+        onFinished: { list.positionViewAtEnd(); root.countBelow() }
+    }
+
     // The first message at the top of the view, counted from the end (the rows before it change with the page:
     // a day's divider moves up, a burst may join its first line) and how far it is past the top
     function rowKey(r) { return r ? r.type + "|" + (r.time || "") + "|" + (r.text || "").slice(0, 40) : "" }
@@ -125,6 +207,9 @@ Item {
         function onRevisionChanged() {
             root.rebuild()
             if (root.visible) root.chat.seen(root.id)
+            // A page that didn't come (an error) while looking for the place: asked again, a few times at most
+            if (root.seeking && !root.chat.loadingOlder(root.id)) Qt.callLater(root.arrive)
+            placeSoon.restart()
         }
     }
     // The column the lines keep (MessageLine's and BubbleLine's), for the dividers to match. A narrow pane centres it
@@ -184,74 +269,97 @@ Item {
         // first heading (Channels) look too low
         Item { implicitHeight: 15 }
 
-        ListView {
-            id: list
-            TouchScroll { view: list }
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            onContentYChanged: root.nearTop()
-            // A short conversation sits at the foot, by the field, as in every messages app
-            topMargin: Math.max(0, height - contentHeight)
-            model: root.lines
-            // Where the history begins, or an older page coming (#5234), quietly at the top; then, in a conversation
-            // with one person, the calm word about privacy, where it scrolls away. The top line keeps its height either
-            // way, so the lines don't move when a page comes
-            header: Item {
-                width: list.width
-                height: begins.height + (root.person ? privacy.height + 20 : 0)
-                Text {
-                    id: begins
-                    width: list.width; height: 30
-                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                    textFormat: Text.PlainText
-                    text: (root.chat.revision, !root.chat.hasOlder || root.shownCount <= 0 ? ""
-                           : root.chat.loadingOlder(root.id) ? "Loading earlier messages…"
-                           : root.chat.hasOlder(root.id) ? "" : "The history begins here")
-                    font.family: root.c.font; font.pixelSize: Theme.size.caption
-                    color: root.c.faint
-                }
-                Row {
-                    id: privacy
-                    visible: root.person !== null
-                    // Centred over the column the lines keep
-                    x: root.colLeft(list.width) + (root.colSpan(list.width) - width) / 2
-                    y: begins.height + 6
-                    spacing: 8
-                    width: Math.min(implicitWidth, list.width - 48)
+            ListView {
+                id: list
+                TouchScroll { view: list }
+                anchors.fill: parent
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                onContentYChanged: { root.nearTop(); root.countBelow(); placeSoon.restart(); if (!glide.running) root.pinned = root.atEnd() }
+                // A card over the field (NameCard, the person away) shortens the view: one at the end stays there
+                onHeightChanged: { if (root.pinned && root.settled) Qt.callLater(list.positionViewAtEnd); root.countBelow() }
+                // A short conversation sits at the foot, by the field, as in every messages app
+                topMargin: Math.max(0, height - contentHeight)
+                model: root.lines
+                // Where the history begins, or an older page coming (#5234), quietly at the top; then, in a conversation
+                // with one person, the calm word about privacy, where it scrolls away. The top line keeps its height either
+                // way, so the lines don't move when a page comes
+                header: Item {
+                    width: list.width
+                    height: begins.height + (root.person ? privacy.height + 20 : 0)
                     Text {
-                        text: Icons.g("lock-open"); font.family: Icons.familyLight; font.pixelSize: 14
-                        color: root.c.faint; anchors.verticalCenter: words.verticalCenter
-                    }
-                    Text {
-                        id: words
-                        width: Math.min(implicitWidth, list.width - 72)
-                        wrapMode: Text.Wrap
+                        id: begins
+                        width: list.width; height: 30
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                         textFormat: Text.PlainText
-                        text: "Only the two of you see this, but it isn't end-to-end encrypted: the network's admins could read it."
-                        font.family: root.c.font; font.pixelSize: Theme.size.small
+                        text: (root.chat.revision, !root.chat.hasOlder || root.shownCount <= 0 ? ""
+                               : root.chat.loadingOlder(root.id) ? "Loading earlier messages…"
+                               : root.chat.hasOlder(root.id) ? "" : "The history begins here")
+                        font.family: root.c.font; font.pixelSize: Theme.size.caption
                         color: root.c.faint
                     }
-                }
-            }
-            footer: Item { width: list.width; height: 12 }
-            delegate: Loader {
-                id: slot
-                required property var modelData
-                width: list.width
-                sourceComponent: modelData.type === "day" ? dayLine : modelData.type === "new" ? newLine
-                               : modelData.type === "events" ? eventsLine : root.bubbles ? bubble : message
-                Component {
-                    id: message
-                    MessageLine {
-                        c: root.c; line: slot.modelData; linkMenu: root.linkMenu
-                        side: root.colLeft(width); end: side + root.colSpan(width)
-                        named: !slot.modelData.mine && !root.person && root.chat.named(slot.modelData.text, root.ch ? root.ch.network : "")
-                        onNickClicked: (anchor, nick) => root.nickClicked(anchor, nick)
+                    Row {
+                        id: privacy
+                        visible: root.person !== null
+                        // Centred over the column the lines keep
+                        x: root.colLeft(list.width) + (root.colSpan(list.width) - width) / 2
+                        y: begins.height + 6
+                        spacing: 8
+                        width: Math.min(implicitWidth, list.width - 48)
+                        Text {
+                            text: Icons.g("lock-open"); font.family: Icons.familyLight; font.pixelSize: 14
+                            color: root.c.faint; anchors.verticalCenter: words.verticalCenter
+                        }
+                        Text {
+                            id: words
+                            width: Math.min(implicitWidth, list.width - 72)
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: "Only the two of you see this, but it isn't end-to-end encrypted: the network's admins could read it."
+                            font.family: root.c.font; font.pixelSize: Theme.size.small
+                            color: root.c.faint
+                        }
                     }
                 }
-                Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu; side: root.colLeft(width); end: side + root.colSpan(width) } }
+                footer: Item { width: list.width; height: 12 }
+                delegate: Loader {
+                    id: slot
+                    required property var modelData
+                    required property int index
+                    width: list.width
+                    sourceComponent: modelData.type === "day" ? dayLine : modelData.type === "new" ? newLine
+                                   : modelData.type === "events" ? eventsLine : root.bubbles ? bubble : message
+                    Component {
+                        id: message
+                        MessageLine {
+                            c: root.c; line: slot.modelData; linkMenu: root.linkMenu
+                            side: root.colLeft(width); end: side + root.colSpan(width)
+                            named: root.namedAt(slot.index)
+                            // A run's lines naming the user one after another share one tint
+                            joinUp: named && !slot.modelData.head && root.namedAt(slot.index - 1)
+                            joinDown: named && !slot.modelData.last && root.namedAt(slot.index + 1)
+                            onNickClicked: (anchor, nick) => root.nickClicked(anchor, nick)
+                        }
+                    }
+                    Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu; side: root.colLeft(width); end: side + root.colSpan(width) } }
+                }
+            }
+
+            // The round ↓ of the Claude threads (kit's ClaudeToEnd), over the column's foot while not at the end, with the
+            // messages below the view on it (#5228)
+            ClaudeToEnd {
+                c: root.c
+                follow: QtObject {
+                    readonly property bool on: root.atEndNow
+                    readonly property var view: list
+                }
+                count: root.below
+                x: root.colLeft(parent.width) + root.colSpan(parent.width) / 2 - width / 2
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 14
+                onClicked: root.toLatest()
             }
         }
 
