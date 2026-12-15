@@ -48,6 +48,12 @@ Item {
     readonly property var rows: page === "networks" ? others.concat([{ kind: "server" }])
                                                     : starts.concat(found).concat(onNet ? [] : [{ kind: "more" }])
     readonly property int count: rows.length
+    // Where Enter goes as one types: the biggest channel whose name has the word, as before, when there is one (a word
+    // half typed, "hypr", mustn't start #hypr); the name to join or start otherwise. It stays on top all the same
+    function firstPick() {
+        const q = field.text.trim().toLowerCase().replace(/^[#&]+/, "")
+        return q && starts.length && found.some(r => r.name.toLowerCase().indexOf(q) >= 0) ? starts.length : 0
+    }
     signal picked(var channel)
     signal addServer()
     signal back()
@@ -103,7 +109,7 @@ Item {
                 c: root.c
                 placeholder: root.onNet ? "Search " + root.chat.networkName(root.onNet) + ", or a name to start"
                                         : "Search by name or topic, or a name to start"
-                onEdited: root.current = 0
+                onEdited: root.current = root.firstPick()
                 onDownPressed: root.step(1)
                 onReturnPressed: root.choose(root.current)
                 onEscapePressed: root.up()

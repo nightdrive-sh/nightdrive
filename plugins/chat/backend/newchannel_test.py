@@ -10,6 +10,8 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ircclient  # noqa: E402
+import network  # noqa: E402
 import servers  # noqa: E402
 from chatd_test import WHY, Base, Chatd, rnd  # noqa: E402
 
@@ -31,6 +33,29 @@ class Parse(unittest.TestCase):
         self.assertEqual({"irc.libera.chat", "irc.libera.chat-7001"}, set(own))
 
 
+class NewLine(unittest.TestCase):
+    def names(self, line, info):
+        """A NAMES reply for a channel the window joined, as Tracked reads it: the quiet lines it says."""
+        told = []
+        net = type("N", (), {"me": "me", "info": info, "emit": lambda self, ev, **kw: told.append((ev, kw))})()
+        t = network.Tracked.__new__(network.Tracked)
+        t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
+        t.topics, t.names, t.away, t._names_in, t.asked_join, t.opped = {}, {}, set(), {}, {"#x"}, set()
+        t._track(ircclient.parse(":irc.test 353 me = #x :" + line))
+        t._track(ircclient.parse(":irc.test 366 me #x :End of /NAMES list."))
+        return [kw["text"] for ev, kw in told if ev == "msg"]
+
+    def test_only_with_ones_own_op(self):
+        # Libera: an empty channel someone else registered can be joined, but not as its operator (the review's)
+        self.assertEqual([], self.names("me", {"name": "Libera"}))
+        self.assertEqual([], self.names("@me @other", {"name": "Libera"}))
+        libera = {"name": "Libera", "register": "/msg ChanServ REGISTER {channel}"}
+        self.assertEqual(["A new channel: you're its operator. To keep it yours, register it: /msg ChanServ REGISTER #x"],
+                         self.names("@me", libera))
+        self.assertIn("Nothing on IRCnet keeps it", self.names("@+me", {"name": "IRCnet", "register": "none"})[0])
+        self.assertIn("if it has one", self.names("@me", {"name": "own"})[0])
+
+
 @unittest.skipUnless(not WHY, WHY)
 class NewChannel(Base):
     def test_a_name_no_one_is_in_is_made_and_said(self):
@@ -45,7 +70,7 @@ class NewChannel(Base):
             got = d.expect(lambda e: e["event"] == "msg" and e.get("kind") == "note" and e["target"] == ch, what="new")
             self.assertEqual("", got["from"])
             self.assertIn("you're its operator", got["text"])
-            self.assertIn("/msg ChanServ REGISTER " + ch, got["text"])
+            self.assertIn("if it has one", got["text"])        # testa has no register line
 
             # One with someone in it already isn't new: no such line
             busy = "#" + rnd("busy")
@@ -76,6 +101,7 @@ class NewChannel(Base):
             nets = d.expect(lambda e: e["event"] == "networks", what="networks")["networks"]
             self.assertEqual({"name": "localhost", "address": "shown", "about": "", "own": True}, nets["localhost"])
             self.assertEqual("localhost", d.expect(lambda e: e["event"] == "server", what="added")["network"])
+            d.expect(lambda e: e["event"] == "directory", 30, "its channels listed at once")
             d.cmd(cmd="join", network="localhost", name=ch)
             d.expect(lambda e: e["event"] == "joined" and e["network"] == "localhost" and e["channel"] == ch, 30,
                      "joined on one's own")

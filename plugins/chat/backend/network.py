@@ -18,9 +18,21 @@ from reserve import SERVICES, Names
 
 READ_WAIT = 0.2          # seconds a read waits before the queue is looked at again
 CONNECT_WAIT = float(os.environ.get("CHAT_CONNECT_WAIT") or 120)   # a first connection: EFnet took 46 s (#5148)
-# Said in a channel the window joined and found no one in (#5197): it was made by joining, and is one's own while one
-# stays. Registering is left to the user, by hand (README: Your own channel)
-NEW_CHANNEL = "A new channel: you're its operator. To keep it yours, register it: /msg ChanServ REGISTER {channel}"
+# Said in a channel the window joined and found no one in, oneself its operator (#5197): it was made by joining, and is
+# one's own while one stays. Registering is left to the user, by hand (README: Your own channel), as the network's
+# networks.json "register" says: the line to type, "none" (no services: IRCnet), or nothing known (DALnet's ChanServ
+# wants a password and a description, a server of one's own may have none)
+NEW_CHANNEL = "A new channel: you're its operator."
+
+
+def new_channel(info, channel):
+    how = info.get("register")
+    if how == "none":
+        return f"{NEW_CHANNEL} Nothing on {info.get('name', 'this network')} keeps it for you: it lasts while someone is in it."
+    if how:
+        return f"{NEW_CHANNEL} To keep it yours, register it: {how.format(channel=channel)}"
+    return f"{NEW_CHANNEL} To keep it yours, register it with the network's ChanServ, if it has one."
+
 HISTORY = 100            # lines of history per channel or person, on connecting
 # Services that speak unasked (#5193): ChanServ's greeting on a join, SaslServ's login lines, MemoServ, Global's news.
 # Their words become a conversation only once the user has written to one (/msg ChanServ REGISTER …); until then a
@@ -43,6 +55,7 @@ class Tracked(ircclient.Session):
         self.topics, self.names, self.away = {}, {}, set()
         self.typed = set()          # channels a typed command named (Network.raw): their 403 and 442 are said
         self.asked_join = set()     # channels the window joined: one found empty is new, and said so (#5197)
+        self.opped = set()          # channels whose NAMES gave oneself an operator's mark
         self._names_in = {}         # channel -> nicks of a NAMES reply still coming
         super().__init__(*a, **kw)
 
@@ -95,15 +108,23 @@ class Tracked(ircclient.Session):
             net.emit("topic", channel=ch, topic=self.topics[ch])
         elif c == "353" and len(p) > 3:
             prefixes = "~&@%+"
-            self._names_in.setdefault(p[2], []).extend(n.lstrip(prefixes).split("!")[0] for n in p[-1].split())
+            for n in p[-1].split():
+                nick = n.lstrip(prefixes).split("!")[0]
+                self._names_in.setdefault(p[2], []).append(nick)
+                # On Libera an empty channel registered by someone else can be joined too: ChanServ takes the op
+                # away, so a channel is new only with one's own @ (or more) in its NAMES
+                if nick.lower() == self.nick.lower() and set(n[:len(n) - len(n.lstrip(prefixes))]) & set("~&@"):
+                    self.opped.add(p[2].lower())
         elif c == "366" and len(p) > 1:
             self.names[p[1]] = self._names_in.pop(p[1], [])
             net.emit("names", channel=p[1], nicks=self._shown(self.names[p[1]]), away=sorted(self.away))
             if p[1].lower() in self.asked_join:
                 self.asked_join.discard(p[1].lower())
-                if [n.lower() for n in self.names[p[1]]] == [self.nick.lower()]:
-                    net.emit("msg", target=p[1], **{"from": ""}, text=NEW_CHANNEL.format(channel=p[1]),
+                opped = p[1].lower() in self.opped
+                if opped and [n.lower() for n in self.names[p[1]]] == [self.nick.lower()]:
+                    net.emit("msg", target=p[1], **{"from": ""}, text=new_channel(net.info, p[1]),
                              time="", id="", kind="note")
+            self.opped.discard(p[1].lower())
         elif c == "AWAY" and m.nick:
             (self.away.add if p and p[-1] else self.away.discard)(m.nick)
             net.emit("away", nick=m.nick, away=bool(p and p[-1]))

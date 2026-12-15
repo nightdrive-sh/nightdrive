@@ -344,6 +344,8 @@ class Chatd:
         if new:
             self.emit("networks", networks=self.shown_networks())
         self.emit("server", network=key)
+        if new:
+            self.list_one(key)
 
     # -- one's name on a network (#5158): reserved, or another where it is taken
     def name_cmd(self, cmd, key, value):
@@ -365,7 +367,17 @@ class Chatd:
             self.emit("directory", fetched=0, channels=[], notes=[], fetching=True)
         threading.Thread(target=self._fetch, args=(path, cached), daemon=True).start()
 
-    def _fetch(self, path, cached):
+    def list_one(self, key):
+        """A server just added (#5197): its channels at once, put with the others', not after the day's wait. A full
+        fetch running asks it already (it is in known)."""
+        if self._fetching:
+            return
+        self._fetching = True
+        path = os.path.join(self.home, "directory.json")
+        cached = self._load(path, {"fetched": 0, "channels": [], "notes": []})
+        threading.Thread(target=self._fetch, args=(path, cached, key), daemon=True).start()
+
+    def _fetch(self, path, cached, only=None):
         def one(item):
             key, n = item
             try:
@@ -375,8 +387,9 @@ class Chatd:
                 return key, None, f"{n['name']}: {e or type(e).__name__}"
         out, notes, failed = [], [], set()
         try:
-            with ThreadPoolExecutor(len(self.known) or 1) as pool:
-                for key, chans, note in pool.map(one, self.known.items()):
+            asked = {only: self.known[only]} if only else dict(self.known)
+            with ThreadPoolExecutor(len(asked) or 1) as pool:
+                for key, chans, note in pool.map(one, asked.items()):
                     if chans is None:
                         notes.append(note)
                         failed.add(key)
@@ -384,11 +397,15 @@ class Chatd:
                     out += [{"network": key, "name": c["name"], "people": c["users"],
                              "topic": network.plain(c["topic"])[:TOPIC_MAX]}
                             for c in chans if c["users"] >= DIRECTORY_MIN and c["name"] != "*"]
-            # A network that didn't answer keeps what it had, and is asked again in an hour, not a day
-            out += [c for c in cached["channels"] if c["network"] in failed]
+            # A network that didn't answer keeps what it had, and is asked again in an hour, not a day. Not for a server
+            # of one's own: a mistyped one would have every network listed again each hour (#5197's review)
+            out += [c for c in cached["channels"] if c["network"] in failed or only and c["network"] != only]
             out.sort(key=lambda c: -c["people"])
-            fetched = time.time() - (DIRECTORY_AGE - DIRECTORY_RETRY if failed else 0)
-            got = {"fetched": fetched, "channels": out, "notes": notes}
+            retry = {k for k in failed if not asked[k].get("own")}
+            fetched = cached["fetched"] if only else time.time() - (DIRECTORY_AGE - DIRECTORY_RETRY if retry else 0)
+            got = {"fetched": fetched, "channels": out, "notes": cached.get("notes", []) if only else notes}
+            if only and failed:
+                self.emit("failed", why=f"Couldn't list the channels of {notes[0]}")
             if out:         # nothing at all (offline): the next search tries again
                 with open(path + ".tmp", "w") as f:
                     json.dump(got, f, ensure_ascii=False)

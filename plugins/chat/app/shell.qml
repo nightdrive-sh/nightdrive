@@ -207,7 +207,7 @@ ShellRoot {
                 const id = store.rows.map(r => r.id).find(x => x.endsWith("/" + name.toLowerCase()))
                 if (id) win.open(id, false)
             }
-            function find(text: string): void { win.find(); findView.searchField.text = text }
+            function find(text: string): void { win.find(); findView.searchField.text = text; findView.current = findView.firstPick() }
             function networks(net: string): void { win.find(); if (net) findView.lookAt(net); else findView.choose(findView.count - 1) }
             function look(name: string): void { store.personLook = name }
             function people(shown: bool): void { panes.peopleWanted = shown }
