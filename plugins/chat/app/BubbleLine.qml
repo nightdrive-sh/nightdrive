@@ -33,11 +33,13 @@ Item {
         text: body.content
         font: body.font
     }
+    FontMetrics { id: tail; font: body.font }
     Rectangle {
         id: bubble
         y: stamp.visible ? stamp.height + 14 : 0
         width: Math.min(measure.implicitWidth, root.most - 28) + 28
-        height: body.implicitHeight + 16
+        // lineHeight's room is put under each line, the last one's too: without it, as much over the text as under it (Jari, #5202)
+        height: body.implicitHeight - tail.height * (body.lineHeight - 1) + 16
         x: root.line.mine ? root.width - width - root.side : root.side
         radius: 17
         color: root.line.mine ? Qt.tint(root.c.raised, Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.55))
