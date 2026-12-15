@@ -104,7 +104,7 @@ Item {
                 Layout.alignment: Qt.AlignBaseline
                 Layout.leftMargin: albumArtist.visible ? 0 : 10
                 elide: Text.ElideRight
-                text: albumArtist.visible ? "" : root.win.page.subheading; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
+                text: albumArtist.visible ? "" : root.win.page.subheading; color: root.win.page.curatedFailed ? c.danger : c.dim; font.family: c.font; font.pixelSize: Theme.size.small
             }
             HeaderButtons { win: root.win }
         }

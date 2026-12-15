@@ -55,12 +55,15 @@ QtObject {
         // A section that is gone (Christmas after its season, or before Deck has said) has no entry
         return (win.nav.sections.find(s => s.id === v.kind) || {}).name || ""
     }
+    readonly property bool curatedFailed: win.nav.view.kind === "curated" && !win.setup.curating && win.setup.lastFailure !== ""
     readonly property string subheading: {
         const v = win.nav.view
         // The artist is a link of its own before this
         if (v.kind === "album") return year(v.album) ? (v.album.artist ? "· " : "") + year(v.album) : ""
         if (v.kind === "artist") return v.shelf ? "On your shelf" : "On Spotify"
-        if (v.kind === "curated") return win.lib.curated.length ? win.lib.curated.length + " albums picked for you this week" : ""
+        // A run that made no list says why until the next one (the previous list stays, so it shows above it)
+        if (v.kind === "curated") return curatedFailed ? "The last run made no list" + (win.lib.curated.length ? ", so this one stays: " : ": ") + win.setup.lastFailure
+                                         : win.lib.curated.length ? win.lib.curated.length + " albums picked for you this week" : ""
         if (v.kind === "queue") return win.player.queue.length ? "Plays next, after the current track" : ""
         if (v.kind === "history") return win.lib.history.length ? "What you have played in the last 30 days" : ""
         if (v.kind === "radio") return "A radio for each genre, your favourites first"
@@ -73,7 +76,7 @@ QtObject {
         if (v.error) return v.error
         if (v.kind === "shelf") return "Your shelf is empty: find an album in Search and press a"
         if (v.kind === "curated") return win.setup.curatedReady ? "No Curated list yet: New list has Claude pick albums from what you play"
-                                       : "Albums picked for you, each with a reason: Claude sets it up with you: " + (win.setup.hasApp ? "" : "your own Spotify app, then ") + "your taste, from Last.fm or in your own words"
+                                       : "Albums picked for you, each with a reason: Claude sets it up with you: " + (win.setup.hasApp ? "" : "your own Spotify app, then ") + "your taste, in your own words"
         if (v.kind === "search") return results && results.error ? results.error : win.deck.searching ? "Searching…" : win.searchField.text.trim().length < 2 ? "Artists, albums and songs on Spotify" : "Nothing found"
         if (v.kind === "queue") return "Nothing queued: e adds an album or a song"
         if (v.kind === "history") return "Nothing yet: the albums you play show up here"

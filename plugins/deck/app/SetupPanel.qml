@@ -2,7 +2,8 @@ import QtQuick
 import qs
 import qs.kit
 
-// The first start: Deck plays as it is; your own Spotify app and Last.fm make the rest work. Enter (or the button)
+// The first start: Deck plays as it is; your own Spotify app and a few words about your taste make the
+// rest work. Enter (or the button)
 // opens Claude Code in a terminal to set up what is missing (`deck-window setup`); Esc or a click outside puts it
 // aside, and Curated's own button offers it again. Its own file as a panel over the window, as CuratePanel; the window
 // shows it while CurateSetup's setupOffer holds.
@@ -24,8 +25,8 @@ AppPanel {
         text: root.setup.setupStarted
             ? "Claude opens in a terminal and goes through it with you. When it's done, Curated's New list makes your first list here."
             : root.setup.hasApp
-            ? "Deck plays your Spotify as it is. Curated adds a list of albums you haven't heard, each with a reason why it is there for you, picked by Claude from your Last.fm listening history, or without it, from what you tell about your taste and play in Deck. Claude can set it up with you in a terminal, a step at a time."
-            : "Deck plays your Spotify as it is. Two things make the rest work: your own Spotify app (free, a couple of minutes), for likes, search without Spotify's shared limits and Curated; and your taste, for Curated: a list of albums you haven't heard, each with a reason, picked by Claude from your Last.fm history or from what you tell it. Claude can set them up with you in a terminal, a step at a time. You sign in to Spotify only in your browser."
+            ? "Deck plays your Spotify as it is. Curated adds a list of albums you haven't heard, each with a reason why it is there for you, picked by Claude from what you tell about your taste and play in Deck. Claude can set it up with you in a terminal, a step at a time."
+            : "Deck plays your Spotify as it is. Two things make the rest work: your own Spotify app (free, a couple of minutes), for likes, search without Spotify's shared limits and Curated; and your taste, for Curated: a list of albums you haven't heard, each with a reason, picked by Claude from what you tell it and play in Deck. Claude can set them up with you in a terminal, a step at a time. You sign in to Spotify only in your browser."
     }
     // The kit's large pill answers with their keys as caps, as Files' Print panel's (#4927, #4969); a Flow, so a narrow
     // window's card puts Not now under the other

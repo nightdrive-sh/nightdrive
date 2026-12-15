@@ -82,18 +82,26 @@ start_player() {
   return 1
 }
 
-# What Deck's config has, as the window reads it (app/CurateSetup.qml): your own Spotify app, and Curated's taste (Last.fm, or a
-# few lines of your own in taste.md). Both there is Deck set up: `configured`, plugin.conf's test for Welcome. A key is
-# looked for in both files, as Deck does.
+# What Deck's config has, as the window reads it (app/CurateSetup.qml): your own Spotify app, and Curated's taste (a few lines
+# of your own in taste.md, or Deck's shelf or plays, as `deck taste` asks; Last.fm went in #5214, its API needs Pro). Both
+# there is Deck set up: `configured`, plugin.conf's test for Welcome. A key is looked for in both files, as Deck does.
 deck_has() { grep -qsE "^\s*$1\s*=\s*\"[^\"]+\"" "$DECK_KEYS" "$DECK_CONFIG"; }
 has_app() { deck_has client_id; }
 has_taste() {
-  { deck_has lastfm_api_key && deck_has lastfm_user; } || grep -q '[^[:space:]]' "$HOME/.config/deck/taste.md" 2>/dev/null
+  grep -q '[^[:space:]]' "$HOME/.config/deck/taste.md" 2>/dev/null && return 0
+  # Deck's shelf or what was played lately: a JSON list with anything in it, where the window reads them (app/DeckFile.qml:
+  # Deck's data folder, or where a Deck from before kept them)
+  local f
+  for f in "$HOME/.local/share/deck/shelf.json" "$HOME/.local/share/deck/history.json" \
+    "$HOME/.config/deck/shelf.json" "$HOME/.local/state/deck/history.json"; do
+    grep -qs '{' "$f" && return 0
+  done
+  return 1
 }
 
 # Setting up Deck with Claude (the window's first start offers it, and so does Curated until it is done): Claude Code
 # in a terminal goes through what Deck's config still lacks, by Deck's README: your own Spotify app (its Client ID, for
-# likes, search and Curated) and Curated's taste (Last.fm, or a few lines of your own in taste.md). The first list is then made by Curated's New list button, which the
+# likes, search and Curated) and Curated's taste (a few lines of your own in taste.md). The first list is then made by Curated's New list button, which the
 # window follows. Sign-ins happen in the browser only. claude-setup holds the session to this (Welcome to Nightdrive runs
 # it too), and its start tells the window not to offer it again.
 setup() {
@@ -110,20 +118,16 @@ and I accept it there. "
     n=$((n + 1))
   fi
   if ! has_taste; then
-    steps+="$n) Curated's taste, by the README's \"Setting up Curated (optional, recommended)\". First ask whether I have a \
-Last.fm account that has been recording my listening for a while (Spotify can scrobble there: Settings › Applications). If \
-so, the API key: I paste it here, and you add lastfm_api_key to the keys file and lastfm_user to config.toml (an older Deck: \
-both to config.toml), keeping the lines already there. \
-If not, don't send me to make one (a new account has no history yet; I can add it later): talk with me about the music I \
-like instead (artists and albums I love, eras, moods, what I want more of, what I don't), a few questions at a time, and \
-write it in my words to ~/.config/deck/taste.md; tell me that putting favourite albums on Deck's shelf (Search, then a) \
-helps too, and that the list gets better as I play in Deck. Either way, check it with \`deck taste\` and fix what its \
-error names. Skip that section's steps 2 and 3: don't run \`deck curate\` and don't install the weekly job (it is macOS's \
+    steps+="$n) Curated's taste, by the README's \"Setting up Curated (optional, recommended)\". Talk with me about the music \
+I like (artists and albums I love, eras, moods, what I want more of, what I don't), a few questions at a time, and write \
+it in my words to ~/.config/deck/taste.md; tell me that putting favourite albums on Deck's shelf (Search, then a) helps \
+too, and that the list gets better as I play in Deck. Check it with \`deck taste\` and fix what its error names. Deck \
+no longer uses Last.fm (its API needs a paid plan): don't offer it, and leave lastfm_ lines in the config alone. Skip that section's steps 2 and 3: don't run \`deck curate\` and don't install the weekly job (it is macOS's \
 launchd). "
   fi
   [[ -n $steps ]] || steps="Everything is in the config already: check it with \`deck taste\` and tell me what is wrong if it fails. "
   local prompt="Set up Deck, my Spotify player, with me by its README ($readme). Read it first, then go through these one \
-step at a time, saying in plain words what each is for: I may not know Spotify's developer dashboard or Last.fm. Deck is \
+step at a time, saying in plain words what each is for: I may not know Spotify's developer dashboard. Deck is \
 installed (its player signs in to Spotify in my browser the first time it starts), and Claude Code is this session. Never ask for a password: sign-ins \
 happen in my browser. $steps
 Finish by telling me to press New list in Deck's window, under Curated (⌘2): it makes the first list in a few minutes, on \

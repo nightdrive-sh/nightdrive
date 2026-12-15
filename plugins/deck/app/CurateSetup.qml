@@ -9,16 +9,15 @@ Item {
     required property var win
 
     // Your own Spotify app (likes, search without the shared limits, and Curated, which finds its albums through it),
-    // and Curated's taste: Last.fm (your history there) or, without it, a few lines of your own (taste.md). Until both
-    // are there, Deck's setup with Claude is offered for what is missing.
+    // and Curated's taste: what Deck has to go on, a few lines of your own (taste.md), the shelf or what you have played
+    // in Deck, as `deck taste` asks (Last.fm went in #5214: its API needs Pro). Until both are there, Deck's setup with
+    // Claude is offered for what is missing.
     // The keys are in keys.toml (#3412), its settings in config.toml, where a Deck from before kept the keys too: Deck
     // reads both, and so does this
     readonly property string deckConfig: configText + "\n" + keysText
     readonly property bool hasApp: /^\s*client_id\s*=\s*"[^"]+"/m.test(deckConfig)
-    readonly property bool hasLastfm: /^\s*lastfm_api_key\s*=\s*"[^"]+"/m.test(deckConfig)
-                                      && /^\s*lastfm_user\s*=\s*"[^"]+"/m.test(deckConfig)
     property bool hasNotes: false
-    readonly property bool curatedReady: hasApp && (hasLastfm || hasNotes)
+    readonly property bool curatedReady: hasApp && (hasNotes || win.lib.shelf.length > 0 || win.lib.history.length > 0)
     readonly property bool configRead: configDone && keysDone
     property string configText: ""
     property bool configDone: false
@@ -53,6 +52,17 @@ Item {
     // A new Curated list (`deck curate`: Claude Code, a few minutes, on your Claude plan). It runs on its own, so
     // closing the window doesn't stop it; the list shows up when curated.json changes.
     property bool curating: false
+    // Why the last run made no list (the log's last line: "the list was not made (…), the previous list stays"), or "".
+    // Curated says it until the next run, as a toast alone would be gone before it is read
+    property string lastFailure: ""
+    // Only the why from the log's line: Deck's (#5214) is "the list was not made (<why>), the previous list stays";
+    // an older Deck's is said whole
+    function failure(line) {
+        const m = /^=== curate: failed: (.*)$/.exec(line)
+        if (!m) return ""
+        const why = /^the list was not made \((.*)\), the previous list stays$/.exec(m[1])
+        return why ? why[1] : m[1]
+    }
     property bool curateAsk: false              // New list asks first (curatePanel)
     readonly property string curateLog: win.home + "/.cache/deck/curate.log"
     function curate() {
@@ -96,10 +106,12 @@ Item {
             onStreamFinished: {
                 const [state, ...rest] = text.split("\n")
                 const line = rest.join(" ").trim()
-                if (state === "run") { root.curating = true; return }
+                if (state === "run") { root.curating = true; root.lastFailure = ""; return }
+                root.lastFailure = failure(line)
                 if (!root.curating) return
                 root.curating = false
-                root.win.act.note = /failed/.test(line) ? "Curated failed: " + line.replace(/^=== curate: failed: /, "") : "A new Curated list"
+                if (root.lastFailure) root.win.act.showNote("Curated failed: " + root.lastFailure, true)
+                else root.win.act.note = "A new Curated list"
             }
         }
     }

@@ -36,7 +36,7 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 | `o` | Where the sound plays |
 | ⌘B | Hide or show the sidebar |
 
-- **Curated** is a list of albums for you, made by Claude Code from your listening (`deck curate`, a few minutes on your Claude plan). New list makes a new one when you want; Not for me teaches the next. It shows each album's rough genre, and which you have listened to and how far.
+- **Curated** is a list of albums for you, made by Claude Code from your listening (`deck curate`, a few minutes on your Claude plan). New list makes a new one when you want; Not for me teaches the next. A run that makes no list keeps the previous one and says why under Curated's title until the next run. It shows each album's rough genre, and which you have listened to and how far.
 - **Pick for me** starts an album from your shelf or Curated that you haven't played in a while, drawn as from a hat: one comes again only once the others have played.
 - **Radio** plays Deck's genres, your favourites first, and your own (`deck genre add`).
 - **History** lists the albums you played in the last 30 days.
@@ -48,11 +48,11 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 
 Deck comes as the `deck` package from Nightdrive's COPR (aarch64 and x86_64), and `nightdrive update` updates it; where there is no package (another architecture, the COPR unreachable), the Deck release pinned in `install.sh` is built from source, after a warning. It needs the Client ID of your own free Spotify developer app: Deck's README shows how.
 
-Curated needs that Spotify app too, and something to go on: your Last.fm listening history (an account that records your Spotify listening, and its API key in Deck's `keys.toml`), or a few lines about your taste in `~/.config/deck/taste.md` (Deck's README › Setting up Curated).
+Curated needs that Spotify app too, and something to go on: a few lines about your taste in `~/.config/deck/taste.md`, your shelf and what you play in Deck (Deck's README › Setting up Curated). Deck no longer uses Last.fm, whose API now needs a paid plan: `lastfm_` lines left in its config are ignored.
 
 Your shelf, Curated, genres and history are in `~/.local/share/deck`, the same on all your computers with [Hub](../../docs/hub.md#deck) (Deck moves them there from `~/.config/deck` when it starts). Its keys and settings stay on each computer.
 
-Deck's first start offers Set up with Claude: Claude Code goes through what is missing with you a step at a time, and without Last.fm, talks with you about the music you like and writes it down. `deck-window setup`, Curated's button and Welcome to Nightdrive (Launcher › System › Set up Nightdrive) do the same. Sign-ins happen only in your browser.
+Deck's first start offers Set up with Claude: Claude Code goes through what is missing with you a step at a time, and talks with you about the music you like and writes it down. `deck-window setup`, Curated's button and Welcome to Nightdrive (Launcher › System › Set up Nightdrive) do the same. Sign-ins happen only in your browser.
 
 ## Claude
 
