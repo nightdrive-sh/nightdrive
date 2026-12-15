@@ -537,7 +537,7 @@ Rectangle {
             maxHeight: Math.max(60, thread.height * 0.4)      // the conversation keeps the larger part of the pane
             anchors.left: parent.left; anchors.right: sendGlyph.left
             anchors.top: parent.top; anchors.topMargin: 13 + editNote.room
-            anchors.leftMargin: 16; anchors.rightMargin: 10
+            anchors.leftMargin: 16; anchors.rightMargin: 4
             TextEdit {
                 id: field
                 textFormat: TextEdit.PlainText
@@ -591,15 +591,14 @@ Rectangle {
                 }
             }
         }
-        Text {
+        // The arrow's middle where the bare glyph's was, 22 px in from the edge (#5186)
+        AppSendButton {
             id: sendGlyph
-            textFormat: Text.PlainText
-            anchors.right: parent.right; anchors.rightMargin: 14
+            c: thread.c
+            anchors.right: parent.right; anchors.rightMargin: 8
             anchors.verticalCenter: fieldView.verticalCenter
-            text: Icons.g("arrow-up")
-            font.family: Icons.familyMedium; font.pixelSize: 16
-            color: field.text.trim() || pastes.files.length || thread.editing ? thread.c.primary : thread.c.faint
-            TapHandler { onTapped: thread.submit() }
+            ready: !!(field.text.trim() || pastes.files.length || thread.editing)
+            onClicked: thread.submit()
         }
         ClaudeDropHint { anchors.fill: parent; anchors.margins: 2; c: thread.c; visible: fileDrop.containsDrag }
     }

@@ -29,7 +29,7 @@ Item {
         TextEdit {
             id: input
             x: 16; y: 11
-            width: parent.width - 32 - sendGlyph.width - 8
+            width: sendGlyph.x - 4 - x
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText     // a draft put back stays as typed: no tag turns rich, nothing is fetched
             font.family: root.c.font; font.pixelSize: Theme.size.text
@@ -56,16 +56,14 @@ Item {
         TapHandler { onTapped: input.forceActiveFocus() }
         HoverHandler { cursorShape: Qt.IBeamCursor }
         // Send, at the field's end as in Claude's conversations (Jari, #5180): lit once there is something to send
-        Text {
+        // The kit's arrow (#5186), the same as Claude's: a fill and the hand under the pointer
+        AppSendButton {
             id: sendGlyph
-            textFormat: Text.PlainText
-            anchors.right: parent.right; anchors.rightMargin: 14
+            c: root.c
+            anchors.right: parent.right; anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g("arrow-up")
-            font.family: Icons.familyMedium; font.pixelSize: 16
-            color: input.text.trim() && root.enabled ? root.c.primary : root.c.faint
-            TapHandler { onTapped: root.send() }
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            ready: input.text.trim() !== "" && root.enabled
+            onClicked: root.send()
         }
     }
     function send() {
