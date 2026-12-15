@@ -120,7 +120,9 @@ PanelWindow {
                     textFormat: Text.PlainText
                     text: !root.info ? "" : [root.info.kind, root.info.dir ? "" : Format.size(root.info.size),
                                              root.info.pixels ? root.info.pixels[0] + " × " + root.info.pixels[1] : "",
-                                             root.info.duration ? Format.length(root.info.duration) : ""].filter(x => x).join("  ·  ")
+                                             root.info.duration ? Format.length(root.info.duration) : "",
+                                             root.info.print && root.info.print.time ? root.info.print.time : "",
+                                             root.info.print && root.info.print.filament ? root.info.print.filament : ""].filter(x => x).join("  ·  ")
                     color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
                 Text {

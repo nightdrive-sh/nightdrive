@@ -7,7 +7,7 @@ or, for a kind Qt has no reader for (HEIC, AVIF), the picture drawn into the cac
 import contextlib, datetime, fcntl, hashlib, mimetypes, os, shutil, stat, subprocess, tempfile, time
 from pathlib import Path
 
-import model3d
+import gcode, model3d
 
 TEXT_BYTES = 8192            # the start of a text that the pane shows
 TEXT_LINES = 120
@@ -162,10 +162,10 @@ def rendered(p, st, kind):
     return str(out)
 
 
-def model_picture(p, st):
-    """A 3MF's or STL's picture in the cache (model3d.py: the 3MF's own thumbnail, else the model drawn), named like
-    rendered()'s; None when it has none. A model that can't be drawn leaves an empty file, so it isn't tried again
-    until it changes (#5213)"""
+def model_picture(p, st, make=model3d.picture):
+    """A 3MF's or STL's picture in the cache (model3d.py: the 3MF's own thumbnail, else the model drawn), or a G-code's
+    (make=gcode.picture: its thumbnail, else its toolpath, #5218), named like rendered()'s; None when it has none. A
+    file that can't be drawn leaves an empty file, so it isn't tried again until it changes (#5213)"""
     key = hashlib.sha1(f"{p}\0{st.st_size}\0{st.st_mtime_ns}".encode()).hexdigest()
     folder = cache_dir() / "models"
     folder.mkdir(parents=True, exist_ok=True)
@@ -185,7 +185,7 @@ def model_picture(p, st):
         _keep_newest(folder)
         _sweep_dirs(folder)
         with tempfile.TemporaryDirectory(dir=folder, prefix=".draw-") as tmp:
-            made = model3d.picture(p, tmp)
+            made = make(p, tmp)
             if not made:
                 (folder / f"{key}.png").touch()
                 return None
@@ -377,6 +377,11 @@ def peek(path, long=False):
             out["pixels"] = _turned_as(out["pixels"], out["decoded"])
     elif model3d.is_model(p) and stat.S_ISREG(st.st_mode):     # a FIFO named a.3mf would never open
         out["picture"] = model_picture(p, st)
+    elif gcode.is_gcode(p) and stat.S_ISREG(st.st_mode):
+        out["picture"] = model_picture(p, st, gcode.picture)
+        out["print"] = gcode.described(gcode.facts(p))
+        if not out["picture"] and (text := _text(p, long)) is not None:     # no thumbnail and no numpy: its text
+            out["text"] = text
     elif t == "application/pdf" or p.suffix.lower() == ".pdf":
         out["picture"] = rendered(p, st, "pdf")
     elif t.startswith("video/") or p.suffix.lower() in VIDEOS:

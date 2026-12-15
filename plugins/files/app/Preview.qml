@@ -8,11 +8,11 @@ import "Printable.js" as Printable
 import "Video.js" as Video
 
 // The pane at the right: the picked file's picture, or the start of its text, then what it is (type, size, when it
-// changed, a picture's size, a folder's count, a link's target) and where it is. lib/peek.py reads it, a moment after
-// the pick stops moving, so j held down a long list doesn't start a read for every row. Several marked: their count
-// and size. A sound gets a player under its facts (AudioPlayer: a click plays it), a video one in its picture's place
-// where Qt Multimedia is (VideoPlayer, #3430); either stops when another file is picked, the pane hides or the big
-// preview opens. i hides it, and a narrow window leaves it out. In the columns
+// changed, a picture's size, a folder's count, a link's target, a G-code's print time and filament) and where it is.
+// lib/peek.py reads it, a moment after the pick stops moving, so j held down a long list doesn't start a read for
+// every row. Several marked: their count and size. A sound gets a player under its facts (AudioPlayer: a click plays
+// it), a video one in its picture's place where Qt Multimedia is (VideoPlayer, #3430); either stops when another file
+// is picked, the pane hides or the big preview opens. i hides it, and a narrow window leaves it out. In the columns
 // (ColumnView) it is the last one, and the pane stays hidden.
 Rectangle {
     id: root
@@ -127,6 +127,11 @@ Rectangle {
                     if (i && i.pixels) out.push(i.pixels[0] + " × " + i.pixels[1])
                     if (i && i.image === true && (pic.source == "" || pic.status === Image.Error)) out.push("Can't show this picture")
                     if (i && i.duration && !i.audio && !root.isVideo) out.push(Format.length(i.duration))   // the players show it
+                    if (i && i.print) {             // a G-code's, as its slicer wrote them (peek.py, gcode.py)
+                        if (i.print.time) out.push("Prints in " + i.print.time)
+                        if (i.print.filament) out.push("Filament " + i.print.filament)
+                        if (i.print.layer) out.push("Layer height " + i.print.layer)
+                    }
                     if (root.app.trashShown) {
                         out.push("From " + root.app.tilde(Format.parent(f.origin)))
                         out.push("Deleted " + Regional.format(f.modified, "medium") + " " + Regional.time(String(f.modified).slice(11, 16)))

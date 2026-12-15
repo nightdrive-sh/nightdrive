@@ -6,8 +6,8 @@ import "Format.js" as Format
 // The grid's thumbnails: lib/thumbs.py finds or draws them in the freedesktop cache (~/.cache/thumbnails, shared with
 // Nautilus and the others) and prints each as it is ready; got maps a file's path to its thumbnail's. Asked for the
 // rows on show whenever they change (a moment later, so a folder read in parts or j held down asks once), only for
-// the files not had yet; a new folder stops the last one's run. Pictures, PDFs, videos and 3D models (3MF, STL) only:
-// thumbs.py passes over the rest.
+// the files not had yet; a new folder stops the last one's run. Pictures, PDFs, videos, 3D models (3MF, STL) and
+// G-code only: thumbs.py passes over the rest.
 Item {
     id: root
     required property string helperDir   // plugins/files/lib
