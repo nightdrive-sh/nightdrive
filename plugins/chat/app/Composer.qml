@@ -93,10 +93,11 @@ Item {
     property var at: null
     property int dismissedAt: -1
     function lookUp() {
-        const src = mentionSource ? mentionSource() : null
-        at = src ? Mention.query(input.text, input.cursorPosition) : null
+        // The @ first: the people and who spoke last (every line read) only while one is being typed
+        at = mentionSource ? Mention.query(input.text, input.cursorPosition) : null
         if (!at) dismissedAt = -1
-        mentions.names = at && at.start !== dismissedAt ? Mention.candidates(src.people, at.prefix, src.spoke, src.me, 6) : []
+        const src = at && at.start !== dismissedAt ? mentionSource() : null
+        mentions.names = src ? Mention.candidates(src.people, at.prefix, src.spoke, src.me, 6) : []
     }
     function send() {
         if (input.text.trim() === "" || !root.enabled) return

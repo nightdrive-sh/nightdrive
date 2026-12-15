@@ -51,6 +51,11 @@ class Rewrite(unittest.TestCase):
     def test_an_address_stays(self):
         self.check({"mail jari@feature.example": "mail jari@feature.example", "x@jari": "x@jari", "@@jari": "@@jari"})
 
+    def test_a_link_or_handle_stays(self):
+        # #5226's review: an @ after / . or : is a link's, and @jari@elsewhere a handle on another server
+        self.check({"see https://mastodon.social/@jari": "see https://mastodon.social/@jari",
+                    "@jari@mastodon.social hi": "@jari@mastodon.social hi", "x.@otso": "x.@otso", "a:@otso": "a:@otso"})
+
     def test_irc_characters_in_a_nick(self):
         self.check({"@[Ärrä] moi": "[Ärrä]: moi", "hi @nova[m]": "hi nova[m]", "@back\\slash hi": "back\\slash: hi",
                     "cc @back\\slash.": "cc back\\slash."})
@@ -65,10 +70,11 @@ class Typing(unittest.TestCase):
                           None, None, None, {"start": 0, "prefix": "[Är"}])
 
     def test_pick_writes_it_the_irc_way(self):
-        cases = [["@ja", 0, 3], ["hi @ja", 3, 6], ["@ja there", 0, 3], ["hi @ja, ok", 3, 6]]
+        cases = [["@ja", 0, 3], ["hi @ja", 3, 6], ["@ja there", 0, 3], ["hi @ja, ok", 3, 6], ["@jaxx", 0, 3]]
         self.assertEqual(run(json.dumps(cases) + ".map(c => pick(c[0], c[1], c[2], 'jari'))"),
                          [{"text": "jari: ", "cursor": 6}, {"text": "hi jari ", "cursor": 8},
-                          {"text": "jari: there", "cursor": 5}, {"text": "hi jari, ok", "cursor": 7}])
+                          {"text": "jari: there", "cursor": 5}, {"text": "hi jari, ok", "cursor": 7},
+                          {"text": "jari: ", "cursor": 6}])
 
     def test_candidates_here_then_latest_then_name_not_oneself(self):
         people = [{"nick": "jaana", "here": True}, {"nick": "Jari", "here": True, "self": True},

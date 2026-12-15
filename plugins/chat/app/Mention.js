@@ -9,8 +9,9 @@
 const NICK_CHAR = /[A-Za-z0-9_\-\[\]\\`^{|}]/
 
 function nickChar(ch) { return ch !== "" && (NICK_CHAR.test(ch) || ch.toLowerCase() !== ch.toUpperCase()) }
-// The @ at i starts a mention only after a space, a line's start or a mark: a@b is an address
-function opens(text, i) { return text.charAt(i) === "@" && (i === 0 || !nickChar(text.charAt(i - 1)) && text.charAt(i - 1) !== "@") }
+// The @ at i starts a mention only at a line's start, after a space or an opening bracket or quote: a@b is an address,
+// and an @ after / . or : is a link's (mastodon.social/@jari) or a handle's
+function opens(text, i) { return text.charAt(i) === "@" && (i === 0 || /[\s(\[{"'<]/.test(text.charAt(i - 1))) }
 function lineStart(text, i) { return i === 0 || text.charAt(i - 1) === "\n" }
 
 // The @ being typed at the cursor → { start (the @'s place), prefix (what follows it) }, or null
@@ -35,7 +36,10 @@ function candidates(people, prefix, spoke, me, max) {
 // A pick: the @ and the prefix (start to cursor) become "nick: " at a line's start, "nick " elsewhere (no space where
 // one or a mark follows: "@ja, ok" gives "jari, ok") → { text, cursor }
 function pick(text, start, cursor, nick) {
-    const rest = text.slice(cursor)
+    // The word's end past the cursor goes too: "@ja|xx" picked is the name, not the name and "xx"
+    let end = cursor
+    while (nickChar(text.charAt(end))) end++
+    const rest = text.slice(end)
     const space = /^[\s:,.!?;)]/.test(rest) ? "" : " "
     const put = nick + (lineStart(text, start) && !/^[:,]/.test(rest) ? ":" : "") + space
     return { text: text.slice(0, start) + put + rest, cursor: start + put.length }
@@ -49,7 +53,9 @@ function rewrite(text, nicks) {
     while (i < text.length) {
         if (!opens(text, i)) { out += text.charAt(i++); continue }
         const after = text.slice(i + 1)
-        const nick = names.find(n => after.slice(0, n.length).toLowerCase() === n.toLowerCase() && !nickChar(after.charAt(n.length)))
+        // Not before another @: @jari@mastodon.social is a handle elsewhere
+        const nick = names.find(n => after.slice(0, n.length).toLowerCase() === n.toLowerCase() && !nickChar(after.charAt(n.length))
+                                     && after.charAt(n.length) !== "@")
         if (!nick) { out += text.charAt(i++); continue }
         const next = after.charAt(nick.length)
         out += nick + (lineStart(text, i) && (next === "" || /\s/.test(next)) ? ":" : "")
