@@ -16,6 +16,10 @@ only in that account's folder, so a later turn, a reply or a terminal goes on th
   account, as Claude Code finds its conversation from both.
 - **Order for a new session:** the account given, the project's default, the caller's (CLAUDE_CONFIG_DIR: tasks_run
   from a session on another account), else the default.
+- **An account turned off** (`nightdrive claude accounts off NAME`, #5230: a lapsed subscription) isn't offered, and
+  one given or set as a project's default is passed over for the next in that order, with a quiet line (fallback),
+  not an error: a PM's or a project's choice made before it went off goes on working. A session already on it stays
+  there (Claude Code finds its conversation only in its folder).
 """
 
 import json
@@ -36,11 +40,12 @@ _every = None
 
 
 def every():
-    """[{name, dir, default, signedIn, plan}], the default first; [] when claude-accounts can't tell (one account)"""
+    """[{name, dir, default, signedIn, plan, off}], the default first, the ones turned off too (a session on one still
+    finds its folder); [] when claude-accounts can't tell (one account)"""
     global _every
     if _every is None:
         try:
-            p = subprocess.run([str(ACCOUNTS), "--json"], capture_output=True, text=True, timeout=10,
+            p = subprocess.run([str(ACCOUNTS), "--all", "--json"], capture_output=True, text=True, timeout=10,
                                stdin=subprocess.DEVNULL)
             _every = json.loads(p.stdout or "[]") if p.returncode == 0 else []
         except (OSError, subprocess.SubprocessError, ValueError):
@@ -48,12 +53,23 @@ def every():
     return _every
 
 
+def on():
+    """The accounts that are on: the ones offered where an account is chosen"""
+    return [a for a in every() if not a.get("off")]
+
+
+def is_off(name):
+    return any(a.get("name") == name and a.get("off") for a in every())
+
+
 def dir_of(name):
-    """The account's config folder; ValueError when there is none of that name"""
-    for a in every():
+    """The account's config folder; ValueError when there is none of that name, or it is turned off"""
+    if is_off(name):
+        raise ValueError(f"The {name} account is off: `nightdrive claude accounts on {name}` turns it back on.")
+    for a in on():
         if a.get("name") == name:
             return a["dir"]
-    names = ", ".join(a["name"] for a in every()) or "default"
+    names = ", ".join(a["name"] for a in on()) or "default"
     raise ValueError(f"No Claude account named {name!r}: {names}.")
 
 
@@ -131,6 +147,8 @@ def sharers(conf):
 def choose(lst, sid, given="", transcript=""):
     """The config folder a turn of the session runs with (as norm gives it). given: an account's name."""
     kept = of_session(sid, transcript)
+    if given and is_off(given):
+        given = ""      # passed over (fallback() says so): the next in the order
     if given:
         want = dir_of(given)
         # Another account only where it finds the conversation too: one sharing the projects folder
@@ -141,9 +159,25 @@ def choose(lst, sid, given="", transcript=""):
     if kept:
         return norm(kept)
     default = project(lst)
-    if default and any(a.get("name") == default for a in every()):
+    if default and any(a.get("name") == default for a in on()):
         return norm(dir_of(default))
-    return norm(os.environ.get("CLAUDE_CONFIG_DIR", ""))
+    caller = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    # A session still on an account turned off: its runs go to the default, not on with it
+    if caller and any(a.get("off") and norm(a.get("dir", "")) == norm(caller) for a in every()):
+        caller = ""
+    return norm(caller)
+
+
+def fallback(lst, given, conf, sid=""):
+    """The quiet line when an account turned off was passed over (given, or the project's default for a new session:
+    a session's later turns go on where it began, nothing passed over), "" otherwise"""
+    if given:
+        passed = given if is_off(given) else ""
+    else:
+        passed = "" if sid and of_session(sid) else project(lst) if is_off(project(lst)) else ""
+    if not passed or name_of(conf) == passed:
+        return ""
+    return f"The {passed} account is off: on the {name_of(conf)} account instead."
 
 
 def env_value(conf):
@@ -154,5 +188,6 @@ def env_value(conf):
 
 def info(lst):
     """For the window: the accounts' names, the project's default and whether there is a choice to show"""
-    names = [a["name"] for a in every()]
-    return {"accounts": names, "account": project(lst)}
+    names = [a["name"] for a in on()]
+    own = project(lst)
+    return {"accounts": names, "account": "" if is_off(own) else own}

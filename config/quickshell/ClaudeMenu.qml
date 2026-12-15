@@ -17,6 +17,7 @@ Column {
     property int accountIndex: 0      // its place in Claude.accounts
     property var usage: []            // claude-usage --all: [{ account, plan, windows: [{ key, percent, resetsAt, model }], fetchedAt, error }]
     property bool loaded: false
+    property string offError: ""      // what Turn this account off said when it failed
     signal close()
 
     // Its account; before the accounts are read, the default's stands for it
@@ -90,5 +91,35 @@ Column {
         icon: "settings"
         label: "Claude writes settings…"
         onClicked: { Quickshell.execDetached(["qs", "ipc", "call", "launcher", "openLevel", "claudewrite"]); m.close() }
+    }
+
+    // Another account than the default can be turned off for now (#5230), e.g. while its subscription has lapsed: its
+    // bar icon and its place in account choices go, its sign-in and sessions stay. Back on from Settings › Claude ›
+    // Accounts (ClaudeAccountsLevels.qml) or `nightdrive claude accounts on NAME`
+    MenuButton {
+        visible: m.several && !m.account.default && m.account.name !== ""
+        icon: "power-off"
+        label: "Turn this account off"
+        busy: offProc.running
+        onClicked: if (!offProc.running) {
+            m.offError = ""
+            // A name is letters, digits, - and _ (claude-accounts' clean()): safe in the script as it is
+            offProc.script = '"$HOME/.local/bin/nightdrive" claude accounts off ' + m.account.name
+            offProc.running = true
+        }
+    }
+    MenuNote {
+        visible: m.several && !m.account.default && m.account.name !== ""
+        text: m.offError || "Back on in Settings › Claude › Accounts"
+        variant: m.offError ? "danger" : "dim"
+    }
+    Sh {
+        id: offProc
+        onResult: text => {
+            if (offProc.exitCode !== 0) { m.offError = text.trim() || "It couldn't be turned off"; return }
+            Claude.refreshAccounts()
+            TopBar.refresh("claude2")
+            m.close()
+        }
     }
 }

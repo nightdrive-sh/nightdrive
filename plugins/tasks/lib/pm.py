@@ -223,7 +223,7 @@ def show(ref, conversation=True):
     path = work.transcript(sid)
     conf = account.choose(lst, sid, "", path) if account.every() else ""
     out = {"list": lst["name"], "id": lst["id"], "name": name(lst), "session": sid, "last": last_line(said),
-           "account": account.name_of(conf) if conf else "", "accounts": [a["name"] for a in account.every()],
+           "account": account.name_of(conf) if conf else "", "accounts": [a["name"] for a in account.on()],
            "earlier": len(earlier_of(lst))}
     return dict(out, thread=pending.lines(sid, said, work.transcript(sid))) if conversation else out
 
@@ -281,6 +281,9 @@ def _start(lst, text, opener, acct):
         raise
     out = {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
            "account": account.name_of(conf)}
+    note = account.fallback(lst, acct, conf, sid if resumed else "")    # an account turned off, passed over (#5230)
+    if note:
+        out["note"] = note
     return out if how == "turn" else dict(out, already=True, delivered=how)
 
 

@@ -68,6 +68,37 @@ class Accounts(unittest.TestCase):
         (cfg / "claude-accounts").write_text("~/a work\n~/b work\n~/c my/odd name\n")
         self.assertEqual([a["name"] for a in self.accounts()], ["default", "work", "work-2", "my-odd-name"])
 
+    def test_off_and_on(self):
+        # #5230: an account turned off leaves the lists (bar icon, choices, usage) but dir and name still find it, so
+        # its old sessions open; on brings it back. The choice is the shared settings' claude-accounts.json
+        self.signed_in(".claude-feature")
+        self.signed_in(".claude-work")
+        code, out = self.listing("off", "feature")
+        self.assertEqual(code, 0, out)
+        self.assertIn("nightdrive claude accounts on feature", out)
+        self.assertEqual([a["name"] for a in self.accounts()], ["default", "work"])
+        self.assertEqual(self.listing()[1].splitlines(), [f"default\t{self.home}/.claude", f"work\t{self.home}/.claude-work"])
+        every = json.loads(self.listing("--all", "--json")[1])
+        self.assertEqual([(a["name"], a["off"]) for a in every], [("default", False), ("feature", True), ("work", False)])
+        self.assertIn(f"feature\t{self.home}/.claude-feature\toff", self.listing("--all")[1].splitlines())
+        self.assertEqual(self.listing("dir", "feature"), (0, str(self.home / ".claude-feature")))
+        self.assertEqual(self.listing("name", str(self.home / ".claude-feature")), (0, "feature"))
+        settings = json.loads((self.home / ".config/nightdrive/settings/claude-accounts.json").read_text())
+        self.assertEqual(settings, {"feature": "off"})
+        # its usage isn't fetched or shown
+        usage = json.loads(subprocess.run([USAGE, "--all"], env=self.env, capture_output=True, text=True).stdout)
+        self.assertEqual([u["account"] for u in usage], ["default", "work"])
+        code, out = self.listing("on", "feature")
+        self.assertEqual((code, out), (0, "The feature account is on."))
+        self.assertEqual([a["name"] for a in self.accounts()], ["default", "feature", "work"])
+        self.assertEqual(self.listing("on", "feature"), (0, "The feature account is already on."))
+
+    def test_default_cant_be_off(self):
+        self.signed_in(".claude-feature")
+        self.assertEqual(self.listing("off", "default")[0], 1)
+        self.assertEqual(self.listing("off", "nope")[0], 1)
+        self.assertEqual([a["name"] for a in self.accounts()], ["default", "feature"])
+
     def test_usage_per_account(self):
         self.signed_in(".claude-work")
         (self.home / ".claude-work/.credentials.json").write_text("{}")   # signed out since: no token

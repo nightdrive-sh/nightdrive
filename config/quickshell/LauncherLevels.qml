@@ -34,6 +34,7 @@ Item {
     property alias gameMode: gameModeLv
     property alias cwrite: cwriteLv
     property alias caccess: caccessLv
+    property alias caccounts: caccountsLv
     property alias askPrefs: askPrefsLv
     property alias askHint: askHintLv
     property alias ask: askLv
@@ -61,7 +62,7 @@ Item {
     // Personal additions from a private overlay: local/LauncherExtension.qml (not in the repo, see README). It may add
     // root items and whole levels; shell.qml sets the launcher's extSource when the file exists
     readonly property var ext: extLoader.item
-    readonly property var exts: [wifiLv, btLv, printersLv, soundLv, dictLv, tsLv, compLv, hubLv, backupLv, statsLv, mirrorLv, homeLv, defsLv, akeysLv, behaveLv, regionLv, instLv, toolsLv, remindLv, scheduleLv, rulesLv, placesLv, sessionsLv, lookLv, bottomLv, dispLv, gameModeLv, rmLv, pwLv, themesLv, gamesLv, cwriteLv, caccessLv, askPrefsLv, askLv, askHistLv, webLv, aboutLv].concat(pluginExts, ext ? [ext] : [])
+    readonly property var exts: [wifiLv, btLv, printersLv, soundLv, dictLv, tsLv, compLv, hubLv, backupLv, statsLv, mirrorLv, homeLv, defsLv, akeysLv, behaveLv, regionLv, instLv, toolsLv, remindLv, scheduleLv, rulesLv, placesLv, sessionsLv, lookLv, bottomLv, dispLv, gameModeLv, rmLv, pwLv, themesLv, gamesLv, cwriteLv, caccessLv, caccountsLv, askPrefsLv, askLv, askHistLv, webLv, aboutLv].concat(pluginExts, ext ? [ext] : [])
     // A plugin's row above the search field (topRow; Deck's player): the first file that has one. ↑ from the list's first
     // row selects it, its keys then go to topKey(event), and Ctrl+Space anywhere to topPress()
     readonly property var topExt: exts.find(e => e.topRow) || null
@@ -87,6 +88,7 @@ Item {
     BehaviourLevels { id: behaveLv; launcher: root.launcher }
     ClaudeWriteLevels { id: cwriteLv; launcher: root.launcher }
     ClaudeAccessLevels { id: caccessLv; launcher: root.launcher }
+    ClaudeAccountsLevels { id: caccountsLv; launcher: root.launcher }
     AskClaudeSettingsLevels { id: askPrefsLv; launcher: root.launcher }
     AskClaudeHint { id: askHintLv; launcher: root.launcher }
     AskClaudeLevels { id: askLv; launcher: root.launcher; hint: askHintLv }

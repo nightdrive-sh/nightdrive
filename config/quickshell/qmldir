@@ -145,6 +145,7 @@ ThemeLevels 1.0 ThemeLevels.qml
 GamesLevels 1.0 GamesLevels.qml
 DetailCard 1.0 DetailCard.qml
 ClaudeAccessLevels 1.0 ClaudeAccessLevels.qml
+ClaudeAccountsLevels 1.0 ClaudeAccountsLevels.qml
 ClaudeWriteLevels 1.0 ClaudeWriteLevels.qml
 AskClaudeHint 1.0 AskClaudeHint.qml
 AskClaudeLevels 1.0 AskClaudeLevels.qml

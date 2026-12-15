@@ -93,9 +93,10 @@ now=$(date +%s)
 # The accounts' names by config dir; the first is the default's
 declare -A accounts=()
 default_dir=
-while IFS=$'\t' read -r aname adir; do
+# (--all: a session on an account turned off still goes by its name; #5230)
+while IFS=$'\t' read -r aname adir _; do
   accounts[$adir]=$aname; [[ -n $default_dir ]] || default_dir=$adir
-done < <("$(dirname "$0")/claude-accounts")
+done < <("$(dirname "$0")/claude-accounts" --all)
 for pid in $(pgrep -x claude); do
   # Up the parents to the terminal's window
   p=$pid addr=

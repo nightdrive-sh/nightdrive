@@ -54,7 +54,8 @@ Item {
             { kind: "nav", name: "Claude writes", glyph: "sparkles", target: "claudewrite", summary: lv.cwrite.modelName(lv.cwrite.model) },
             { kind: "nav", name: "Access", glyph: "shield-half", target: "claudeaccess", summary: lv.caccess.summary,
               extra: "claude access mcp tools privacy" }   // what Claude Code may use of the desktop (ClaudeAccessLevels)
-        ], lv.behave.crashReportItems, [
+        ], lv.caccounts.settingsItems,   // each account on or off, with more than one (ClaudeAccountsLevels, #5230)
+           lv.behave.crashReportItems, [
             { kind: "header", name: "System" },
             { kind: "nav", name: "Launcher", glyph: "text-search", target: "launcherprefs" },
             { kind: "nav", name: "Region", glyph: "calendar-clock", target: "region", summary: Regional.name },   // dates and times (RegionLevels)

@@ -2,10 +2,16 @@
 # The Claude Code accounts on this computer: each is a config dir of its own (Claude Code's CLAUDE_CONFIG_DIR), with its
 # own sign-in, sessions and usage limits. The Claude menu shows each one's usage, the bar a gauge each, the sessions
 # bar which account a session runs on, and New session opens one on any of them.
-#   claude-accounts [--json]   the accounts, the default first: NAME<TAB>DIR per line, or
-#                              [{name, dir, default, signedIn, plan}] (plan: Claude Code's subscriptionType: pro, max, team)
-#   claude-accounts dir NAME   the account's config dir (exit 1 when there's none of that name)
+#   claude-accounts [--all] [--json]
+#                              the accounts that are on, the default first: NAME<TAB>DIR per line, or
+#                              [{name, dir, default, signedIn, plan}] (plan: Claude Code's subscriptionType: pro, max, team).
+#                              --all: the ones turned off too, a third column "off" on theirs, or off: true in the JSON
+#   claude-accounts dir NAME   the account's config dir, off or not (exit 1 when there's none of that name)
 #   claude-accounts name DIR   the name of the account whose config dir DIR is ("" = not one of them: exit 1)
+#   claude-accounts off NAME   turns an account off for now (#5230), e.g. while its subscription has lapsed: no bar icon,
+#                              not offered where an account is chosen, not counted in usage; its sign-in, history and
+#   claude-accounts on NAME    sessions stay, and dir/name still find it. on brings it back. The default can't be off.
+#                              Kept in the shared settings (claude-accounts.json: {NAME: "off"}), so every machine follows.
 # Found by themselves: ~/.claude (the default, used without CLAUDE_CONFIG_DIR: always first, signed in or not) and every
 # ~/.claude-* that has a sign-in in it. ACCOUNTS names them or adds a dir elsewhere, a line each: DIR [NAME] (~ is your
 # home; # starts a comment). Without a name, a dir's is its own: ~/.claude-work → work, ~/.claude → default.
@@ -13,6 +19,9 @@
 set -uo pipefail
 readonly ACCOUNTS="$HOME/.config/nightdrive/claude-accounts"
 readonly DEFAULT_DIR="$HOME/.claude"
+# The shared settings' helper, beside this folder's in the repo (~/.config/topbar and ~/.config/hypr are its links)
+readonly NDSETTINGS="${0%/*}/../../hypr/scripts/ndsettings.py"
+readonly AREA=claude-accounts
 
 # The dir as written (~ expanded, no trailing /), so the same dir always compares the same
 norm() { local d=${1/#\~/$HOME}; d=${d%/}; [[ -n $d ]] && printf '%s\n' "$d"; }
@@ -50,23 +59,73 @@ for d in "$HOME"/.claude-*/; do
   [[ -s $d/.credentials.json ]] && add "$d" ""
 done
 
+# The names turned off, a line each (the default never: it is always on)
+off_names() {
+  python3 -I "$NDSETTINGS" get "$AREA" 2>/dev/null | jq -r 'to_entries[] | select(.value == "off") | .key' 2>/dev/null
+}
+is_off() { [[ $1 != 0 ]] && grep -qxF -- "${names[$1]}" <<<"$offs"; }
+# The account's place in the lists, or exit 1 saying there's none of that name
+index_of() {
+  local i list
+  for i in "${!names[@]}"; do [[ ${names[i]} == "$1" ]] && { echo "$i"; return 0; }; done
+  list=$(IFS=,; echo "${names[*]}")
+  echo "No Claude account named ${1:-\"\"}: ${list//,/, }" >&2; return 1
+}
+# The bar shows it now rather than at its next update (15 s): its claude2 icon, and the menus' accounts. Only on a
+# desktop (a test or a script without one has no bar to tell)
+tell_bar() {
+  [[ -n ${XDG_RUNTIME_DIR:-} && -n ${WAYLAND_DISPLAY:-} ]] || return 0
+  timeout 3 qs ipc call bar refreshModule claude2 >/dev/null 2>&1 || true
+}
+
+all=0
+[[ ${1:-} == --all ]] && { all=1; shift; }
 case ${1:-} in
   dir)
-    for i in "${!names[@]}"; do [[ ${names[i]} == "${2:-}" ]] && { echo "${dirs[i]}"; exit 0; }; done
-    echo "No Claude account named ${2:-}" >&2; exit 1 ;;
+    i=$(index_of "${2:-}") || exit 1
+    echo "${dirs[i]}" ;;
   name)
     want=$(norm "${2:-}") || exit 1
     for i in "${!dirs[@]}"; do [[ ${dirs[i]} == "$want" ]] && { echo "${names[i]}"; exit 0; }; done
     exit 1 ;;
+  off|on)
+    i=$(index_of "${2:-}") || exit 1
+    name=${names[i]}
+    if [[ $1 == off ]]; then
+      (( i == 0 )) && { echo "The default account ($name) can't be turned off." >&2; exit 1; }
+      python3 -I "$NDSETTINGS" set "$AREA" "$name=off" >/dev/null || exit 1
+      echo "The $name account is off: no bar icon, not offered for new sessions. Its sign-in and sessions stay." \
+           "nightdrive claude accounts on $name brings it back."
+    else
+      offs=$(off_names)
+      if is_off "$i"; then
+        python3 -I "$NDSETTINGS" set "$AREA" "$name=" >/dev/null || exit 1
+        echo "The $name account is on."
+      else
+        echo "The $name account is already on."
+      fi
+    fi
+    tell_bar ;;
   --json)
+    offs=$(off_names)
     for i in "${!dirs[@]}"; do
+      off=false; is_off "$i" && off=true
+      [[ $off == true && $all == 0 ]] && continue
       creds="${dirs[i]}/.credentials.json"
       plan=$(jq -r '.claudeAiOauth.subscriptionType // ""' "$creds" 2>/dev/null)
       jq -nc --arg n "${names[i]}" --arg d "${dirs[i]}" --argjson def "$(( i == 0 ))" \
              --argjson in "$([[ -s $creds ]] && echo true || echo false)" --arg p "$plan" \
-             '{name: $n, dir: $d, default: ($def == 1), signedIn: $in, plan: $p}'
+             --argjson off "$off" --argjson all "$all" \
+             '{name: $n, dir: $d, default: ($def == 1), signedIn: $in, plan: $p} + (if $all == 1 then {off: $off} else {} end)'
     done | jq -sc . ;;
   "")
-    for i in "${!dirs[@]}"; do printf '%s\t%s\n' "${names[i]}" "${dirs[i]}"; done ;;
-  *) echo "usage: claude-accounts [--json] | dir NAME | name DIR" >&2; exit 2 ;;
+    offs=$(off_names)
+    for i in "${!dirs[@]}"; do
+      if is_off "$i"; then
+        (( all )) && printf '%s\t%s\toff\n' "${names[i]}" "${dirs[i]}"
+      else
+        printf '%s\t%s\n' "${names[i]}" "${dirs[i]}"
+      fi
+    done ;;
+  *) echo "usage: claude-accounts [--all] [--json] | dir NAME | name DIR | off NAME | on NAME" >&2; exit 2 ;;
 esac

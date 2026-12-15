@@ -126,6 +126,37 @@ print(json.dumps({{"type": "result", "result": "ok"}}), flush=True)
         self.assertIn("feature account", self.tasks("pm", "say", "--account", "default", "Nightdrive", "x",
                                                     ok=False).stderr)
 
+    def turn_feature_off(self):
+        listed = json.dumps([{"name": "default", "dir": str(self.home / ".claude"), "default": True, "off": False},
+                             {"name": "feature", "dir": str(self.feature), "default": False, "off": True}])
+        (self.home / "claude-accounts").write_text(f"#!/bin/sh\necho '{listed}'\n")
+
+    def test_turned_off(self):
+        # #5230: an account turned off isn't offered, and one given or set as the project's default falls back to the
+        # default with a quiet note, not an error
+        self.tasks("folder", "--account", "feature", "Nightdrive")
+        self.turn_feature_off()
+        shown = self.tasks("folder", "--json", "Nightdrive")
+        self.assertEqual((shown["account"], shown["accounts"]), ("", ["default"]))
+        self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["accounts"], ["default"])
+        out = self.tasks("start", "--json", "--account", "feature", "1")
+        self.assertEqual((out["account"], self.calls(1)[0]["conf"]), ("default", None))
+        self.assertIn("feature account is off", out["note"])
+        self.until_ended(out["session"])
+        out = self.tasks("start", "--json", "2")      # the project's default is off
+        self.assertEqual((out["account"], self.calls(2)[1]["conf"]), ("default", None))
+        self.assertIn("feature account is off", out["note"])
+        self.until_ended(out["session"])
+        # a later turn says nothing: it goes on where it began
+        self.assertNotIn("note", self.tasks("say", "--json", "2", "Go on"))
+        self.assertIn("is off", self.tasks("folder", "--account", "feature", "Nightdrive", ok=False).stderr)
+
+    def test_caller_on_an_account_turned_off(self):
+        self.turn_feature_off()
+        self.env["CLAUDE_CONFIG_DIR"] = str(self.feature)     # a session still on it
+        out = self.tasks("run", "--json", "1")
+        self.assertEqual((out["account"], self.calls(1)[0]["conf"]), ("default", None))
+
     def test_project_manager_picked(self):
         # The account picked in the empty pane beats the project's default
         self.tasks("folder", "--account", "feature", "Nightdrive")

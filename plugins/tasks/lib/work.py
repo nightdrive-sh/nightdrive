@@ -332,6 +332,9 @@ def _start(ref, kind, text, model, effort, given, opener, acct, extra):
         raise
     out = {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
            "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
+    note = account.fallback(lst, acct, conf, sid if resumed else "")    # an account turned off, passed over (#5230)
+    if note:
+        out["note"] = note
     return out if how == "turn" else dict(out, already=True, delivered=how)
 
 
@@ -390,8 +393,10 @@ def _terminal(ref, kind, text, model, effort, given, background, acct):
     connectors.apply(env, mcp_servers.env(lst, conf, folder(lst)))
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True, env=env)
-    return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
-            "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
+    out = {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
+           "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
+    note = account.fallback(lst, acct, conf, sid if resumed else "")    # an account turned off, passed over (#5230)
+    return dict(out, note=note) if note else out
 
 
 def say(ref, text, address="", replace=""):

@@ -166,7 +166,7 @@ gets](claude.md#what-claude-never-gets)).
 |---|---|
 | `nightdrive ask "Fix the clock"` | Opens Claude Code in a new terminal with that as its first message ([options](#options-of-ask)) |
 | `nightdrive sessions` | Your Claude Code sessions, running and closed, the newest first (`--query TEXT`, `--limit N`); `sessions resume ID` goes on with one |
-| `nightdrive claude accounts` | Your Claude Code accounts ([Two Claude accounts](sessions.md#two-claude-accounts)) |
+| `nightdrive claude accounts` | Your Claude Code accounts ([Two Claude accounts](sessions.md#two-claude-accounts)); `off NAME` turns one off for now, `on NAME` back ([Turning an account off](sessions.md#turning-an-account-off)) |
 | `nightdrive claude usage` | The usage limits as JSON (`--account NAME`, `--all`) |
 | `nightdrive mcp install`, `nightdrive mcp remove` | Gives Claude Code Nightdrive's tools, or takes them away; `mcp status` tells whether they're on. In the account it runs in (`CLAUDE_CONFIG_DIR`); remove only there |
 | `nightdrive mcp access` | What Claude may use; `open` opens the window, `level strict` (`normal`, `open`) sets every area, `set mail read allow` one ([Access](claude.md#settings--claude--access)) |

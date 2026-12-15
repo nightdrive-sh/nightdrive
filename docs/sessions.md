@@ -120,3 +120,11 @@ then the name:
 ```
 
 Without a name, `~/.claude-work` is *work*. `nightdrive claude accounts` shows what it found.
+
+### Turning an account off
+
+An account you don't use for now (its subscription has lapsed) can be turned off: its bar icon goes, it isn't offered
+where an account is chosen (New session, Tasks), and its usage isn't fetched. Its sign-in and history stay, and its old
+sessions still open. **Turn this account off** in its Claude menu, or `nightdrive claude accounts off NAME`; back on in
+Settings › Claude › Accounts, or `nightdrive claude accounts on NAME`. The default account is always on. A project or
+run set to use one that is off runs on the default instead. The choice syncs to your other computers.

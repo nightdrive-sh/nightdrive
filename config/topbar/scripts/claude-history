@@ -104,12 +104,14 @@ def _uuid(conf, default):
 
 
 def accounts():
-    """[{name, dir, default, uuid}] as claude-accounts lists them, the default first."""
+    """[{name, dir, default, uuid}] as claude-accounts lists them, the default first; the ones turned off too (#5230):
+    their sessions stay in the history and open."""
     try:
-        out = subprocess.run([os.path.join(SCRIPTS, "claude-accounts")], capture_output=True, text=True, timeout=5).stdout
+        out = subprocess.run([os.path.join(SCRIPTS, "claude-accounts"), "--all"], capture_output=True, text=True,
+                             timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
         out = ""
-    rows = [line.split("\t", 1) for line in out.splitlines() if "\t" in line] or [["default", HOME + "/.claude"]]
+    rows = [line.split("\t")[:2] for line in out.splitlines() if "\t" in line] or [["default", HOME + "/.claude"]]
     return [{"name": n, "dir": d, "default": i == 0, "uuid": _uuid(d, i == 0)} for i, (n, d) in enumerate(rows)]
 
 
