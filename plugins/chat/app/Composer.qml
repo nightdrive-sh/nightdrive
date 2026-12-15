@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "Mention.js" as Mention
 
 // Where a message is written (#5147): a rounded field at the conversation's foot, an arrow at its end. ⏎ sends, ⇧⏎ a new line, Esc goes
 // back to the sidebar (the window's keys: keyFilter). Disabled (the other one isn't here), it shows why as its
@@ -11,9 +12,12 @@ Item {
     property string placeholder: ""
     property alias text: input.text
     property var keyFilter: null          // function(e): the window's keys first (Esc, PgUp)
+    // Who @ offers and who an "@nick" is sent to (#5226): function() → { people [{ nick, here, self }], spoke, me }, or null
+    property var mentionSource: null
     signal sent(string text)
     implicitHeight: box.height + 32
     function focusField() { input.forceActiveFocus() }
+    function write(t) { input.forceActiveFocus(); input.insert(input.cursorPosition, t) }
     readonly property bool typing: input.activeFocus
 
     Rectangle {
@@ -38,6 +42,9 @@ Item {
             selectedTextColor: root.c.textSelText
             readOnly: !root.enabled
             Keys.onPressed: e => {
+                // The names @ offers take their keys first; Esc closes them alone, until another @
+                if (mentions.key(e)) return
+                if (e.key === Qt.Key_Escape && mentions.shown) { root.dismissedAt = root.at.start; mentions.names = []; e.accepted = true; return }
                 if (root.keyFilter) { root.keyFilter(e); if (e.accepted) return }
                 if (TextKeys.key(e, input)) return
                 if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) {
@@ -45,6 +52,8 @@ Item {
                     root.send()
                 }
             }
+            onTextChanged: root.lookUp()
+            onCursorPositionChanged: root.lookUp()
             Text {
                 visible: input.text === ""
                 text: root.placeholder
@@ -66,9 +75,36 @@ Item {
             onClicked: root.send()
         }
     }
+    MentionList {
+        id: mentions
+        c: root.c
+        visible: input.activeFocus && names.length > 0
+        x: box.x + 8; y: box.y - height - 6
+        z: 2
+        onPicked: nick => {
+            if (!root.at) return
+            const r = Mention.pick(input.text, root.at.start, input.cursorPosition, nick)
+            input.text = r.text
+            input.cursorPosition = r.cursor
+            names = []
+        }
+    }
+    // The @ being typed ({ start, prefix }) and the names it offers; one closed with Esc stays closed at its place
+    property var at: null
+    property int dismissedAt: -1
+    function lookUp() {
+        const src = mentionSource ? mentionSource() : null
+        at = src ? Mention.query(input.text, input.cursorPosition) : null
+        if (!at) dismissedAt = -1
+        mentions.names = at && at.start !== dismissedAt ? Mention.candidates(src.people, at.prefix, src.spoke, src.me, 6) : []
+    }
     function send() {
         if (input.text.trim() === "" || !root.enabled) return
-        root.sent(input.text.trim())
+        let text = input.text.trim()
+        // "@nick" of someone here goes as IRC writes it; a command's words (/topic, /kick) are left as typed, /me's not
+        const src = mentionSource ? mentionSource() : null
+        if (src && !/^\/(?!me\s|\/)/i.test(text)) text = Mention.rewrite(text, src.people.map(p => p.nick))
+        root.sent(text)
         input.text = ""
     }
 }

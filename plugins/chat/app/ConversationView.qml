@@ -4,6 +4,7 @@ import qs
 import qs.kit
 import "Lines.js" as Lines
 import "Running.js" as Running
+import "People.js" as People
 
 // The conversation open (#5147): a channel or one person. Its name and what it is about at the top, the lines under it
 // (Lines.js: days, where the user left off, runs, joins folded), and the field to write in. With one person: a quiet
@@ -223,6 +224,10 @@ Item {
             enabled: root.person ? root.person.here : root.ch !== null
             placeholder: root.person ? (root.person.here ? "Message " + root.person.nick : root.person.nick + " isn't here")
                        : root.ch ? "Message #" + root.ch.name.replace(/^#/, "") : ""
+            // @ offers the channel's people, whoever spoke last first; with one person, them (#5226)
+            mentionSource: () => root.person ? { people: [{ nick: root.person.nick, here: root.person.here }], spoke: {}, me: root.chat.me }
+                         : root.ch ? { people: root.chat.people(root.id), spoke: People.lastSpoken(root.chat.messages(root.id)), me: root.chat.me }
+                         : null
             onSent: text => { if (Running.isHelp(text)) root.help(); else root.chat.send(root.id, text) }
         }
     }

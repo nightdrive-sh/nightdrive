@@ -269,6 +269,9 @@ ShellRoot {
             // pictures (#5205)
             function person(name: string): void { win.nickMenu(panes.people ? peoplePanel : conv, name) }
             function topic(): void { conv.editTopic() }
+            // Words typed into the field at its cursor, as keys would (#5226): testwin's keys have no @ on a layout
+            // where AltGr gives it
+            function write(text: string): void { conv.field.write(text) }
             function describe(): void { win.askAbout() }                 // one's description's field (#5220)
             function pane(where: string): void { panes.go(where) }
             function nick(name: string): void { welcome.nickField.text = name }
