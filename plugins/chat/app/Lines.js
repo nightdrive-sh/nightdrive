@@ -3,7 +3,7 @@
 // the day changes, the "New" line where the user left off, one person's messages in a row under one name, and joins and
 // leaves folded into one quiet line ("otso, lumi and 2 others joined"), and a service's note ("ChanServ: Welcome …") as one. Pure, for lines_test.py.
 //
-//   build(messages, read, me, gap) → [{ type: "day", time } | { type: "new" } | { type: "events", text }
+//   build(messages, read, me, gap) → [{ type: "day", time } | { type: "new" } | { type: "events", text, own (Chat's own line: its icon) }
 //                                     | { type: "msg", from, text, time, kind, head, last, mine, pause, top }]
 // head: the first of a run (its name and time show); last: the last of one (room after it); pause: the first after a
 // quiet half hour or more, or of its day (bubbles show the time only there, as a phone does). gap: minutes after which
@@ -51,7 +51,14 @@ function build(messages, read, me, gap) {
         if (m.kind === "join" || m.kind === "part") { close(); held.push(m); return }
         // A service's unasked word about the channel (ChanServ's greeting on a join, #5193): a quiet line of its own.
         // Chat's own (a new channel, #5197) has no one it is from
-        if (m.kind === "note") { flush(); close(); out.push({ type: "events", text: (m.from ? m.from + ": " : "") + m.text }); prev = null; return }
+        // has no one it is from, and an icon of its own to stand out from joins: ⓘ, or ! for what is wrong with a line
+        // one typed (answer, #5202)
+        if (m.kind === "note") {
+            flush(); close()
+            out.push(m.from ? { type: "events", text: m.from + ": " + m.text }
+                            : { type: "events", text: m.text, own: m.answer ? "circle-alert" : "info" })
+            prev = null; return
+        }
         const last = out.length ? out[out.length - 1] : null
         if (!held.length && last && last.type === "msg" && m.kind === "msg" && last.kind === "msg" && prev && prev.from === m.from
                 && at - new Date(prev.time) <= BURST) {

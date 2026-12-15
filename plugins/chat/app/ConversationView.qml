@@ -279,21 +279,35 @@ Item {
     Component {
         id: eventsLine
         Item {
-            implicitHeight: Math.max(24, quiet.implicitHeight + 8)
+            id: ev
             readonly property var line: parent ? parent.modelData : null
+            // Chat's own line (a new channel, what is wrong with a line typed, #5202): an icon in the marks' column, the
+            // text as big as a message's and brighter than joins and leaves, to be read
+            readonly property bool own: !!line && !!line.own
+            implicitHeight: Math.max(own ? 30 : 24, quiet.implicitHeight + (own ? 12 : 8))
+            Text {
+                visible: ev.own
+                // Centred in the posts' marks' column (MessageLine's 36), or before the text where bubbles have none
+                x: root.side(parent.width) + (root.bubbles ? 0 : 18 - width / 2)
+                y: quiet.y + (quiet.lineCount > 1 ? 1 : (quiet.height - height) / 2)
+                textFormat: Text.PlainText
+                text: Icons.g(ev.line && ev.line.own ? ev.line.own : "info"); font.family: Icons.family; font.pixelSize: 16
+                color: ev.line && ev.line.own === "circle-alert" ? root.c.warning : root.c.dim
+            }
             Text {
                 id: quiet
-                // In line with the posts' text, past their marks (MessageLine's textX); bubbles have none. Wrapped: a
-                // new channel's line (#5197) says how to keep it, and must be read whole
-                x: root.side(parent.width) + (root.bubbles ? 0 : 50); width: parent.width - x - root.side(parent.width)
+                // In line with the posts' text, past their marks (MessageLine's textX); bubbles have none (Chat's own
+                // line: past its icon). Wrapped: a new channel's line (#5197) says how to keep it, and must be read whole
+                x: root.side(parent.width) + (root.bubbles ? (ev.own ? 26 : 0) : 50); width: parent.width - x - root.side(parent.width)
                 anchors.verticalCenter: parent.verticalCenter
                 wrapMode: Text.Wrap
-                maximumLineCount: 3
+                maximumLineCount: ev.own ? 5 : 3
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
-                text: parent.line ? parent.line.text : ""
-                font.family: root.c.font; font.pixelSize: Theme.size.small
-                color: root.c.faint
+                text: ev.line ? ev.line.text : ""
+                font.family: root.c.font; font.pixelSize: ev.own ? Theme.size.text : Theme.size.small
+                lineHeight: ev.own ? 1.15 : 1
+                color: ev.own ? root.c.dim : root.c.faint
             }
         }
     }

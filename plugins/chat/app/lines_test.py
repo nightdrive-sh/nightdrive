@@ -73,7 +73,12 @@ class Lines(unittest.TestCase):
     def test_chats_own_note_has_no_name(self):
         # A new channel (#5197): Chat's own line, from no one
         out = build([msg("10:01", "", "A new channel: you're its operator.", "note")])
-        self.assertEqual(out[-1], {"type": "events", "text": "A new channel: you're its operator."})
+        self.assertEqual(out[-1], {"type": "events", "text": "A new channel: you're its operator.", "own": "info"})
+
+    def test_an_answer_to_a_line_typed_has_its_icon(self):
+        # What is wrong with a line one typed (#5202): Chat's own, with ! for an icon
+        m = dict(msg("10:01", "", "Chat doesn't know /help", "note"), answer=True)
+        self.assertEqual(build([m])[-1], {"type": "events", "text": "Chat doesn't know /help", "own": "circle-alert"})
 
     def test_a_services_reply_is_one_bubble(self):
         # ChanServ's answer to REGISTER (#5192): a line each in the same second, blank lines between; one bubble
