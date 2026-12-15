@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Chat's install.sh --update (#5167), as nightdrive update runs it: soju is built again only where Chat's soju is built
 and its stamp no longer matches the pin in backend/build-poc.sh, and a soju running as its unit is restarted on the new
-build. install.sh runs here as a copy beside a stand-in build-poc.sh, with rpm and systemctl stand-ins on PATH that log
+build, or the step fails; a new build that can't be put in place keeps the old stamp (build-poc.sh with git and go
+stand-ins). install.sh runs here as a copy beside a stand-in build-poc.sh, with rpm and systemctl stand-ins on PATH that log
 their calls, in a throwaway HOME. Run through .github/ci/check.py --test plugins/chat/install_update_test.py."""
 import os, shutil, subprocess, tempfile, unittest
 
@@ -17,6 +18,7 @@ mkdir -p "$2" && echo "$SOJU_COMMIT" > "$2/.soju-commit"
 STUB_SYSTEMCTL = """#!/bin/bash
 echo "systemctl $*" >> "$LOG"
 [[ " $* " == *" is-active "* ]] && exit "${ACTIVE:-3}"
+[[ " $* " == *" restart "* ]] && exit "${RESTART:-0}"
 exit 0
 """
 
@@ -70,6 +72,41 @@ class Update(unittest.TestCase):
         calls = self.run_update()
         self.assertEqual(calls[0], f"build --soju-only {self.bin}")
         self.assertFalse([c for c in calls if "restart" in c], calls)
+
+    def test_failed_restart_fails_the_step(self):
+        self.built(OLD)
+        r = subprocess.run([os.path.join(self.plugin, "install.sh"), "--update"], env={**self.env, "ACTIVE": "0",
+                           "RESTART": "1"}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+# git and go stand-ins for the real build-poc.sh: the clone is a folder at the pinned commit, the build two files
+STUB_GIT = """#!/bin/bash
+for a; do [[ $a == rev-parse ]] && { sed -n 's/^SOJU_COMMIT=\\([0-9a-f]*\\).*/\\1/p' "$POC"; exit; }; done
+mkdir -p "${@: -1}"
+"""
+STUB_GO = """#!/bin/bash
+[[ $1 == build ]] || exit 0
+for a; do [[ $a == -o ]] && o=1 && continue; ((o)) && { out=$a; break; }; done
+echo new > "$out/soju"; echo new > "$out/sojuctl"
+"""
+
+
+class Build(unittest.TestCase):
+    def test_failed_rename_keeps_the_old_stamp(self):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        stubs = os.path.join(tmp.name, "stubs"); os.makedirs(stubs)
+        for name, text in (("git", STUB_GIT), ("go", STUB_GO)):
+            with open(os.path.join(stubs, name), "w") as f: f.write(text)
+            os.chmod(os.path.join(stubs, name), 0o755)
+        bin_ = os.path.join(tmp.name, "bin")
+        os.makedirs(os.path.join(bin_, "soju", "x"))      # a folder in soju's place: mv can't put the file over it
+        with open(os.path.join(bin_, ".soju-commit"), "w") as f: f.write(OLD + "\n")
+        poc = os.path.join(HERE, "backend/build-poc.sh")
+        r = subprocess.run([poc, "--soju-only", bin_], env={"PATH": stubs + ":/usr/bin:/bin", "HOME": tmp.name,
+                           "POC": poc}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(open(os.path.join(bin_, ".soju-commit")).read().strip(), OLD)
 
 
 if __name__ == "__main__":

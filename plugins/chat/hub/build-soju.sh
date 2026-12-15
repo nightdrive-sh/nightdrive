@@ -7,8 +7,11 @@
 # Needs Go >= 1.26 and git. A folder built from the same commit already is left as it is.
 set -euo pipefail
 
-SOJU_TAG=v0.11.1
-SOJU_COMMIT=7690ac91c9da6874796b822a47160dba3fc39dcb   # build-poc.sh's: a moved tag builds nothing
+# One pin for both builds, build-poc.sh's: one raised there for a fix can't be missed here (#5167). A moved tag builds nothing
+POC=$(dirname "$(readlink -f "$0")")/../backend/build-poc.sh
+SOJU_TAG=$(sed -n 's/^SOJU_TAG=\(v[0-9.]*\)$/\1/p' "$POC")
+SOJU_COMMIT=$(sed -n 's/^SOJU_COMMIT=\([0-9a-f]\{40\}\).*/\1/p' "$POC")
+[[ -n $SOJU_TAG && -n $SOJU_COMMIT ]] || { echo "soju's pin not found in $POC" >&2; exit 1; }
 SOJU_REPO=https://codeberg.org/emersion/soju
 ARCH=${1:?GOARCH: amd64 or arm64}
 OUT=${2:?the folder to put it in}

@@ -43,7 +43,9 @@ check "$work/soju" "$SOJU_COMMIT"
 # keeps its binary, where writing over it would fail as busy, and a failed build leaves the old pair working
 rm -rf "$BIN/.new"; mkdir -p "$BIN/.new"
 build "$work/soju" go build -trimpath -ldflags='-s -w' -o "$BIN/.new/" ./cmd/soju ./cmd/sojuctl
-mv -f "$BIN/.new/soju" "$BIN/.new/sojuctl" "$BIN/" && rmdir "$BIN/.new"
+# The stamp only after both are in place: a rename that failed leaves the old stamp, so the next update tries again
+mv -f "$BIN/.new/soju" "$BIN/.new/sojuctl" "$BIN/" || { echo "soju: couldn't put the new build in $BIN" >&2; exit 1; }
+rmdir "$BIN/.new"
 echo "$SOJU_COMMIT" > "$STAMP"
 if ((!soju_only)); then
   echo "Building Ergo $ERGO_TAG (the tests' networks)…"
