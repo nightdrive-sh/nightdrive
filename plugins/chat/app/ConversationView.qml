@@ -113,7 +113,9 @@ Item {
                 onClicked: root.peopleToggled()
             }
         }
-        Rectangle { Layout.fillWidth: true; Layout.topMargin: 14; implicitHeight: 1; color: root.c.divider }
+        // The header's room, with no line under it (#5191): a line there, level with nothing in the sidebar, made its
+        // first heading (Channels) look too low
+        Item { implicitHeight: 15 }
 
         ListView {
             id: list
