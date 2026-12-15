@@ -72,9 +72,9 @@
     },
     {
       "network": "libera",
-      "name": "##linux",
+      "name": "#linux",
       "picked": false,
-      "why": "Help with Linux, for any question"
+      "why": "Linux on any distribution: help and talk"
     },
     {
       "network": "libera",
