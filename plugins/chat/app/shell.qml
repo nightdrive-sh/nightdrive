@@ -40,6 +40,7 @@ ShellRoot {
             // A message not delivered, a channel not joined, the connection's state: said, and gone
             function onFailed(text) { toast.show(text) }
             function onOpened(id) { win.open(id, true) }
+            function onServerAdded(net) { findView.lookAt(net) }     // a server of one's own: its channels, a name to start
             // Opened again: the keys to the sidebar (the first start's field isn't there to take them)
             function onLoadedChanged() { if (chat.started) win.toSide(); else welcome.focusNow() }
             // Connecting stays shown, turning, until the connection is there ("" then) or says why it isn't (#5190)
@@ -207,6 +208,7 @@ ShellRoot {
                 if (id) win.open(id, false)
             }
             function find(text: string): void { win.find(); findView.searchField.text = text }
+            function networks(net: string): void { win.find(); if (net) findView.lookAt(net); else findView.choose(findView.count - 1) }
             function look(name: string): void { store.personLook = name }
             function people(shown: bool): void { panes.peopleWanted = shown }
             function info(shown: bool): void { conv.infoOpen = shown }       // a channel's details (#5182), for pictures
@@ -333,9 +335,9 @@ ShellRoot {
                     chat: chat
                     onePane: panes.onePane
                     onPicked: r => win.joined(r)
-                    onAddServer: serverPrompt.ask("Add a server", "", address => {
-                        if (address) toast.show("Chat can't add a server of your own yet: only the networks in the search")
-                    }, -1, "For a place not in the search: its address, as chat.example.org")
+                    onAddServer: serverPrompt.ask("A server of your own", "", address => {
+                        if (address) chat.addServer(address)
+                    }, -1, "For a place on none of these networks: its address, as irc.example.org or irc.example.org:6697 (over TLS)")
                     onBack: win.fromFind()
                 }
                 AppEmpty {

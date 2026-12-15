@@ -31,6 +31,7 @@ QtObject {
     signal failed(string text)
     signal passwordShown(string network, string account, string password)
     signal opened(string id)            // /msg name typed (#5176): its conversation, to show
+    signal serverAdded(string network)  // a server of one's own (#5197): known now, to look for a channel on
 
     // One's name on each network (#5158): its reservation (reserve.py's states: offer, asking, code, link, browser,
     // done, none, unknown; "" nothing to show) and what the network calls one (taken: not the name asked for)
@@ -45,7 +46,17 @@ QtObject {
     function showPassword(net, where) { cmd({ cmd: "password", network: net, value: where || "" }) }
     function patch(map, key, what) { const m = Object.assign({}, map); m[key] = what; return m }
 
-    property var nets: ({})             // key → { name, address: shown | partly | hidden }
+    property var nets: ({})             // key → { name, address: shown | partly | hidden, about, own }
+    // The networks one is on (a channel or a conversation there), in the order joined
+    readonly property var mine: {
+        const l = channels.map(c => c.network).concat(conversations.map(c => c.network))
+        return l.filter((n, i) => l.indexOf(n) === i)
+    }
+    // A server of one's own (#5197), host or host:port: chatd checks it, and tells serverAdded or why not
+    function addServer(text) {
+        if (demo) failed("The demo has only its made-up networks")
+        else cmd({ cmd: "server", value: text })
+    }
     property var suggested: []
     property var directory: []          // [{ network, name, people, topic }], biggest first
     property bool fetching: false
@@ -101,6 +112,8 @@ QtObject {
         case "hello":
             nets = e.networks; suggested = e.suggested; me = e.nick; loaded = true
             cmd({ cmd: "focus", on: focused }); break
+        case "networks": nets = e.networks; break
+        case "server": serverAdded(net); break
         case "status": statusBusy = !!e.busy; status = e.text; break
         case "muted": muted = e.keys; break
         case "down":       // never came up: the rows added for it would wait for ever
@@ -293,31 +306,23 @@ QtObject {
         return idOf(network, nick)
     }
 
-    // Biggest first, at most 200: the directory has tens of thousands; an empty search lists the biggest
-    function search(text) {
+    // Biggest first, at most 200: the directory has tens of thousands; an empty search lists the biggest. network: only
+    // that one's (Other networks, #5197). A whole name to join or start is FindView's (ChannelName.js)
+    function search(text, network) {
         const q = text.trim().toLowerCase().replace(/^#+/, "")
         const out = []
         const joined = (net, name) => channels.some(x => x.id === idOf(net, name))
         // #5179: a channel left could not be found again when the directory hasn't it (a new one such as #nightdrive,
-        // under three people, or a network that didn't answer). The first start's channels are always found, and a
-        // whole name typed can be joined on the networks one is on (all of them before any), as /join does
+        // under three people, or a network that didn't answer). The first start's channels are always found
         const listed = (net, name) => directory.some(c => c.network === net && c.name.toLowerCase() === name.toLowerCase())
         for (const s of suggested) {
+            if (network && s.network !== network) continue
             if (listed(s.network, s.name) || q && s.name.toLowerCase().indexOf(q) < 0 && s.why.toLowerCase().indexOf(q) < 0) continue
             out.push({ network: s.network, networkName: networkName(s.network), name: s.name, topic: s.why, people: 0,
                        joined: joined(s.network, s.name) })
         }
-        const whole = text.trim()
-        if (/^#{1,2}[^\s,#][^\s,]*$/.test(whole)) {      // with its # typed: a name, not a word looked for
-            const name = whole
-            const mine = channels.map(c => c.network).filter((n, i, a) => a.indexOf(n) === i)
-            for (const net of mine.length ? mine : Object.keys(nets)) {
-                if (listed(net, name) || out.some(r => r.network === net && r.name.toLowerCase() === name.toLowerCase())) continue
-                out.push({ network: net, networkName: networkName(net), name: name, people: 0, joined: joined(net, name),
-                           topic: joined(net, name) ? "" : "Join " + name + " on " + networkName(net) + ": not in the list, or new" })
-            }
-        }
         for (const c of directory) {
+            if (network && c.network !== network) continue
             if (q && c.name.toLowerCase().indexOf(q) < 0 && c.topic.toLowerCase().indexOf(q) < 0) continue
             out.push({ network: c.network, networkName: networkName(c.network), name: c.name, topic: c.topic,
                        people: c.people, joined: channels.some(x => x.id === idOf(c.network, c.name)) })
@@ -347,7 +352,7 @@ QtObject {
         const f = fakeKind.createObject(root)
         f.demo(nick)
         const n = {}
-        for (const k in Fake.NETWORKS) n[k] = { name: Fake.NETWORKS[k], address: "shown" }
+        for (const k in Fake.NETWORKS) n[k] = { name: Fake.NETWORKS[k], address: "shown", about: Fake.ABOUT[k] || "", own: false }
         nets = n
         const made = {}
         for (const c of f.channels) {

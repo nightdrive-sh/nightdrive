@@ -49,8 +49,9 @@ function build(messages, read, me, gap) {
         if (!day || !sameDay(day, at)) { flush(); close(); out.push({ type: "day", time: m.time }); day = at; prev = null }
         if (i === read && read > 0 && read < messages.length) { flush(); close(); out.push({ type: "new" }); prev = null }
         if (m.kind === "join" || m.kind === "part") { close(); held.push(m); return }
-        // A service's unasked word about the channel (ChanServ's greeting on a join, #5193): a quiet line of its own
-        if (m.kind === "note") { flush(); close(); out.push({ type: "events", text: m.from + ": " + m.text }); prev = null; return }
+        // A service's unasked word about the channel (ChanServ's greeting on a join, #5193): a quiet line of its own.
+        // Chat's own (a new channel, #5197) has no one it is from
+        if (m.kind === "note") { flush(); close(); out.push({ type: "events", text: (m.from ? m.from + ": " : "") + m.text }); prev = null; return }
         const last = out.length ? out[out.length - 1] : null
         if (!held.length && last && last.type === "msg" && m.kind === "msg" && last.kind === "msg" && prev && prev.from === m.from
                 && at - new Date(prev.time) <= BURST) {

@@ -7,7 +7,15 @@
 // text is an action (/me).
 
 // The networks there are, by the name shown small where it matters
-const NETWORKS = { libera: "Libera", ircnet: "IRCnet", oftc: "OFTC" }
+const NETWORKS = { libera: "Libera", ircnet: "IRCnet", oftc: "OFTC", hackint: "hackint", rizon: "Rizon" }
+// What each is, in Find a channel › Other networks (#5197): networks.json's lines
+const ABOUT = {
+    libera: "The biggest: free software projects, Fedora and Nightdrive among them",
+    ircnet: "One of the first networks, strong in Finland and Europe",
+    oftc: "Free software projects: Debian, Tor and others",
+    hackint: "Hackers and makers, many around the Chaos Computer Club",
+    rizon: "Anime, games and chat, with many fan groups"
+}
 
 // The channels the user can be on, with their history. read: how many of the lines the user has seen.
 const CHANNELS = [

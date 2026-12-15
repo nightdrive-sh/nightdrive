@@ -278,12 +278,16 @@ Item {
     Component {
         id: eventsLine
         Item {
-            implicitHeight: 24
+            implicitHeight: Math.max(24, quiet.implicitHeight + 8)
             readonly property var line: parent ? parent.modelData : null
             Text {
-                // In line with the posts' text, past their marks (MessageLine's textX); bubbles have none
+                id: quiet
+                // In line with the posts' text, past their marks (MessageLine's textX); bubbles have none. Wrapped: a
+                // new channel's line (#5197) says how to keep it, and must be read whole
                 x: root.side(parent.width) + (root.bubbles ? 0 : 50); width: parent.width - x - root.side(parent.width)
                 anchors.verticalCenter: parent.verticalCenter
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: parent.line ? parent.line.text : ""

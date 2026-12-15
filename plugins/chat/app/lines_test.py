@@ -70,6 +70,11 @@ class Lines(unittest.TestCase):
         self.assertEqual(out[2], {"type": "events", "text": "ChanServ: Welcome to #x"})
         self.assertTrue(out[3]["head"])
 
+    def test_chats_own_note_has_no_name(self):
+        # A new channel (#5197): Chat's own line, from no one
+        out = build([msg("10:01", "", "A new channel: you're its operator.", "note")])
+        self.assertEqual(out[-1], {"type": "events", "text": "A new channel: you're its operator."})
+
     def test_a_services_reply_is_one_bubble(self):
         # ChanServ's answer to REGISTER (#5192): a line each in the same second, blank lines between; one bubble
         t = lambda s: {"time": "2026-12-14T10:00:0" + s + "Z", "from": "ChanServ", "text": "", "kind": "msg"}

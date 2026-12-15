@@ -27,7 +27,7 @@ QtObject {
             ["/quote {IRC line}", "Anything else, sent as it is"]] },
         { title: "Find a channel", keys: [
             Shared.like("move", "↑ ↓", "Pick"),
-            Shared.like("open", "⏎", "Join it, or open it if you're in"),
+            Shared.like("open", "⏎", "Join it, or open it if you're in; a new name starts a channel"),
             Shared.line("close", "Back")] },
         Shared.group("Window", ["help", "quit"])
     ]
