@@ -8,7 +8,7 @@ set -uo pipefail
 REPO=$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)
 ICONS=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps
 
-changed=0
+changed=0 failed=0
 for desktop in "$REPO"/plugins/*/share/*.desktop; do
   share=$(dirname "$desktop")
   svgs=("$share"/*.svg)
@@ -19,8 +19,9 @@ for desktop in "$REPO"/plugins/*/share/*.desktop; do
   dest=$ICONS/$name.svg
   [[ -f $dest && ! -L $dest ]] || continue
   cmp -s "${svgs[0]}" "$dest" && continue
-  cp "${svgs[0]}" "$dest" && echo "$name" && changed=1
+  if cp "${svgs[0]}" "$dest"; then echo "$name"; changed=1; else failed=1; fi
 done
 # The icon caches and the launcher read the file again once the theme's folder changes
 ((changed)) && touch "$ICONS/../.." 2>/dev/null
-exit 0
+# A copy that failed (a read-only file) fails the step, which the update then lists as missed
+exit $failed

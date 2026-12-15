@@ -53,11 +53,23 @@ class Refresh(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_it(self):
+    def run_it(self, status=0):
         env = dict(os.environ, XDG_DATA_HOME=self.tmp.name)
         r = subprocess.run([str(SCRIPT)], env=env, capture_output=True, text=True, timeout=30)
-        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.returncode, status, r.stderr)
         return r.stdout.split()
+
+    def test_a_copy_that_fails_fails_the_step(self):
+        old = self.icons / "nightdrive-tasks.svg"
+        old.write_text("<svg/>")
+        self.icons.chmod(0o555)               # read-only folder: cp can't replace a file in it
+        old.chmod(0o444)
+        try:
+            if os.access(old, os.W_OK):
+                self.skipTest("running as root: nothing is read-only")
+            self.assertEqual(self.run_it(status=1), [])
+        finally:
+            self.icons.chmod(0o755)
 
     def test_an_old_copy_is_replaced_and_others_left(self):
         (self.icons / "nightdrive-tasks.svg").write_text("<svg/>")
