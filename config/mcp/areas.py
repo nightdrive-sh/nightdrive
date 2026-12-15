@@ -113,8 +113,8 @@ AREAS = {
                  "modify": "transcribes recordings and renames them",
                  "options": [SECRETS]},   # what was said aloud: a code read out is in the transcript
     "deck": {"name": "Deck", "glyph": "disc-3", "app": True,
-             "read": "sees what plays, searches music and albums (the search words go to Spotify)",
-             "modify": "plays, queues, pauses and skips, likes songs"},
+             "read": "sees what plays, your taste and Curated's history, searches music and albums (the search words go to Spotify)",
+             "modify": "plays, queues, pauses and skips, likes songs, writes your taste and a Curated list"},
     "ferry": {"name": "Ferry", "glyph": "smartphone", "app": True,
               "read": "sees whether Ferry is on, your devices and the box",
               "modify": "sends files or a text to your devices",

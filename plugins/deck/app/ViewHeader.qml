@@ -107,6 +107,15 @@ Item {
                 text: albumArtist.visible ? "" : root.win.page.subheading; color: root.win.page.curatedFailed ? c.danger : c.dim; font.family: c.font; font.pixelSize: Theme.size.small
             }
             HeaderButtons { win: root.win }
+            // Claude (#5215), last in the window's top right corner as in every app that has it; in the pane's heading
+            // while that shows
+            ClaudeButton {
+                visible: root.win.claudeHere
+                c: root.c
+                tip: "Your taste, lists and the queue with Claude"
+                asks: root.win.claudeAsks
+                onClicked: root.win.showClaude(true)
+            }
         }
     }
 }

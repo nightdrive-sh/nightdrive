@@ -10,7 +10,8 @@ import "kit/SharedKeys.js" as Shared
 // `deck serve` (or a Deck in a terminal), which this only talks to: `deck ctl` for commands, its state file for what plays,
 // and Deck's own files for the shelf and Curated. Closing the window leaves the music playing.
 // This file only puts the window together: what it knows and does is in the parts below (Player, Library, Navigation…),
-// what it shows in ViewHeader, ViewList, PlayerBar and the panels, each a file of its own.
+// what it shows in ViewHeader, ViewList, PlayerBar and the panels, each a file of its own. Claude beside it (⌘J) is
+// DeckClaude.qml's: the taste, Curated on request and the queue (#5215).
 ShellRoot {
     id: shell
     FloatingWindow {
@@ -57,6 +58,9 @@ ShellRoot {
                 win.deck.search()
             }
             function section(id: string): void { win.nav.pickSection(id) }
+            // Claude beside the music, shown or hidden; ask: a line to it, as written in its field (#5215)
+            function claude(shown: bool): void { win.showClaude(shown) }
+            function ask(text: string): void { win.showClaude(true); claude.send(text) }
             // A genre's view (its Play button), by Deck's id
             function radio(id: string): void {
                 const g = win.lib.genres.find(g => g.id === id)
@@ -69,7 +73,9 @@ ShellRoot {
         // ⌘F and / search, ⌘1–6 the sections (plain 1–6 too, in the list's keys: ViewList); Ctrl+Q closes the window (the music plays on). ⌘Q, Hyprland's, quits the player
         // too (plugins/deck/quit-commands)
         Shortcut { sequences: ["Ctrl+F", "/"]; onActivated: win.nav.pickSection("search") }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: unsent.quit() }     // what is written to Claude is kept first
+        // ⌘J: Claude (DeckClaude.qml), every app's key: shows it, goes to it, and from there hides it
+        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; enabled: content.enabled; onActivated: claude.turn(win.claudeShown, on => win.showClaude(on)) }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.nav.toggleSidebar() }
         // Like: ⌘L or Ctrl+L, as plain l opens a row in every app's list (#4097)
         Shortcut { sequences: ["Ctrl+L", "Meta+L"]; onActivated: win.player.toggleLike() }
@@ -83,6 +89,19 @@ ShellRoot {
         // Ctrl+↑ ↓ the previous and next section, as Mail's folders
         Shortcut { sequence: "Ctrl+Up"; onActivated: win.nav.stepSection(-1) }
         Shortcut { sequence: "Ctrl+Down"; onActivated: win.nav.stepSection(1) }
+
+        // Claude beside the music, as Calendar's: the sections make way for it below claudeSidebarMin (⌘B brings them
+        // back), and in one pane it takes the whole window
+        property bool claudeShown: false
+        readonly property int claudeSidebarMin: 1180
+        readonly property bool claudeHere: claude.can && !claudeShown
+        readonly property bool claudeCovers: claudeShown && nav.onePane
+        readonly property bool claudeAsks: claude.ask !== null
+        readonly property bool sidebarRoom: !claudeShown || width >= claudeSidebarMin || nav.sidebarChoice === true
+        function showClaude(on) {
+            claudeShown = on
+            if (on) Qt.callLater(claude.focusForward); else list.forceActiveFocus()
+        }
 
         ColumnLayout {
             id: content          // what a panel turns off while it shows (AppPanel.behind)
@@ -101,7 +120,7 @@ ShellRoot {
                 // whole width while they show.
                 AppSidebar {
                     id: sidebar
-                    visible: win.nav.sidebarShown
+                    visible: win.nav.sidebarShown && win.sidebarRoom && !win.claudeCovers
                     Layout.preferredWidth: win.nav.onePane ? -1 : 196
                     Layout.fillWidth: win.nav.onePane
                     c: win.look
@@ -132,6 +151,7 @@ ShellRoot {
                 // The view. While the sections show in one pane it is there at no width: its list keeps the keyboard, so
                 // the arrows move in the sections and Space and the rest go on working
                 ColumnLayout {
+                    visible: !win.claudeCovers
                     Layout.preferredWidth: win.nav.sectionsOpen ? 0 : -1
                     Layout.fillWidth: !win.nav.sectionsOpen
                     Layout.fillHeight: true
@@ -160,6 +180,23 @@ ShellRoot {
                         Layout.rightMargin: c.pad
                     }
                 }
+
+                // A card with room around it, as Calendar's; the whole window in one pane
+                DeckClaude {
+                    id: claude
+                    visible: win.claudeShown && can
+                    Layout.fillWidth: win.claudeCovers
+                    Layout.preferredWidth: win.claudeCovers ? -1 : Math.round(Math.min(440, Math.max(320, win.width * 0.36)))
+                    Layout.fillHeight: true
+                    Layout.margins: 14
+                    win: win
+                    c: win.look
+                    toast: appToast
+                    onHide: win.showClaude(false)
+                    onLeave: win.list.forceActiveFocus()
+                    // Asked while it is hidden: said once, and the button says it until it is answered
+                    onAskChanged: if (ask && !win.claudeShown) appToast.show("Claude asks you something", { action: "Answer", run: () => win.showClaude(true) })
+                }
             }
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: c.divider }
@@ -175,6 +212,7 @@ ShellRoot {
         readonly property var keyHelp: [
             { title: "Browse", keys: [Shared.line("move", "Move"), Shared.line("ends"), Shared.like("open", "⏎", "Open, or play a song"), Shared.like("open", "l", "Open"), Shared.like("back", "h", "Back; at a section: the sections (j k there, l back)"), Shared.like("close", "Esc  ⌫", "Back; at a section, narrow: the sections"), ["1 … 6  ⌘1 … ⌘6", "Shelf, Curated, Radio, Search, Queue, History"], ["Ctrl ↑ ↓", "Previous, next section"], ["Tab ⇧Tab", "To the sections, and back"], ["⌘B", "Show or hide the sections"], Shared.line("search", "Search Spotify"), ["n", "What plays: its album or radio"], ["r", "Pick for me: an album you haven't played lately"],
                                       ["f", "A favourite genre, or not"], Shared.like("delete", "d", "Out of the queue; Not for me in Curated")] },
+            { title: "Claude", keys: [Shared.line("claude", "Claude: your taste, a Curated list, more for the queue; in its field, hide it")] },
             { title: "Play", keys: [["Space", "Play, pause"], ["← →", "Previous, next track"], [", .", "Back, ahead 10 seconds"], ["p", "Play the album, song or radio"], ["e", "Queue the album or song"], ["a", "On the shelf, or off it"],
                                     ["⌘L  Ctrl L", "Like the playing track"], ["o", "Where the sound plays"], Shared.like("help", "?  Ctrl ?", "These keys")] }
         ]
@@ -211,6 +249,14 @@ ShellRoot {
     }
     // Where the window is over a reload on save (#4178)
     DeckKeep { win: win }
+    // What is written to Claude and not sent, on disk until it is (#5048)
+    AppDraft {
+        id: unsent
+        name: "deck-claude"
+        value: claude.unsent
+        put: saved => { claude.putBack(saved); return true }
+        onFailed: why => appToast.show(why, { danger: true })
+    }
 
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}

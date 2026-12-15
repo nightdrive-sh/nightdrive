@@ -25,6 +25,8 @@ var LABELS = {
     deck_search: "Searching music", deck_play_album: "Playing an album", deck_play_song: "Playing a song", deck_radio: "Starting a radio",
     deck_queue_album: "Queueing an album", deck_queue_song: "Queueing a song", deck_control: "Controlling playback",
     deck_now_playing: "Checking what's playing", deck_like: "Liking a song",
+    deck_taste_notes: "Reading your taste", deck_taste_write: "Writing your taste", deck_taste_profile: "Reading Deck's taste profile",
+    deck_curate_check: "Checking albums on Spotify", deck_curate_write: "Writing a Curated list",
     notes_create: "Writing a note", battery_status: "Checking the battery", sound_volume: "Setting the volume",
     sound_output: "Choosing the sound output", sound_status: "Checking the sound", display_brightness: "Setting the brightness",
     appearance_wallpaper: "Changing the wallpaper", appearance_theme: "Changing the theme", apps_open: "Opening an app",

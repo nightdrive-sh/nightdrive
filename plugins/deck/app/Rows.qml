@@ -75,8 +75,9 @@ QtObject {
         const v = win.nav.view, results = win.deck.results
         if (v.error) return v.error
         if (v.kind === "shelf") return "Your shelf is empty: find an album in Search and press a"
-        if (v.kind === "curated") return win.setup.curatedReady ? "No Curated list yet: New list has Claude pick albums from what you play"
-                                       : "Albums picked for you, each with a reason: Claude sets it up with you: " + (win.setup.hasApp ? "" : "your own Spotify app, then ") + "your taste, in your own words"
+        if (v.kind === "curated") return win.setup.curatedReady ? "No Curated list yet: New list has Claude pick albums from what you play, or ask Claude (⌘J) for one"
+                                       : win.setup.hasApp ? "Albums picked for you, each with a reason: tell Claude (⌘J) the bands and albums you love"
+                                       : "Albums picked for you, each with a reason: Claude sets it up with you: your own Spotify app, then your taste, in your own words"
         if (v.kind === "search") return results && results.error ? results.error : win.deck.searching ? "Searching…" : win.searchField.text.trim().length < 2 ? "Artists, albums and songs on Spotify" : "Nothing found"
         if (v.kind === "queue") return "Nothing queued: e adds an album or a song"
         if (v.kind === "history") return "Nothing yet: the albums you play show up here"

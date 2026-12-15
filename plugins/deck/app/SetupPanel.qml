@@ -15,7 +15,7 @@ AppPanel {
     onVisibleChanged: if (visible) forceActiveFocus()
     onOutsideTapped: setup.dismissSetup()
     Keys.onPressed: e => {
-        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) setup.startSetup()
+        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (setup.hasApp) setup.dismissSetup(); setup.startSetup() }
         else if (e.key === Qt.Key_Escape) setup.dismissSetup()
         e.accepted = true
     }
@@ -25,7 +25,7 @@ AppPanel {
         text: root.setup.setupStarted
             ? "Claude opens in a terminal and goes through it with you. When it's done, Curated's New list makes your first list here."
             : root.setup.hasApp
-            ? "Deck plays your Spotify as it is. Curated adds a list of albums you haven't heard, each with a reason why it is there for you, picked by Claude from what you tell about your taste and play in Deck. Claude can set it up with you in a terminal, a step at a time."
+            ? "Deck plays your Spotify as it is. Curated adds a list of albums you haven't heard, each with a reason why it is there for you, picked by Claude from what you tell about your taste and play in Deck. Tell Claude beside the music (⌘J) the bands and albums you love: it keeps them for Curated."
             : "Deck plays your Spotify as it is. Two things make the rest work: your own Spotify app (free, a couple of minutes), for likes, search without Spotify's shared limits and Curated; and your taste, for Curated: a list of albums you haven't heard, each with a reason, picked by Claude from what you tell it and play in Deck. Claude can set them up with you in a terminal, a step at a time. You sign in to Spotify only in your browser."
     }
     // The kit's large pill answers with their keys as caps, as Files' Print panel's (#4927, #4969); a Flow, so a narrow
@@ -35,8 +35,8 @@ AppPanel {
         spacing: 8
         AppButton {
             c: root.c; large: true; strong: true; panelAnswer: true; glyph: "sparkles"; cap: "⏎"
-            label: root.setup.setupStarted ? "Open Claude again" : "Set up with Claude"
-            onClicked: root.setup.startSetup()
+            label: root.setup.hasApp ? "Tell Claude your taste" : root.setup.setupStarted ? "Open Claude again" : "Set up with Claude"
+            onClicked: { if (root.setup.hasApp) root.setup.dismissSetup(); root.setup.startSetup() }
         }
         AppButton {
             c: root.c; large: true; quiet: true; panelAnswer: true; cap: "Esc"

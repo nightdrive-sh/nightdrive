@@ -68,7 +68,7 @@ RowLayout {
     Repeater {
         id: curated
         model: root.nav.view.kind !== "curated" || root.setup.curating ? []
-             : !root.setup.curatedReady ? [{ label: root.setup.setupStarted ? "Open Claude again" : "Set up with Claude", glyph: "sparkles", strong: true, act: () => root.setup.startSetup() }]
+             : !root.setup.curatedReady ? [{ label: root.setup.hasApp ? "Tell Claude your taste" : root.setup.setupStarted ? "Open Claude again" : "Set up with Claude", glyph: "sparkles", strong: true, act: () => root.setup.startSetup() }]
              : (root.lib.curated.length ? [{ label: "Pick for me", glyph: "dices", strong: false, tip: "An album you haven't played in a while", keys: "r", act: () => root.act.pick("curated") }] : [])
                .concat([{ label: "New list", glyph: "refresh-cw", strong: false, tip: "Claude picks new albums", act: () => root.setup.curateAsk = true }])
         // The one to press keeps its label in one pane, the others are their glyphs

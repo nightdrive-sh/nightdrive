@@ -35,8 +35,10 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 | `f` | A genre to your favourites, or off them |
 | `o` | Where the sound plays |
 | ⌘B | Hide or show the sidebar |
+| ⌘J | Claude beside the music; in its field, hide it |
 
 - **Curated** is a list of albums for you, made by Claude Code from your listening (`deck curate`, a few minutes on your Claude plan). New list makes a new one when you want; Not for me teaches the next. A run that makes no list keeps the previous one and says why under Curated's title until the next run. It shows each album's rough genre, and which you have listened to and how far.
+- **Claude** beside the music (⌘J, the robot at the top right) keeps your taste: paste or tell the bands and albums you love, and it writes them to `~/.config/deck/taste.md`, which Curated reads. It makes a new Curated list or a themed one on request ("90s shoegaze"), and adds to the queue ("more like what's queued"); it doesn't empty the queue or start the music unless you ask. Each change has Undo in its notification. Needs Deck 0.3.0 or newer.
 - **Pick for me** starts an album from your shelf or Curated that you haven't played in a while, drawn as from a hat: one comes again only once the others have played.
 - **Radio** plays Deck's genres, your favourites first, and your own (`deck genre add`).
 - **History** lists the albums you played in the last 30 days.
@@ -48,15 +50,15 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 
 Deck comes as the `deck` package from Nightdrive's COPR (aarch64 and x86_64), and `nightdrive update` updates it; where there is no package (another architecture, the COPR unreachable), the Deck release pinned in `install.sh` is built from source, after a warning. It needs the Client ID of your own free Spotify developer app: Deck's README shows how.
 
-Curated needs that Spotify app too, and something to go on: a few lines about your taste in `~/.config/deck/taste.md`, your shelf and what you play in Deck (Deck's README › Setting up Curated). Deck no longer uses Last.fm, whose API now needs a paid plan: `lastfm_` lines left in its config are ignored.
+Curated needs that Spotify app too, and something to go on: your taste in `~/.config/deck/taste.md`, which Claude in the window (⌘J) keeps from what you tell it, your shelf and what you play in Deck (Deck's README › Setting up Curated). Deck no longer uses Last.fm, whose API now needs a paid plan: `lastfm_` lines left in its config are ignored.
 
 Your shelf, Curated, genres and history are in `~/.local/share/deck`, the same on all your computers with [Hub](../../docs/hub.md#deck) (Deck moves them there from `~/.config/deck` when it starts). Its keys and settings stay on each computer.
 
-Deck's first start offers Set up with Claude: Claude Code goes through what is missing with you a step at a time, and talks with you about the music you like and writes it down. `deck-window setup`, Curated's button and Welcome to Nightdrive (Launcher › System › Set up Nightdrive) do the same. Sign-ins happen only in your browser.
+Deck's first start offers Set up with Claude: Claude Code goes through your Spotify app with you a step at a time; your taste is then told to Claude in the window (⌘J), which the offer opens once the app is there. `deck-window setup`, Curated's button and Welcome to Nightdrive (Launcher › System › Set up Nightdrive) do the same. Sign-ins happen only in your browser.
 
 ## Claude
 
-With Nightdrive's tools for Claude on (Settings › Claude › Access › Deck), Claude can tell what plays, search Spotify, play or queue an album or a song, play a genre radio, pause and skip, like a track and Pick for me. Each change shows a notification with Undo, which goes back to what played before. The tools need Deck 0.1.2 or newer: an older one asks you to update.
+With Nightdrive's tools for Claude on (Settings › Claude › Access › Deck), Claude can tell what plays, search Spotify, play or queue an album or a song, play a genre radio, pause and skip, like a track and Pick for me, read and write your taste (`taste.md`) and make a Curated list. Each change shows a notification with Undo, which goes back to what played before. The tools need Deck 0.1.2 or newer: an older one asks you to update.
 
 On the signal bus ([docs/signals.md](../../docs/signals.md)) Deck sends `deck.track` (artist, album, title), `deck.state` (playing, paused, stopped), `deck.liked` and `deck.queue.ended` when the music runs out, so a rule can act on them. They follow the player started from Nightdrive (the window, the Launcher, Hyper M), not `deck tui`.
 

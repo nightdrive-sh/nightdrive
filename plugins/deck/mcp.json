@@ -223,6 +223,63 @@
       "class": "change",
       "area": "deck",
       "timeout": 60
+    },
+    {
+      "name": "deck_taste_notes",
+      "title": "Your taste in Deck",
+      "description": "taste.md as it is now: the user's own words about the music they like (favourite artists and albums, eras, moods, what they don't like), which Curated reads every time it makes a list. path, exists (false: none written yet), text.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["python3", "lib/taste.py", "read"],
+      "class": "read",
+      "area": "deck"
+    },
+    {
+      "name": "deck_taste_write",
+      "title": "Change your taste in Deck",
+      "description": "Writes taste.md anew with the whole text given (Markdown, at most 20 000 characters): read it with deck_taste_notes first, keep what is there unless asked to change it, and put everything one request needs in one call. Curated's next list reads it. The user can undo it.",
+      "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "title": "taste.md", "minLength": 1, "maxLength": 20000}}, "required": ["text"], "additionalProperties": false},
+      "command": ["python3", "lib/taste.py", "write"],
+      "stdin": "json",
+      "before": ["python3", "lib/taste.py", "snapshot"],
+      "undo": ["python3", "lib/taste.py", "restore", "{snapshot}"],
+      "notice": "Deck's taste.md changed",
+      "class": "change",
+      "area": "deck"
+    },
+    {
+      "name": "deck_taste_profile",
+      "title": "What Deck knows of your taste",
+      "description": "Deck's taste profile, as Curated reads it: notes (taste.md), shelf (the albums the user values most), played_in_deck (the last 30 days, newest first: count as heard), not_on_spotify (earlier candidates Spotify didn't have), and the earlier Curated suggestions, newest first: suggested_on_shelf (liked), suggested_rejected (not for them) and suggested_before. Each as \"Artist – Album\". Reads only Deck's files.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["python3", "lib/taste.py", "profile"],
+      "class": "read",
+      "area": "deck",
+      "timeout": 60
+    },
+    {
+      "name": "deck_curate_check",
+      "title": "Check albums for Curated",
+      "description": "A dry run of a Curated list: Deck finds each candidate on Spotify and reports accepted (artist, album, year, uri; at most 20, in order), rejected with a reason (not_found, on_shelf, suggested_before, listened, duplicate, not_checked), unused (spares), missing (20 minus accepted), searched and searches_left (at most 50 Spotify searches a day; a candidate already checked costs nothing). Writes nothing.",
+      "inputSchema": {"type": "object", "properties": {"albums": {"type": "array", "title": "Albums", "description": "The candidates in the order wanted on the list, the strongest first", "items": {"type": "object", "properties": {"artist": {"type": "string"}, "album": {"type": "string", "description": "The exact title"}, "reason": {"type": "string", "description": "One or two sentences on why it suits them"}, "genre": {"type": "string", "description": "A word or two, the most telling first: \"shoegaze\", \"soft rock, jazz\""}}, "required": ["artist", "album", "reason", "genre"], "additionalProperties": false}, "minItems": 1, "maxItems": 30}}, "required": ["albums"], "additionalProperties": false},
+      "command": ["python3", "lib/curate.py", "check"],
+      "stdin": "json",
+      "class": "read",
+      "area": "deck",
+      "timeout": 240
+    },
+    {
+      "name": "deck_curate_write",
+      "title": "A new Curated list in Deck",
+      "description": "Writes the candidates as Deck's Curated list, in place of the one there now, checked as deck_curate_check does (give the final list from the last check). Returns Deck's report. The user can undo it, back to the list before.",
+      "inputSchema": {"type": "object", "properties": {"albums": {"type": "array", "title": "Albums", "description": "The candidates in the order wanted on the list, the strongest first", "items": {"type": "object", "properties": {"artist": {"type": "string"}, "album": {"type": "string", "description": "The exact title"}, "reason": {"type": "string", "description": "One or two sentences on why it suits them"}, "genre": {"type": "string", "description": "A word or two, the most telling first: \"shoegaze\", \"soft rock, jazz\""}}, "required": ["artist", "album", "reason", "genre"], "additionalProperties": false}, "minItems": 1, "maxItems": 30}}, "required": ["albums"], "additionalProperties": false},
+      "command": ["python3", "lib/curate.py", "write"],
+      "stdin": "json",
+      "before": ["python3", "lib/curate.py", "snapshot"],
+      "undo": ["python3", "lib/curate.py", "restore", "{snapshot}"],
+      "notice": "A new Curated list in Deck",
+      "class": "change",
+      "area": "deck",
+      "timeout": 240
     }
   ]
 }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# deck-window [search QUERY | player | setup | configured | restart | quit | log]: Deck's window (app/, a Quickshell config of its own) over
+# deck-window [search QUERY | player | setup | configured | chat … | restart | quit | log]: Deck's window (app/, a Quickshell config of its own) over
 # the player, `deck serve`, which is started first if no Deck runs. The window only talks to the player, so closing it
 # leaves the music playing. `deck` opens it (Deck hands over to a deck-window on PATH; `deck tui` is Deck's own screen in
 # the terminal), and so do the launcher, the bar, Hyper+M and F8 (hypr/scripts/media), as ~/.local/bin/deck-window.
@@ -118,24 +118,23 @@ and I accept it there. "
     n=$((n + 1))
   fi
   if ! has_taste; then
-    steps+="$n) Curated's taste, by the README's \"Setting up Curated (optional, recommended)\". Talk with me about the music \
-I like (artists and albums I love, eras, moods, what I want more of, what I don't), a few questions at a time, and write \
-it in my words to ~/.config/deck/taste.md; tell me that putting favourite albums on Deck's shelf (Search, then a) helps \
-too, and that the list gets better as I play in Deck. Check it with \`deck taste\` and fix what its error names. Deck \
-no longer uses Last.fm (its API needs a paid plan): don't offer it, and leave lastfm_ lines in the config alone. Skip that section's steps 2 and 3: don't run \`deck curate\` and don't install the weekly job (it is macOS's \
-launchd). "
+    # The taste is kept by Deck's own Claude, beside the music (#5215), not in this one-off session: it goes on knowing it
+    steps+="$n) Curated's taste: don't write it here. Tell me that Deck's window has Claude of its own (⌘J, the robot \
+at the top right), where I paste or tell the bands and albums I love; it keeps them in ~/.config/deck/taste.md, which \
+Curated reads, and it can make a list on request, a themed one too. Putting favourite albums on Deck's shelf (Search, \
+then a) helps too, and the list gets better as I play in Deck. "
   fi
   [[ -n $steps ]] || steps="Everything is in the config already: check it with \`deck taste\` and tell me what is wrong if it fails. "
   local prompt="Set up Deck, my Spotify player, with me by its README ($readme). Read it first, then go through these one \
 step at a time, saying in plain words what each is for: I may not know Spotify's developer dashboard. Deck is \
 installed (its player signs in to Spotify in my browser the first time it starts), and Claude Code is this session. Never ask for a password: sign-ins \
 happen in my browser. $steps
-Finish by telling me to press New list in Deck's window, under Curated (⌘2): it makes the first list in a few minutes, on \
-my Claude plan."
+Finish by telling me to tell Deck's Claude (⌘J in Deck's window) about the music I like, then press New list under \
+Curated (⌘2) or ask that Claude for a list: it makes the first one in a few minutes, on my Claude plan."
   "$HOME/.config/hypr/scripts/claude-setup" deck Deck <<<"$prompt"
 }
 
-usage() { echo "usage: deck-window [search QUERY | player | setup | configured | restart | quit | log]" >&2; }
+usage() { echo "usage: deck-window [search QUERY | player | setup | configured | chat can|show|say|stop|permit|new | restart | quit | log]" >&2; }
 
 case ${1:-open} in
   open)
@@ -146,6 +145,8 @@ case ${1:-open} in
   player)   start_player ;;
   setup)    setup ;;
   configured) has_app && has_taste ;;
+  # Claude beside the music (app/DeckClaude.qml, #5215): the taste, Curated on request, the queue
+  chat)     exec python3 "$APP_DIR/lib/deck_chat.py" "${@:2}" ;;
   search)   start_player || exit 1; open_ready; ipc search "${*:2}" ;;
   quit)     stop; "$DECK" ctl quit 2>/dev/null ;;
   # The window anew, over a player started first if none runs, as open does
