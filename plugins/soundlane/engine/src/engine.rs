@@ -1,11 +1,13 @@
 // The sound itself, owned by the audio thread (or by an export's render loop): the tracks' instruments, the transport
 // that plays their notes on time, the mix and the shared effects. The control side (control.rs) changes it only
-// through Cmd messages, read at the start of each block, so nothing here ever waits on a lock.
+// through Cmd messages, read at the start of each block, so nothing here ever waits on a lock. Nor does it allocate or
+// free: what a message replaces (an instrument, a track's notes, the message's own boxes) goes back as Trash for the
+// control side to drop, as a SoundFont player freed here could make the sound crackle (#5185).
 use crate::fx::{self, Delay, Reverb};
 use crate::instrument::Instrument;
 use crate::project::{DelayParams, Note, ReverbParams, SynthParams};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::mpsc::Receiver;
+use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::Arc;
 
 /// Notes start and stop on these boundaries: 32 samples is under a millisecond, which no one hears, and lets the
@@ -14,6 +16,11 @@ const CHUNK: usize = 32;
 /// The tempos the engine plays: a song outside them plays at the nearest (render.rs exports it so too)
 pub const TEMPO_MIN: f64 = 20.0;
 pub const TEMPO_MAX: f64 = 400.0;
+/// Messages waiting for the audio thread, which reads them every few milliseconds. Bounded, as an unbounded channel
+/// frees its blocks on the reader's side; a full one means the audio thread has stopped.
+const CMD_ROOM: usize = 1024;
+/// Each message leaves at most two pieces of trash
+const TRASH_ROOM: usize = 2 * CMD_ROOM + 64;
 
 /// A track's mix and notes: everything about it but the instrument object
 #[derive(Clone)]
@@ -38,9 +45,20 @@ pub struct Global {
     pub delay: DelayParams,
 }
 
+/// A track in Cmd::Tracks: one the engine has, with its new mix, or a new one, built on the control side
+pub enum Incoming {
+    Keep(TrackMix),
+    New(Track),
+    /// Taken by the engine
+    Spent,
+}
+
 pub enum Cmd {
-    /// The whole list of tracks, in order; an instrument None keeps the one the track with that id has
-    Tracks(Vec<(TrackMix, Option<Box<dyn Instrument>>)>),
+    /// The whole list of tracks, in order, and an empty Vec with room for them all
+    Tracks {
+        list: Vec<Incoming>,
+        room: Vec<Track>,
+    },
     Track(Box<TrackMix>, Option<Box<dyn Instrument>>),
     Global(Box<Global>),
     Play(f64),
@@ -60,6 +78,35 @@ pub enum Cmd {
     },
 }
 
+/// What the audio thread gives back to be dropped elsewhere
+// Never read, only held so it is dropped on the control side
+#[allow(dead_code)]
+pub enum Trash {
+    Tracks(Vec<Track>),
+    List(Vec<Incoming>),
+    Mix(Box<TrackMix>),
+    Inst(Box<dyn Instrument>),
+    Global(Box<Global>),
+}
+
+/// The two ends the control side holds
+pub struct ControlEnds {
+    pub tx: SyncSender<Cmd>,
+    pub trash: Receiver<Trash>,
+}
+
+/// The two ends the engine holds
+pub struct EngineEnds {
+    rx: Receiver<Cmd>,
+    trash: SyncSender<Trash>,
+}
+
+pub fn link() -> (ControlEnds, EngineEnds) {
+    let (tx, rx) = mpsc::sync_channel(CMD_ROOM);
+    let (ttx, trx) = mpsc::sync_channel(TRASH_ROOM);
+    (ControlEnds { tx, trash: trx }, EngineEnds { rx, trash: ttx })
+}
+
 /// What the control side reads back: the play position and a level meter
 #[derive(Default)]
 pub struct Shared {
@@ -68,7 +115,7 @@ pub struct Shared {
     pub peak: AtomicU32,
 }
 
-struct Track {
+pub struct Track {
     mix: TrackMix,
     inst: Box<dyn Instrument>,
     /// Song notes sounding now, with the beat they end at
@@ -77,9 +124,18 @@ struct Track {
     timed: Vec<(u8, usize)>,
 }
 
+impl Track {
+    /// On the control side: the instrument set up and the lists given their room before the audio thread has it
+    pub fn new(mix: TrackMix, mut inst: Box<dyn Instrument>) -> Self {
+        inst.set_synth(&mix.synth);
+        Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(16) }
+    }
+}
+
 pub struct Engine {
     sr: f32,
     rx: Receiver<Cmd>,
+    trash: SyncSender<Trash>,
     shared: Arc<Shared>,
     tracks: Vec<Track>,
     tempo: f64,
@@ -92,10 +148,11 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn new(sr: f32, rx: Receiver<Cmd>, shared: Arc<Shared>) -> Self {
+    pub fn new(sr: f32, ends: EngineEnds, shared: Arc<Shared>) -> Self {
         Engine {
             sr,
-            rx,
+            rx: ends.rx,
+            trash: ends.trash,
             shared,
             tracks: Vec::new(),
             tempo: 110.0,
@@ -106,6 +163,11 @@ impl Engine {
             delay: Delay::new(sr),
             scratch: [[0.0; CHUNK]; 6],
         }
+    }
+
+    /// Full (the control side has stopped reading) or gone, it is dropped here after all: rarely, and better than kept
+    fn discard(&self, t: Trash) {
+        let _ = self.trash.try_send(t);
     }
 
     fn find(&mut self, id: u32) -> Option<&mut Track> {
@@ -122,41 +184,52 @@ impl Engine {
 
     fn apply(&mut self, cmd: Cmd) {
         match cmd {
-            Cmd::Tracks(list) => {
-                let mut old = std::mem::take(&mut self.tracks);
-                for (mix, inst) in list {
-                    let prev = old.iter().position(|t| t.mix.id == mix.id).map(|i| old.swap_remove(i));
-                    let track = match (prev, inst) {
-                        (Some(mut t), None) => {
-                            Self::update(&mut t, mix);
-                            t
+            Cmd::Tracks { mut list, room } => {
+                // The new list goes into the room sent for it, so pushing never grows it here
+                let mut old = std::mem::replace(&mut self.tracks, room);
+                for item in list.iter_mut() {
+                    match std::mem::replace(item, Incoming::Spent) {
+                        Incoming::Keep(mut mix) => {
+                            if let Some(i) = old.iter().position(|t| t.mix.id == mix.id) {
+                                let mut t = old.swap_remove(i);
+                                Self::update(&mut t, &mut mix);
+                                self.tracks.push(t);
+                            }
+                            // The old mix goes back in its slot, to be dropped with the list
+                            *item = Incoming::Keep(mix);
                         }
-                        (_, Some(mut inst)) => {
-                            inst.set_synth(&mix.synth);
-                            Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(16) }
-                        }
-                        // The control side always sends an instrument for a track that's new here
-                        (None, None) => continue,
-                    };
-                    self.tracks.push(track);
+                        Incoming::New(t) => self.tracks.push(t),
+                        Incoming::Spent => {}
+                    }
                 }
+                // What is left in old: the tracks taken away, instruments and all
+                self.discard(Trash::Tracks(old));
+                self.discard(Trash::List(list));
             }
-            Cmd::Track(mix, inst) => {
+            Cmd::Track(mut mix, inst) => {
+                let mut replaced = None;
                 if let Some(t) = self.find(mix.id) {
-                    if let Some(mut inst) = inst {
-                        inst.set_synth(&mix.synth);
-                        t.inst = inst;
+                    if let Some(inst) = inst {
+                        replaced = Some(std::mem::replace(&mut t.inst, inst));
                         t.sounding.clear();
                         t.timed.clear();
                     }
-                    Self::update(t, *mix);
+                    Self::update(t, &mut mix);
+                } else if let Some(inst) = inst {
+                    replaced = Some(inst);
                 }
+                if let Some(inst) = replaced {
+                    self.discard(Trash::Inst(inst));
+                }
+                // Holds the track's old mix now
+                self.discard(Trash::Mix(mix));
             }
             Cmd::Global(g) => {
                 self.tempo = g.tempo.clamp(TEMPO_MIN, TEMPO_MAX);
                 self.loop_range = (g.loop_start, g.loop_end.max(g.loop_start + 0.25));
                 self.reverb.set(&g.reverb);
                 self.delay.set(&g.delay, self.tempo);
+                self.discard(Trash::Global(g));
             }
             Cmd::Play(from) => {
                 self.release_song_notes();
@@ -199,7 +272,8 @@ impl Engine {
         }
     }
 
-    fn update(t: &mut Track, mix: TrackMix) {
+    /// Swaps the new mix in: `mix` holds the old one after, its notes not freed here
+    fn update(t: &mut Track, mix: &mut TrackMix) {
         if mix.synth != t.mix.synth {
             t.inst.set_synth(&mix.synth);
         }
@@ -209,7 +283,7 @@ impl Engine {
                 t.inst.note_off(key);
             }
         }
-        t.mix = mix;
+        std::mem::swap(&mut t.mix, mix);
     }
 
     /// The song's notes that start in [b0, b1), and those that end there

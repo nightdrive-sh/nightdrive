@@ -1,16 +1,17 @@
 // The control side of the engine: turns a project (as the window sends it) into Cmd messages for the audio thread,
 // building an instrument only for a track that is new or whose kind, kit or program changed. Building one (a
-// SoundFont player allocates) happens here, never on the audio thread.
-use crate::engine::{Cmd, Global, TrackMix};
+// SoundFont player allocates) happens here, never on the audio thread, and so does dropping what it replaced (Trash).
+use crate::engine::{Cmd, ControlEnds, Global, Incoming, TrackMix, Trash};
 use crate::instrument;
 use crate::project::{Project, Track};
 use crate::sampled::SoundBank;
 use std::collections::HashMap;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
 
 pub struct Control {
-    tx: Sender<Cmd>,
+    tx: SyncSender<Cmd>,
+    trash: Receiver<Trash>,
     sr: f32,
     bank: Option<Arc<SoundBank>>,
     /// The instrument each track id has on the audio side, by Track::instrument_key
@@ -39,12 +40,21 @@ pub fn global_of(p: &Project) -> Global {
 }
 
 impl Control {
-    pub fn new(tx: Sender<Cmd>, sr: f32, bank: Option<Arc<SoundBank>>) -> Self {
-        Control { tx, sr, bank, keys: HashMap::new() }
+    pub fn new(ends: ControlEnds, sr: f32, bank: Option<Arc<SoundBank>>) -> Self {
+        Control { tx: ends.tx, trash: ends.trash, sr, bank, keys: HashMap::new() }
     }
 
+    /// Drops what the audio thread gave back
+    pub fn sweep(&self) {
+        while self.trash.try_recv().is_ok() {}
+    }
+
+    /// Never waits: a queue full means the audio thread has stopped (no sound card), and a command for it is lost anyway
     pub fn send(&self, cmd: Cmd) {
-        let _ = self.tx.send(cmd);
+        self.sweep();
+        if let Err(TrySendError::Full(_)) = self.tx.try_send(cmd) {
+            eprintln!("soundlane-engine: the audio thread isn't reading its commands");
+        }
     }
 
     fn instrument_for(&mut self, t: &Track) -> Option<Box<dyn instrument::Instrument>> {
@@ -59,15 +69,27 @@ impl Control {
     pub fn set_project(&mut self, p: &Project) {
         self.send(Cmd::Global(Box::new(global_of(p))));
         self.keys.retain(|id, _| p.tracks.iter().any(|t| t.id == *id));
-        let list = p.tracks.iter().map(|t| (mix_of(t), self.instrument_for(t))).collect();
-        self.send(Cmd::Tracks(list));
+        let list: Vec<Incoming> = p
+            .tracks
+            .iter()
+            .map(|t| match self.instrument_for(t) {
+                Some(inst) => Incoming::New(crate::engine::Track::new(mix_of(t), inst)),
+                None => Incoming::Keep(mix_of(t)),
+            })
+            .collect();
+        let room = Vec::with_capacity(list.len());
+        self.send(Cmd::Tracks { list, room });
     }
 
     pub fn set_track(&mut self, t: &Track) {
         if !self.keys.contains_key(&t.id) {
             return;
         }
-        let inst = self.instrument_for(t);
+        // Set up here, as Track::new does for a new track
+        let inst = self.instrument_for(t).map(|mut i| {
+            i.set_synth(&t.synth);
+            i
+        });
         self.send(Cmd::Track(Box::new(mix_of(t)), inst));
     }
 }

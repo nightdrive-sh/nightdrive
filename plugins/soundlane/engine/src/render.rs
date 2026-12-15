@@ -1,11 +1,10 @@
 // A song rendered faster than real time into a WAV file (Export, and `soundlane-engine render`): the same engine as live,
 // fed from a loop here instead of the sound card.
 use crate::control::Control;
-use crate::engine::{Cmd, Engine, Shared, TEMPO_MAX, TEMPO_MIN};
+use crate::engine::{self, Cmd, Engine, Shared, TEMPO_MAX, TEMPO_MIN};
 use crate::project::Project;
 use crate::sampled::SoundBank;
 use std::io::{BufWriter, Write};
-use std::sync::mpsc;
 use std::sync::Arc;
 
 pub const SAMPLE_RATE: u32 = 48000;
@@ -16,9 +15,9 @@ const BLOCK: usize = 512;
 /// Renders the whole song once (not the loop) and returns the interleaved stereo samples
 pub fn render(p: &Project, bank: Option<Arc<SoundBank>>) -> Vec<f32> {
     let sr = SAMPLE_RATE as f32;
-    let (tx, rx) = mpsc::channel();
-    let mut engine = Engine::new(sr, rx, Arc::new(Shared::default()));
-    let mut control = Control::new(tx, sr, bank);
+    let (control_ends, engine_ends) = engine::link();
+    let mut engine = Engine::new(sr, engine_ends, Arc::new(Shared::default()));
+    let mut control = Control::new(control_ends, sr, bank);
     // No loop: the song plays to its end and on through the tail, which the engine sees as silence
     // The tempo as the engine plays it (engine.rs clamps it): a hand-edited 0 made the length infinite, and Vec's
     // capacity overflowed; 600 was played at 400 and cut short

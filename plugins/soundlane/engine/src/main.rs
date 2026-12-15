@@ -3,6 +3,8 @@
 //   soundlane-engine serve               the engine the window runs: JSON lines on stdin and stdout (docs/protocol.md)
 //   soundlane-engine render SONG WAV     a .soundlane song to a WAV file
 //   soundlane-engine demo SONG           writes the demo song (also the window's first song)
+#[cfg(test)]
+mod alloc_test;
 mod audio;
 mod control;
 mod demo;

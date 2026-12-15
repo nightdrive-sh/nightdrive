@@ -5,7 +5,7 @@ use crate::audio;
 use crate::control::Control;
 use crate::demo;
 use crate::drums;
-use crate::engine::{Cmd, Engine, Shared};
+use crate::engine::{self, Cmd, Engine, Shared};
 use crate::midi::{self, MidiEvent, MidiMsg};
 use crate::project::{Project, Track};
 use crate::render;
@@ -46,15 +46,15 @@ pub fn run() {
     let (tx, rx) = mpsc::channel::<Input>();
     let bank = SoundBank::find().map(Arc::new);
 
-    let (cmd_tx, cmd_rx) = mpsc::channel();
+    let (control_ends, engine_ends) = engine::link();
     let shared = Arc::new(Shared::default());
     let s2 = shared.clone();
-    let output = audio::open(move |sr| Engine::new(sr, cmd_rx, s2));
+    let output = audio::open(move |sr| Engine::new(sr, engine_ends, s2));
     let (sr, audio_state) = match &output {
         Ok(o) => (o.sample_rate as f32, json!({"ok": true, "device": o.device})),
         Err(e) => (48000.0, json!({"ok": false, "error": e})),
     };
-    let mut control = Control::new(cmd_tx, sr, bank.clone());
+    let mut control = Control::new(control_ends, sr, bank.clone());
 
     let kits: Vec<Value> = drums::KITS
         .iter()

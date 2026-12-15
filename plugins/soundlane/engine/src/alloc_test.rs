@@ -1,0 +1,113 @@
+// The audio thread neither allocates nor frees while it takes the window's edits (#5185): a counting allocator
+// watches Engine::render as each kind of edit arrives, and Control::sweep, where what they replaced is dropped instead.
+use crate::control::Control;
+use crate::engine::{self, Cmd, Engine, Shared};
+use crate::project::{Kind, Note, Project, Track};
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+use std::sync::Arc;
+
+struct Counting;
+
+thread_local! {
+    // Counted only on the thread that turns it on, so other tests running beside it don't count
+    static ON: Cell<bool> = const { Cell::new(false) };
+    static ALLOCS: Cell<usize> = const { Cell::new(0) };
+    static FREES: Cell<usize> = const { Cell::new(0) };
+}
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+        if ON.with(Cell::get) {
+            ALLOCS.with(|c| c.set(c.get() + 1));
+        }
+        System.alloc(l)
+    }
+    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+        if ON.with(Cell::get) {
+            FREES.with(|c| c.set(c.get() + 1));
+        }
+        System.dealloc(p, l)
+    }
+    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
+        if ON.with(Cell::get) {
+            ALLOCS.with(|c| c.set(c.get() + 1));
+        }
+        System.realloc(p, l, n)
+    }
+}
+
+#[global_allocator]
+static A: Counting = Counting;
+
+/// Allocations and frees while f runs
+fn count(f: impl FnOnce()) -> (usize, usize) {
+    ALLOCS.with(|c| c.set(0));
+    FREES.with(|c| c.set(0));
+    ON.with(|c| c.set(true));
+    f();
+    ON.with(|c| c.set(false));
+    (ALLOCS.with(Cell::get), FREES.with(Cell::get))
+}
+
+fn track(id: u32, kind: Kind, kit: &str, keys: &[u8]) -> Track {
+    let notes = keys.iter().enumerate().map(|(i, &key)| Note { t: i as f64 * 0.5, len: 0.4, key, vel: 100 }).collect();
+    Track { id, kind, kit: kit.into(), notes, ..Track::default() }
+}
+
+fn song(tracks: Vec<Track>) -> Project {
+    Project { tracks, ..Project::default() }
+}
+
+type Edit<'a> = Box<dyn Fn(&mut Control) + 'a>;
+
+#[test]
+fn edits_reach_the_audio_thread_without_allocating_there() {
+    let sr = 48000.0;
+    let (ce, ee) = engine::link();
+    let mut engine = Engine::new(sr, ee, Arc::new(Shared::default()));
+    let mut control = Control::new(ce, sr, None);
+    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+    fn play(engine: &mut Engine, l: &mut [f32], r: &mut [f32]) {
+        for _ in 0..8 {
+            engine.render(l, r);
+        }
+    }
+
+    let a = track(1, Kind::Synth, "808", &[60, 64, 67, 72]);
+    let b = track(2, Kind::Drums, "808", &[36, 38, 42]);
+    let c = track(3, Kind::Synth, "808", &[48]);
+    control.set_project(&song(vec![a.clone(), b.clone(), c]));
+    control.send(Cmd::Play(0.0));
+    // Warmed up: the first notes may size what the instruments keep
+    play(&mut engine, &mut l, &mut r);
+
+    let mut a2 = a.clone();
+    a2.notes.pop();
+    let mut b2 = b.clone();
+    b2.kit = "909".into();
+    let mut a3 = a2.clone();
+    a3.volume = 0.5;
+    a3.notes.push(Note { t: 1.75, len: 0.2, key: 74, vel: 90 });
+    let mut a4 = a3.clone();
+    a4.kind = Kind::Drums;
+
+    let edits: Vec<(&str, Edit)> = vec![
+        ("notes edited", Box::new(|c: &mut Control| c.set_project(&song(vec![a2.clone(), b.clone()])))),
+        (
+            "a track removed, a kit changed",
+            Box::new(|c: &mut Control| c.set_project(&song(vec![a2.clone(), b2.clone()]))),
+        ),
+        ("a slider dragged", Box::new(|c: &mut Control| c.set_track(&a3))),
+        ("an instrument replaced", Box::new(|c: &mut Control| c.set_track(&a4))),
+    ];
+    let mut swept = 0;
+    for (what, edit) in edits {
+        edit(&mut control);
+        let (allocs, frees) = count(|| engine.render(&mut l, &mut r));
+        assert_eq!((allocs, frees), (0, 0), "{what}: allocations and frees on the audio thread");
+        swept += count(|| control.sweep()).1;
+        play(&mut engine, &mut l, &mut r);
+    }
+    assert!(swept > 0, "what the edits replaced was dropped on the control side");
+}
