@@ -6,8 +6,9 @@ chat_rule.py) once it exists, and read on the Hub's machine straight from the Hu
 
 - hub.json: the Hub's soju ({host, port, user, password}), written by `nightdrive hub setup … chat on`. With it Chat
   connects there instead of to a soju on this computer, on every computer that syncs with the Hub.
-- settings.json: what the user chose for every computer ({muted: ["network/#channel"]}: no notifications from those;
-  about: one's short description, the realname on every network, #5220).
+- settings.json: what the user chose for every computer ({muted: ["network/#channel"]}: no notifications from those).
+- about.json: one's short description, the realname on every network ({about: "…"}, #5220). A file of its own for the
+  same reason as servers.json: a mute on one computer and a description on another at once both stay (#5222).
 - servers.json: the servers of one's own added in Find a channel › Other networks ({key: {name, host, port, tls, …}},
   #5200): soju on the Hub is on them for every computer, so every computer's Chat knows them by name too. A file of
   its own, not in settings.json: the Hub keeps one whole file of two changed at once, and a mute mustn't cost a server.
@@ -88,14 +89,16 @@ def set_muted(key, on, base=None):
 def about(base=None):
     """One's own short description (realname.py): "" cleared, None never chosen (a computer new to it leaves the
     networks' as they are, where a clear goes to them all)."""
-    got = _read("settings.json", {}, base).get("about")
+    got = _read("about.json", {}, base).get("about")
+    if got is None:     # one chosen before #5222, still in settings.json until it is changed
+        got = _read("settings.json", {}, base).get("about")
     return got if isinstance(got, str) else None
 
 
 def set_about(text, base=None):
-    s = _read("settings.json", {}, base)
-    s["about"] = text           # "" kept too: cleared, not never chosen
-    write("settings.json", s, base)
+    # "" kept too: cleared, not never chosen. settings.json's old one is left there: rewriting that file here could
+    # cost a mute made at once on another computer, and about.json's comes first.
+    write("about.json", {"about": text}, base)
 
 
 def servers(base=None):

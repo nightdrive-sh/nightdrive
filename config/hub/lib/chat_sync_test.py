@@ -57,13 +57,14 @@ class ChatSyncTest(unittest.TestCase):
         hub = {"host": "hub.tail1.ts.net", "port": 6697, "user": "me", "password": "secret"}
         write(self.a, "hub.json", json.dumps(hub))
         write(self.a, "settings.json", json.dumps({"muted": ["libera/#noisy"]}))
+        write(self.a, "about.json", json.dumps({"about": "Builds keyboards"}))
         write(self.a, "push/a.json", json.dumps({"key": "PEM", "subs": {}}))
         write(self.a, "notes.txt", "not Chat's to share")
         write(self.a, "hub.json.123.tmp", "half written")
         self.a.run("join", self.url)
         self.b.run("join", self.url)
         self.a.sync()
-        self.assertEqual(["hub.json", "push/a.json", "settings.json"], self.on_hub())
+        self.assertEqual(["about.json", "hub.json", "push/a.json", "settings.json"], self.on_hub())
         # b never opened Chat: no folder, nothing of Chat's
         self.b.sync()
         self.assertFalse(os.path.exists(os.path.join(self.b.home, FOLDER)))
@@ -72,7 +73,8 @@ class ChatSyncTest(unittest.TestCase):
         self.b.sync()
         self.assertEqual(hub, json.loads(read(self.b, "hub.json")))
         self.assertEqual({"muted": ["libera/#noisy"]}, json.loads(read(self.b, "settings.json")))
-        for rel in ("hub.json", "settings.json", "push/a.json"):
+        self.assertEqual({"about": "Builds keyboards"}, json.loads(read(self.b, "about.json")))
+        for rel in ("hub.json", "settings.json", "about.json", "push/a.json"):
             self.assertEqual(0o600, stat.S_IMODE(os.stat(os.path.join(self.b.home, FOLDER, rel)).st_mode), rel)
         # chat off on a: hub.json gone from every computer, so each goes back to its own soju
         os.unlink(os.path.join(self.a.home, FOLDER, "hub.json"))

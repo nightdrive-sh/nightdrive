@@ -1,6 +1,6 @@
 """A person's short description (#5220): IRC's realname (gecos), what /whois shows under a name.
 
-One's own is a line the user writes once for every network (hubconf's settings.json, so every computer has the same),
+One's own is a line the user writes once for every network (hubconf's about.json, so every computer has the same),
 sent as the realname: soju keeps it per network and passes it on with SETNAME where the network has it (else soju
 connects to that network again to give it). Empty is the nick, as Chat sent before.
 

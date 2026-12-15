@@ -59,6 +59,22 @@ class Chosen(unittest.TestCase):
             hubconf.set_about("", base)
             self.assertEqual("", hubconf.about(base))
 
+    def test_apart_from_mutes(self):
+        """A mute and a description are files of their own (#5222): the Hub keeps one whole file of two changed at
+        once, so one computer's mute and another's description both stay. One from before is still read."""
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as base:
+            hubconf.write("settings.json", {"about": "Old words", "muted": []}, base)
+            self.assertEqual("Old words", hubconf.about(base))
+            hubconf.set_about("New words", base)
+            hubconf.set_muted("libera/#noisy", True, base)
+            self.assertEqual("New words", hubconf.about(base))
+            with open(os.path.join(base, "settings.json")) as f:
+                self.assertNotIn("New words", f.read())
+            with open(os.path.join(base, "about.json")) as f:
+                self.assertNotIn("muted", json.load(f))
+
     def test_given_again_once_when_soju_tells_another(self):
         sent = []
         net = network.Network.__new__(network.Network)
