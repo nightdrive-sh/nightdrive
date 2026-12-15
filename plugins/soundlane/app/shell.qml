@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs
+import qs.kit
 
 // Soundlane, Nightdrive's music app: notes drawn with a pencil on tracks, played by Soundlane's own synth, drum machines and a
 // SoundFont's instruments (README.md). This file is only the window and its engine; Studio.qml is what's in it.
@@ -14,6 +15,7 @@ ShellRoot {
         color: studio.look.bg
         onClosed: { engine.send({ cmd: "quit" }); Qt.quit() }
 
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         Engine { id: engine }
 
         Studio {

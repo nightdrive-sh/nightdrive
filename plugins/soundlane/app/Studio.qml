@@ -160,6 +160,7 @@ Item {
         else if (t === "m" && track) song.setTrack(song.picked, { mute: !track.mute })
         else if (t === "s" && track) song.setTrack(song.picked, { solo: !track.solo })
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
+        else if (t === "n") newSong()               // the apps' shared n (kit/SharedKeys.js), as ⌘N
         else if (t >= "1" && t <= "4") grid = [1, 0.5, 0.25, 0.125][parseInt(t) - 1]
         else if (t === "+" || t === "=") roll.zoom = Math.min(16, roll.zoom * 1.25)
         else if (t === "-") roll.zoom = Math.max(1, roll.zoom * 0.8)

@@ -33,7 +33,7 @@ AppPanel {
             verticalAlignment: TextInput.AlignVCenter
             text: panel.project ? panel.project.name : ""
             font.family: panel.c.font; font.pixelSize: 15; color: panel.c.title
-            selectionColor: panel.c.primary
+            selectionColor: panel.c.textSel; selectedTextColor: panel.c.textSelText
             onEditingFinished: if (panel.project && text.trim() && text.trim() !== panel.project.name) panel.edit({ name: text.trim() })
             Keys.onReturnPressed: panel.done()
         }

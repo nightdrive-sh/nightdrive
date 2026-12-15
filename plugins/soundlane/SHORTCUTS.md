@@ -1,2 +1,2 @@
 ## Soundlane
-  Hyper N            Music: draw notes on tracks (Soundlane)
+  Hyper A            Music: draw notes on tracks (Soundlane)

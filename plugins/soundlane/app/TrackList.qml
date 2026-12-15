@@ -42,7 +42,7 @@ AppSidebar {
                 text: row.modelData.name
                 font.family: side.c.font; font.pixelSize: 13
                 color: side.c.title
-                selectionColor: side.c.primary
+                selectionColor: side.c.textSel; selectedTextColor: side.c.textSelText
                 onVisibleChanged: if (visible) { forceActiveFocus(); selectAll() }
                 onAccepted: { side.rename(row.index, text.trim() || row.modelData.name); side.editing = -1 }
                 Keys.onEscapePressed: side.editing = -1
