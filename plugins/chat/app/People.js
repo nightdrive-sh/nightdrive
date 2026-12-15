@@ -44,7 +44,7 @@ function byName(a, b) {
 }
 function byLatest(a, b) { return (b.last || 0) - (a.last || 0) || byName(a, b) }
 
-// people [{ nick, here, op, self }], lines as lastSpoken's, now (ms), me: one's usual name, under which one's own lines
+// people [{ nick, here, op, self, was }] (was: names had before a /nick), lines as lastSpoken's, now (ms), me: one's usual name, under which one's own lines
 // come even where the network calls one otherwise (aurora_, #5158) → the panel's rows: { head, count } before each group,
 // then { nick, here, op, last, ago } (last: ms or 0, ago: its label)
 function rows(people, lines, now, me) {
@@ -53,7 +53,9 @@ function rows(people, lines, now, me) {
     const groups = { ops: [], now: [], today: [], here: [], away: [] }
     for (const p of people || []) {
         const own = p.self && me ? spoke[me.toLowerCase()] || 0 : 0
-        const last = Math.max(spoke[p.nick.toLowerCase()] || 0, own)
+        // Lines keep the name they came under: after a /nick the time is under the names had before (was, #5203)
+        const last = (p.was || []).reduce((t, n) => Math.max(t, spoke[n.toLowerCase()] || 0),
+                                          Math.max(spoke[p.nick.toLowerCase()] || 0, own))
         const r = { nick: p.nick, here: !!p.here, op: !!p.op, last: last, ago: label(last, now) }
         const g = r.op ? "ops" : !r.here ? "away" : last >= hour ? "now" : last >= today ? "today" : "here"
         groups[g].push(r)

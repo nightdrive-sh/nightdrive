@@ -7,7 +7,7 @@ it.
 - `chatd.py`: what the window runs (`app/IrcChat.qml`). JSON lines both ways: commands on stdin (`start`, `join`,
   `part`, `send`, `seen`, `talk`, `close`, `directory`, `reserve`, `code`, `dismiss`, `password`, `rename`), events on
   stdout (`hello`, `status`, `joined`, `parted`, `topic`, `names`, `member`, `away`, `here`, `msg`, `history`,
-  `marker`, `conversation`, `failed`, `directory`, `reserve`, `account`, `password`, `nick`). It
+  `marker`, `conversation`, `failed`, `directory`, `reserve`, `account`, `password`, `nick`, `renamed`). It
   keeps the nickname and the conversations closed (`state.json`) and the search's list (`directory.json`, fetched
   straight from the networks with `list_direct`, at most once a day) in `~/.local/share/nightdrive/chat`.
 - `network.py`: one thread per network, a Session bound to it; every line read tells the window what changed. It

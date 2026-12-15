@@ -95,6 +95,15 @@ class Groups(unittest.TestCase):
                   + ", " + json.dumps([said("aurora", "2026-12-15T13:58:00Z")]) + ", NOW, 'aurora')")
         self.assertEqual("2 min", [r for r in out if r.get("nick") == "aurora_"][0]["ago"])
 
+    def test_time_kept_across_a_nick_change(self):
+        # vallu spoke, then became vallu_afk: the lines keep "vallu" (#5203)
+        out = rows([{"nick": "vallu_afk", "here": True, "was": ["vallu"]}], [said("vallu", "2026-12-15T13:55:00Z")])
+        self.assertEqual({"head": "Talking now", "count": 1}, out[0])
+        self.assertEqual("5 min", out[1]["ago"])
+        out = rows([{"nick": "Vallu", "here": True, "was": ["vallu_afk", "vallu"]}],
+                   [said("vallu", "2026-12-15T12:00:00Z"), said("vallu_afk", "2026-12-15T13:58:00Z")])
+        self.assertEqual("2 min", out[1]["ago"], "the latest under any of the names")
+
 
 if __name__ == "__main__":
     unittest.main()

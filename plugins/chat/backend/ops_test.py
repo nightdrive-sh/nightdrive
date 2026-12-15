@@ -63,6 +63,7 @@ class Tracked(unittest.TestCase):
         t._track(ircclient.parse(":otso!o@h MODE #x -o+o otso nova"))
         t._track(ircclient.parse(":quill!q@h NICK quill_"))
         self.assertEqual(["nova", "quill_"], last()["ops"])
+        self.assertIn(("renamed", {"nick": "quill", "to": "quill_"}), told, "the window carries quill's time over (#5203)")
         t._track(ircclient.parse(":nova!n@h PART #x"))
         t._track(ircclient.parse(":nova!n@h JOIN #x"))
         t._track(ircclient.parse(":quill_!q@h NICK quill"))

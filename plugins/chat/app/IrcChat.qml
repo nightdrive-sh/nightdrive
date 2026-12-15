@@ -37,6 +37,7 @@ QtObject {
     // done, none, unknown; "" nothing to show) and what the network calls one (taken: not the name asked for)
     property var names: ({})            // key → { state, how, nick, email, url, error, why, reserved }
     property var nicks: ({})            // key → { nick, wanted, taken, why }
+    property var was: ({})              // key → { a nick in lower case: the names they had before, lower case (#5203) }
     function nameOn(net) { return names[net] || null }
     function nickOn(net) { return nicks[net] || null }
     function reserve(net, email) { cmd({ cmd: "reserve", network: net, value: email }) }
@@ -137,6 +138,14 @@ QtObject {
             if (e.kind === "part") { l.names = l.names.filter(n => n !== e.nick); l.ops = l.ops.filter(n => n !== e.nick) }
             push(l, { from: e.nick, text: "", time: new Date().toISOString(), kind: e.kind })
             patchChannel(net, e.channel, { people: l.names.length }); break
+        }
+        case "renamed": {
+            // Someone's /nick (#5203): their lines keep the old name, so the panel looks their time up under each
+            // name they had since Chat started (vallu → vallu_afk → vallu again)
+            const m = Object.assign({}, was[net] || {}), to = e.to.toLowerCase()
+            m[to] = [e.nick.toLowerCase()].concat(m[e.nick.toLowerCase()] || []).filter((n, i, a) => n !== to && a.indexOf(n) === i)
+            was = patch(was, net, m)
+            changed(); break
         }
         case "away":
             for (const id in log) if (log[id].network === net && log[id].names.length) {
@@ -272,7 +281,7 @@ QtObject {
         // One's own row (self): one's lines come under me even where the network gives another name (#5158)
         const own = (nickOn(l.network) || {}).nick || me
         return l.names.map(n => ({ nick: n, here: l.away.indexOf(n) < 0, op: l.ops.indexOf(n) >= 0,
-                                   self: n.toLowerCase() === own.toLowerCase() }))
+                                   self: n.toLowerCase() === own.toLowerCase(), was: (was[l.network] || {})[n.toLowerCase()] || [] }))
     }
     function person(nick, network) {
         const c = conversations.find(x => x.id === idOf(network, nick))

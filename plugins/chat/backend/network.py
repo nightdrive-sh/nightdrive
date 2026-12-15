@@ -100,6 +100,9 @@ class Tracked(ircclient.Session):
         elif c == "NICK" and p and p[0] == self.nick:        # one's own, renamed (_Conn._track has followed it)
             net.renamed()
         elif c == "NICK" and p and not own:
+            # Before the names: the window carries the person's last-spoke time to the new name (#5203)
+            if any(m.nick in ns for ns in self.names.values()):
+                net.emit("renamed", nick=m.nick, to=p[0])
             for ch, ns in self.names.items():
                 if m.nick in ns:
                     ns[ns.index(m.nick)] = p[0]
