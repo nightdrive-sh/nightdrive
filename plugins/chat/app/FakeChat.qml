@@ -11,7 +11,7 @@ import "Nick.js" as Nick
 //   revision                             bumped on every change to lines, read places, who is here
 //   messages(id) [{ from, text, time, kind: msg | action | join | part }], read(id) how many are seen, seen(id)
 //   unread(id), mentions(id)             counts for the sidebar
-//   people(id) [{ nick, here, op }], person(nick, network) { nick, here }
+//   people(id) [{ nick, here, op, voice }], person(nick, network) { nick, here }
 //   send(id, text), join(network, name) → id, leave(id), talkTo(nick, network) → id
 //   search(text) [{ network, networkName, name, topic, people, joined }], suggestions(), start(nick, picks)
 //   arrived(id, from, text)              a line from someone else: the window tells of it
@@ -58,8 +58,8 @@ QtObject {
     function people(id) {
         const l = log[id]
         if (!l || !l.here) return []
-        const op = n => (l.ops || []).indexOf(n) >= 0
-        return l.here.map(n => ({ nick: n, here: true, op: op(n) })).concat(l.away.map(n => ({ nick: n, here: false, op: op(n) })))
+        const p = (n, here) => ({ nick: n, here: here, op: (l.ops || []).indexOf(n) >= 0, voice: (l.voices || []).indexOf(n) >= 0 })
+        return l.here.map(n => p(n, true)).concat(l.away.map(n => p(n, false)))
     }
     function person(nick, network) {
         const p = Fake.PEOPLE[nick]
@@ -93,11 +93,11 @@ QtObject {
         const found = Fake.DIRECTORY.find(c => idOf(c.network, c.name) === id)
         const src = known || found || { network: network, name: name, topic: "", people: 1 }
         if (log[id]) {}       // joined again (Undo): its lines and read place as they were
-        else if (known) log[id] = { lines: known.lines.map(line), read: known.read, here: known.here.slice(), away: known.away.slice(),
-                                    ops: (known.ops || []).slice() }
+        else if (known) log[id] = { lines: known.lines.map(line), read: known.read, here: known.here.map(mine), away: known.away.slice(),
+                                    ops: (known.ops || []).map(mine), voices: (known.voices || []).slice() }
         else log[id] = { lines: [{ from: me, text: "", time: new Date().toISOString(), kind: "join" }], read: 1, here: [me], away: [] }
         channels = channels.concat([{ id: id, name: src.name, network: network, networkName: networkName(network),
-                                      topic: src.topic, people: src.people }])
+                                      topic: src.topic, people: src.people, modes: src.modes || "nt" }])
         changed()
         return id
     }

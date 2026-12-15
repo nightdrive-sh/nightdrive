@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 import "Lines.js" as Lines
+import "Running.js" as Running
 
 // The conversation open (#5147): a channel or one person. Its name and what it is about at the top, the lines under it
 // (Lines.js: days, where the user left off, runs, joins folded), and the field to write in. With one person: a quiet
@@ -23,6 +24,9 @@ Item {
     signal peopleToggled()
     signal nickClicked(Item anchor, string nick)
     signal more(Item anchor)
+    signal help()                          // /help typed: the key sheet, where the commands are (#5205)
+    signal invite()                        // the channel's details' Invite someone…
+    function editTopic() { info.editTopic() }
 
     readonly property var ch: store.channel
     readonly property var person: store.conversation
@@ -212,7 +216,7 @@ Item {
             enabled: root.person ? root.person.here : root.ch !== null
             placeholder: root.person ? (root.person.here ? "Message " + root.person.nick : root.person.nick + " isn't here")
                        : root.ch ? "Message #" + root.ch.name.replace(/^#/, "") : ""
-            onSent: text => root.chat.send(root.id, text)
+            onSent: text => { if (Running.isHelp(text)) root.help(); else root.chat.send(root.id, text) }
         }
     }
 
@@ -222,6 +226,9 @@ Item {
         c: root.c
         chat: root.chat
         channel: root.ch
+        meOp: (root.chat.revision, !!root.ch && root.chat.meOp(root.ch.id))
+        onInvite: root.invite()
+        onFinished: composer.focusField()
         anchors.fill: parent
         cardX: header.nameItem.x - 18
         cardY: header.y + header.height + 6

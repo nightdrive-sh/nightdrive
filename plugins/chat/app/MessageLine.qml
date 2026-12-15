@@ -8,7 +8,8 @@ import "Nick.js" as Nick
 // IRC has no pictures), their name bold and how long ago faint on one line, the text a size up under it, and a thin line
 // between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
 // the column stays a readable width, centred, its text to the left. A line naming the user is tinted, with a bar in the
-// theme's colour; an action (/me) is one quiet line in italics. A click on the name or the mark: that person's menu.
+// theme's colour; an action (/me) is one quiet line in italics. A click on the name or the mark: that person's menu;
+// a right click anywhere on the line too (#5205), but on a link, whose own menu it is.
 Item {
     id: root
     required property QtObject c
@@ -22,6 +23,16 @@ Item {
     readonly property real textX: side + mark + 14
     readonly property bool action: line.kind === "action"
     implicitHeight: col.y + col.implicitHeight + (line.last ? 16 : 4)
+
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        enabled: !root.line.mine && !!root.line.from
+        onTapped: point => {
+            const at = body.mapFromItem(root, point.position.x, point.position.y)
+            if (body.linkAt(at.x, at.y)) return
+            root.nickClicked(root.line.head && !root.action ? nick : body, root.line.from)
+        }
+    }
 
     // Between runs: a post's line, where another post came just before (Lines.js' top)
     Rectangle {
@@ -82,6 +93,7 @@ Item {
             }
         }
         AppText {
+            id: body
             width: parent.width
             c: root.c
             content: root.action ? root.line.from + " " + root.line.text : root.line.text

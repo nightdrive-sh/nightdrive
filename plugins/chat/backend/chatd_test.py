@@ -303,9 +303,17 @@ class ChatdTest(Base):
             d.cmd(cmd="send", network="testa", target="#msgs", text="/frobnicate now")
             got = d.expect(lambda e: e["event"] == "failed", what="unknown command")
             self.assertIn("/frobnicate", got["why"])
+            self.assertIn("? lists the commands", got["why"], "pointed at the key sheet, not the whole list (#5205)")
             self.assertEqual(("testa", "#msgs"), (got.get("network"), got.get("target")), "told where it was typed (#5202)")
             d.cmd(cmd="send", network="testa", target="#msgs", text="//slash at the start")
             d.expect(lambda e: e["event"] == "msg" and e["text"] == "/slash at the start", what="// said as /")
+            # The channel's flags (+t, +s) and who is voiced are told, for the menus (#5205): asked at the join, then
+            # followed as the modes change. The first in a new channel is its op
+            d.expect(lambda e: e["event"] == "modes" and e["channel"] == "#msgs" and "t" in e["modes"], what="its flags")
+            d.cmd(cmd="send", network="testa", target="#msgs", text="/mode #msgs +s")
+            d.expect(lambda e: e["event"] == "modes" and "s" in e["modes"], what="+s followed")
+            d.cmd(cmd="send", network="testa", target="#msgs", text=f"/voice {dave}")
+            d.expect(lambda e: e["event"] == "names" and e.get("voices") == [dave], what="the voice followed")
             d.cmd(cmd="send", network="testa", target="#msgs", text="/join #msgs2")
             d.expect(lambda e: e["event"] == "joined" and e["channel"] == "#msgs2", 15, "/join")
             time.sleep(0.5)
@@ -523,7 +531,7 @@ class ChatdTest(Base):
         t = network.Tracked.__new__(network.Tracked)
         t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
         t.topics, t.names, t.away, t._names_in = {}, {}, set(), {}
-        t.ops, t._ops_in = {}, {}
+        t.ops, t._ops_in, t.voices, t._voices_in, t.modes = {}, {}, {}, {}, {}
         t._track(ircclient.parse(":irc.test 401 me nobody :No such nick/channel"))
         t._track(ircclient.parse(":irc.test 404 me #quiet :Cannot send to channel (+m)"))
         self.assertIn(("failed", {"target": "nobody", "why": "nobody isn't here, the message wasn't delivered"}), told)

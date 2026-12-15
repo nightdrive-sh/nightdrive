@@ -345,8 +345,9 @@ class Chatd:
                     for ln in out:
                         self.nets[key].do(self.nets[key].raw, ln)
             else:
-                said(f"Chat doesn't know /{word}: it knows {commands.HELP}. "
-                     "To send a line starting with /, begin it with //")
+                # Not the whole list (Jari, #5205): what a casual user wants is behind clicks; ? has the commands
+                said(f"Chat doesn't know /{word}. Most things are in a name's menu or the channel's details; "
+                     "? lists the commands.")
             return
         if text.startswith("//"):         # IRC's usual way to say a line that starts with /
             text = text[1:]

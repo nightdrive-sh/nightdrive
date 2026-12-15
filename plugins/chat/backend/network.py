@@ -59,6 +59,8 @@ class Tracked(ircclient.Session):
         self.opped = set()          # channels whose NAMES gave oneself an operator's mark
         self._names_in = {}         # channel -> nicks of a NAMES reply still coming
         self.ops, self._ops_in = {}, {}     # channel -> its operators' nicks (#5202), and a NAMES reply's still coming
+        self.voices, self._voices_in = {}, {}   # the same for its voiced (+v), for a name's menu (#5205)
+        self.modes = {}             # channel -> its flags ("nst"), for the channel's details (#5205)
         super().__init__(*a, **kw)
 
     def ischannel(self, t):
@@ -106,8 +108,9 @@ class Tracked(ircclient.Session):
             for ch, ns in self.names.items():
                 if m.nick in ns:
                     ns[ns.index(m.nick)] = p[0]
-                    if m.nick in self.ops.get(ch, ()):
-                        self.ops[ch] = (self.ops[ch] - {m.nick}) | {p[0]}
+                    for marked in (self.ops, self.voices):
+                        if m.nick in marked.get(ch, ()):
+                            marked[ch] = (marked[ch] - {m.nick}) | {p[0]}
                     self._emit_names(ch)
         elif c in ("332", "TOPIC") and len(p) > 1:
             ch = p[1] if c == "332" else p[0]
@@ -119,6 +122,8 @@ class Tracked(ircclient.Session):
                 self._names_in.setdefault(p[2], []).append(nick)
                 if op:
                     self._ops_in.setdefault(p[2], set()).add(nick)
+                if ops.split_name(n, self.isupport, ops.VOICE_MARKS)[1]:
+                    self._voices_in.setdefault(p[2], set()).add(nick)
                 # On Libera an empty channel registered by someone else can be joined too: ChanServ takes the op
                 # away, so a channel is new only with one's own @ (or more) in its NAMES
                 if nick.lower() == self.nick.lower() and op:
@@ -126,6 +131,7 @@ class Tracked(ircclient.Session):
         elif c == "366" and len(p) > 1:
             self.names[p[1]] = self._names_in.pop(p[1], [])
             self.ops[p[1]] = self._ops_in.pop(p[1], set())
+            self.voices[p[1]] = self._voices_in.pop(p[1], set())
             self._emit_names(p[1])
             if p[1].lower() in self.asked_join:
                 self.asked_join.discard(p[1].lower())
@@ -148,12 +154,16 @@ class Tracked(ircclient.Session):
             net.emit("failed", target=p[1], why=f"Couldn't send to {p[1]}: {p[-1]}")
         elif c == "MODE" and len(p) > 1 and self.ischannel(p[0]):     # a channel's mode set, /op'd: said there
             given = ops.changes(self.isupport, p[1], p[2:])
-            if given and p[0] in self.names:
+            voiced = ops.changes(self.isupport, p[1], p[2:], ops.VOICE_MARKS)
+            if (given or voiced) and p[0] in self.names:
                 # A MODE between NAMES's lines and its end goes to the reply still coming too, or 366 would undo it
                 pending = p[0] in self._names_in
-                for ch_ops, ns in ((self.ops, self.names[p[0]]),) + (((self._ops_in, self._names_in[p[0]]),) if pending else ()):
-                    ch_ops[p[0]] = ops.apply(ch_ops.get(p[0], set()), given, ns)
+                for done, coming, changed in ((self.ops, self._ops_in, given), (self.voices, self._voices_in, voiced)):
+                    for marked, ns in ((done, self.names[p[0]]),) + (((coming, self._names_in[p[0]]),) if pending else ()):
+                        marked[p[0]] = ops.apply(marked.get(p[0], set()), changed, ns)
                 self._emit_names(p[0])
+            if p[0] in self.modes:
+                self._flags(p[0], ops.flags(self.isupport, self.modes[p[0]], p[1], p[2:]))
             net.emit("msg", target=p[0], **{"from": m.nick or "The server"}, text="sets " + " ".join(p[1:]),
                      time=m.tags.get("time", ""), id=m.tags.get("msgid", ""), kind="note")
         # An owner's command refused (#5192): not an operator, no such name, an unknown mode. Not a JOIN's or a PART's
@@ -161,7 +171,11 @@ class Tracked(ircclient.Session):
         elif c in ("403", "442") and len(p) > 2 and p[1].lower() in self.typed:
             self.typed.discard(p[1].lower())
             net.emit("failed", why=f"{p[1]}: {p[-1]}")
-        elif c == "324" and len(p) > 2 and p[1].lower() in self.typed:    # /mode #chan asked: its modes, said there
+        elif c == "324" and len(p) > 2:      # its modes, asked at a join (#5205): kept; said there when /mode asked them
+            self._flags(p[1], ops.flags(self.isupport, "", p[2], p[3:]))
+            if p[1].lower() not in self.typed:
+                return
+            self.typed.discard(p[1].lower())
             net.emit("msg", target=p[1], **{"from": m.nick or "The server"}, text="modes are " + " ".join(p[2:]),
                      time=m.tags.get("time", ""), id=m.tags.get("msgid", ""), kind="note")
         elif c == "331" and len(p) > 1:         # /topic asked, and there is none
@@ -181,7 +195,13 @@ class Tracked(ircclient.Session):
     def _emit_names(self, channel):
         ns = self.names.get(channel, [])
         self.net.emit("names", channel=channel, nicks=self._shown(ns), away=sorted(self.away),
-                      ops=sorted(n for n in self.ops.get(channel, ()) if n in ns))
+                      ops=sorted(n for n in self.ops.get(channel, ()) if n in ns),
+                      voices=sorted(n for n in self.voices.get(channel, ()) if n in ns))
+
+    def _flags(self, channel, flags):
+        if self.modes.get(channel) != flags:
+            self.modes[channel] = flags
+            self.net.emit("modes", channel=channel, modes=flags)
 
     def _member(self, channel, nick, joined):
         ns = self.names.setdefault(channel, [])
@@ -190,6 +210,7 @@ class Tracked(ircclient.Session):
         elif not joined and nick in ns:
             ns.remove(nick)
             self.ops.get(channel, set()).discard(nick)
+            self.voices.get(channel, set()).discard(nick)
         self.net.emit("member", channel=channel, nick=nick, kind="join" if joined else "part")
 
     def _shown(self, nicks):
@@ -338,6 +359,7 @@ class Network(threading.Thread):
         self.emit("connected", nick=self.sess.nick)
         for ch in self.sess.channels():
             self.sess.send(f"NAMES {ch}")       # soju.im/no-implicit-names: who is here only when asked
+            self.sess.send(f"MODE {ch}")        # its flags (+t, +s), for the channel's details (#5205)
             self._history(ch)
         for t in self.sess.people():
             if self.d.closed(self.key, t["target"], t["latest"]) or t["target"].lower() in SERVICES:
@@ -428,6 +450,7 @@ class Network(threading.Thread):
             return
         self.sess.asked_join.add(channel.lower())
         self.sess.send(f"NAMES {channel}")
+        self.sess.send(f"MODE {channel}")
         self._history(channel)
 
     def part(self, channel):

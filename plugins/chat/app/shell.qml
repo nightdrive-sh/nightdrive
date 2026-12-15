@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "Running.js" as Running
 
 // Chat (#5146, #5147): channels and conversations with one person in one window, made easy for someone who has never
 // used IRC: no servers, no commands. The connection is IrcChat (#5149: soju on this computer, through
@@ -164,9 +165,31 @@ ShellRoot {
             menu.nick = nick
             menu.search = false
             const here = chat.person(nick, store.channel ? store.channel.network : "libera").here
+            // An operator's rows (#5205), only for one: what /op, /voice and /kick do, behind clicks
+            const ch = store.channel
+            const them = ch ? chat.people(ch.id).find(p => p.nick === nick) || null : null
             menu.open(anchor, [
                 { text: "Message", glyph: "message-circle", detail: here ? "" : "not here now", act: "message" },
-                { text: "Mention in the channel", glyph: "at-sign", act: "mention" }])
+                { text: "Mention in the channel", glyph: "at-sign", act: "mention" }]
+                .concat(ch ? Running.personRows(chat.meOp(ch.id), them) : []))
+        }
+        // A name's operator row picked: sent at once, but a removal asks first, with room for a reason
+        function runPerson(act, nick) {
+            const ch = store.channel
+            if (!ch) return
+            if (act !== "kick") { chat.command(ch.id, Running.command(act, ch.name, nick)); return }
+            opPrompt.okLabel = "Remove"
+            opPrompt.ask("Remove " + nick + " from " + ch.name + "?", "",
+                         reason => chat.command(ch.id, Running.command("kick", ch.name, nick, reason)), -1,
+                         "A reason, if you like: everyone there sees it. They can join again.")
+        }
+        function invite() {
+            const ch = store.channel
+            if (!ch) return
+            opPrompt.okLabel = "Invite"
+            opPrompt.ask("Invite someone to " + ch.name, "",
+                         name => { if (name) chat.command(ch.id, Running.command("invite", ch.name, "", name)) }, -1,
+                         "Their name on " + chat.networkName(ch.network) + ": they're told, and can join even where the channel asks an invite")
         }
         function rowMenu(anchor, id) {
             store.pick(id)
@@ -191,6 +214,9 @@ ShellRoot {
                 const m = chat.isMuted(store.picked)
                 rows.push({ text: m ? "Unmute notifications" : "Mute notifications", glyph: m ? "bell" : "bell-off", act: "mute", line: rows.length > 0 })
             }
+            // The topic, where one may set it (#5205): the channel's details open with its field
+            if (store.channel && Running.canTopic(chat.meOp(store.channel.id), store.channel.modes))
+                rows.push({ text: "Edit topic", glyph: "pencil", act: "topic", line: rows.length > 0 })
             if (name && name.reserved) rows.push({ text: "Show the password", glyph: "key-round", detail: chat.networkName(net), act: "password", net: net, line: rows.length > 0 })
             rows.push({ text: store.channel ? "Leave the channel" : "Close the conversation", glyph: "log-out", detail: "d", act: "leave", line: rows.length > 0 })
             menu.open(anchor, rows)
@@ -214,6 +240,10 @@ ShellRoot {
             function look(name: string): void { store.personLook = name }
             function people(shown: bool): void { panes.peopleWanted = shown }
             function info(shown: bool): void { conv.infoOpen = shown }       // a channel's details (#5182), for pictures
+            // A name's menu (by the people panel, or the conversation where it is hidden) and the topic's field, for
+            // pictures (#5205)
+            function person(name: string): void { win.nickMenu(panes.people ? peoplePanel : conv, name) }
+            function topic(): void { conv.editTopic() }
             function pane(where: string): void { panes.go(where) }
             function nick(name: string): void { welcome.nickField.text = name }
             function places(): void { welcome.next() }
@@ -323,6 +353,9 @@ ShellRoot {
                     onPeopleToggled: win.people()
                     onNickClicked: (anchor, nick) => win.nickMenu(anchor, nick)
                     onMore: anchor => win.moreMenu(anchor)
+                    // /help: the key sheet, its commands in plain words (#5205); any key closes it, as ? does
+                    onHelp: { sheet.shown = true; sideKeys.forceActiveFocus() }
+                    onInvite: win.invite()
                     field.keyFilter: e => {
                         if (e.key === Qt.Key_Escape) { win.toSide(); e.accepted = true }
                         else if (e.key === Qt.Key_PageDown) { conv.scroll(1); e.accepted = true }
@@ -357,6 +390,7 @@ ShellRoot {
                 }
             }
             PeoplePanel {
+                id: peoplePanel
                 visible: panes.people
                 Layout.preferredWidth: panes.onePane ? -1 : 230
                 Layout.fillWidth: panes.onePane
@@ -398,13 +432,17 @@ ShellRoot {
                 else if (item.act === "mute") chat.mute(store.picked, !chat.isMuted(store.picked))
                 else if (item.act === "bubbles" || item.act === "lines") store.personLook = item.act
                 else if (item.act === "unserver") chat.removeServer(item.net)
+                else if (item.act === "topic") conv.editTopic()
+                else if (["op", "deop", "voice", "devoice", "kick"].indexOf(item.act) >= 0) win.runPerson(item.act, nick)
             }
             // The keys back to the window's, unless a pick has put them in the field (picked comes after closed)
             onClosed: Qt.callLater(() => {
                 if (kind === "server") findView.focusField()
-                else if (!conv.field.typing) sideKeys.forceActiveFocus()
+                else if (!conv.field.typing && !opPrompt.visible && !conv.infoOpen) sideKeys.forceActiveFocus()
             })
         }
+        // An operator's question (#5205): a removal's reason, an invite's name
+        AppPrompt { id: opPrompt; behind: content; c: win.look; onClosed: win.toField() }
         AppPrompt { id: serverPrompt; behind: content; c: win.look; okLabel: "Add"; onClosed: findView.focusField() }
         AppLinkMenu { id: linkMenu; c: win.look; onCopied: toast.show("Copied the address") }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }

@@ -8,7 +8,7 @@ Plugins (tagged PREVIEW), which builds soju from source (Go 1.26 or later, a min
 apps; `chat demo` shows a made-up world instead, for pictures.
 
 - The sidebar has your channels in one list, whatever network each is on, then a small divider and your conversations with one person. A count is unread lines; a filled badge, a line naming you (or anything from one person). A network's name shows small only beside two channels with the same name.
-- A channel reads quietly, its messages as a feed's posts (a round mark with the initial, the name bold and how long ago, a line between people): joins and leaves folded into one line, one person's lines under one name, a New line where you left off, a divider for each day. A click on the channel's name shows its details (the whole topic, the network, how many are there). Users is a panel on the right (`w`, or its button): the channel's operators, who is talking now, who spoke earlier today, the rest and those away, each with how long since they last spoke (from the latest 100 lines and what came since); a click on a name messages that person. `/msg name words` in the field messages them too, `/join #channel` joins one, and `/me` says what you do; a channel's owner has `/mode`, `/topic`, `/op` and the rest ([Commands](#commands)); another command is said, never sent (`//` starts a line with `/`). Lines one sender sends together (a service's reply, a pasted block) are one bubble. Services' unasked notices (ChanServ's greeting, SaslServ's logins) don't open conversations: a greeting is a quiet line in its channel. One you write to (`/msg ChanServ …`) is a conversation like any.
+- A channel reads quietly, its messages as a feed's posts (a round mark with the initial, the name bold and how long ago, a line between people): joins and leaves folded into one line, one person's lines under one name, a New line where you left off, a divider for each day. A click on the channel's name shows its details (the whole topic, the network, how many are there). Users is a panel on the right (`w`, or its button): the channel's operators, who is talking now, who spoke earlier today, the rest and those away, each with how long since they last spoke (from the latest 100 lines and what came since); a click on a name (a right click on its row or line too) opens its menu: Message, Mention, and in a channel you run, the operator's rows ([Running a channel](#running-a-channel)). `/msg name words` in the field messages them too, `/join #channel` joins one, and `/me` says what you do; the rest are in [Commands](#commands) and `/help`; another command is said, never sent (`//` starts a line with `/`). Lines one sender sends together (a service's reply, a pasted block) are one bubble. Services' unasked notices (ChanServ's greeting, SaslServ's logins) don't open conversations: a greeting is a quiet line in its channel. One you write to (`/msg ChanServ …`) is a conversation like any.
 - A conversation with one person shows as bubbles, as a phone's messages; ⋯ › As a channel shows it as a channel does, to compare. It says when the other one isn't here (a message wouldn't reach them), and that it isn't end-to-end encrypted.
 - Find a channel (`/`, the + by the title): one search over every network, the biggest first, from a list of their channels fetched at most once a day (the first time takes up to a minute). Channels with fewer than three people aren't listed, but the first start's channels are always found. The word you search for is a channel's name too, on top (with or without its `#`): Enter joins it on the network you're on (Libera before any), or starts it if no one is there ([Your own channel](#your-own-channel)). On Libera a name with two hashes (`##rust`) is an unofficial channel about a topic, with no project behind it: that is its real name.
 - Other networks… (last in Find a channel) lists the networks Chat knows that you aren't on, each with what it is: pick one to see its channels, and join or start one there as on Libera. A server of your own… at their end takes an address (`irc.example.org`, or with its port, `irc.example.org:6697`), over TLS only. With a Hub every computer's Chat has it too. ⋯ (or `d`) on its row removes it, from every computer; one whose first connection never comes up goes by itself.
@@ -85,11 +85,18 @@ their networks, channels and reserved names the first time Chat opens, without a
 ### Your own channel
 
 - **Make it yours.** Join a channel no one is in (type its name in Find a channel, or `/join #name`): you're its operator while you stay, and a quiet line in it says so. To keep it when you're away, reserve your name first, then `/msg ChanServ REGISTER #name`: ChanServ's answers come in a conversation of their own.
-- **Not listed?** If ChanServ says the channel is secret (`+s`), `/mode #name -s` puts it in the network's list, and so in Chat's search.
+- **Not listed?** If ChanServ says the channel is secret (`+s`), turn on Visible in searches in its details (a click on its name): it is then in the network's list, and so in Chat's search.
+
+### Running a channel
+
+What an operator does is behind clicks; the commands do the same for those who know them.
+
+- **A name's menu** (a click on it, a right click on its row): Make operator or Remove operator, Give voice or Take voice, Remove from the channel (with a reason, if you like). Only an operator sees them.
+- **The channel's details** (a click on its name): Edit topic (`Enter` saves, `Esc` lets it be), where you may set it: an operator, or anyone where the channel lets everyone. An operator also has Visible in searches and Invite someone…. ⋯ › Edit topic opens the same field.
 
 ## Commands
 
-In the field (the channel open is the one meant when none is named):
+In the field (the channel open is the one meant when none is named); `/help` shows them with the keys:
 
 | Command | |
 | --- | --- |

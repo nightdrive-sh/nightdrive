@@ -40,6 +40,45 @@ class Marks(unittest.TestCase):
         self.assertEqual([("q", True)], ops.changes(sup, "+q", ["q"]))
 
 
+class VoicesAndFlags(unittest.TestCase):
+    """#5205: the voiced, for a name's menu (Give voice, Take voice), and the channel's flags, for its details (Edit
+    topic where +t lets one, Visible in searches as +s)."""
+    sup = {"PREFIX": "(qaohv)~&@%+", "CHANMODES": "beI,k,l,imnpst"}
+
+    def test_voice_marks(self):
+        self.assertEqual(("quill", True), ops.split_name("+quill", {}, ops.VOICE_MARKS))
+        self.assertEqual(("otso", True), ops.split_name("@+otso", {}, ops.VOICE_MARKS))
+        self.assertEqual(("otso", False), ops.split_name("@otso", {}, ops.VOICE_MARKS))
+        self.assertEqual([("quill", True), ("nova", False)],
+                         ops.changes(self.sup, "+vo-v", ["quill", "x", "nova"], ops.VOICE_MARKS))
+
+    def test_flags(self):
+        self.assertEqual("nt", ops.flags(self.sup, "", "+nt", []))
+        self.assertEqual("nst", ops.flags(self.sup, "nt", "+s", []))
+        self.assertEqual("n", ops.flags(self.sup, "nst", "-st", []))
+        # A key, a limit, a ban and an op take their parameters and aren't flags
+        self.assertEqual("mnt", ops.flags(self.sup, "", "+ntklbom", ["key", "10", "*!*@x", "otso"]))
+        self.assertEqual("t", ops.flags(self.sup, "t", "-l+v", ["quill"]))
+
+    def test_tracked(self):
+        told = []
+        net = type("N", (), {"me": "me", "info": {}, "emit": lambda self, ev, **kw: told.append((ev, kw))})()
+        t = network.Tracked.__new__(network.Tracked)
+        t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
+        t.topics, t.names, t.away, t._names_in, t.asked_join, t.opped, t.typed = {}, {}, set(), {}, set(), set(), set()
+        t.ops, t._ops_in, t.voices, t._voices_in, t.modes = {}, {}, {}, {}, {}
+        t._track(ircclient.parse(":irc.test 353 me = #x :@me +quill nova"))
+        t._track(ircclient.parse(":irc.test 366 me #x :End of /NAMES list."))
+        t._track(ircclient.parse(":irc.test 324 me #x +ntl 20"))
+        t._track(ircclient.parse(":me!m@h MODE #x +v-v+s nova quill"))
+        names = [kw for ev, kw in told if ev == "names"]
+        self.assertEqual(["quill"], names[0]["voices"])
+        self.assertEqual(["nova"], names[-1]["voices"])
+        self.assertEqual(["nt", "nst"], [kw["modes"] for ev, kw in told if ev == "modes"])
+        # Not typed: the 324 isn't said in the channel
+        self.assertFalse([kw for ev, kw in told if ev == "msg" and "modes are" in kw.get("text", "")])
+
+
 class Tracked(unittest.TestCase):
     def test_names_and_modes_tell_the_ops(self):
         told = []
@@ -47,7 +86,7 @@ class Tracked(unittest.TestCase):
         t = network.Tracked.__new__(network.Tracked)
         t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
         t.topics, t.names, t.away, t._names_in, t.asked_join, t.opped = {}, {}, set(), {}, set(), set()
-        t.ops, t._ops_in = {}, {}
+        t.ops, t._ops_in, t.voices, t._voices_in, t.modes = {}, {}, {}, {}, {}
 
         def last():
             return [kw for ev, kw in told if ev == "names"][-1]
@@ -75,7 +114,7 @@ class Tracked(unittest.TestCase):
         t = network.Tracked.__new__(network.Tracked)
         t.net, t.nick, t.isupport, t.joined = net, "me", {}, {}
         t.topics, t.names, t.away, t._names_in, t.asked_join, t.opped = {}, {"#x": []}, set(), {}, set(), set()
-        t.ops, t._ops_in = {}, {}
+        t.ops, t._ops_in, t.voices, t._voices_in, t.modes = {}, {}, {}, {}, {}
         t._track(ircclient.parse(":irc.test 353 me = #x :me nova"))
         t._track(ircclient.parse(":x!x@h MODE #x +o nova"))
         t._track(ircclient.parse(":irc.test 366 me #x :End of /NAMES list."))

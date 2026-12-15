@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "Fake.js" as Fake
 import "Nick.js" as Nick
+import "Running.js" as Running
 
 // The real connection (#5149), behind FakeChat's interface (its comment lists it), so the window doesn't change. It
 // runs ../backend/chatd.py and keeps what it tells in memory: chatd speaks to soju, which stays on the networks and
@@ -108,7 +109,7 @@ QtObject {
     function changed() { revision++ }
     function entry(network, target) {
         const id = idOf(network, target)
-        if (!log[id]) log[id] = { network: network, target: target, lines: [], read: 0, marker: "", ids: {}, names: [], away: [], ops: [] }
+        if (!log[id]) log[id] = { network: network, target: target, lines: [], read: 0, marker: "", ids: {}, names: [], away: [], ops: [], voices: [] }
         return log[id]
     }
 
@@ -134,15 +135,16 @@ QtObject {
             if (e.why) failed(e.why)
             changed(); break
         case "topic": patchChannel(net, e.channel, { topic: e.topic }); break
+        case "modes": patchChannel(net, e.channel, { modes: e.modes }); break      // its flags: +t, +s (#5205)
         case "names": {
             const l = entry(net, e.channel)
-            l.names = e.nicks; l.away = e.away; l.ops = e.ops || []
+            l.names = e.nicks; l.away = e.away; l.ops = e.ops || []; l.voices = e.voices || []
             patchChannel(net, e.channel, { people: e.nicks.length }); break
         }
         case "member": {
             const l = entry(net, e.channel)
             if (e.kind === "join" && l.names.indexOf(e.nick) < 0) l.names = l.names.concat([e.nick])
-            if (e.kind === "part") { l.names = l.names.filter(n => n !== e.nick); l.ops = l.ops.filter(n => n !== e.nick) }
+            if (e.kind === "part") { l.names = l.names.filter(n => n !== e.nick); l.ops = l.ops.filter(n => n !== e.nick); l.voices = l.voices.filter(n => n !== e.nick) }
             push(l, { from: e.nick, text: "", time: new Date().toISOString(), kind: e.kind })
             patchChannel(net, e.channel, { people: l.names.length }); break
         }
@@ -296,7 +298,7 @@ QtObject {
         if (!l) return []
         // One's own row (self): one's lines come under me even where the network gives another name (#5158)
         const own = (nickOn(l.network) || {}).nick || me
-        return l.names.map(n => ({ nick: n, here: l.away.indexOf(n) < 0, op: l.ops.indexOf(n) >= 0,
+        return l.names.map(n => ({ nick: n, here: l.away.indexOf(n) < 0, op: l.ops.indexOf(n) >= 0, voice: l.voices.indexOf(n) >= 0,
                                    self: n.toLowerCase() === own.toLowerCase(), was: (was[l.network] || {})[n.toLowerCase()] || [] }))
     }
     function person(nick, network) {
@@ -320,6 +322,19 @@ QtObject {
             return
         }
         cmd({ cmd: "send", network: l.network, target: l.target, text: text })
+    }
+    // One is the channel's operator: its menus offer what an operator does (#5205)
+    function meOp(id) { return people(id).some(p => p.self && p.op) }
+    // A line a menu's row sends (Running.js), as one typed in the channel; the demo does it to its made-up channel
+    function command(id, text) {
+        const l = log[id]
+        if (!l || !text) return
+        if (!demo) { cmd({ cmd: "send", network: l.network, target: l.target, text: text }); return }
+        const ch = channels.find(c => c.id === id) || {}
+        const d = Running.demo({ ops: l.ops, voices: l.voices, names: l.names, modes: ch.modes, topic: ch.topic }, text, me)
+        l.ops = d.ops; l.voices = d.voices; l.names = d.names
+        if (d.note) push(l, { from: "", text: d.note, time: new Date().toISOString(), kind: "note" })
+        patchChannel(l.network, l.target, { modes: d.modes, topic: d.topic, people: d.names.length })
     }
     function join(network, name) {
         addChannel(network, name)
@@ -391,11 +406,12 @@ QtObject {
         for (const c of f.channels) {
             const l = f.log[c.id]
             made[c.id] = { network: c.network, target: c.name, lines: l.lines, read: l.read, marker: "", ids: {},
-                           names: l.here.concat(l.away), away: l.away.slice(), ops: (l.ops || []).slice() }
+                           names: l.here.concat(l.away), away: l.away.slice(), ops: (l.ops || []).slice(),
+                           voices: (l.voices || []).slice() }
         }
         for (const c of f.conversations) {
             const l = f.log[c.id]
-            made[c.id] = { network: c.network, target: c.nick, lines: l.lines, read: l.read, marker: "", ids: {}, names: [], away: [], ops: [] }
+            made[c.id] = { network: c.network, target: c.nick, lines: l.lines, read: l.read, marker: "", ids: {}, names: [], away: [], ops: [], voices: [] }
         }
         log = made
         directory = Fake.DIRECTORY
