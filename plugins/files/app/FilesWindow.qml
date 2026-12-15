@@ -321,6 +321,10 @@ FloatingWindow {
     function selection() { return marked.length ? marked.map(r => r.path) : picked ? [picked.path] : [] }
     function selectionIds() { return marked.length ? marked.map(r => r.id) : picked ? [picked.id] : [] }
     function dragPaths(p) { return marks[p] === true ? marked.map(r => r.path) : [p] }
+    // A plain click on the list's or grid's free space lets go of the marks and the picked row too, as Finder and
+    // Nautilus do (#4949, #5189): nothing stays lit and the preview says nothing is picked. j k pick a row again from the
+    // top one in sight (AppLook.stepFrom)
+    function unpick() { marks = ({}); current = -1 }
     function letGo() {
         if (filter || filtering) endFilter()
         else if (marked.length) marks = ({})
