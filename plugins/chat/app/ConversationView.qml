@@ -43,7 +43,8 @@ Item {
         // The history came after the conversation opened (from soju, a moment later): where the user left off is
         // known only now. And one's own lines right after that place are read: no New line before what one just sent
         if (same && shownCount === 0 && msgs.length) readAt = chat.read(id)
-        while (readAt < msgs.length && msgs[readAt].from === chat.me) readAt++
+        // nor before a service's note (#5193): it isn't anything to read
+        while (readAt < msgs.length && (msgs[readAt].from === chat.me || msgs[readAt].kind === "note")) readAt++
         shownId = id
         shownCount = msgs.length
         lines = Lines.build(msgs, readAt, chat.me)

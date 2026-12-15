@@ -19,6 +19,12 @@ from reserve import SERVICES, Names
 READ_WAIT = 0.2          # seconds a read waits before the queue is looked at again
 CONNECT_WAIT = float(os.environ.get("CHAT_CONNECT_WAIT") or 120)   # a first connection: EFnet took 46 s (#5148)
 HISTORY = 100            # lines of history per channel or person, on connecting
+# Services that speak unasked (#5193): ChanServ's greeting on a join, SaslServ's login lines, MemoServ, Global's news.
+# Their words become a conversation only once the user has written to one (/msg ChanServ REGISTER …); until then a
+# line about a channel ("[#chan] Welcome …") is a quiet line in that channel, and the rest is dropped
+QUIET = {"chanserv", "saslserv", "memoserv", "operserv", "hostserv", "botserv", "global", "alis", "infoserv",
+         "groupserv", "helpserv", "statserv", "histserv"}
+_ABOUT = re.compile(r"\[([#&][^\]\s]+)\]\s*(.*)", re.S)
 _FORMAT = re.compile(r"\x03(\d{1,2}(,\d{1,2})?)?|[\x02\x0f\x11\x16\x1d\x1e\x1f]")   # mIRC colours and styles
 
 
@@ -137,6 +143,7 @@ class Network(threading.Thread):
         self.sess = None
         self.monitored = set()
         self.names = Names(self)
+        self.asked = set()      # the QUIET services the user has written to (or opened): shown as conversations
 
     @property
     def me(self):
@@ -160,6 +167,15 @@ class Network(threading.Thread):
             return None             # the server's own notices
         if m.nick.lower() in SERVICES or m.params[0].lower() in SERVICES:
             return None             # Chat's own words with NickServ and soju (history too): REGISTER has the password
+        who, to = m.nick.lower(), m.params[0].lower()
+        if to in QUIET:
+            self.asked.add(to)      # one's own line to a service (from here or another device): its answers show
+        elif who in QUIET and who not in self.asked and not sess.ischannel(to):
+            about = _ABOUT.match(text)
+            if not about:
+                return None
+            return {"target": about.group(1), "from": m.nick, "text": about.group(2), "time": m.tags.get("time", ""),
+                    "id": m.tags.get("msgid", ""), "kind": "note"}
         return {"target": sess.conversation(m.params[0], m.nick), "from": self.me if m.nick == sess.nick else m.nick,
                 "text": text, "time": m.tags.get("time", ""), "id": m.tags.get("msgid", ""), "kind": kind}
 
@@ -240,8 +256,11 @@ class Network(threading.Thread):
         for t in self.sess.people():
             if self.d.closed(self.key, t["target"], t["latest"]) or t["target"].lower() in SERVICES:
                 continue
+            lines = self._lines(t["target"])       # a QUIET service is asked once a line of one's own is among them
+            if t["target"].lower() in QUIET and t["target"].lower() not in self.asked:
+                continue
             self.emit("conversation", nick=t["target"], latest=t["latest"])
-            self._history(t["target"])
+            self._history(t["target"], lines)
             self.watch(t["target"])
         self.sess.send(f"WHOIS {self.sess.nick}")      # logged in? 330 tells (_track), whoever reserved the name
         self.nickname()
@@ -264,13 +283,19 @@ class Network(threading.Thread):
             except (OSError, ircclient.IRCError):
                 delay = min(delay * 2, 60)
 
-    def _history(self, target):
+    def _lines(self, target):
+        """A conversation's latest lines; a service's greetings before one's own first line to it are left out (the
+        quiet line they made in a channel is for when they come, not history's)."""
         lines = []
         for m in self.sess._batch(f"CHATHISTORY LATEST {target} * {HISTORY}", "chathistory"):
             if m.command in ("PRIVMSG", "NOTICE"):
                 ln = self.line(m, self.sess)
-                if ln:
+                if ln and ln["kind"] != "note":
                     lines.append(ln)
+        return lines
+
+    def _history(self, target, lines=None):
+        lines = self._lines(target) if lines is None else lines
         marker = self.sess.joined.get(target, "") if self.sess.ischannel(target) else self.sess.read_marker(target)
         self.emit("history", target=target, lines=lines, marker=marker)
 
@@ -292,6 +317,8 @@ class Network(threading.Thread):
         to a network that has labeled-response, which Libera's and hackint's servers don't, so a send can't know its
         own reply. The echo comes as any line does, and so does a 401 or 404 (_track tells them)."""
         ircclient.check_target(target)
+        if target.lower() in QUIET:
+            self.asked.add(target.lower())      # before its echo and the service's answer come
         for chunk in split(text, ircclient.MAX_TEXT - (9 if action else 0)):
             body = f"\x01ACTION {chunk}\x01" if action else chunk
             self.sess.send(f"PRIVMSG {target} :{body}")
@@ -307,8 +334,14 @@ class Network(threading.Thread):
             self.sess.send(f"MONITOR + {nick}")
 
     def talk(self, nick):
+        if nick.lower() in QUIET:
+            self.asked.add(nick.lower())        # opened by the user: what the service says shows there
         self.watch(nick)
         self._history(nick)
+
+    def untalk(self, nick):
+        """A conversation closed: a service in it speaks quietly again until the user writes to it."""
+        self.asked.discard(nick.lower())
 
     # -- one's own name on this network (#5158)
     @property

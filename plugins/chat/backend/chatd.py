@@ -305,6 +305,8 @@ class Chatd:
     def close(self, key, nick):
         self.state["closed"][f"{key}/{nick.lower()}"] = time.strftime("%Y-%m-%dT%H:%M:%S.999Z", time.gmtime())
         self._save()
+        if key in self.nets:
+            self.nets[key].do(self.nets[key].untalk, nick)
 
     # -- one's name on a network (#5158): reserved, or another where it is taken
     def name_cmd(self, cmd, key, value):

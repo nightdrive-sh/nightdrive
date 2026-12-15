@@ -65,6 +65,11 @@ class Lines(unittest.TestCase):
         self.assertEqual(out[2]["text"], "a, b and 1 others joined · d left")
         self.assertTrue(out[3]["head"])        # after the folded line, the name again
 
+    def test_a_services_note_is_a_quiet_line(self):
+        out = build([msg("10:00", "otso"), msg("10:01", "ChanServ", "Welcome to #x", "note"), msg("10:02", "otso")])
+        self.assertEqual(out[2], {"type": "events", "text": "ChanServ: Welcome to #x"})
+        self.assertTrue(out[3]["head"])
+
     def test_someone_who_came_and_went_is_told_once(self):
         out = build([msg("10:01", "a", "", "join"), msg("10:05", "a", "", "part")])
         self.assertEqual(out[-1], {"type": "events", "text": "a left"})

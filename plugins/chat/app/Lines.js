@@ -1,7 +1,7 @@
 .pragma library
 // A conversation's messages as the lines the window draws (#5147), so a channel reads quietly: a day's divider where
 // the day changes, the "New" line where the user left off, one person's messages in a row under one name, and joins and
-// leaves folded into one quiet line ("otso, lumi and 2 others joined"). Pure, for lines_test.py.
+// leaves folded into one quiet line ("otso, lumi and 2 others joined"), and a service's note ("ChanServ: Welcome …") as one. Pure, for lines_test.py.
 //
 //   build(messages, read, me, gap) → [{ type: "day", time } | { type: "new" } | { type: "events", text }
 //                                     | { type: "msg", from, text, time, kind, head, last, mine, pause, top }]
@@ -44,6 +44,8 @@ function build(messages, read, me, gap) {
         if (!day || !sameDay(day, at)) { flush(); close(); out.push({ type: "day", time: m.time }); day = at; prev = null }
         if (i === read && read > 0 && read < messages.length) { flush(); close(); out.push({ type: "new" }); prev = null }
         if (m.kind === "join" || m.kind === "part") { close(); held.push(m); return }
+        // A service's unasked word about the channel (ChanServ's greeting on a join, #5193): a quiet line of its own
+        if (m.kind === "note") { flush(); close(); out.push({ type: "events", text: m.from + ": " + m.text }); prev = null; return }
         flush()
         const head = !prev || prev.from !== m.from || at - new Date(prev.time) > most || m.kind === "action" || prev.kind === "action"
         if (head || !said || at - new Date(said.time) > 30 * 60000) close()
