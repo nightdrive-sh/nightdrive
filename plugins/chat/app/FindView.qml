@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 import "ChannelName.js" as ChannelName
+import "FindOrder.js" as FindOrder
 
 // Find a channel (#5147): one field, and the channels of every network the app knows under it, the biggest first,
 // each with what it is about and how many are there; the network only small, at the right. A channel already joined
@@ -10,6 +11,7 @@ import "ChannelName.js" as ChannelName
 // #5197: "hyprland" found nothing and offered only Add a server…, which asked for know-how at once. Now the word typed
 // is a channel's name too, on top: joined if it is there, made if not (one is then its operator; chatd says so in the
 // channel). On the networks one is on (Libera before any), unless a channel of exactly that name is among the found.
+// One of exactly that name found on another network comes first and takes Enter, the start a line under it (#5223).
 // Last, Other networks…: the networks Chat knows that one isn't on, each with what it is; picking one looks at its
 // channels alone (lookAt), the name typed then started there. A server of one's own (host:port) only at their end;
 // one added has ⋯ (or d on its row) to remove it (#5200).
@@ -46,17 +48,14 @@ Item {
             .map(k => Object.assign({ kind: "network", network: k }, chat.nets[k]))
         return l.filter(n => !n.own).concat(l.filter(n => n.own))
     }
+    // A channel of exactly the name typed, found on any network, first (#5223, FindOrder.js)
+    readonly property var order: FindOrder.arrange(field.text, typed && typed.name || "", starts, found)
     readonly property var rows: page === "networks" ? others.concat([{ kind: "server" }])
-                                                    : starts.concat(found).concat(onNet ? [] : [{ kind: "more" }])
+                                                    : order.rows.concat(onNet ? [] : [{ kind: "more" }])
     readonly property int count: rows.length
-    // Where Enter goes as one types: the biggest channel whose name has the word, as before, when there is one (a word
-    // half typed, "hypr", mustn't start #hypr); the name to join or start otherwise. It stays on top all the same
-    function firstPick() {
-        const q = field.text.trim().toLowerCase().replace(/^[#&]+/, "")
-        // That row itself, not the first found: one found by its topic alone may come before it (⌘K's Find, #5208)
-        const at = q ? found.findIndex(r => r.name.toLowerCase().indexOf(q) >= 0) : -1
-        return starts.length && at >= 0 ? starts.length + at : 0
-    }
+    // Where Enter goes as one types: a channel found of exactly that name; the biggest whose name has the word; the
+    // name to join or start (FindOrder.js)
+    function firstPick() { return order.first }
     signal picked(var channel)
     signal addServer()
     signal serverMenu(Item anchor, string network)
