@@ -20,7 +20,7 @@ Item {
     readonly property var levels: []
     readonly property var titles: ({})
     readonly property var parents: ({})
-    readonly property var row: ({ kind: "askclaude", name: "Ask Claude", glyph: "bot",
+    readonly property var row: ({ kind: "askclaude", name: "Ask Claude", glyph: "bot", keyHint: "Hyper Space",
                                   extra: "claude ai assistant request question prompt chat",
                                   summary: session.busy ? "working…" : session.unseen ? "answered" : undefined })
 

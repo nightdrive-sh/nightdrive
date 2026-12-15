@@ -38,6 +38,10 @@ Item {
         // settings pages: "Notifications" is not the ⌘Esc panel, Apps › "Firefox" not Hyper B
         if (it.kind === "nav" && (launcher.parents[it.target] === "settings" || launcher.parents[it.target] === "appsettings")) return ""
         const n = it.name.toLowerCase()
+        // keyHint as keys: the row's name has more than one ("Ask Claude": ⌘⌥Enter, Hyper Space), so it names the one
+        // to show, still only when SHORTCUTS.md has it under that name (#5172)
+        if (typeof it.keyHint === "string")
+            return keyList.some(k => k.name.toLowerCase() === n && k.keys.split(" / ")[0] === it.keyHint) ? it.keyHint : ""
         return keyIndex[n] || keyIndex[shortcutAliases[n] || ""] || ""
     }
 
