@@ -412,11 +412,17 @@ Singleton {
         }
     }
 
-    // A click on a popup: the app's default action if it has one, otherwise its window comes up (hypr/scripts/focus-app)
+    // A click on a popup: the app's default action if it has one, otherwise its window comes up (hypr/scripts/focus-app).
+    // With an action, a background app's window comes up too: the app would raise itself, but Hyprland ignores its
+    // activation (rules.lua, #5266) so that a new message doesn't show special:bg on its own
     function activate(p) {
         const def = p.n.actions.find(a => a.identifier === "default")
         if (!def) openApp(p.entry)
-        if (def) def.invoke()              // closes the notification unless the app marked it resident
+        if (def) {
+            def.invoke()                   // closes the notification unless the app marked it resident
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/focus-app", "--background",
+                                     p.entry.app, p.entry.entry, p.entry.wmclass || ""])
+        }
         if (p.n && !p.n.resident) p.n.dismiss()
         remove(p.uid)
     }

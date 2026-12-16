@@ -1,6 +1,8 @@
 -- Window and layer rules: which windows float, at what size, and the like. Required from hyprland.lua's
 -- WINDOW RULES section; its own file so hyprland.lua stays small.
 
+local HOME_DIR = os.getenv("HOME")
+
 hl.window_rule({
     name  = "suppress-maximize-events",
     match = { class = ".*" },
@@ -124,14 +126,35 @@ hl.window_rule({
     size  = "1000 700",
     center = true,
     no_screen_share = true,
-    suppress_event = "activate activatefocus",   -- must not raise itself (otherwise the special:bg background workspace shows up and covers the windows); ⌘P brings it up
 })
--- Telegram: same reason as 1Password, a background app that raises itself (opening it again, links); the launcher and ⌘W handle it
-hl.window_rule({
-    name  = "telegram",
-    match = { class = "^org\\.telegram\\.desktop$" },
-    suppress_event = "activate activatefocus",
-})
+-- Background apps (hypr/background-apps and its .local file: Deck, WhatsApp, Slack, Teams, Telegram, 1Password) never
+-- raise themselves. An activation request (a web app's new message, Telegram opened again) would otherwise focus the
+-- window, as misc.focus_on_activate does, and show special:bg over the windows, or pull the app onto the workspace (#5266).
+-- Their shortcut, the launcher and a click on their notification (quickshell/Notifs.qml, scripts/focus-app) bring them
+-- up instead; those don't go through activation. Read once per config load: a line added takes `hyprctl reload`, and
+-- applies to windows opened after it.
+do
+    local dir = HOME_DIR .. "/.config/hypr/"
+    local n = 0
+    for _, file in ipairs({ "background-apps", "background-apps.local" }) do
+        local f = io.open(dir .. file)
+        if f then
+            for line in f:lines() do
+                local class = line:match("^%s*[^#=][^=]-%s*=%s*(.-)%s*$")
+                if class and class ~= "" then
+                    n = n + 1
+                    hl.window_rule({
+                        name  = "background-app-" .. n,
+                        -- The file's regexes are searches (bash =~, jq test), Hyprland's must match the whole class
+                        match = { class = ".*(?:" .. class .. ").*" },
+                        suppress_event = "activate activatefocus",
+                    })
+                end
+            end
+            f:close()
+        end
+    end
+end
 
 -- Notifications (quickshell/NotificationPopups.qml): what's behind the translucent cards is blurred. ignore_alpha: only
 -- where a card is (not the gaps between them or the rounded corners' outside)
