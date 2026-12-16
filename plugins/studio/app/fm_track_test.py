@@ -56,7 +56,7 @@ ShellRoot {
             out.undone = song.track.fm
             // A track that is FM without its controls (a hand-edited song): the first turn fills in the rest
             song.open({ tracks: [{ id: 3, kind: "fm", notes: [] }] }, "/nonexistent/y.studio")
-            rec.knob(1, 127)
+            rec.knob(5, 127)                              // the sixth: Tone (Soft–Metallic)
             out.filled = song.track.fm
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
