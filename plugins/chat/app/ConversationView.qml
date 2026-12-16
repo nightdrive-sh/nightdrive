@@ -97,6 +97,7 @@ Item {
         if (i > 0) list.positionViewAtIndex(i, ListView.Center)
         else if (further) list.positionViewAtBeginning()
         else list.positionViewAtEnd()
+        pinned = atEnd()                // the one left may have been, and a view placed where it was emits nothing
         if (visible) chat.seen(id)
         settled = msgs.length > 0
         placing = false
@@ -127,6 +128,7 @@ Item {
         list.positionViewAtIndex(n, ListView.Beginning)
         const item = list.itemAtIndex(n)
         if (item) list.contentY = Math.min(item.y + p.off, list.originY + list.contentHeight - list.height)
+        pinned = atEnd()
         if (visible) chat.seen(id)
         settled = true
         placing = false
@@ -137,7 +139,8 @@ Item {
     // This conversation's place now: its top message and how far past the top, or null at the end
     function keepPlace(cid) {
         if (chat.demo || !cid || cid !== shownId || !settled || placing || seeking || !lines.length || list.count !== lines.length) return
-        if (atEnd()) { places.put(cid, null); return }
+        // Following the end (pinned) is the end, though a row laid out late left the view short of it (#5240)
+        if (pinned || atEnd()) { places.put(cid, null); return }
         let i = Math.max(0, list.indexAt(list.width / 2, list.contentY + 1))
         while (i < lines.length && lines[i].type !== "msg") i++
         const item = i < lines.length ? list.itemAtIndex(i) : null
@@ -150,7 +153,13 @@ Item {
     ReadingPlace { id: places }
     Timer { id: placeSoon; interval: 400; onTriggered: root.keepPlace(root.id) }
     property bool pinned: true          // at the end when last scrolled: kept there as the view's height changes
-    function atEnd() { return list.atYEnd || list.contentHeight <= list.height }
+    // Still following once the call comes (a scroll meanwhile let go of it)
+    function followEnd() { if (pinned && !atEnd()) { list.positionViewAtEnd(); countBelow() } }
+    // A pixel's slack: a fractional scale leaves contentY a hair above the bottom
+    function atEnd() {
+        return list.atYEnd || list.contentHeight <= list.height
+            || list.contentY >= list.originY + list.contentHeight + list.bottomMargin - list.height - 1
+    }
 
     // The messages under the view's foot, on the ↓ ball (#5228)
     property int below: 0
@@ -289,6 +298,9 @@ Item {
                 onContentYChanged: { root.nearTop(); root.countBelow(); placeSoon.restart(); if (!glide.running) root.pinned = root.atEnd() }
                 // A card over the field (NameCard, the person away) shortens the view: one at the end stays there
                 onHeightChanged: { if (root.pinned && root.settled) Qt.callLater(list.positionViewAtEnd); root.countBelow() }
+                // A row whose height comes only after it is placed (a burst's wrapped lines, #5240) grows the content
+                // under a view put at its end: it follows, else the last line is left under the field with the ↓
+                onContentHeightChanged: if (root.pinned && root.settled && !root.placing && !glide.running) Qt.callLater(root.followEnd)
                 // A short conversation sits at the foot, by the field, as in every messages app
                 topMargin: Math.max(0, height - contentHeight)
                 model: root.lines
