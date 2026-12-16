@@ -11,6 +11,10 @@ mod demo;
 mod drums;
 mod dsp;
 mod engine;
+mod fm;
+mod fm_map;
+#[cfg(test)]
+mod fm_test;
 mod fx;
 mod instrument;
 mod launchkey;

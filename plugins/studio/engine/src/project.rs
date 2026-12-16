@@ -99,6 +99,8 @@ pub enum Kind {
     Synth,
     Drums,
     Sampled,
+    /// Studio's FM synth (fm.rs), its controls in `fm`
+    Fm,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -116,6 +118,8 @@ pub struct Track {
     pub synth: SynthParams,
     /// Sampled: the knobs over the SoundFont's instrument
     pub sound: SoundParams,
+    /// Fm: its controls (a song from before it has none: the defaults)
+    pub fm: FmParams,
     pub volume: f32,
     pub pan: f32,
     pub reverb: f32,
@@ -137,6 +141,7 @@ impl Default for Track {
             program: 0,
             synth: SynthParams::default(),
             sound: SoundParams::default(),
+            fm: FmParams::default(),
             volume: 0.8,
             pan: 0.0,
             reverb: 0.15,
@@ -156,6 +161,7 @@ impl Track {
             Kind::Synth => "synth".into(),
             Kind::Drums => format!("drums:{}", self.kit),
             Kind::Sampled => format!("sampled:{}", self.program),
+            Kind::Fm => "fm".into(),
         }
     }
 }
@@ -243,5 +249,48 @@ pub struct SoundParams {
 impl Default for SoundParams {
     fn default() -> Self {
         SoundParams { bright: 1.0, resonance: 0.0, attack: 0.0, release: 0.0, drive: 0.0, tune: 0.5 }
+    }
+}
+
+/// The FM synth's controls, each 0–1 and named for what is heard, as the synth's are (fm_map.rs turns them into four
+/// operators' ratios, indices and envelopes). The defaults are an electric piano.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FmParams {
+    /// Soft → metallic (how hard the modulators drive: the brightness)
+    pub tone: f32,
+    /// Struck → held → swelling (the envelope)
+    pub shape: f32,
+    /// Harmonic → bell-like (the operators' ratios)
+    pub bell: f32,
+    /// Short → long (how long it rings)
+    pub length: f32,
+    /// Soft → hard (the attack's brightness: a hammer, a tine's ping)
+    pub bite: f32,
+    /// One voice → two detuned apart in stereo
+    pub width: f32,
+    /// Still → wobbling (vibrato and tremolo)
+    pub motion: f32,
+    // Under More
+    pub glide: f32,
+    #[serde(deserialize_with = "int")]
+    pub octave: i32,
+    pub mono: bool,
+}
+
+impl Default for FmParams {
+    fn default() -> Self {
+        FmParams {
+            tone: 0.3,
+            shape: 0.12,
+            bell: 0.0,
+            length: 0.55,
+            bite: 0.55,
+            width: 0.35,
+            motion: 0.25,
+            glide: 0.0,
+            octave: 0,
+            mono: false,
+        }
     }
 }

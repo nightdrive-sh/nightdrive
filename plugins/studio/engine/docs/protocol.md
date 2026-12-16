@@ -19,7 +19,12 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 
 - Times are in beats from the song's start. Keys are MIDI notes. `loopEnd` 0 means the whole song is the loop.
 - `kind` is `synth` (Studio's synth, its controls in `synth`), `drums` (`kit`: `808`, `909`, `lofi`, or `gm:N` for the
-  SoundFont's drum kit N) or `sampled` (`program`: a General MIDI program, 0–127, its knobs in `sound`).
+  SoundFont's drum kit N), `sampled` (`program`: a General MIDI program, 0–127, its knobs in `sound`) or `fm` (Studio's
+  FM synth, its controls in `fm`).
+- `fm`, an FM track's controls, each 0–1 but `octave`: `tone` (0.3, soft to metallic), `shape` (0.12, struck to held to
+  swelling), `bell` (0, harmonic to bell-like), `length` (0.55), `bite` (0.55, the attack's hardness), `width` (0.35),
+  `motion` (0.25, vibrato and tremolo), `glide` (0), `octave` (0, −3 to 3) and `mono` (false). Left out, a key is at
+  its default; a song from before it has none and loads as it was.
 - `sound`, a sampled track's knobs, each 0–1: `bright` (1, a low-pass after the instrument; 1 leaves it out),
   `resonance` (0), `attack` (0, up to 3 s), `release` (0, up to 5 s added to the instrument's own), `drive` (0) and `tune`
   (0.5; 0 and 1 a semitone flat and sharp). At these defaults the instrument plays exactly as the SoundFont has it, so a
@@ -66,7 +71,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 
 ## Its version
 
-`protocol` in `ready` is a number, now 3 (2: a sampled track's `sound`; 3: `soundfont`), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 4 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

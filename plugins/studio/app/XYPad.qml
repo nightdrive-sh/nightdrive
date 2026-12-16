@@ -1,14 +1,20 @@
 import QtQuick
 
-// The synth's main control: a square to drag a dot round. Left to right goes from dark to bright, bottom to top from a
-// short pluck to a long swelling pad: two controls at once, so the sound's character is found in one gesture. The
-// sound under the dot is drawn behind it (SoundPreview), and played while dragging.
+// The synth's main control (and the FM synth's): a square to drag a dot round. Left to right goes from dark to bright
+// (soft to metallic), bottom to top from a short pluck to a long swelling pad: two controls at once, so the sound's
+// character is found in one gesture. The sound under the dot is drawn behind it (the picture given as its child:
+// SoundPreview, FmPreview), and played while dragging.
 Item {
     id: pad
     required property QtObject c
-    property real xValue: 0.5               // Bright
+    property real xValue: 0.5               // Bright (the FM synth's Tone)
     property real yValue: 0.3               // Shape
-    property alias preview: preview
+    // What each way does, in words: up and down, left and right, and what the pad as a whole sets
+    property string up: "↑ Pad"
+    property string down: "↓ Pluck"
+    property string across: "Dark ← → Bright"
+    property string sets: "Sets brightness and shape"
+    default property alias picture: holder.data
     signal moved(real x, real y)
     signal started()
     signal finished()
@@ -19,19 +25,18 @@ Item {
         color: Qt.rgba(0, 0, 0, 0.25)
         border.color: area.pressed ? pad.c.primary : pad.c.line
     }
-    SoundPreview {
-        id: preview
+    Item {
+        id: holder
         anchors.fill: parent; anchors.margins: 10; anchors.topMargin: 22; anchors.bottomMargin: 22
-        c: pad.c
         opacity: 0.55
     }
     // What each way does, along the edges, clear of the picture: up and down on the left, dark and bright at the foot,
     // and what the pad as a whole sets at the top right, as the knobs beside it are other controls
     Repeater {
         model: [
-            { t: "↑ Pad", left: true, top: true }, { t: "↓ Pluck", left: true, top: false },
-            { t: "Sets brightness and shape", left: false, top: true },
-            { t: "Dark ← → Bright", left: false, top: false }
+            { t: pad.up, left: true, top: true }, { t: pad.down, left: true, top: false },
+            { t: pad.sets, left: false, top: true },
+            { t: pad.across, left: false, top: false }
         ]
         delegate: Text {
             required property var modelData

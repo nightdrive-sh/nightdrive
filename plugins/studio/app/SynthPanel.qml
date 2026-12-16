@@ -2,19 +2,23 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import "presets.js" as Presets
+import "fm_presets.js" as FmPresets
 
 // Studio's synth, as the picked track has it: the pad (Bright × Shape), the presets to start from, and five plain-word
 // knobs (Knob.qml: each an amount, so a round control rather than a slider's length; the MIDI keyboard's eight knobs
-// turn the same values, Recorder.qml). More holds what fine-tunes it (sub, resonance, glide, octave, mono). Each change is heard at once: a short
-// note plays after it (unless the song is playing), so turning a control is listening to it.
+// turn the same values, Recorder.qml). More holds what fine-tunes it (sub, resonance, glide, octave, mono). Each change
+// is heard at once: a short note plays after it (unless the song is playing), so turning a control is listening to it.
+// With `fm` it is the FM synth's (#5289), laid out the same: the pad Tone × Shape, its presets (fm_presets.js), Bell,
+// Length, Width, Motion and Bite, and glide, octave and mono under More. `synth` is then the track's `fm`.
 Item {
     id: panel
     required property QtObject c
     clip: true
     property var synth: null
+    property bool fm: false
     property bool playing: false
     property bool more: false
-    objectName: "synthPanel"             // shell.qml's showMore (pictures over IPC)
+    objectName: fm ? "fmPanel" : "synthPanel"   // shell.qml's showMore (pictures over IPC)
     signal edit(var changes)
     signal started()
     signal finished()
@@ -28,7 +32,29 @@ Item {
     }
     Timer { id: hearSoon; interval: 120; onTriggered: panel.audition() }
 
-    readonly property var nearest: synth ? Presets.nearest(synth) : ({ name: "", exact: false })
+    readonly property var presets: fm ? FmPresets.LIST : Presets.LIST
+    readonly property var macros: fm ? FmPresets.MACROS : Presets.MACROS
+    readonly property var nearest: synth ? Presets.nearest(synth, presets, macros, fm ? "fm" : "synth")
+                                         : ({ name: "", exact: false })
+    readonly property var knobList: fm ? [
+        { k: "bell", label: "Bell", from: "Harmonic", to: "Bell", reset: 0 },
+        { k: "length", label: "Length", from: "Short", to: "Long", reset: 0.55 },
+        { k: "width", label: "Width", from: "Thin", to: "Wide", reset: 0.35 },
+        { k: "motion", label: "Motion", from: "Still", to: "Wobbly", reset: 0.25 },
+        { k: "bite", label: "Bite", from: "Soft", to: "Hard", reset: 0.55 },
+        { k: "glide", label: "Glide", from: "None", to: "Slow", reset: 0, more: true }
+    ] : [
+        { k: "wave", label: "Wave", from: "Smooth", to: "Buzzy", reset: 0.67 },
+        { k: "length", label: "Length", from: "Short", to: "Long", reset: 0.5 },
+        { k: "width", label: "Width", from: "Thin", to: "Wide", reset: 0.3 },
+        { k: "motion", label: "Motion", from: "Still", to: "Wobbly", reset: 0 },
+        { k: "bite", label: "Bite", from: "Clean", to: "Snappy", reset: 0.3 },
+        { k: "sub", label: "Sub", from: "None", to: "Deep", reset: 0, more: true },
+        { k: "resonance", label: "Resonance", from: "Soft", to: "Ringing", reset: 0.2, more: true },
+        { k: "glide", label: "Glide", from: "None", to: "Slow", reset: 0, more: true }
+    ]
+    // The pad's across: the synth's Brightness, the FM synth's Tone (how hard its modulators drive)
+    readonly property string xKey: fm ? "tone" : "bright"
 
     RowLayout {
         anchors.fill: parent
@@ -38,12 +64,22 @@ Item {
             Layout.preferredWidth: Math.min(260, panel.height * 1.35)
             Layout.fillHeight: true
             c: panel.c
-            xValue: panel.synth ? panel.synth.bright : 0.5
+            xValue: panel.synth ? panel.synth[panel.xKey] : 0.5
             yValue: panel.synth ? panel.synth.shape : 0.3
-            preview.synth: panel.synth
+            up: panel.fm ? "↑ Swell" : "↑ Pad"
+            down: panel.fm ? "↓ Struck" : "↓ Pluck"
+            across: panel.fm ? "Soft ← → Metallic" : "Dark ← → Bright"
+            sets: panel.fm ? "Sets tone and shape" : "Sets brightness and shape"
             onStarted: panel.started()
             onFinished: panel.finished()
-            onMoved: (x, y) => { panel.edit({ bright: x, shape: y }); if (!panel.playing) hearSoon.restart() }
+            onMoved: (x, y) => {
+                const o = { shape: y }
+                o[panel.xKey] = x
+                panel.edit(o)
+                if (!panel.playing) hearSoon.restart()
+            }
+            SoundPreview { anchors.fill: parent; visible: !panel.fm; c: panel.c; synth: panel.fm ? null : panel.synth }
+            FmPreview { anchors.fill: parent; visible: panel.fm; c: panel.c; fm: panel.fm ? panel.synth : null }
         }
 
         ColumnLayout {
@@ -58,7 +94,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: 6
                 Repeater {
-                    model: Presets.LIST
+                    model: panel.presets
                     delegate: Chip {
                         required property var modelData
                         c: panel.c
@@ -67,7 +103,8 @@ Item {
                         near: !panel.nearest.exact && panel.nearest.name === modelData.name
                         onClicked: {
                             panel.started()
-                            panel.edit(JSON.parse(JSON.stringify(modelData.synth)))
+                            // A whole setting: an FM preset's left-out controls at their defaults
+                            panel.edit(panel.fm ? FmPresets.full(modelData.fm) : JSON.parse(JSON.stringify(modelData.synth)))
                             panel.finished()
                             if (!panel.playing) hearSoon.restart()
                         }
@@ -78,7 +115,7 @@ Item {
                     text: "⚄ Vary"
                     onClicked: {
                         panel.started()
-                        panel.edit(Presets.vary(panel.synth, 0.12))
+                        panel.edit(Presets.vary(panel.synth, 0.12, panel.macros))
                         panel.finished()
                         if (!panel.playing) hearSoon.restart()
                     }
@@ -90,20 +127,11 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
                 // Each knob's share of the row, so More's eight still fit on one line in a wide window (from ~1340)
-                readonly property int count: panel.more ? 8 : 5
+                readonly property int count: panel.more ? panel.knobList.length : 5
                 readonly property real knobWidth: Math.max(74, Math.min(84, (width - spacing * (count - 1)) / count))
                 readonly property bool oneRow: knobWidth * count + spacing * (count - 1) <= width
                 Repeater {
-                    model: [
-                        { k: "wave", label: "Wave", from: "Smooth", to: "Buzzy", reset: 0.67 },
-                        { k: "length", label: "Length", from: "Short", to: "Long", reset: 0.5 },
-                        { k: "width", label: "Width", from: "Thin", to: "Wide", reset: 0.3 },
-                        { k: "motion", label: "Motion", from: "Still", to: "Wobbly", reset: 0 },
-                        { k: "bite", label: "Bite", from: "Clean", to: "Snappy", reset: 0.3 },
-                        { k: "sub", label: "Sub", from: "None", to: "Deep", reset: 0, more: true },
-                        { k: "resonance", label: "Resonance", from: "Soft", to: "Ringing", reset: 0.2, more: true },
-                        { k: "glide", label: "Glide", from: "None", to: "Slow", reset: 0, more: true }
-                    ]
+                    model: panel.knobList
                     delegate: Knob {
                         required property var modelData
                         visible: !modelData.more || panel.more
@@ -127,7 +155,7 @@ Item {
                 spacing: 6
                 Text {
                     Layout.rightMargin: 12
-                    text: panel.more ? "Less" : "More: sub, resonance, glide, octave, mono"
+                    text: panel.more ? "Less" : panel.fm ? "More: glide, octave, mono" : "More: sub, resonance, glide, octave, mono"
                     font.family: panel.c.font; font.pixelSize: Theme.size.small
                     color: moreHover.hovered ? panel.c.accent : panel.c.faint
                     HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }

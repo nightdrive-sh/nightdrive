@@ -1,4 +1,5 @@
 import QtQuick
+import "fm_presets.js" as FmPresets
 
 // The song being made: its data (the project as the engine reads it, engine/docs/protocol.md), which track is picked, undo and
 // redo, and every change to it. A change goes to the engine at once (the whole song, or one track while a control is
@@ -106,13 +107,14 @@ QtObject {
             synth: { wave: 0.67, bright: 0.55, shape: 0.3, length: 0.5, width: 0.3, motion: 0, bite: 0.3,
                      sub: 0, resonance: 0.2, glide: 0, octave: 0, mono: false },
             sound: soundDefaults(),
+            fm: FmPresets.full({}),
             volume: 0.8, pan: 0, reverb: 0.15, delay: 0, mute: false, solo: false, notes: []
         }
     }
 
     function addTrack(kind) {
         const p = clone(project)
-        const names = { synth: "Synth", drums: "Drums", sampled: "Instrument" }
+        const names = { synth: "Synth", drums: "Drums", sampled: "Instrument", fm: "FM" }
         const t = newTrack(kind, names[kind])
         t.id = nextId()
         p.tracks.push(t)
@@ -175,6 +177,15 @@ QtObject {
         const s = Object.assign(soundDefaults(), p.tracks[i].sound || {})
         for (const k in changes) s[k] = changes[k]
         p.tracks[i].sound = s
+        apply(p, i)
+    }
+
+    // An FM track's controls (FmPanel.qml); one without them yet (a synth track turned FM) starts from the defaults
+    function setFm(i, changes) {
+        const p = clone(project)
+        const s = FmPresets.full(p.tracks[i].fm || {})
+        for (const k in changes) s[k] = changes[k]
+        p.tracks[i].fm = s
         apply(p, i)
     }
 

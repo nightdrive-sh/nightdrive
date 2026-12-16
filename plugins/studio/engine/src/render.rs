@@ -24,12 +24,16 @@ pub fn render(p: &Project, bank: Option<Arc<SoundBank>>) -> Vec<f32> {
     let mut song = p.clone();
     song.tempo = song.tempo.clamp(TEMPO_MIN, TEMPO_MAX);
     let p = &song.clone();
-    // A sampled track's Release lengthens its notes' tails by up to 5 s: room for the longest
+    // A sampled track's Release lengthens its notes' tails by up to 5 s, and an FM track's bell or pad rings for its
+    // own release (up to ~10 s at the longest Length): room for the longest
     let extra = p
         .tracks
         .iter()
-        .filter(|t| t.kind == Kind::Sampled)
-        .map(|t| crate::sampled_shape::release_extra(&t.sound) as f64)
+        .map(|t| match t.kind {
+            Kind::Sampled => crate::sampled_shape::release_extra(&t.sound) as f64,
+            Kind::Fm => (crate::fm_map::map(&t.fm).release as f64 - 1.0).max(0.0),
+            _ => 0.0,
+        })
         .fold(0.0, f64::max);
     let tail_secs = TAIL_SECS + extra;
     let tail_beats = tail_secs * p.tempo / 60.0;

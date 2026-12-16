@@ -4,8 +4,8 @@ import Quickshell.Io
 import qs
 import qs.kit
 
-// Studio, Nightdrive's music app: notes drawn with a pencil on tracks, played by Studio's own synth, drum machines and a
-// SoundFont's instruments (README.md). This file is only the window and its engine; Studio.qml is what's in it.
+// Studio, Nightdrive's music app: notes drawn with a pencil on tracks, played by Studio's own synth and FM synth, drum
+// machines and a SoundFont's instruments (README.md). This file is only the window and its engine; Studio.qml is what's in it.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -51,8 +51,11 @@ ShellRoot {
                 k.turn(dy, fine)
                 return k.value
             }
-            // The synth's More (sub, resonance, glide, octave, mono) open or shut, for pictures
-            function showMore(on: bool): void { const p = win.findNamed(studio, "synthPanel"); if (p) p.more = on }
+            // The synth's More (sub, resonance, glide, octave, mono), or the FM synth's, open or shut, for pictures
+            function showMore(on: bool): void {
+                const p = win.findNamed(studio, "synthPanel") || win.findNamed(studio, "fmPanel")
+                if (p) p.more = on
+            }
             // The bottom panel scrolled to x in a window too narrow for it, for pictures of its right side
             // The visible offer of better sounds clicked (#5290), for checks and pictures: false with none on show
             function getSounds(): bool { const o = win.findNamed(studio, "betterSounds"); if (o) o.start(); return o !== null }

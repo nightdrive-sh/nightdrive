@@ -30,24 +30,28 @@ var LIST = [
 ]
 
 // The same sound, a little different: each control nudged by up to `amount` either way. Pressed a few times, it walks
-// away from where it started, so a sound close to the one wanted can be found by ear.
-function vary(s, amount) {
+// away from where it started, so a sound close to the one wanted can be found by ear. `macros`: another instrument's
+// controls (fm_presets.js), else the synth's.
+function vary(s, amount, macros) {
+    var ms = macros || MACROS
     var out = {}
     for (var k in s) out[k] = s[k]
-    for (var i = 0; i < MACROS.length; i++) {
-        var m = MACROS[i]
+    for (var i = 0; i < ms.length; i++) {
+        var m = ms[i]
         out[m] = Math.max(0, Math.min(1, s[m] + (Math.random() * 2 - 1) * amount))
     }
     return out
 }
 
-// The preset whose controls are closest to these: its name shows, dimmed, once a sound has been turned away from it
-function nearest(s) {
+// The preset whose controls are closest to these: its name shows, dimmed, once a sound has been turned away from it.
+// `list`, `macros` and `key`: another instrument's presets (fm_presets.js: LIST, MACROS, "fm"), else the synth's.
+function nearest(s, list, macros, key) {
+    var ls = list || LIST, ms = macros || MACROS, kk = key || "synth"
     var best = null, bestD = 1e9
-    for (var i = 0; i < LIST.length; i++) {
+    for (var i = 0; i < ls.length; i++) {
         var d = 0
-        for (var j = 0; j < MACROS.length; j++) d += Math.pow(LIST[i].synth[MACROS[j]] - s[MACROS[j]], 2)
-        if (d < bestD) { bestD = d; best = LIST[i] }
+        for (var j = 0; j < ms.length; j++) d += Math.pow(ls[i][kk][ms[j]] - s[ms[j]], 2)
+        if (d < bestD) { bestD = d; best = ls[i] }
     }
     return { name: best ? best.name : "", exact: bestD < 1e-6 }
 }

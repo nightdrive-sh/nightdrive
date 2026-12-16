@@ -5,7 +5,7 @@ import qs.kit
 import "TrackColors.js" as TrackColors
 
 // Studio's window, inside: the tracks on the left, the transport over the pencil's roll, and the picked track's sound
-// (its synth, kit or instrument, and its mix) below. It holds the song (Song.qml) and talks to the engine (Engine.qml,
+// (its synth, FM synth, kit or instrument, and its mix) below. It holds the song (Song.qml) and talks to the engine (Engine.qml,
 // given by shell.qml); the parts it lays out only show and signal.
 Item {
     id: studio
@@ -357,8 +357,21 @@ Item {
                         onFinished: song.endGesture()
                         onAudition: studio.audition(60, 100)
                     }
+                    // The FM synth: the same panel, its own controls (#5289)
+                    SynthPanel {
+                        visible: studio.track !== null && studio.track.kind === "fm"
+                        fm: true
+                        Layout.fillWidth: true; Layout.fillHeight: true
+                        c: studio.look
+                        synth: studio.track ? studio.track.fm || null : null
+                        playing: studio.engine.playing
+                        onEdit: changes => song.setFm(song.picked, changes)
+                        onStarted: song.beginGesture()
+                        onFinished: song.endGesture()
+                        onAudition: studio.audition(60, 100)
+                    }
                     SoundPicker {
-                        visible: studio.track !== null && studio.track.kind !== "synth"
+                        visible: studio.track !== null && (studio.track.kind === "drums" || studio.track.kind === "sampled")
                         Layout.fillWidth: true; Layout.fillHeight: true
                         c: studio.look
                         track: studio.track

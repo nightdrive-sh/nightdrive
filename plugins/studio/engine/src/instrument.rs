@@ -1,7 +1,8 @@
-// What every instrument of a track does (Studio's synth, a drum kit, a SoundFont instrument), and how a track's settings
+// What every instrument of a track does (Studio's synth, its FM synth, a drum kit, a SoundFont instrument), and how a track's settings
 // pick one.
 use crate::drums::{self, DrumMachine};
-use crate::project::{Kind, SoundParams, SynthParams, Track};
+use crate::fm::Fm;
+use crate::project::{FmParams, Kind, SoundParams, SynthParams, Track};
 use crate::sampled::{Sampled, SoundBank};
 use crate::synth::Synth;
 
@@ -15,6 +16,8 @@ pub trait Instrument: Send {
     fn set_synth(&mut self, _p: &SynthParams) {}
     /// A sampled track's knobs; the other instruments have none
     fn set_sound(&mut self, _p: &SoundParams) {}
+    /// The FM synth's controls
+    fn set_fm(&mut self, _p: &FmParams) {}
 }
 
 /// A track's instrument, built anew when its kind, kit or program changes (Track::instrument_key). Without the
@@ -22,6 +25,7 @@ pub trait Instrument: Send {
 pub fn build(t: &Track, sr: f32, bank: Option<&SoundBank>) -> Box<dyn Instrument> {
     match t.kind {
         Kind::Synth => Box::new(Synth::new(&t.synth, sr)),
+        Kind::Fm => Box::new(Fm::new(&t.fm, sr)),
         Kind::Drums => match drums::sampled_kit(&t.kit) {
             Some(program) => match bank {
                 Some(b) => Box::new(Sampled::new(b, sr, program, true)),

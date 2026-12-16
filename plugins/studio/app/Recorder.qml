@@ -2,7 +2,8 @@ import QtQuick
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
-// controls, or a sampled track's first six (SoundKnobs.qml). The engine says which of the eight knobs a control change
+// controls, an FM synth's (in the same places: Bell where Wave is, Tone where Dark–Bright is), or a sampled track's
+// first six (SoundKnobs.qml). The engine says which of the eight knobs a control change
 // is (an Akai MPK Mini's CC 70–77, or 1–8 on an mk2, where another keyboard's mod wheel is CC 1: #5286), in the order
 // the panel shows. A control surface's buttons (a Launchkey MK3's in its DAW mode, #5288) pick the track before or after,
 // and its transport goes to the window as transport(): play (Play and Stop as Space), stop, record, restart.
@@ -18,6 +19,9 @@ QtObject {
     readonly property var knobs: ["wave", "length", "width", "motion", "bite", "bright", "shape", "sub"]
     // A sampled track's: the seventh and eighth knob turn nothing there
     readonly property var soundKnobs: ["bright", "resonance", "attack", "release", "drive", "tune"]
+    // An FM synth's in the same places: its five on screen (Bell, Length, Width, Motion, Bite), its pad's two ways
+    // (Soft–Metallic, Struck–Swell), then Glide
+    readonly property var fmKnobs: ["bell", "length", "width", "motion", "bite", "tone", "shape", "glide"]
 
     signal transport(string button)
 
@@ -80,12 +84,13 @@ QtObject {
         const t = song.track
         if (n === null || n === undefined || n < 0 || n > 7 || !t) return
         const sampled = t.kind === "sampled"
-        if (t.kind !== "synth" && !(sampled && n < soundKnobs.length)) return
+        if (t.kind !== "synth" && t.kind !== "fm" && !(sampled && n < soundKnobs.length)) return
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
         const o = {}
-        o[(sampled ? soundKnobs : knobs)[n]] = value / 127
+        o[(sampled ? soundKnobs : t.kind === "fm" ? fmKnobs : knobs)[n]] = value / 127
         if (sampled) song.setSound(song.picked, o)
+        else if (t.kind === "fm") song.setFm(song.picked, o)
         else song.setSynth(song.picked, o)
     }
 }

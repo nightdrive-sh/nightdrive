@@ -4,8 +4,8 @@ import qs
 import qs.kit
 import "TrackColors.js" as TrackColors
 
-// The sidebar: the song's tracks (a double click renames one), buttons to add a synth, a drum or a recorded-instrument
-// track, and the MIDI keyboards found.
+// The sidebar: the song's tracks (a double click renames one), buttons to add a synth, an FM synth, a drum or a
+// recorded-instrument track, and the MIDI keyboards found.
 AppSidebar {
     id: side
     property var tracks: []
@@ -22,7 +22,7 @@ AppSidebar {
     titleY: c.top - (c.compact ? 0 : 2) - 2
     spacing: 2
 
-    readonly property var glyphs: ({ synth: "audio-waveform", drums: "drum", sampled: "piano" })
+    readonly property var glyphs: ({ synth: "audio-waveform", drums: "drum", sampled: "piano", fm: "bell-electric" })
     property int editing: -1
 
     // The menu of track i as a right click on its row opens it (IPC trackMenu, for checks and screenshots)
@@ -79,6 +79,7 @@ AppSidebar {
         Layout.fillWidth: true
         spacing: 5
         Chip { c: side.c; text: "Synth"; onClicked: side.add("synth") }
+        Chip { c: side.c; text: "FM"; onClicked: side.add("fm") }
         Chip { c: side.c; text: "Drums"; onClicked: side.add("drums") }
         Chip { c: side.c; text: "Instrument"; onClicked: side.add("sampled") }
     }

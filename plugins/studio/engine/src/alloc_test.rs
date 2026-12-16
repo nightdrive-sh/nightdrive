@@ -170,3 +170,48 @@ fn a_sampled_tracks_knobs_turn_and_play_without_allocating() {
         control.sweep();
     }
 }
+
+#[test]
+fn fm_voices_play_and_turn_without_allocating() {
+    let sr = 48000.0;
+    let (ce, ee) = engine::link();
+    let mut engine = Engine::new(sr, ee, Arc::new(Shared::default()));
+    let mut control = Control::new(ce, sr, None);
+    // More notes than its sixteen voices, so some are taken from others, and a mono FM bass gliding
+    let mut t = track(1, Kind::Fm, "808", &[48, 52, 55, 60, 64, 67, 72, 76, 79, 84, 88, 91, 60, 64, 67, 72, 76, 79]);
+    for n in t.notes.iter_mut() {
+        n.t *= 0.1;
+        n.len = 4.0;
+    }
+    let mut bass = track(2, Kind::Fm, "808", &[36, 38, 41, 43]);
+    bass.fm.mono = true;
+    bass.fm.glide = 0.3;
+    control.set_project(&song(vec![t.clone(), bass]));
+    control.send(Cmd::Play(0.0));
+    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+    for _ in 0..8 {
+        engine.render(&mut l, &mut r);
+    }
+    for (i, k) in ["tone", "shape", "bell", "length", "bite", "width", "motion", "mono"].iter().enumerate() {
+        let v = 0.2 + 0.1 * i as f32;
+        match *k {
+            "tone" => t.fm.tone = v,
+            "shape" => t.fm.shape = v,
+            "bell" => t.fm.bell = v,
+            "length" => t.fm.length = v,
+            "bite" => t.fm.bite = v,
+            "width" => t.fm.width = v,
+            "motion" => t.fm.motion = v,
+            _ => t.fm.mono = true,
+        }
+        control.set_track(&t);
+        let (allocs, frees) = count(|| {
+            for _ in 0..40 {
+                engine.render(&mut l, &mut r)
+            }
+        });
+        assert_eq!((allocs, frees), (0, 0), "{k} turned: allocations and frees on the audio thread");
+        assert!(l.iter().any(|v| v.abs() > 1e-4), "{k}: the FM voices are playing");
+        control.sweep();
+    }
+}
