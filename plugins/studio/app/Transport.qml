@@ -18,6 +18,7 @@ Item {
     property real peak: 0
     signal play()
     signal stop()
+    signal restart()
     signal record()
     signal setTempo(real bpm)
     signal setGrid(real beats)
@@ -49,6 +50,13 @@ Item {
             keys: "Space"
             tipAlign: "left"
             onClicked: bar.playing ? bar.stop() : bar.play()
+        }
+        AppIconButton {
+            c: bar.c
+            glyph: "skip-back"
+            tip: "Play from the start (or the loop's start)"
+            keys: "⏎"
+            onClicked: bar.restart()
         }
         AppIconButton {
             visible: bar.canRecord

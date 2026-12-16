@@ -84,6 +84,14 @@ Item {
         if (engine.playing) { stop(); return }
         engine.send({ cmd: "play", from: marker })
     }
+    // Enter, as in Logic: from the loop's start when there is a loop (the engine's own test, Project::loop_range), else
+    // from the song's start, playing or not. The marker goes there too, so the bar and the next Play agree.
+    function restart() {
+        const p = project
+        const looped = p && p.loopEnd > p.loopStart + 0.01 && p.loopEnd <= p.bars * p.beatsPerBar
+        marker = looped ? Math.max(0, p.loopStart) : 0
+        engine.send(engine.playing ? { cmd: "locate", beat: marker } : { cmd: "play", from: marker })
+    }
     function stop() {
         engine.send({ cmd: "stop" })
         if (recorder.on) recorder.stop()
@@ -169,6 +177,7 @@ Item {
         const k = e.key, t = e.text
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { sheet.pressed(e); return }
         if (k === Qt.Key_Space) play()
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) restart()   // a field with focus (a name) takes it first
         else if (k === Qt.Key_Home) { marker = 0; if (!engine.playing) engine.send({ cmd: "locate", beat: 0 }) }
         else if (k === Qt.Key_Up || t === "k") song.pick(song.picked - 1)
         else if (k === Qt.Key_Down || t === "j") song.pick(song.picked + 1)
@@ -224,6 +233,7 @@ Item {
                 peak: studio.engine.peak
                 onPlay: studio.play()
                 onStop: studio.stop()
+                onRestart: studio.restart()
                 onRecord: studio.record()
                 onSetTempo: bpm => song.setSong({ tempo: bpm })
                 onSetGrid: g => studio.grid = g

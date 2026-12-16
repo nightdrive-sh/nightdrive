@@ -16,6 +16,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | Ctrl scroll, `+` `−` | Zoom |
 | `1`–`4` | Grid: 1/4, 1/8, 1/16, 1/32 |
 | `Space` | Play from the marker, or stop. Stopping twice silences everything |
+| `Enter` | Play from the start, or from the loop's start when there is a loop, playing or not |
 | `r` | Record the MIDI keyboard into the track |
 | ↑ ↓ | Pick a track. `m` mutes it, `s` solos it |
 | Right click a track | Its menu: mute, solo, rename, duplicate, move up or down, delete |

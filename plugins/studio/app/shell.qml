@@ -29,6 +29,9 @@ ShellRoot {
             target: "studio"
             function play(): void { studio.play() }
             function stop(): void { studio.stop() }
+            function restart(): void { studio.restart() }
+            // For checks: where the song plays, or the marker when it doesn't
+            function position(): string { return JSON.stringify({ playing: studio.engine.playing, beat: studio.engine.beat, marker: studio.marker }) }
             function newSong(): void { studio.newSong() }
             function songs(): void { studio.openSongs() }
             function openSettings(): void { studio.showSettings = true }

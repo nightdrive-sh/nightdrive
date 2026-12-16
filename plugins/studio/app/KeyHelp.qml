@@ -15,6 +15,7 @@ QtObject {
             ["1 2 3 4", "Grid: 1/4, 1/8, 1/16, 1/32"]] },
         { title: "Playing", keys: [
             ["Space", "Play from the marker, or stop (twice: silence everything)"],
+            ["⏎", "Play from the start, or the loop's start (as in Logic)"],
             Shared.like("ends", "Home", "Marker to the start"),
             ["r", "Record the MIDI keyboard into the track, from the marker"],
             ["l", "Take the loop away (drag on the bar numbers for one)"]] },
