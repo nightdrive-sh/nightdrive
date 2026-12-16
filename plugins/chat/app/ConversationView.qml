@@ -235,7 +235,7 @@ Item {
     readonly property real columnMax: bubbles ? 760 : 720
     function colLeft(w) { return Math.max(26, Math.min((w - columnMax) / 2, header.nameItem.x)) }
     function colSpan(w) { return Math.max(0, Math.min(columnMax, w - colLeft(w) - 26)) }
-    // Up to the header too (where the history begins, #5234): it sits above the first line, before y 0
+    // Up to the header too (an older page loading, #5234): it sits above the first line, before y 0
     function scroll(pages) {
         const top = list.originY - list.topMargin, bottom = list.originY + list.contentHeight - list.height
         list.contentY = Math.max(top, Math.min(bottom, list.contentY + pages * list.height * 0.85))
@@ -304,20 +304,21 @@ Item {
                 // A short conversation sits at the foot, by the field, as in every messages app
                 topMargin: Math.max(0, height - contentHeight)
                 model: root.lines
-                // Where the history begins, or an older page coming (#5234), quietly at the top; then, in a conversation
-                // with one person, the calm word about privacy, where it scrolls away. The top line keeps its height either
-                // way, so the lines don't move when a page comes
+                // An older page coming (#5234), quietly at the top; then, in a conversation with one person, the calm
+                // word about privacy, where it scrolls away. While older pages remain, the top line keeps its room
+                // whether one is loading or not, so the lines don't move when a page comes; at the history's start it
+                // takes none, the first line at the top (no "history begins" line, Jari #5265)
                 header: Item {
                     width: list.width
                     height: begins.height + (root.person ? privacy.height + 20 : 0)
                     Text {
                         id: begins
-                        width: list.width; height: 30
+                        readonly property bool older: (root.chat.revision, !!root.chat.hasOlder && root.shownCount > 0
+                                                       && (root.chat.loadingOlder(root.id) || root.chat.hasOlder(root.id)))
+                        width: list.width; height: older ? 30 : 0
                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                         textFormat: Text.PlainText
-                        text: (root.chat.revision, !root.chat.hasOlder || root.shownCount <= 0 ? ""
-                               : root.chat.loadingOlder(root.id) ? "Loading earlier messages…"
-                               : root.chat.hasOlder(root.id) ? "" : "The history begins here")
+                        text: (root.chat.revision, older && root.chat.loadingOlder(root.id) ? "Loading earlier messages…" : "")
                         font.family: root.c.font; font.pixelSize: Theme.size.caption
                         color: root.c.faint
                     }
