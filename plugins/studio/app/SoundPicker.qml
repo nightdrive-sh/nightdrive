@@ -51,11 +51,12 @@ Item {
                 }
             }
         }
+        // Only what the user can't see for themselves: how the grid is played is left to trying it (and the key sheet)
         Text {
             Layout.fillWidth: true
+            visible: !picker.soundfont
             wrapMode: Text.Wrap
-            text: "Click a cell for a hit, drag along a row to paint hits on every step. Right button or a double click takes one away."
-                + (picker.soundfont ? "" : "  The recorded kits need a SoundFont (install.sh puts one in).")
+            text: "The recorded kits need a SoundFont (install.sh puts one in)."
             font.family: picker.c.font; font.pixelSize: Theme.size.small; color: picker.c.faint
         }
         BetterSounds {

@@ -72,7 +72,6 @@ Item {
             up: panel.fm ? "↑ Swell" : "↑ Pad"
             down: panel.fm ? "↓ Struck" : "↓ Pluck"
             across: panel.fm ? "Soft ← → Metallic" : "Dark ← → Bright"
-            sets: panel.fm ? "Sets tone and shape" : "Sets brightness and shape"
             onStarted: panel.started()
             onFinished: panel.finished()
             onMoved: (x, y) => {

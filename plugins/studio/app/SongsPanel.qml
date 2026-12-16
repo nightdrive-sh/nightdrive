@@ -53,10 +53,4 @@ AppPanel {
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
     }
-    Text {
-        width: parent.width
-        wrapMode: Text.Wrap
-        text: "Songs are saved as you go, in " + panel.folder + ". Export makes a WAV file beside them."
-        font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.faint
-    }
 }

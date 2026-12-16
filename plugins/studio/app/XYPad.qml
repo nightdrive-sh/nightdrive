@@ -12,11 +12,10 @@ Item {
     // Where a MIDI keyboard's knob for either way is while it hasn't caught the value (Recorder.qml), or -1: a faint line
     property real xGhost: -1
     property real yGhost: -1
-    // What each way does, in words: up and down, left and right, and what the pad as a whole sets
+    // What each way does, in words: up and down, left and right
     property string up: "↑ Pad"
     property string down: "↓ Pluck"
     property string across: "Dark ← → Bright"
-    property string sets: "Sets brightness and shape"
     default property alias picture: holder.data
     signal moved(real x, real y)
     signal started()
@@ -33,12 +32,10 @@ Item {
         anchors.fill: parent; anchors.margins: 10; anchors.topMargin: 22; anchors.bottomMargin: 22
         opacity: 0.55
     }
-    // What each way does, along the edges, clear of the picture: up and down on the left, dark and bright at the foot,
-    // and what the pad as a whole sets at the top right, as the knobs beside it are other controls
+    // What each way does, along the edges, clear of the picture: up and down on the left, dark and bright at the foot
     Repeater {
         model: [
             { t: pad.up, left: true, top: true }, { t: pad.down, left: true, top: false },
-            { t: pad.sets, left: false, top: true },
             { t: pad.across, left: false, top: false }
         ]
         delegate: Text {
