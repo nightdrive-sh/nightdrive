@@ -5,13 +5,15 @@ import Quickshell.Io
 // start one, or a new session. It is part of the bar's sessions (Settings › Bottom bar › Claude sessions). With no
 // sessions this is all they have on the left, so it says what it is: "New session". Quiet (Theme.dim) as Inbox's empty mailbox,
 // in the accent colour while its panel is open. `qs ipc call sessionsbar newMenu` opens or closes it, as a click does.
+// Its + and name are as big as Ask Claude's robot and name at the bar's other end (SessionsAsk.qml), so the bar's two ends
+// read as a pair: smaller, it looked like a footnote (#5238).
 Rectangle {
     id: btn
     required property var bar             // SessionsBar
     readonly property bool labelled: bar.sessions.length === 0
     readonly property int pad: 9
-    readonly property int iconW: 16
-    readonly property int labelGap: 6
+    readonly property int iconW: 19   // as SessionsAsk's robot
+    readonly property int labelGap: 7
 
     width: pad + iconW + (labelled ? labelGap + label.implicitWidth : 0) + pad
     radius: 6
@@ -32,7 +34,7 @@ Rectangle {
         anchors { left: icon.right; leftMargin: btn.labelGap; verticalCenter: parent.verticalCenter }
         text: "New session"
         color: icon.color
-        font { family: Theme.font; pixelSize: Theme.size.small }
+        font { family: Theme.font; pixelSize: Theme.size.body }   // as Ask Claude's name
     }
     MouseArea {
         id: area
