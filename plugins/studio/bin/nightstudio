@@ -1,5 +1,5 @@
 #!/bin/bash
-# nightstudio [open | render SONG.studio OUT.wav | install | update | uninstall | restart | quit | log]: Studio, Nightdrive's music app.
+# nightstudio [open | render SONG.studio OUT.wav | bench [SONG] | install | update | uninstall | restart | quit | log]: Studio, Nightdrive's music app.
 # Its window (app/, a Quickshell config of its own) runs the sound engine (engine/, `nightstudio-engine serve`) as its child.
 # install builds the engine into ~/.local/bin and puts Studio among the desktop's apps; update builds it again only when
 # engine/ changed since (nightdrive update runs it); render makes a WAV of a song without the window. Songs are kept in the
@@ -92,6 +92,7 @@ engine() {
 case ${1:-open} in
   render)   [[ $# -eq 3 ]] || { echo "usage: nightstudio render SONG.studio OUT.wav" >&2; exit 2; }
             exec "$(engine)" render "$2" "$3" ;;
+  bench)    exec "$(engine)" bench "${@:2}" ;;   # the engine's speed: engine/docs/performance.md
   install)  move_over; ((MOVED_IN)) || install_app ;;
   update)   move_over && update_app ;;
   uninstall) uninstall_app ;;

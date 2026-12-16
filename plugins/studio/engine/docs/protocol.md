@@ -60,6 +60,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"cmd": "songs", "path": DIR}` | The `.studio` files in a folder: answered by `songs` |
 | `{"cmd": "export", "path": P, "project": SONG}` | Render the song (once through, with the effects' tails) to a 16-bit WAV, on a thread of its own: answered by `exported` |
 | `{"cmd": "soundfont"}` | Look for the SoundFont again (one downloaded into Studio's folder): answered by `soundfont`, after which the window sends the project, building every track's instrument anew with it |
+| `{"cmd": "stats"}` | The audio thread's numbers: answered by `stats` |
 | `{"cmd": "quit"}` | Quit |
 
 ## Events
@@ -75,7 +76,18 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"ev": "loaded", "path", "project"}` | A song read |
 | `{"ev": "saved", "path"}`, `{"ev": "exported", "path"}` | Done |
 | `{"ev": "songs", "songs": [{path, name, modified}]}` | Newest first |
+| `{"ev": "stats", "sampleRate", "callbacks", "frames", "avgUs", "worstUs", "load", "over", "errors"}` | The answer to `stats`, counted since the output opened: its callbacks, their average time and the longest since the last `stats`, `load` the share of the sound's time spent rendering it, `over` callbacks that took longer than their buffer lasts (each an underrun, heard as a click), `errors` the output's. Without an output only `sampleRate` |
 | `{"ev": "error", "message"}` | Something failed, in words to show |
+
+## When the sound output goes
+
+The engine watches its output: when its callbacks stop for 3 s (a sound card gone, PipeWire restarted) it sends an
+`error` saying so and exits, and the window starts it again, which opens the output anew and sends the song back. An
+engine that started without an output (its `ready` has `audio.ok` false) looks for one every 5 s and does the same once
+one opens. A MIDI input unplugged with keys down lets them go, with their `midi` `off` events, as if they were released.
+
+`STUDIO_AUDIO=null` plays into nothing on a clock of its own instead of a sound card: a test window or a measurement
+without sound still plays, its playhead moving. `nightstudio-engine bench --live` uses it.
 
 ## Its version
 

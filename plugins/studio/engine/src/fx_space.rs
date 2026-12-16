@@ -140,6 +140,8 @@ const SIZE_MAX: f32 = 1.35;
 /// The wet sound's level: Freeverb's combs add up loud, and the more the longer they ring, so what goes in is scaled
 /// by the combs' power gain (each 1/(1 − g²)) too, and a long hall isn't far louder than a room
 const REVERB_IN: f32 = 0.075;
+/// Samples run through one comb before the next (a track's effects get 32 at a time: fx_chain.rs)
+const RUN: usize = 64;
 
 fn decay_secs(k: &Knobs) -> f32 {
     let d = k[1].clamp(0.0, 1.0);
@@ -188,7 +190,17 @@ impl TrackReverb {
         };
         let (cl, al) = side(0.0);
         let (cr, ar) = side(SPREAD);
-        TrackReverb { sr, combs: [cl, cr], alls: [al, ar], damp: 0.3, input: REVERB_IN * 0.1, dry: Ramp::at(1.0), wet: Ramp::at(0.0), mix_to: 0.0, fresh: true }
+        TrackReverb {
+            sr,
+            combs: [cl, cr],
+            alls: [al, ar],
+            damp: 0.3,
+            input: REVERB_IN * 0.1,
+            dry: Ramp::at(1.0),
+            wet: Ramp::at(0.0),
+            mix_to: 0.0,
+            fresh: true,
+        }
     }
 }
 
@@ -223,28 +235,45 @@ impl Effect for TrackReverb {
         self.dry.begin(d, n);
         self.wet.begin(w, n);
         let damp = self.damp;
-        for i in 0..n {
-            let input = (l[i] + r[i]) * 0.5 * self.input;
-            let mut out = [0f32; 2];
-            for (side, o) in out.iter_mut().enumerate() {
-                let mut acc = 0.0;
-                for c in self.combs[side].iter_mut() {
-                    let y = c.line.read(c.len);
-                    c.store = flush(y * (1.0 - damp) + c.store * damp);
-                    c.line.write(input + c.store * c.feedback);
-                    acc += y;
+        // Each comb's distance worked out once a run rather than on every sample, and the eight combs of a side
+        // still side by side on each sample, as their chains don't wait on each other (#5317)
+        for (l, r) in l.chunks_mut(RUN).zip(r.chunks_mut(RUN)) {
+            let m = l.len();
+            let mut input = [0f32; RUN];
+            for i in 0..m {
+                input[i] = (l[i] + r[i]) * 0.5 * self.input;
+            }
+            let mut out = [[0f32; RUN]; 2];
+            for (side, acc) in out.iter_mut().enumerate() {
+                let combs = &mut self.combs[side];
+                let mut taps = [(0usize, 0f32); COMBS.len()];
+                for (t, c) in taps.iter_mut().zip(combs.iter()) {
+                    *t = c.line.tap(c.len);
+                }
+                for i in 0..m {
+                    let mut sum = 0.0;
+                    for (c, &tap) in combs.iter_mut().zip(taps.iter()) {
+                        let y = c.line.read_at(tap);
+                        c.store = flush(y * (1.0 - damp) + c.store * damp);
+                        c.line.write(input[i] + c.store * c.feedback);
+                        sum += y;
+                    }
+                    acc[i] = sum;
                 }
                 for (b, j) in self.alls[side].iter_mut() {
-                    let y = b[*j];
-                    b[*j] = flush(acc + y * 0.5);
-                    *j = (*j + 1) % b.len();
-                    acc = y - acc;
+                    for a in acc[..m].iter_mut() {
+                        let y = b[*j];
+                        b[*j] = flush(*a + y * 0.5);
+                        *j = crate::fx_mod::wrap(*j + 1, b.len());
+                        *a = y - *a;
+                    }
                 }
-                *o = acc;
             }
-            let (dg, wg) = (self.dry.next(), self.wet.next());
-            l[i] = l[i] * dg + out[0] * wg;
-            r[i] = r[i] * dg + out[1] * wg;
+            for i in 0..m {
+                let (dg, wg) = (self.dry.next(), self.wet.next());
+                l[i] = l[i] * dg + out[0][i] * wg;
+                r[i] = r[i] * dg + out[1][i] * wg;
+            }
         }
         self.dry.end();
         self.wet.end();

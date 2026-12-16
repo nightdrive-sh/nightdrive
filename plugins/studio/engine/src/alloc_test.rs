@@ -3,51 +3,12 @@
 use crate::control::Control;
 use crate::engine::{self, Cmd, Engine, Shared};
 use crate::project::{Kind, Note, Project, Track};
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 use std::sync::Arc;
 
-struct Counting;
-
-thread_local! {
-    // Counted only on the thread that turns it on, so other tests running beside it don't count
-    static ON: Cell<bool> = const { Cell::new(false) };
-    static ALLOCS: Cell<usize> = const { Cell::new(0) };
-    static FREES: Cell<usize> = const { Cell::new(0) };
-}
-
-unsafe impl GlobalAlloc for Counting {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        if ON.with(Cell::get) {
-            ALLOCS.with(|c| c.set(c.get() + 1));
-        }
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
-        if ON.with(Cell::get) {
-            FREES.with(|c| c.set(c.get() + 1));
-        }
-        System.dealloc(p, l)
-    }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        if ON.with(Cell::get) {
-            ALLOCS.with(|c| c.set(c.get() + 1));
-        }
-        System.realloc(p, l, n)
-    }
-}
-
-#[global_allocator]
-static A: Counting = Counting;
-
-/// Allocations and frees while f runs
+/// Allocations and frees while f runs (alloc_count.rs, the binary's allocator)
 fn count(f: impl FnOnce()) -> (usize, usize) {
-    ALLOCS.with(|c| c.set(0));
-    FREES.with(|c| c.set(0));
-    ON.with(|c| c.set(true));
-    f();
-    ON.with(|c| c.set(false));
-    (ALLOCS.with(Cell::get), FREES.with(Cell::get))
+    let ((), allocs, frees) = crate::alloc_count::count(f);
+    (allocs, frees)
 }
 
 fn track(id: u32, kind: Kind, kit: &str, keys: &[u8]) -> Track {

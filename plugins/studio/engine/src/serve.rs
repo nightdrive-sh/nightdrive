@@ -6,6 +6,7 @@ use crate::control::Control;
 use crate::demo;
 use crate::drums;
 use crate::engine::{self, Cmd, Engine, Shared};
+use crate::health::Watchdog;
 use crate::lights::{self, Lights};
 use crate::midi::{self, MidiEvent, MidiMsg};
 use crate::project::{Project, Track};
@@ -26,6 +27,8 @@ use std::time::{Duration, Instant};
 
 /// How often the play position goes out while playing: enough for a smooth playhead
 const POS_EVERY: Duration = Duration::from_millis(33);
+/// How often an engine without a sound output looks for one
+const RETRY: Duration = Duration::from_secs(5);
 
 enum Input {
     Line(String),
@@ -97,13 +100,16 @@ pub fn run() {
     let mut drum_target: Option<u32> = None;
     // The track each held key went down on: its key up goes there, though another track was picked meanwhile, or the
     // first track's note would sound on (a synth with a long Length)
-    let mut held: HashMap<(u8, u8), Option<u32>> = HashMap::new();
+    let mut held = Held::new();
     let mut was_playing = false;
     let mut last_peak = Instant::now();
     // A Launchkey's lights (#5298): the pads held, the drum track's notes as they play, play and record
     let mut lights = Lights::default();
     let mut song = lights::Song::default();
     let mut last_beat = 0.0;
+    // The output's callbacks watched (health.rs), and one that never opened looked for again now and then
+    let mut watchdog = Watchdog::new(Instant::now());
+    let mut looked = Instant::now();
     for input in rx {
         match input {
             Input::Line(line) => {
@@ -111,14 +117,23 @@ pub fn run() {
                     error(format!("Not JSON: {line}"));
                     continue;
                 };
+                // The audio thread's numbers (health.rs): how long its callbacks take against their budget
+                if v.get("cmd").and_then(Value::as_str) == Some("stats") {
+                    let mut ev = json!({"ev": "stats", "sampleRate": sr});
+                    if let Ok(o) = &output {
+                        merge(&mut ev, o.health.json(o.sample_rate as f32));
+                    }
+                    emit(ev);
+                    continue;
+                }
                 handle(&v, &mut control, &mut bank, &tx, &mut target, &mut drum_target, (&mut lights, &mut song));
             }
             Input::Done(v) => emit(v),
             Input::Midi(MidiEvent::Ports(ports)) => emit(json!({"ev": "midiPorts", "ports": ports})),
-            Input::Midi(MidiEvent::Msg(m)) => {
+            Input::Midi(MidiEvent::Msg(port, m)) => {
                 // Where the song was when the key went down or up: the window records the note there
                 let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));
-                let (cmd, ev) = on_midi(m, target, drum_target, &mut held, beat);
+                let (cmd, ev) = on_midi(port, m, target, drum_target, &mut held, beat);
                 if let Some(cmd) = cmd {
                     control.send(cmd);
                 }
@@ -130,7 +145,27 @@ pub fn run() {
                 midi::paint(&lights.surface(Instant::now()));
                 emit(ev);
             }
+            // A keyboard unplugged with keys down: they go up, as if let go, on the tracks they played, so no note
+            // hangs on and a recording ends them (#5317)
+            Input::Midi(MidiEvent::Gone(port)) => {
+                for m in unplugged(&held, port) {
+                    let _ = tx.send(Input::Midi(MidiEvent::Msg(port, m)));
+                }
+            }
             Input::Tick => {
+                // The sound card stopped asking (gone, PipeWire restarted): the engine ends and the window starts it
+                // again (app/Engine.qml), which opens the output anew and gets the song back. One that never opened
+                // is looked for every few seconds, and the engine started again once it opens (#5317).
+                if let Ok(o) = &output {
+                    if watchdog.stalled(o.health.callbacks.load(Ordering::Relaxed), Instant::now()) {
+                        restart("The sound output stopped: starting the engine again");
+                    }
+                } else if looked.elapsed() > RETRY && !audio::null_wanted() {
+                    looked = Instant::now();
+                    if audio::available() {
+                        restart("A sound output came: starting the engine again with it");
+                    }
+                }
                 let playing = shared.playing.load(Ordering::Relaxed);
                 let peak = f32::from_bits(shared.peak.swap(0, Ordering::Relaxed));
                 if playing || was_playing || (peak > 0.001 && last_peak.elapsed() > POS_EVERY) {
@@ -160,26 +195,51 @@ pub fn run() {
     drop(output);
 }
 
+/// The engine ends for the window to start it again (app/Engine.qml restarts one that exits), saying why first
+fn restart(why: &str) -> ! {
+    error(why);
+    midi::release();
+    std::process::exit(0)
+}
+
+/// The keys down, by input, channel and key: the track each went down on and whether it was a pad
+type Held = HashMap<(u32, u8, u8), (Option<u32>, bool)>;
+
+/// The note-offs for the keys an input still holds down, lowest first
+fn unplugged(held: &Held, port: u32) -> Vec<MidiMsg> {
+    let mut keys: Vec<MidiMsg> = held
+        .iter()
+        .filter(|((p, _, _), _)| *p == port)
+        .map(|(&(_, ch, key), &(_, pad))| MidiMsg::NoteOff { ch, key, pad })
+        .collect();
+    keys.sort_by_key(|m| match m {
+        MidiMsg::NoteOff { ch, key, .. } => (*ch, *key),
+        _ => (0, 0),
+    });
+    keys
+}
+
 /// A MIDI message's note for the engine, straight for no delay, and its event for the window, which records the notes
 /// while recording, turns the picked track's knobs and acts on a control surface's buttons (Recorder.qml)
 fn on_midi(
+    port: u32,
     m: MidiMsg,
     target: Option<u32>,
     drum_target: Option<u32>,
-    held: &mut HashMap<(u8, u8), Option<u32>>,
+    held: &mut Held,
     beat: f64,
 ) -> (Option<Cmd>, Value) {
     let to = |pad: bool| route(pad, target, drum_target);
     match m {
         MidiMsg::NoteOn { ch, key, vel, pad } => {
-            held.insert((ch, key), to(pad));
+            held.insert((port, ch, key), (to(pad), pad));
             (
                 to(pad).map(|track| Cmd::NoteOn { track, key, vel, secs: None }),
                 json!({"ev": "midi", "type": "on", "ch": ch, "key": key, "vel": vel, "track": to(pad), "beat": beat}),
             )
         }
         MidiMsg::NoteOff { ch, key, pad } => {
-            let to = key_up(held, ch, key, to(pad));
+            let to = key_up(held, port, ch, key, to(pad));
             (
                 to.map(|track| Cmd::NoteOff { track, key }),
                 json!({"ev": "midi", "type": "off", "ch": ch, "key": key, "track": to, "beat": beat}),
@@ -202,8 +262,8 @@ fn route(pad: bool, target: Option<u32>, drum_target: Option<u32>) -> Option<u32
 }
 
 /// Where a key going up sends its note-off: the track it went down on (held), else where it would play now
-fn key_up(held: &mut HashMap<(u8, u8), Option<u32>>, ch: u8, key: u8, now: Option<u32>) -> Option<u32> {
-    held.remove(&(ch, key)).unwrap_or(now)
+fn key_up(held: &mut Held, port: u32, ch: u8, key: u8, now: Option<u32>) -> Option<u32> {
+    held.remove(&(port, ch, key)).map(|(track, _)| track).unwrap_or(now)
 }
 
 /// What the window shows of the SoundFont: its name and file (null without one), the kits (its recorded ones only with
@@ -371,7 +431,7 @@ fn songs(dir: &str) -> Vec<Value> {
             (modified, json!({"path": p.to_string_lossy(), "name": name, "modified": modified}))
         })
         .collect();
-    list.sort_by(|a, b| b.0.cmp(&a.0));
+    list.sort_by_key(|e| std::cmp::Reverse(e.0));
     list.into_iter().map(|(_, v)| v).collect()
 }
 
@@ -398,11 +458,11 @@ mod tests {
 
     #[test]
     fn a_key_held_across_a_pick_lets_go_of_the_track_it_played() {
-        let mut held = HashMap::new();
-        held.insert((0, 60), Some(2));
+        let mut held = Held::new();
+        held.insert((0, 0, 60), (Some(2), false));
         // Track 3 picked while the key is down: the note-off still goes to 2, and only once
-        assert_eq!(key_up(&mut held, 0, 60, Some(3)), Some(2));
-        assert_eq!(key_up(&mut held, 0, 60, Some(3)), Some(3));
+        assert_eq!(key_up(&mut held, 0, 0, 60, Some(3)), Some(2));
+        assert_eq!(key_up(&mut held, 0, 0, 60, Some(3)), Some(3));
     }
 
     // A Launchkey MK3 in DAW mode (#5288), as the device sends them: Play, a knob and a pad reach the window's play,
@@ -410,10 +470,10 @@ mod tests {
     #[test]
     fn a_launchkeys_play_knob_and_pad() {
         let mut lk = crate::launchkey::DawPort::default();
-        let mut held = HashMap::new();
+        let mut held = Held::new();
         let mut feed = |bytes: &[u8]| {
             let m = lk.parse(bytes).expect("a message Studio uses");
-            on_midi(m, Some(2), Some(1), &mut held, 4.0)
+            on_midi(0, m, Some(2), Some(1), &mut held, 4.0)
         };
         let (cmd, ev) = feed(&[0xbf, 115, 127]);
         assert!(cmd.is_none());
@@ -435,6 +495,31 @@ mod tests {
         let keys = "Launchkey MK3 25:Launchkey MK3 25 LKMK3 MIDI In 24:0";
         assert_eq!(plays(keys, 9), Some(1));
         assert_eq!(plays(keys, 0), Some(2));
+    }
+
+    // A keyboard unplugged with keys down (#5317): their note-offs go to the tracks they played, though another is
+    // picked by then, and only that keyboard's; another's held key plays on
+    #[test]
+    fn an_unplugged_keyboards_held_keys_go_up() {
+        let mut held = Held::new();
+        let on = |key, pad| MidiMsg::NoteOn { ch: 0, key, vel: 100, pad };
+        on_midi(1, on(60, false), Some(2), Some(5), &mut held, 0.0);
+        on_midi(1, on(36, true), Some(2), Some(5), &mut held, 0.0);
+        on_midi(1, on(64, false), Some(2), Some(5), &mut held, 0.0);
+        on_midi(1, MidiMsg::NoteOff { ch: 0, key: 64, pad: false }, Some(2), Some(5), &mut held, 0.0);
+        on_midi(7, on(67, false), Some(2), Some(5), &mut held, 0.0);
+        let offs = unplugged(&held, 1);
+        assert_eq!(offs.len(), 2, "the two keys still down on input 1");
+        let sent: Vec<_> = offs
+            .into_iter()
+            .map(|m| match on_midi(1, m, Some(3), None, &mut held, 1.0) {
+                (Some(Cmd::NoteOff { track, key }), ev) => (track, key, ev["type"].as_str().map(String::from)),
+                _ => panic!("a note-off"),
+            })
+            .collect();
+        assert_eq!(sent, vec![(5, 36, Some("off".into())), (2, 60, Some("off".into()))]);
+        assert!(unplugged(&held, 1).is_empty());
+        assert_eq!(unplugged(&held, 7).len(), 1, "the other keyboard's key is still down");
     }
 
     #[test]

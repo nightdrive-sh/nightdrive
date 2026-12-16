@@ -3,9 +3,13 @@
 //   nightstudio-engine serve               the engine the window runs: JSON lines on stdin and stdout (docs/protocol.md)
 //   nightstudio-engine render SONG WAV     a .studio song to a WAV file
 //   nightstudio-engine demo SONG           writes the demo song (also the window's first song)
+//   nightstudio-engine bench [SONG]        the audio thread's time per buffer against its budget, and an export's speed
+mod alloc_count;
 #[cfg(test)]
 mod alloc_test;
 mod audio;
+mod bench;
+mod bench_live;
 mod click;
 #[cfg(test)]
 mod click_test;
@@ -26,6 +30,7 @@ mod fx_space;
 #[cfg(test)]
 mod fx_test;
 mod fx_tone;
+mod health;
 mod instrument;
 #[cfg(test)]
 mod knob_sweep_test;
@@ -50,7 +55,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: nightstudio-engine serve | render SONG.studio OUT.wav | demo SONG.studio");
+    eprintln!("usage: nightstudio-engine serve | render SONG.studio OUT.wav | demo SONG.studio | bench [SONG.studio] [--secs N] [--frames 128,256] [--each] [--live] [--json] [--save FILE]");
     ExitCode::from(2)
 }
 
@@ -90,6 +95,13 @@ fn main() -> ExitCode {
             Err(e) => {
                 eprintln!("nightstudio-engine: {song}: {e}");
                 ExitCode::FAILURE
+            }
+        },
+        ["bench", ..] => match bench::main(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("nightstudio-engine bench: {e}");
+                ExitCode::from(2)
             }
         },
         _ => usage(),

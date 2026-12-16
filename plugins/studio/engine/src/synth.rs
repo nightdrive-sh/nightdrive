@@ -135,6 +135,11 @@ impl Synth {
         // A resonant filter peaks at about 1/k at its cutoff: brought down as the resonance rises, so turning it up
         // sharpens the sound without making it louder
         let res_gain = (m.res_k / 2.0).sqrt();
+        // The vibrato is the block's (one LFO value), and the oscillators' steps change only while the pitch glides:
+        // worked out again only then, two powf and a division an oscillator a sample saved (#5317). Bit for bit the
+        // same sound: the same sums of the same pitch.
+        let vibrato = 2f32.powf(lfo * m.vibrato_cents / 1200.0);
+        let (mut at_pitch, mut hz, mut dts) = (f32::NAN, 0.0, [0f32; MAX_UNISON]);
         for i in 0..l.len() {
             if v.countdown == 0 {
                 v.countdown = CONTROL_EVERY;
@@ -149,10 +154,16 @@ impl Synth {
             }
             v.countdown -= 1;
             v.pitch = v.target + (v.pitch - v.target) * glide_coef;
-            let hz = dsp::key_hz(v.pitch) * 2f32.powf(lfo * m.vibrato_cents / 1200.0);
+            if v.pitch != at_pitch {
+                at_pitch = v.pitch;
+                hz = dsp::key_hz(v.pitch) * vibrato;
+                for u in 0..n {
+                    dts[u] = (hz * detune[u] / sr).min(0.49);
+                }
+            }
             let (mut sl, mut sr_) = (0.0, 0.0);
             for u in 0..n {
-                let dt = (hz * detune[u] / sr).min(0.49);
+                let dt = dts[u];
                 let s = dsp::morph(m.wave, v.phases[u], dt);
                 v.phases[u] = (v.phases[u] + dt).fract();
                 sl += s * gl[u];

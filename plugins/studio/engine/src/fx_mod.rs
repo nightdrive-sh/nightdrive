@@ -3,6 +3,16 @@
 use crate::fx_kinds::{exp_map, flush, Effect, Knobs, Ramp};
 use std::f32::consts::PI;
 
+/// i mod n for an i below 2n, without a division
+#[inline]
+pub fn wrap(i: usize, n: usize) -> usize {
+    if i >= n {
+        i - n
+    } else {
+        i
+    }
+}
+
 /// A delay line read at any distance, between samples by a straight line
 pub struct ModLine {
     buf: Vec<f32>,
@@ -15,17 +25,28 @@ impl ModLine {
     }
     #[inline]
     pub fn read(&self, samples: f32) -> f32 {
-        let n = self.buf.len();
-        let d = samples.clamp(1.0, (n - 2) as f32);
+        self.read_at(self.tap(samples))
+    }
+    /// A distance as read() takes it, worked out once for a read at the same distance on every sample (a comb's)
+    #[inline]
+    pub fn tap(&self, samples: f32) -> (usize, f32) {
+        let d = samples.clamp(1.0, (self.buf.len() - 2) as f32);
         let i = d as usize;
-        let f = d - i as f32;
-        let a = self.buf[(self.pos + n - i) % n];
-        let b = self.buf[(self.pos + n - i - 1) % n];
+        (i, d - i as f32)
+    }
+    #[inline]
+    pub fn read_at(&self, (i, f): (usize, f32)) -> f32 {
+        let n = self.buf.len();
+        // pos − i wrapped round the buffer, and the sample before it: i ≤ n − 2, so one subtraction wraps either. A
+        // compare instead of `%`: a division a read, three a comb, was most of a reverb's time (#5317)
+        let a = wrap(self.pos + n - i, n);
+        let b = if a == 0 { n - 1 } else { a - 1 };
+        let (a, b) = (self.buf[a], self.buf[b]);
         a + (b - a) * f
     }
     #[inline]
     pub fn write(&mut self, x: f32) {
-        self.pos = (self.pos + 1) % self.buf.len();
+        self.pos = wrap(self.pos + 1, self.buf.len());
         self.buf[self.pos] = flush(x);
     }
     pub fn clear(&mut self) {

@@ -1,9 +1,14 @@
 // The sound card: the default output (PipeWire, through its ALSA plugin), with a small buffer so a key pressed or a
-// note drawn sounds at once. The engine renders straight into its callback.
+// note drawn sounds at once. The engine renders straight into its callback, which times itself (Health) for the
+// watchdog and `stats` (#5317). STUDIO_AUDIO=null plays into nothing instead, on a clock of its own: a test window or a
+// measurement without a sound card still plays (the playhead moves, the meters show).
 use crate::engine::Engine;
+use crate::health::Health;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, Device, SampleFormat, SampleRate, SizedSample, Stream, StreamConfig};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// Frames per callback asked for: ~5 ms at 48 kHz. PipeWire runs the whole graph the output is in at the shortest
 /// period any of its streams asks for, the system's own sound chain too (Easy Effects, a MacBook's speaker DSP and
@@ -18,15 +23,39 @@ const PERIODS: u32 = 4;
 const RATE: u32 = 48000;
 const MAX_FRAMES: usize = 8192;
 
+/// What keeps the sound going while held: a sound card's stream, or the null output's clock
+enum Keep {
+    Stream(#[allow(dead_code)] Stream),
+    Null(Arc<AtomicBool>),
+}
+
+impl Drop for Keep {
+    fn drop(&mut self) {
+        if let Keep::Null(stop) = self {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
 pub struct Output {
-    pub _stream: Stream,
+    _keep: Keep,
     pub sample_rate: u32,
     pub device: String,
+    pub health: Arc<Health>,
+}
+
+/// STUDIO_AUDIO=null: no sound card, the engine played into nothing on a clock of its own
+pub fn null_wanted() -> bool {
+    std::env::var("STUDIO_AUDIO").is_ok_and(|v| v == "null")
 }
 
 /// The engine is made once a stream has opened and its rate is known: `make` gets it and returns the engine the
 /// stream will own
 pub fn open(make: impl FnOnce(f32) -> Engine) -> Result<Output, String> {
+    if null_wanted() {
+        return Ok(open_null(make(RATE as f32)));
+    }
+    let health = Arc::new(Health::default());
     let host = cpal::default_host();
     let device = host.default_output_device().ok_or("No sound output found")?;
     let name = device.name().unwrap_or_else(|_| "Output".into());
@@ -59,14 +88,14 @@ pub fn open(make: impl FnOnce(f32) -> Engine) -> Result<Output, String> {
     let slot: Arc<Mutex<Option<Engine>>> = Arc::new(Mutex::new(None));
     let mut failed = String::from("No way to open the sound output");
     for c in &tries {
-        match build(&device, c, format, slot.clone()) {
+        match build(&device, c, format, slot.clone(), health.clone()) {
             Ok(stream) => {
                 let sample_rate = c.sample_rate.0;
                 if let Ok(mut s) = slot.lock() {
                     *s = Some(make(sample_rate as f32));
                 }
                 stream.play().map_err(|e| e.to_string())?;
-                return Ok(Output { _stream: stream, sample_rate, device: name });
+                return Ok(Output { _keep: Keep::Stream(stream), sample_rate, device: name, health });
             }
             Err(e) => failed = e,
         }
@@ -74,16 +103,70 @@ pub fn open(make: impl FnOnce(f32) -> Engine) -> Result<Output, String> {
     Err(failed)
 }
 
+/// Whether the default output opens now: a stream built and dropped at once, playing nothing. For an engine that
+/// started without one, to start again once there is (serve.rs).
+pub fn available() -> bool {
+    let Some(device) = cpal::default_host().default_output_device() else { return false };
+    let Ok(supported) = device.default_output_config() else { return false };
+    let format = supported.sample_format();
+    let config: StreamConfig = supported.into();
+    match format {
+        SampleFormat::F32 => quiet::<f32>(&device, &config),
+        SampleFormat::I16 => quiet::<i16>(&device, &config),
+        SampleFormat::I32 => quiet::<i32>(&device, &config),
+        _ => false,
+    }
+}
+
+fn quiet<T: SizedSample + Send + 'static>(device: &Device, config: &StreamConfig) -> bool {
+    let silence = |data: &mut [T], _: &cpal::OutputCallbackInfo| data.fill(T::EQUILIBRIUM);
+    device.build_output_stream(config, silence, |_| {}, None).is_ok()
+}
+
+/// The null output (STUDIO_AUDIO=null): the engine rendered a period at a time on the clock, as a sound card would
+/// ask for it, its samples thrown away
+fn open_null(mut engine: Engine) -> Output {
+    let health = Arc::new(Health::default());
+    let stop = Arc::new(AtomicBool::new(false));
+    let (h, s) = (health.clone(), stop.clone());
+    // For the watchdog's test (tests/watchdog.rs): the callbacks stop after this many seconds, as a sound card's do when
+    // it goes away
+    let stall: Option<Duration> =
+        std::env::var("STUDIO_AUDIO_STALL").ok().and_then(|v| v.parse().ok()).map(Duration::from_secs_f64);
+    let began = Instant::now();
+    std::thread::spawn(move || {
+        let frames = PERIOD_FRAMES as usize;
+        let period = Duration::from_secs_f64(frames as f64 / RATE as f64);
+        let (mut l, mut r) = (vec![0f32; frames], vec![0f32; frames]);
+        let mut next = Instant::now();
+        while !s.load(Ordering::Relaxed) && stall.is_none_or(|d| began.elapsed() < d) {
+            h.timed(frames, RATE as f32, || engine.render(&mut l, &mut r));
+            next += period;
+            let now = Instant::now();
+            if next > now {
+                std::thread::sleep(next - now);
+            } else if now - next > period * PERIODS {
+                // Fallen behind by more than a sound card's buffer (a machine suspended, say): from now on
+                next = now;
+            }
+        }
+    });
+    Output { _keep: Keep::Null(stop), sample_rate: RATE, device: "None (STUDIO_AUDIO=null)".into(), health }
+}
+
 fn build(
     device: &Device,
     cfg: &StreamConfig,
     format: SampleFormat,
     engine: Arc<Mutex<Option<Engine>>>,
+    health: Arc<Health>,
 ) -> Result<Stream, String> {
     match format {
-        SampleFormat::F32 => stream::<f32>(device, cfg, engine, |x| x),
-        SampleFormat::I16 => stream::<i16>(device, cfg, engine, |x| (x.clamp(-1.0, 1.0) * 32767.0) as i16),
-        SampleFormat::I32 => stream::<i32>(device, cfg, engine, |x| (x.clamp(-1.0, 1.0) as f64 * 2147483647.0) as i32),
+        SampleFormat::F32 => stream::<f32>(device, cfg, engine, health, |x| x),
+        SampleFormat::I16 => stream::<i16>(device, cfg, engine, health, |x| (x.clamp(-1.0, 1.0) * 32767.0) as i16),
+        SampleFormat::I32 => {
+            stream::<i32>(device, cfg, engine, health, |x| (x.clamp(-1.0, 1.0) as f64 * 2147483647.0) as i32)
+        }
         other => Err(format!("Unsupported sample format {other}")),
     }
 }
@@ -92,10 +175,13 @@ fn stream<T: SizedSample + Send + 'static>(
     device: &Device,
     cfg: &StreamConfig,
     engine: Arc<Mutex<Option<Engine>>>,
+    health: Arc<Health>,
     conv: fn(f32) -> T,
 ) -> Result<Stream, String> {
     let channels = cfg.channels.max(1) as usize;
+    let rate = cfg.sample_rate.0 as f32;
     let (mut l, mut r) = (vec![0f32; MAX_FRAMES], vec![0f32; MAX_FRAMES]);
+    let h = health.clone();
     let callback = move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
         let Ok(mut engine) = engine.lock() else { return };
         let Some(engine) = engine.as_mut() else {
@@ -103,23 +189,30 @@ fn stream<T: SizedSample + Send + 'static>(
             return;
         };
         let frames = data.len() / channels;
-        let mut done = 0;
-        while done < frames {
-            let n = (frames - done).min(MAX_FRAMES);
-            engine.render(&mut l[..n], &mut r[..n]);
-            for i in 0..n {
-                let f = &mut data[(done + i) * channels..(done + i + 1) * channels];
-                f[0] = conv(l[i]);
-                if channels > 1 {
-                    f[1] = conv(r[i]);
+        h.timed(frames, rate, || {
+            let mut done = 0;
+            while done < frames {
+                let n = (frames - done).min(MAX_FRAMES);
+                engine.render(&mut l[..n], &mut r[..n]);
+                for i in 0..n {
+                    let f = &mut data[(done + i) * channels..(done + i + 1) * channels];
+                    f[0] = conv(l[i]);
+                    if channels > 1 {
+                        f[1] = conv(r[i]);
+                    }
                 }
+                done += n;
             }
-            done += n;
+        });
+    };
+    // A device gone makes cpal's ALSA host call this over and over, as fast as it can: said once, counted always.
+    // The watchdog (serve.rs) acts on the callbacks that stopped, not on this.
+    let errors = move |e| {
+        if health.errors.fetch_add(1, Ordering::Relaxed) == 0 {
+            eprintln!("nightstudio-engine: sound output: {e}");
         }
     };
-    device
-        .build_output_stream(cfg, callback, |e| eprintln!("nightstudio-engine: sound output: {e}"), None)
-        .map_err(|e| e.to_string())
+    device.build_output_stream(cfg, callback, errors, None).map_err(|e| e.to_string())
 }
 
 /// RATE when one of the device's ranges has it, else the device's default

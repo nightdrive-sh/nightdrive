@@ -1,6 +1,8 @@
 // The two shared effects every track sends to (Reverb and Delay), and the master's limiter. One of each for the song,
 // as on a mixing desk's aux sends: cheaper than one per track, and the tracks sit in the same room.
 use crate::dsp::Svf;
+use crate::fx_kinds::flush;
+use crate::fx_mod::wrap;
 use crate::project::{DelayParams, ReverbParams};
 
 /// Freeverb (Jezar's): eight damped combs into four all-passes per side, the right side's delays a little longer so
@@ -55,15 +57,17 @@ impl Reverb {
                 let mut out = 0.0;
                 for (b, i, store) in self.combs[ch].iter_mut() {
                     let y = b[*i];
-                    *store = y * (1.0 - damp) + *store * damp;
+                    // Flushed as the track Reverb's: a tail fading out settles into subnormal numbers, which are
+                    // slow on many CPUs (x86's), and kept the room busy long after it went quiet
+                    *store = flush(y * (1.0 - damp) + *store * damp);
                     b[*i] = input + *store * fb;
-                    *i = (*i + 1) % b.len();
+                    *i = wrap(*i + 1, b.len());
                     out += y;
                 }
                 for (b, i) in self.alls[ch].iter_mut() {
                     let y = b[*i];
-                    b[*i] = out + y * 0.5;
-                    *i = (*i + 1) % b.len();
+                    b[*i] = flush(out + y * 0.5);
+                    *i = wrap(*i + 1, b.len());
                     out = y - out;
                 }
                 *x = out;
@@ -110,13 +114,13 @@ impl Delay {
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
         let n = self.buf[0].len();
         for i in 0..l.len() {
-            let read = (self.pos + n - self.len) % n;
+            let read = wrap(self.pos + n - self.len, n);
             let (yl, yr) = (self.buf[0][read], self.buf[1][read]);
             // The input goes in mono on the left; each repeat crosses to the other side
             let mono = (l[i] + r[i]) * 0.5;
             self.buf[0][self.pos] = mono + self.tone[0].tick(yr).low * self.feedback;
             self.buf[1][self.pos] = self.tone[1].tick(yl).low * self.feedback;
-            self.pos = (self.pos + 1) % n;
+            self.pos = wrap(self.pos + 1, n);
             l[i] = yl;
             r[i] = yr;
         }

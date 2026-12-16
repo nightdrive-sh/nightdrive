@@ -100,8 +100,11 @@ fn open_output(name: &str) -> Option<MidiOutputConnection> {
 }
 
 pub enum MidiEvent {
-    Msg(MidiMsg),
+    /// A message from the input of this number (each connection gets its own)
+    Msg(u32, MidiMsg),
     Ports(Vec<String>),
+    /// The input of this number has gone (unplugged): its keys still down are let go (serve.rs, #5317)
+    Gone(u32),
 }
 
 pub fn has_pads(port: &str) -> bool {
@@ -141,7 +144,8 @@ pub fn parse(bytes: &[u8], pads: bool, low: bool) -> Option<MidiMsg> {
 /// without a keyboard.
 pub fn watch(tx: Sender<MidiEvent>) {
     thread::spawn(move || {
-        let mut connections: HashMap<String, MidiInputConnection<()>> = HashMap::new();
+        let mut connections: HashMap<String, (u32, MidiInputConnection<()>)> = HashMap::new();
+        let mut next_id = 0u32;
         loop {
             let Ok(probe) = MidiInput::new("nightstudio-probe") else { return };
             let ports = probe.ports();
@@ -152,9 +156,20 @@ pub fn watch(tx: Sender<MidiEvent>) {
                 // The system's loopback and Studio's own ports aren't instruments
                 .filter(|(n, _)| !n.contains("Midi Through") && !n.starts_with("nightstudio"))
                 .collect();
-            let before = connections.len();
-            connections.retain(|name, _| names.iter().any(|(n, _)| n == name));
-            let mut changed = before != connections.len();
+            let mut gone = Vec::new();
+            connections.retain(|name, (id, _)| {
+                let here = names.iter().any(|(n, _)| n == name);
+                if !here {
+                    gone.push(*id);
+                }
+                here
+            });
+            let mut changed = !gone.is_empty();
+            for id in gone {
+                if tx.send(MidiEvent::Gone(id)).is_err() {
+                    return;
+                }
+            }
             for (name, i) in &names {
                 if connections.contains_key(name) {
                     continue;
@@ -163,6 +178,7 @@ pub fn watch(tx: Sender<MidiEvent>) {
                 input.ignore(Ignore::All);
                 let Some(port) = input.ports().get(*i).cloned() else { continue };
                 let tx = tx.clone();
+                let id = next_id;
                 let pads = has_pads(name);
                 let low = has_low_knobs(name);
                 // A Launchkey's DAW port has a reader of its own: its notes are pads, never keys
@@ -185,13 +201,14 @@ pub fn watch(tx: Sender<MidiEvent>) {
                             None => parse(bytes, pads, low),
                         };
                         if let Some(m) = m {
-                            let _ = tx.send(MidiEvent::Msg(m));
+                            let _ = tx.send(MidiEvent::Msg(id, m));
                         }
                     },
                     (),
                 );
                 if let Ok(c) = conn {
-                    connections.insert(name.clone(), c);
+                    connections.insert(name.clone(), (id, c));
+                    next_id = next_id.wrapping_add(1);
                     changed = true;
                 }
             }
