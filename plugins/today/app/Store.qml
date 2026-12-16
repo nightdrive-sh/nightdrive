@@ -92,6 +92,14 @@ Item {
     Component.onCompleted: reload()
 
     // --- the rows ---------------------------------------------------------------------------------------------------
+    // A task added on the phone has no number until a computer gives it one (#5246): its line leaves the number out,
+    // and Ctrl D, t and w reach it by its UID (tasks done/edit take either); ⏎ opens Tasks, as `tasks task` takes
+    // only a number. `said` names it in the toast.
+    function numbered(n) { return n ? "#" + n : "" }
+    function taskAct(t) {
+        return { kind: "task", task: t.number ? String(t.number) : (t.id || ""), number: t.number || 0,
+                 said: t.number ? "#" + t.number : "\u201c" + t.title + "\u201d" }
+    }
     function hhmm(iso) { return iso && iso.length > 10 ? Regional.time(iso.slice(11, 16)) : "" }
     function items(key) {
         const d = data
@@ -100,12 +108,12 @@ Item {
             detail: [e.calendar_name, e.location].filter(x => x).join(" · "), dot: e.color || "",
             dim: !e.all_day && e.end && e.end.slice(0, 16) < d.now, act: { kind: "event", cal: e.calendar, uid: e.uid, day: d.date, meeting: e.meeting } }))
         if (key === "tasks") return (d.tasks || []).map(t => ({
-            title: t.title, detail: t.list + " · #" + t.number, act: { kind: "task", task: t.number } }))
+            title: t.title, detail: [t.list, numbered(t.number)].filter(x => x).join(" · "), act: taskAct(t) }))
         if (key === "needs") return (d.needs || []).map(t => ({
             title: t.title, tone: t.state === "waiting" ? "accent" : "",
             detail: (t.state === "waiting" ? "Waits for you: " + t.why : t.state === "plan" ? "A plan to accept" : "Ready to look at")
-                    + " · #" + t.number,
-            act: { kind: "task", task: t.number } }))
+                    + (t.number ? " · #" + t.number : ""),
+            act: taskAct(t) }))
         // Quick tasks (#4493): ⏎ opens the very thing (tasks quick open), which leaves it there. Its icon is the one the sessions bar shows (#4518)
         if (key === "quick") return (d.quick || []).map(x => ({
             title: x.title, detail: x.source, glyph: Icons.map[x.icon] !== undefined ? x.icon : x.kind === "step" ? "list-checks" : "bell",
@@ -210,6 +218,7 @@ Item {
         if (!a) return
         if (a.kind === "view") view = a.key
         else if (a.kind === "event") Quickshell.execDetached([bin("calendar"), "open-event", a.cal, a.uid, a.day])
+        else if (a.kind === "task" && !a.number) Quickshell.execDetached([bin("tasks")])
         else if (a.kind === "task" || a.kind === "suggest") Quickshell.execDetached([bin("tasks"), "task", String(a.task)])
         else if (a.kind === "quick") Quickshell.execDetached([bin("tasks"), "quick", "open", a.id])
         else if (a.kind === "mail") Quickshell.execDetached(a.id ? [bin("nightmail"), "show", a.id] : [bin("nightmail")])
@@ -250,22 +259,23 @@ Item {
     }
     function done(i) {
         const a = act(i)
-        if (!a || (a.kind !== "task" && a.kind !== "suggest")) return false
-        taskCmd([bin("tasks"), "done", String(a.task)], "#" + a.task + " done")
+        if (!a || (a.kind !== "task" && a.kind !== "suggest") || !a.task) return false
+        taskCmd([bin("tasks"), "done", String(a.task)], label(a) + " done")
         return true
     }
     // w: off today, as Tasks' w moves a due (the menu's pick: tomorrow, mon, +7d, or "" for no day)
-    function isTask(i) { const a = act(i); return !!a && (a.kind === "task" || a.kind === "suggest") }
-    // By the task's number, taken as the menu opened: the review may be built again meanwhile, and a row's index
+    function isTask(i) { const a = act(i); return !!a && (a.kind === "task" || a.kind === "suggest") && !!a.task }
+    function label(a) { return a.said || "#" + a.task }
+    // By the task's number or UID, taken as the menu opened: the review may be built again meanwhile, and a row's index
     // then is another task's (#4796)
-    function moveDue(task, when, said) {
-        if (!task) return
-        taskCmd([bin("tasks"), "edit", String(task)].concat(when ? ["--due", when] : ["--no-due"]), "#" + task + ": " + said)
+    function moveDue(a, when, said) {
+        if (!a || !a.task) return
+        taskCmd([bin("tasks"), "edit", String(a.task)].concat(when ? ["--due", when] : ["--no-due"]), label(a) + ": " + said)
     }
     function forToday(i) {
         const a = act(i)
-        if (!a || (a.kind !== "suggest" && a.kind !== "task")) return false
-        taskCmd([bin("tasks"), "edit", String(a.task), "--due", "today"], "#" + a.task + " is for today")
+        if (!a || (a.kind !== "suggest" && a.kind !== "task") || !a.task) return false
+        taskCmd([bin("tasks"), "edit", String(a.task), "--due", "today"], label(a) + " is for today")
         return true
     }
 }

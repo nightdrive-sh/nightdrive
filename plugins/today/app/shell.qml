@@ -60,7 +60,7 @@ ShellRoot {
         // w: the picked task off today, as Tasks' w (Jari 5.12.): a few days to pick at its row
         function moveOff() {
             if (!store.isTask(store.index)) return toast.show("w moves a task to another day")
-            dueMenu.task = store.act(store.index).task
+            dueMenu.task = store.act(store.index)
             dueMenu.open(list.rowItem(store.index) || list, [
                 { text: "Tomorrow", when: "tomorrow", said: "tomorrow" },
                 { text: "Next Monday", when: "mon", said: "next Monday" },
@@ -167,7 +167,7 @@ ShellRoot {
         }
         AppMenu {
             id: dueMenu
-            property int task: 0        // the task's number, not its row: the rows may change while it is open
+            property var task: null     // the task's act (number or UID), not its row: the rows may change while it is open
             c: win.look
             title: "Move it to"
             search: false
