@@ -100,6 +100,7 @@ MirroringLevels 1.0 MirroringLevels.qml
 HomeAppLayout 1.0 HomeAppLayout.qml
 HomeLevels 1.0 HomeLevels.qml
 DefaultAppsLevels 1.0 DefaultAppsLevels.qml
+BackgroundAppsLevels 1.0 BackgroundAppsLevels.qml
 AppKeyLevels 1.0 AppKeyLevels.qml
 singleton Home 1.0 Home.qml
 singleton Plugins 1.0 Plugins.qml

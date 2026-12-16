@@ -25,6 +25,7 @@ Item {
     // On every open: the window list, the background apps' list and the login apps
     function opened() { bgProc.running = true; bgAppsProc.running = true; autostartProc.running = true }
     function refreshWindows() { bgProc.running = true }
+    function rereadBackground() { bgAppsProc.reread() }   // a change in Settings › Apps › In the background
 
     // App rows: with an empty query only allow-listed apps; when searching, also those hidden by sync-apps
     function appEntries(q) {
@@ -44,12 +45,12 @@ Item {
         return out
     }
 
-    // Background apps (⌘W hides them to special:bg, ⌘Q quits): app name -> window class regex, from hypr/background-apps(.local),
-    // the same list close-or-hide uses. An open app (also a hidden one) gets a green dot at the right end of its row.
+    // Background apps (⌘W hides them to special:bg, ⌘Q quits): app name -> window class regex, from hypr/scripts/background-apps
+    // (hypr/background-apps, its .local file and Settings › Apps › In the background), the same list close-or-hide uses. An open app (also a hidden one) gets a green dot at the right end of its row.
     property var bgApps: ({})
     Sh {
         id: bgAppsProc   // re-read on every open, so an app added to the list works without restarting the shell
-        script: 'cd "$HOME/.config/hypr" && cat background-apps background-apps.local 2>/dev/null'
+        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/background-apps"]
         running: true
         onResult: text => {
             const m = {}

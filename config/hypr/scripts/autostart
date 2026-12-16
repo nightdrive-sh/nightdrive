@@ -1,7 +1,7 @@
 #!/bin/bash
 # Apps started at login, chosen by the user in the launcher (Settings › Apps › Startup, or ⌥Enter on an app).
 # The list is per user, one .desktop id per line, in ~/.local/state/nightdrive/autostart.
-# Background apps (hypr/background-apps) start hidden in special:bg, the rest open normally.
+# Background apps (scripts/background-apps) start hidden in special:bg, the rest open normally.
 #   autostart              start the listed apps (hyprland.lua runs this at login)
 #   autostart list         print the ids
 #   autostart toggle ID    add the id, or remove it if it's there
@@ -36,7 +36,7 @@ case $1 in
     # At login Hyprland may not answer yet when this starts
     for _ in $(seq 20); do hyprctl -j version >/dev/null 2>&1 && break; sleep 0.25; done
     d=$HOME/.config/hypr
-    bg=$(cat "$d/background-apps" "$d/background-apps.local" 2>/dev/null | grep -vE '^\s*(#|$)' | sed 's/ *=.*//')
+    bg=$("$d/scripts/background-apps" 2>/dev/null | sed 's/ *=.*//')
     while read -r id; do
       [[ -n $id ]] || continue
       file=$(desktop_file "$id") || continue

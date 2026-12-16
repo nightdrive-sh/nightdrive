@@ -1,11 +1,11 @@
 #!/bin/bash
-# ⌘W: closes the active window (⌘⇧U opens it again: scripts/reopen), except background apps (hypr/background-apps): those are hidden to special:bg and keep running.
+# ⌘W: closes the active window (⌘⇧U opens it again: scripts/reopen), except background apps (scripts/background-apps: hypr/background-apps and Settings › Apps › In the background): those are hidden to special:bg and keep running.
 # A hidden window comes back with its shortcut (launch-or-focus brings it to the current workspace).
 # Only the app's main window (its oldest) is hidden; its other windows (1Password's Settings, dialogs) close as usual,
 # otherwise launch-or-focus would bring them back with the main window.
 # Deck keeps playing in the background (playback runs in the same process as the window); `q` in Deck really quits it.
 d=$HOME/.config/hypr
-keep=$(cat "$d/background-apps" "$d/background-apps.local" 2>/dev/null | grep -vE '^\s*(#|$)' | sed 's/^[^=]*= *//' | paste -sd'|')
+keep=$("$d/scripts/background-apps" 2>/dev/null | sed 's/^[^=]*= *//' | paste -sd'|')
 
 # Joined with the unit separator, not spaces: a class may hold spaces ("Cold Start '74"), which shifted the fields
 IFS=$'\x1f' read -r class addr ws pid < <(hyprctl -j activewindow \

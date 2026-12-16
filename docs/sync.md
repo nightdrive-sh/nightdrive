@@ -153,6 +153,7 @@ key, else to the shared file. A write takes a lock and lands with a rename, so n
 | Launcher's apps | in `settings/` (from `apps.json`) | `apps.json` (`{id: "shown" \| "hidden"}`) | `sync-apps` |
 | App shortcuts | in `settings/` (from `app-keys`) | `app-keys.json` (`{KEY: app}`) | `hyprctl reload` |
 | Startup apps | `autostart` | `autostart.json` | – (next login) |
+| Background apps | in `settings/` (Settings › Apps › In the background; `background-apps.local` stays on each machine) | `background.json` (`{name: class regex \| "off"}`) | `hyprctl reload` |
 | Notifications | in `settings/` (from `notifications.json`, `sounds`); `net-watch` | `notifications.json` | – (watched, read when used) |
 | Screensaver | in `settings/` (from `idle`) | `idle.json` | `idle restart` |
 | Region | `~/.config/locale.conf` | `region.json` | `nightdrive region set` |

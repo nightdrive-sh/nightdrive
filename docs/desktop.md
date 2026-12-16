@@ -9,6 +9,7 @@ are in [The top bar](top-bar.md).
   same folder, with Claude Code in the same conversation. Press again for the one before it.
 - **Background apps**: ⌘W only hides chat apps and the music player, so they keep running. Their shortcut brings them
   straight back, as does a click on their notification, and ⌘Q quits them. A new message doesn't pop them up on its own.
+  Launcher › Settings › Apps › In the background picks which apps (a web app, say), Nightdrive's own list too.
 - **A fullscreen window** (a game) isn't closed by a stray key: ⌘W or ⌘Q asks you to press it again within 2 seconds.
 - **Tabs**: ⌘⇧G makes a window a group. Hiding, closing or moving a tab takes only that tab; the rest stay.
 - **The drawer**: ⌘⇧D puts the window in it, and in the drawer sends it back to the workspace and place it came from. A

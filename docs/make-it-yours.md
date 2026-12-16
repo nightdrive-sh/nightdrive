@@ -56,7 +56,7 @@ or else by its `description`. `hl.unbind("MOD3 + D")` in your own file only take
 
 | File | What is in it |
 |---|---|
-| [`config/hypr/background-apps`](../config/hypr/background-apps) | the apps ⌘W only hides |
+| [`config/hypr/background-apps`](../config/hypr/background-apps) | the apps ⌘W only hides (Settings › Apps › In the background adds and removes them too) |
 | [`config/hypr/reopen-commands`](../config/hypr/reopen-commands) | the programs ⌘⇧U starts again in a closed terminal (editors and the like) |
 | [`config/fuzzel/apps-allow.txt`](../config/fuzzel/apps-allow.txt) | the apps the Launcher lists; search finds the rest |
 

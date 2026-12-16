@@ -28,6 +28,7 @@ Item {
     property alias mirror: mirrorLv
     property alias home: homeLv
     property alias defs: defsLv
+    property alias bgApps: bgAppsLv
     property alias akeys: akeysLv
     property alias behave: behaveLv
     property alias region: regionLv
@@ -62,7 +63,7 @@ Item {
     // Personal additions from a private overlay: local/LauncherExtension.qml (not in the repo, see README). It may add
     // root items and whole levels; shell.qml sets the launcher's extSource when the file exists
     readonly property var ext: extLoader.item
-    readonly property var exts: [wifiLv, btLv, printersLv, soundLv, dictLv, tsLv, compLv, hubLv, backupLv, statsLv, mirrorLv, homeLv, defsLv, akeysLv, behaveLv, regionLv, instLv, toolsLv, remindLv, scheduleLv, rulesLv, placesLv, sessionsLv, lookLv, bottomLv, dispLv, gameModeLv, rmLv, pwLv, themesLv, gamesLv, cwriteLv, caccessLv, caccountsLv, askPrefsLv, askLv, askHistLv, webLv, aboutLv].concat(pluginExts, ext ? [ext] : [])
+    readonly property var exts: [wifiLv, btLv, printersLv, soundLv, dictLv, tsLv, compLv, hubLv, backupLv, statsLv, mirrorLv, homeLv, defsLv, bgAppsLv, akeysLv, behaveLv, regionLv, instLv, toolsLv, remindLv, scheduleLv, rulesLv, placesLv, sessionsLv, lookLv, bottomLv, dispLv, gameModeLv, rmLv, pwLv, themesLv, gamesLv, cwriteLv, caccessLv, caccountsLv, askPrefsLv, askLv, askHistLv, webLv, aboutLv].concat(pluginExts, ext ? [ext] : [])
     // A plugin's row above the search field (topRow; Deck's player): the first file that has one. ↑ from the list's first
     // row selects it, its keys then go to topKey(event), and Ctrl+Space anywhere to topPress()
     readonly property var topExt: exts.find(e => e.topRow) || null
@@ -84,6 +85,7 @@ Item {
     MirroringLevels { id: mirrorLv; launcher: root.launcher }
     HomeLevels { id: homeLv; launcher: root.launcher }
     DefaultAppsLevels { id: defsLv; launcher: root.launcher }
+    BackgroundAppsLevels { id: bgAppsLv; launcher: root.launcher }
     AppKeyLevels { id: akeysLv; launcher: root.launcher }
     BehaviourLevels { id: behaveLv; launcher: root.launcher }
     ClaudeWriteLevels { id: cwriteLv; launcher: root.launcher }

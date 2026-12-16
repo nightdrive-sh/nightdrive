@@ -68,7 +68,8 @@ Item {
         ]),
         // Settings › Apps: what is about apps in general first, then each app's own settings (only those installed)
         appsettings: lv.defs.settingsItems.concat(lv.akeys.settingsItems, [
-            { kind: "nav", name: "Startup", glyph: "rocket", target: "startup" },
+            { kind: "nav", name: "Startup", glyph: "rocket", target: "startup" }
+        ], lv.bgApps.settingsItems, [
             { kind: "nav", name: "Nightdrive apps", glyph: "app-window", target: "ndapps", summary: "on or off" }   // InstallLevels.qml
         ], lv.behave.browserItems.length || lv.home.settingsItems.length || Plugins.has("mail") || Plugins.has("contacts") || Plugins.has("forge") ? [{ kind: "header", name: "Installed apps" }] : [],
            lv.behave.browserItems.concat(lv.home.settingsItems,
@@ -87,7 +88,9 @@ Item {
                                               "Ask Claude": "ai suggestions try recent requests questions start card",
                                               "Claude writes": "ai write rewrite polish text draft reply tone instructions prompt model",
                                               "Default apps": "browser email mail files folders text editor terminal images photos video music player pdf calendar open with",
-                                              "App shortcuts": "keyboard shortcuts hyper caps lock keys keybindings hotkeys open app", "Theme": "appearance style look colors",
+                                              "App shortcuts": "keyboard shortcuts hyper caps lock keys keybindings hotkeys open app",
+                                              "In the background": "background apps hide keep running close cmd w web app chat tray minimize",
+                                              "Theme": "appearance style look colors",
                                               "Color": "theme accent violet purple blue teal green amber rose graphite gray",
                                               "Background": "wallpaper desktop image picture",
                                               "Theme Editor…": "window background terminal kitty opacity transparency border frame shadow inactive",

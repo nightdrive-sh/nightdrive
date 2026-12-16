@@ -1,6 +1,7 @@
 # Apps that ⌘W only hides (to the special:bg workspace) so they keep running; their shortcut or the launcher brings them back.
-# Format: name in the launcher = window class regex (see `hyprctl clients`). Read by hypr/scripts/close-or-hide and the launcher.
-# Personal additions go to background-apps.local (same format, not in the repo).
+# Format: name in the launcher = window class regex (see `hyprctl clients`).
+# Personal additions go to background-apps.local (same format, not in the repo), or are chosen in Settings › Apps › In the
+# background; scripts/background-apps merges the three, and the readers take the list from it.
 # They also never raise themselves (rules.lua reads this on `hyprctl reload`).
 Deck = ^(sh\.nightdrive\.)?deck$
 WhatsApp = ^chrome-web\.whatsapp\.com

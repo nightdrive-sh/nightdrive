@@ -127,32 +127,30 @@ hl.window_rule({
     center = true,
     no_screen_share = true,
 })
--- Background apps (hypr/background-apps and its .local file: Deck, WhatsApp, Slack, Teams, Telegram, 1Password) never
--- raise themselves. An activation request (a web app's new message, Telegram opened again) would otherwise focus the
--- window, as misc.focus_on_activate does, and show special:bg over the windows, or pull the app onto the workspace (#5266).
--- Their shortcut, the launcher and a click on their notification (quickshell/Notifs.qml, scripts/focus-app) bring them
--- up instead; those don't go through activation. Read once per config load: a line added takes `hyprctl reload`, and
--- applies to windows opened after it.
+-- Background apps (scripts/background-apps: hypr/background-apps, its .local file and Settings › Apps › In the background;
+-- Deck, WhatsApp, Slack, Teams, Telegram, 1Password) never raise themselves. An activation request (a web app's new
+-- message, Telegram opened again) would otherwise focus the window, as misc.focus_on_activate does, and show special:bg
+-- over the windows, or pull the app onto the workspace (#5266). Their shortcut, the launcher and a click on their
+-- notification (quickshell/Notifs.qml, scripts/focus-app) bring them up instead; those don't go through activation.
+-- Read once per config load: a change takes `hyprctl reload` (background-apps set runs it), and applies to windows
+-- opened after it.
 do
-    local dir = HOME_DIR .. "/.config/hypr/"
+    local f = io.popen and io.popen(HOME_DIR .. "/.config/hypr/scripts/background-apps 2>/dev/null")
     local n = 0
-    for _, file in ipairs({ "background-apps", "background-apps.local" }) do
-        local f = io.open(dir .. file)
-        if f then
-            for line in f:lines() do
-                local class = line:match("^%s*[^#=][^=]-%s*=%s*(.-)%s*$")
-                if class and class ~= "" then
-                    n = n + 1
-                    hl.window_rule({
-                        name  = "background-app-" .. n,
-                        -- The file's regexes are searches (bash =~, jq test), Hyprland's must match the whole class
-                        match = { class = ".*(?:" .. class .. ").*" },
-                        suppress_event = "activate activatefocus",
-                    })
-                end
+    if f then
+        for line in f:lines() do
+            local class = line:match("^%s*[^#=][^=]-%s*=%s*(.-)%s*$")
+            if class and class ~= "" then
+                n = n + 1
+                hl.window_rule({
+                    name  = "background-app-" .. n,
+                    -- The list's regexes are searches (bash =~, jq test), Hyprland's must match the whole class
+                    match = { class = ".*(?:" .. class .. ").*" },
+                    suppress_event = "activate activatefocus",
+                })
             end
-            f:close()
         end
+        f:close()
     end
 end
 

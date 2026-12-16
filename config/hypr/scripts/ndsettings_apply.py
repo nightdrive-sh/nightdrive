@@ -17,6 +17,8 @@ APPLY = {
     "bar.json": [os.path.join(HERE, "bar-style"), "apply", "--changed"],
     # hyper-keys.lua reads the keys when the config loads
     "app-keys.json": ["hyprctl", "reload"],
+    # rules.lua reads the background apps (scripts/background-apps) when the config loads
+    "background.json": ["hyprctl", "reload"],
     # the launcher's overrides of the apps' entries
     "apps.json": [os.path.join(ROOT, "config/fuzzel/sync-apps")],
     # hypridle reads its times only at start
