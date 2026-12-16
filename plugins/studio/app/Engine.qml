@@ -30,6 +30,11 @@ Item {
     property real beat: 0
     property bool playing: false
     property real peak: 0
+    // Messages and their bytes each way, for FramePerf's measurement (#5317)
+    property int sent: 0
+    property int sentBytes: 0
+    property int heard: 0
+    property int heardBytes: 0
 
     signal started()
     // Another SoundFont was found ({"cmd": "soundfont"}): every track's instrument is built anew when the song is sent
@@ -54,7 +59,10 @@ Item {
     Timer { id: quitTimer; interval: eng.quitWait; onTriggered: Qt.quit() }
 
     function send(obj) {
-        if (proc.running) proc.write(JSON.stringify(obj) + "\n")
+        if (!proc.running) return
+        const line = JSON.stringify(obj) + "\n"
+        sent++; sentBytes += line.length
+        proc.write(line)
     }
 
     function bank(m) {
@@ -65,6 +73,7 @@ Item {
     }
 
     function handle(line) {
+        heard++; heardBytes += line.length + 1
         let m
         try { m = JSON.parse(line) } catch (e) { return }
         switch (m.ev) {

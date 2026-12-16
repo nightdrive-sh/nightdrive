@@ -32,6 +32,17 @@ QtObject {
 
     function clone(o) { return JSON.parse(JSON.stringify(o)) }
 
+    // A copy of the song to change track i's own keys in: the song and its track list new, that track a copy of its
+    // keys, every other track and the track's own lists (notes, synth, effects) shared with the song as it is. Safe as
+    // nothing changes a song in place: each edit makes a copy (undo keeps them as JSON). A whole clone of a big song on
+    // every step of a knob took ~5 ms of the window's time, more than a frame at 120 Hz (#5317).
+    function withTrack(i) {
+        const p = Object.assign({}, project)
+        p.tracks = project.tracks.slice()
+        p.tracks[i] = Object.assign({}, project.tracks[i])
+        return p
+    }
+
     function pushUndo() {
         if (!project) return
         undoStack.push(JSON.stringify(project))
@@ -192,7 +203,7 @@ QtObject {
     // Changes to one track's own keys (volume, kit, name…). A change of kind, kit or program builds a new instrument,
     // which needs the whole song sent; anything else goes as the track alone.
     function setTrack(i, changes) {
-        const p = clone(project)
+        const p = withTrack(i)
         let whole = false
         for (const k in changes) {
             if (k === "kind" || k === "solo") whole = true
@@ -202,8 +213,10 @@ QtObject {
     }
 
     function setSynth(i, changes) {
-        const p = clone(project)
-        for (const k in changes) p.tracks[i].synth[k] = changes[k]
+        const p = withTrack(i)
+        const s = Object.assign({}, p.tracks[i].synth)
+        for (const k in changes) s[k] = changes[k]
+        p.tracks[i].synth = s
         apply(p, i)
     }
 
@@ -211,7 +224,7 @@ QtObject {
     function soundDefaults() { return { bright: 1, resonance: 0, attack: 0, release: 0, drive: 0, tune: 0.5 } }
 
     function setSound(i, changes) {
-        const p = clone(project)
+        const p = withTrack(i)
         // A track saved before the knobs has none: it gets them all at their defaults
         const s = Object.assign(soundDefaults(), p.tracks[i].sound || {})
         for (const k in changes) s[k] = changes[k]
@@ -221,7 +234,7 @@ QtObject {
 
     // An FM track's controls (FmPanel.qml); one without them yet (a synth track turned FM) starts from the defaults
     function setFm(i, changes) {
-        const p = clone(project)
+        const p = withTrack(i)
         const s = FmPresets.full(p.tracks[i].fm || {})
         for (const k in changes) s[k] = changes[k]
         p.tracks[i].fm = s
@@ -232,9 +245,10 @@ QtObject {
     // alone sent to the engine, which builds a new chain only when the effects' kinds or order changed. A track left
     // with none loses the key, so a song whose effects were all taken away is again as it was without them (Revert).
     function editEffects(i, fn) {
-        const p = clone(project)
+        const p = withTrack(i)
         const t = p.tracks[i]
-        const list = t.effects || []
+        // The effects are changed in place: a copy of their own
+        const list = t.effects ? clone(t.effects) : []
         const result = fn(list)
         if (list.length) t.effects = list
         else delete t.effects
@@ -276,7 +290,7 @@ QtObject {
     }
 
     function setNotes(i, notes) {
-        const p = clone(project)
+        const p = withTrack(i)
         p.tracks[i].notes = notes
         apply(p, i)
     }

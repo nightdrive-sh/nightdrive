@@ -31,13 +31,15 @@ AppSidebar {
         if (row) { pick(i); menu(row, Qt.point(row.width / 2, row.height / 2), i) }
     }
 
+    // The rows by count, each reading its track: a new list each edit (Song.qml makes one) would otherwise build every
+    // row again, most of a knob step's time in the window (#5317)
     Repeater {
         id: rowsRep
-        model: side.tracks
+        model: side.tracks.length
         delegate: AppNavRow {
             id: row
-            required property var modelData
             required property int index
+            readonly property var modelData: side.tracks[index] || ({})
             c: side.c
             glyph: side.glyphs[modelData.kind] || "music"
             label: side.editing === index ? "" : modelData.name

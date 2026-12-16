@@ -17,6 +17,7 @@ ShellRoot {
 
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         Engine { id: engine }
+        FramePerf { id: perf; engine: engine }
 
         Studio {
             id: studio
@@ -100,6 +101,10 @@ ShellRoot {
             function addEffect(type: string, preset: string): int { const p = win.findNamed(studio, "effectsPanel"); if (!p) return -1; p.add(type, preset || undefined); return p.picked }
             function effectChain(name: string): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.chain(name) }
             function pickEffect(j: int): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.current = j }
+            // Frame times and the engine's messages over a span (FramePerf.qml, #5317)
+            function perfStart(): void { perf.start() }
+            function perfStop(): string { return JSON.stringify(perf.stop()) }
+            function perfEdits(n: int): string { return JSON.stringify(perf.edits(studio.songModel, n)) }
             function scrollPanel(x: real): void { const p = win.findNamed(studio, "bottomPanel"); if (p) { p.contentX = 0; p.scrollBy(x) } }
         }
         function findNamed(item, name) {

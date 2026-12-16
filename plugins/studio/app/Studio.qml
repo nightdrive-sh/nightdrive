@@ -14,6 +14,7 @@ Item {
     readonly property QtObject look: c
     readonly property Item pianoRoll: roll   // for shell.qml's checks over IPC
     readonly property QtObject knobs: recorder   // the same: a MIDI keyboard's knob turned without one
+    readonly property QtObject songModel: song   // the same: FramePerf's measured edits (#5317)
     focus: true
 
     AppLook { id: c }
