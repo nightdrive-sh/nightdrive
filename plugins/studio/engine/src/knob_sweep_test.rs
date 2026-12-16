@@ -4,6 +4,7 @@
 // one (Fedora's fluid-soundfont-gm): without one they say so and pass; the synth's and the engine's run anywhere.
 use crate::control::Control;
 use crate::engine::{self, Cmd, Engine, Shared};
+use crate::fx::Delay;
 use crate::instrument::Instrument;
 use crate::project::{DelayParams, Kind, Note, Project, ReverbParams, SoundParams, SynthParams, Track};
 use crate::sampled::{Sampled, SoundBank};
@@ -285,3 +286,31 @@ fn the_songs_reverb_and_delay_at_their_ends_stay_numbers_and_die_away() {
     }
 }
 
+
+#[test]
+fn a_delay_gone_wrong_plays_echoes_again_once_cleared() {
+    let mut d = Delay::new(SR);
+    d.set(&DelayParams { time: 0.25, feedback: 0.6, tone: 0.5 }, 120.0);
+    // 0.25 beat at 120 is 6000 samples: a NaN let in goes round through the repeats' filters
+    let (mut l, mut r) = (vec![f32::NAN; 32], vec![0f32; 32]);
+    d.process(&mut l, &mut r);
+    for _ in 0..400 {
+        l.fill(0.0);
+        r.fill(0.0);
+        d.process(&mut l, &mut r);
+    }
+    d.clear();
+    // An impulse: its echo comes back, a number
+    let mut heard = 0f32;
+    for b in 0..800 {
+        l.fill(0.0);
+        r.fill(0.0);
+        if b == 0 {
+            (l[0], r[0]) = (1.0, 1.0);
+        }
+        d.process(&mut l, &mut r);
+        assert!(l.iter().chain(r.iter()).all(|v| v.is_finite()), "block {b} after clear() isn't a number");
+        heard = heard.max(l.iter().chain(r.iter()).fold(0f32, |m, v| m.max(v.abs())));
+    }
+    assert!(heard > 0.1, "an echo: {heard}");
+}

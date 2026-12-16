@@ -12,6 +12,8 @@ QtObject {
     property var project: null
     property int picked: 0
     property int rev: 0                       // bumped on every change, for views that draw from the project
+    property int era: 0                       // bumped when the song is replaced whole (open, undo, redo): a change
+                                              // made for the one before must not land on it (Recorder's knobs)
     readonly property var track: project && project.tracks.length ? project.tracks[Math.min(picked, project.tracks.length - 1)] : null
     readonly property real beats: project ? project.bars * project.beatsPerBar : 32
     readonly property int undoDepth: 200
@@ -51,6 +53,7 @@ QtObject {
         if (!undoStack.length) return
         redoStack.push(JSON.stringify(project))
         project = JSON.parse(undoStack.pop())
+        era++
         picked = Math.min(picked, project.tracks.length - 1)
         changed()
     }
@@ -58,6 +61,7 @@ QtObject {
         if (!redoStack.length) return
         undoStack.push(JSON.stringify(project))
         project = JSON.parse(redoStack.pop())
+        era++
         picked = Math.min(picked, project.tracks.length - 1)
         changed()
     }
@@ -66,6 +70,7 @@ QtObject {
 
     function open(p, file) {
         project = p
+        era++
         path = file
         picked = 0
         undoStack = []

@@ -102,6 +102,10 @@ impl Delay {
         for b in self.buf.iter_mut() {
             b.fill(0.0);
         }
+        // The repeats' filters too: a state that isn't a number would fill the cleared line again (#5295)
+        for f in self.tone.iter_mut() {
+            f.reset();
+        }
     }
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
         let n = self.buf[0].len();

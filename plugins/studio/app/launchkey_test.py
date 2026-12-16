@@ -76,6 +76,24 @@ ShellRoot {
         onTriggered: {
             out.burstSends = eng.sends - before
             out.burstLast = Math.round(song.track.sound.resonance * 127)
+            // A turn waiting while its track moves up: it lands on that track, found by its id, not on the one now in
+            // its place (the drum track)
+            rec.knobThrottle.stop()
+            rec.midi({ type: "cc", ch: 15, cc: 21, value: 10, knob: 0 })
+            rec.midi({ type: "cc", ch: 15, cc: 21, value: 20, knob: 0 })
+            song.moveTrack(1, -1)
+            rec.flushKnobs()
+            const ts = song.project.tracks
+            out.movedIds = [ts[0].id, ts[1].id]
+            out.movedBright = Math.round(ts[0].sound.bright * 127)
+            out.drumsUntouched = ts[1].sound === undefined
+            // And one waiting as another song opens: dropped, not put on the new song's track
+            rec.knobThrottle.stop()
+            rec.midi({ type: "cc", ch: 15, cc: 21, value: 30, knob: 0 })
+            rec.midi({ type: "cc", ch: 15, cc: 21, value: 40, knob: 0 })
+            song.open({ tracks: [{ id: 12, kind: "sampled", program: 0, notes: [] }] }, "/nonexistent/y.studio")
+            rec.flushKnobs()
+            out.openedUntouched = song.project.tracks[0].sound === undefined
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
         }
@@ -109,6 +127,10 @@ class Window(unittest.TestCase):
         self.assertEqual(out["burstFirst"], 0)
         self.assertEqual(out["burstSends"], 2)
         self.assertEqual(out["burstLast"], 99)
+        self.assertEqual(out["movedIds"], [12, 11])
+        self.assertEqual(out["movedBright"], 20)
+        self.assertTrue(out["drumsUntouched"])
+        self.assertTrue(out["openedUntouched"])
 
 
 @unittest.skipUnless(CARGO, "needs cargo")
