@@ -79,6 +79,13 @@ ShellRoot {
             out.timeAfterStep = fx(1, "time")
             out.sizeAfterStep = fx(0, "size")
             out.effectBack = rec.effect
+            // An uncaught knob's marker goes with its effect: Reverb replaced by a chain in its place leaves none
+            rec.knobIdle.stop(); song.endGesture()
+            song.setEffectParam(0, 0, "mix", 0.1)       // the panel's mouse: the fourth knob (at 90) lets go
+            turn(3, 127)
+            out.ghostBefore = rec.ghosts.mix !== undefined
+            song.setChain(0, "Dub echo")
+            out.ghostAfterChain = Object.keys(rec.ghosts).length
             // Back on the Sound page: Shift + Track ▶ picks the next track, as Track ▶ does
             rec.effectsShown = false
             rec.button("nextEffect")
@@ -126,6 +133,8 @@ class EffectKnobs(unittest.TestCase):
         self.assertEqual(out["timeAfterStep"], 60)
         self.assertEqual(out["sizeAfterStep"], 100)
         self.assertEqual(out["effectBack"], 0)
+        self.assertTrue(out["ghostBefore"])
+        self.assertEqual(out["ghostAfterChain"], 0)
         self.assertEqual(out["pickedOnSound"], 1)
         self.assertTrue(out["drumsEffects"])
 

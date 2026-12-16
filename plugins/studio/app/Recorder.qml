@@ -128,8 +128,11 @@ QtObject {
         function onEraChanged() { rec.ghosts = {} }
     }
     // The sound's knobs and an effect's are on different pages: the markers of one aren't left on the other
+    // nor an effect's on another's (another picked, or the picked one removed or replaced by a chain in its place)
+    readonly property string shownEffect: effectsShown && effect >= 0 && song.track && song.track.effects
+                                          && song.track.effects[effect] ? effect + ":" + song.track.effects[effect].type : ""
     onEffectsShownChanged: ghosts = {}
-    onEffectChanged: ghosts = {}
+    onShownEffectChanged: ghosts = {}
 
     function controlName(t, n) {
         if (t.kind === "sampled") return n < soundKnobs.length ? soundKnobs[n] : null
