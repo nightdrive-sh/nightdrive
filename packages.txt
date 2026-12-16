@@ -66,6 +66,8 @@ rsms-inter-vf-fonts
 eza
 # bash history search (Ctrl+R) and file picker (Ctrl+T), config/bash
 fzf
+# fzf's Ctrl+T and Alt+C list with fd: hidden files too, not .git (config/bash/fd.sh)
+fd-find
 # setup-user.sh builds ble.sh from source; a fresh Fedora has no make
 make
 gawk

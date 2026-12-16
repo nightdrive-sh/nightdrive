@@ -28,6 +28,9 @@ WezTerm. Hyper B, F and E open the browser, Files and Email you chose.
 - **A document no installed app opens** (an .xlsx, an .epub) says so, with an app to install where one is known.
 - **The terminal** opens in `~/Projects`. Ctrl+click there opens a link, or a path in the output: a file in the
   code editor at its line.
+- **The shell**: Ctrl+R searches the history, Ctrl+T picks a file and Alt+C changes to a folder, hidden ones
+  included but not `.git`. Where Yazi is installed, `y` opens it and leaves the shell in the folder you closed it in
+  (q; Q leaves it where it was).
 
 ## App shortcuts
 
