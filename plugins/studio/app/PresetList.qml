@@ -5,8 +5,7 @@ import qs
 // family's programs. Its rows are the sidebar's (kit/AppNavRow.qml) a size smaller: the picked one filled, its name
 // heavier and brighter. More than fit scroll (the wheel, a drag); the picked one is scrolled into sight when it changes.
 // `near` is the preset the sound was turned away from, framed faintly and its name in the accent. `back`, when set, is a row on top that
-// goes up a level ("‹ Piano" over a family's programs, SoundPicker.qml); `action` a word of its own under the list
-// (the synth's Vary), not one of its rows.
+// goes up a level ("‹ Piano" over a family's programs, SoundPicker.qml).
 Item {
     id: block
     required property QtObject c
@@ -15,15 +14,12 @@ Item {
     property int current: -1
     property int near: -1
     property string back: ""
-    property string action: ""
     signal picked(int i)
     signal wentBack()
-    signal acted()
     objectName: "presets:" + label
 
     readonly property real rowHeight: 30
     readonly property alias view: list
-    readonly property real footHeight: action !== "" ? 34 : 0
 
     // The picked one in sight, once the rows are laid out: from the top when it is among the first rows (so an early
     // layout's smaller height leaves no scroll behind), else in the middle of the view
@@ -80,7 +76,7 @@ Item {
         anchors.top: backRow.visible ? backRow.bottom : parent.top
         anchors.topMargin: backRow.visible ? 4 : 0
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.bottom: parent.bottom; anchors.bottomMargin: block.footHeight
+        anchors.bottom: parent.bottom
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: block.names
@@ -92,14 +88,5 @@ Item {
             near: index !== block.current && index === block.near
             onClicked: block.picked(index)
         }
-    }
-
-    Chip {
-        visible: block.action !== ""
-        anchors.left: parent.left; anchors.leftMargin: 4
-        anchors.bottom: parent.bottom
-        c: block.c
-        text: block.action
-        onClicked: block.acted()
     }
 }

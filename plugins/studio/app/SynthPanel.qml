@@ -65,8 +65,7 @@ Item {
         anchors.fill: parent
         spacing: 18
 
-        // The presets first, a list of rows at the left as an instrument track's (PresetList.qml), Vary under it: a
-        // nudge to the setting as it is, not a preset of its own
+        // The presets first, a list of rows at the left as an instrument track's (PresetList.qml)
         PresetList {
             Layout.preferredWidth: 130
             Layout.fillHeight: true
@@ -75,18 +74,11 @@ Item {
             names: panel.presets.map(p => p.name)
             current: panel.nearest.exact ? panel.indexOf(panel.nearest.name) : -1
             near: panel.nearest.exact ? -1 : panel.indexOf(panel.nearest.name)
-            action: "⚄ Vary"
             onPicked: i => {
                 const p = panel.presets[i]
                 panel.started()
                 // A whole setting: an FM preset's left-out controls at their defaults
                 panel.edit(panel.fm ? FmPresets.full(p.fm) : JSON.parse(JSON.stringify(p.synth)))
-                panel.finished()
-                if (!panel.playing) hearSoon.restart()
-            }
-            onActed: {
-                panel.started()
-                panel.edit(Presets.vary(panel.synth, 0.12, panel.macros))
                 panel.finished()
                 if (!panel.playing) hearSoon.restart()
             }
@@ -143,7 +135,7 @@ Item {
                 }
             }
             Item { Layout.fillHeight: true }
-            // The foot: the octave and mono
+            // The foot: the octave and mono, and Vary
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
@@ -162,6 +154,17 @@ Item {
                     onClicked: panel.change("mono", !panel.synth.mono)
                 }
                 Item { Layout.fillWidth: true }
+                // Vary at the right: a nudge to the setting as it is, not a preset of its own
+                Chip {
+                    c: panel.c
+                    text: "⚄ Vary"
+                    onClicked: {
+                        panel.started()
+                        panel.edit(Presets.vary(panel.synth, 0.12, panel.macros))
+                        panel.finished()
+                        if (!panel.playing) hearSoon.restart()
+                    }
+                }
             }
         }
     }
