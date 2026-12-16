@@ -247,6 +247,7 @@ The rest are in [The nightdrive command](docs/commands.md).
 |---|---|
 | ⌘ Space | Launcher |
 | ⌘ Enter | Terminal (in the Launcher with text typed: Ask Claude) |
+| Hyper Enter | Terminal in the home folder |
 | Hyper Space | [Ask Claude](#claude-built-in) |
 | ⌘ ⌃ Enter | Claude Code in a terminal |
 | Hyper B / F / E / M / P | Browser / Files / Email / Music / 1Password |

@@ -1,4 +1,4 @@
--- One app per Hyper (MOD3) + letter or digit, whoever binds it. Hyprland runs every binding of a key, so a plugin that
+-- One app per Hyper (MOD3) + letter or digit (and Hyper Enter), whoever binds it. Hyprland runs every binding of a key, so a plugin that
 -- came with a key you had bound yourself opened both apps (#4620). Who wins:
 --   1. your choice in App shortcuts (launcher › Settings › Apps, scripts/app-keys)
 --   2. your own config: local.lua, local.d/*.lua
@@ -25,8 +25,12 @@ if f then
     f:close()
 end
 
+-- Hyper + a letter or digit, or Hyper Enter: a default terminal (bindings.lua) that your own line, one in another
+-- folder say, replaces rather than opens beside it (#5271). App shortcuts only offer letters and digits, and app-keys
+-- reads only those from OWN, so RETURN's line there is left alone
 local function hyper(keys)
-    return type(keys) == "string" and keys:upper():match("^%s*MOD3%s*%+%s*(%w)%s*$") or nil
+    local key = type(keys) == "string" and keys:upper():match("^%s*MOD3%s*%+%s*(%w+)%s*$")
+    return key and (#key == 1 or key == "RETURN") and key or nil
 end
 
 local function drop_default(key)

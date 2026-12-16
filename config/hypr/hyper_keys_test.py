@@ -36,6 +36,7 @@ for key, app in pairs(H.chosen) do if app ~= "-" then raw("MOD3 + " .. key, app)
 hl.bind("MOD3 + B", "browser")
 hl.bind("MOD3 + D", "forge")
 hl.bind("SUPER + D", "drawer")
+hl.bind("MOD3 + RETURN", "home-terminal")
 local ok = pcall(H.own, function () %s end)
 for _, b in ipairs(binds) do print(b.keys .. b.submap .. "=" .. b.action) end
 if not ok then print("failed") end
@@ -98,17 +99,23 @@ class HyperKeys(unittest.TestCase):
         return [" ".join(ln.split()) for ln in out.splitlines() if "Hyper" in ln or "Enter" in ln]
 
     def test_defaults(self):
-        self.assertEqual(self.load(), ["MOD3+B=browser", "MOD3+D=forge", "SUPER+D=drawer"])
+        self.assertEqual(self.load(), ["MOD3+B=browser", "MOD3+D=forge", "SUPER+D=drawer", "MOD3+RETURN=home-terminal"])
         self.assertEqual(self.key("D")["default"]["name"], "3D printing")
         self.assertEqual(self.lines(), ["Hyper B / ⌘ ⇧ Enter Browser", "Hyper F Files", "Hyper D 3D printing (Forge)"])
 
     def test_own_wins(self):
         self.assertEqual(self.load('hl.bind("mod3+d", "dash", { description = "Dashboard" }) hl.bind("MOD3 + B", "x")'),
-                         ["SUPER+D=drawer", "MOD3+D=dash", "MOD3+B=x"])
+                         ["SUPER+D=drawer", "MOD3+RETURN=home-terminal", "MOD3+D=dash", "MOD3+B=x"])
         d = self.key("D")
         self.assertEqual((d["default"]["name"], d["default"]["from"], d["default"]["app"], d["set"]),
                          ("Dashboard", "Your config", "dash.desktop", False))
         self.assertEqual(self.lines(), ["⌘ ⇧ Enter Browser", "Hyper F Files", "Hyper B Your own key", "Hyper D Dashboard"])
+
+    def test_own_enter_replaces_default(self):
+        # Hyper Enter's default terminal (home) gives way to your own line, another folder: one terminal opens (#5271)
+        self.assertEqual(self.load('hl.bind("MOD3 + Return", "projects-terminal")')[-1:], ["MOD3+RETURN=projects-terminal"])
+        self.assertNotIn("MOD3+RETURN=home-terminal", self.load('hl.bind("MOD3 + Return", "projects-terminal")'))
+        self.assertIsNone(self.key("RETURN"))
 
     def test_own_line_names_it(self):
         self.write(".config/hypr/SHORTCUTS.local.md", "\n## Personal\n  Hyper D            Dashboard\n")
@@ -119,21 +126,22 @@ class HyperKeys(unittest.TestCase):
     def test_choice_wins_over_both(self):
         self.choose("D\tdash.desktop\n")
         own = 'hl.unbind("MOD3 + D") hl.bind("MOD3 + D", "mine", { description = "Mine" })'
-        self.assertEqual(self.load(own), ["MOD3+D=dash.desktop", "MOD3+B=browser", "SUPER+D=drawer"])
+        self.assertEqual(self.load(own), ["MOD3+D=dash.desktop", "MOD3+B=browser", "SUPER+D=drawer", "MOD3+RETURN=home-terminal"])
         d = self.key("D")
         self.assertEqual((d["app"]["name"], d["default"]["name"]), ("Dashboard", "Mine"))   # what it goes back to
         self.assertEqual([ln for ln in self.lines() if "Hyper D" in ln], ["Hyper D Dashboard"])
 
     def test_press_and_release_stay(self):
         self.assertEqual(self.load('hl.bind("MOD3 + D", "down") hl.bind("MOD3 + D", "up", { release = true })'),
-                         ["MOD3+B=browser", "SUPER+D=drawer", "MOD3+D=down", "MOD3+D=up"])
+                         ["MOD3+B=browser", "SUPER+D=drawer", "MOD3+RETURN=home-terminal", "MOD3+D=down",
+                          "MOD3+D=up"])
 
     def test_submap_is_another_key(self):
         self.assertIn("MOD3+D=forge", self.load('in_submap(function () hl.bind("MOD3 + D", "x") end)'))
         self.assertEqual(self.key("D")["default"]["name"], "3D printing")
 
     def test_unbound(self):
-        self.assertEqual(self.load('hl.unbind("MOD3 + D")'), ["MOD3+B=browser", "SUPER+D=drawer"])
+        self.assertEqual(self.load('hl.unbind("MOD3 + D")'), ["MOD3+B=browser", "SUPER+D=drawer", "MOD3+RETURN=home-terminal"])
         self.assertIsNone(self.key("D"))
         self.assertNotIn("Hyper D", " ".join(self.lines()))
         self.load()   # and back, once the line is gone

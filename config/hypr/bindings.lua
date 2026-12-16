@@ -78,6 +78,9 @@ hl.bind(mod .. " + RETURN", function ()
         hl.dispatch(hl.dsp.exec_cmd(terminal))
     end
 end)
+-- Hyper Enter: a terminal in the home folder, beside ⌘Enter's in ~/Projects (#5271). A line of your own for it (another
+-- folder) replaces this one (hyper-keys.lua)
+hl.bind("MOD3 + RETURN", hl.dsp.exec_cmd(scripts .. "/terminal --dir " .. os.getenv("HOME")))
 hl.bind(mod .. " + ALT + RETURN", hl.dsp.exec_cmd(scripts .. "/ask-claude"))   -- Ask Claude: the launcher's text in the background, the answer a notification
 hl.bind(mod .. " + CTRL + RETURN", hl.dsp.exec_cmd(scripts .. "/terminal-or-claude"))   -- Claude Code in a terminal; the launcher's text becomes the prompt
 hl.bind(mod .. " + SPACE",       hl.dsp.exec_cmd("qs ipc call launcher toggle"))   -- Quickshell launcher

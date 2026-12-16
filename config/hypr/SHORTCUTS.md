@@ -3,6 +3,7 @@
 ## Apps
   Hyper              Caps Lock: Hyper + a letter opens an app (below); your own: Launcher › Settings › Apps › App shortcuts
   ⌘ Enter            Terminal (in the Launcher with text typed: Ask Claude, as ⌘⌥Enter; on the Ask Claude row or its toast: Claude Code in a terminal)
+  Hyper Enter        Terminal in the home folder (⌘ Enter opens it in ~/Projects)
   ⌘ ⌥ Enter          Ask Claude: the text typed in the Launcher, with Nightdrive's tools (without text: Claude Code in a terminal)
   ⌘ ⌃ Enter          Claude Code in a terminal (with text typed in the Launcher: sends it as the prompt)
   ⌘ Space            Launcher (no row selected until you type or press ↓; ↑↓ select, Enter open, Esc close; after ↑↓ → opens the row's level and ← goes back, until you type or ↑ past the first row; on an app ⌃Enter adds/removes it in Apps, ⌥Enter starts it at login)
