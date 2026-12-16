@@ -3,13 +3,12 @@ import QtQuick.Layouts
 import qs
 
 // The picked track in the mix: how loud, where left to right, how much of the song's reverb and delay it gets, and
-// mute and solo. All four are knobs (Knob.qml), as the sound's controls beside them are (#5311): in one row when the
-// panel has the room (`wide`), else two by two. Pan rests in the middle, so its arc fills from 12 o'clock.
+// mute and solo. All four are knobs (Knob.qml), as the sound's controls beside them are (#5311), always two by two:
+// Volume and Pan, then Reverb and Delay, Mute and Solo under them. Pan rests in the middle, so its arc fills from 12 o'clock.
 ColumnLayout {
     id: strip
     required property QtObject c
     property var track: null
-    property bool wide: false
     signal edit(var changes)
     signal started()
     signal finished()
@@ -30,8 +29,8 @@ ColumnLayout {
 
     GridLayout {
         Layout.alignment: Qt.AlignHCenter
-        columns: strip.wide ? 4 : 2
-        columnSpacing: strip.wide ? 6 : 10
+        columns: 2
+        columnSpacing: 10
         rowSpacing: 6
         Repeater {
             model: strip.list
@@ -39,7 +38,7 @@ ColumnLayout {
                 required property var modelData
                 readonly property real span: modelData.max - modelData.min
                 readonly property real raw: strip.track ? strip.track[modelData.k] : modelData.reset
-                Layout.preferredWidth: strip.wide ? 74 : 86
+                Layout.preferredWidth: 86
                 size: 44
                 topPad: 4
                 c: strip.c

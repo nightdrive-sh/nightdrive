@@ -469,10 +469,8 @@ Item {
                     }
                     Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: c.divider }
                     MixStrip {
-                        // Its four knobs in one row once the panel has room for it beside the sound's (#5311)
-                        wide: bottom.width >= 1200
                         Layout.fillWidth: false
-                        Layout.preferredWidth: wide ? 314 : 190
+                        Layout.preferredWidth: 190
                         Layout.fillHeight: true
                         c: studio.look
                         track: studio.track
