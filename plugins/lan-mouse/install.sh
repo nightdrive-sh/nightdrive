@@ -93,7 +93,12 @@ systemctl --user daemon-reload 2>/dev/null || true
 # its own rule goes, by its name and only with the line it wrote, and --update never asks for sudo
 if (( ! update )) && [[ -f $old_rule ]] && grep -q 'KERNEL=="uinput".*uaccess' "$old_rule"; then
   echo "Removing $old_rule (/dev/uinput for the user at the screen, no longer needed)"
-  sudo rm -f "$old_rule" && { sudo udevadm control --reload 2>/dev/null || true; }
+  if sudo rm -f "$old_rule"; then
+    # The device keeps the rule's tag, and logind its access, until it is triggered again
+    { sudo udevadm control --reload && sudo udevadm trigger --sysname-match=uinput; } 2>/dev/null || true
+  else
+    echo "  not removed: $old_rule still lets your programs make input devices; remove it with sudo" >&2
+  fi
 fi
 
 # A running Lan Mouse takes the new build at once
