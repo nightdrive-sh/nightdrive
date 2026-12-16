@@ -1,0 +1,219 @@
+// A song as the window keeps it and saves it (a .studio file is this as JSON). The engine reads only what makes sound;
+// the window's own keys (scale, view) ride along untouched in `extra`, so saving through the engine keeps them.
+use serde::{de::Error, Deserialize, Deserializer, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+/// A whole number from any JSON number: the window's JavaScript has only one kind of number, and a computed one can
+/// come as 2.0 (or 1.9999) where 2 is meant
+fn int<'de, D: Deserializer<'de>, T: TryFrom<i64>>(d: D) -> Result<T, D::Error> {
+    let v = f64::deserialize(d)?;
+    T::try_from(v.round() as i64).map_err(|_| D::Error::custom(format!("{v} is out of range")))
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Project {
+    pub version: u32,
+    pub name: String,
+    pub tempo: f64,
+    #[serde(deserialize_with = "int")]
+    pub bars: u32,
+    #[serde(rename = "beatsPerBar")]
+    #[serde(deserialize_with = "int")]
+    pub beats_per_bar: u32,
+    /// The loop the transport plays round, in beats; end 0 = the whole song
+    #[serde(rename = "loopStart")]
+    pub loop_start: f64,
+    #[serde(rename = "loopEnd")]
+    pub loop_end: f64,
+    pub reverb: ReverbParams,
+    pub delay: DelayParams,
+    pub tracks: Vec<Track>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+impl Default for Project {
+    fn default() -> Self {
+        Project {
+            version: 1,
+            name: "Untitled".into(),
+            tempo: 110.0,
+            bars: 8,
+            beats_per_bar: 4,
+            loop_start: 0.0,
+            loop_end: 0.0,
+            reverb: ReverbParams::default(),
+            delay: DelayParams::default(),
+            tracks: Vec::new(),
+            extra: BTreeMap::new(),
+        }
+    }
+}
+
+impl Project {
+    pub fn song_beats(&self) -> f64 {
+        (self.bars.max(1) * self.beats_per_bar.max(1)) as f64
+    }
+    /// The loop in beats: the song unless a shorter loop inside it is set
+    pub fn loop_range(&self) -> (f64, f64) {
+        let song = self.song_beats();
+        if self.loop_end > self.loop_start + 0.01 && self.loop_end <= song {
+            (self.loop_start.max(0.0), self.loop_end)
+        } else {
+            (0.0, song)
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReverbParams {
+    pub size: f32,
+    pub tone: f32,
+}
+impl Default for ReverbParams {
+    fn default() -> Self {
+        ReverbParams { size: 0.6, tone: 0.5 }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DelayParams {
+    /// In beats: 0.5 an eighth, 0.75 a dotted eighth
+    pub time: f32,
+    pub feedback: f32,
+    pub tone: f32,
+}
+impl Default for DelayParams {
+    fn default() -> Self {
+        DelayParams { time: 0.75, feedback: 0.35, tone: 0.5 }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Synth,
+    Drums,
+    Sampled,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Track {
+    #[serde(deserialize_with = "int")]
+    pub id: u32,
+    pub name: String,
+    pub kind: Kind,
+    /// Drums: a kit id from drums::KITS
+    pub kit: String,
+    /// Sampled: a General MIDI program, 0–127
+    #[serde(deserialize_with = "int")]
+    pub program: u8,
+    pub synth: SynthParams,
+    pub volume: f32,
+    pub pan: f32,
+    pub reverb: f32,
+    pub delay: f32,
+    pub mute: bool,
+    pub solo: bool,
+    pub notes: Vec<Note>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+impl Default for Track {
+    fn default() -> Self {
+        Track {
+            id: 0,
+            name: "Track".into(),
+            kind: Kind::Synth,
+            kit: "808".into(),
+            program: 0,
+            synth: SynthParams::default(),
+            volume: 0.8,
+            pan: 0.0,
+            reverb: 0.15,
+            delay: 0.0,
+            mute: false,
+            solo: false,
+            notes: Vec::new(),
+            extra: BTreeMap::new(),
+        }
+    }
+}
+
+impl Track {
+    /// What decides the instrument object: a change here builds a new one, anything else only sets its knobs
+    pub fn instrument_key(&self) -> String {
+        match self.kind {
+            Kind::Synth => "synth".into(),
+            Kind::Drums => format!("drums:{}", self.kit),
+            Kind::Sampled => format!("sampled:{}", self.program),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Note {
+    /// Start, in beats from the song's start
+    pub t: f64,
+    pub len: f64,
+    #[serde(deserialize_with = "int")]
+    pub key: u8,
+    #[serde(default = "default_vel", deserialize_with = "int")]
+    pub vel: u8,
+}
+fn default_vel() -> u8 {
+    100
+}
+
+/// The synth's controls, as the window shows them: each 0–1 and named for what it does to the sound, not for the
+/// circuit underneath (synth_map.rs turns them into oscillators, filter and envelopes).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SynthParams {
+    /// Sine → triangle → saw → square
+    pub wave: f32,
+    /// Dark → bright (the filter)
+    pub bright: f32,
+    /// Pluck → organ → pad (the envelope's shape)
+    pub shape: f32,
+    /// Short → long (how long it rings)
+    pub length: f32,
+    /// One thin voice → a wide stack of detuned ones
+    pub width: f32,
+    /// Still → wobbling (vibrato and filter sweep)
+    pub motion: f32,
+    /// Clean → snappy and driven
+    pub bite: f32,
+    // The fine tuning, under More
+    pub sub: f32,
+    pub resonance: f32,
+    pub glide: f32,
+    #[serde(deserialize_with = "int")]
+    pub octave: i32,
+    pub mono: bool,
+}
+
+impl Default for SynthParams {
+    fn default() -> Self {
+        SynthParams {
+            wave: 0.67,
+            bright: 0.55,
+            shape: 0.3,
+            length: 0.5,
+            width: 0.3,
+            motion: 0.0,
+            bite: 0.3,
+            sub: 0.0,
+            resonance: 0.2,
+            glide: 0.0,
+            octave: 0,
+            mono: false,
+        }
+    }
+}

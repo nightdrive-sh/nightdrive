@@ -41,5 +41,5 @@ session.
 | Today | `r` asks Claude's suggestions again, ← → `h` `l` go between Overview's cards (⏎ `o` open) |
 | Displays | ← → ↑ ↓ move a screen |
 | Claude access | ← → `h` `l` go between Read, Modify and Delete |
-| Soundlane | `r` records, `l` takes the loop away, `s` solos a track, as in a DAW |
+| Studio | `r` records, `l` takes the loop away, `s` solos a track, as in a DAW |
 | Ask Claude's window | ⏎ sends, and on Claude's card in it allows; `Esc` denies |

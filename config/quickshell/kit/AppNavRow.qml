@@ -13,7 +13,7 @@ Rectangle {
     property string label
     property string count: ""
     property color countColor: c.faint
-    property string countGlyph: ""      // an icon in the count's place, in its colour (Soundlane's mute and solo)
+    property string countGlyph: ""      // an icon in the count's place, in its colour (Studio's mute and solo)
     // A glyph of its own colour (a project's, a calendar's): else the accent when picked, dim when not
     property color glyphColor: selected ? c.accent : c.dim
     property bool selected: false

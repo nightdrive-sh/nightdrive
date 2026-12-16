@@ -1,0 +1,14 @@
+[Desktop Entry]
+# `nightstudio install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps. Keywords: the launcher's
+# search finds Studio by what it is, too.
+Type=Application
+Name=Studio
+GenericName=Music maker
+Comment=Make music: draw notes on tracks, play them on a synth, drum machines and instruments
+Keywords=music;daw;synth;drums;midi;compose;sequencer;
+Icon=nightstudio
+Exec=nightstudio
+Terminal=false
+Categories=AudioVideo;Audio;Midi;Sequencer;
+StartupNotify=false

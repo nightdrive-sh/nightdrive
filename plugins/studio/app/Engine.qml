@@ -1,0 +1,96 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// The sound engine (engine/, `nightstudio-engine serve`) as the window's child process: commands go to its stdin as JSON lines,
+// its events come back on stdout (engine/docs/protocol.md). It lives as long as the window; one that dies is started again,
+// and the song is sent to it anew (restarted). The window's other files only ever call send() and read the properties.
+Item {
+    id: eng
+    // The engine built by install.sh, else a development build in the plugin's engine/ (bin/nightstudio sets STUDIO_ENGINE)
+    readonly property string binary: Quickshell.env("STUDIO_ENGINE") || (Quickshell.env("HOME") + "/.local/bin/nightstudio-engine")
+    readonly property int restartDelay: 1500
+    // The protocol this window speaks (engine/docs/protocol.md › Its version): raised with PROTOCOL in engine/src/serve.rs
+    readonly property int protocol: 1
+
+    property bool ready: false
+    // The engine's protocol differs (0 from one older than the version, #5184): built before an update, it would misread
+    // the window's commands, so the window says so (Studio) instead of failing quietly
+    property int engineProtocol: 0
+    readonly property bool mismatch: ready && engineProtocol !== protocol
+    property bool audioOk: false
+    property string audioError: ""
+    property string soundfont: ""
+    property var kits: []
+    property var programs: []
+    property var drumRows: []
+    property var midiPorts: []
+    property real beat: 0
+    property bool playing: false
+    property real peak: 0
+
+    signal started()
+    signal midi(var m)
+    signal loaded(string path, var project)
+    signal saved(string path)
+    signal exported(string path)
+    signal songs(var list)
+    signal failed(string message)
+
+    // Quitting: save and quit go to the engine in order, and the window ends once the engine has done them and exited
+    // (it handles one command at a time), or after quitWait if it doesn't. Quitting at once could lose the save.
+    property bool leaving: false
+    readonly property int quitWait: 2000
+    function quit() {
+        leaving = true
+        if (!proc.running) { Qt.quit(); return }
+        send({ cmd: "quit" })
+        quitTimer.start()
+    }
+    Timer { id: quitTimer; interval: eng.quitWait; onTriggered: Qt.quit() }
+
+    function send(obj) {
+        if (proc.running) proc.write(JSON.stringify(obj) + "\n")
+    }
+
+    function handle(line) {
+        let m
+        try { m = JSON.parse(line) } catch (e) { return }
+        switch (m.ev) {
+        case "pos": beat = m.beat; playing = m.playing; peak = m.peak; break
+        case "midi": eng.midi(m); break
+        case "midiPorts": midiPorts = m.ports; break
+        case "ready":
+            engineProtocol = m.protocol || 0
+            audioOk = m.audio.ok
+            audioError = m.audio.ok ? "" : (m.audio.error || "")
+            soundfont = m.soundfont || ""
+            kits = m.kits; programs = m.programs; drumRows = m.drumRows
+            ready = true
+            eng.started()
+            break
+        case "loaded": eng.loaded(m.path, m.project); break
+        case "saved": eng.saved(m.path); break
+        case "exported": eng.exported(m.path); break
+        case "songs": eng.songs(m.songs); break
+        case "error": eng.failed(m.message); break
+        }
+    }
+
+    Process {
+        id: proc
+        command: [eng.binary, "serve"]
+        running: true
+        stdinEnabled: true
+        stdout: SplitParser { onRead: line => eng.handle(line) }
+        stderr: SplitParser { onRead: line => console.log("nightstudio-engine:", line) }
+        onExited: code => {
+            if (eng.leaving) { Qt.quit(); return }
+            eng.ready = false
+            eng.playing = false
+            if (code !== 0) eng.failed("The sound engine stopped (" + code + "): starting it again")
+            again.start()
+        }
+    }
+    Timer { id: again; interval: eng.restartDelay; onTriggered: proc.running = true }
+}

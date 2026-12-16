@@ -1,0 +1,100 @@
+#!/bin/bash
+# nightstudio [open | render SONG.studio OUT.wav | install | update | uninstall | restart | quit | log]: Studio, Nightdrive's music app.
+# Its window (app/, a Quickshell config of its own) runs the sound engine (engine/, `nightstudio-engine serve`) as its child.
+# install builds the engine into ~/.local/bin and puts Studio among the desktop's apps; update builds it again only when
+# engine/ changed since (nightdrive update runs it); render makes a WAV of a song without the window. Songs are kept in the
+# Music folder's Studio/.
+set -u
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app
+ENGINE_SRC=$APP_DIR/engine
+ENGINE=$HOME/.local/bin/nightstudio-engine
+DEV_ENGINE=$ENGINE_SRC/target/release/nightstudio-engine   # a build made by hand in the checkout (cargo build --release)
+# engine/'s git tree the installed engine was built from: nightdrive update pulls new QML but nothing rebuilt the engine,
+# so the window talked to an old one (#5184). update compares it with the checkout's.
+STAMP=${XDG_DATA_HOME:-$HOME/.local/share}/nightdrive/studio/engine.tree
+
+# The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Studio
+# shellcheck disable=SC2034  # the same
+APP_IPC=studio
+. "$QS_DIR/kit/app.sh"
+
+# A development build newer than the installed engine wins, so a change to the engine can be tried without installing
+if [[ -x $DEV_ENGINE && ( ! -x $ENGINE || $DEV_ENGINE -nt $ENGINE ) ]]; then
+  export STUDIO_ENGINE=$DEV_ENGINE
+fi
+MUSIC=$(xdg-user-dir MUSIC 2>/dev/null)
+[[ -n $MUSIC && $MUSIC != "$HOME" ]] || MUSIC=$HOME/Music
+export STUDIO_SONGS=$MUSIC/Studio
+
+# Studio was Soundlane until 0.7 (#5274): what the preview left under that name moves over first (soundlane_move.py, quick
+# when there's nothing), and an install of it becomes Studio's: built and in the apps, then the old engine goes (left
+# while the build fails, so the next run tries again). Not in a copy of the plugin without the script (update_test.py).
+move_over() {
+  local mv=$APP_DIR/soundlane_move.py
+  [[ -f $mv ]] || return 0
+  python3 -I "$mv" move; local rc=$?
+  ((rc == 3)) || return $rc
+  echo "Building Studio's engine in its place (a minute or so)"
+  install_app && python3 -I "$mv" finish && MOVED_IN=1
+}
+MOVED_IN=0
+
+# engine/'s tree at the checkout's HEAD; empty outside a git checkout, where nothing can be compared
+engine_tree() { git -C "$APP_DIR" rev-parse HEAD:./engine 2>/dev/null; }
+
+install_app() {
+  local tree; tree=$(engine_tree)   # before the build: a pull during it mustn't stamp what wasn't built
+  (cd "$ENGINE_SRC" && cargo build --release) || { echo "Building Studio's engine failed." >&2; return 1; }
+  mkdir -p "$HOME/.local/bin" "$STUDIO_SONGS" "${STAMP%/*}"
+  install -m 755 "$DEV_ENGINE" "$ENGINE"
+  if [[ -n $tree ]]; then echo "$tree" > "$STAMP"; else rm -f "$STAMP"; fi
+  # An open window still runs the old engine (replacing the file doesn't touch it, and a reload at the pull started the old
+  # one again): its engine is stopped, and Engine.qml starts the new one and sends it the song anew. Only that window's
+  # child (-P), never another Studio's.
+  local qs; qs=$(pid)
+  if [[ -n $qs ]] && pkill -P "$qs" -f 'nightstudio-engine serve'; then echo "Studio's open window now uses the new engine."; fi
+  local apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+  local icons=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps
+  mkdir -p "$apps" "$icons"
+  cp "$APP_DIR/share/nightstudio.svg" "$icons/nightstudio.svg"
+  sed "s|^Exec=nightstudio|Exec=$HOME/.local/bin/nightstudio|" "$APP_DIR/share/nightstudio.desktop" > "$apps/nightstudio.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $ENGINE, $apps/nightstudio.desktop"
+}
+
+# Builds the engine again when engine/ isn't what it was built from (a stamp missing too: built before it). Only an
+# installed one: Studio is a preview nobody gets by updating. The window's entry is written anew with it, harmlessly.
+update_app() {
+  [[ -x $ENGINE && ! -L $ENGINE ]] || return 0
+  local tree; tree=$(engine_tree)
+  if [[ -z $tree || $(cat "$STAMP" 2>/dev/null) == "$tree" ]]; then echo "    up to date"; return 0; fi
+  echo "    engine changed: building it again (a minute or so)"
+  install_app
+}
+
+# Takes Studio out of the desktop's apps (and so back into Install › Plugins). The songs stay in the Music folder.
+uninstall_app() {
+  app_command quit >/dev/null 2>&1 || true
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  rm -f "$ENGINE" "$STAMP" "$data/applications/nightstudio.desktop" "$data/icons/hicolor/scalable/apps/nightstudio.svg"
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+}
+
+engine() {
+  if [[ -x $DEV_ENGINE && ( ! -x $ENGINE || $DEV_ENGINE -nt $ENGINE ) ]]; then echo "$DEV_ENGINE"; else echo "$ENGINE"; fi
+}
+
+case ${1:-open} in
+  render)   [[ $# -eq 3 ]] || { echo "usage: nightstudio render SONG.studio OUT.wav" >&2; exit 2; }
+            exec "$(engine)" render "$2" "$3" ;;
+  install)  move_over; ((MOVED_IN)) || install_app ;;
+  update)   move_over && update_app ;;
+  uninstall) uninstall_app ;;
+  help|-h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)        move_over; app_command "$@"; rc=$?; ((rc == 2)) && { sed -n '2p' "$0" | sed 's/^# //' >&2; }; exit $rc ;;
+esac

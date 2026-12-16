@@ -95,9 +95,9 @@ const DATA = (
     { "app": "claude-access", "key": "←", "what": "The area's previous column: Read, Modify, Delete (→ the next)", "why": "the areas are a grid: two directions, as Calendar's" },
     { "app": "claude-access", "key": "h", "what": "The area's previous column", "why": "the areas are a grid: hjkl, as Calendar's" },
     { "app": "claude-access", "key": "l", "what": "The area's next column (the details last)", "why": "the areas are a grid: hjkl, as Calendar's" },
-    { "app": "soundlane", "key": "r",  "what": "Record the MIDI keyboard into the track", "why": "a DAW's record key; a track is renamed by a click on its name" },
-    { "app": "soundlane", "key": "l",  "what": "Take the loop away",      "why": "a roll has nothing to open: l for loop" },
-    { "app": "soundlane", "key": "s",  "what": "Solo the track (m mutes)", "why": "a mixer's mute and solo; notes are marked with the mouse" }
+    { "app": "studio", "key": "r",  "what": "Record the MIDI keyboard into the track", "why": "a DAW's record key; a track is renamed by a click on its name" },
+    { "app": "studio", "key": "l",  "what": "Take the loop away",      "why": "a roll has nothing to open: l for loop" },
+    { "app": "studio", "key": "s",  "what": "Solo the track (m mutes)", "why": "a mixer's mute and solo; notes are marked with the mouse" }
   ]
 }
 // shared-keys-json-end

@@ -224,11 +224,13 @@ update() {
       || { echo "    failed" >&2; missed+=("Chat's soju on the Hub: ${hub_chat_cmd:-nightdrive hub setup USER@HOST chat update}"); }
   fi
 
-  # Soundlane's engine (a Rust build in ~/.local/bin): built again when its source changed, or the window pulled above
-  # would talk to an old one (#5184). Only while installed; no sudo, its packages came with its installer.
-  if [[ -x $HOME/.local/bin/soundlane-engine ]]; then
-    echo "==> Soundlane engine"
-    "$repo/plugins/soundlane/bin/soundlane" update || missed+=("Soundlane engine: soundlane install")
+  # Studio's engine (a Rust build in ~/.local/bin): built again when its source changed, or the window pulled above
+  # would talk to an old one (#5184). Only while installed; no sudo, its packages came with its installer. Also where the
+  # preview was installed as Soundlane (until 0.7, #5274), or left songs or settings under that name: they move over,
+  # and its install becomes Studio's (soundlane_move.py).
+  if [[ -x $HOME/.local/bin/nightstudio-engine ]] || python3 -I "$repo/plugins/studio/soundlane_move.py" pending; then
+    echo "==> Studio engine"
+    "$repo/plugins/studio/bin/nightstudio" update || missed+=("Studio engine: nightstudio install")
   fi
 
   # Lan Mouse (plugins/lan-mouse): upstream's build pinned in its release.conf, replaced when the pin moves (the other

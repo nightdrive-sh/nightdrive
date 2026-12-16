@@ -12,7 +12,7 @@ changed=0 failed=0
 for desktop in "$REPO"/plugins/*/share/*.desktop; do
   share=$(dirname "$desktop")
   svgs=("$share"/*.svg)
-  # One icon per app folder: with none (Soundlane's theme icon) or several, which copy is which isn't known
+  # One icon per app folder: with none or several, which copy is which isn't known
   ((${#svgs[@]} == 1)) && [[ -f ${svgs[0]} ]] || continue
   name=$(sed -n 's/^Icon=//p' "$desktop" | head -1)
   [[ -n $name && $name != */* ]] || continue
