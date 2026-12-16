@@ -17,6 +17,9 @@ mod midi;
 mod project;
 mod render;
 mod sampled;
+mod sampled_shape;
+#[cfg(test)]
+mod sampled_test;
 mod serve;
 mod synth;
 mod synth_map;

@@ -1,7 +1,7 @@
 // What every instrument of a track does (Studio's synth, a drum kit, a SoundFont instrument), and how a track's settings
 // pick one.
 use crate::drums::{self, DrumMachine};
-use crate::project::{Kind, SynthParams, Track};
+use crate::project::{Kind, SoundParams, SynthParams, Track};
 use crate::sampled::{Sampled, SoundBank};
 use crate::synth::Synth;
 
@@ -13,6 +13,8 @@ pub trait Instrument: Send {
     /// Writes (not adds) the next block of sound into l and r
     fn render(&mut self, l: &mut [f32], r: &mut [f32]);
     fn set_synth(&mut self, _p: &SynthParams) {}
+    /// A sampled track's knobs; the other instruments have none
+    fn set_sound(&mut self, _p: &SoundParams) {}
 }
 
 /// A track's instrument, built anew when its kind, kit or program changes (Track::instrument_key). Without the

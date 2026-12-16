@@ -30,6 +30,7 @@ pub fn mix_of(t: &Track) -> TrackMix {
         mute: t.mute,
         solo: t.solo,
         synth: t.synth.clone(),
+        sound: t.sound.clone(),
         notes,
     }
 }
@@ -105,6 +106,7 @@ impl Control {
         // Set up here, as Track::new does for a new track
         let inst = self.instrument_for(t).map(|mut i| {
             i.set_synth(&t.synth);
+            i.set_sound(&t.sound);
             i
         });
         self.send_tracks(Cmd::Track(Box::new(mix_of(t)), inst));

@@ -5,7 +5,7 @@
 // control side to drop, as a SoundFont player freed here could make the sound crackle (#5185).
 use crate::fx::{self, Delay, Reverb};
 use crate::instrument::Instrument;
-use crate::project::{DelayParams, Note, ReverbParams, SynthParams};
+use crate::project::{DelayParams, Note, ReverbParams, SoundParams, SynthParams};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::Arc;
@@ -33,6 +33,7 @@ pub struct TrackMix {
     pub mute: bool,
     pub solo: bool,
     pub synth: SynthParams,
+    pub sound: SoundParams,
     /// Sorted by start
     pub notes: Vec<Note>,
 }
@@ -128,6 +129,7 @@ impl Track {
     /// On the control side: the instrument set up and the lists given their room before the audio thread has it
     pub fn new(mix: TrackMix, mut inst: Box<dyn Instrument>) -> Self {
         inst.set_synth(&mix.synth);
+        inst.set_sound(&mix.sound);
         Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(128) }
     }
 }
@@ -281,6 +283,9 @@ impl Engine {
     fn update(t: &mut Track, mix: &mut TrackMix) {
         if mix.synth != t.mix.synth {
             t.inst.set_synth(&mix.synth);
+        }
+        if mix.sound != t.mix.sound {
+            t.inst.set_sound(&mix.sound);
         }
         if (mix.mute && !t.mix.mute) || mix.notes.len() < t.mix.notes.len() {
             // Muted, or notes taken away: let go of what sounds, so nothing hangs

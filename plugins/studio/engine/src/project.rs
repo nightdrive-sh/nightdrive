@@ -114,6 +114,8 @@ pub struct Track {
     #[serde(deserialize_with = "int")]
     pub program: u8,
     pub synth: SynthParams,
+    /// Sampled: the knobs over the SoundFont's instrument
+    pub sound: SoundParams,
     pub volume: f32,
     pub pan: f32,
     pub reverb: f32,
@@ -134,6 +136,7 @@ impl Default for Track {
             kit: "808".into(),
             program: 0,
             synth: SynthParams::default(),
+            sound: SoundParams::default(),
             volume: 0.8,
             pan: 0.0,
             reverb: 0.15,
@@ -215,5 +218,30 @@ impl Default for SynthParams {
             octave: 0,
             mono: false,
         }
+    }
+}
+
+/// The knobs of a sampled track (a SoundFont instrument), each 0–1. Their defaults leave the instrument exactly as the
+/// SoundFont plays it, so a song saved before them plays the same (sampled.rs, sampled_shape.rs).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SoundParams {
+    /// Dark → as recorded (a low-pass after the instrument; 1 leaves it out)
+    pub bright: f32,
+    /// None → ringing, at Brightness's cutoff
+    pub resonance: f32,
+    /// As recorded → a slow swell, each note on its own
+    pub attack: f32,
+    /// As recorded → a long fade after the key is let go
+    pub release: f32,
+    /// Clean → saturated
+    pub drive: f32,
+    /// A semitone flat → a semitone sharp; 0.5 in tune
+    pub tune: f32,
+}
+
+impl Default for SoundParams {
+    fn default() -> Self {
+        SoundParams { bright: 1.0, resonance: 0.0, attack: 0.0, release: 0.0, drive: 0.0, tune: 0.5 }
     }
 }

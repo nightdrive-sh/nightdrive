@@ -130,3 +130,43 @@ fn a_chord_of_many_keys_plays_without_allocating() {
     let (allocs, frees) = count(|| engine.render(&mut l, &mut r));
     assert_eq!((allocs, frees), (0, 0), "allocations and frees on the audio thread");
 }
+
+#[test]
+fn a_sampled_tracks_knobs_turn_and_play_without_allocating() {
+    // Needs a SoundFont (Fedora's fluid-soundfont-gm); without one there is no sampled instrument to watch
+    let Some(bank) = crate::sampled::SoundBank::find() else { return };
+    let sr = 48000.0;
+    let (ce, ee) = engine::link();
+    let mut engine = Engine::new(sr, ee, Arc::new(Shared::default()));
+    let mut control = Control::new(ce, sr, Some(Arc::new(bank)));
+    let mut t = track(1, Kind::Sampled, "808", &[60, 64, 67, 72, 76]);
+    t.program = 89;
+    t.sound.attack = 0.3;
+    t.sound.release = 0.4;
+    control.set_project(&song(vec![t.clone()]));
+    control.send(Cmd::Play(0.0));
+    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+    for _ in 0..8 {
+        engine.render(&mut l, &mut r);
+    }
+    // Each knob turned in turn while notes swell in and fade out
+    for (i, k) in ["bright", "resonance", "attack", "release", "drive", "tune"].iter().enumerate() {
+        let v = 0.2 + 0.1 * i as f32;
+        match *k {
+            "bright" => t.sound.bright = v,
+            "resonance" => t.sound.resonance = v,
+            "attack" => t.sound.attack = v,
+            "release" => t.sound.release = v,
+            "drive" => t.sound.drive = v,
+            _ => t.sound.tune = v,
+        }
+        control.set_track(&t);
+        let (allocs, frees) = count(|| {
+            for _ in 0..40 {
+                engine.render(&mut l, &mut r)
+            }
+        });
+        assert_eq!((allocs, frees), (0, 0), "{k} turned: allocations and frees on the audio thread");
+        control.sweep();
+    }
+}

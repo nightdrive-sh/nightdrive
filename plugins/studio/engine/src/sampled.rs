@@ -1,6 +1,10 @@
 // Recorded instruments from a General MIDI SoundFont (piano, bass, strings… and the sampled drum kits), played by
 // rustysynth. The SoundFont is looked for where Fedora and Ubuntu put one, and in Studio's own folder for a better one.
 use crate::instrument::Instrument;
+use crate::project::SoundParams;
+use crate::sampled_shape::{
+    attack_samples, expression, rate_for_release, release_extra, Envelopes, Phase, Shaper, CHANNELS,
+};
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 use std::fs::File;
 use std::io::BufReader;
@@ -60,10 +64,26 @@ impl SoundBank {
 pub struct Sampled {
     synth: Synthesizer,
     channel: i32,
+    drums: bool,
+    sr: f32,
+    sound: SoundParams,
+    /// Attack in samples and the seconds Release adds, worked out when the knobs change
+    attack: f32,
+    release: f32,
+    /// The instrument's own release for each key, in seconds: Release lengthens it
+    own_release: [f32; 128],
+    env: Envelopes,
+    shaper: Shaper,
+    /// The Expression each per-note channel was last given, so it is sent only when it changes
+    sent: [i32; 16],
 }
 
+/// A channel's starting Expression (127, 0): what a channel at full gain is given back
+const FULL: i32 = 127 << 7;
+
 impl Sampled {
-    /// drums: the SoundFont's drum bank on MIDI channel 10, program = the kit; else a melodic program on channel 1
+    /// drums: the SoundFont's drum bank on MIDI channel 10, program = the kit; else a melodic program on channel 1, and
+    /// on the channels Attack and Release give each note (sampled_shape::CHANNELS)
     pub fn new(bank: &SoundBank, sr: f32, program: u8, drums: bool) -> Self {
         let mut settings = SynthesizerSettings::new(sr as i32);
         // Studio's own reverb and delay are on the tracks' sends: the SoundFont player's would double them
@@ -72,26 +92,159 @@ impl Sampled {
         let mut synth = Synthesizer::new(&bank.font, &settings).expect("valid synth settings");
         let channel = if drums { 9 } else { 0 };
         synth.process_midi_message(channel, 0xC0, program as i32, 0);
-        Sampled { synth, channel }
+        if !drums {
+            for ch in CHANNELS {
+                synth.process_midi_message(ch, 0xC0, program as i32, 0);
+            }
+        }
+        Sampled {
+            synth,
+            channel,
+            drums,
+            sr,
+            sound: SoundParams::default(),
+            attack: 0.0,
+            release: 0.0,
+            own_release: if drums { [0.0; 128] } else { own_release(&bank.font, program) },
+            env: Envelopes::new(),
+            shaper: Shaper::new(sr),
+            sent: [FULL; 16],
+        }
     }
+
+    /// Notes get channels of their own only while Attack or Release is turned; at their defaults every note plays on
+    /// channel 1 as it always has, so the sound is the SoundFont's own to the sample
+    fn per_note(&self) -> bool {
+        self.attack > 0.0 || self.release > 0.0
+    }
+
+    /// A let-go key's fade per sample, 0 to hand it straight to the instrument's own release (Release at 0)
+    fn rate(&self, key: u8) -> f32 {
+        if self.release > 0.0 {
+            rate_for_release(self.own_release[key as usize & 127], self.release, self.sr)
+        } else {
+            0.0
+        }
+    }
+
+    fn set_expression(&mut self, ch: i32, gain: f32) {
+        let v = expression(gain);
+        if self.sent[ch as usize] != v {
+            self.sent[ch as usize] = v;
+            self.synth.process_midi_message(ch, 0xB0, 0x0B, v >> 7);
+            self.synth.process_midi_message(ch, 0xB0, 0x2B, v & 0x7F);
+        }
+    }
+
+    /// Tune as RPN 1 (fine tuning, ±1 semitone in 14 bits; 8192 in tune) on every melodic channel
+    fn set_tune(&mut self, tune: f32) {
+        let v = (8192.0 + (tune.clamp(0.0, 1.0) - 0.5) * 2.0 * 8192.0).round().clamp(0.0, 16383.0) as i32;
+        for ch in std::iter::once(0).chain(CHANNELS) {
+            self.synth.process_midi_message(ch, 0xB0, 0x65, 0);
+            self.synth.process_midi_message(ch, 0xB0, 0x64, 1);
+            self.synth.process_midi_message(ch, 0xB0, 0x06, v >> 7);
+            self.synth.process_midi_message(ch, 0xB0, 0x26, v & 0x7F);
+            // Back to no parameter, so nothing else's data entry lands on the tuning
+            self.synth.process_midi_message(ch, 0xB0, 0x65, 127);
+            self.synth.process_midi_message(ch, 0xB0, 0x64, 127);
+        }
+    }
+}
+
+/// How long the program's own release is for each key (at velocity 100), as rustysynth works it out for a voice: the
+/// instrument zone's time scaled by the preset zone's. The longest where zones overlap (layers)
+fn own_release(font: &SoundFont, program: u8) -> [f32; 128] {
+    let mut out = [0f32; 128];
+    let Some(preset) =
+        font.get_presets().iter().find(|p| p.get_bank_number() == 0 && p.get_patch_number() == program as i32)
+    else {
+        return out;
+    };
+    let instruments = font.get_instruments();
+    for (key, own) in out.iter_mut().enumerate() {
+        for pr in preset.get_regions().iter().filter(|r| r.contains(key as i32, 100)) {
+            let Some(inst) = instruments.get(pr.get_instrument_id()) else { continue };
+            for ir in inst.get_regions().iter().filter(|r| r.contains(key as i32, 100)) {
+                *own = own.max(ir.get_release_volume_envelope() * pr.get_release_volume_envelope());
+            }
+        }
+    }
+    out
 }
 
 impl Instrument for Sampled {
     fn note_on(&mut self, key: u8, vel: u8) {
-        self.synth.note_on(self.channel, key as i32, vel as i32);
+        if self.drums || !self.per_note() {
+            self.synth.note_on(self.channel, key as i32, vel as i32);
+            return;
+        }
+        let (i, busy) = self.env.take(key, self.attack);
+        let s = self.env.slots[i];
+        if busy {
+            // The channel's last note, let go longest ago: stopped, so it doesn't swell again with this one
+            self.synth.note_off_all_channel(s.channel, true);
+        }
+        self.set_expression(s.channel, s.gain);
+        self.synth.note_on(s.channel, key as i32, vel as i32);
     }
     fn note_off(&mut self, key: u8) {
         self.synth.note_off(self.channel, key as i32);
+        if self.drums {
+            return;
+        }
+        let rate = self.rate(key);
+        let synth = &mut self.synth;
+        self.env.let_go(key, rate, |ch| synth.note_off(ch, key as i32));
     }
     fn all_off(&mut self, hard: bool) {
         self.synth.note_off_all(hard);
+        if hard {
+            self.env.clear();
+            for ch in CHANNELS {
+                self.set_expression(ch, 1.0);
+            }
+        } else {
+            // Let go as if each key were: notes fade by Release as they would
+            for i in 0..self.env.slots.len() {
+                let s = self.env.slots[i];
+                if s.phase == Phase::Held {
+                    let rate = self.rate(s.key);
+                    let synth = &mut self.synth;
+                    self.env.let_go(s.key, rate, |ch| synth.note_off(ch, s.key as i32));
+                }
+            }
+        }
     }
     fn render(&mut self, l: &mut [f32], r: &mut [f32]) {
+        if !self.drums {
+            let synth = &mut self.synth;
+            self.env.advance(l.len(), self.attack, |ch, key| synth.note_off(ch, key as i32));
+            for i in 0..self.env.slots.len() {
+                let s = self.env.slots[i];
+                if s.phase != Phase::Released {
+                    self.set_expression(s.channel, s.gain);
+                }
+            }
+        }
         self.synth.render(l, r);
         // General MIDI sets are mixed quiet, for 16 channels at once: brought up level with Studio's synth
         for x in l.iter_mut().chain(r.iter_mut()) {
             *x *= SAMPLED_GAIN;
         }
+        if !self.drums {
+            self.shaper.process(&self.sound, l, r);
+        }
+    }
+    fn set_sound(&mut self, p: &SoundParams) {
+        if self.drums {
+            return;
+        }
+        if p.tune != self.sound.tune {
+            self.set_tune(p.tune);
+        }
+        self.attack = attack_samples(p, self.sr);
+        self.release = release_extra(p);
+        self.sound = p.clone();
     }
 }
 
