@@ -6,7 +6,7 @@
     lanmouse power on|off             the same, for Claude's tool (prints the state as JSON)
     lanmouse window                   Lan Mouse's own window, over the running service (adding a computer)
     lanmouse activate|deactivate ID   one computer on or off, until Lan Mouse restarts
-    lanmouse start-at manual|login|PLACE   when it starts: by hand, at login, or at a place (rules)
+    lanmouse start-at manual|login|PLACE   when it starts: manually, at login, or at a place (rules)
     lanmouse autostart                at login (hyprland.lua): starts it when Start is "at login"
 
 Sharing runs as a user service, so closing the window doesn't end it (#3160). The service and the window are

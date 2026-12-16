@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import qs
 
-// Lan Mouse's menu › Start: by hand, at login, or at one of the places (`nightdrive places`), each a row; the checked
+// Lan Mouse's menu › Start: manually, at login, or at one of the places (`nightdrive places`), each a row; the checked
 // one is `lanmouse status`'s start. Picking one runs `lanmouse start-at`, which makes or removes its rules
 // (lib/start_at.py). Without places, a note says where they are made.
 Column {
@@ -39,7 +39,7 @@ Column {
     MenuRow {
         width: parent.width
         icon: "hand"
-        label: "By hand"
+        label: "Manually"
         checkIcon: s.picked("manual", "") ? "check" : ""
         onClicked: s.pick("manual")
     }

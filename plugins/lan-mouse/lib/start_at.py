@@ -1,4 +1,4 @@
-"""When Lan Mouse starts (`lanmouse start-at`, the menu's Start): by hand, at login, or at a place (#3992).
+"""When Lan Mouse starts (`lanmouse start-at`, the menu's Start): manually, at login, or at a place (#3992).
 
 At a place is two rules on the signal bus, as the ones Jari made by hand: place.current at the place starts it (on
 getting there, and at login there: --login), and place.leave there stops it. Lan Mouse made at home grabbed the mouse
@@ -21,7 +21,7 @@ def path(home):
 
 
 def load(home):
-    """{mode, place, rules}: by hand, with no rules, when there is no choice yet or it can't be read."""
+    """{mode, place, rules}: manually, with no rules, when there is no choice yet or it can't be read."""
     try:
         with open(path(home)) as f:
             data = json.load(f)
@@ -68,7 +68,7 @@ def apply(home, arg, command, rules):
 
     What is saved is always what stands: each rule's id is kept the moment it is added, and the file is written whatever
     happens, so a failure halfway leaves no rule that a later choice wouldn't remove. A place whose rules didn't all get
-    made isn't the choice: by hand stands then, with the rules that did (removed by the next choice), and the error
+    made isn't the choice: manually stands then, with the rules that did (removed by the next choice), and the error
     goes on to the caller."""
     mode, place = parse_choice(arg)
     old = load(home)

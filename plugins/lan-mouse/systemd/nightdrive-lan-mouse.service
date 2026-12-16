@@ -1,7 +1,7 @@
 # Lan Mouse's sharing as a user service (lanmouse start, the menu's switch, the Start rules), after upstream's
 # service/lan-mouse.service (GPL-3.0), so closing its window doesn't end it (#3160): the window only talks to this
 # daemon over $XDG_RUNTIME_DIR/lan-mouse-socket.sock. Its config is upstream's own, ~/.config/lan-mouse/config.toml.
-# No [Install]: it starts by hand, at login (hyprland.lua) or at a place, as Start says (lib/start_at.py, #3992).
+# No [Install]: it starts manually, at login (hyprland.lua) or at a place, as Start says (lib/start_at.py, #3992).
 [Unit]
 Description=Lan Mouse (mouse and keyboard sharing)
 After=graphical-session.target
