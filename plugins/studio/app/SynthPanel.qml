@@ -108,6 +108,9 @@ Item {
                         required property var modelData
                         visible: !modelData.more || panel.more
                         width: knobs.knobWidth
+                        // Two rows (More in a narrower window) fit the panel's height only a little smaller
+                        size: knobs.oneRow ? 50 : 44
+                        topPad: knobs.oneRow ? 8 : 0
                         c: panel.c
                         label: modelData.label; from: modelData.from; to: modelData.to; reset: modelData.reset
                         value: panel.synth ? panel.synth[modelData.k] : 0

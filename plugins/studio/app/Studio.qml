@@ -302,47 +302,91 @@ Item {
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: c.divider }
 
-            // The picked track's sound, and its place in the mix
-            RowLayout {
+            // The picked track's sound, and its place in the mix. In a window too narrow for them (under ~1260 px; 1280 is its default)
+            // they keep their width and scroll sideways, by the wheel, a drag or the bar under them, rather than
+            // piling up on each other
+            Flickable {
+                id: bottom
+                objectName: "bottomPanel"         // shell.qml's scrollPanel (pictures over IPC)
                 Layout.fillWidth: true
                 Layout.fillHeight: false
                 Layout.preferredHeight: 236
                 Layout.maximumHeight: 236
                 Layout.margins: 16
-                spacing: 22
+                // An instrument's families, its programs four to a row and its six knobs beside the mix
+                readonly property int minWidth: 1020
+                contentWidth: Math.max(width, minWidth)
+                contentHeight: height
+                clip: true
+                interactive: contentWidth > width
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                function scrollBy(dx) { contentX = Math.max(0, Math.min(contentWidth - width, contentX + dx)) }
+                // A knob under the pointer takes the wheel first (it turns); elsewhere the wheel scrolls
+                WheelHandler {
+                    enabled: bottom.interactive
+                    onWheel: e => bottom.scrollBy(-(e.angleDelta.x || e.angleDelta.y) / 2)
+                }
 
-                SynthPanel {
-                    visible: studio.track !== null && studio.track.kind === "synth"
-                    Layout.fillWidth: true; Layout.fillHeight: true
-                    c: studio.look
-                    synth: studio.track ? studio.track.synth : null
-                    playing: studio.engine.playing
-                    onEdit: changes => song.setSynth(song.picked, changes)
-                    onStarted: song.beginGesture()
-                    onFinished: song.endGesture()
-                    onAudition: studio.audition(60, 100)
+                RowLayout {
+                    width: bottom.contentWidth
+                    height: bottom.height
+                    spacing: 22
+
+                    SynthPanel {
+                        visible: studio.track !== null && studio.track.kind === "synth"
+                        Layout.fillWidth: true; Layout.fillHeight: true
+                        c: studio.look
+                        synth: studio.track ? studio.track.synth : null
+                        playing: studio.engine.playing
+                        onEdit: changes => song.setSynth(song.picked, changes)
+                        onStarted: song.beginGesture()
+                        onFinished: song.endGesture()
+                        onAudition: studio.audition(60, 100)
+                    }
+                    SoundPicker {
+                        visible: studio.track !== null && studio.track.kind !== "synth"
+                        Layout.fillWidth: true; Layout.fillHeight: true
+                        c: studio.look
+                        track: studio.track
+                        kits: studio.engine.kits
+                        programs: studio.engine.programs
+                        soundfont: studio.engine.soundfont
+                        playing: studio.engine.playing
+                        onEdit: changes => song.setTrack(song.picked, changes)
+                        onEditSound: changes => song.setSound(song.picked, changes)
+                        onStarted: song.beginGesture()
+                        onFinished: song.endGesture()
+                        onAudition: studio.audition(studio.track.kind === "drums" ? 36 : 60, 100)
+                    }
+                    Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: c.divider }
+                    MixStrip {
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: 190
+                        Layout.fillHeight: true
+                        c: studio.look
+                        track: studio.track
+                        onEdit: changes => song.setTrack(song.picked, changes)
+                        onStarted: song.beginGesture()
+                        onFinished: song.endGesture()
+                    }
                 }
-                SoundPicker {
-                    visible: studio.track !== null && studio.track.kind !== "synth"
-                    Layout.fillWidth: true; Layout.fillHeight: true
-                    c: studio.look
-                    track: studio.track
-                    kits: studio.engine.kits
-                    programs: studio.engine.programs
-                    soundfont: studio.engine.soundfont
-                    onEdit: changes => song.setTrack(song.picked, changes)
-                    onAudition: studio.audition(studio.track.kind === "drums" ? 36 : 60, 100)
-                }
-                Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: c.divider }
-                MixStrip {
-                    Layout.fillWidth: false
-                    Layout.preferredWidth: 190
-                    Layout.fillHeight: true
-                    c: studio.look
-                    track: studio.track
-                    onEdit: changes => song.setTrack(song.picked, changes)
-                    onStarted: song.beginGesture()
-                    onFinished: song.endGesture()
+                // Where the view is along the row, and a handle to drag it by
+                Rectangle {
+                    visible: bottom.interactive
+                    x: bottom.contentX + bottom.contentX / bottom.contentWidth * bottom.width
+                    y: bottom.height - height
+                    width: bottom.width * bottom.width / bottom.contentWidth
+                    height: 4; radius: 2
+                    color: barDrag.pressed ? c.dim : c.line
+                    MouseArea {
+                        id: barDrag
+                        anchors.fill: parent; anchors.margins: -4
+                        preventStealing: true
+                        property real from: 0
+                        onPressed: m => from = m.x
+                        onPositionChanged: m => bottom.scrollBy((m.x - from) * bottom.contentWidth / bottom.width)
+                    }
                 }
             }
         }

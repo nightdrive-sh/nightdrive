@@ -2,8 +2,9 @@ import QtQuick
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
-// controls. The engine says which of the eight knobs a control change is (an Akai MPK Mini's CC 70–77, or 1–8 on an
-// mk2, where another keyboard's mod wheel is CC 1: #5286), in the order the synth panel shows.
+// controls, or a sampled track's first six (SoundKnobs.qml). The engine says which of the eight knobs a control change
+// is (an Akai MPK Mini's CC 70–77, or 1–8 on an mk2, where another keyboard's mod wheel is CC 1: #5286), in the order
+// the panel shows.
 QtObject {
     id: rec
     required property QtObject song
@@ -12,6 +13,8 @@ QtObject {
     property real grid: 0.25
     property var held: ({})                 // key → { beat, vel, track } of notes down while recording
     readonly property var knobs: ["wave", "bright", "shape", "length", "width", "motion", "bite", "sub"]
+    // A sampled track's: the seventh and eighth knob turn nothing there
+    readonly property var soundKnobs: ["bright", "resonance", "attack", "release", "drive", "tune"]
 
     function start() {
         held = {}
@@ -63,11 +66,14 @@ QtObject {
 
     function knob(n, value) {
         const t = song.track
-        if (n === null || n === undefined || n < 0 || n > 7 || !t || t.kind !== "synth") return
+        if (n === null || n === undefined || n < 0 || n > 7 || !t) return
+        const sampled = t.kind === "sampled"
+        if (t.kind !== "synth" && !(sampled && n < soundKnobs.length)) return
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
         const o = {}
-        o[knobs[n]] = value / 127
-        song.setSynth(song.picked, o)
+        o[(sampled ? soundKnobs : knobs)[n]] = value / 127
+        if (sampled) song.setSound(song.picked, o)
+        else song.setSynth(song.picked, o)
     }
 }

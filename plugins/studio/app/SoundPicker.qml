@@ -3,7 +3,8 @@ import QtQuick.Layouts
 import qs
 
 // The instrument of a drum track (its kit) or of a recorded-instrument track (a General MIDI program from the
-// SoundFont, found by its family first: Piano, Bass, Strings…). A pick is heard at once.
+// SoundFont, found by its family first: Piano, Bass, Strings…, and under it the knobs that make it one's own:
+// SoundKnobs.qml). A pick is heard at once.
 Item {
     id: picker
     required property QtObject c
@@ -11,7 +12,11 @@ Item {
     property var kits: []
     property var programs: []
     property string soundfont: ""
+    property bool playing: false
     signal edit(var changes)
+    signal editSound(var changes)
+    signal started()
+    signal finished()
     signal audition()
 
     readonly property bool drums: track !== null && track.kind === "drums"
@@ -67,7 +72,7 @@ Item {
         }
         Flow {
             visible: picker.programs.length > 0
-            Layout.preferredWidth: 330
+            Layout.preferredWidth: 250
             Layout.fillHeight: true
             spacing: 5
             Repeater {
@@ -83,25 +88,46 @@ Item {
             }
         }
         Rectangle { visible: picker.programs.length > 0; Layout.fillHeight: true; width: 1; color: picker.c.divider }
-        GridLayout {
+        // The family's eight instruments, and the knobs under them
+        ColumnLayout {
+            id: right
             visible: picker.programs.length > 0
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-            columns: 2
-            columnSpacing: 6
-            rowSpacing: 5
-            Repeater {
-                model: 8
-                delegate: Chip {
-                    required property int index
-                    readonly property int program: picker.family * 8 + index
-                    Layout.fillWidth: true
-                    c: picker.c
-                    text: picker.programs[program] || ""
-                    on: picker.track !== null && picker.track.program === program
-                    onClicked: { picker.edit({ program: program }); hearSoon.restart() }
+            Layout.fillHeight: true
+            spacing: 4
+            GridLayout {
+                Layout.fillWidth: true
+                // Four to a row when they fit (two rows, room for the knobs), else two
+                columns: right.width >= 480 ? 4 : 2
+                columnSpacing: 6
+                rowSpacing: 5
+                Repeater {
+                    model: 8
+                    delegate: Chip {
+                        required property int index
+                        readonly property int program: picker.family * 8 + index
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1      // equal columns, whatever their names' lengths
+                        c: picker.c
+                        text: picker.programs[program] || ""
+                        on: picker.track !== null && picker.track.program === program
+                        onClicked: { picker.edit({ program: program }); hearSoon.restart() }
+                    }
                 }
             }
+            SoundKnobs {
+                Layout.fillWidth: true
+                c: picker.c
+                sound: picker.track ? picker.track.sound || null : null
+                playing: picker.playing
+                // Whole pixels, so six of them never round over the row and wrap
+                knobWidth: Math.floor(Math.max(70, Math.min(84, (right.width - spacing * 5) / 6)))
+                onEdit: changes => picker.editSound(changes)
+                onStarted: picker.started()
+                onFinished: picker.finished()
+                onAudition: picker.audition()
+            }
+            Item { Layout.fillHeight: true }
         }
     }
 }

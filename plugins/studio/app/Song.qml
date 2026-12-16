@@ -105,6 +105,7 @@ QtObject {
             id: 0, name: name, kind: kind, kit: "808", program: 0,
             synth: { wave: 0.67, bright: 0.55, shape: 0.3, length: 0.5, width: 0.3, motion: 0, bite: 0.3,
                      sub: 0, resonance: 0.2, glide: 0, octave: 0, mono: false },
+            sound: soundDefaults(),
             volume: 0.8, pan: 0, reverb: 0.15, delay: 0, mute: false, solo: false, notes: []
         }
     }
@@ -162,6 +163,18 @@ QtObject {
     function setSynth(i, changes) {
         const p = clone(project)
         for (const k in changes) p.tracks[i].synth[k] = changes[k]
+        apply(p, i)
+    }
+
+    // A sampled track's knobs (SoundKnobs.qml), each at the engine's default: the instrument as recorded
+    function soundDefaults() { return { bright: 1, resonance: 0, attack: 0, release: 0, drive: 0, tune: 0.5 } }
+
+    function setSound(i, changes) {
+        const p = clone(project)
+        // A track saved before the knobs has none: it gets them all at their defaults
+        const s = Object.assign(soundDefaults(), p.tracks[i].sound || {})
+        for (const k in changes) s[k] = changes[k]
+        p.tracks[i].sound = s
         apply(p, i)
     }
 

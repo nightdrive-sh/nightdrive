@@ -16,13 +16,14 @@ Item {
     property real value: 0
     property real reset: 0.5
     property color fill: c.primary
-    property real size: 42                 // the arc's outer diameter
+    property real size: 50                 // the arc's outer diameter
+    property real topPad: 8                // room above the arc, so a row of knobs doesn't sit on what's over it
     signal moved(real v)
     signal started()
     signal finished()
     objectName: "knob:" + label            // shell.qml's turnKnob finds it by its name (checks over IPC)
     implicitWidth: Math.max(size + 24, ends.implicitWidth + 4, name.implicitWidth + 4)
-    implicitHeight: size + 4 + name.implicitHeight + (ends.visible ? ends.implicitHeight : 0)
+    implicitHeight: topPad + size + 5 + name.implicitHeight + (ends.visible ? 3 + ends.implicitHeight : 0)
 
     // A full turn of the drag: 160 px from one end to the other, four times that with ⇧
     readonly property real dragSpan: 160
@@ -62,6 +63,7 @@ Item {
     Item {
         id: dial
         anchors.horizontalCenter: parent.horizontalCenter
+        y: knob.topPad
         width: knob.size; height: knob.size
 
         Shape {
@@ -111,16 +113,16 @@ Item {
     Text {
         id: name
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: dial.bottom; anchors.topMargin: 4
+        anchors.top: dial.bottom; anchors.topMargin: 5
         text: knob.label
-        font.family: knob.c.font; font.pixelSize: Theme.size.body
+        font.family: knob.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
         color: knob.active ? knob.c.title : knob.c.text
     }
     Text {
         id: ends
         visible: knob.from !== "" || knob.to !== ""
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: name.bottom
+        anchors.top: name.bottom; anchors.topMargin: 3
         text: knob.from + " · " + knob.to
         font.family: knob.c.font; font.pixelSize: Theme.size.caption
         color: knob.c.faint

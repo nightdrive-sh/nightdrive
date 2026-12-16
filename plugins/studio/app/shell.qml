@@ -53,6 +53,8 @@ ShellRoot {
             }
             // The synth's More (sub, resonance, glide, octave, mono) open or shut, for pictures
             function showMore(on: bool): void { const p = win.findNamed(studio, "synthPanel"); if (p) p.more = on }
+            // The bottom panel scrolled to x in a window too narrow for it, for pictures of its right side
+            function scrollPanel(x: real): void { const p = win.findNamed(studio, "bottomPanel"); if (p) { p.contentX = 0; p.scrollBy(x) } }
         }
         function findNamed(item, name) {
             if (item.objectName === name && item.visible) return item

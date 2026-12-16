@@ -1,0 +1,53 @@
+import QtQuick
+import qs
+
+// A sampled track's knobs (a SoundFont instrument's: engine/src/sampled_shape.rs), in the order the MIDI keyboard's
+// first six knobs turn them (Recorder.qml). Each one's default leaves the instrument as recorded, and a double click
+// goes back to it. A turn is heard: a short note plays after it unless the song is playing, as the synth's knobs do.
+Flow {
+    id: knobs
+    required property QtObject c
+    property var sound: null               // the track's `sound`, or null for one saved before it (all defaults)
+    property bool playing: false
+    property real knobWidth: 78
+    spacing: 8
+    objectName: "soundKnobs"
+    signal edit(var changes)
+    signal started()
+    signal finished()
+    signal audition()
+
+    // The engine's defaults (project.rs SoundParams): the instrument as the SoundFont plays it
+    readonly property var defaults: ({ bright: 1, resonance: 0, attack: 0, release: 0, drive: 0, tune: 0.5 })
+    readonly property var list: [
+        { k: "bright", label: "Brightness", from: "Dark", to: "Open" },
+        { k: "resonance", label: "Resonance", from: "Soft", to: "Ringing" },
+        { k: "attack", label: "Attack", from: "As is", to: "Slow" },
+        { k: "release", label: "Release", from: "As is", to: "Long" },
+        { k: "drive", label: "Drive", from: "Clean", to: "Dirty" },
+        { k: "tune", label: "Tune", from: "Flat", to: "Sharp" }
+    ]
+    function valueOf(k) { return knobs.sound && knobs.sound[k] !== undefined ? knobs.sound[k] : knobs.defaults[k] }
+
+    Timer { id: hearSoon; interval: 120; onTriggered: knobs.audition() }
+
+    Repeater {
+        model: knobs.list
+        delegate: Knob {
+            required property var modelData
+            width: knobs.knobWidth
+            c: knobs.c
+            label: modelData.label; from: modelData.from; to: modelData.to
+            reset: knobs.defaults[modelData.k]
+            value: knobs.valueOf(modelData.k)
+            onStarted: knobs.started()
+            onFinished: knobs.finished()
+            onMoved: v => {
+                const o = {}
+                o[modelData.k] = v
+                knobs.edit(o)
+                if (!knobs.playing) hearSoon.restart()
+            }
+        }
+    }
+}

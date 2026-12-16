@@ -25,10 +25,12 @@ Item {
         c: pad.c
         opacity: 0.55
     }
-    // What each way does, along the edges, clear of the picture: up and down on the left, dark and bright at the foot
+    // What each way does, along the edges, clear of the picture: up and down on the left, dark and bright at the foot,
+    // and what the pad as a whole sets at the top right, as the knobs beside it are other controls
     Repeater {
         model: [
             { t: "↑ Pad", left: true, top: true }, { t: "↓ Pluck", left: true, top: false },
+            { t: "Sets brightness and shape", left: false, top: true },
             { t: "Dark ← → Bright", left: false, top: false }
         ]
         delegate: Text {

@@ -48,7 +48,8 @@ ColumnLayout {
             delegate: Knob {
                 required property var modelData
                 width: 86
-                size: 38
+                size: 44
+                topPad: 4
                 c: strip.c
                 fill: strip.c.dim
                 label: modelData.label; from: modelData.from; to: modelData.to; reset: modelData.reset

@@ -19,6 +19,9 @@ Rectangle {
     Text {
         id: label
         anchors.centerIn: parent
+        // A chip squeezed by its layout (a program's long name in a narrow column) ends in an ellipsis inside its frame
+        width: Math.min(implicitWidth, chip.width - 12)
+        elide: Text.ElideRight
         text: chip.text
         font.family: chip.c.font; font.pixelSize: chip.pixelSize
         color: chip.on ? chip.c.title : chip.near ? chip.c.accent : chip.c.dim
