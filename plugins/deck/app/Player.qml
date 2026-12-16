@@ -82,5 +82,17 @@ Item {
         if (queue.length) { pendingNext = queue[0]; pendingWait.restart() }
         ctl(["next"])
     }
+    // Enter or a double click on a queued track (#5258): Deck has no command to jump into its queue, so the tracks
+    // before it leave the queue (skipped, as in Spotify) and Next takes it, playing at once even from a pause; what
+    // was queued after it and the album or radio go on after it. One shell runs the calls in order, as each `deck ctl`
+    // returns only once its line is on Deck's socket: separate processes could let Next overtake an unqueue.
+    function playQueued(index) {
+        if (index < 0 || index >= queue.length) return
+        pendingNext = queue[index]; pendingWait.restart()
+        optimistic = Object.assign({}, optimistic, { playing: true })
+        Quickshell.execDetached(["sh", "-c", 'for i in $(seq "$1"); do "$0" ctl unqueue 0 || exit; done; "$0" ctl next',
+                                 win.deckBin, String(index)])
+        settle.restart()
+    }
     function startDeck() { Quickshell.execDetached([win.home + "/.local/bin/deck-window", "player"]) }
 }

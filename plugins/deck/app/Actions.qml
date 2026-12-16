@@ -19,14 +19,15 @@ Item {
         else if (row.kind === "track") player.ctl(["play-song", row.data.uri, nav.view.album.uri])
         else if (row.kind === "song") player.ctl(["play-song", row.data.uri, row.data.album.uri])
         else if (row.kind === "christmas") playChristmas(row.data.uri)
+        else if (row.kind === "queued") player.playQueued(row.index)
     }
     // l (#4129): opens as Enter does, but never plays a song: a letter that moves about the lists shouldn't start music
     function open(row) {
-        if (row && row.kind !== "track" && row.kind !== "song" && row.kind !== "christmas") activate(row)
+        if (row && row.kind !== "track" && row.kind !== "song" && row.kind !== "christmas" && row.kind !== "queued") activate(row)
     }
     function play(row) {
         const a = row && win.page.albumOf(row)
-        if (row && (row.kind === "track" || row.kind === "song" || row.kind === "christmas")) activate(row)
+        if (row && (row.kind === "track" || row.kind === "song" || row.kind === "christmas" || row.kind === "queued")) activate(row)
         else if (row && row.kind === "genre") playRadio(row.data)
         else if (nav.view.kind === "station" && (!row || row.kind === "radiotrack")) playRadio(nav.view.genre)
         else if (a) player.ctl(["play-album", a.uri])
