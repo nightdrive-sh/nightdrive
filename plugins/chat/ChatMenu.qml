@@ -6,10 +6,10 @@ import qs
 // Chat's menu, from the top bar's speech bubble (#5280): the channels, then the conversations with one person, as
 // Chat's watcher (backend/watch.py) knows them from soju, with Chat's window closed too. A row whose mentions or
 // private lines wait unseen comes first with their count in red (they are what put the bar's dot); one with only
-// ordinary lines unread follows, white and demibold with its glyph in the theme's colour and its count, and the read ones
-// are dim, as the window's sidebar has them (#5296). A click opens Chat at it (`chat open NETWORK TARGET`), the header's
-// Open the window. What isn't connected (soju stopped, the Hub out of reach, a network down) is said above the rows.
-// The file is the watcher's, read as it changes: nothing is worked out here but how to show it.
+// ordinary lines unread follows, white and demibold with its glyph in the theme's colour and its count in a pill, and
+// the read ones are dim, as the window's sidebar has them (#5296). A click opens Chat at it (`chat open NETWORK
+// TARGET`), the header's Open the window. What isn't connected (soju stopped, the Hub out of reach, a network down) is
+// said above the rows. The file is the watcher's, read as it changes: nothing is worked out here but how to show it.
 Column {
     id: m
     width: parent ? parent.width : 340
@@ -81,16 +81,40 @@ Column {
             iconColor: unseen || unread ? Theme.primary : Theme.dim
             onClicked: m.open(["open", modelData.network, modelData.target])
 
-            // Its own name in place of MenuRow's label: white and demibold for unread or unseen (Bold was a touch heavy), dim for read. Plain text:
-            // a channel's or a person's name is someone else's, never markup
-            Text {
+            // Its own name in place of MenuRow's label: white and demibold for unread or unseen (Bold was a touch
+            // heavy), dim for read, with the unread count in a pill of the theme's colour right after it (#5296). Plain
+            // text: a channel's or a person's name is someone else's, never markup
+            Row {
                 anchors { left: parent.left; leftMargin: 30; right: tail.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                textFormat: Text.PlainText
-                text: row.modelData.target
-                elide: Text.ElideRight
-                color: row.unseen || row.unread ? Theme.title : Theme.dim
-                font { family: Theme.font; pixelSize: Theme.size.body
-                       weight: row.unseen || row.unread ? Theme.weight.demibold : Theme.weight.normal }
+                spacing: 8
+                Text {
+                    id: nameText
+                    anchors.verticalCenter: parent.verticalCenter
+                    // A long name gives way to the pill, never under it
+                    width: Math.min(implicitWidth, parent.width - (pill.visible ? pill.width + parent.spacing : 0))
+                    textFormat: Text.PlainText
+                    text: row.modelData.target
+                    elide: Text.ElideRight
+                    color: row.unseen || row.unread ? Theme.title : Theme.dim
+                    font { family: Theme.font; pixelSize: Theme.size.body
+                           weight: row.unseen || row.unread ? Theme.weight.demibold : Theme.weight.normal }
+                }
+                // Only ordinary lines unread: how many. Tinted, not filled, so it doesn't pass for the red badge of
+                // mentions and private lines on the right
+                Rectangle {
+                    id: pill
+                    visible: row.unread && !row.unseen
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(22, unreadCount.implicitWidth + 12); height: 18; radius: 9
+                    color: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.28)
+                    Text {
+                        id: unreadCount
+                        anchors.centerIn: parent
+                        text: row.modelData.unread > 99 ? "99+" : row.modelData.unread
+                        color: Theme.accent
+                        font { family: Theme.font; pixelSize: Theme.size.caption; weight: Theme.weight.demibold; features: { "tnum": 1 } }
+                    }
+                }
             }
             Row {
                 id: tail
@@ -103,14 +127,6 @@ Column {
                     text: row.modelData.network_name
                     color: Theme.dim
                     font { family: Theme.font; pixelSize: Theme.size.caption }
-                }
-                // Only ordinary lines unread: how many, in the text colour, as the sidebar's count
-                Text {
-                    visible: row.unread && !row.unseen
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: row.modelData.unread > 99 ? "99+" : row.modelData.unread
-                    color: Theme.text
-                    font { family: Theme.font; pixelSize: Theme.size.caption; weight: Theme.weight.medium; features: { "tnum": 1 } }
                 }
                 // The unseen mentions or private lines: red as the bar's dot they put there
                 Rectangle {
