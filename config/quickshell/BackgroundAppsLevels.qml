@@ -35,17 +35,25 @@ Item {
     // A class regex for an app not listed yet: its .desktop's StartupWMClass (web apps: chrome-<site>-Default), its id
     // (a Wayland app's app_id) and the id's last part (org.mozilla.firefox's window is "firefox"). Whole and escaped: the
     // readers take it as a search (bash =~, jq, RE2, JS).
-    function classOf(item) {
+    function classNames(item) {
         const id = launcher.appState.appId(item).replace(/\.desktop$/, "")
-        const names = [(item.entry && item.entry.startupClass) || "", id, id.indexOf(".") > 0 ? id.split(".").pop() : ""]
+        return [(item.entry && item.entry.startupClass) || "", id, id.indexOf(".") > 0 ? id.split(".").pop() : ""]
             .filter((c, i, a) => c !== "" && a.indexOf(c) === i)
-        const esc = names.map(c => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    }
+    function classOf(item) {
+        const esc = classNames(item).map(c => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
         return esc.length === 1 ? "^" + esc[0] + "$" : "^(" + esc.join("|") + ")$"
     }
     function isOn(name) {
         if (pending[name] !== undefined) return pending[name]
         const e = byName()[name]
         return e !== undefined && e.on
+    }
+    // Whether the line listed under an installed app's name is this app's: the list goes by name, and a native app may
+    // share its name with a listed web app (Slack). Not its: shown off, and turning it on gives it a class of its own.
+    function ownLine(item, e) {
+        if (e === undefined) return false
+        try { const re = new RegExp(e["class"]); return classNames(item).some(c => re.test(c)) } catch (err) { return true }
     }
 
     function items(level, q) {
@@ -57,11 +65,15 @@ Item {
         const orphans = listed.filter(e => e.from !== "nightdrive" && !names[e.name]).map(e => ({
             item: { kind: "bgapp", name: e.name, glyph: "app-window", sub: "Not installed · " + e["class"], switchOn: isOn(e.name),
                     cls: e["class"] }, text: e.name, extra: e["class"] }))
-        const rows = apps.map(a => ({
-            item: { kind: "bgapp", name: a.item.name, iconFile: a.item.icon || "",
-                    switchOn: isOn(a.item.name), cls: (byName()[a.item.name] || {})["class"] || classOf(a.item),
-                    sub: (byName()[a.item.name] || {}).from === "local" ? "In background-apps.local" : undefined },
-            text: a.text, extra: a.extra }))
+        const by = byName()
+        const rows = apps.map(a => {
+            const e = by[a.item.name], own = ownLine(a.item, e)
+            return { item: { kind: "bgapp", name: a.item.name, iconFile: a.item.icon || "", own: own,
+                             switchOn: own || pending[a.item.name] !== undefined ? isOn(a.item.name) : false,
+                             cls: own ? e["class"] : classOf(a.item),
+                             sub: own && e.from === "local" ? "In background-apps.local" : undefined },
+                     text: a.text, extra: a.extra }
+        })
         rows.sort((a, b) => a.text.localeCompare(b.text))
         return { all: orphans.concat(rows) }
     }
@@ -71,9 +83,10 @@ Item {
         launcher.keepSelection()
         const on = !it.switchOn
         const p = Object.assign({}, pending); p[it.name] = on; pending = p
-        // A listed app's own line stays; only an app not listed takes the class worked out here
-        const known = byName()[it.name] !== undefined
-        setProc.run([script, "set", it.name, on ? "on" : "off"].concat(on && !known ? [it.cls] : []))
+        // A listed app's own line stays; an app not listed, or whose name's line is another app's, takes the class
+        // worked out here (its own row is then off, so a change of it is always on)
+        const listedLine = byName()[it.name] !== undefined && it.own !== false
+        setProc.run([script, "set", it.name, on ? "on" : "off"].concat(on && !listedLine ? [it.cls] : []))
         return true
     }
 

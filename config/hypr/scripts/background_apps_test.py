@@ -91,6 +91,21 @@ class BackgroundApps(unittest.TestCase):
         self.assertEqual(self.listed()[-1], "Good = ^good$")
         self.assertFalse(any(l.startswith("Odd") for l in self.listed()))
 
+    def test_newline_in_a_synced_value(self):
+        # Hand-edited or synced: a value with a line of its own would add an app matching every window
+        os.makedirs(os.path.join(self.home, ".config/nightdrive/settings"))
+        with open(os.path.join(self.home, ".config/nightdrive/settings/background.json"), "w") as f:
+            json.dump({"X": "^x$\nAll = .*", "Y\nAll": "^y$"}, f)
+        self.assertFalse(any(l.startswith(("All", "X", "Y")) for l in self.listed()))
+
+    def test_another_class_for_a_listed_name(self):
+        # A native app named like a listed web app (Slack): its own class replaces the line, and off turns it off
+        self.run_tool("set", "Slack", "on", "^(com\\.slack\\.Slack|Slack)$")
+        self.assertIn("Slack = ^(com\\.slack\\.Slack|Slack)$", self.listed())
+        self.run_tool("set", "Slack", "off")
+        self.assertFalse(any(l.startswith("Slack") for l in self.listed()))
+        self.assertEqual(self.choices(), {"Slack": "off"})
+
     def test_regex_with_equals_sign(self):
         self.write("background-apps.local", "Eq = ^a=b$\n")
         self.assertIn("Eq = ^a=b$", self.listed())
