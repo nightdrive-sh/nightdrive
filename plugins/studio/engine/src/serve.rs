@@ -24,8 +24,6 @@ use std::time::{Duration, Instant};
 
 /// How often the play position goes out while playing: enough for a smooth playhead
 const POS_EVERY: Duration = Duration::from_millis(33);
-/// General MIDI's drum channel (10, counted from 0): where an MPK Mini's pads play
-const MIDI_DRUM_CHANNEL: u8 = 9;
 
 enum Input {
     Line(String),
@@ -120,23 +118,22 @@ pub fn run() {
             Input::Midi(MidiEvent::Msg(m)) => {
                 // Where the song was when the key went down or up: the window records the note there
                 let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));
-                // The pads (channel 10) play the drum track, the keys the track picked: straight to the engine for
-                // no delay, and to the window, which records them while recording
-                let to = |ch: u8| if ch == MIDI_DRUM_CHANNEL { drum_target.or(target) } else { target };
+                // Straight to the engine for no delay, and to the window, which records them while recording
+                let to = |pad: bool| route(pad, target, drum_target);
                 match m {
-                    MidiMsg::NoteOn { ch, key, vel } => {
-                        if let Some(track) = to(ch) {
+                    MidiMsg::NoteOn { ch, key, vel, pad } => {
+                        if let Some(track) = to(pad) {
                             control.send(Cmd::NoteOn { track, key, vel, secs: None });
                         }
                         emit(
-                            json!({"ev": "midi", "type": "on", "ch": ch, "key": key, "vel": vel, "track": to(ch), "beat": beat}),
+                            json!({"ev": "midi", "type": "on", "ch": ch, "key": key, "vel": vel, "track": to(pad), "beat": beat}),
                         );
                     }
-                    MidiMsg::NoteOff { ch, key } => {
-                        if let Some(track) = to(ch) {
+                    MidiMsg::NoteOff { ch, key, pad } => {
+                        if let Some(track) = to(pad) {
                             control.send(Cmd::NoteOff { track, key });
                         }
-                        emit(json!({"ev": "midi", "type": "off", "ch": ch, "key": key, "track": to(ch), "beat": beat}));
+                        emit(json!({"ev": "midi", "type": "off", "ch": ch, "key": key, "track": to(pad), "beat": beat}));
                     }
                     MidiMsg::Cc { ch, cc, value } => {
                         emit(json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value}))
@@ -156,6 +153,15 @@ pub fn run() {
         }
     }
     drop(output);
+}
+
+/// The track a MIDI note plays: a pad (midi::parse) the first drum track, any key on any channel the picked track
+fn route(pad: bool, target: Option<u32>, drum_target: Option<u32>) -> Option<u32> {
+    if pad {
+        drum_target.or(target)
+    } else {
+        target
+    }
 }
 
 fn handle(
@@ -271,4 +277,35 @@ fn songs(dir: &str) -> Vec<Value> {
         .collect();
     list.sort_by(|a, b| b.0.cmp(&a.0));
     list.into_iter().map(|(_, v)| v).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // What a note from each input plays, with track 2 picked and track 1 the first drum track (#5283)
+    fn plays(port: &str, ch: u8) -> Option<u32> {
+        match midi::parse(&[0x90 | ch, 60, 100], midi::has_pads(port)) {
+            Some(MidiMsg::NoteOn { pad, .. }) => route(pad, Some(2), Some(1)),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_keyboard_plays_the_picked_track_on_any_channel() {
+        let lpk = "LPK25 mk2:LPK25 mk2 MIDI 1 24:0";
+        // Channel 1, a preset's channel (4) and General MIDI's drum channel 10: all the picked track
+        for ch in [0, 3, 9] {
+            assert_eq!(plays(lpk, ch), Some(2), "channel {}", ch + 1);
+        }
+    }
+
+    #[test]
+    fn an_mpk_minis_pads_play_the_drum_track() {
+        let mpk = "MPK mini 3:MPK mini 3 MIDI 1 20:0";
+        assert_eq!(plays(mpk, 9), Some(1));
+        assert_eq!(plays(mpk, 0), Some(2));
+        // No drum track: the pads play the picked one
+        assert_eq!(route(true, Some(2), None), Some(2));
+    }
 }

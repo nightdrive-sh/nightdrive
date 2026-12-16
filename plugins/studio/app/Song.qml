@@ -179,4 +179,17 @@ QtObject {
         for (const t of project.tracks) if (t.kind === kind) return t
         return null
     }
+
+    // ---- Which track a MIDI keyboard plays (the picked one) and which its pads play (the first drum track)
+    // Read from `picked` and `project`, never `track`: `track`'s binding first runs while the project is still null, so
+    // it only starts listening to `picked` after this handler does, and here it would still be the track picked before
+    // (#5283: the keyboard played the previous pick). Sent again on every change, as a track added or removed moves both.
+    function sendMidiTarget() {
+        const ts = project ? project.tracks : []
+        const t = ts.length ? ts[Math.min(picked, ts.length - 1)] : null
+        const drums = firstOfKind("drums")
+        engine.send({ cmd: "midiTarget", track: t ? t.id : null, drums: drums ? drums.id : null })
+    }
+    onPickedChanged: sendMidiTarget()
+    onProjectChanged: sendMidiTarget()
 }

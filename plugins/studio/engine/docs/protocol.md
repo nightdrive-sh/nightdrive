@@ -33,7 +33,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"cmd": "locate", "beat": BEAT}` | Jump while playing |
 | `{"cmd": "noteOn", "track": ID, "key": K, "vel": V, "secs": S}` | Play a note on a track now; with `secs` it stops by itself |
 | `{"cmd": "noteOff", "track": ID, "key": K}` | Let it go |
-| `{"cmd": "midiTarget", "track": ID, "drums": ID}` | Which track a MIDI keyboard plays, and which its pads (channel 10) play |
+| `{"cmd": "midiTarget", "track": ID, "drums": ID}` | Which track a MIDI keyboard plays (any channel), and which a pad device's pads (its channel 10) play |
 | `{"cmd": "save", "path": P, "project": SONG}` | Write the song (written beside and moved over) |
 | `{"cmd": "load", "path": P}` | Read a song: answered by `loaded` |
 | `{"cmd": "demo", "path": P}` | Write the demo song there and open it: answered by `loaded` |

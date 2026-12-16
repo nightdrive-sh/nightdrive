@@ -45,7 +45,7 @@ Item {
                 // A restarted engine: give it the song again, and save it, as a save sent while it was down was lost
                 studio.engine.send({ cmd: "project", project: song.project })
                 song.save()
-                studio.sendMidiTarget()
+                song.sendMidiTarget()
             } else {
                 studio.engine.send({ cmd: "songs", path: studio.folder })
             }
@@ -62,7 +62,6 @@ Item {
             song.open(project, path)
             studio.marker = 0
             studio.showSongs = false
-            studio.sendMidiTarget()
         }
         function onExported(path) { studio.say("Exported " + path) }
         function onFailed(message) { studio.say(message, true) }
@@ -73,11 +72,6 @@ Item {
         onTriggered: if (!studio.engine.ready) studio.say("The sound engine isn't running: is Studio installed? (nightstudio install)", true)
     }
 
-    function sendMidiTarget() {
-        const drums = song.firstOfKind("drums")
-        engine.send({ cmd: "midiTarget", track: song.track ? song.track.id : null, drums: drums ? drums.id : null })
-    }
-    Connections { target: song; function onPickedChanged() { studio.sendMidiTarget() } }
 
     // ---- Doing
 
@@ -147,7 +141,6 @@ Item {
         songList = songList.concat([{ name: name, path: folder + "/" + name + ".studio" }])
         marker = 0
         showSongs = false
-        sendMidiTarget()
     }
     function exportSong() {
         if (!project) return
