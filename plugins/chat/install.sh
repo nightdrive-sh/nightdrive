@@ -13,9 +13,11 @@ BIN=$HOME/.cache/nightdrive/chat/bin
 UNIT=nightdrive-chat-soju      # backend/soju_service.py's
 
 if [[ ${1:-} == --watch ]]; then
-  [[ -x $BIN/soju && ! -e $HOME/.local/state/nightdrive/plugins-off/chat ]] || exit 0
-  systemctl --user -q is-enabled nightdrive-chat-watch 2>/dev/null || exec bin/chat enable-watch
-  exit 0
+  # Installed as plugin.conf's installed= tests it (an uninstall leaves soju's build), on, and never offered before:
+  # a watcher the user turned off, or Chat's uninstall did, stays off (bin/chat's enable_watch leaves the mark)
+  [[ -x $BIN/soju && -f ${XDG_DATA_HOME:-$HOME/.local/share}/applications/nightdrive-chat.desktop ]] || exit 0
+  [[ ! -e $HOME/.local/state/nightdrive/plugins-off/chat && ! -e $HOME/.local/state/nightdrive/chat/watch-enabled ]] || exit 0
+  exec bin/chat enable-watch
 fi
 
 if [[ ${1:-} == --update ]]; then

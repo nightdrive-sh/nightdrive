@@ -127,11 +127,13 @@ class Watcher:
             return
         with self.lock:
             for r in rows if isinstance(rows, list) else []:
-                try:
+                try:       # a row it can't read (a file edited by hand) is left out, not a crash at every start
+                    if not isinstance(r["network"], str):
+                        continue
                     c = unseen.Conversation.restored(r)
-                except (KeyError, TypeError, ValueError):
+                    self.convs.setdefault(r["network"], {})[c.target.lower()] = c
+                except (KeyError, TypeError, ValueError, AttributeError):
                     continue
-                self.convs.setdefault(r["network"], {})[c.target.lower()] = c
 
     def run(self):
         self.seed()
@@ -156,6 +158,7 @@ class Watcher:
             finally:
                 self.end_nets()
             self.stop.wait(wait)
+        self.set_state("stopped")
 
     def watch(self, conn):
         """The networks and their state, a Net for each, until the connection ends."""
@@ -217,20 +220,32 @@ class Watcher:
         self.nets = {}
 
     def set_state(self, state, why=""):
-        if self.state == "stopped":
-            return          # the end is the last word: a connection failing as it closes doesn't say otherwise
+        if self.stop.is_set() and state != "stopped":
+            return          # ending: a connection failing as it closes doesn't say otherwise
         self.state, self.why = state, why
         self.publish()
 
     # -- the conversations, from the networks' threads
-    def put(self, nid, convs):
-        """A network's conversations as just read; nothing for one removed meanwhile (it would come back under its id)."""
-        with self.lock:
-            if nid in self.netinfo:
-                self.convs[self.netinfo[nid].get("name") or nid] = convs
+    def _key(self, net):
+        """The network's key for the Net that is current only, else None: one of a soju left behind (a Hub came or
+        went: ids are small numbers, the same in both) or of a network removed may still be reading, and what it read
+        isn't this soju's."""
+        if self.nets.get(net.nid) is not net or net.stop.is_set() or net.nid not in self.netinfo:
+            return None
+        return self.netinfo[net.nid].get("name") or net.nid
 
-    def line(self, key, where, channel, time_, sender, text, msgid, nicks):
+    def put(self, net, convs):
+        """A network's conversations as just read."""
         with self.lock:
+            key = self._key(net)
+            if key:
+                self.convs[key] = convs
+
+    def line(self, net, where, channel, time_, sender, text, msgid, nicks):
+        with self.lock:
+            key = self._key(net)
+            if not key:
+                return False
             convs = self.convs.setdefault(key, {})
             c = convs.get(where.lower())
             if not c:
@@ -242,16 +257,19 @@ class Watcher:
             c.add(time_, sender, text, nicks, msgid)
             return True
 
-    def mark(self, key, target, stamp):
+    def mark(self, net, target, stamp):
         with self.lock:
-            c = self.convs.get(key, {}).get(target.lower())
+            c = self.convs.get(self._key(net), {}).get(target.lower())
             if not c or not stamp or stamp <= c.marker:
                 return False
             c.mark(stamp)
             return True
 
-    def joined(self, key, channel, on):
+    def joined(self, net, channel, on):
         with self.lock:
+            key = self._key(net)
+            if not key:
+                return
             convs = self.convs.setdefault(key, {})
             if on and channel.lower() not in convs:
                 convs[channel.lower()] = unseen.Conversation(channel, True)
@@ -296,9 +314,10 @@ class Watcher:
             self.refresh()
 
     def stopped(self):
-        """The watcher's end (its unit stopped, Chat turned off): the file says so, and keeps what was unseen."""
+        """The watcher's end (its unit stopped, Chat turned off): run() returns within a read and the file says so,
+        keeping what was unseen. Only the event here: as SIGTERM's handler it may come in the middle of a write of the
+        main thread's (the lock is reentrant there), and a second write into the same .tmp would break the file."""
         self.stop.set()
-        self.set_state("stopped")
 
 
 class Net(threading.Thread):
@@ -410,7 +429,7 @@ class Net(threading.Thread):
             c.mark(marker)
             self.read(c, marker)
             c.latest = max(c.latest, t["latest"])
-        self.w.put(self.nid, convs)
+        self.w.put(self, convs)
         self.take()             # what came while it was read (the same lines from history go by their msgid)
         self.w.publish()
 
@@ -433,15 +452,15 @@ class Net(threading.Thread):
             if m.command == "PRIVMSG" and "batch" not in m.tags:
                 e = self.entry(m, nicks)
                 if e:
-                    changed |= self.w.line(self.key, e[0], self.ischan(e[0]), *e[1:], nicks)
+                    changed |= self.w.line(self, e[0], self.ischan(e[0]), *e[1:], nicks)
             elif m.command == "MARKREAD" and len(m.params) > 1:
                 stamp = "" if m.params[1] == "*" else m.params[1].removeprefix("timestamp=")
-                changed |= self.w.mark(self.key, m.params[0], stamp)
+                changed |= self.w.mark(self, m.params[0], stamp)
             elif m.command in ("JOIN", "PART") and m.params and m.nick == self.s.nick:
-                self.w.joined(self.key, m.params[0], m.command == "JOIN")
+                self.w.joined(self, m.params[0], m.command == "JOIN")
                 changed = True
             elif m.command == "KICK" and len(m.params) > 1 and m.params[1] == self.s.nick:
-                self.w.joined(self.key, m.params[0], False)
+                self.w.joined(self, m.params[0], False)
                 changed = True
         return changed
 
@@ -458,10 +477,8 @@ def main(argv=None):
         known = json.load(f)["networks"]
     w = Watcher(a.home, known, a.out, a.addr, a.user, os.environ.get("CHAT_PASSWORD", "") if a.addr else None)
     signal.signal(signal.SIGTERM, lambda *_: w.stopped())
-    try:
-        w.run()
-    except KeyboardInterrupt:
-        w.stopped()
+    signal.signal(signal.SIGINT, lambda *_: w.stopped())
+    w.run()
     return 0
 
 

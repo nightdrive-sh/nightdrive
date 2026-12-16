@@ -22,6 +22,7 @@ import ircclient  # noqa: E402
 import testnet  # noqa: E402
 from chatd_test import read_until, rnd, say  # noqa: E402
 import watch  # noqa: E402
+from unseen import Conversation  # noqa: E402
 from watch import Watcher  # noqa: E402
 
 WHY = testnet.available()
@@ -170,6 +171,35 @@ class WatchTest(unittest.TestCase):
         w.stopped()
         t.join(15)
         self.assertEqual((self.doc()["state"], self.doc()["unseen"]), ("stopped", 1))
+
+
+class WithoutSojuTest(unittest.TestCase):
+    """What needs no network (runs in CI too)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = os.path.join(tmp.name, "unseen.json")
+        self.w = Watcher(tmp.name, {}, self.out, refresh=lambda: None)
+
+    def test_a_row_it_cant_read_is_left_out(self):
+        with open(self.out, "w") as f:
+            json.dump({"conversations": [{"target": "#a", "private": False}, [1], {"network": ["x"], "target": "#b",
+                       "private": False}, {"network": "n", "target": "#c", "private": False, "unseen": 1}]}, f)
+        self.w.seed()
+        self.assertEqual([(k, list(v)) for k, v in self.w.convs.items()], [("n", ["#c"])])
+
+    def test_a_network_thread_left_behind_changes_nothing(self):
+        """After a switch to another soju (a Hub came or went) the old thread may still finish its reading: the
+        network's id is the new soju's too, but what it read isn't."""
+        self.w.netinfo = {"1": {"name": "libera"}}
+        old, new = watch.Net(self.w, "1", None), watch.Net(self.w, "1", None)
+        self.w.nets = {"1": new}
+        self.w.put(new, {"#new": Conversation("#new", True)})
+        self.w.put(old, {"#old": Conversation("#old", True)})
+        self.assertFalse(self.w.line(old, "otso", False, "t", "otso", "hi", "", ("me",)))
+        self.w.joined(old, "#old2", True)
+        self.assertEqual(list(self.w.convs["libera"]), ["#new"])
 
 
 if __name__ == "__main__":

@@ -19,7 +19,6 @@ STUB_SYSTEMCTL = """#!/bin/bash
 echo "systemctl $*" >> "$LOG"
 [[ " $* " == *" is-active "* ]] && exit "${ACTIVE:-3}"
 [[ " $* " == *" restart "* ]] && exit "${RESTART:-0}"
-[[ " $* " == *" is-enabled "* ]] && exit "${ENABLED:-0}"
 exit 0
 """
 STUB_CHAT = """#!/bin/bash
@@ -61,18 +60,24 @@ class Update(unittest.TestCase):
         return open(self.log).read().splitlines() if os.path.exists(self.log) else []
 
     def test_the_watcher_is_enabled_once_where_chat_is_installed_and_on(self):
-        """install.sh --watch, which every nightdrive update runs (#5280): Chat installed before the watcher gets it."""
-        self.assertEqual(self.run_update("--watch", ENABLED="1"), [])         # not installed: nothing
+        """install.sh --watch, which every nightdrive update runs (#5280): Chat installed before the watcher gets it,
+        once; not an uninstalled Chat (soju's build stays), one turned off, or a watcher turned off since."""
+        state = os.path.join(self.home, ".local/state/nightdrive")
+        desktop = os.path.join(self.home, ".local/share/applications/nightdrive-chat.desktop")
         self.built(PIN)
-        self.assertEqual(self.run_update("--watch", ENABLED="1")[-1], "chat enable-watch")
+        self.assertEqual(self.run_update("--watch"), [])                      # uninstalled: only soju's build left
+        os.makedirs(os.path.dirname(desktop))
+        open(desktop, "w").close()
+        self.assertEqual(self.run_update("--watch"), ["chat enable-watch"])
+        os.makedirs(os.path.join(state, "chat"))
+        open(os.path.join(state, "chat/watch-enabled"), "w").close()          # enable_watch's mark
         os.remove(self.log)
-        self.assertNotIn("chat enable-watch", self.run_update("--watch", ENABLED="0"))     # enabled already
-        off = os.path.join(self.home, ".local/state/nightdrive/plugins-off")
-        os.makedirs(off)
-        open(os.path.join(off, "chat"), "w").close()
-        os.remove(self.log)
-        self.assertEqual(self.run_update("--watch", ENABLED="1"), [])         # turned off: left as it is
-        self.assertEqual(self.run_update(ENABLED="1"), [])                    # and --update doesn't do it
+        self.assertEqual(self.run_update("--watch"), [])                      # once: turned off since, it stays off
+        os.remove(os.path.join(state, "chat/watch-enabled"))
+        os.makedirs(os.path.join(state, "plugins-off"))
+        open(os.path.join(state, "plugins-off/chat"), "w").close()
+        self.assertEqual(self.run_update("--watch"), [])                      # Chat turned off
+        self.assertEqual(self.run_update(), [])                               # and --update never does it
 
     def test_not_installed_builds_nothing(self):
         self.assertEqual(self.run_update(), [])

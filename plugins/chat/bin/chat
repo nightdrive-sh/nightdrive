@@ -32,6 +32,8 @@ install_app() {
 # The bar's dot and menu follow soju with the window closed: the watcher starts with the session from now on
 enable_watch() {
   [[ -n ${XDG_RUNTIME_DIR:-} ]] && command -v systemctl >/dev/null || return 0
+  # The mark: nightdrive update (install.sh --watch) enables it once, never again after the user turned it off
+  mkdir -p "$HOME/.local/state/nightdrive/chat" && touch "$HOME/.local/state/nightdrive/chat/watch-enabled"
   systemctl --user enable --now "$WATCH_UNIT" >/dev/null 2>&1 && return
   echo "The top bar's Chat watcher didn't start: systemctl --user status nightdrive-chat-watch" >&2
   return 1
