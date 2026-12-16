@@ -329,7 +329,6 @@ Item {
                 recording: recorder.on
                 canRecord: studio.engine.midiPorts.length > 0
                 grid: studio.grid
-                peak: studio.engine.peak
                 onPlay: studio.play()
                 onStop: studio.stop()
                 onRestart: studio.restart()
@@ -338,7 +337,6 @@ Item {
                 metronomeVolume: studio.metronomeVolume
                 onToggleMetronome: studio.toggleMetronome()
                 onSetMetronomeVolume: v => prefs.set({ metronomeVolume: v })
-                onSetTempo: bpm => song.setSong({ tempo: bpm })
                 onSetGrid: g => studio.grid = g
                 onOpenScale: studio.showScale = true
                 onOpenSettings: studio.showSettings = true

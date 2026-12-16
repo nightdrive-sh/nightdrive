@@ -81,6 +81,8 @@ ShellRoot {
             }
             // Each of the transport's controls' x, to check that Play's other state moves nothing (#5308)
             function transportLayout(): string { const t = win.findNamed(studio, "transport"); return t ? JSON.stringify(t.layout()) : "{}" }
+            // The transport's grid menu opened, for pictures of it (#5312)
+            function gridMenu(): void { const t = win.findNamed(studio, "transport"); if (t) t.openGrid() }
             // The bottom panel scrolled to x in a window too narrow for it, for pictures of its right side
             // The visible offer of better sounds clicked (#5290), for checks and pictures: false with none on show
             function getSounds(): bool { const o = win.findNamed(studio, "betterSounds"); if (o) o.start(); return o !== null }

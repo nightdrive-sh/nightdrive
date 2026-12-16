@@ -16,7 +16,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | Ctrl drag, middle drag | Select the notes in a box. Ctrl click or middle click selects a note or takes it out, ⌘A selects every note on the track, `Esc` or a click on the empty grid lets them go |
 | Selected notes | Drag one to move them all. ← → move them a grid step, ↑ ↓ a step in the scale, ⇧↑ ⇧↓ an octave. `Delete` or ⌫ deletes them, ⌘C ⌘V copy and paste at the marker, ⌘D duplicates them right after themselves |
 | Ctrl scroll, `+` `−` | Zoom |
-| `1`–`4` | Grid: 1/4, 1/8, 1/16, 1/32 |
+| `1`–`4` | Grid: 1/4, 1/8, 1/16, 1/32 (the grid's menu at the bar's left has the triplets too) |
 | `Space` | Play from the marker, or stop. Stopping twice silences everything |
 | `Enter` | Play from the start, or from the loop's start when there is a loop, playing or not |
 | `r` | Record the MIDI keyboard into the track |
@@ -29,7 +29,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | ⌘E | Export as WAV |
 | ⌘, | The song's name, length, tempo, reverb and delay |
 
-- **A scale** (the chip beside the grid) makes the roll show only its notes, so every row you draw on fits. All notes shows every key, as a piano does.
+- **A scale** (the menu beside the grid's) makes the roll show only its notes, so every row you draw on fits. All notes shows every key, as a piano does.
 - **The synth** has a pad instead of a wall of knobs. Drag the dot from dark to bright and from a short pluck to a long pad, and pick a preset to start from. Wave, Length, Width, Motion and Bite then shape the sound. They are knobs, as are the mix's volume, pan and reverb and delay sends: drag up or down (⇧ for fine steps), scroll, or click on the arc; a double click puts one back. The presets are a short list beside the pad: ‹ ›, a page's dot or the wheel turn to its second page. Vary, under it, nudges the knobs a little, for something close to what you have. The picture in the pad shows a note's sound as you turn the controls. More holds sub, resonance, glide, octave and mono.
 - **The FM synth** (Add a track › FM) makes electric pianos, bells, FM basses, brass and organs, with the same pad and knobs as the synth: drag from soft to metallic (Tone) and from struck to swelling, and start from a preset (E-piano, Bell, Bass, Brass, Pluck, Organ, Mallet, Glass pad). Bell turns its harmonics bell-like, Bite hardens the attack, and Length, Width and Motion are the synth's. More holds glide, octave and mono.
 - **Drum tracks** play the 808, 909 and Lo-fi machines, which Studio makes itself, or the SoundFont's recorded kits. **Instrument tracks** play the SoundFont's 128 General MIDI instruments: piano, bass, strings, brass, organ and more. Six knobs under them make one your own: Brightness and Resonance (a filter that follows the notes played, so Dark stays heard: turn Brightness down first), Attack and Release (each note's swell and fade, Release on top of the instrument's own), Drive and Tune (a semitone either way). At their defaults the instrument plays as recorded.
