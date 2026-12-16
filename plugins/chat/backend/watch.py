@@ -43,6 +43,7 @@ OUT = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.lo
 NETWORKS = os.path.join(HERE, "networks.json")
 OFF_WAIT = 10           # seconds between looks for this computer's soju while it isn't running (a socket's connect)
 READ = 1.0              # seconds a read waits before the stop is looked at
+HUB_CHECK = 30          # seconds between looks at whether a Hub's soju came or went (hub.json, synced in)
 
 
 class Off(Exception):
@@ -54,7 +55,9 @@ def bar_refresh():
     if not os.environ.get("XDG_RUNTIME_DIR"):
         return
     try:
-        subprocess.run(["qs", "ipc", "call", "bar", "refreshModule", "chat"], capture_output=True, timeout=5)
+        # --any-display: from a user unit qs may not see the session's display, and finds no bar without it
+        subprocess.run(["qs", "ipc", "--any-display", "call", "bar", "refreshModule", "chat"], capture_output=True,
+                       timeout=5)
     except (OSError, subprocess.SubprocessError):
         pass
 
@@ -114,7 +117,24 @@ class Watcher:
             raise Off() from None
         return s.addr, user, password
 
+    def seed(self):
+        """What the file had when the watcher last ran: after a restart (a login) this computer's soju isn't running
+        until Chat opens, and what waited unseen still does. Each network's own reading replaces it once soju answers."""
+        try:
+            with open(self.out) as f:
+                rows = json.load(f).get("conversations", [])
+        except (OSError, ValueError, AttributeError):
+            return
+        with self.lock:
+            for r in rows if isinstance(rows, list) else []:
+                try:
+                    c = unseen.Conversation.restored(r)
+                except (KeyError, TypeError, ValueError):
+                    continue
+                self.convs.setdefault(r["network"], {})[c.target.lower()] = c
+
     def run(self):
+        self.seed()
         self.publish()
         delay = 5
         while not self.stop.is_set():
@@ -122,7 +142,7 @@ class Watcher:
             try:
                 conn = self.soju()
                 self.watch(conn)
-                delay = 5
+                delay, wait = 5, 0      # the soju to follow changed (a Hub came or went): at once
             except Off:
                 self.set_state("off")
             except (OSError, ircclient.IRCError) as e:
@@ -141,12 +161,24 @@ class Watcher:
         """The networks and their state, a Net for each, until the connection ends."""
         b = ircclient.Bouncer(*conn)
         try:
-            for n in b.networks():
-                self.netinfo[n["id"]] = n
-                self.start_net(n["id"], conn)
+            listed = {n["id"]: n for n in b.networks()}
+            # What soju no longer has (a server of one's own removed on another computer meanwhile, another soju since
+            # a Hub came or went) goes, with its rows: else its dot would stay for good
+            with self.lock:
+                self.netinfo = listed
+                names = {n.get("name") or nid for nid, n in listed.items()}
+                for key in [k for k in self.convs if k not in names]:
+                    del self.convs[key]
+            for nid in listed:
+                self.start_net(nid, conn)
             b.events.clear()
             self.set_state("ok")
+            hub_at = time.monotonic()
             while not self.stop.is_set():
+                if not self.given and time.monotonic() - hub_at > HUB_CHECK:
+                    hub_at = time.monotonic()
+                    if bool(hubconf.hub()) != self.hub:
+                        return
                 try:
                     got = [b.recv(READ)]
                 except ircclient.IRCError as e:
@@ -162,14 +194,15 @@ class Watcher:
 
     def network_changed(self, nid, attrs, conn):
         if attrs == "*":            # removed (a server of one's own, on any computer)
-            gone = self.netinfo.pop(nid, {})
             net = self.nets.pop(nid, None)
             if net:
                 net.stop.set()
             with self.lock:
+                gone = self.netinfo.pop(nid, {})
                 self.convs.pop(gone.get("name", nid), None)
         else:
-            self.netinfo[nid] = {**self.netinfo.get(nid, {"id": nid}), **ircclient.parse_tags(attrs)}
+            with self.lock:
+                self.netinfo[nid] = {**self.netinfo.get(nid, {"id": nid}), **ircclient.parse_tags(attrs)}
             self.start_net(nid, conn)
         self.publish()
 
@@ -190,9 +223,11 @@ class Watcher:
         self.publish()
 
     # -- the conversations, from the networks' threads
-    def put(self, key, convs):
+    def put(self, nid, convs):
+        """A network's conversations as just read; nothing for one removed meanwhile (it would come back under its id)."""
         with self.lock:
-            self.convs[key] = convs
+            if nid in self.netinfo:
+                self.convs[self.netinfo[nid].get("name") or nid] = convs
 
     def line(self, key, where, channel, time_, sender, text, msgid, nicks):
         with self.lock:
@@ -247,8 +282,10 @@ class Watcher:
                 "networks": nets if self.state == "ok" else [], "conversations": rows}
 
     def publish(self):
-        doc = self.document()
+        # Built and written under one lock: else a document built before another thread's newer one could be
+        # written after it, and the dot it had cleared would come back
         with self.lock:
+            doc = self.document()
             if doc == self.last:
                 return
             self.last = doc
@@ -318,27 +355,42 @@ class Net(threading.Thread):
 
     def read(self, c, marker):
         """The lines after the read marker (without one: the latest page; a channel without one has nothing new, as
-        in the window), up to history.CAP. A name soju has that IRC's commands can't carry is left as it is."""
+        in the window): from the latest back to the marker, as history.opening pages, so a busy channel's newest
+        lines (a mention among them) are the ones read when there are more than history.CAP. A name soju has that
+        IRC's commands can't carry is left as it is."""
         try:
             ircclient.check_target(c.target)
         except ValueError:
             return
         size, nicks = history.page_size(self.s), self.nicks()
-        since, n = marker, 0
+        pages, before, n = [], "", 0
         while n < history.CAP:
-            when = f"AFTER {c.target} timestamp={since}" if since else f"LATEST {c.target} *"
+            when = f"BEFORE {c.target} timestamp={history.later(before) or before}" if before else f"LATEST {c.target} *"
             got = self.s._batch(f"CHATHISTORY {when} {size}", "chathistory")
+            pages.insert(0, got)
+            n += len(got)
+            edge = next((m.tags["time"] for m in got if m.tags.get("time")), "")
+            if not marker or len(got) < size or not edge or edge <= marker or (before and edge >= before):
+                break
+            before = edge
+        for got in pages:       # oldest first: one's own line sees only what came before it
             for m in got:
                 e = self.entry(m, nicks)
                 if e:
                     c.add(e[1], e[2], e[3], nicks, e[4])
                     if not c.channel and e[2].lower() == c.target.lower():
                         c.target = e[2]
-            n += len(got)
-            last = next((m.tags["time"] for m in reversed(got) if m.tags.get("time")), "")
-            if not since or len(got) < size or not last or last <= since:
-                return
-            since = last
+
+    def marker(self, target):
+        """soju's read marker of a person's conversation. The lines that came while it was asked are kept for take()
+        (Session.read_marker drops them: a mention, a marker moved elsewhere, lost)."""
+        ircclient.check_target(target)
+        self.s.send(f"MARKREAD {target}")
+        got = self.s.until(lambda m: m.command == "MARKREAD" and m.params[0].lower() == target.lower(),
+                           fail=("MARKREAD",))
+        self.s.events.extend(got[:-1])
+        v = got[-1].params[1] if len(got[-1].params) > 1 else "*"
+        return "" if v == "*" else v.removeprefix("timestamp=")
 
     def fill(self):
         convs = {}
@@ -350,12 +402,15 @@ class Net(threading.Thread):
         for t in self.s.people():
             if t["target"].lower() in SERVICES:
                 continue
+            try:
+                marker = self.marker(t["target"])
+            except ValueError:
+                continue        # a name IRC's commands can't carry
             c = convs[t["target"].lower()] = unseen.Conversation(t["target"], False)
-            marker = self.s.read_marker(t["target"])
             c.mark(marker)
             self.read(c, marker)
             c.latest = max(c.latest, t["latest"])
-        self.w.put(self.key, convs)
+        self.w.put(self.nid, convs)
         self.take()             # what came while it was read (the same lines from history go by their msgid)
         self.w.publish()
 

@@ -13,9 +13,11 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import history  # noqa: E402
 import ircclient  # noqa: E402
 import testnet  # noqa: E402
 from chatd_test import read_until, rnd, say  # noqa: E402
@@ -91,7 +93,7 @@ class WatchTest(unittest.TestCase):
         end = time.monotonic() + 15
         while time.monotonic() < end:
             d = self.doc()
-            if d and pred(d):
+            if d.get("state") and pred(d):
                 return d
             time.sleep(0.1)
         self.fail(f"{what}: {json.dumps(self.doc(), indent=1)}")
@@ -129,17 +131,45 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(self.refreshed[-1], 0)          # the bar was told as the dot went
         self.assertIn(2, self.refreshed)
 
-    def test_off_without_soju_and_stopped(self):
+    def test_a_busy_channels_newest_lines_are_read(self):
+        """More lines after the marker than it reads (history.CAP): the newest, where the mention is, not the oldest."""
+        o = self.other
+        say(o, "JOIN #room")
+        read_until(o, "366")
+        for i in range(60):
+            say(o, f"PRIVMSG #room :line {i}")
+        say(o, f"PRIVMSG #room :{self.me}: the last one")
+        time.sleep(1.0)
+        with mock.patch.object(history, "CAP", 20), mock.patch.object(history, "PAGE", 10):
+            self.start()
+            d = self.wait(lambda d: d["state"] == "ok" and self.row(d, "#room"), "the channel read")
+            self.assertEqual(self.row(d, "#room")["unseen"], 1)
+
+    def test_a_network_gone_meanwhile_takes_its_rows(self):
+        """Removed while the watcher was away (on another computer): its rows and dot don't stay for good."""
+        with open(self.out, "w") as f:
+            json.dump({"conversations": [{"network": "gone", "target": "#old", "private": False, "unseen": 3,
+                                          "unread": 3, "latest": ""}]}, f)
+        self.start()
+        d = self.wait(lambda d: d["state"] == "ok" and self.row(d, "#room"), "connected and read")
+        self.assertEqual((d["unseen"], [r["network"] for r in d["conversations"]]), (0, ["TestA"]))
+
+    def test_off_keeps_what_waited_and_stopped(self):
+        """With soju stopped (after a restart, until Chat opens), what the file had stays, dot and all."""
+        with open(self.out, "w") as f:
+            json.dump({"conversations": [{"network": "TestA", "target": "otso", "private": True, "unseen": 1,
+                                          "unread": 1, "latest": stamp()}]}, f)
         w = Watcher(self.home, {}, self.out, refresh=lambda: None)        # no soju of its own in this home
         def off():
             raise watch.Off()
         w.soju = off
         t = threading.Thread(target=w.run, daemon=True)
         t.start()
-        self.wait(lambda d: d["state"] == "off", "off without soju")
+        d = self.wait(lambda d: d["state"] == "off", "off without soju")
+        self.assertEqual((d["unseen"], d["conversations"][0]["target"]), (1, "otso"))
         w.stopped()
         t.join(15)
-        self.assertEqual(self.doc()["state"], "stopped")
+        self.assertEqual((self.doc()["state"], self.doc()["unseen"]), ("stopped", 1))
 
 
 if __name__ == "__main__":

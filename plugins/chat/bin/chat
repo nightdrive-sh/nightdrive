@@ -25,14 +25,16 @@ install_app() {
   sed "s|^Exec=chat|Exec=$HOME/.local/bin/chat|" "$APP_DIR/share/chat.desktop" > "$apps/nightdrive-chat.desktop"
   command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
   "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  enable_watch
+  enable_watch || true       # said by it: Chat itself is installed all the same
   echo "Installed: $apps/nightdrive-chat.desktop"
 }
 
 # The bar's dot and menu follow soju with the window closed: the watcher starts with the session from now on
 enable_watch() {
   [[ -n ${XDG_RUNTIME_DIR:-} ]] && command -v systemctl >/dev/null || return 0
-  systemctl --user enable --now "$WATCH_UNIT" >/dev/null 2>&1 || echo "The top bar's Chat watcher didn't start: systemctl --user status nightdrive-chat-watch" >&2
+  systemctl --user enable --now "$WATCH_UNIT" >/dev/null 2>&1 && return
+  echo "The top bar's Chat watcher didn't start: systemctl --user status nightdrive-chat-watch" >&2
+  return 1
 }
 
 # Takes Chat out of the desktop's apps and off the networks; its history and names stay in ~/.local/share/nightdrive/chat

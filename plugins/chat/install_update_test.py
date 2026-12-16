@@ -54,30 +54,25 @@ class Update(unittest.TestCase):
         if stamp:
             with open(os.path.join(self.bin, ".soju-commit"), "w") as f: f.write(stamp + "\n")
 
-    def run_update(self, **env):
-        r = subprocess.run([os.path.join(self.plugin, "install.sh"), "--update"], env={**self.env, **env},
+    def run_update(self, flag="--update", **env):
+        r = subprocess.run([os.path.join(self.plugin, "install.sh"), flag], env={**self.env, **env},
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        calls = open(self.log).read().splitlines() if os.path.exists(self.log) else []
-        # The top bar's watcher (#5280) apart: the tests below are about soju's build
-        self.watch = [c for c in calls if "chat-watch" in c or c.startswith("chat ")]
-        return [c for c in calls if c not in self.watch]
+        return open(self.log).read().splitlines() if os.path.exists(self.log) else []
 
     def test_the_watcher_is_enabled_once_where_chat_is_installed_and_on(self):
-        self.run_update(ENABLED="1")
-        self.assertEqual(self.watch, [])                 # not installed: nothing
+        """install.sh --watch, which every nightdrive update runs (#5280): Chat installed before the watcher gets it."""
+        self.assertEqual(self.run_update("--watch", ENABLED="1"), [])         # not installed: nothing
         self.built(PIN)
-        self.run_update(ENABLED="1")
-        self.assertEqual(self.watch[-1], "chat enable-watch")
+        self.assertEqual(self.run_update("--watch", ENABLED="1")[-1], "chat enable-watch")
         os.remove(self.log)
-        self.run_update(ENABLED="0")                     # enabled already
-        self.assertNotIn("chat enable-watch", self.watch)
+        self.assertNotIn("chat enable-watch", self.run_update("--watch", ENABLED="0"))     # enabled already
         off = os.path.join(self.home, ".local/state/nightdrive/plugins-off")
         os.makedirs(off)
         open(os.path.join(off, "chat"), "w").close()
         os.remove(self.log)
-        self.run_update(ENABLED="1")                     # turned off: left as it is
-        self.assertEqual(self.watch, [])
+        self.assertEqual(self.run_update("--watch", ENABLED="1"), [])         # turned off: left as it is
+        self.assertEqual(self.run_update(ENABLED="1"), [])                    # and --update doesn't do it
 
     def test_not_installed_builds_nothing(self):
         self.assertEqual(self.run_update(), [])

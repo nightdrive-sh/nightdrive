@@ -215,6 +215,8 @@ update() {
     "$repo/plugins/chat/install.sh" --update \
       || { echo "    failed" >&2; missed+=("Chat's soju: $repo/plugins/chat/install.sh --update"); }
   fi
+  # Chat's top bar watcher (#5280), enabled once on a Chat installed before it (install.sh --watch: nothing elsewhere)
+  "$repo/plugins/chat/install.sh" --watch || missed+=("Chat's top bar watcher: $repo/plugins/chat/bin/chat enable-watch")
   # With Chat on the Hub, the soju facing the network is the Hub's: hub.json says what it was built from, and one behind
   # the pin is built here and put there over ssh (BatchMode: a password to answer fails, listed with its command, #5188)
   local hub_chat=$repo/plugins/chat/hub/hubupdate.py hub_chat_cmd

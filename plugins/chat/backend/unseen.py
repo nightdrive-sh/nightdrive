@@ -23,6 +23,17 @@ class Conversation:
         self.asked = False          # one has written here (a quiet service's conversation shows only then)
         self.lines = []             # [(time, msgid, notifies)] of others' lines after the marker, oldest first
 
+    @classmethod
+    def restored(cls, row):
+        """One from the bar's file, as the watcher left it (watch.py's seed): its counts as lines of no time, so any
+        marker moved or one's own line clears them, as it would the lines themselves."""
+        c = cls(str(row["target"]), not row["private"])
+        c.latest = str(row.get("latest") or "")
+        c.asked = True
+        unseen_, unread = int(row.get("unseen") or 0), int(row.get("unread") or 0)
+        c.lines = [("", "", True)] * unseen_ + [("", "", False)] * max(0, unread - unseen_)
+        return c
+
     def mark(self, stamp):
         """soju's read marker moved (here or on another device): what is at or before it is seen. It only moves on."""
         if stamp and stamp > self.marker:

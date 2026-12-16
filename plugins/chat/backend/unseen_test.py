@@ -75,6 +75,13 @@ class RuleTest(unittest.TestCase):
         self.assertEqual((r["unseen"], r["unread"], r["muted"]), (0, 1, True))
         self.assertEqual(total([r]), 0)
 
+    def test_restored_from_the_file_until_seen(self):
+        """After a restart with soju stopped (watch.py's seed): the counts stay, and any marker or own line clears them."""
+        c = Conversation.restored({"target": "#lobby", "private": False, "unseen": 2, "unread": 5, "latest": t(9)})
+        self.assertEqual((c.unseen(), c.unread(), c.channel), (2, 5, True))
+        c.mark(t(1))
+        self.assertEqual(c.unread(), 0)
+
     def test_order_and_total(self):
         def conv(target, channel, *lines):
             c = Conversation(target, channel)

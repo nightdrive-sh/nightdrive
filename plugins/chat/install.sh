@@ -4,19 +4,22 @@
 # again: a soju already built at the pinned tag isn't built again.
 # --update (nightdrive update, #5167): only where Chat's soju is built, and only when its pin moved (a security fix in
 # soju): built again from the new pin, and a soju running restarted on it. Nothing else of the install is redone.
+# --watch (nightdrive update, every time, #5280): the top bar's watcher came after Chat's first installs, so it is
+# enabled once where Chat is installed and on (an update that doesn't move soju's pin runs no --update).
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 BIN=$HOME/.cache/nightdrive/chat/bin
 UNIT=nightdrive-chat-soju      # backend/soju_service.py's
 
+if [[ ${1:-} == --watch ]]; then
+  [[ -x $BIN/soju && ! -e $HOME/.local/state/nightdrive/plugins-off/chat ]] || exit 0
+  systemctl --user -q is-enabled nightdrive-chat-watch 2>/dev/null || exec bin/chat enable-watch
+  exit 0
+fi
+
 if [[ ${1:-} == --update ]]; then
   [[ -x $BIN/soju ]] || exit 0                      # Chat isn't installed here (or ~/.cache was cleared): nothing to bring along
-  # The top bar's watcher (#5280) came after Chat's first installs: enabled once where Chat is installed and on
-  if [[ ! -e ${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/plugins-off/chat ]] \
-     && ! systemctl --user -q is-enabled nightdrive-chat-watch 2>/dev/null; then
-    bin/chat enable-watch || true      # said by it; the soju update below still runs
-  fi
   pin=$(sed -n 's/^SOJU_COMMIT=\([0-9a-f]\{40\}\).*/\1/p' backend/build-poc.sh)
   [[ -n $pin && $(cat "$BIN/.soju-commit" 2>/dev/null) != "$pin" ]] || exit 0
   rpm -q python3 golang git gcc >/dev/null 2>&1 || sudo dnf install -y python3 golang git gcc
