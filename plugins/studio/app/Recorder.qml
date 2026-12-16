@@ -4,7 +4,8 @@ import QtQuick
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
 // controls, or a sampled track's first six (SoundKnobs.qml). The engine says which of the eight knobs a control change
 // is (an Akai MPK Mini's CC 70–77, or 1–8 on an mk2, where another keyboard's mod wheel is CC 1: #5286), in the order
-// the panel shows.
+// the panel shows. A control surface's buttons (a Launchkey MK3's in its DAW mode, #5288) pick the track before or after,
+// and its transport goes to the window as transport(): play (Play and Stop as Space), stop, record, restart.
 QtObject {
     id: rec
     required property QtObject song
@@ -15,6 +16,8 @@ QtObject {
     readonly property var knobs: ["wave", "bright", "shape", "length", "width", "motion", "bite", "sub"]
     // A sampled track's: the seventh and eighth knob turn nothing there
     readonly property var soundKnobs: ["bright", "resonance", "attack", "release", "drive", "tune"]
+
+    signal transport(string button)
 
     function start() {
         held = {}
@@ -35,6 +38,7 @@ QtObject {
 
     function midi(m) {
         if (m.type === "cc") { knob(m.knob, m.value); return }
+        if (m.type === "button") { button(m.button); return }
         if (!on || !engine.playing || m.track === null || m.track === undefined) return
         const id = m.ch + ":" + m.key
         if (m.type === "on") {
@@ -58,6 +62,12 @@ QtObject {
         const notes = p.tracks[i].notes.filter(n => !(n.key === h.key && Math.abs(n.t - t) < 1e-6))
         notes.push({ t: t, len: Math.min(len, le - t), key: h.key, vel: h.vel })
         song.setNotes(i, notes)
+    }
+
+    function button(name) {
+        if (name === "prevTrack") song.pick(song.picked - 1)
+        else if (name === "nextTrack") song.pick(song.picked + 1)
+        else if (["play", "stop", "record", "restart"].indexOf(name) >= 0) transport(name)
     }
 
     // ---- Knobs

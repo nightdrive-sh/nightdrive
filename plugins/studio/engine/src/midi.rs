@@ -1,8 +1,11 @@
 // MIDI keyboards and pads (an Akai MPK Mini, say): every input there is, connected as it appears and dropped as it
 // goes, its messages handed on as MidiMsg. Plugged in while Studio runs, a keyboard works within a couple of seconds.
-use midir::{Ignore, MidiInput, MidiInputConnection};
+// A Launchkey MK3 is put in its DAW mode as it comes and out of it as Studio goes (launchkey.rs).
+use crate::launchkey::{self, Daw, DawPort};
+use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
+use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
@@ -19,6 +22,31 @@ const KNOBS: u8 = 70;
 /// lowercased. Elsewhere CC 1 is a mod wheel and 2–8 breath, foot, volume and the like, so a keyboard playing mustn't
 /// turn the synth with them (#5286).
 const LOW_KNOB_DEVICES: [&str; 2] = ["mpkmini2", "mpkminimkii"];
+
+/// A control surface's transport and track buttons (a Launchkey MK3's, launchkey.rs)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Button {
+    Play,
+    Stop,
+    Record,
+    Restart,
+    PrevTrack,
+    NextTrack,
+}
+
+impl Button {
+    /// Its name in the `midi` event (docs/protocol.md)
+    pub fn name(self) -> &'static str {
+        match self {
+            Button::Play => "play",
+            Button::Stop => "stop",
+            Button::Record => "record",
+            Button::Restart => "restart",
+            Button::PrevTrack => "prevTrack",
+            Button::NextTrack => "nextTrack",
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub enum MidiMsg {
@@ -41,6 +69,24 @@ pub enum MidiMsg {
         value: u8,
         knob: Option<u8>,
     },
+    Button(Button),
+}
+
+/// The Launchkeys put in DAW mode, so that release() can take them out of it from any thread
+static DAW: Mutex<Daw<MidiOutputConnection>> = Mutex::new(Daw::new());
+
+/// Studio is quitting: every Launchkey back to its standalone mode. Called before the engine exits.
+pub fn release() {
+    if let Ok(mut daw) = DAW.lock() {
+        daw.release();
+    }
+}
+
+/// An output port by its name, for DAW mode's messages
+fn open_output(name: &str) -> Option<MidiOutputConnection> {
+    let out = MidiOutput::new("nightstudio-out").ok()?;
+    let port = out.ports().into_iter().find(|p| out.port_name(p).ok().as_deref() == Some(name))?;
+    out.connect(&port, "nightstudio-daw").ok()
 }
 
 pub enum MidiEvent {
@@ -109,11 +155,17 @@ pub fn watch(tx: Sender<MidiEvent>) {
                 let tx = tx.clone();
                 let pads = has_pads(name);
                 let low = has_low_knobs(name);
+                // A Launchkey's DAW port has a reader of its own: its notes are pads, never keys
+                let mut daw_port = launchkey::is_daw_port(name).then(DawPort::default);
                 let conn = input.connect(
                     &port,
                     "nightstudio-in",
                     move |_, bytes, _| {
-                        if let Some(m) = parse(bytes, pads, low) {
+                        let m = match daw_port.as_mut() {
+                            Some(d) => d.parse(bytes),
+                            None => parse(bytes, pads, low),
+                        };
+                        if let Some(m) = m {
                             let _ = tx.send(MidiEvent::Msg(m));
                         }
                     },
@@ -123,6 +175,11 @@ pub fn watch(tx: Sender<MidiEvent>) {
                     connections.insert(name.clone(), c);
                     changed = true;
                 }
+            }
+            // DAW mode once its input is connected, so the first button pressed is heard
+            let present: Vec<String> = connections.keys().cloned().collect();
+            if let Ok(mut daw) = DAW.lock() {
+                daw.sync(&present, open_output);
             }
             if changed {
                 let mut list: Vec<String> = connections.keys().cloned().collect();

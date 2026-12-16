@@ -18,7 +18,16 @@ Item {
     AppLook { id: c }
     KeyHelp { id: keyHelp }
     Song { id: song; engine: studio.engine; folder: studio.folder }
-    Recorder { id: recorder; song: song; engine: studio.engine; grid: studio.grid }
+    Recorder {
+        id: recorder; song: song; engine: studio.engine; grid: studio.grid
+        // A Launchkey's buttons (#5288): Play as Space, Stop only stops (twice: silence), Shift+Play as Enter
+        onTransport: button => {
+            if (button === "play") studio.play()
+            else if (button === "stop") studio.stop()
+            else if (button === "record") studio.record()
+            else if (button === "restart") studio.restart()
+        }
+    }
 
     property real grid: 0.25
     property real marker: 0                   // where Play starts from

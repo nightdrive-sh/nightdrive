@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""A Launchkey MK3 in its DAW mode (#5288): the engine's events for its buttons and knobs (as `nightstudio-engine
+serve` sends them for the device's own messages) reach the window: Play, Stop, Record and Shift+Play go to the
+window's transport, Track ◀ ▶ pick the track before and after, and a knob (CC 21 on channel 16) turns the picked
+track's first knob. The engine's side (DAW mode on and off only to a Launchkey MK3's DAW port, the port's messages to
+those events, a pad to the drum track) is its own Rust test (launchkey::, serve::), run here when cargo is there.
+
+Song.qml and Recorder.qml run in Quickshell offscreen with a stub engine.
+
+    .github/ci/check.py --test plugins/studio/app/launchkey_test.py
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+QS = shutil.which("qs")
+CARGO = shutil.which("cargo")
+
+SHELL = r'''
+import QtQuick
+import Quickshell
+ShellRoot {
+    id: root
+    property var transport: []
+    QtObject { id: eng; property bool playing: false; function send(o) {} }
+    Song { id: song; engine: eng }
+    Recorder { id: rec; song: song; engine: eng; onTransport: b => root.transport.push(b) }
+    property var out: ({})
+    function ev(button) { rec.midi({ type: "button", button: button }) }
+    Timer {
+        interval: 50; running: true
+        onTriggered: {
+            song.open({ tracks: [{ id: 11, kind: "drums", notes: [] },
+                                 { id: 12, kind: "sampled", program: 0, notes: [] },
+                                 { id: 13, kind: "synth", synth: { wave: 0 }, notes: [] }] }, "/nonexistent/x.studio")
+            ev("play"); ev("stop"); ev("record"); ev("restart")
+            ev("nextTrack"); out.next = song.track.id
+            // The first knob, CC 21 on channel 16, on the sampled track: Brightness
+            rec.midi({ type: "cc", ch: 15, cc: 21, value: 0, knob: 0 })
+            out.bright = song.track.sound.bright
+            ev("nextTrack"); ev("nextTrack"); out.last = song.track.id   // stays on the last
+            ev("prevTrack"); ev("prevTrack"); ev("prevTrack"); out.first = song.track.id
+            ev("unknown")
+            out.transport = root.transport
+            console.warn("RESULT " + JSON.stringify(out))
+            Qt.exit(0)
+        }
+    }
+}
+'''
+
+
+@unittest.skipUnless(QS, "needs quickshell (qs)")
+class Window(unittest.TestCase):
+    def test_buttons_and_knobs(self):
+        with tempfile.TemporaryDirectory() as d:
+            for f in ("Song.qml", "Recorder.qml"):
+                shutil.copy(HERE / f, d)
+            (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+            env.pop("WAYLAND_DISPLAY", None)
+            p = subprocess.run([QS, "-p", str(Path(d) / "shell.qml")], env=env, capture_output=True, text=True,
+                               timeout=30)
+            m = re.search(r"RESULT (\{.*\})", p.stdout + p.stderr)
+            self.assertIsNotNone(m, p.stdout + p.stderr)
+            out = json.loads(m.group(1))
+        self.assertEqual(out["transport"], ["play", "stop", "record", "restart"])
+        self.assertEqual(out["next"], 12)
+        self.assertEqual(out["bright"], 0)
+        self.assertEqual(out["last"], 13)
+        self.assertEqual(out["first"], 11)
+
+
+@unittest.skipUnless(CARGO, "needs cargo")
+class Engine(unittest.TestCase):
+    def test_daw_mode_and_messages(self):
+        p = subprocess.run([CARGO, "test", "--release", "--quiet", "--", "launchkey::", "serve::"],
+                           cwd=HERE.parent / "engine", capture_output=True, text=True, timeout=600)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

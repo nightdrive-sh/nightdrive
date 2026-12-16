@@ -69,7 +69,8 @@ pub fn run() {
                 break;
             }
         }
-        // The window has gone: so does the engine
+        // The window has gone: so does the engine, leaving a Launchkey as it was
+        midi::release();
         std::process::exit(0);
     });
     let (mtx, mrx) = mpsc::channel();
@@ -111,29 +112,11 @@ pub fn run() {
             Input::Midi(MidiEvent::Msg(m)) => {
                 // Where the song was when the key went down or up: the window records the note there
                 let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));
-                // Straight to the engine for no delay, and to the window, which records them while recording
-                let to = |pad: bool| route(pad, target, drum_target);
-                match m {
-                    MidiMsg::NoteOn { ch, key, vel, pad } => {
-                        held.insert((ch, key), to(pad));
-                        if let Some(track) = to(pad) {
-                            control.send(Cmd::NoteOn { track, key, vel, secs: None });
-                        }
-                        emit(
-                            json!({"ev": "midi", "type": "on", "ch": ch, "key": key, "vel": vel, "track": to(pad), "beat": beat}),
-                        );
-                    }
-                    MidiMsg::NoteOff { ch, key, pad } => {
-                        let to = key_up(&mut held, ch, key, to(pad));
-                        if let Some(track) = to {
-                            control.send(Cmd::NoteOff { track, key });
-                        }
-                        emit(json!({"ev": "midi", "type": "off", "ch": ch, "key": key, "track": to, "beat": beat}));
-                    }
-                    MidiMsg::Cc { ch, cc, value, knob } => {
-                        emit(json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value, "knob": knob}))
-                    }
+                let (cmd, ev) = on_midi(m, target, drum_target, &mut held, beat);
+                if let Some(cmd) = cmd {
+                    control.send(cmd);
                 }
+                emit(ev);
             }
             Input::Tick => {
                 let playing = shared.playing.load(Ordering::Relaxed);
@@ -148,6 +131,38 @@ pub fn run() {
         }
     }
     drop(output);
+}
+
+/// A MIDI message's note for the engine, straight for no delay, and its event for the window, which records the notes
+/// while recording, turns the picked track's knobs and acts on a control surface's buttons (Recorder.qml)
+fn on_midi(
+    m: MidiMsg,
+    target: Option<u32>,
+    drum_target: Option<u32>,
+    held: &mut HashMap<(u8, u8), Option<u32>>,
+    beat: f64,
+) -> (Option<Cmd>, Value) {
+    let to = |pad: bool| route(pad, target, drum_target);
+    match m {
+        MidiMsg::NoteOn { ch, key, vel, pad } => {
+            held.insert((ch, key), to(pad));
+            (
+                to(pad).map(|track| Cmd::NoteOn { track, key, vel, secs: None }),
+                json!({"ev": "midi", "type": "on", "ch": ch, "key": key, "vel": vel, "track": to(pad), "beat": beat}),
+            )
+        }
+        MidiMsg::NoteOff { ch, key, pad } => {
+            let to = key_up(held, ch, key, to(pad));
+            (
+                to.map(|track| Cmd::NoteOff { track, key }),
+                json!({"ev": "midi", "type": "off", "ch": ch, "key": key, "track": to, "beat": beat}),
+            )
+        }
+        MidiMsg::Cc { ch, cc, value, knob } => {
+            (None, json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value, "knob": knob}))
+        }
+        MidiMsg::Button(b) => (None, json!({"ev": "midi", "type": "button", "button": b.name()})),
+    }
 }
 
 /// The track a MIDI note plays: a pad (midi::parse) the first drum track, any key on any channel the picked track
@@ -273,7 +288,10 @@ fn handle(
                 Err(e) => error(format!("Couldn't save {path}: {e}")),
             }
         }
-        "quit" => std::process::exit(0),
+        "quit" => {
+            midi::release();
+            std::process::exit(0)
+        }
         other => error(format!("Unknown command: {other}")),
     }
 }
@@ -339,6 +357,38 @@ mod tests {
         // Track 3 picked while the key is down: the note-off still goes to 2, and only once
         assert_eq!(key_up(&mut held, 0, 60, Some(3)), Some(2));
         assert_eq!(key_up(&mut held, 0, 60, Some(3)), Some(3));
+    }
+
+    // A Launchkey MK3 in DAW mode (#5288), as the device sends them: Play, a knob and a pad reach the window's play,
+    // the picked track's knob and the drum track
+    #[test]
+    fn a_launchkeys_play_knob_and_pad() {
+        let mut lk = crate::launchkey::DawPort::default();
+        let mut held = HashMap::new();
+        let mut feed = |bytes: &[u8]| {
+            let m = lk.parse(bytes).expect("a message Studio uses");
+            on_midi(m, Some(2), Some(1), &mut held, 4.0)
+        };
+        let (cmd, ev) = feed(&[0xbf, 115, 127]);
+        assert!(cmd.is_none());
+        assert_eq!(ev, json!({"ev": "midi", "type": "button", "button": "play"}));
+        let (_, ev) = feed(&[0xbf, 116, 127]);
+        assert_eq!(ev["button"], "stop");
+        let (_, ev) = feed(&[0xbf, 23, 100]);
+        assert_eq!((ev["type"].as_str(), ev["knob"].as_u64(), ev["value"].as_u64()), (Some("cc"), Some(2), Some(100)));
+        // A Session pad on the DAW port: the drum track, not the picked one
+        let (cmd, ev) = feed(&[0x90, 112, 90]);
+        assert!(matches!(cmd, Some(Cmd::NoteOn { track: 1, key: 36, vel: 90, .. })));
+        assert_eq!(ev["track"], 1);
+        let (cmd, _) = feed(&[0x90, 112, 0]);
+        assert!(matches!(cmd, Some(Cmd::NoteOff { track: 1, key: 36 })));
+        // A Drum-layout pad (the layout Studio picks), also on the DAW port
+        let (cmd, _) = feed(&[0x99, 40, 112]);
+        assert!(matches!(cmd, Some(Cmd::NoteOn { track: 1, key: 40, vel: 112, .. })));
+        // A pad on the keys' port (standalone mode), as any pad device's
+        let keys = "Launchkey MK3 25:Launchkey MK3 25 LKMK3 MIDI In 24:0";
+        assert_eq!(plays(keys, 9), Some(1));
+        assert_eq!(plays(keys, 0), Some(2));
     }
 
     #[test]

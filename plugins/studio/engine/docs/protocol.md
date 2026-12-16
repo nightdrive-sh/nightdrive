@@ -57,6 +57,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"ev": "soundfont", "soundfont", "soundfontPath", "soundfontOwn", "kits", "programs"}` | The answer to `soundfont`, as in `ready` |
 | `{"ev": "pos", "beat", "playing", "peak"}` | ~30 times a second while playing (and once after), and when something sounds. `peak` is the loudest sample since the last one |
 | `{"ev": "midi", "type": "on"/"off"/"cc", "ch", "key", "vel", "cc", "value", "track", "beat"}` | A MIDI keyboard's key, pad or knob. Its notes have already been played on `track`; `beat` is where the song was |
+| `{"ev": "midi", "type": "button", "button"}` | A control surface's button (a Launchkey MK3's, in the DAW mode the engine puts it in): `play` (play or stop), `stop`, `record`, `restart`, `prevTrack`, `nextTrack` |
 | `{"ev": "midiPorts", "ports": [names]}` | The MIDI inputs connected, when that changes (checked every 2 s) |
 | `{"ev": "loaded", "path", "project"}` | A song read |
 | `{"ev": "saved", "path"}`, `{"ev": "exported", "path"}` | Done |

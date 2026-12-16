@@ -13,6 +13,7 @@ mod dsp;
 mod engine;
 mod fx;
 mod instrument;
+mod launchkey;
 mod midi;
 mod project;
 mod render;
