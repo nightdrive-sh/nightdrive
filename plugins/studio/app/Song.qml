@@ -1,5 +1,6 @@
 import QtQuick
 import "fm_presets.js" as FmPresets
+import "effects.js" as Effects
 
 // The song being made: its data (the project as the engine reads it, engine/docs/protocol.md), which track is picked, undo and
 // redo, and every change to it. A change goes to the engine at once (the whole song, or one track while a control is
@@ -225,6 +226,53 @@ QtObject {
         for (const k in changes) s[k] = changes[k]
         p.tracks[i].fm = s
         apply(p, i)
+    }
+
+    // ---- A track's own effects (#5299; effects.js): each change one undo step (a knob's turn one gesture), the track
+    // alone sent to the engine, which builds a new chain only when the effects' kinds or order changed. A track left
+    // with none loses the key, so a song whose effects were all taken away is again as it was without them (Revert).
+    function editEffects(i, fn) {
+        const p = clone(project)
+        const t = p.tracks[i]
+        const list = t.effects || []
+        const result = fn(list)
+        if (list.length) t.effects = list
+        else delete t.effects
+        apply(p, i)
+        return result
+    }
+    // Added at the chain's end, at its first preset (or the one named): its index
+    function addEffect(i, type, preset) {
+        const fx = Effects.make(type, preset)
+        if (!fx) return -1
+        return editEffects(i, list => { list.push(fx); return list.length - 1 })
+    }
+    function removeEffect(i, j) { editEffects(i, list => list.splice(j, 1)) }
+    // One place earlier (d −1) or later (+1): its new index
+    function moveEffect(i, j, d) {
+        return editEffects(i, list => {
+            const k = j + d
+            if (k < 0 || k >= list.length) return j
+            list.splice(k, 0, list.splice(j, 1)[0])
+            return k
+        })
+    }
+    function setEffectOn(i, j, on) { editEffects(i, list => { if (list[j]) list[j].on = on }) }
+    function setEffectParam(i, j, k, v) { editEffects(i, list => { if (list[j]) list[j].params[k] = v }) }
+    function setEffectPreset(i, j, name) {
+        editEffects(i, list => {
+            const fx = list[j] && Effects.make(list[j].type, name)
+            if (fx) list[j].params = fx.params
+        })
+    }
+    // A chain preset (Effects.CHAINS) in place of the track's effects
+    function setChain(i, name) {
+        const c = Effects.CHAINS.find(x => x.name === name)
+        if (!c) return
+        editEffects(i, list => {
+            list.length = 0
+            for (const e of c.effects) list.push(Effects.make(e.type, e.preset))
+        })
     }
 
     function setNotes(i, notes) {

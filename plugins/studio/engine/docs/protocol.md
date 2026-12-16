@@ -32,6 +32,12 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
   its Expression turned; past 14 notes heard at once a note plays as recorded rather than cut another), the rest on
   the track's whole sound. Resonance is heard only with `bright` under 1. An export's tail is longer by what Release
   adds.
+- `effects`, a track's own effects in the order its sound goes through them, before its volume, pan and sends (#5299):
+  `[{ "type": "drive", "on": true, "params": { "drive": 0.25, "tone": 0.65, "character": 0, "mix": 1 } }]`. `type` is
+  `eq`, `compressor`, `drive`, `chorus`, `phaser`, `flanger`, `filter`, `bitcrusher`, `delay` or `reverb`; each knob is
+  0–1, its names in `src/fx_kinds.rs` (and `app/effects.js`, with the presets), one left out at the kind's first preset.
+  `on` false (bypassed) leaves the sound exactly as without it. A song from before them has none and is written
+  without the key; a type or knob the engine doesn't know is kept as it is, and not played.
 - Keys the engine doesn't know (the window's `scale`) are kept as they are, so a song saved through the engine keeps them.
 
 ## Commands
@@ -39,7 +45,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | Command | What it does |
 | --- | --- |
 | `{"cmd": "project", "project": SONG}` | The song to play. Instruments are built only for tracks that are new or whose kind, kit or program changed |
-| `{"cmd": "track", "track": TRACK}` | One track changed (its notes, mix, synth or sound): cheaper than the whole song, for a control being dragged |
+| `{"cmd": "track", "track": TRACK}` | One track changed (its notes, mix, synth, sound or effects): cheaper than the whole song, for a control being dragged. A new effect chain is built only when its kinds or order changed |
 | `{"cmd": "play", "from": BEAT}` | Play from a beat. Notes play round the loop until stopped |
 | `{"cmd": "stop"}` | Stop; the notes fade as if let go. A stop while stopped silences everything at once |
 | `{"cmd": "locate", "beat": BEAT}` | Jump while playing |
@@ -73,7 +79,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 
 ## Its version
 
-`protocol` in `ready` is a number, now 6 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 7 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

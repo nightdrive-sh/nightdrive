@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import qs
+import qs.kit
 
 // A round control for an amount (how long, how wide, how much reverb), where a slider's length would only take room:
 // an arc from lower left to lower right and its name under it (no words for either end: #5311 took them away as
@@ -21,6 +22,8 @@ Item {
     property real ghost: -1
     property bool centred: false
     property string valueText: Math.round(value * 100)   // shown in the middle while the pointer is on it
+    property string tip: ""                // the value in its units over the knob, while it is under the pointer or
+                                           // turned (an effect's "+4.8 dB", "1/8 dotted": #5299); none when empty
     signal moved(real v)
     signal started()
     signal finished()
@@ -134,6 +137,11 @@ Item {
         text: knob.label
         font.family: knob.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
         color: knob.active ? knob.c.title : knob.c.text
+    }
+    Tip {
+        anchors.horizontalCenter: dial.horizontalCenter
+        y: -height - 2
+        c: knob.c; text: knob.tip; hovered: knob.active
     }
     MouseArea {
         id: area

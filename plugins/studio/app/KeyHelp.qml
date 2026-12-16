@@ -37,6 +37,7 @@ QtObject {
         { title: "Tracks", keys: [
             Shared.line("move", "Pick a track"),
             ["m  s", "Mute, solo"],
+            ["e", "The track's effects, or its sound"],
             ["{Right click a track}", "Its menu: mute, solo, rename, duplicate, move, delete"],
             ["⌘D", "Duplicate the track (with notes selected: the notes)"],
             Shared.like("delete", "⌘⌫", "Delete the track (⌘Z: back)")] },

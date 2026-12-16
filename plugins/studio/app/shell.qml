@@ -88,6 +88,18 @@ ShellRoot {
             // The bottom panel scrolled to x in a window too narrow for it, for pictures of its right side
             // The visible offer of better sounds clicked (#5290), for checks and pictures: false with none on show
             function getSounds(): bool { const o = win.findNamed(studio, "betterSounds"); if (o) o.start(); return o !== null }
+            // A track's effects (#5299): the page, + Effect's menu, an effect added (its preset by name, "" its first) or a
+            // chain, one picked, and an effect's preset list as the pictures want it
+            function effectsPage(on: bool): void { studio.effectsPage = on }
+            function effectMenu(chains: bool): void {
+                const p = win.findNamed(studio, "effectsPanel"), a = win.findNamed(studio, "addEffect")
+                if (!p || !a) return
+                p.openMenu(a)
+                if (chains) p.menuPicked({ id: "chains" })
+            }
+            function addEffect(type: string, preset: string): int { const p = win.findNamed(studio, "effectsPanel"); if (!p) return -1; p.add(type, preset || undefined); return p.picked }
+            function effectChain(name: string): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.chain(name) }
+            function pickEffect(j: int): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.current = j }
             function scrollPanel(x: real): void { const p = win.findNamed(studio, "bottomPanel"); if (p) { p.contentX = 0; p.scrollBy(x) } }
         }
         function findNamed(item, name) {

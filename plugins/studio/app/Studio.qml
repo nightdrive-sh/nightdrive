@@ -42,6 +42,7 @@ Item {
     property bool showSettings: false
     property bool showScale: false
     property bool showSongs: false
+    property bool effectsPage: false          // the bottom panel shows the track's effects, not its sound (#5299)
     property bool keepSongs: false            // the next song loaded leaves the songs open: one opened for a deleted one
     // However the songs close (a song opened, a new one), the keys come back to the window: a hidden panel kept them,
     // and its d would have moved a song to the trash unseen
@@ -275,6 +276,7 @@ Item {
         else if (k === Qt.Key_Down || t === "j") song.pick(song.picked + 1)
         else if (t === "r" || t === "R") record()
         else if (t === "c") toggleMetronome()
+        else if (t === "e") effectsPage = !effectsPage
         else if (t === "m" && track) song.setTrack(song.picked, { mute: !track.mute })
         else if (t === "s" && track) song.setTrack(song.picked, { solo: !track.solo })
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
@@ -429,8 +431,23 @@ Item {
                     height: bottom.height
                     spacing: 22
 
+                    // Sound | Effects (#5299)
+                    PanelTabs {
+                        Layout.alignment: Qt.AlignTop
+                        c: studio.look
+                        effects: studio.effectsPage
+                        count: studio.track && studio.track.effects ? studio.track.effects.length : 0
+                        onPicked: fx => studio.effectsPage = fx
+                    }
+                    EffectsPanel {
+                        visible: studio.track !== null && studio.effectsPage
+                        Layout.fillWidth: true; Layout.fillHeight: true
+                        c: studio.look
+                        song: song
+                        track: studio.track
+                    }
                     SynthPanel {
-                        visible: studio.track !== null && studio.track.kind === "synth"
+                        visible: studio.track !== null && studio.track.kind === "synth" && !studio.effectsPage
                         Layout.fillWidth: true; Layout.fillHeight: true
                         c: studio.look
                         synth: studio.track ? studio.track.synth : null
@@ -443,7 +460,7 @@ Item {
                     }
                     // The FM synth: the same panel, its own controls (#5289)
                     SynthPanel {
-                        visible: studio.track !== null && studio.track.kind === "fm"
+                        visible: studio.track !== null && studio.track.kind === "fm" && !studio.effectsPage
                         fm: true
                         Layout.fillWidth: true; Layout.fillHeight: true
                         c: studio.look
@@ -456,7 +473,7 @@ Item {
                         onAudition: studio.audition(60, 100)
                     }
                     SoundPicker {
-                        visible: studio.track !== null && (studio.track.kind === "drums" || studio.track.kind === "sampled")
+                        visible: studio.track !== null && (studio.track.kind === "drums" || studio.track.kind === "sampled") && !studio.effectsPage
                         Layout.fillWidth: true; Layout.fillHeight: true
                         c: studio.look
                         track: studio.track
