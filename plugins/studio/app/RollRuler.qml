@@ -20,6 +20,11 @@ Item {
     readonly property real barW: beatsPerBar * ppb
     // Every bar numbered when they're wide enough, else every second or fourth
     readonly property int labelEvery: barW >= 28 ? 1 : barW >= 14 ? 2 : 4
+    // Digits have no descenders, so centring the Text's line box (ascent + descent) leaves them high: centre the
+    // digits' own ink instead, its middle measured from the baseline, and put the baseline there (#5309)
+    FontMetrics { id: digits; font.family: ruler.c.font; font.pixelSize: 10 }
+    readonly property rect digitInk: digits.tightBoundingRect("0123456789")
+    readonly property real labelBaseline: Math.round(height / 2 - (digitInk.y + digitInk.height / 2))
 
     Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.2) }
     Rectangle {
@@ -42,7 +47,7 @@ Item {
             Rectangle { width: 1; height: parent.height; color: ruler.c.divider }
             Text {
                 visible: index % ruler.labelEvery === 0
-                x: 5; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -2
+                x: 5; anchors.baseline: parent.top; anchors.baselineOffset: ruler.labelBaseline
                 text: index + 1
                 font.family: ruler.c.font; font.pixelSize: 10
                 color: ruler.c.dim
