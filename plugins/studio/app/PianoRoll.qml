@@ -372,11 +372,13 @@ Item {
         active = -1
     }
 
-    function selectAll() { sel = Select.all(work) }
-    function clearSelection() { sel = [] }
+    function selectAll() { if (mode === "") sel = Select.all(work) }
+    function clearSelection() { if (mode === "") sel = [] }
 
+    // A key's edit, one undo step. Not while the mouse is at work: a drag rebuilds the notes from where it began, and
+    // would put back what the key changed.
     function edit(w, s) {
-        if (!w) return false
+        if (!w || mode !== "") return false
         work = w
         sel = s === undefined ? sel : s
         commit(work)
@@ -390,8 +392,8 @@ Item {
         if (drums) {
             if (octave) return
             keyOf = k => {
-                const i = rows.findIndex(r => r.key === k) - dir
-                return i >= 0 && i < rows.length ? rows[i].key : null
+                const at = rows.findIndex(r => r.key === k)
+                return at >= 0 && at - dir >= 0 && at - dir < rows.length ? rows[at - dir].key : null
             }
         } else if (octave) {
             keyOf = k => k + 12 * dir >= Music.LOWEST && k + 12 * dir <= Music.HIGHEST ? k + 12 * dir : null
@@ -405,7 +407,7 @@ Item {
     function copySelected() { if (sel.length) clip = Select.copy(work, sel) }
     function paste() {
         if (!clip.length) return
-        const r = Select.paste(work, clip, Math.min(marker, beats - grid), beats)
+        const r = Select.paste(work, clip, Math.min(marker, beats - grid), beats, drums ? rows.map(x => x.key) : null)
         edit(r.notes, r.sel)
     }
     function duplicateSelected() {

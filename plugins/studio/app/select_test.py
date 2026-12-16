@@ -76,6 +76,12 @@ class Select(unittest.TestCase):
         self.assertEqual(out["notes"], NOTES[:3] + [n(4, 60, 1)])
         self.assertEqual(out["sel"], [3])
 
+    def test_paste_on_drums_leaves_out_keys_without_a_row(self):
+        clip = [n(0, 36), n(0.5, 61)]
+        out = run("paste([], %s, 0, 32, [36, 38, 42])" % json.dumps(clip))
+        self.assertEqual(out["notes"], [n(0, 36)])
+        self.assertEqual(out["sel"], [0])
+
     def test_duplicate_right_after_on_the_grid(self):
         # Notes 0.5–1.5 and 1–1.25: a span of 1, so the copies start at 1.5
         out = run("duplicate(%s, [1, 2], 0.25, 32)" % json.dumps(NOTES))

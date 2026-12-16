@@ -86,10 +86,13 @@ function copy(notes, sel) {
 }
 
 // The clipboard's notes put in at beat at (each shortened to the song's end, one past it left out); a note already
-// there, the same key at the same beat, is replaced rather than doubled. sel: the pasted ones.
-function paste(notes, clip, at, beats) {
+// there, the same key at the same beat, is replaced rather than doubled. keys, when given: the only keys the track has
+// rows for (a drum kit's), so a melody copied onto drums leaves out what would be saved but never drawn. sel: the
+// pasted ones.
+function paste(notes, clip, at, beats, keys) {
     var add = []
     for (var j = 0; j < clip.length; j++) {
+        if (keys && keys.indexOf(clip[j].key) < 0) continue
         var m = copyNote(clip[j])
         m.t = at + clip[j].t
         if (m.t > beats - EPS) continue
