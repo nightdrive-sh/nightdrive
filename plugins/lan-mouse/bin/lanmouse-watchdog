@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Lan Mouse's watchdog (nightdrive-lan-mouse-watchdog.service, started and stopped with Lan Mouse): follows its log,
-# keeps the state the menu and the bar show, releases the modifiers on the other computer as the pointer gets there,
-# and restarts Lan Mouse when its input capture is stuck or gone.
+# keeps the state the menu and the bar show, and restarts Lan Mouse when its input capture is stuck or gone.
 #
 # State: $XDG_RUNTIME_DIR/nightdrive-lan-mouse.state, key=value lines: on (the peer the pointer is on, -1 here), at (when
 # it crossed), lost (the capture exited), gave_up (when restarting stopped helping). lib/status.py reads it.
 #
-# Modifiers (#5272): crossing to the other computer with ⌘, ⇧ or Hyper held left a modifier down there (a Dock click
-# opened Finder, a click selected two threads: a ⌘-click). Lan Mouse sends the peer the keyboard's modifier state as the
-# capture starts, and the release of a key pressed before it goes to this computer, so the peer never hears it. Once
-# the peer acknowledges the crossing, lib/modifiers.py presses and lets go of them on a virtual keyboard of its own (in
-# pairs, never one alone), which the capture sends on: the peer ends with none held. On leaving, Lan Mouse itself sends the releases (upstream, from
-# main-cf22560 on); after that the capture is gone, and nothing sent from here would reach the peer.
+# Modifiers (#5282): it presses no keys. #5272 had it tap the modifiers on a virtual keyboard of its own as the pointer
+# got to the other computer, and that left ⌘ down there and every key after it lost: Hyprland makes the keyboard whose
+# modifiers change its active one, and a new active keyboard makes it replace the captured keyboard it hands Lan Mouse
+# (CEis::resetKeyboard) with one that isn't emulating until the next crossing, so libeis drops its keys. The first ⌘
+# press went out before the switch, its release and all the rest didn't. Nothing needs pressing anyway: Hyprland
+# doesn't pass on a modifier held before the capture starts (input-capture:capture_modifiers is off), and on leaving
+# Lan Mouse itself lets go of every key it passed on as held and clears the modifiers on the peer (upstream, from
+# main-cf22560 on).
 #
 # Stuck release (#3526): a restarted xdg-desktop-portal while the capture was active left every release Lan Mouse
 # asked for going nowhere: the log filled with "releasing capture" (146 in 3 s) while this machine's mouse and
@@ -28,10 +29,8 @@
 #   lanmouse-watchdog              follow the log (the service)
 #   lanmouse-watchdog --test FILE  read `journalctl -o short-unix` lines from FILE and print what it would do
 set -euo pipefail
-# The loop at the end runs in this shell, where the coprocess's pipe is (a subshell has none), and a write to a
-# helper that has ended fails rather than ends the watchdog
+# The loop at the end runs in this shell, so its state is the one save() writes
 shopt -s lastpipe
-trap '' PIPE
 
 WINDOW=${WINDOW:-3} COUNT=${COUNT:-60} SPAN=${SPAN:-2} COOLDOWN=${COOLDOWN:-60}
 # A crashed portal comes back within seconds; Lan Mouse restarted before that would only find it gone again
@@ -43,12 +42,10 @@ FD_SHARE=${FD_SHARE:-90}
 LIMIT=${LIMIT:-3} LIMIT_WINDOW=${LIMIT_WINDOW:-300}
 SERVICE=nightdrive-lan-mouse.service
 XDPH=xdg-desktop-portal-hyprland.service
-here=$(dirname "$(dirname "$(readlink -f "$0")")")
 SIGNALS=${NIGHTDRIVE_SIGNALS:-$HOME/.config/hypr/scripts/signals}
 
 # Prints "<epoch> <what> <detail>" lines:
 #   enter <peer> / leave <peer>   the pointer went to the peer or came back (only on a change)
-#   acked <peer>                  the peer took the crossing: events reach it from now on (once per crossing)
 #   stuck <count>                 the release attempts in the last WINDOW s reached COUNT over at least SPAN s
 #   portal <unit>                 a portal unit failed (crashed): its sessions are gone
 #   capture                       Lan Mouse's input capture exited, and it doesn't start one again by itself
@@ -56,16 +53,12 @@ SIGNALS=${NIGHTDRIVE_SIGNALS:-$HOME/.config/hypr/scripts/signals}
 detect() {
   awk -v W="$WINDOW" -v C="$COUNT" -v S="$SPAN" -v CD="$COOLDOWN" '
     # h and n numeric from the start: an unset h indexes q[""], not q[0], and the loop below would never end
-    BEGIN { last = -CD; h = 0; n = 0; on = -1; acked = 1 }
+    BEGIN { last = -CD; h = 0; n = 0; on = -1 }
     function emit(t, what) { if (t - last >= CD) { last = t; out(t, what) } }
     function out(t, what) { printf "%d %s\n", t, what; fflush() }
     /entering client [0-9]+/ {
       match($0, /entering client [0-9]+/); p = substr($0, RSTART + 16, RLENGTH - 16) + 0
-      if (p != on) { on = p; acked = 0; out($1 + 0, "enter " p) }
-      next
-    }
-    /client [0-9]+ acknowledged the connection/ {
-      if (on >= 0 && !acked) { acked = 1; out($1 + 0, "acked " on) }
+      if (p != on) { on = p; out($1 + 0, "enter " p) }
       next
     }
     /leaving client [0-9]+/ { if (on >= 0) { out($1 + 0, "leave " on); on = -1 }; next }
@@ -96,11 +89,6 @@ save() {
 }
 # A restart of the watchdog comes with one of Lan Mouse, which starts with the pointer here
 save
-
-# The modifiers' virtual keyboard, made now so the compositor knows it before the first crossing. Without python3-evdev
-# or /dev/uinput it says why and ends, and crossings go on without it.
-# (LANMOUSE_MODIFIERS: another helper, for the tests)
-coproc MODS { exec "${LANMOUSE_MODIFIERS:-$here/lib/modifiers.py}"; }
 
 # The signals' default notifications (signals.json) show also with no bus (--or-notify)
 tell() {
@@ -169,8 +157,6 @@ journalctl --user -u "$SERVICE" -u xdg-desktop-portal.service -u "$XDPH" -f -n 0
     case $what in
       enter) state[on]=$detail; state[at]=$t; save ;;
       leave) state[on]=-1; state[at]=$t; save ;;
-      # With the crossing's time, so the helper presses nothing once the pointer is back or crossed again
-      acked) if [[ -n ${MODS_PID:-} ]]; then echo "release ${state[at]}" >&"${MODS[1]}" || true; fi ;;
       *)     restart "$what" "$detail" ;;
     esac
   done

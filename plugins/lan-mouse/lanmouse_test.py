@@ -4,21 +4,20 @@
 
 - `cli list` and the watchdog's state make the status the menu, the bar and Claude read;
 - Start makes its two rules at a place and removes only its own;
-- the watchdog's log reading: crossings, the peer's acknowledgement, stuck releases, a crashed portal;
-- a crossing with ⌘ held: the watchdog has the modifiers released once the peer acknowledged it, and on a model of the
-  Mac's side (lan-mouse's input-emulation/src/macos.rs) the click that follows is a plain click.
+- the watchdog's log reading: crossings, stuck releases, a crashed portal;
+- crossing with ⌘, Hyper and ⇧ held (#5282): the plugin presses no keys of its own, and on a model of Hyprland's
+  capture and the Mac's side the Mac ends with no modifier down and gets every key, where #5272's taps on arrival left
+  ⌘ down and lost the rest.
 """
 import json
 import os
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
-import modifiers  # noqa: E402
 import start_at  # noqa: E402
 import status as st  # noqa: E402
 
@@ -145,8 +144,8 @@ class Detect(unittest.TestCase):
         return [line.split(" ", 1)[1] for line in res.stdout.splitlines()]
 
     def test_crossing(self):
-        # The release comes once per crossing, after the peer took it; a leave's acknowledgement is no crossing
-        self.assertEqual(self.detect(journal(*CROSSING)), ["enter 0", "acked 0", "leave 0"])
+        # The peer's acknowledgements are no crossing
+        self.assertEqual(self.detect(journal(*CROSSING)), ["enter 0", "leave 0"])
 
     def test_stuck_release(self):
         lines = [(i * 0.04, "releasing capture: left remote client device region") for i in range(80)]
@@ -162,121 +161,132 @@ class Detect(unittest.TestCase):
         self.assertEqual(self.detect(text), ["portal xdg-desktop-portal.service"])
 
 
-# The Mac's side, after lan-mouse's input-emulation/src/macos.rs: a modifier key's press and release set and clear its
-# flag, Modifiers sets the whole state, and a click carries the flags as they are
-NUM = {"KEY_LEFTMETA": 125, "KEY_LEFTSHIFT": 42, "KEY_LEFTCTRL": 29, "KEY_LEFTALT": 56, "KEY_RIGHTALT": 100}
-MAC_FLAGS = {125: "cmd", 126: "cmd", 42: "shift", 54: "shift", 29: "ctrl", 97: "ctrl", 56: "alt", 100: "altgr"}
+# Crossing with modifiers held (#5282), on a model of the three programs between this keyboard and the Mac:
+# - Hyprland with input-capture:capture_modifiers off (src/managers/input/InputManager.cpp, onKeyboardKey and
+#   onKeyboardMod): while captured a key goes to the captured keyboard; a modifier change makes its keyboard the active
+#   one (SeatManager::setKeyboard), and a new active keyboard replaces the captured keyboard (CInputCaptureResource::
+#   updateKeymap, CEis::resetKeyboard) with one that emulates only from the next crossing on: libeis drops its keys.
+#   A modifier held before the capture starts isn't passed on.
+# - Lan Mouse (src/capture.rs, release_capture): on leaving it sends a release for every key it passed on as held and
+#   clears the modifiers.
+# - The Mac (input-emulation/src/macos.rs, update_modifiers): left and right of a modifier are one flag; Caps Lock
+#   (Hyper here) toggles its lock on a press.
+LEFTMETA, RIGHTMETA, LEFTSHIFT, RIGHTSHIFT, LEFTCTRL, LEFTALT, RIGHTALT, CAPSLOCK, KEY_A = 125, 126, 42, 54, 29, 56, 100, 58, 30
+MAC_FLAGS = {LEFTMETA: "cmd", RIGHTMETA: "cmd", LEFTSHIFT: "shift", RIGHTSHIFT: "shift", LEFTCTRL: "ctrl", 97: "ctrl",
+             LEFTALT: "alt", RIGHTALT: "alt"}
+MODIFIERS = set(MAC_FLAGS) | {CAPSLOCK}
 
 
 class Mac:
     def __init__(self):
-        self.flags = set()
+        self.flags, self.typed = set(), []
 
     def key(self, code, value):
-        flag = MAC_FLAGS.get(code)
-        if flag:
-            (self.flags.add if value else self.flags.discard)(flag)
+        if code == CAPSLOCK:
+            if value:
+                self.flags ^= {"capslock"}
+        elif code in MAC_FLAGS:
+            (self.flags.add if value else self.flags.discard)(MAC_FLAGS[code])
+        elif value:
+            self.typed.append(code)
 
-    def modifiers(self, depressed):
-        self.flags = set(depressed)
-
-    def click(self):
-        return sorted(self.flags)
-
-
-class FakeDevice:
-    def __init__(self, mac):
-        self.mac, self.events = mac, []
-
-    def write(self, kind, code, value):
-        self.events.append((code, value))
-        self.mac.key(code, value)
-
-    def syn(self):
-        pass
+    def clear_modifiers(self):
+        self.flags.clear()
 
 
-class CrossingWithModifierHeld(unittest.TestCase):
-    def test_watchdog_releases_after_the_peer_acknowledges(self):
-        """The watchdog itself, with the journal, systemd and the modifier keyboard stood in for."""
+class Desk:
+    """This computer's Hyprland and Lan Mouse, with the Mac on the right."""
+
+    def __init__(self):
+        self.mac = Mac()
+        self.active = "keyd"          # Hyprland's active keyboard: keyd's virtual one has every physical key
+        self.captured = self.emulating = False
+        self.held = set()             # what Lan Mouse passed on as held
+
+    def cross(self):
+        self.captured = self.emulating = True
+
+    def leave(self):
+        for code in sorted(self.held):
+            self.mac.key(code, 0)
+        self.held.clear()
+        self.mac.clear_modifiers()
+        self.captured = self.emulating = False
+
+    def key(self, code, value, keyboard="keyd"):
+        if self.captured and self.emulating:
+            (self.held.add if value else self.held.discard)(code)
+            self.mac.key(code, value)
+        if code in MODIFIERS and keyboard != self.active:
+            self.active = keyboard
+            if self.captured:
+                self.emulating = False
+
+
+class CrossingWithModifiersHeld(unittest.TestCase):
+    def test_held_at_the_edge_leaves_the_mac_clear(self):
+        """⌘, Hyper and ⇧ held while crossing and let go of at the edge: the Mac has none down, there and after."""
+        desk = Desk()
+        for code in (LEFTMETA, CAPSLOCK, LEFTSHIFT):
+            desk.key(code, 1)
+        desk.cross()
+        for code in (LEFTSHIFT, CAPSLOCK, LEFTMETA):
+            desk.key(code, 0)
+        self.assertEqual(desk.mac.flags, set())
+        desk.key(KEY_A, 1)
+        desk.key(KEY_A, 0)
+        self.assertEqual(desk.mac.typed, [KEY_A])
+        # ⌘ pressed and held over there comes back with the pointer: Lan Mouse lets go of it on leaving
+        desk.key(RIGHTMETA, 1)
+        self.assertEqual(desk.mac.flags, {"cmd"})
+        desk.leave()
+        self.assertEqual(desk.mac.flags, set())
+
+    def test_a_keyboard_of_its_own_left_cmd_down(self):
+        """#5272's taps on arrival, from a virtual keyboard: the first ⌘ press got there, its release and every key
+        after it didn't (Jari's ⌘-click and dead keys on 16.12.2026). So the plugin has none."""
+        desk = Desk()
+        desk.cross()
+        for code, value in ((LEFTMETA, 1), (LEFTSHIFT, 1), (LEFTSHIFT, 0), (LEFTMETA, 0)):
+            desk.key(code, value, keyboard="nightdrive-lan-mouse-modifiers")
+        desk.key(KEY_A, 1)
+        self.assertEqual((desk.mac.flags, desk.mac.typed), ({"cmd"}, []))
+
+    def test_the_plugin_makes_no_keyboard(self):
+        """No input device of its own (uinput, wtype, ydotool) and no helper beside the watchdog: a key from another
+        keyboard while the pointer is over there does what the test above shows."""
+        found = []
+        for folder in ("bin", "lib"):
+            for name in sorted(os.listdir(os.path.join(HERE, folder))):
+                path = os.path.join(HERE, folder, name)
+                if not os.path.isfile(path):
+                    continue
+                with open(path) as f:
+                    for n, line in enumerate(f, 1):
+                        code = line.split("#", 1)[0]
+                        for word in ("uinput", "UInput", "evdev", "wtype", "ydotool", "coproc"):
+                            if word in code:
+                                found.append(f"{folder}/{name}:{n}: {word}")
+        self.assertEqual(found, [])
+
+    def test_watchdog_follows_a_crossing(self):
+        """The watchdog itself, with the journal and systemd stood in for: the state follows the crossing and back."""
         tmp = tempfile.mkdtemp()
         fake = os.path.join(tmp, "bin")
         os.makedirs(fake)
-        got = os.path.join(tmp, "released")
         with open(os.path.join(tmp, "journal"), "w") as f:
             f.write(journal(*CROSSING))
-        scripts = {
-            "journalctl": f"#!/bin/bash\ncat '{tmp}/journal'\n",
-            "systemctl": "#!/bin/bash\nexit 0\n",
-            "helper": f"#!/bin/bash\nwhile read -r l; do echo \"$l\" >> '{got}'; done\n",
-        }
-        for name, body in scripts.items():
+        for name, body in {"journalctl": f"#!/bin/bash\ncat '{tmp}/journal'\n", "systemctl": "#!/bin/bash\nexit 0\n"}.items():
             with open(os.path.join(fake, name), "w") as f:
                 f.write(body)
             os.chmod(os.path.join(fake, name), 0o755)
         env = {"PATH": fake + os.pathsep + os.environ["PATH"], "HOME": tmp, "XDG_RUNTIME_DIR": tmp,
-               "LANMOUSE_MODIFIERS": os.path.join(fake, "helper"), "NIGHTDRIVE_SIGNALS": "/bin/false"}
+               "NIGHTDRIVE_SIGNALS": "/bin/false"}
         res = subprocess.run([WATCHDOG], capture_output=True, text=True, env=env, timeout=20)
-        self.assertEqual(res.returncode, 0, res.stderr)
-        for _ in range(50):   # the helper ends after the watchdog, as its pipe closes
-            if os.path.exists(got):
-                break
-            time.sleep(0.05)
-        with open(got) as f:
-            self.assertEqual(f.read().split(), ["release", "1796000000"])   # with the crossing's time
+        self.assertEqual((res.returncode, res.stderr), (0, ""))
         with open(os.path.join(tmp, "nightdrive-lan-mouse.state")) as f:
-            self.assertEqual(st.parse_state(f.read())["on"], -1)   # back here after the leave
-
-    def codes(self):
-        return [[NUM[k] for k in g] for g in modifiers.GROUPS]
-
-    def test_click_after_crossing_with_cmd_held_is_plain(self):
-        mac = Mac()
-        # ⌘ held while crossing: the capture's first modifier state says so, and its release stays on this side
-        mac.modifiers({"cmd"})
-        self.assertEqual(mac.click(), ["cmd"])   # without the plugin: a ⌘-click
-        modifiers.release(FakeDevice(mac), self.codes(), sleep=lambda s: None)
-        self.assertEqual(mac.click(), [])
-
-    def test_hyper_parts_and_shift(self):
-        mac = Mac()
-        mac.modifiers({"cmd", "ctrl", "alt", "shift", "altgr"})
-        modifiers.release(FakeDevice(mac), self.codes(), sleep=lambda s: None)
-        self.assertEqual(mac.click(), [])
-
-    def test_never_a_modifier_alone(self):
-        """A lone Super opens Windows' Start menu and GNOME's overview, a lone Alt a menu bar: each one's press and
-        release has another key pressed between them, and Alt never meets Shift (Windows' layout switch)."""
-        device = FakeDevice(Mac())
-        modifiers.release(device, self.codes(), sleep=lambda s: None)
-        held, between = [], {}
-        for code, value in device.events:
-            if value:
-                for k in held:
-                    between.setdefault(k, set()).add(code)
-                held.append(code)
-            else:
-                self.assertTrue(between.get(code) or any(code in v for k, v in between.items() if k != code),
-                                f"key {code} pressed and let go of alone")
-                held.remove(code)
-            alt_shift = {NUM["KEY_LEFTALT"], NUM["KEY_LEFTSHIFT"]}
-            self.assertFalse(alt_shift <= set(held), "Alt and Shift held together")
-        self.assertEqual(held, [])
-        self.assertNotIn("KEY_CAPSLOCK", modifiers.KEYS)   # the Mac would toggle its lock
-
-    def test_bounce_back_presses_nothing(self):
-        """Lan Mouse logs enter, acknowledged and leave within 10 ms on a return: by the time the helper reads the
-        state the pointer is back, and nothing is pressed (on this computer, where the keys would land)."""
-        tmp = tempfile.mkdtemp()
-        state = os.path.join(tmp, "state")
-        with open(state, "w") as f:
-            f.write("on=-1\nat=1796000001\nlost=0\ngave_up=0\n")
-        self.assertFalse(modifiers.still_there(state, "1796000000"))
-        with open(state, "w") as f:
-            f.write("on=0\nat=1796000000\nlost=0\ngave_up=0\n")
-        self.assertTrue(modifiers.still_there(state, "1796000000"))
-        self.assertFalse(modifiers.still_there(state, "1796000005"))   # a later crossing: its own release comes
-        self.assertFalse(modifiers.still_there(os.path.join(tmp, "none"), "1796000000"))
+            state = st.parse_state(f.read())
+        self.assertEqual((state["on"], state["at"]), (-1, 1796000000))   # back here, at the leave's second
 
 
 if __name__ == "__main__":

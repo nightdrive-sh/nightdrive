@@ -2,8 +2,8 @@
 # Installs Lan Mouse (https://github.com/feschber/lan-mouse, GPL-3.0) for the plugin: upstream's Linux build pinned in
 # release.conf (./pin writes it), downloaded for this machine's architecture and installed only when it matches the
 # sha256 there (upstream signs nothing). Then its app icon from the same commit, a launcher entry that opens its window
-# over the service, the xdph drop-in (#4211) and /dev/uinput for the modifiers' release (#5272, both need sudo once).
-# Running it again is safe; --update (nightdrive update) only replaces a build that isn't the pinned one, without sudo.
+# over the service and the xdph drop-in (#4211). Running it again is safe; --update (nightdrive update) only replaces a
+# build that isn't the pinned one, without sudo.
 #   install.sh [--update | --current]   --current: exit 0 when the pinned build is installed
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -13,9 +13,10 @@ apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 icon=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/de.feschber.LanMouse.svg
 units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 dropin=$units/xdg-desktop-portal-hyprland.service.d/nightdrive-lan-mouse.conf
-rule=/etc/udev/rules.d/70-nightdrive-lan-mouse-uinput.rules
-# What the program needs (its window is GTK 4 and libadwaita) and what the watchdog's modifier keyboard does
-PACKAGES="gtk4 libadwaita python3-evdev jq"
+# #5272's /dev/uinput rule, for a virtual keyboard the watchdog no longer has (#5282): an install removes it
+old_rule=/etc/udev/rules.d/70-nightdrive-lan-mouse-uinput.rules
+# What the program needs (its window is GTK 4 and libadwaita) and the watchdog's jq
+PACKAGES="gtk4 libadwaita jq"
 
 pinned() { sed -nE "s/^$1=//p" "$here/release.conf" 2>/dev/null || true; }
 tag=$(pinned tag) commit=$(pinned commit)
@@ -40,7 +41,7 @@ if (( ! update )); then
   missing=()
   for p in $PACKAGES; do rpm -q "$p" >/dev/null 2>&1 || missing+=("$p"); done
   if (( ${#missing[@]} )); then
-    echo "Installing ${missing[*]} (Lan Mouse's window, and its modifier keyboard)"
+    echo "Installing ${missing[*]} (Lan Mouse's window and its watchdog)"
     sudo dnf install -y "${missing[@]}"
   fi
 fi
@@ -88,15 +89,11 @@ ln -sfn "$here/share/xdph-files.conf" "$dropin"
 # Without a user manager (a container) there is nothing to reload: the units are read as it starts
 systemctl --user daemon-reload 2>/dev/null || true
 
-# /dev/uinput for the user at the screen, so the modifiers can be let go of on the other computer. Once: --update
-# never asks for sudo, and the rule doesn't change with Lan Mouse's build.
-if (( ! update )) && ! cmp -s "$here/share/70-nightdrive-lan-mouse-uinput.rules" "$rule"; then
-  echo "Letting the watchdog's virtual keyboard release ⌘, ⇧ and the others on the other computer (/dev/uinput):"
-  if sudo install -m 644 "$here/share/70-nightdrive-lan-mouse-uinput.rules" "$rule"; then
-    { sudo udevadm control --reload && sudo udevadm trigger --sysname-match=uinput; } 2>/dev/null || true
-  else
-    echo "  not set: crossing with a modifier held may leave it down on the other computer" >&2
-  fi
+# #5272 let every program of the user at the screen make input devices (/dev/uinput); nothing needs that now. Only
+# its own rule goes, by its name and only with the line it wrote, and --update never asks for sudo
+if (( ! update )) && [[ -f $old_rule ]] && grep -q 'KERNEL=="uinput".*uaccess' "$old_rule"; then
+  echo "Removing $old_rule (/dev/uinput for the user at the screen, no longer needed)"
+  sudo rm -f "$old_rule" && { sudo udevadm control --reload 2>/dev/null || true; }
 fi
 
 # A running Lan Mouse takes the new build at once
