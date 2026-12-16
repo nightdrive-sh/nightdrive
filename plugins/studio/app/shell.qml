@@ -46,6 +46,14 @@ ShellRoot {
             function selectBox(t0: real, key0: int, t1: real, key1: int, done: bool): void { studio.pianoRoll.testBox(t0, key0, t1, key1, done) }
             function dragNote(t: real, key: int, t1: real, key1: int): bool { return studio.pianoRoll.testDrag(t, key, t1, key1) }
             function selected(): string { return JSON.stringify(studio.pianoRoll.sel) }
+            // For checks and pictures of the zoom buttons (#5314): "in" or "out" pressed as a click does (nothing at the
+            // zoom's limit); the zoom, the grid's width and the view after
+            function zoomButton(which: string): string {
+                const b = win.findNamed(studio, "zoom:" + which)
+                if (b) b.press()
+                return JSON.stringify(studio.pianoRoll.zoomState())
+            }
+            function zoomState(): string { return JSON.stringify(studio.pianoRoll.zoomState()) }
             // For checks and pictures of the knobs (#5277): the visible knob named label turned as a vertical drag of dy
             // pixels (up is more; fine as with ⇧), through the knob's own drag; its value after, or -1 with none
             function turnKnob(label: string, dy: real, fine: bool): real {

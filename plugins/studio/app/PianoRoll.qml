@@ -27,6 +27,9 @@ Item {
     property real playBeat: 0
     property bool playing: false
     property real zoom: 1                   // 1: the whole song fits the width
+    readonly property int cornerWidth: zoomButtons.width + 20   // what the zoom buttons take of the bottom-right
+    readonly property real minZoom: 1
+    readonly property real maxZoom: 16
     property real marker: 0                 // where ⌘V pastes
     property var sel: []                    // the selected notes: indices into work, sorted (select.js)
     property var clip: []                   // what ⌘C copied, from beat 0 (select.js copy): kept across tracks
@@ -291,22 +294,52 @@ Item {
                 roll.commit(roll.work)
                 changed = false
             }
-            onWheel: w => {
-                if (w.modifiers & Qt.ControlModifier) {
-                    // Zoom round the pointer, so what is under it stays there
-                    const beatAt = w.x / roll.ppb, screenX = w.x - flick.contentX
-                    roll.zoom = Math.max(1, Math.min(16, roll.zoom * (w.angleDelta.y > 0 ? 1.25 : 0.8)))
-                    Qt.callLater(() => flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width,
-                                                                              beatAt * roll.ppb - screenX)))
-                } else {
-                    const dx = (w.modifiers & Qt.ShiftModifier) ? -w.angleDelta.y : -w.angleDelta.x
-                    const dy = (w.modifiers & Qt.ShiftModifier) ? 0 : -w.angleDelta.y
-                    flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, flick.contentX + dx))
-                    flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + dy * 0.5))
-                }
-            }
+            onWheel: w => roll.wheelAt(w.x, w.y, w.angleDelta, w.modifiers)
         }
     }
+
+    // The − + over the grid's corner (#5314): over the flick, not in it, so they stay put as it scrolls; clear of the
+    // edges, where nothing scrolls by a bar either
+    ZoomButtons {
+        id: zoomButtons
+        anchors.right: flick.right; anchors.bottom: flick.bottom; anchors.margins: 10
+        z: 2                                // over the window's message line (Studio), which keeps left of them
+        c: roll.c
+        roll: roll
+        // The wheel over them works as over the grid, at the pointer's place in it
+        onWheel: (w, from) => {
+            const p = from.mapToItem(pen, w.x, w.y)
+            roll.wheelAt(p.x, p.y, w.angleDelta, w.modifiers)
+        }
+    }
+
+    // ---- Zoom. The wheel, at (x, y) in the roll's content: with Ctrl it zooms round the pointer, so what is under it
+    // stays there; else it scrolls (with Shift sideways)
+    function wheelAt(x, y, angleDelta, modifiers) {
+        if (modifiers & Qt.ControlModifier) {
+            zoomAround(angleDelta.y > 0 ? 1 : -1, x, x - flick.contentX)
+        } else {
+            const dx = (modifiers & Qt.ShiftModifier) ? -angleDelta.y : -angleDelta.x
+            const dy = (modifiers & Qt.ShiftModifier) ? 0 : -angleDelta.y
+            flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, flick.contentX + dx))
+            flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + dy * 0.5))
+        }
+    }
+    // A step in (dir 1) or out (-1), the + − keys' and buttons': round the playhead while it is in sight, else round
+    // the view's centre, so what one looks at stays where it was
+    function zoomBy(dir) {
+        const px = playBeat * ppb - flick.contentX
+        const at = px >= 0 && px <= flick.width ? px : flick.width / 2
+        zoomAround(dir, flick.contentX + at, at)
+    }
+    // The beat at content x stays at screenX in the view
+    function zoomAround(dir, x, screenX) {
+        const beatAt = x / ppb
+        zoom = Math.max(minZoom, Math.min(maxZoom, zoom * (dir > 0 ? 1.25 : 0.8)))
+        Qt.callLater(() => flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, beatAt * ppb - screenX)))
+    }
+    // For checks: the grid's width in pixels and where the view is
+    function zoomState() { return { zoom: zoom, width: flick.contentWidth, viewX: flick.contentX, view: flick.width } }
 
     // ---- The selection. The box's functions take the pointer in the roll's content (as pen's events give it); IPC calls
     // them too, for checks and pictures, as a test window gets keys but no mouse.

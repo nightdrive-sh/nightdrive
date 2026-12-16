@@ -275,8 +275,8 @@ Item {
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
         else if (t === "n") newSong()               // the apps' shared n (kit/SharedKeys.js), as ⌘N
         else if (t >= "1" && t <= "4") grid = [1, 0.5, 0.25, 0.125][parseInt(t) - 1]
-        else if (t === "+" || t === "=") roll.zoom = Math.min(16, roll.zoom * 1.25)
-        else if (t === "-") roll.zoom = Math.max(1, roll.zoom * 0.8)
+        else if (t === "+" || t === "=") roll.zoomBy(1)
+        else if (t === "-") roll.zoomBy(-1)
         else { sheet.pressed(e); return }
         e.accepted = true
     }
@@ -376,8 +376,10 @@ Item {
                 Text {
                     visible: studio.message !== "" || studio.engine.mismatch || (studio.engine.ready && !studio.engine.audioOk)
                     anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 12
+                    anchors.rightMargin: roll.cornerWidth + 4      // left of the zoom buttons (#5314)
+                    anchors.bottomMargin: 17                         // on their middle's line
                     // Within the roll, wrapped: the engine's errors can be long (ALSA's)
-                    width: Math.min(implicitWidth, parent.width - 24)
+                    width: Math.min(implicitWidth, parent.width - 24 - roll.cornerWidth)
                     wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight
                     // A message passes; an engine of another protocol stays said until it is rebuilt (#5184)
                     text: studio.message !== "" ? studio.message

@@ -15,7 +15,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | Right drag | Erase what it passes. A double click erases one note |
 | Ctrl drag, middle drag | Select the notes in a box. Ctrl click or middle click selects a note or takes it out, ⌘A selects every note on the track, `Esc` or a click on the empty grid lets them go |
 | Selected notes | Drag one to move them all. ← → move them a grid step, ↑ ↓ a step in the scale, ⇧↑ ⇧↓ an octave. `Delete` or ⌫ deletes them, ⌘C ⌘V copy and paste at the marker, ⌘D duplicates them right after themselves |
-| Ctrl scroll, `+` `−` | Zoom |
+| Ctrl scroll, `+` `−` | Zoom, as the − + buttons in the grid's bottom-right corner do. The keys and buttons keep the playhead in place, or the view's middle |
 | `1`–`4` | Grid: 1/4, 1/8, 1/16, 1/32 (the grid's menu at the bar's left has the triplets too) |
 | `Space` | Play from the marker, or stop. Stopping twice silences everything |
 | `Enter` | Play from the start, or from the loop's start when there is a loop, playing or not |
