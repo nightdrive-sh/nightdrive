@@ -16,8 +16,8 @@ bin=$HOME/.local/bin/deck
 # never whatever main is that day. Moved with Deck's releases (git -C ~/Projects/deck rev-parse 'vX.Y.Z^{commit}');
 # `nightdrive update` rebuilds a Deck built from it when this changes (update.sh reads the line); `nightdrive release`
 # warns when Deck has a newer release (release-pins reads both lines).
-DECK_REF=16d74b78a6881152fc403d5505875082cda66a02   # v0.2.0 of 7.12.2026
-DECK_TAG=v0.2.0
+DECK_REF=01f9db7436daa73ce809b8cd1c91ecec2b28025e   # v0.3.0 of 15.12.2026
+DECK_TAG=v0.3.0
 DECK_REPO=https://github.com/nightdrive-sh/deck
 
 # A source of one's own is built, not replaced by the release in the package
