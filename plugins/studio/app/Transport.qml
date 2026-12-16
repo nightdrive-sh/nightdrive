@@ -117,8 +117,9 @@ Item {
                  + " (scroll: volume " + Math.round(bar.metronomeVolume * 100) + "%)"
             keys: "c"
             onClicked: bar.toggleMetronome()
+            // Only up or down: a sideways swipe (y 0) changes nothing
             WheelHandler {
-                onWheel: w => bar.setMetronomeVolume(Math.round(Math.max(0.1, Math.min(1, bar.metronomeVolume + (w.angleDelta.y > 0 ? 0.1 : -0.1))) * 10) / 10)
+                onWheel: w => w.angleDelta.y !== 0 && bar.setMetronomeVolume(Math.round(Math.max(0.1, Math.min(1, bar.metronomeVolume + (w.angleDelta.y > 0 ? 0.1 : -0.1))) * 10) / 10)
             }
         }
         // Where the song is: bar and beat

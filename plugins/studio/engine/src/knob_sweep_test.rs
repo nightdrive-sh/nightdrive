@@ -4,9 +4,9 @@
 // one (Fedora's fluid-soundfont-gm): without one they say so and pass; the synth's and the engine's run anywhere.
 use crate::control::Control;
 use crate::engine::{self, Cmd, Engine, Shared};
+use crate::fm::Fm;
 use crate::fx::Delay;
 use crate::instrument::Instrument;
-use crate::fm::Fm;
 use crate::project::{DelayParams, FmParams, Kind, Note, Project, ReverbParams, SoundParams, SynthParams, Track};
 use crate::sampled::{Sampled, SoundBank};
 use crate::synth::Synth;
@@ -334,7 +334,6 @@ fn the_songs_reverb_and_delay_at_their_ends_stay_numbers_and_die_away() {
         assert!(l.iter().all(|v| v.abs() < 1e-6), "{size} {tone} {time} {feedback}: still ringing after a stop");
     }
 }
-
 
 #[test]
 fn a_delay_gone_wrong_plays_echoes_again_once_cleared() {

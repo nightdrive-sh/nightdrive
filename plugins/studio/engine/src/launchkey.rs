@@ -89,7 +89,11 @@ impl DawPort {
                 RECORD => Button::Record,
                 TRACK_LEFT => Button::PrevTrack,
                 TRACK_RIGHT => Button::NextTrack,
-                _ => return None,
+                // In the window's log, so a button that does nothing can be told by its number (Click on a 25, #5300)
+                _ => {
+                    eprintln!("nightstudio-engine: Launchkey button CC {cc} does nothing in Studio");
+                    return None;
+                }
             })),
             [0x90, note, vel, ..] => {
                 let key = session_pad(note)?;
