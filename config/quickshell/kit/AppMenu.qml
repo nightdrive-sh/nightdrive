@@ -39,6 +39,7 @@ Item {
     property bool search: true
     property int menuWidth: 340
     property int rowHeight: 34
+    property int textSize: Theme.size.text   // a row's words: Studio's menus take lead, rowHeight 38, as its panels (#5316)
     property int offsetX: 24              // the card's left past the anchor's: 0 lines it up with a field (AppSelect)
     property int maxRows: 9               // more scroll
     // function(e): sees each key before the menu, as AppField's; e.accepted = true takes it. A menu without search may
@@ -470,7 +471,7 @@ Item {
                                     textFormat: Text.PlainText
                                     width: parent.width
                                     text: entry.modelData.text || ""; elide: Text.ElideRight
-                                    color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
+                                    color: root.c.text; font.family: root.c.font; font.pixelSize: root.textSize
                                 }
                                 Text {
                                     textFormat: Text.PlainText

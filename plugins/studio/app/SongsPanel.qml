@@ -6,7 +6,8 @@ import qs.kit
 // The songs in Studio's folder (~/Music/Studio), newest first: a click opens one. New song starts an empty one with a
 // drum, a bass, a keys and a lead track; Demo song writes the first song a new user gets again, under a free name.
 // Each song has Rename, Duplicate and Move to Trash, in its right click's menu and on the kit's keys (#5301):
-// SongFiles.qml does them. The open song's row is filled; the keys' cursor is the picked row.
+// SongFiles.qml does them. The open song's row is filled; the keys' cursor is the picked row. At the kit's larger sizes,
+// as the transport bar (#5316): a heading, large buttons, taller rows in the main text's size, the menu's rows too.
 AppPanel {
     id: panel
     property var songs: []
@@ -22,7 +23,7 @@ AppPanel {
     signal rename(string path, string name)
     signal trash(string path)
     signal done()
-    cardWidth: 480
+    cardWidth: 560
     onOutsideTapped: done()
     onVisibleChanged: if (visible) { editing = -1; cursor = indexOf(current); forceActiveFocus() }
     onSongsChanged: {
@@ -73,7 +74,7 @@ AppPanel {
         width: parent.width
         spacing: 6
         Text {
-            text: "Songs"; font.family: panel.c.font; font.pixelSize: Theme.size.lead; color: panel.c.title; Layout.fillWidth: true
+            text: "Songs"; font.family: panel.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold; color: panel.c.title; Layout.fillWidth: true
             // The menu's parts, of no size, are kept in the title rather than in the panel's column, where each would
             // add the column's spacing; the menu draws over the window when open (AppMenu's layer)
             Item { id: spot; width: 1; height: 0 }
@@ -81,17 +82,19 @@ AppPanel {
                 id: menu
                 c: panel.c
                 search: false
-                menuWidth: 220
+                menuWidth: 240
+                rowHeight: 38
+                textSize: Theme.size.lead
                 onPicked: item => panel.act(item.id, panel.menuSong)
             }
         }
-        AppButton { c: panel.c; glyph: "sparkles"; label: "Demo song"; quiet: true; tip: "The song Studio starts with, again, beside yours"; onClicked: panel.demoSong() }
-        AppButton { c: panel.c; glyph: "plus"; label: "New song"; keys: "⌘N"; tip: "An empty song"; onClicked: panel.newSong() }
+        AppButton { c: panel.c; large: true; glyph: "sparkles"; label: "Demo song"; quiet: true; tip: "The song Studio starts with, again, beside yours"; onClicked: panel.demoSong() }
+        AppButton { c: panel.c; large: true; glyph: "plus"; label: "New song"; keys: "⌘N"; tip: "An empty song"; onClicked: panel.newSong() }
     }
     ListView {
         id: list
         width: parent.width
-        height: Math.min(360, contentHeight)
+        height: Math.min(440, contentHeight)
         clip: true
         model: panel.songs
         spacing: 2
@@ -100,7 +103,7 @@ AppPanel {
             required property var modelData
             required property int index
             width: ListView.view.width
-            height: 38
+            height: 44
             c: panel.c
             checked: modelData.path === panel.current
             selected: index === panel.cursor
@@ -112,7 +115,7 @@ AppPanel {
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: row.modelData.name
-                font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.text
+                font.family: panel.c.font; font.pixelSize: Theme.size.text; color: panel.c.text
             }
             TextInput {
                 visible: panel.editing === row.index
@@ -120,7 +123,7 @@ AppPanel {
                 anchors.right: when.left; anchors.rightMargin: 10
                 clip: true
                 text: row.modelData.name
-                font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.title
+                font.family: panel.c.font; font.pixelSize: Theme.size.text; color: panel.c.title
                 selectionColor: panel.c.textSel; selectedTextColor: panel.c.textSelText
                 onVisibleChanged: if (visible) { text = row.modelData.name; forceActiveFocus(); selectAll() }
                 // ⏎ taken here, not through onAccepted: it went on to the panel's keys too, which opened the song
@@ -140,7 +143,7 @@ AppPanel {
                 id: when
                 anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                 text: new Date(row.modelData.modified * 1000).toLocaleDateString(Qt.locale(), "d MMM")
-                font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.faint
+                font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.faint
             }
             TapHandler { onTapped: if (panel.editing !== row.index) panel.open(row.modelData.path) }
             TapHandler {

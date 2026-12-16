@@ -81,7 +81,9 @@ Item {
         c: bar.c
         search: false
         glyphs: false
-        menuWidth: 200
+        menuWidth: 220
+        rowHeight: 38                   // Studio's menus at the kit's larger sizes, as its panels (#5316)
+        textSize: Theme.size.lead
         offsetX: 0
         onPicked: item => bar.setGrid(item.beats)
         // The caps it shows work in it too: 1–4 pick that grid and close, as they do on the roll

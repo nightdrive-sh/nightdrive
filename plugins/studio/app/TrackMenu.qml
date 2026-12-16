@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // A track's menu: a right click on it in the sidebar (TrackList.qml). Ordered as every app's menu (kit/README.md ›
@@ -52,7 +53,9 @@ Item {
         id: menu
         c: tm.c
         search: false
-        menuWidth: 220
+        menuWidth: 240
+        rowHeight: 38                   // Studio's menus at the kit's larger sizes, as its panels (#5316)
+        textSize: Theme.size.lead
         onPicked: item => tm.act(item.id)       // the keys go back where they were by themselves (AppMenu.close)
     }
 }

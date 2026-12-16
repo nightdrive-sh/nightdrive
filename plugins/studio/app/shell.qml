@@ -36,6 +36,9 @@ ShellRoot {
             function newSong(): void { studio.newSong() }
             function songs(): void { studio.openSongs() }
             function openSettings(): void { studio.showSettings = true }
+            // For pictures of the panels (#5316): the scale's, and every panel closed again
+            function openScale(): void { studio.showScale = true }
+            function closePanels(): void { studio.showSettings = false; studio.showScale = false; studio.showSongs = false }
             // For checks and screenshots: the song as the window holds it
             function song(): string { return JSON.stringify(studio.project) }
             function trackMenu(i: int): void { studio.trackMenu(i) }

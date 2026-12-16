@@ -14,16 +14,18 @@ Item {
     property real reset: 0.5
     property color fill: c.primary
     property bool showValue: true          // 0–100 under the pointer: off where the label says the value
+    property bool large: false             // the song panel's size (#5316): its label as the panel's labels, a thicker groove
     signal moved(real v)
     signal started()
     signal finished()
-    implicitHeight: 46
+    implicitHeight: large ? 56 : 46
     implicitWidth: 160
 
     Text {
         id: name
         text: sl.label
-        font.family: sl.c.font; font.pixelSize: Theme.size.body
+        font.family: sl.c.font; font.pixelSize: sl.large ? Theme.size.text : Theme.size.body
+        font.weight: sl.large ? Theme.weight.medium : Theme.weight.normal
         color: area.containsMouse || area.pressed ? sl.c.title : sl.c.text
     }
     Text {
@@ -35,16 +37,16 @@ Item {
     }
     Rectangle {
         id: groove
-        y: name.height + 4; width: parent.width; height: 6; radius: 3
+        y: name.height + (sl.large ? 6 : 4); width: parent.width; height: sl.large ? 8 : 6; radius: height / 2
         color: Qt.rgba(1, 1, 1, 0.08)
         Rectangle {
-            width: Math.max(height, parent.width * sl.value); height: parent.height; radius: 3
+            width: Math.max(height, parent.width * sl.value); height: parent.height; radius: height / 2
             color: sl.fill
             opacity: area.pressed ? 1 : 0.8
         }
         Rectangle {
             x: parent.width * sl.value - width / 2; anchors.verticalCenter: parent.verticalCenter
-            width: 12; height: 12; radius: 6
+            width: sl.large ? 14 : 12; height: width; radius: width / 2
             color: sl.c.title
             visible: area.containsMouse || area.pressed
         }
@@ -52,13 +54,13 @@ Item {
     Text {
         anchors.left: parent.left; anchors.top: groove.bottom; anchors.topMargin: 3
         text: sl.from
-        font.family: sl.c.font; font.pixelSize: Theme.size.caption
+        font.family: sl.c.font; font.pixelSize: sl.large ? Theme.size.small : Theme.size.caption
         color: sl.c.faint
     }
     Text {
         anchors.right: parent.right; anchors.top: groove.bottom; anchors.topMargin: 3
         text: sl.to
-        font.family: sl.c.font; font.pixelSize: Theme.size.caption
+        font.family: sl.c.font; font.pixelSize: sl.large ? Theme.size.small : Theme.size.caption
         color: sl.c.faint
     }
 
