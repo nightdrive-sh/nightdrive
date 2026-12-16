@@ -49,6 +49,9 @@ Row {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 cursorShape: ball.can ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: m => { if (m.button === Qt.LeftButton) ball.press() }
+                // Handled, so the double click is taken here: an unhandled one goes on to the pen under the button,
+                // whose double click erases a note (review). It also takes the second click's step.
+                onDoubleClicked: m => { if (m.button === Qt.LeftButton) ball.press() }
                 // Held over a button, the wheel still zooms and scrolls the grid as anywhere else in it
                 onWheel: w => zoomButtons.wheel(w, area)
             }

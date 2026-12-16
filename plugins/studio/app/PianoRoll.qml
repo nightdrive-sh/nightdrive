@@ -336,7 +336,9 @@ Item {
     function zoomAround(dir, x, screenX) {
         const beatAt = x / ppb
         zoom = Math.max(minZoom, Math.min(maxZoom, zoom * (dir > 0 ? 1.25 : 0.8)))
-        Qt.callLater(() => flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, beatAt * ppb - screenX)))
+        // At once, not later: contentWidth follows the zoom by its binding, and a second step before a deferred one
+        // would read the old contentX with the new ppb and drift (review)
+        flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, beatAt * ppb - screenX))
     }
     // For checks: the grid's width in pixels and where the view is
     function zoomState() { return { zoom: zoom, width: flick.contentWidth, viewX: flick.contentX, view: flick.width } }
