@@ -53,8 +53,8 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 
 | Event | When |
 | --- | --- |
-| `{"ev": "ready", "protocol", "audio": {"ok", "device" or "error"}, "sampleRate", "soundfont", "soundfontPath", "kits": [{id, name}], "drumRows": [{key, name}], "programs": [128 names]}` | At start. `protocol` is this protocol's version (below). `soundfont` is its name, `soundfontPath` its file as found. Without a SoundFont both are null, `programs` is empty and the sampled kits are left out |
-| `{"ev": "soundfont", "soundfont", "soundfontPath", "kits", "programs"}` | The answer to `soundfont`, as in `ready` |
+| `{"ev": "ready", "protocol", "audio": {"ok", "device" or "error"}, "sampleRate", "soundfont", "soundfontPath", "soundfontOwn", "kits": [{id, name}], "drumRows": [{key, name}], "programs": [128 names]}` | At start. `protocol` is this protocol's version (below). `soundfont` is its name, `soundfontPath` its file as found, `soundfontOwn` true for one chosen (`STUDIO_SOUNDFONT` or Studio's folder) rather than the system's. Without a SoundFont both are null, `programs` is empty and the sampled kits are left out |
+| `{"ev": "soundfont", "soundfont", "soundfontPath", "soundfontOwn", "kits", "programs"}` | The answer to `soundfont`, as in `ready` |
 | `{"ev": "pos", "beat", "playing", "peak"}` | ~30 times a second while playing (and once after), and when something sounds. `peak` is the loudest sample since the last one |
 | `{"ev": "midi", "type": "on"/"off"/"cc", "ch", "key", "vel", "cc", "value", "track", "beat"}` | A MIDI keyboard's key, pad or knob. Its notes have already been played on `track`; `beat` is where the song was |
 | `{"ev": "midiPorts", "ports": [names]}` | The MIDI inputs connected, when that changes (checked every 2 s) |

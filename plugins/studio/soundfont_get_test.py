@@ -64,6 +64,10 @@ class Download(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def files(self):
+        """What lies in the folder, but the lock (hidden, left for the next download, never read by the engine)"""
+        return sorted(p.name for p in self.dest.iterdir() if p.name != ".download.lock")
+
     def run_get(self, files):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -78,7 +82,7 @@ class Download(unittest.TestCase):
         self.assertEqual(got, self.dest / "Bank.sf2")
         self.assertEqual((self.dest / "Bank.sf2").read_bytes(), self.bank)
         self.assertEqual((self.dest / "LICENSE.txt").read_bytes(), self.lic)
-        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["Bank.sf2", "LICENSE.txt"], "no .part left")
+        self.assertEqual(self.files(), ["Bank.sf2", "LICENSE.txt"], "no .part left")
         lines = [json.loads(line) for line in out.splitlines()]
         self.assertGreater(len(lines), 2, "progress comes as it downloads")
         self.assertEqual(lines[-1], {"got": len(self.lic) + len(self.bank), "size": len(self.lic) + len(self.bank)})
@@ -87,7 +91,18 @@ class Download(unittest.TestCase):
         with serving(self.web) as url:
             got, _ = self.run_get([item(url, "LICENSE.txt", self.lic), item(url, "Bank.sf2", self.bank, "0" * 64)])
         self.assertIsInstance(got, ValueError)
-        self.assertEqual([p.name for p in self.dest.iterdir()], ["LICENSE.txt"], "neither the bank nor its .part")
+        self.assertEqual(self.files(), ["LICENSE.txt"], "neither the bank nor its .part")
+
+    def test_a_second_download_waits_for_none(self):
+        # The first holds the folder's lock: the second stops at once instead of truncating its .part under it
+        import fcntl
+        self.dest.mkdir()
+        with open(self.dest / ".download.lock", "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            with serving(self.web) as url:
+                got, _ = self.run_get([item(url, "Bank.sf2", self.bank)])
+        self.assertIsInstance(got, RuntimeError)
+        self.assertFalse((self.dest / "Bank.sf2").exists())
 
     def test_main_says_what_failed_in_words(self):
         with serving(self.web) as url:
@@ -120,21 +135,24 @@ ShellRoot {
     QtObject {
         id: eng
         property bool ready: true
-        property string soundfontPath: "/usr/share/soundfonts/FluidR3_GM.sf2"
+        property bool soundfontOwn: false
         property var sent: []
-        function send(o) { sent.push(o); if (o.cmd === "soundfont") soundfontPath = offer.folder + "GeneralUser-GS.sf2" }
+        function send(o) { sent.push(o); if (o.cmd === "soundfont") soundfontOwn = true }
     }
-    BetterSounds { id: offer; c: look; engine: eng; script: "FAKE" }
+    SoundfontDownload { id: job; engine: eng; script: "FAKE" }
+    // Two views of the one download, as the picker has: a click in either starts it once
+    BetterSounds { id: offer; c: look; engine: eng; job: job }
+    BetterSounds { id: other; c: look; engine: eng; job: job }
     AppLook { id: look }
     property var out: ({})
     Timer {
         interval: 50; running: true
-        onTriggered: { root.out.before = offer.visible; offer.start(); done.start() }
+        onTriggered: { root.out.before = offer.visible; offer.start(); other.start(); done.start() }
     }
     Timer {
         id: done; interval: 3000
         onTriggered: {
-            root.out.got = offer.got; root.out.sent = eng.sent; root.out.after = offer.visible
+            root.out.got = job.got; root.out.sent = eng.sent; root.out.after = offer.visible
             console.warn("RESULT " + JSON.stringify(root.out))
             Qt.exit(0)
         }
@@ -142,7 +160,8 @@ ShellRoot {
 }
 '''
 
-FAKE = '''import json
+FAKE = '''import json, time
+time.sleep(0.3)
 print(json.dumps({"got": 1, "size": 2}), flush=True)
 print(json.dumps({"got": 2, "size": 2}), flush=True)
 print(json.dumps({"done": "/x/GeneralUser-GS.sf2"}), flush=True)
@@ -153,7 +172,8 @@ print(json.dumps({"done": "/x/GeneralUser-GS.sf2"}), flush=True)
 class Offer(unittest.TestCase):
     def test_a_download_switches_the_engine_and_the_offer_goes(self):
         with tempfile.TemporaryDirectory() as d:
-            shutil.copy(HERE / "app/BetterSounds.qml", d)
+            for f in ("BetterSounds.qml", "SoundfontDownload.qml"):
+                shutil.copy(HERE / "app" / f, d)
             for f in ("Theme.qml", "Icons.qml"):
                 os.symlink((HERE / "app" / f).resolve(), Path(d) / f)
             os.symlink((HERE / "app/kit").resolve(), Path(d) / "kit")

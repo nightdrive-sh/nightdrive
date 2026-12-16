@@ -15,6 +15,7 @@ Its licence (LICENSE.txt, saved beside it): free to use for music, private or co
 from its author's GitHub repository at a fixed commit and checked against its SHA-256, so it is always the file
 listened to here.
 """
+import fcntl
 import hashlib
 import json
 import os
@@ -74,11 +75,20 @@ def get(files=None, dest: Path | None = None) -> Path:
     files = files or FILES
     dest = dest or folder()
     dest.mkdir(parents=True, exist_ok=True)
-    total = sum(f["size"] for f in files)
-    done = 0
-    for item in files:
-        done = fetch(item, dest, done, total)
-    say(got=total, size=total)
+    # One download at a time: a second into the same .part would truncate it under the first, whose checksum (of the
+    # bytes it read, not of the file) would still pass. Released when the process ends, however it ends.
+    lock = open(dest / ".download.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise RuntimeError("another download of it is under way") from None
+    with lock:
+        total = sum(f["size"] for f in files)
+        done = 0
+        for item in files:
+            done = fetch(item, dest, done, total)
+        say(got=total, size=total)
     return dest / files[-1]["name"]
 
 

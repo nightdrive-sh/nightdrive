@@ -24,6 +24,7 @@ Item {
     readonly property var families: ["Piano", "Chromatic", "Organ", "Guitar", "Bass", "Strings", "Ensemble", "Brass",
         "Reed", "Pipe", "Synth Lead", "Synth Pad", "Synth FX", "Ethnic", "Percussive", "Effects"]
     property int family: track && !drums ? Math.floor(track.program / 8) : 0
+    SoundfontDownload { id: download; engine: picker.engine }
     Timer { id: hearSoon; interval: 60; onTriggered: picker.audition() }
 
     ColumnLayout {
@@ -61,6 +62,7 @@ Item {
             Layout.maximumWidth: 420
             c: picker.c
             engine: picker.engine
+            job: download
         }
         Item { Layout.fillHeight: true }
     }
@@ -81,7 +83,7 @@ Item {
                 text: "No SoundFont found, so this track plays on the synth. Download one below, or run Studio's installer (or install fluid-soundfont-gm), for recorded instruments: piano, bass, strings, brass and more."
                 font.family: picker.c.font; font.pixelSize: Theme.size.body; color: picker.c.dim
             }
-            BetterSounds { Layout.fillWidth: true; c: picker.c; engine: picker.engine }
+            BetterSounds { Layout.fillWidth: true; c: picker.c; engine: picker.engine; job: download }
         }
         // The families, and under them the offer of better sounds while the system's SoundFont plays
         ColumnLayout {
@@ -105,7 +107,7 @@ Item {
                     }
                 }
             }
-            BetterSounds { Layout.fillWidth: true; c: picker.c; engine: picker.engine }
+            BetterSounds { Layout.fillWidth: true; c: picker.c; engine: picker.engine; job: download }
             Item { Layout.fillHeight: true }
         }
         Rectangle { visible: picker.programs.length > 0; Layout.fillHeight: true; width: 1; color: picker.c.divider }

@@ -12,21 +12,24 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Where a SoundFont is looked for, first found wins: STUDIO_SOUNDFONT, any .sf2 in Studio's folder (GeneralUser GS,
-/// which the window offers to download (soundfont_get.py), or a user's own
-/// choice), then the distributions' General MIDI sets (Fedora: fluid-soundfont-gm; Ubuntu: the same name).
-fn candidates() -> Vec<PathBuf> {
+/// which the window offers to download (soundfont_get.py), or a user's own choice), then the distributions' General
+/// MIDI sets (Fedora: fluid-soundfont-gm; Ubuntu: the same name). The flag: chosen (the first two), not the system's.
+fn candidates() -> Vec<(PathBuf, bool)> {
     let mut out = Vec::new();
-    if let Ok(p) = std::env::var("STUDIO_SOUNDFONT") {
-        out.push(PathBuf::from(p));
+    if let Some(p) = std::env::var_os("STUDIO_SOUNDFONT").filter(|p| !p.is_empty()) {
+        out.push((PathBuf::from(p), true));
     }
-    let data = std::env::var("XDG_DATA_HOME")
+    // An empty XDG_DATA_HOME is unset, as soundfont_get.py and the XDG spec take it: else the download would land where
+    // the engine never looks
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .filter(|d| !d.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local/share"));
+        .unwrap_or_else(|| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local/share"));
     if let Ok(dir) = std::fs::read_dir(data.join("nightdrive/studio/soundfonts")) {
         let mut own: Vec<PathBuf> =
             dir.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "sf2")).collect();
         own.sort();
-        out.extend(own);
+        out.extend(own.into_iter().map(|p| (p, true)));
     }
     for p in [
         "/usr/share/soundfonts/default.sf2",
@@ -34,7 +37,7 @@ fn candidates() -> Vec<PathBuf> {
         "/usr/share/sounds/sf2/default-GM.sf2",
         "/usr/share/sounds/sf2/FluidR3_GM.sf2",
     ] {
-        out.push(PathBuf::from(p));
+        out.push((PathBuf::from(p), false));
     }
     out
 }
@@ -44,13 +47,15 @@ const SAMPLED_GAIN: f32 = 3.0;
 pub struct SoundBank {
     pub font: Arc<SoundFont>,
     pub name: String,
-    /// The file it was read from, links followed: the window offers a better one only over the system's
+    /// The file it was read from, as found
     pub path: PathBuf,
+    /// Chosen (STUDIO_SOUNDFONT or Studio's folder), not the system's: the window offers a better one only over that
+    pub own: bool,
 }
 
 impl SoundBank {
     pub fn find() -> Option<SoundBank> {
-        for p in candidates() {
+        for (p, own) in candidates() {
             let Ok(f) = File::open(&p) else { continue };
             match SoundFont::new(&mut BufReader::new(f)) {
                 Ok(font) => {
@@ -58,7 +63,7 @@ impl SoundBank {
                     // as found, so one linked into Studio's folder is still the user's own there.
                     let real = std::fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
                     let name = real.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-                    return Some(SoundBank { font: Arc::new(font), name, path: p });
+                    return Some(SoundBank { font: Arc::new(font), name, path: p, own });
                 }
                 Err(e) => eprintln!("nightstudio-engine: {} is not a SoundFont I can read: {e:?}", p.display()),
             }

@@ -175,6 +175,7 @@ fn bank_info(bank: &Option<Arc<SoundBank>>) -> Value {
     json!({
         "soundfont": bank.as_ref().map(|b| b.name.clone()),
         "soundfontPath": bank.as_ref().map(|b| b.path.to_string_lossy().into_owned()),
+        "soundfontOwn": bank.as_ref().is_some_and(|b| b.own),
         "kits": kits,
         "programs": if bank.is_some() { json!(GM_NAMES.to_vec()) } else { json!([]) },
     })

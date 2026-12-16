@@ -21,7 +21,8 @@ Item {
     property bool audioOk: false
     property string audioError: ""
     property string soundfont: ""
-    property string soundfontPath: ""         // its file, so the window can tell the system's from one Studio downloaded
+    property string soundfontPath: ""         // its file, as found
+    property bool soundfontOwn: false         // one chosen (Studio's folder, STUDIO_SOUNDFONT), not the system's
     property var kits: []
     property var programs: []
     property var drumRows: []
@@ -59,6 +60,7 @@ Item {
     function bank(m) {
         soundfont = m.soundfont || ""
         soundfontPath = m.soundfontPath || ""
+        soundfontOwn = !!m.soundfontOwn
         kits = m.kits; programs = m.programs
     }
 
