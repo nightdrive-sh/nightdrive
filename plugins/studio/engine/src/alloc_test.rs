@@ -215,3 +215,46 @@ fn fm_voices_play_and_turn_without_allocating() {
         control.sweep();
     }
 }
+
+#[test]
+fn effects_added_turned_and_taken_away_without_allocating_there() {
+    // A track's effects (#5299): a new chain is built on the control side; a knob turned or an effect switched off
+    // only sets the one the audio thread has
+    use crate::project::Effect;
+    use std::collections::BTreeMap;
+    let fx = |kind: &str, on: bool, mix: f64| Effect {
+        kind: kind.into(),
+        on,
+        params: [("mix".to_string(), serde_json::json!(mix))].into_iter().collect(),
+        extra: BTreeMap::new(),
+    };
+    let sr = 48000.0;
+    let (ce, ee) = engine::link();
+    let mut engine = Engine::new(sr, ee, Arc::new(Shared::default()));
+    let mut control = Control::new(ce, sr, None);
+    let mut t = track(1, Kind::Synth, "808", &[60, 64, 67, 72]);
+    control.set_project(&song(vec![t.clone()]));
+    control.send(Cmd::Play(0.0));
+    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+    for _ in 0..8 {
+        engine.render(&mut l, &mut r);
+    }
+    let steps: Vec<(&str, Vec<Effect>)> = vec![
+        ("effects added", vec![fx("drive", true, 1.0), fx("delay", true, 0.3), fx("reverb", true, 0.3)]),
+        ("a knob turned", vec![fx("drive", true, 0.5), fx("delay", true, 0.6), fx("reverb", true, 0.3)]),
+        ("one switched off", vec![fx("drive", false, 0.5), fx("delay", true, 0.6), fx("reverb", true, 0.3)]),
+        ("one taken away", vec![fx("delay", true, 0.6), fx("reverb", true, 0.3)]),
+        ("all taken away", vec![]),
+    ];
+    for (what, effects) in steps {
+        t.effects = effects;
+        control.set_track(&t);
+        let (allocs, frees) = count(|| {
+            for _ in 0..20 {
+                engine.render(&mut l, &mut r)
+            }
+        });
+        assert_eq!((allocs, frees), (0, 0), "{what}: allocations and frees on the audio thread");
+        control.sweep();
+    }
+}

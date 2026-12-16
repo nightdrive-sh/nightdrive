@@ -2,6 +2,7 @@
 // building an instrument only for a track that is new or whose kind, kit or program changed. Building one (a
 // SoundFont player allocates) happens here, never on the audio thread, and so does dropping what it replaced (Trash).
 use crate::engine::{Cmd, ControlEnds, Global, Incoming, TrackMix, Trash};
+use crate::fx_chain::{self, FxChain};
 use crate::instrument;
 use crate::project::{Project, Track};
 use crate::sampled::SoundBank;
@@ -16,6 +17,10 @@ pub struct Control {
     bank: Option<Arc<SoundBank>>,
     /// The instrument each track id has on the audio side, by Track::instrument_key
     keys: HashMap<u32, String>,
+    /// The shape of each track's effect chain on the audio side (fx_chain::shape_key)
+    chains: HashMap<u32, String>,
+    /// The song's tempo, which a new Delay is set for
+    tempo: f64,
 }
 
 pub fn mix_of(t: &Track) -> TrackMix {
@@ -33,6 +38,8 @@ pub fn mix_of(t: &Track) -> TrackMix {
         sound: t.sound.clone(),
         fm: t.fm.clone(),
         notes,
+        effects: fx_chain::settings_of(&t.effects),
+        chain: None,
     }
 }
 
@@ -50,7 +57,7 @@ pub fn global_of(p: &Project) -> Global {
 
 impl Control {
     pub fn new(ends: ControlEnds, sr: f32, bank: Option<Arc<SoundBank>>) -> Self {
-        Control { tx: ends.tx, trash: ends.trash, sr, bank, keys: HashMap::new() }
+        Control { tx: ends.tx, trash: ends.trash, sr, bank, keys: HashMap::new(), chains: HashMap::new(), tempo: 110.0 }
     }
 
     /// A SoundFont downloaded or put in Studio's folder: every track's instrument is built again with it when the
@@ -87,6 +94,7 @@ impl Control {
     fn send_tracks(&mut self, cmd: Cmd) {
         if !self.offer(cmd) {
             self.keys.clear();
+            self.chains.clear();
         }
     }
 
@@ -99,15 +107,37 @@ impl Control {
         Some(instrument::build(t, self.sr, self.bank.as_deref()))
     }
 
+    /// A new chain for a track whose effects changed shape (or for a new track, `always`); None keeps the one it has
+    fn chain_for(&mut self, id: u32, mix: &TrackMix, always: bool) -> Option<Box<FxChain>> {
+        let key = fx_chain::shape_key(&mix.effects);
+        if !always && self.chains.get(&id) == Some(&key) {
+            return None;
+        }
+        self.chains.insert(id, key);
+        Some(Box::new(FxChain::new(&mix.effects, self.sr, self.tempo)))
+    }
+
     pub fn set_project(&mut self, p: &Project) {
         self.send(Cmd::Global(Box::new(global_of(p))));
+        self.tempo = p.tempo;
         self.keys.retain(|id, _| p.tracks.iter().any(|t| t.id == *id));
+        self.chains.retain(|id, _| p.tracks.iter().any(|t| t.id == *id));
         let list: Vec<Incoming> = p
             .tracks
             .iter()
-            .map(|t| match self.instrument_for(t) {
-                Some(inst) => Incoming::New(crate::engine::Track::new(mix_of(t), inst)),
-                None => Incoming::Keep(mix_of(t)),
+            .map(|t| {
+                let mut mix = mix_of(t);
+                match self.instrument_for(t) {
+                    Some(inst) => {
+                        // A new track object: its chain is built with it
+                        mix.chain = self.chain_for(t.id, &mix, true);
+                        Incoming::New(crate::engine::Track::new(mix, inst))
+                    }
+                    None => {
+                        mix.chain = self.chain_for(t.id, &mix, false);
+                        Incoming::Keep(mix)
+                    }
+                }
             })
             .collect();
         let room = Vec::with_capacity(list.len());
@@ -125,7 +155,9 @@ impl Control {
             i.set_fm(&t.fm);
             i
         });
-        self.send_tracks(Cmd::Track(Box::new(mix_of(t)), inst));
+        let mut mix = mix_of(t);
+        mix.chain = self.chain_for(t.id, &mix, false);
+        self.send_tracks(Cmd::Track(Box::new(mix), inst));
     }
 }
 

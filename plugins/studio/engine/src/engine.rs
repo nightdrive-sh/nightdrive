@@ -4,6 +4,7 @@
 // free: what a message replaces (an instrument, a track's notes, the message's own boxes) goes back as Trash for the
 // control side to drop, as a SoundFont player freed here could make the sound crackle (#5185).
 use crate::click::Click;
+use crate::fx_chain::{FxChain, FxSetting};
 use crate::fx::{self, Delay, Reverb};
 use crate::instrument::Instrument;
 use crate::mix_glide::{self, MixGlide};
@@ -14,7 +15,7 @@ use std::sync::Arc;
 
 /// Notes start and stop on these boundaries: 32 samples is under a millisecond, which no one hears, and lets the
 /// instruments render in blocks
-const CHUNK: usize = 32;
+const CHUNK: usize = crate::fx_chain::BLOCK;
 /// The tempos the engine plays: a song outside them plays at the nearest (render.rs exports it so too)
 pub const TEMPO_MIN: f64 = 20.0;
 pub const TEMPO_MAX: f64 = 400.0;
@@ -31,7 +32,6 @@ fn finite(l: &[f32], r: &[f32]) -> bool {
 }
 
 /// A track's mix and notes: everything about it but the instrument object
-#[derive(Clone)]
 pub struct TrackMix {
     pub id: u32,
     pub volume: f32,
@@ -45,6 +45,11 @@ pub struct TrackMix {
     pub fm: FmParams,
     /// Sorted by start
     pub notes: Vec<Note>,
+    /// Its effects' knobs and switches, in order (#5299)
+    pub effects: Vec<FxSetting>,
+    /// A chain of another shape (an effect added, taken away or moved), built on the control side: it replaces the
+    /// track's, and the old one goes back in its place to be dropped there
+    pub chain: Option<Box<FxChain>>,
 }
 
 pub struct Global {
@@ -142,6 +147,8 @@ pub struct Track {
     timed: Vec<(u8, usize)>,
     /// The mix levels the audio is at, gliding to the mix's (#5315)
     levels: MixGlide,
+    /// Its effects, which its sound goes through before the mix (#5299)
+    chain: Box<FxChain>,
 }
 
 impl Track {
@@ -151,7 +158,10 @@ impl Track {
         inst.set_sound(&mix.sound);
         inst.set_fm(&mix.fm);
         let levels = MixGlide::at(&mix);
-        Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(128), levels }
+        let mut mix = mix;
+        let mut chain = mix.chain.take().unwrap_or_else(|| Box::new(FxChain::empty()));
+        chain.set(&mix.effects);
+        Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(128), levels, chain }
     }
 }
 
@@ -205,6 +215,11 @@ impl Engine {
     #[cfg(test)]
     pub fn track_ids(&self) -> Vec<u32> {
         self.tracks.iter().map(|t| t.mix.id).collect()
+    }
+
+    #[cfg(test)]
+    pub fn chain_kinds(&self, id: u32) -> Vec<crate::fx_kinds::FxKind> {
+        self.tracks.iter().find(|t| t.mix.id == id).map(|t| t.chain.kinds()).unwrap_or_default()
     }
 
     fn find(&mut self, id: u32) -> Option<&mut Track> {
@@ -283,6 +298,9 @@ impl Engine {
                 for t in self.tracks.iter_mut() {
                     t.inst.all_off(hard);
                     t.timed.clear();
+                    if hard {
+                        t.chain.clear();
+                    }
                 }
                 if hard {
                     self.reverb.clear();
@@ -334,7 +352,12 @@ impl Engine {
                 t.inst.note_off(key);
             }
         }
+        let chain = mix.chain.take();
         std::mem::swap(&mut t.mix, mix);
+        if let Some(chain) = chain {
+            mix.chain = Some(std::mem::replace(&mut t.chain, chain));
+        }
+        t.chain.set(&t.mix.effects);
     }
 
     /// The song's notes that start in [b0, b1), and those that end there
@@ -434,6 +457,16 @@ impl Engine {
                 t.inst.all_off(true);
                 t.sounding.clear();
                 t.timed.clear();
+            }
+            // The track's own effects, then its mix (#5299). One that goes wrong is cleared, its block dropped, as
+            // the instrument is above
+            if !t.chain.is_empty() {
+                t.chain.process(&mut tl[..n], &mut tr[..n], self.tempo);
+                if !finite(&tl[..n], &tr[..n]) {
+                    tl[..n].fill(0.0);
+                    tr[..n].fill(0.0);
+                    t.chain.clear();
+                }
             }
             // Mute and solo act in schedule(): a muted track's song notes never start, while what is played on it
             // live (a MIDI key, a note drawn) still sounds

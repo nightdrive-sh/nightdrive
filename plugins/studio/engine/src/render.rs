@@ -24,15 +24,19 @@ pub fn render(p: &Project, bank: Option<Arc<SoundBank>>) -> Vec<f32> {
     let mut song = p.clone();
     song.tempo = song.tempo.clamp(TEMPO_MIN, TEMPO_MAX);
     let p = &song.clone();
-    // A sampled track's Release lengthens its notes' tails by up to 5 s, and an FM track's bell or pad rings for its
-    // own release (up to ~10 s at the longest Length): room for the longest
+    // A sampled track's Release lengthens its notes' tails by up to 5 s, an FM track's bell or pad rings for its own
+    // release (up to ~10 s at the longest Length), and a track's own Delay and Reverb after them: room for the longest
     let extra = p
         .tracks
         .iter()
-        .map(|t| match t.kind {
-            Kind::Sampled => crate::sampled_shape::release_extra(&t.sound) as f64,
-            Kind::Fm => (crate::fm_map::map(&t.fm).release as f64 - 1.0).max(0.0),
-            _ => 0.0,
+        .map(|t| {
+            let inst = match t.kind {
+                Kind::Sampled => crate::sampled_shape::release_extra(&t.sound) as f64,
+                Kind::Fm => (crate::fm_map::map(&t.fm).release as f64 - 1.0).max(0.0),
+                _ => 0.0,
+            };
+            // The track's own echoes and room ring on after that (#5299)
+            inst + crate::fx_chain::tail_secs(&crate::fx_chain::settings_of(&t.effects), p.tempo)
         })
         .fold(0.0, f64::max);
     let tail_secs = TAIL_SECS + extra;

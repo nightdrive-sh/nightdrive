@@ -19,6 +19,13 @@ mod fm_map;
 #[cfg(test)]
 mod fm_test;
 mod fx;
+mod fx_chain;
+mod fx_kinds;
+mod fx_mod;
+mod fx_space;
+#[cfg(test)]
+mod fx_test;
+mod fx_tone;
 mod instrument;
 #[cfg(test)]
 mod knob_sweep_test;

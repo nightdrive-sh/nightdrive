@@ -127,8 +127,29 @@ pub struct Track {
     pub mute: bool,
     pub solo: bool,
     pub notes: Vec<Note>,
+    /// Its own effects, in order, before the mix (#5299): a song from before them has none, and none are written out
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<Effect>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
+}
+
+/// One of a track's effects as the song has it: its kind (fx_kinds.rs), whether it is on, and its knobs by name, each
+/// 0–1. A kind or knob the engine doesn't know is kept as it is, so a song from a newer Studio saves unchanged; a knob
+/// that isn't a number (a NaN the window wrote as null) is at its default rather than failing the whole song.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Effect {
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default = "yes")]
+    pub on: bool,
+    #[serde(default)]
+    pub params: BTreeMap<String, Value>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+fn yes() -> bool {
+    true
 }
 
 impl Default for Track {
@@ -149,6 +170,7 @@ impl Default for Track {
             mute: false,
             solo: false,
             notes: Vec::new(),
+            effects: Vec::new(),
             extra: BTreeMap::new(),
         }
     }
