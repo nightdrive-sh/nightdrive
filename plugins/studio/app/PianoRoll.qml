@@ -37,7 +37,7 @@ Item {
 
     readonly property bool drums: track !== null && track.kind === "drums"
     readonly property int keysW: drums ? 96 : 56
-    readonly property int rulerH: 22
+    readonly property int rulerH: 24
     readonly property var rows: drums ? Music.drumRows(drumList) : Music.melodicRows(root, scale, work)
     readonly property real rowH: drums ? Math.max(22, Math.min(34, (flick.height) / Math.max(1, rows.length)))
                                        : (scale === "chromatic" ? 14 : 20)
