@@ -11,9 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-PLUGIN = HERE.parent
-SOUNDLANE = HERE / "soundlane"
+# At the plugin's top, not in bin/: link.sh links every file in a plugin's bin/ into ~/.local/bin (#5256)
+PLUGIN = Path(__file__).resolve().parent
+SOUNDLANE = PLUGIN / "bin/soundlane"
 
 
 def engine_tree():

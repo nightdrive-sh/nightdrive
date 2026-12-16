@@ -63,6 +63,7 @@ plugin_link() {
   [[ $1 == "$external/"* ]] && ext=1
   for f in "$1"/bin/* "$1"/systemd/* "$1"/nautilus-python/*.py; do
     [[ -f $f ]] || continue
+    [[ $f == "$1/bin/"*_test.py ]] && continue   # a test beside its command isn't one, as in link.sh (#5256)
     n=${f##*/}
     case ${f%/*} in
       "$1/bin") dst=$HOME/.local/bin/$n ;;

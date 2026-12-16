@@ -209,7 +209,7 @@ for d in "$repo"/plugins/*/ "$external"/*/; do
   [[ -f $d/plugin.conf && $taken != *" $(basename "$d") "* ]] || continue
   taken+="$(basename "$d") "
   for f in "$d"bin/*; do
-    [[ -f $f ]] || continue
+    [[ -f $f && $f != *_test.py ]] || continue   # a test kept beside its command isn't a command (#5256)
     held "$f" "$HOME/.local/bin/$(basename "$f")" || link "$f" "$HOME/.local/bin/$(basename "$f")"
   done
   for f in "$d"nautilus-python/*.py; do
