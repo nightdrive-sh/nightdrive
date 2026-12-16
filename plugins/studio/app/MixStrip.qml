@@ -4,15 +4,16 @@ import qs
 
 // The picked track in the mix: how loud, where left to right, how much of the song's reverb and delay it gets, and
 // mute and solo. All four are knobs (Knob.qml), as the sound's controls beside them are (#5311), always two by two:
-// Volume and Pan, then Reverb and Delay, Mute and Solo under them. Pan rests in the middle, so its arc fills from 12 o'clock.
-ColumnLayout {
+// Volume and Pan, then Reverb and Delay, with room above and between the rows; Mute and Solo stand beside them, as under
+// them the panel's height left the rows too tight. Pan rests in the middle, so its arc fills from 12 o'clock.
+RowLayout {
     id: strip
     required property QtObject c
     property var track: null
     signal edit(var changes)
     signal started()
     signal finished()
-    spacing: 0
+    spacing: 12
 
     // Each knob's 0–1 is mapped onto its value's own range (volume goes past 1 for a little headroom)
     readonly property var list: [
@@ -27,11 +28,13 @@ ColumnLayout {
         return (v < 0 ? "L" : "R") + Math.round(Math.abs(v) * 100)
     }
 
+    // Room above the knobs and between their rows, so the words under the first don't touch the second (#5311)
     GridLayout {
-        Layout.alignment: Qt.AlignHCenter
+        Layout.alignment: Qt.AlignTop
+        Layout.topMargin: 16
         columns: 2
         columnSpacing: 10
-        rowSpacing: 6
+        rowSpacing: 22
         Repeater {
             model: strip.list
             delegate: Knob {
@@ -40,7 +43,7 @@ ColumnLayout {
                 readonly property real raw: strip.track ? strip.track[modelData.k] : modelData.reset
                 Layout.preferredWidth: 86
                 size: 44
-                topPad: 4
+                topPad: 0
                 c: strip.c
                 fill: strip.c.dim
                 centred: modelData.centred === true
@@ -58,12 +61,10 @@ ColumnLayout {
             }
         }
     }
-    Row {
-        Layout.alignment: Qt.AlignHCenter
-        Layout.topMargin: 12        // apart from the knobs' words above, so they read as their own pair
-        spacing: 6
-        Chip { c: strip.c; text: "Mute"; on: strip.track ? strip.track.mute : false; onClicked: strip.edit({ mute: !strip.track.mute }) }
-        Chip { c: strip.c; text: "Solo"; on: strip.track ? strip.track.solo : false; onClicked: strip.edit({ solo: !strip.track.solo }) }
+    Column {
+        Layout.alignment: Qt.AlignVCenter
+        spacing: 8
+        Chip { c: strip.c; text: "Mute"; width: 56; on: strip.track ? strip.track.mute : false; onClicked: strip.edit({ mute: !strip.track.mute }) }
+        Chip { c: strip.c; text: "Solo"; width: 56; on: strip.track ? strip.track.solo : false; onClicked: strip.edit({ solo: !strip.track.solo }) }
     }
-    Item { Layout.fillHeight: true }
 }

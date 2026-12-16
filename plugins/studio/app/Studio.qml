@@ -405,7 +405,7 @@ Item {
                 Layout.margins: 16
                 // An instrument's families and programs (two blocks of rows) and its six knobs in one row beside the mix,
                 // and the synth's five knobs in one row beside its pad and presets
-                readonly property int minWidth: 1050
+                readonly property int minWidth: 1120
                 contentWidth: Math.max(width, minWidth)
                 contentHeight: height
                 clip: true
@@ -470,7 +470,7 @@ Item {
                     Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: c.divider }
                     MixStrip {
                         Layout.fillWidth: false
-                        Layout.preferredWidth: 190
+                        Layout.preferredWidth: implicitWidth
                         Layout.fillHeight: true
                         c: studio.look
                         track: studio.track
