@@ -193,10 +193,13 @@ impl Song {
 
 /// The drum notes (beat, key) the song played between two play positions, `from` left out and `to` in. A position
 /// that went back (the loop came round, or a jump) counts the last moment before it and the first after it, `span`
-/// beats each, so the loop's first and last hits still light.
+/// beats each, so the loop's first and last hits still light. One that jumped ahead (a click on the ruler) played
+/// nothing between: only its first moment counts.
 pub fn played(notes: &[(f64, u8)], from: f64, to: f64, span: f64) -> Vec<u8> {
     let within = |a: f64, b: f64| notes.iter().filter(move |(t, _)| *t > a && *t <= b).map(|n| n.1);
-    if to >= from {
+    if to - from > 2.0 * span {
+        within(to - span, to).collect()
+    } else if to >= from {
         within(from, to).collect()
     } else {
         within(from, from + span).chain(within(to - span, to)).collect()
@@ -256,6 +259,8 @@ mod tests {
         assert_eq!(played(&notes, 1.0, 1.1, 0.1), Vec::<u8>::new(), "not twice");
         // The loop (0–4) came round: its last hit and its first
         assert_eq!(played(&notes, 3.7, 0.02, 0.1), [42, 36]);
+        // A jump ahead from 0.5 to 3.8: not the snare at 1 passed over
+        assert_eq!(played(&notes, 0.5, 3.8, 0.1), [42]);
     }
 
     #[test]

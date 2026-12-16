@@ -17,6 +17,7 @@
 // (pulsing). Play, Stop, Record and Loop have no light on any MK3 (the guide's list), so ▶ shows play and record.
 use crate::lights::{Scene, Surface, FIRST_PAD, PADS};
 use crate::midi::{Button, MidiMsg};
+use std::time::{Duration, Instant};
 
 /// DAW mode on and off: a note on channel 16, key 12 (the guide's "DAW Mode Control")
 pub const DAW_ON: [u8; 3] = [0x9f, 0x0c, 0x7f];
@@ -36,6 +37,9 @@ const LOOP: u8 = 118;
 const SCENE: u8 = 104;
 /// The pads' layout, reported by the device as it changes (and set by Studio: PADS_DRUM)
 const PAD_MODE: u8 = 3;
+/// How long after DAW mode came on a report of another layout is the device's own start (DAW mode starts in Session)
+/// rather than the user's pick: Studio puts it back in Drum then, or it would paint the Session notes on Drum pads
+const SETTLE: Duration = Duration::from_millis(1500);
 const TRACK_LEFT: u8 = 103;
 const TRACK_RIGHT: u8 = 102;
 const SHIFT: u8 = 108;
@@ -184,6 +188,7 @@ pub struct Device<L: Link> {
     link: L,
     layout: Option<Layout>,
     shown: Option<Surface>,
+    since: Instant,
 }
 
 /// The Launchkeys in DAW mode, by their DAW port's name
@@ -212,17 +217,29 @@ impl<L: Link> Daw<L> {
             if let Some(mut link) = open(name) {
                 if link.send(&DAW_ON) {
                     link.send(&PADS_DRUM);
-                    self.links.push(Device { name: name.clone(), link, layout: Some(Layout::Drum), shown: None });
+                    self.links.push(Device {
+                        name: name.clone(),
+                        link,
+                        layout: Some(Layout::Drum),
+                        shown: None,
+                        since: Instant::now(),
+                    });
                 }
             }
         }
     }
 
     /// The user picked another layout on the keyboard: its pads are lit anew in it, or left to it
-    pub fn set_layout(&mut self, name: &str, layout: Option<Layout>) {
+    pub fn set_layout(&mut self, name: &str, layout: Option<Layout>, now: Instant) {
         for d in self.links.iter_mut().filter(|d| d.name == name) {
-            d.layout = layout;
             d.shown = None;
+            if layout != Some(Layout::Drum) && now.duration_since(d.since) < SETTLE {
+                // A report from DAW mode's start, which may come after Studio picked Drum: Drum again
+                d.link.send(&PADS_DRUM);
+                d.layout = Some(Layout::Drum);
+            } else {
+                d.layout = layout;
+            }
         }
     }
 
@@ -390,7 +407,6 @@ mod tests {
     #[test]
     fn the_lights_for_a_hit_pad_and_play() {
         use crate::lights::Lights;
-        use std::time::Instant;
         let sent: Sent = Rc::default();
         let mut daw = Daw::new();
         let mpk = "MPK mini 3:MPK mini 3 MIDI 1 20:0".to_string();
@@ -430,15 +446,23 @@ mod tests {
         daw.paint(&l.surface(t));
         assert_eq!(take(), [vec![0xb0, 104, 0]]);
 
+        // DAW mode's start reports Session after Studio picked Drum: Drum again, and all painted anew there
+        daw.set_layout(DAW, layout_report(&[0xbf, 3, 2]).unwrap(), Instant::now());
+        assert_eq!(take(), [PADS_DRUM.to_vec()]);
+        daw.paint(&l.surface(t));
+        assert_eq!(take().len(), 17);
+        assert!(sent.borrow().is_empty());
+
         // The user picks the Session layout: all again, on its notes; the kick is its lower left pad (112)
-        daw.set_layout(DAW, layout_report(&[0xbf, 3, 2]).unwrap());
+        let later = Instant::now() + SETTLE;
+        daw.set_layout(DAW, layout_report(&[0xbf, 3, 2]).unwrap(), later);
         l.press(36, true);
         daw.paint(&l.surface(t));
         let session = take();
         assert_eq!(session.len(), 17);
         assert!(session.contains(&vec![0x90, 112, 48]) && session.contains(&vec![0x90, 103, 50]), "{session:?}");
         // Chords: the device's own lights, nothing sent
-        daw.set_layout(DAW, layout_report(&[0xbf, 3, 3]).unwrap());
+        daw.set_layout(DAW, layout_report(&[0xbf, 3, 3]).unwrap(), later);
         l.press(36, false);
         daw.paint(&l.surface(t));
         assert!(take().is_empty());

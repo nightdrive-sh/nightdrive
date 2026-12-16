@@ -173,7 +173,7 @@ pub fn watch(tx: Sender<MidiEvent>) {
                         if daw_port.is_some() {
                             if let Some(layout) = launchkey::layout_report(bytes) {
                                 if let Ok(mut daw) = DAW.lock() {
-                                    daw.set_layout(&port_name, layout);
+                                    daw.set_layout(&port_name, layout, std::time::Instant::now());
                                 }
                             }
                         }
