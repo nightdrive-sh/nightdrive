@@ -231,6 +231,13 @@ update() {
     "$repo/plugins/soundlane/bin/soundlane" update || missed+=("Soundlane engine: soundlane install")
   fi
 
+  # Lan Mouse (plugins/lan-mouse): upstream's build pinned in its release.conf, replaced when the pin moves (the other
+  # computer must move with it). Only while installed; --update asks for no sudo.
+  if [[ -x $HOME/.local/lib/nightdrive/lan-mouse/lan-mouse ]] && ! "$repo/plugins/lan-mouse/install.sh" --current; then
+    echo "==> Lan Mouse"
+    "$repo/plugins/lan-mouse/install.sh" --update || missed+=("Lan Mouse: $repo/plugins/lan-mouse/install.sh --update")
+  fi
+
   # Ferry (plugins/ferry): its own app from its own repo, which the plugin installs, and Nightdrive's update brings the
   # release pinned there along. A Ferry from before (the plugin's own server, until 10.2026; its state is still in
   # Nightdrive's folder) is replaced by it here, with its phones and box: its old command and unit are gone from the plugin.

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Lan Mouse's top bar module (module.jsonc): dimmed while sharing is off, lit while the pointer is on the other
+# computer, orange when its capture is gone and restarting didn't bring it back. Reads only the service and the
+# watchdog's state file: asking Lan Mouse itself (`cli list`) every 5 s would start its program each time.
+. ~/.config/topbar/scripts/emit
+systemctl --user -q is-active nightdrive-lan-mouse.service || { emit mouse "" off; exit; }
+st=${XDG_RUNTIME_DIR:-}/nightdrive-lan-mouse.state
+on=-1 lost=0 gave_up=0
+[[ -n ${XDG_RUNTIME_DIR:-} && -r $st ]] && while IFS='=' read -r k v; do
+  case $k in on|lost|gave_up) [[ $v =~ ^-?[0-9]+$ ]] && printf -v "$k" '%s' "$v" ;; esac
+done < "$st"
+if (( gave_up || lost )); then emit mouse "" warning
+elif (( on >= 0 )); then emit mouse "" active
+else emit mouse ""; fi

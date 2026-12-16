@@ -1,0 +1,12 @@
+# Lan Mouse's watchdog (bin/lanmouse-watchdog): the state the menu shows, the modifiers released on the other computer,
+# and a restart when the capture is stuck or gone (#3526, #4211, #5272). Runs while Lan Mouse runs: started with it
+# (its Wants=), stopped and restarted with it (PartOf).
+[Unit]
+Description=Lan Mouse watchdog
+After=nightdrive-lan-mouse.service
+PartOf=nightdrive-lan-mouse.service
+
+[Service]
+ExecStart=%h/.local/bin/lanmouse-watchdog
+Restart=on-failure
+RestartSec=3

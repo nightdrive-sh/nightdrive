@@ -1,0 +1,30 @@
+{
+  "tools": [
+    {
+      "name": "lan_mouse_status",
+      "title": "Lan Mouse's state",
+      "description": "Lan Mouse shares this computer's mouse and keyboard with another computer beside it: the pointer crosses at a screen edge. Returns power (on: sharing runs), the computers it shares with (name, side of the screen, active: that one is on, here: the pointer is on it now), on_peer and crossed_at (Unix time of the last crossing), trouble (capture_lost, gave_up: the mouse may not cross until it is restarted), start (mode manual, login or place, and the place: when it starts by itself) and off (the plugin is turned off).",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["lanmouse", "status", "--json"],
+      "class": "read",
+      "area": "lan-mouse"
+    },
+    {
+      "name": "lan_mouse_power",
+      "title": "Turn Lan Mouse on or off",
+      "description": "Turns Lan Mouse's sharing on (the pointer can cross to the other computer at its screen edge) or off (the mouse and keyboard stay on this computer). Off also gets the mouse back when it is stuck on the other side; on again restarts the capture. Returns power.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"state": {"type": "string", "enum": ["on", "off"], "title": "Lan Mouse"}},
+        "required": ["state"],
+        "additionalProperties": false
+      },
+      "command": ["lanmouse", "power", "{state}"],
+      "before": ["lanmouse", "status", "--json"],
+      "undo": ["lanmouse", "power", "{power}"],
+      "notice": "Lan Mouse {state}",
+      "class": "change",
+      "area": "lan-mouse"
+    }
+  ]
+}

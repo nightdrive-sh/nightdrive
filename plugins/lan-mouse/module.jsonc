@@ -1,0 +1,4 @@
+// Lan Mouse's top bar module: a mouse, dimmed while sharing is off, lit while the pointer is on the other computer
+// (./status); a click opens LanMouseMenu.qml, a right click turns sharing on or off.
+{ "interval": 5, "right": "bin/lanmouse-toggle", "menu": "lanMouse", "after": "system", "size": 17,
+  "label": "Lan Mouse", "glyph": "mouse" }

@@ -1,0 +1,22 @@
+# Lan Mouse's sharing as a user service (lanmouse start, the menu's switch, the Start rules), after upstream's
+# service/lan-mouse.service (GPL-3.0), so closing its window doesn't end it (#3160): the window only talks to this
+# daemon over $XDG_RUNTIME_DIR/lan-mouse-socket.sock. Its config is upstream's own, ~/.config/lan-mouse/config.toml.
+# No [Install]: it starts by hand, at login (hyprland.lua) or at a place, as Start says (lib/start_at.py, #3992).
+[Unit]
+Description=Lan Mouse (mouse and keyboard sharing)
+After=graphical-session.target
+# The daemon needs the Wayland session: it ends with it
+BindsTo=graphical-session.target
+# Its input capture is a session in the portal: a restarted portal forgets it, and a capture active then can't be
+# released any more (the mouse and keyboard stayed on the other computer, #3526). Restarting with the portal opens a
+# new session, which frees the input.
+After=xdg-desktop-portal.service xdg-desktop-portal-hyprland.service
+PartOf=xdg-desktop-portal.service xdg-desktop-portal-hyprland.service
+# The watchdog comes and goes with it (it is PartOf this one)
+Wants=nightdrive-lan-mouse-watchdog.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/lib/nightdrive/lan-mouse/lan-mouse daemon
+Restart=on-failure
+RestartSec=3

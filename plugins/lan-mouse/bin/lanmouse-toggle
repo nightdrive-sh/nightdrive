@@ -1,0 +1,5 @@
+#!/bin/bash
+# The bar icon's right click: sharing on or off
+if systemctl --user -q is-active nightdrive-lan-mouse.service; then lanmouse=stop; else lanmouse=start; fi
+"$(dirname "$(readlink -f "$0")")/lanmouse" "$lanmouse"
+qs ipc call bar refreshModule lan-mouse >/dev/null 2>&1 || true

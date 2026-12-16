@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Lan Mouse's watchdog (nightdrive-lan-mouse-watchdog.service, started and stopped with Lan Mouse): follows its log,
+# keeps the state the menu and the bar show, releases the modifiers on the other computer as the pointer gets there,
+# and restarts Lan Mouse when its input capture is stuck or gone.
+#
+# State: $XDG_RUNTIME_DIR/nightdrive-lan-mouse.state, key=value lines: on (the peer the pointer is on, -1 here), at (when
+# it crossed), lost (the capture exited), gave_up (when restarting stopped helping). lib/status.py reads it.
+#
+# Modifiers (#5272): crossing to the other computer with ⌘, ⇧ or Hyper held left a modifier down there (a Dock click
+# opened Finder, a click selected two threads: a ⌘-click). Lan Mouse sends the peer the keyboard's modifier state as the
+# capture starts, and the release of a key pressed before it goes to this computer, so the peer never hears it. Once
+# the peer acknowledges the crossing, lib/modifiers.py taps each modifier on a virtual keyboard of its own, which the
+# capture sends on: the peer ends with none held. On leaving, Lan Mouse itself sends the releases (upstream, from
+# main-cf22560 on); after that the capture is gone, and nothing sent from here would reach the peer.
+#
+# Stuck release (#3526): a restarted xdg-desktop-portal while the capture was active left every release Lan Mouse
+# asked for going nowhere: the log filled with "releasing capture" (146 in 3 s) while this machine's mouse and
+# keyboard stayed captured. A restarted daemon opens a new portal session, and that frees the input. Normal crossings
+# log a few of these; the worst burst seen was 41 within 0.34 s. So stuck is COUNT within WINDOW s, at least SPAN s apart.
+#
+# Capture gone (#4211): xdg-desktop-portal crashed (in ConnectToEIS), Lan Mouse logged "input capture exited" and kept
+# running without a capture. PartOf= passes on a restart someone asks for, not a crashed unit's own Restart=, so a
+# failed portal unit, or a capture that exits, restarts Lan Mouse here. The crash came from xdg-desktop-portal-hyprland
+# running out of file descriptors (a socket per capture session, and one opens at every screen change); with xdph at
+# its limit every new session crashes the portal again, so then xdph is restarted instead (share/xdph-files.conf gives
+# it more room in the first place).
+#
+#   lanmouse-watchdog              follow the log (the service)
+#   lanmouse-watchdog --test FILE  read `journalctl -o short-unix` lines from FILE and print what it would do
+set -euo pipefail
+# The loop at the end runs in this shell, where the coprocess's pipe is (a subshell has none), and a write to a
+# helper that has ended fails rather than ends the watchdog
+shopt -s lastpipe
+trap '' PIPE
+
+WINDOW=${WINDOW:-3} COUNT=${COUNT:-60} SPAN=${SPAN:-2} COOLDOWN=${COOLDOWN:-60}
+# A crashed portal comes back within seconds; Lan Mouse restarted before that would only find it gone again
+SETTLE=${SETTLE:-3}
+# xdph counts as worn out at this share of its open-file limit (it crashed at 1024 of 1024)
+FD_SHARE=${FD_SHARE:-90}
+# At most this many restarts within LIMIT_WINDOW s, counted across the watchdog's own restarts (each restart of Lan
+# Mouse restarts the watchdog too): else a capture that keeps failing would restart it every few seconds for good
+LIMIT=${LIMIT:-3} LIMIT_WINDOW=${LIMIT_WINDOW:-300}
+SERVICE=nightdrive-lan-mouse.service
+XDPH=xdg-desktop-portal-hyprland.service
+here=$(dirname "$(dirname "$(readlink -f "$0")")")
+SIGNALS=${NIGHTDRIVE_SIGNALS:-$HOME/.config/hypr/scripts/signals}
+
+# Prints "<epoch> <what> <detail>" lines:
+#   enter <peer> / leave <peer>   the pointer went to the peer or came back (only on a change)
+#   acked <peer>                  the peer took the crossing: events reach it from now on (once per crossing)
+#   stuck <count>                 the release attempts in the last WINDOW s reached COUNT over at least SPAN s
+#   portal <unit>                 a portal unit failed (crashed): its sessions are gone
+#   capture                       Lan Mouse's input capture exited, and it doesn't start one again by itself
+# The last three are reasons to restart, then quiet for COOLDOWN s (one crash logs several lines).
+detect() {
+  awk -v W="$WINDOW" -v C="$COUNT" -v S="$SPAN" -v CD="$COOLDOWN" '
+    # h and n numeric from the start: an unset h indexes q[""], not q[0], and the loop below would never end
+    BEGIN { last = -CD; h = 0; n = 0; on = -1; acked = 1 }
+    function emit(t, what) { if (t - last >= CD) { last = t; out(t, what) } }
+    function out(t, what) { printf "%d %s\n", t, what; fflush() }
+    /entering client [0-9]+/ {
+      match($0, /entering client [0-9]+/); p = substr($0, RSTART + 16, RLENGTH - 16) + 0
+      if (p != on) { on = p; acked = 0; out($1 + 0, "enter " p) }
+      next
+    }
+    /client [0-9]+ acknowledged the connection/ {
+      if (on >= 0 && !acked) { acked = 1; out($1 + 0, "acked " on) }
+      next
+    }
+    /leaving client [0-9]+/ { if (on >= 0) { out($1 + 0, "leave " on); on = -1 }; next }
+    /releasing capture/ {
+      t = $1 + 0; q[n++] = t
+      while (t - q[h] > W) { delete q[h]; h++ }
+      if (n - h >= C && t - q[h] >= S) emit(t, "stuck " (n - h))
+      next
+    }
+    /xdg-desktop-portal(-hyprland)?\.service: Failed with result/ {
+      match($0, /xdg-desktop-portal(-hyprland)?\.service/); emit($1 + 0, "portal " substr($0, RSTART, RLENGTH)); next
+    }
+    /input capture exited/ { emit($1 + 0, "capture") }'
+}
+
+if [[ ${1:-} == --test ]]; then
+  detect < "${2:?lanmouse-watchdog --test FILE}"
+  exit
+fi
+
+[[ -n ${XDG_RUNTIME_DIR:-} ]] || { echo "lanmouse-watchdog: no XDG_RUNTIME_DIR" >&2; exit 1; }
+STATE=$XDG_RUNTIME_DIR/nightdrive-lan-mouse.state
+RESTARTS=$XDG_RUNTIME_DIR/nightdrive-lan-mouse.restarts
+declare -A state=([on]=-1 [at]=0 [lost]=0 [gave_up]=0)
+save() {
+  local k
+  for k in on at lost gave_up; do printf '%s=%s\n' "$k" "${state[$k]}"; done > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+}
+# A restart of the watchdog comes with one of Lan Mouse, which starts with the pointer here
+save
+
+# The modifiers' virtual keyboard, made now so the compositor knows it before the first crossing. Without python3-evdev
+# or /dev/uinput it says why and ends, and crossings go on without it.
+# (LANMOUSE_MODIFIERS: another helper, for the tests)
+coproc MODS { exec "${LANMOUSE_MODIFIERS:-$here/lib/modifiers.py}"; }
+
+# The signals' default notifications (signals.json) show also with no bus (--or-notify)
+tell() {
+  "$SIGNALS" emit "$1" --json "$2" --src lan-mouse -q --or-notify >/dev/null 2>&1 || true
+}
+
+# True when xdph's open files have reached FD_SHARE % of its soft limit
+xdph_worn_out() {
+  local pid fds limit
+  pid=$(systemctl --user show -p MainPID --value "$XDPH" 2>/dev/null) || return 1
+  [[ $pid =~ ^[0-9]+$ && $pid != 0 ]] || return 1
+  fds=$(find "/proc/$pid/fd" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)
+  limit=$(awk '/^Max open files/ { print $4 }' "/proc/$pid/limits" 2>/dev/null)
+  [[ $limit =~ ^[0-9]+$ ]] || return 1
+  echo "lanmouse: $XDPH has $fds of $limit files open"
+  (( fds * 100 >= limit * FD_SHARE ))
+}
+
+# True (and counted) while fewer than LIMIT restarts happened within LIMIT_WINDOW s
+may_restart() {
+  local now t kept=()
+  now=$(date +%s)
+  if [[ -r $RESTARTS ]]; then
+    while read -r t; do
+      if [[ $t =~ ^[0-9]+$ ]] && (( now - t < LIMIT_WINDOW )); then kept+=("$t"); fi
+    done < "$RESTARTS"
+  fi
+  (( ${#kept[@]} < LIMIT )) || return 1
+  printf '%s\n' "${kept[@]}" "$now" > "$RESTARTS"
+}
+
+restart() {
+  local reason=$1 detail=$2 why
+  case $reason in
+    stuck)  why="$detail release attempts within ${WINDOW} s without effect" ;;
+    portal) why="$detail failed" ;;
+    *)      why="its input capture exited"; state[lost]=1; save ;;
+  esac
+  [[ $reason == stuck ]] || sleep "$SETTLE"
+  # Logging out takes the portals down with the session, and Lan Mouse with them: nothing to bring back then
+  if [[ $(systemctl --user is-active graphical-session.target) != active ]]; then
+    echo "lanmouse: $why, but the session is ending: left alone"; return
+  fi
+  # try-restart below leaves a Lan Mouse stopped meanwhile stopped; this keeps it out of the count
+  if ! systemctl --user is-active --quiet "$SERVICE"; then
+    echo "lanmouse: $why, but Lan Mouse isn't running: left alone"; return
+  fi
+  if ! may_restart; then
+    echo "lanmouse: $why, but it was restarted $LIMIT times within ${LIMIT_WINDOW} s already: giving up"
+    state[gave_up]=$(date +%s); save
+    tell lan-mouse.gave_up "$(jq -nc --arg why "$why" --argjson n "$LIMIT" '{why: $why, restarts: $n}')"
+    return
+  fi
+  local portal=false
+  xdph_worn_out && portal=true
+  echo "lanmouse: $why, restarting $($portal && echo "$XDPH and with it ")Lan Mouse"
+  tell lan-mouse.restarted "$(jq -nc --arg r "$reason" --arg why "$why" --argjson p "$portal" \
+    '{reason: $r, why: $why, portal: $p}')"
+  # --no-block: this unit is PartOf Lan Mouse's and gets restarted with it
+  if $portal; then systemctl --user restart --no-block "$XDPH"
+  else systemctl --user try-restart --no-block "$SERVICE"; fi
+}
+
+journalctl --user -u "$SERVICE" -u xdg-desktop-portal.service -u "$XDPH" -f -n 0 -o short-unix | detect |
+  while read -r t what detail; do
+    case $what in
+      enter) state[on]=$detail; state[at]=$t; save ;;
+      leave) state[on]=-1; state[at]=$t; save ;;
+      acked) if [[ -n ${MODS_PID:-} ]]; then echo release >&"${MODS[1]}" || true; fi ;;
+      *)     restart "$what" "$detail" ;;
+    esac
+  done

@@ -1,0 +1,148 @@
+#!/usr/bin/python3
+"""Lan Mouse in Nightdrive: one mouse and keyboard for this computer and another (https://github.com/feschber/lan-mouse).
+
+    lanmouse status [--json]          running or not, the computers and where the pointer is, trouble, Start
+    lanmouse start | stop             sharing on or off (nightdrive-lan-mouse.service)
+    lanmouse power on|off             the same, for Claude's tool (prints the state as JSON)
+    lanmouse window                   Lan Mouse's own window, over the running service (adding a computer)
+    lanmouse activate|deactivate ID   one computer on or off, until Lan Mouse restarts
+    lanmouse start-at manual|login|PLACE   when it starts: by hand, at login, or at a place (rules)
+    lanmouse autostart                at login (hyprland.lua): starts it when Start is "at login"
+
+Sharing runs as a user service, so closing the window doesn't end it (#3160). The service and the window are
+upstream's program, installed by install.sh at ~/.local/lib/nightdrive/lan-mouse/lan-mouse; its config is its own,
+~/.config/lan-mouse/config.toml.
+"""
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+PLUGIN = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(PLUGIN, "lib"))
+import start_at  # noqa: E402
+import status as st  # noqa: E402
+
+SERVICE = "nightdrive-lan-mouse.service"
+BINARY = os.environ.get("LANMOUSE_BIN", os.path.join(HOME, ".local", "lib", "nightdrive", "lan-mouse", "lan-mouse"))
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "")
+NIGHTDRIVE = os.path.join(os.path.dirname(os.path.dirname(PLUGIN)), "bin", "nightdrive")
+# This command as the rules run it: the link in ~/.local/bin, which outlives a worktree or a moved checkout
+COMMAND = os.path.join(HOME, ".local", "bin", "lanmouse")
+
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+
+
+def plugin_off():
+    return os.path.exists(os.path.join(HOME, ".local", "state", "nightdrive", "plugins-off", "lan-mouse"))
+
+
+def running():
+    return systemctl("is-active", "-q", SERVICE).returncode == 0
+
+
+def peers():
+    """`cli list`'s computers, or ([], why) when it can't be asked."""
+    try:
+        res = subprocess.run([BINARY, "cli", "list"], capture_output=True, text=True, timeout=4)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        return [], f"Lan Mouse didn't answer: {err}"
+    if res.returncode:
+        return [], (res.stderr.strip().splitlines() or ["Lan Mouse didn't answer"])[-1]
+    return st.parse_list(res.stdout), ""
+
+
+def status():
+    on = running()
+    found, error = peers() if on else ([], "")
+    state = {"on": -1, "at": 0, "lost": 0, "gave_up": 0}
+    if RUNTIME:
+        try:
+            with open(os.path.join(RUNTIME, "nightdrive-lan-mouse.state")) as f:
+                state = st.parse_state(f.read())
+        except OSError:
+            pass
+    choice = start_at.load(HOME)
+    return st.build(on, found, state, {"mode": choice["mode"], "place": choice["place"]}, plugin_off(), error)
+
+
+def start():
+    if plugin_off():
+        print("Lan Mouse is turned off as a plugin: not started (nightdrive plugins on lan-mouse)")
+        return 0
+    if not os.access(BINARY, os.X_OK):
+        print("Lan Mouse isn't installed: Launcher › System › Install › Plugins › Lan Mouse", file=sys.stderr)
+        return 1
+    res = systemctl("start", SERVICE)
+    if res.returncode:
+        print(res.stderr.strip() or "Lan Mouse didn't start", file=sys.stderr)
+    return res.returncode
+
+
+def stop():
+    systemctl("stop", SERVICE)
+    return 0
+
+
+def window(args):
+    """The window talks to the service over its socket. Without the service listening first, the window's own daemon
+    would start, and sharing would end with the window: so the service, then the socket, then the window."""
+    if start():
+        return 1
+    sock = os.path.join(RUNTIME, "lan-mouse-socket.sock") if RUNTIME else ""
+    for _ in range(50):   # up to 5 s for the daemon to bind its socket
+        if sock and os.path.exists(sock):
+            break
+        time.sleep(0.1)
+    os.execv(BINARY, [BINARY, *args])
+
+
+def rules(args):
+    res = subprocess.run([NIGHTDRIVE, "rules", *args], capture_output=True, text=True)
+    if res.returncode:
+        raise RuntimeError(res.stderr.strip() or res.stdout.strip() or "rules " + shlex.join(args) + " failed")
+    return res.stdout
+
+
+def main(argv):
+    cmd = argv[0] if argv else "status"
+    if cmd == "status":
+        s = status()
+        print(json.dumps(s, ensure_ascii=False) if "--json" in argv else st.text(s))
+        return 0
+    if cmd == "start":
+        return start()
+    if cmd == "stop":
+        return stop()
+    if cmd == "power" and len(argv) == 2 and argv[1] in ("on", "off"):
+        code = start() if argv[1] == "on" else stop()
+        print(json.dumps({"power": "on" if running() else "off"}))
+        return code
+    if cmd == "window":
+        return window(argv[1:])
+    if cmd in ("activate", "deactivate") and len(argv) == 2 and argv[1].isdigit():
+        res = subprocess.run([BINARY, "cli", cmd, argv[1]], capture_output=True, text=True, timeout=4)
+        if res.returncode:
+            print(res.stderr.strip() or f"Lan Mouse didn't {cmd} it", file=sys.stderr)
+        return res.returncode
+    if cmd == "start-at" and len(argv) == 2:
+        try:
+            choice = start_at.apply(HOME, argv[1], COMMAND, rules)
+        except (ValueError, RuntimeError) as err:
+            print(f"lanmouse: {err}", file=sys.stderr)
+            return 1
+        print(json.dumps({"mode": choice["mode"], "place": choice["place"]}))
+        return 0
+    if cmd == "autostart":
+        return start() if start_at.load(HOME)["mode"] == "login" else 0
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

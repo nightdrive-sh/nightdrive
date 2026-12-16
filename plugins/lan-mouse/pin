@@ -1,0 +1,35 @@
+#!/bin/bash
+# Pins the Lan Mouse build Nightdrive installs: writes release.conf here with its tag, the commit it was built from and
+# the sha256 of the Linux binaries and the app icon, which install.sh checks before it installs any of them. Upstream
+# signs nothing, so the pin is the check: run it when Lan Mouse releases, try that build on both computers (the other
+# side must run the same build), and commit release.conf in dev. `nightdrive update` then installs it.
+#   pin TAG      that release (v0.12.0, or a pre-release such as main-69958c6)
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+conf=$here/release.conf
+repo=feschber/lan-mouse
+tag=${1:?pin TAG (a release of github.com/feschber/lan-mouse)}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+get() { curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/$2" "$1"; }
+# The tag's commit, so the icon comes from the same source as the binaries
+commit=$(curl --proto '=https' --tlsv1.2 -fsSL "https://api.github.com/repos/$repo/commits/$tag" | jq -r .sha)
+[[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo "Couldn't find $tag's commit in github.com/$repo" >&2; exit 1; }
+for arch in x86_64 arm64; do
+  get "https://github.com/$repo/releases/download/$tag/lan-mouse-linux-$arch" "$arch"
+done
+get "https://raw.githubusercontent.com/$repo/$commit/lan-mouse-gtk/resources/de.feschber.LanMouse.svg" icon.svg
+sum() { sha256sum "$tmp/$1" | cut -d' ' -f1; }
+
+old=$(sed -nE 's/^tag=//p' "$conf" 2>/dev/null) || true
+cat > "$conf" <<EOF
+# The Lan Mouse build Nightdrive installs, and the sha256 of what install.sh downloads: written by ./pin
+tag=$tag
+commit=$commit
+x86_64_sha256=$(sum x86_64)
+aarch64_sha256=$(sum arm64)
+icon_sha256=$(sum icon.svg)
+EOF
+echo "Lan Mouse ${old:+$old → }$tag pinned in $conf:"
+sed 1d "$conf"

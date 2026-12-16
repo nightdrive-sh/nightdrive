@@ -1,0 +1,89 @@
+"""When Lan Mouse starts (`lanmouse start-at`, the menu's Start): by hand, at login, or at a place (#3992).
+
+At a place is two rules on the signal bus, as the ones Jari made by hand: place.current at the place starts it (on
+getting there, and at login there: --login), and place.leave there stops it. Lan Mouse made at home grabbed the mouse
+at the screen's edge with nothing on the other side, so at work only. The rules are ordinary ones, in Tools › Rules
+with the rest, but their ids are kept here, and only those are ever removed: a rule of the user's own about Lan Mouse
+stays. At login is the plugin's hyprland.lua, which runs `lanmouse autostart` with the session.
+
+The choice is this machine's (~/.local/state/nightdrive/lan-mouse.json), not synced: it is a machine's own mouse
+and keyboard that cross to another computer, and only where that computer is.
+"""
+import json
+import os
+import shlex
+
+MODES = ("manual", "login", "place")
+
+
+def path(home):
+    return os.path.join(home, ".local", "state", "nightdrive", "lan-mouse.json")
+
+
+def load(home):
+    """{mode, place, rules}: by hand, with no rules, when there is no choice yet or it can't be read."""
+    try:
+        with open(path(home)) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    mode = data.get("mode") if data.get("mode") in MODES else "manual"
+    place = data.get("place") if mode == "place" and isinstance(data.get("place"), str) else ""
+    rules = [r for r in data.get("rules", []) if isinstance(r, str)] if isinstance(data.get("rules"), list) else []
+    return {"mode": mode if mode != "place" or place else "manual", "place": place, "rules": rules}
+
+
+def save(home, choice):
+    p = path(home)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".tmp", "w") as f:
+        json.dump(choice, f)
+    os.replace(p + ".tmp", p)
+
+
+def rules_for(place, command):
+    """`nightdrive rules add` argvs (after `rules add`) for starting at place and stopping on leaving it. command: the
+    lanmouse command's path, which the bus runs without a shell."""
+    cond = "place eq " + place
+    return [
+        ["place.current", "--if", cond, "--login", "--run", shlex.join([command, "start"]),
+         "--label", f"Lan Mouse: on at {place}", "--json"],
+        ["place.leave", "--if", cond, "--run", shlex.join([command, "stop"]),
+         "--label", f"Lan Mouse: off on leaving {place}", "--json"],
+    ]
+
+
+def parse_choice(arg):
+    """`start-at`'s argument: manual, login, or a place's name → (mode, place)."""
+    if arg in ("manual", "login"):
+        return arg, ""
+    if not arg.strip():
+        raise ValueError("start-at manual | login | PLACE")
+    return "place", arg.strip()
+
+
+def apply(home, arg, command, rules):
+    """Makes the choice: removes the rules this made before, adds the new ones. rules(args) runs `nightdrive rules …`
+    and returns its output (raising on failure), so the tests give their own. Returns the new choice."""
+    mode, place = parse_choice(arg)
+    old = load(home)
+    kept = []
+    for rid in old["rules"]:
+        try:
+            rules(["remove", rid])
+        except RuntimeError as err:
+            # Gone already (removed by hand) is fine; anything else keeps it listed, to try again next time
+            if "no rule" not in str(err).lower() and "not found" not in str(err).lower():
+                kept.append(rid)
+    new = {"mode": mode, "place": place, "rules": kept}
+    if mode == "place":
+        for args in rules_for(place, command):
+            out = rules(["add"] + args)
+            try:
+                rid = json.loads(out).get("id")
+            except (ValueError, AttributeError):
+                rid = None
+            if rid:
+                new["rules"].append(rid)
+    save(home, new)
+    return new

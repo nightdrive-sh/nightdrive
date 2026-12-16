@@ -1,0 +1,101 @@
+import QtQuick
+import Quickshell
+import qs
+
+// Lan Mouse: sharing on or off (the header's switch), the computers it shares with and where the pointer is (a click
+// turns one on or off until Lan Mouse restarts), trouble with its capture, when it starts (LanMouseStart.qml), and its
+// own window for adding a computer. bin/lanmouse does the work; this reads `lanmouse status --json`.
+Column {
+    id: m
+    width: parent ? parent.width : 320
+    spacing: 8
+    signal close()
+
+    readonly property string cmdPath: Qt.resolvedUrl("bin/lanmouse").toString().replace(/^file:\/\//, "")
+    property var st: null            // lanmouse status --json
+    property string error: ""
+    readonly property bool on: st !== null && st.running
+    readonly property var sideIcon: ({ left: "arrow-left", right: "arrow-right", top: "arrow-up", bottom: "arrow-down" })
+
+    function run(args) { cmd.script = "'" + m.cmdPath + "' " + args.join(" ") + " 2>&1"; cmd.running = true }
+    function crossed(p) {
+        if (p.here) return "in use now"
+        if (!p.active) return "off"
+        return m.st.crossed_at ? "last " + Regional.format(new Date(m.st.crossed_at * 1000), "time") : (p.side || "")
+    }
+
+    Component.onCompleted: status.running = true
+    // Often while open: the pointer's crossings are what the rows show
+    Timer { interval: 2000; repeat: true; running: true; onTriggered: status.running = true }
+
+    Sh {
+        id: status
+        command: [m.cmdPath, "status", "--json"]
+        onResult: text => {
+            try { m.st = JSON.parse(text); m.error = m.st.error || "" } catch (e) { m.error = text.trim() || "lanmouse status failed" }
+        }
+    }
+    Sh {
+        id: cmd
+        onResult: text => { if (cmd.exitCode !== 0) m.error = text.trim(); status.running = true; TopBar.refresh("lan-mouse") }
+    }
+
+    MenuHeader {
+        width: parent.width
+        title: "Lan Mouse"
+        subtitle: m.st && m.st.off ? "turned off" : ""
+        showToggle: !(m.st && m.st.off)
+        checked: m.on
+        onToggled: m.run([m.on ? "stop" : "start"])
+    }
+
+    MenuNote { variant: "danger"; text: m.error }
+    MenuNote {
+        variant: "warning"
+        text: !m.on || !m.st ? "" : m.st.trouble === "gave_up"
+              ? "The mouse can't cross: restarting Lan Mouse didn't help. Turn it off and on, or log out and back in."
+              : m.st.trouble === "capture_lost" ? "Lan Mouse's capture had stopped and it was restarted." : ""
+    }
+    MenuNote {
+        text: !m.st ? "" : m.st.off ? "Turned off as a plugin: Launcher › System › Install › Plugins › Lan Mouse turns it on."
+              : !m.on ? "Off: the mouse and keyboard stay on this computer."
+              : m.st.peers.length ? "" : "No computer yet: add one in Lan Mouse's window, and this computer on the other one."
+    }
+
+    MenuSection { title: "Computers"; visible: m.on && m.st.peers.length > 0 }
+    Column {
+        width: parent.width
+        spacing: 2
+        visible: m.on
+        Repeater {
+            model: m.on ? m.st.peers : []
+            delegate: MenuRow {
+                required property var modelData
+                width: m.width
+                icon: m.sideIcon[modelData.side] || "monitor"
+                label: modelData.name
+                detail: m.crossed(modelData)
+                active: modelData.here
+                checkIcon: modelData.active ? "check" : ""
+                onClicked: m.run([modelData.active ? "deactivate" : "activate", String(modelData.id)])
+            }
+        }
+    }
+
+    LanMouseStart {
+        width: parent.width
+        visible: m.st !== null && !m.st.off
+        cmdPath: m.cmdPath
+        choice: m.st ? m.st.start : null
+        onChanged: { status.running = true }
+    }
+
+    MenuButton {
+        width: parent.width
+        visible: m.st !== null && !m.st.off
+        gap: 10
+        icon: "external-link"
+        label: "Open Lan Mouse…"
+        onClicked: { Quickshell.execDetached([m.cmdPath, "window"]); m.close() }
+    }
+}

@@ -1,0 +1,107 @@
+#!/bin/bash
+# Installs Lan Mouse (https://github.com/feschber/lan-mouse, GPL-3.0) for the plugin: upstream's Linux build pinned in
+# release.conf (./pin writes it), downloaded for this machine's architecture and installed only when it matches the
+# sha256 there (upstream signs nothing). Then its app icon from the same commit, a launcher entry that opens its window
+# over the service, the xdph drop-in (#4211) and /dev/uinput for the modifiers' release (#5272, both need sudo once).
+# Running it again is safe; --update (nightdrive update) only replaces a build that isn't the pinned one, without sudo.
+#   install.sh [--update | --current]   --current: exit 0 when the pinned build is installed
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+repo=feschber/lan-mouse
+lib=$HOME/.local/lib/nightdrive/lan-mouse
+apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+icon=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/de.feschber.LanMouse.svg
+units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+dropin=$units/xdg-desktop-portal-hyprland.service.d/nightdrive-lan-mouse.conf
+rule=/etc/udev/rules.d/70-nightdrive-lan-mouse-uinput.rules
+# What the program needs (its window is GTK 4 and libadwaita) and what the watchdog's modifier keyboard does
+PACKAGES="gtk4 libadwaita python3-evdev jq"
+
+pinned() { sed -nE "s/^$1=//p" "$here/release.conf" 2>/dev/null || true; }
+tag=$(pinned tag) commit=$(pinned commit)
+case $(uname -m) in
+  x86_64) asset=lan-mouse-linux-x86_64 sum=$(pinned x86_64_sha256) ;;
+  aarch64) asset=lan-mouse-linux-arm64 sum=$(pinned aarch64_sha256) ;;
+  *) echo "Lan Mouse has no Linux build for $(uname -m)" >&2; exit 1 ;;
+esac
+[[ -n $tag && -n $commit && -n $sum ]] || { echo "No Lan Mouse build pinned in $here/release.conf (./pin writes it)" >&2; exit 1; }
+
+current() { [[ -x $lib/lan-mouse && $(cat "$lib/tag" 2>/dev/null) == "$tag" ]]; }
+[[ ${1:-} != --current ]] || { current; exit; }
+update=0
+[[ ${1:-} == --update ]] && update=1
+if (( update )) && current; then echo "    up to date"; exit 0; fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fetch() { curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/$2" "$1"; }
+
+if (( ! update )); then
+  missing=()
+  for p in $PACKAGES; do rpm -q "$p" >/dev/null 2>&1 || missing+=("$p"); done
+  if (( ${#missing[@]} )); then
+    echo "Installing ${missing[*]} (Lan Mouse's window, and its modifier keyboard)"
+    sudo dnf install -y "${missing[@]}"
+  fi
+fi
+
+echo "Downloading Lan Mouse $tag"
+fetch "https://github.com/$repo/releases/download/$tag/$asset" lan-mouse
+echo "$sum  lan-mouse" | (cd "$tmp" && sha256sum --status -c) \
+  || { echo "Lan Mouse $tag from github.com/$repo doesn't match the sha256 in $here/release.conf: not installed" >&2; exit 1; }
+mkdir -p "$lib"
+install -m 755 "$tmp/lan-mouse" "$lib/lan-mouse.new" && mv -f "$lib/lan-mouse.new" "$lib/lan-mouse"
+echo "$tag" > "$lib/tag"
+# `lan-mouse` in a terminal too (lan-mouse cli …), unless the name is taken: an own build stays the user's
+[[ -e $HOME/.local/bin/lan-mouse && ! -L $HOME/.local/bin/lan-mouse ]] || ln -sfn "$lib/lan-mouse" "$HOME/.local/bin/lan-mouse"
+
+# The app icon from the same commit, for the launcher entry and the notifications; one of the user's own stays
+if [[ ! -L $icon ]]; then
+  fetch "https://raw.githubusercontent.com/$repo/$commit/lan-mouse-gtk/resources/de.feschber.LanMouse.svg" icon.svg
+  if echo "$(pinned icon_sha256)  icon.svg" | (cd "$tmp" && sha256sum --status -c); then
+    mkdir -p "${icon%/*}" && install -m 644 "$tmp/icon.svg" "$icon"
+  else
+    echo "Lan Mouse's icon doesn't match its sha256: left out" >&2
+  fi
+fi
+
+# The window, over the service: closing it leaves sharing on (the menu's switch turns it off)
+mkdir -p "$apps"
+cat > "$apps/nightdrive-lan-mouse.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Lan Mouse
+Comment=One mouse and keyboard for this computer and another
+Exec=$HOME/.local/bin/lanmouse window
+Icon=de.feschber.LanMouse
+Categories=Utility;
+StartupWMClass=de.feschber.LanMouse
+Terminal=false
+EOF
+
+# The units (link.sh links them too; here for an install before it ran) and the portal's room for files
+mkdir -p "$units" "${dropin%/*}"
+for u in "$here"/systemd/*.service; do
+  [[ -e $units/${u##*/} ]] || ln -s "$u" "$units/${u##*/}"
+done
+ln -sfn "$here/share/xdph-files.conf" "$dropin"
+# Without a user manager (a container) there is nothing to reload: the units are read as it starts
+systemctl --user daemon-reload 2>/dev/null || true
+
+# /dev/uinput for the user at the screen, so the modifiers can be let go of on the other computer. Once: --update
+# never asks for sudo, and the rule doesn't change with Lan Mouse's build.
+if (( ! update )) && ! cmp -s "$here/share/70-nightdrive-lan-mouse-uinput.rules" "$rule"; then
+  echo "Letting the watchdog's virtual keyboard release ⌘, ⇧ and the others on the other computer (/dev/uinput):"
+  if sudo install -m 644 "$here/share/70-nightdrive-lan-mouse-uinput.rules" "$rule"; then
+    { sudo udevadm control --reload && sudo udevadm trigger --sysname-match=uinput; } 2>/dev/null || true
+  else
+    echo "  not set: crossing with a modifier held may leave it down on the other computer" >&2
+  fi
+fi
+
+# A running Lan Mouse takes the new build at once
+if systemctl --user -q is-active nightdrive-lan-mouse.service 2>/dev/null; then
+  systemctl --user restart nightdrive-lan-mouse.service
+fi
+qs ipc call bar refreshModule lan-mouse >/dev/null 2>&1 || true
+echo "Lan Mouse $tag installed. Add the other computer in its window (Lan Mouse in the launcher, or the top bar's menu)."

@@ -1,0 +1,4 @@
+# Lan Mouse plugin (install.sh, #5272): /dev/uinput for the user at the screen (uaccess: the active local session only),
+# so lanmouse-watchdog's virtual keyboard can let go of the modifiers on the other computer as the pointer gets there.
+# The same rule Solaar's solaar-udev package installs for Logitech devices.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

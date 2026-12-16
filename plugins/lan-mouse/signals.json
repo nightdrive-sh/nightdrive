@@ -1,0 +1,30 @@
+{
+  "signals": [
+    {
+      "name": "lan-mouse.restarted",
+      "kind": "event",
+      "area": "lan-mouse",
+      "summary": "Lan Mouse was restarted by its watchdog: its input capture was stuck on the other computer, had stopped, or the desktop portal crashed and took it along. The mouse crosses again after it.",
+      "data": {
+        "reason": "stuck (the capture didn't come back), capture (it had stopped) or portal (the portal crashed)",
+        "why": "what the watchdog saw, in words",
+        "portal": "true when the Hyprland portal had run out of file handles and was restarted too"
+      },
+      "examples": ["when Lan Mouse restarts itself, tell me", "don't notify me about Lan Mouse restarting"],
+      "source": "Lan Mouse's watchdog (plugins/lan-mouse/bin/lanmouse-watchdog, #4211)",
+      "notify": {"title": "Lan Mouse restarted", "body": "{why}", "app": "Lan Mouse", "icon": "de.feschber.LanMouse",
+                 "glyph": "mouse"}
+    },
+    {
+      "name": "lan-mouse.gave_up",
+      "kind": "event",
+      "area": "lan-mouse",
+      "summary": "Lan Mouse's watchdog stopped restarting it: three restarts in five minutes didn't bring its input capture back, so the mouse may not cross to the other computer.",
+      "data": {"why": "what the watchdog saw last, in words", "restarts": "how many restarts it tried"},
+      "examples": ["when Lan Mouse stops working, sound an alarm"],
+      "source": "Lan Mouse's watchdog (plugins/lan-mouse/bin/lanmouse-watchdog)",
+      "notify": {"title": "Lan Mouse isn't capturing", "body": "Restarting it didn't help {restarts} times in a row. Turn it off and on in its menu, or log out and back in.",
+                 "app": "Lan Mouse", "icon": "de.feschber.LanMouse", "glyph": "mouse", "urgency": "critical"}
+    }
+  ]
+}
