@@ -22,6 +22,12 @@ const CMD_ROOM: usize = 1024;
 /// Each message leaves at most two pieces of trash
 const TRASH_ROOM: usize = 2 * CMD_ROOM + 64;
 
+/// Every sample a number: NaN and infinity both fail. A block is 32 samples a side, so this costs next to nothing.
+#[inline]
+fn finite(l: &[f32], r: &[f32]) -> bool {
+    l.iter().chain(r.iter()).all(|v| v.is_finite())
+}
+
 /// A track's mix and notes: everything about it but the instrument object
 #[derive(Clone)]
 pub struct TrackMix {
@@ -371,6 +377,16 @@ impl Engine {
                 }
             }
             t.inst.render(&mut tl[..n], &mut tr[..n]);
+            if !finite(&tl[..n], &tr[..n]) {
+                // A sample that isn't a number would stay in every filter it reaches, the shared reverb's and delay's
+                // too, and silence the whole song until it is opened again: this track's block is dropped and the
+                // track stopped hard, which clears its state, so it plays again with its next note (#5295)
+                tl[..n].fill(0.0);
+                tr[..n].fill(0.0);
+                t.inst.all_off(true);
+                t.sounding.clear();
+                t.timed.clear();
+            }
             // Mute and solo act in schedule(): a muted track's song notes never start, while what is played on it
             // live (a MIDI key, a note drawn) still sounds
             let g = t.mix.volume.clamp(0.0, 1.5).powi(2);
@@ -388,11 +404,22 @@ impl Engine {
         }
         // The delay's echoes go into the reverb too, so they sit in the same room
         self.delay.process(&mut dll[..n], &mut dlr[..n]);
+        // The same for the shared effects, should one ever go wrong by itself: cleared, the song plays on dry
+        if !finite(&dll[..n], &dlr[..n]) {
+            self.delay.clear();
+            dll[..n].fill(0.0);
+            dlr[..n].fill(0.0);
+        }
         for i in 0..n {
             rvl[i] += dll[i] * 0.3;
             rvr[i] += dlr[i] * 0.3;
         }
         self.reverb.process(&mut rvl[..n], &mut rvr[..n]);
+        if !finite(&rvl[..n], &rvr[..n]) {
+            self.reverb.clear();
+            rvl[..n].fill(0.0);
+            rvr[..n].fill(0.0);
+        }
         for i in 0..n {
             l[i] = fx::limit(l[i] + dll[i] + rvl[i]);
             r[i] = fx::limit(r[i] + dlr[i] + rvr[i]);

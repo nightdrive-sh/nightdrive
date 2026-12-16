@@ -17,6 +17,8 @@ mod fm_map;
 mod fm_test;
 mod fx;
 mod instrument;
+#[cfg(test)]
+mod knob_sweep_test;
 mod launchkey;
 mod midi;
 mod project;

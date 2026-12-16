@@ -87,6 +87,8 @@ pub struct Sampled {
     shaper: Shaper,
     /// The Expression each per-note channel was last given, so it is sent only when it changes
     sent: [i32; 16],
+    /// The keys held, a bit each: Brightness's filter follows the highest
+    held: u128,
 }
 
 /// A channel's starting Expression (127, 0): what a channel at full gain is given back
@@ -120,6 +122,7 @@ impl Sampled {
             env: Envelopes::new(),
             shaper: Shaper::new(sr),
             sent: [FULL; 16],
+            held: 0,
         }
     }
 
@@ -141,6 +144,13 @@ impl Sampled {
             rate_for_release(self.own_release[key as usize & 127], self.release, self.sr)
         } else {
             0.0
+        }
+    }
+
+    /// The filter follows the highest key held; with none held it stays on the last, as the tails ring on
+    fn follow(&mut self) {
+        if self.held != 0 {
+            self.shaper.follow(127 - self.held.leading_zeros() as u8);
         }
     }
 
@@ -191,6 +201,10 @@ fn own_release(font: &SoundFont, program: u8) -> [f32; 128] {
 
 impl Instrument for Sampled {
     fn note_on(&mut self, key: u8, vel: u8) {
+        if !self.drums {
+            self.held |= 1 << (key & 127);
+            self.follow();
+        }
         if self.drums || !self.per_note() {
             self.synth.note_on(self.channel, key as i32, vel as i32);
             return;
@@ -213,14 +227,19 @@ impl Instrument for Sampled {
         if self.drums {
             return;
         }
+        self.held &= !(1 << (key & 127));
+        self.follow();
         let rate = self.rate(key);
         let synth = &mut self.synth;
         self.env.let_go(key, rate, |ch| synth.note_off(ch, key as i32));
     }
     fn all_off(&mut self, hard: bool) {
+        self.held = 0;
         if hard || self.drums {
             self.synth.note_off_all(hard);
             self.env.clear();
+            // A hard stop is also the engine's reset after a sample that wasn't a number: nothing of it stays
+            self.shaper.reset();
         } else {
             // Only channel 1 let go here: the notes on channels of their own go through Release below, where
             // letting go of every voice at once would cut their fades short to the instrument's own release

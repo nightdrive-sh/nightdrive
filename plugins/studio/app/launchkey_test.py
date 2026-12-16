@@ -28,7 +28,7 @@ import Quickshell
 ShellRoot {
     id: root
     property var transport: []
-    QtObject { id: eng; property bool playing: false; function send(o) {} }
+    QtObject { id: eng; property bool playing: false; property int sends: 0; function send(o) { if (o.cmd === "track") sends++ } }
     Song { id: song; engine: eng }
     Recorder { id: rec; song: song; engine: eng; onTransport: b => root.transport.push(b) }
     property var out: ({})
@@ -50,6 +50,7 @@ ShellRoot {
             for (let k = 0; k < 8; k++) {
                 const before = JSON.stringify(song.track.synth)
                 rec.midi({ type: "cc", ch: 15, cc: 21 + k, value: 127, knob: k })
+                rec.flushKnobs()    // what the throttle would apply a moment later
                 const now = song.track.synth
                 names.push(Object.keys(now).filter(n => now[n] === 1 && JSON.parse(before)[n] !== 1)[0])
             }
@@ -57,6 +58,24 @@ ShellRoot {
             ev("prevTrack"); ev("prevTrack"); ev("prevTrack"); out.first = song.track.id
             ev("unknown")
             out.transport = root.transport
+            // A quick turn of the sampled track's Resonance: a hundred messages at once (#5295)
+            ev("nextTrack")
+            rec.knobThrottle.stop()
+            const before = eng.sends
+            for (let v = 0; v < 100; v++) rec.midi({ type: "cc", ch: 15, cc: 22, value: v, knob: 1 })
+            out.burstAtOnce = eng.sends - before
+            out.burstFirst = song.track.sound.resonance
+            burstDone.before = before
+            burstDone.start()
+        }
+    }
+    Timer {
+        id: burstDone
+        property int before: 0
+        interval: 200
+        onTriggered: {
+            out.burstSends = eng.sends - before
+            out.burstLast = Math.round(song.track.sound.resonance * 127)
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
         }
@@ -85,6 +104,11 @@ class Window(unittest.TestCase):
         self.assertEqual(out["last"], 13)
         self.assertEqual(out["synthKnobs"], ["wave", "length", "width", "motion", "bite", "bright", "shape", "sub"])
         self.assertEqual(out["first"], 11)
+        # The first message at once, the rest as one change a throttle step later, at the last value
+        self.assertEqual(out["burstAtOnce"], 1)
+        self.assertEqual(out["burstFirst"], 0)
+        self.assertEqual(out["burstSends"], 2)
+        self.assertEqual(out["burstLast"], 99)
 
 
 @unittest.skipUnless(CARGO, "needs cargo")

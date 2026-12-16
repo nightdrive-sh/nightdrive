@@ -3,9 +3,10 @@
 // - Attack and Release act per note: each note gets a MIDI channel of its own (Envelopes, here), whose Expression
 //   (CC 11) sampled.rs turns as the note swells in and fades out, so one note's envelope never moves another's.
 // - Brightness, Resonance and Drive act on the track's whole sound after it is rendered (Shaper): a filter and a
-//   saturator, as an insert on a mixer would be.
+//   saturator, as an insert on a mixer would be. The filter follows the highest held note, as a synth's keyboard
+//   tracking does, so Dark is dark on any note rather than silent on high ones.
 // At their defaults none of it runs, so the instrument sounds exactly as the SoundFont plays it.
-use crate::dsp::Svf;
+use crate::dsp::{key_hz, Svf};
 use crate::project::SoundParams;
 
 /// Attack from none to this many seconds, the knob squared so the short ones get most of its turn
@@ -14,9 +15,12 @@ const ATTACK_MAX: f32 = 3.0;
 const RELEASE_MAX: f32 = 5.0;
 /// A release's fade, as rustysynth makes it: down by e^-9.226 (-80 dB) over its time, the same slope in dB all the way
 pub const RELEASE_DEPTH: f32 = 9.226;
-/// Brightness 0 is this cutoff, 1 is out of the way (20 kHz and the filter off)
-const CUTOFF_MIN: f32 = 60.0;
+/// Brightness 0 puts the cutoff this many times over the highest held note's pitch, so the darkest setting keeps every
+/// note's fundamental: a fixed 60 Hz took a lead's notes 25–30 dB down, heard as the sound cut (#5295). 1 is out of the
+/// way (20 kHz and the filter off)
+const CUTOFF_OVER_NOTE: f32 = 1.5;
 const CUTOFF_MAX: f32 = 20000.0;
+const CURVE: f32 = 1.6;
 /// How far a turned knob's cutoff moves per block of 32: a few milliseconds to get there, so a turn doesn't zip
 const CUTOFF_GLIDE: f32 = 0.25;
 /// A fade is over below this (-60 dB): the note is let go, to end inaudibly in the instrument's own release
@@ -178,11 +182,31 @@ pub struct Shaper {
     cutoff: f32,
     /// The filter was running last block: a filter brought back in starts from silence, not from an old state
     filtering: bool,
+    /// The note Brightness's darkest cutoff follows: the highest held, or the last one while the tails ring on
+    key: u8,
 }
 
 impl Shaper {
     pub fn new(sr: f32) -> Self {
-        Shaper { sr, filters: [Svf::default(); 2], cutoff: CUTOFF_MAX, filtering: false }
+        Shaper { sr, filters: [Svf::default(); 2], cutoff: CUTOFF_MAX, filtering: false, key: 60 }
+    }
+
+    /// The highest key held now (sampled.rs): the cutoff glides there with the next block
+    pub fn follow(&mut self, key: u8) {
+        self.key = key.min(127);
+    }
+
+    /// The filter's state cleared, as after a hard stop or a sample that wasn't a number (engine.rs)
+    pub fn reset(&mut self) {
+        self.filters = [Svf::default(); 2];
+        self.filtering = false;
+        self.cutoff = CUTOFF_MAX;
+    }
+
+    /// The cutoff Brightness asks for over the note followed: from just over its pitch to 20 kHz, even in octaves
+    pub fn target(&self, bright: f32) -> f32 {
+        let low = (CUTOFF_OVER_NOTE * key_hz(self.key as f32)).min(CUTOFF_MAX);
+        low * (CUTOFF_MAX / low).powf(bright.clamp(0.0, 1.0).powf(CURVE))
     }
 
     /// Drive first, then the filter: a darker setting takes the edge off what the drive adds, as on an amp
@@ -203,7 +227,7 @@ impl Shaper {
             self.cutoff = CUTOFF_MAX;
             return;
         }
-        let target = CUTOFF_MIN * (CUTOFF_MAX / CUTOFF_MIN).powf(bright);
+        let target = self.target(bright);
         if !self.filtering {
             self.filters = [Svf::default(); 2];
             self.filtering = true;

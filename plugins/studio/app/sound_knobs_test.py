@@ -52,6 +52,7 @@ ShellRoot {
             out.undone = song.track.sound
             song.pick(0)
             rec.knob(0, 127)
+            rec.flushKnobs()                              // what the throttle applies a moment later (#5295)
             out.synthWave = song.track.synth.wave
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)

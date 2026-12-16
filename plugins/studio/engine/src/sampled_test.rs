@@ -103,12 +103,17 @@ fn at_their_defaults_the_knobs_leave_the_instrument_as_rustysynth_plays_it() {
 #[test]
 fn brightness_down_is_darker_and_resonance_rings_at_its_cutoff() {
     let Some(bank) = bank() else { return };
-    let open = play(&mut sampled(&bank, &SoundParams::default()), 0.6, 0.0);
-    let dark = play(&mut sampled(&bank, &SoundParams { bright: 0.35, ..SoundParams::default() }), 0.6, 0.0);
+    // A piano: rich in overtones, where a Calliope Lead is nearly a sine in some SoundFonts (GeneralUser GS)
+    let piano = |p: &SoundParams| {
+        let mut s = Sampled::new(&bank, SR, 0, false);
+        s.set_sound(p);
+        play(&mut s, 0.6, 0.0)
+    };
+    let open = piano(&SoundParams::default());
+    let dark = piano(&SoundParams { bright: 0.35, ..SoundParams::default() });
     let (bo, bd) = (brightness(&open[4800..]), brightness(&dark[4800..]));
     assert!(bd < bo * 0.75, "darker: {bd} against {bo}");
-    let ringing =
-        play(&mut sampled(&bank, &SoundParams { bright: 0.35, resonance: 0.9, ..SoundParams::default() }), 0.6, 0.0);
+    let ringing = piano(&SoundParams { bright: 0.35, resonance: 0.9, ..SoundParams::default() });
     assert!(brightness(&ringing[4800..]) > bd, "the resonance lifts the cutoff's band");
 }
 
@@ -206,8 +211,16 @@ fn an_old_song_renders_as_with_the_knobs_at_their_defaults_and_a_turned_one_diff
     let a = render::render(&old, Some(bank.clone()));
     assert_eq!(a, render::render(&neutral, Some(bank.clone())));
     // And the export hears the knobs as the window does
-    let dark = render::render(&song(Some(r#"{ "bright": 0.3 }"#)), Some(bank));
-    assert!(brightness(&dark) < 0.5 * brightness(&a));
+    // (on a piano, which has overtones to take away)
+    let piano = |sound: Option<&str>| {
+        let mut p = song(sound);
+        p.tracks[0].program = 0;
+        render::render(&p, Some(bank.clone()))
+    };
+    // The left side alone: a render's samples are interleaved, and the step from left to right isn't brightness
+    let left = |x: Vec<f32>| x.into_iter().step_by(2).collect::<Vec<f32>>();
+    let (open, dark) = (left(piano(None)), left(piano(Some(r#"{ "bright": 0.3 }"#))));
+    assert!(brightness(&dark) < 0.75 * brightness(&open), "{} against {}", brightness(&dark), brightness(&open));
     // Saved with them, read back the same
     let mut t = Track { notes: vec![Note { t: 0.0, len: 1.0, key: KEY, vel: 100 }], ..Track::default() };
     t.sound.release = 0.4;

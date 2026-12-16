@@ -8,6 +8,8 @@ use crate::synth_map::{self, Mapped, MAX_UNISON};
 
 const VOICES: usize = 16;
 const VOICE_GAIN: f32 = 0.4;
+/// The filter's cutoff is never under the note's own pitch times this, so the darkest setting keeps its fundamental
+const CUTOFF_OVER_NOTE: f32 = 1.0;
 /// The filter's coefficients are worked out every this many samples: tan() per sample costs much and nobody hears it
 const CONTROL_EVERY: usize = 16;
 
@@ -139,7 +141,9 @@ impl Synth {
                 let fenv = v.fenv.level * (0.4 + 0.6 * v.vel);
                 let key_oct = (v.pitch - 60.0) / 12.0 * m.key_track;
                 let oct = key_oct + fenv * m.fenv_oct + lfo * m.lfo_filter_oct;
-                let cutoff = m.cutoff * 2f32.powf(oct);
+                // Never under the note itself: Bright's dark end (60 Hz, which the keyboard tracking lifts only part
+                // of the way) took high notes 20 dB and more down, heard as the sound gone (#5295)
+                let cutoff = (m.cutoff * 2f32.powf(oct)).max(dsp::key_hz(v.pitch) * CUTOFF_OVER_NOTE);
                 v.filt_l.set(cutoff, m.res_k, sr);
                 v.filt_r.set(cutoff, m.res_k, sr);
             }

@@ -80,6 +80,17 @@ QtObject {
 
     property Timer knobIdle: Timer { interval: 700; onTriggered: rec.song.endGesture() }
 
+    // A knob turned sends a message a step, a few hundred a second on a quick turn, and each change takes the whole song
+    // through the window (copied, every view bound to it updated) and to the engine: the window fell behind, and the
+    // knobs on screen lagged and jumped after the hand (#5295). So the first message of a turn is taken at once, and the
+    // rest at most once a knobEvery, each knob at its latest value.
+    readonly property int knobEvery: 30
+    property var pending: null              // { id, era, kind, changes } not yet applied: the track by its id
+    property Timer knobThrottle: Timer {
+        interval: rec.knobEvery
+        onTriggered: if (rec.pending) { rec.flushKnobs(); restart() }
+    }
+
     function knob(n, value) {
         const t = song.track
         if (n === null || n === undefined || n < 0 || n > 7 || !t) return
@@ -87,10 +98,23 @@ QtObject {
         if (t.kind !== "synth" && t.kind !== "fm" && !(sampled && n < soundKnobs.length)) return
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
-        const o = {}
-        o[(sampled ? soundKnobs : t.kind === "fm" ? fmKnobs : knobs)[n]] = value / 127
-        if (sampled) song.setSound(song.picked, o)
-        else if (t.kind === "fm") song.setFm(song.picked, o)
-        else song.setSynth(song.picked, o)
+        // Another track picked meanwhile (Track ◀ ▶): what was waiting goes to the track it was turned on
+        if (pending && (pending.id !== t.id || pending.kind !== t.kind)) flushKnobs()
+        if (!pending) pending = { id: t.id, era: song.era, kind: t.kind, changes: {} }
+        pending.changes[(sampled ? soundKnobs : t.kind === "fm" ? fmKnobs : knobs)[n]] = value / 127
+        if (!knobThrottle.running) { flushKnobs(); knobThrottle.start() }
+    }
+
+    // What the knobs turned since the last change, as one change of the track they were turned on: found by its id, as
+    // a track moved or removed meanwhile changes the indexes; dropped when the song was replaced (another opened, undo)
+    function flushKnobs() {
+        const p = pending
+        pending = null
+        if (!p || !song.project || p.era !== song.era) return
+        const i = trackIndex(p.id)
+        if (i < 0 || song.project.tracks[i].kind !== p.kind) return
+        if (p.kind === "sampled") song.setSound(i, p.changes)
+        else if (p.kind === "fm") song.setFm(i, p.changes)
+        else song.setSynth(i, p.changes)
     }
 }
