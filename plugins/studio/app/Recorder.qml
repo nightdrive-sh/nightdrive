@@ -1,4 +1,5 @@
 import QtQuick
+import "fm_presets.js" as FmPresets
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
@@ -7,6 +8,8 @@ import QtQuick
 // is (an Akai MPK Mini's CC 70–77, or 1–8 on an mk2, where another keyboard's mod wheel is CC 1: #5286), in the order
 // the panel shows. A control surface's buttons (a Launchkey MK3's in its DAW mode, #5288) pick the track before or after,
 // and its transport goes to the window as transport(): play (Play and Stop as Space), stop, record, restart.
+// The knobs pick up (#5297): a keyboard's knobs are absolute pots, and one whose position isn't the sound's value takes
+// over only once it reaches that value, so touching it doesn't make the value jump; until then `ghosts` says where it is.
 QtObject {
     id: rec
     required property QtObject song
@@ -91,17 +94,81 @@ QtObject {
         onTriggered: if (rec.pending) { rec.flushKnobs(); restart() }
     }
 
+    // ---- Pick-up (soft takeover, #5297): a knob is caught on a control while the value there is the one it last set;
+    // otherwise (another track or control since, the panel's mouse, a preset, undo) it turns nothing until its position
+    // reaches the value: within catchWidth of it, or passing it between two messages. Then it follows again.
+    property bool pickup: true
+    readonly property real catchWidth: 2 / 127
+    property var phys: []                   // each knob's last position (0–1), as its messages said
+    property var owner: []                  // each knob's { id, kind, k, v }: the control it caught, and the value it set
+    // Where the picked track's uncaught knobs are, by control ({ bright: 0.2 }), for a faint marker on screen; cleared
+    // a while after the last such turn, on a catch, and when another track is picked or the song replaced
+    property var ghosts: ({})
+    readonly property int ghostFor: 2500
+    property Timer ghostIdle: Timer { interval: rec.ghostFor; onTriggered: rec.ghosts = {} }
+    property Connections songWatch: Connections {
+        target: rec.song
+        function onPickedChanged() { rec.ghosts = {} }
+        function onEraChanged() { rec.ghosts = {} }
+    }
+
+    function controlName(t, n) {
+        if (t.kind === "sampled") return n < soundKnobs.length ? soundKnobs[n] : null
+        if (t.kind === "fm") return fmKnobs[n]
+        if (t.kind === "synth") return knobs[n]
+        return null
+    }
+    // The value the control has now: a change waiting for the throttle first, as it is the newest
+    function valueOf(t, k) {
+        if (pending && pending.id === t.id && pending.kind === t.kind && pending.changes[k] !== undefined)
+            return pending.changes[k]
+        if (t.kind === "sampled") {
+            const s = t.sound && t.sound[k] !== undefined ? t.sound : song.soundDefaults()
+            return s[k]
+        }
+        if (t.kind === "fm") return FmPresets.full(t.fm || {})[k]
+        return t.synth ? t.synth[k] : undefined
+    }
+    function catches(n, t, k, v, prev) {
+        if (!pickup) return true
+        const cur = valueOf(t, k)
+        if (cur === undefined || cur === null) return true
+        const o = owner[n]
+        if (o && o.id === t.id && o.kind === t.kind && o.k === k && Math.abs(o.v - cur) < 1e-6) return true
+        if (Math.abs(v - cur) <= catchWidth) return true
+        return prev !== undefined && (prev - cur) * (v - cur) <= 0
+    }
+    function setGhost(k, v) {
+        const g = Object.assign({}, ghosts)
+        if (v === null) { if (g[k] === undefined) return; delete g[k] } else g[k] = v
+        ghosts = g
+    }
+
     function knob(n, value) {
+        if (n === null || n === undefined || n < 0 || n > 7) return
+        const v = value / 127
+        // Where the knob is, whatever it turns: a turn on a drum track still moves it, and must uncatch it
+        const prev = phys[n]
+        phys[n] = v
         const t = song.track
-        if (n === null || n === undefined || n < 0 || n > 7 || !t) return
-        const sampled = t.kind === "sampled"
-        if (t.kind !== "synth" && t.kind !== "fm" && !(sampled && n < soundKnobs.length)) return
+        const k = t ? controlName(t, n) : null
+        const caught = k && catches(n, t, k, v, prev)
+        // A knob that moved without setting its control has left the value it set
+        if (!caught) owner[n] = null
+        if (!k) return
+        if (!caught) {
+            setGhost(k, v)
+            ghostIdle.restart()
+            return
+        }
+        owner[n] = { id: t.id, kind: t.kind, k: k, v: v }
+        setGhost(k, null)
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
         // Another track picked meanwhile (Track ◀ ▶): what was waiting goes to the track it was turned on
         if (pending && (pending.id !== t.id || pending.kind !== t.kind)) flushKnobs()
         if (!pending) pending = { id: t.id, era: song.era, kind: t.kind, changes: {} }
-        pending.changes[(sampled ? soundKnobs : t.kind === "fm" ? fmKnobs : knobs)[n]] = value / 127
+        pending.changes[k] = v
         if (!knobThrottle.running) { flushKnobs(); knobThrottle.start() }
     }
 

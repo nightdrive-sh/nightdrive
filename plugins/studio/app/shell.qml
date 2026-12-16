@@ -51,6 +51,13 @@ ShellRoot {
                 k.turn(dy, fine)
                 return k.value
             }
+            // A MIDI keyboard's message as the engine sends it ({"type": "cc", "knob": 0, "value": 20}, {"type": "button",
+            // "button": "nextTrack"}), for checks and pictures of the knobs' pick-up (#5297); what is shown of the knobs
+            // that haven't caught their value yet
+            function midi(message: string): string {
+                studio.knobs.midi(JSON.parse(message))
+                return JSON.stringify(studio.knobs.ghosts)
+            }
             // The synth's More (sub, resonance, glide, octave, mono), or the FM synth's, open or shut, for pictures
             function showMore(on: bool): void {
                 const p = win.findNamed(studio, "synthPanel") || win.findNamed(studio, "fmPanel")

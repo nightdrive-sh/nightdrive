@@ -13,6 +13,7 @@ Item {
     required property string folder           // where songs are kept (~/Music/Studio)
     readonly property QtObject look: c
     readonly property Item pianoRoll: roll   // for shell.qml's checks over IPC
+    readonly property QtObject knobs: recorder   // the same: a MIDI keyboard's knob turned without one
     focus: true
 
     AppLook { id: c }
@@ -351,6 +352,7 @@ Item {
                         Layout.fillWidth: true; Layout.fillHeight: true
                         c: studio.look
                         synth: studio.track ? studio.track.synth : null
+                        ghosts: recorder.ghosts
                         playing: studio.engine.playing
                         onEdit: changes => song.setSynth(song.picked, changes)
                         onStarted: song.beginGesture()
@@ -364,6 +366,7 @@ Item {
                         Layout.fillWidth: true; Layout.fillHeight: true
                         c: studio.look
                         synth: studio.track ? studio.track.fm || null : null
+                        ghosts: recorder.ghosts
                         playing: studio.engine.playing
                         onEdit: changes => song.setFm(song.picked, changes)
                         onStarted: song.beginGesture()
@@ -378,6 +381,7 @@ Item {
                         kits: studio.engine.kits
                         programs: studio.engine.programs
                         soundfont: studio.engine.soundfont
+                        ghosts: recorder.ghosts
                         engine: studio.engine
                         playing: studio.engine.playing
                         onEdit: changes => song.setTrack(song.picked, changes)

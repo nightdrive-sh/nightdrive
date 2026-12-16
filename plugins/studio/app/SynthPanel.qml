@@ -18,6 +18,7 @@ Item {
     property bool fm: false
     property bool playing: false
     property bool more: false
+    property var ghosts: ({})                  // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
     objectName: fm ? "fmPanel" : "synthPanel"   // shell.qml's showMore (pictures over IPC)
     signal edit(var changes)
     signal started()
@@ -66,6 +67,8 @@ Item {
             c: panel.c
             xValue: panel.synth ? panel.synth[panel.xKey] : 0.5
             yValue: panel.synth ? panel.synth.shape : 0.3
+            xGhost: panel.ghosts[panel.xKey] !== undefined ? panel.ghosts[panel.xKey] : -1
+            yGhost: panel.ghosts.shape !== undefined ? panel.ghosts.shape : -1
             up: panel.fm ? "↑ Swell" : "↑ Pad"
             down: panel.fm ? "↓ Struck" : "↓ Pluck"
             across: panel.fm ? "Soft ← → Metallic" : "Dark ← → Bright"
@@ -142,6 +145,7 @@ Item {
                         c: panel.c
                         label: modelData.label; from: modelData.from; to: modelData.to; reset: modelData.reset
                         value: panel.synth ? panel.synth[modelData.k] : 0
+                        ghost: panel.ghosts[modelData.k] !== undefined ? panel.ghosts[modelData.k] : -1
                         onStarted: panel.started()
                         onFinished: panel.finished()
                         onMoved: v => panel.change(modelData.k, v)

@@ -30,7 +30,7 @@ ShellRoot {
     property var transport: []
     QtObject { id: eng; property bool playing: false; property int sends: 0; function send(o) { if (o.cmd === "track") sends++ } }
     Song { id: song; engine: eng }
-    Recorder { id: rec; song: song; engine: eng; onTransport: b => root.transport.push(b) }
+    Recorder { id: rec; song: song; engine: eng; onTransport: b => root.transport.push(b); pickup: false }   // the knobs as they map; pick-up: pickup_test.py
     property var out: ({})
     function ev(button) { rec.midi({ type: "button", button: button }) }
     Timer {

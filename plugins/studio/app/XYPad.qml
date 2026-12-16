@@ -9,6 +9,9 @@ Item {
     required property QtObject c
     property real xValue: 0.5               // Bright (the FM synth's Tone)
     property real yValue: 0.3               // Shape
+    // Where a MIDI keyboard's knob for either way is while it hasn't caught the value (Recorder.qml), or -1: a faint line
+    property real xGhost: -1
+    property real yGhost: -1
     // What each way does, in words: up and down, left and right, and what the pad as a whole sets
     property string up: "↑ Pad"
     property string down: "↓ Pluck"
@@ -46,6 +49,20 @@ Item {
             font.family: pad.c.font; font.pixelSize: 10
             color: pad.c.faint
         }
+    }
+    Rectangle {
+        objectName: "xGhost"
+        visible: pad.xGhost >= 0
+        x: pad.xGhost * (pad.width - 20) + 10; y: 10
+        width: 1; height: pad.height - 20
+        color: pad.c.text; opacity: 0.45
+    }
+    Rectangle {
+        objectName: "yGhost"
+        visible: pad.yGhost >= 0
+        x: 10; y: (1 - pad.yGhost) * (pad.height - 20) + 10
+        width: pad.width - 20; height: 1
+        color: pad.c.text; opacity: 0.45
     }
     Rectangle {
         x: pad.xValue * (pad.width - 20) + 10 - width / 2

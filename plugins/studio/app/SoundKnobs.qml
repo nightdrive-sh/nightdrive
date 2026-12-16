@@ -10,6 +10,7 @@ Flow {
     property var sound: null               // the track's `sound`, or null for one saved before it (all defaults)
     property bool playing: false
     property real knobWidth: 78
+    property var ghosts: ({})              // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
     spacing: 8
     objectName: "soundKnobs"
     signal edit(var changes)
@@ -43,6 +44,7 @@ Flow {
             label: modelData.label; from: modelData.from; to: modelData.to
             reset: knobs.defaults[modelData.k]
             value: knobs.valueOf(modelData.k)
+            ghost: knobs.ghosts[modelData.k] !== undefined ? knobs.ghosts[modelData.k] : -1
             onStarted: knobs.started()
             onFinished: knobs.finished()
             onMoved: v => {

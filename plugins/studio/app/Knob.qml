@@ -6,7 +6,8 @@ import qs
 // an arc from lower left to lower right, its name under it, and what it does at either end in plain words ("Short ·
 // Long"). Drag up or down to turn it (⇧ for fine steps), scroll, or click on the arc to go straight there; a double
 // click puts it back to its default. The value shows in the middle while the pointer is on it. started and finished
-// frame a turn (one undo step), moved comes on every change, as MacroSlider's.
+// frame a turn (one undo step), moved comes on every change, as MacroSlider's. `ghost` (0–1, or -1 for none) is where a
+// MIDI keyboard's knob is while it hasn't caught the value yet (Recorder.qml's pick-up): a faint ring on the arc there.
 Item {
     id: knob
     required property QtObject c
@@ -18,6 +19,7 @@ Item {
     property color fill: c.primary
     property real size: 50                 // the arc's outer diameter
     property real topPad: 8                // room above the arc, so a row of knobs doesn't sit on what's over it
+    property real ghost: -1
     signal moved(real v)
     signal started()
     signal finished()
@@ -101,6 +103,19 @@ Item {
             color: knob.c.text
             transform: Rotation { origin.x: 1; origin.y: knob.size / 2 - tick.inset; angle: knob.sweep * (knob.value - 0.5) }
             visible: !knob.active
+        }
+        // The keyboard's knob, not caught yet: a ring on the arc where it is, so it shows which way to turn it
+        Rectangle {
+            readonly property real a: knob.sweep * (knob.ghost - 0.5) * Math.PI / 180
+            readonly property real r: (knob.size - knob.thickness) / 2
+            objectName: "ghost"
+            visible: knob.ghost >= 0
+            width: 10; height: 10; radius: 5
+            x: knob.size / 2 + r * Math.sin(a) - width / 2
+            y: knob.size / 2 - r * Math.cos(a) - height / 2
+            color: "transparent"
+            border.color: knob.c.text; border.width: 1.5
+            opacity: 0.6
         }
         Text {
             anchors.centerIn: parent

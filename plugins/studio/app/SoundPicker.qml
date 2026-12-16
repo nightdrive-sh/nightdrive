@@ -14,6 +14,7 @@ Item {
     property string soundfont: ""
     property QtObject engine: null            // for the better SoundFont's offer (BetterSounds.qml)
     property bool playing: false
+    property var ghosts: ({})                 // where a MIDI keyboard's uncaught knobs are (Recorder.qml), for SoundKnobs
     signal edit(var changes)
     signal editSound(var changes)
     signal started()
@@ -142,6 +143,7 @@ Item {
                 Layout.fillWidth: true
                 c: picker.c
                 sound: picker.track ? picker.track.sound || null : null
+                ghosts: picker.ghosts
                 playing: picker.playing
                 // Whole pixels, so six of them never round over the row and wrap
                 knobWidth: Math.floor(Math.max(70, Math.min(84, (right.width - spacing * 5) / 6)))

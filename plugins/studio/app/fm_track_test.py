@@ -37,7 +37,7 @@ ShellRoot {
         }
     }
     Song { id: song; engine: eng }
-    Recorder { id: rec; song: song; engine: eng }
+    Recorder { id: rec; song: song; engine: eng; pickup: false }   // the knobs as they map; pick-up: pickup_test.py
     property var out: ({})
     Timer {
         interval: 50; running: true
