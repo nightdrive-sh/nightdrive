@@ -2,7 +2,7 @@
 // fed from a loop here instead of the sound card.
 use crate::control::Control;
 use crate::engine::{self, Cmd, Engine, Shared, TEMPO_MAX, TEMPO_MIN};
-use crate::project::Project;
+use crate::project::{Kind, Project};
 use crate::sampled::SoundBank;
 use std::io::{BufWriter, Write};
 use std::sync::Arc;
@@ -24,13 +24,21 @@ pub fn render(p: &Project, bank: Option<Arc<SoundBank>>) -> Vec<f32> {
     let mut song = p.clone();
     song.tempo = song.tempo.clamp(TEMPO_MIN, TEMPO_MAX);
     let p = &song.clone();
-    let tail_beats = TAIL_SECS * p.tempo / 60.0;
+    // A sampled track's Release lengthens its notes' tails by up to 5 s: room for the longest
+    let extra = p
+        .tracks
+        .iter()
+        .filter(|t| t.kind == Kind::Sampled)
+        .map(|t| crate::sampled_shape::release_extra(&t.sound) as f64)
+        .fold(0.0, f64::max);
+    let tail_secs = TAIL_SECS + extra;
+    let tail_beats = tail_secs * p.tempo / 60.0;
     song.loop_start = 0.0;
     song.loop_end = p.song_beats() + tail_beats + 1.0;
     song.bars += (tail_beats / p.beats_per_bar.max(1) as f64).ceil() as u32 + 1;
     control.set_project(&song);
     control.send(Cmd::Play(0.0));
-    let frames = ((p.song_beats() * 60.0 / p.tempo + TAIL_SECS) * sr as f64) as usize;
+    let frames = ((p.song_beats() * 60.0 / p.tempo + tail_secs) * sr as f64) as usize;
     let mut out = Vec::with_capacity(frames * 2);
     let (mut l, mut r) = (vec![0f32; BLOCK], vec![0f32; BLOCK]);
     let mut done = 0;

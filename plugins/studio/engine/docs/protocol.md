@@ -24,7 +24,9 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
   `resonance` (0), `attack` (0, up to 3 s), `release` (0, up to 5 s added to the instrument's own), `drive` (0) and `tune`
   (0.5; 0 and 1 a semitone flat and sharp). At these defaults the instrument plays exactly as the SoundFont has it, so a
   song from before them (without `sound`) sounds the same. Attack and Release act on each note (a MIDI channel of its own,
-  its Expression turned), the rest on the track's whole sound.
+  its Expression turned; past 14 notes heard at once a note plays as recorded rather than cut another), the rest on
+  the track's whole sound. Resonance is heard only with `bright` under 1. An export's tail is longer by what Release
+  adds.
 - Keys the engine doesn't know (the window's `scale`) are kept as they are, so a song saved through the engine keeps them.
 
 ## Commands

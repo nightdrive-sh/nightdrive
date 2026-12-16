@@ -118,6 +118,12 @@ impl Sampled {
         self.attack > 0.0 || self.release > 0.0
     }
 
+    /// The channels free for a note with its own envelope
+    #[cfg(test)]
+    pub fn idle_slots(&self) -> usize {
+        self.env.slots.iter().filter(|s| s.phase == Phase::Idle).count()
+    }
+
     /// A let-go key's fade per sample, 0 to hand it straight to the instrument's own release (Release at 0)
     fn rate(&self, key: u8) -> f32 {
         if self.release > 0.0 {
@@ -178,12 +184,16 @@ impl Instrument for Sampled {
             self.synth.note_on(self.channel, key as i32, vel as i32);
             return;
         }
-        let (i, busy) = self.env.take(key, self.attack);
+        let own = rate_for_release(self.own_release[key as usize & 127], 0.0, self.sr);
+        let Some(i) = self.env.take(key, self.attack, own) else {
+            // Every channel holds a note still heard: this one plays as recorded rather than cut one of them
+            self.synth.note_on(self.channel, key as i32, vel as i32);
+            return;
+        };
         let s = self.env.slots[i];
-        if busy {
-            // The channel's last note, let go longest ago: stopped, so it doesn't swell again with this one
-            self.synth.note_off_all_channel(s.channel, true);
-        }
+        // What last sounded on the channel is below hearing (or barely, when taken from a fade): stopped, so it
+        // doesn't swell again with this note's Expression
+        self.synth.note_off_all_channel(s.channel, true);
         self.set_expression(s.channel, s.gain);
         self.synth.note_on(s.channel, key as i32, vel as i32);
     }
@@ -197,13 +207,13 @@ impl Instrument for Sampled {
         self.env.let_go(key, rate, |ch| synth.note_off(ch, key as i32));
     }
     fn all_off(&mut self, hard: bool) {
-        self.synth.note_off_all(hard);
-        if hard {
+        if hard || self.drums {
+            self.synth.note_off_all(hard);
             self.env.clear();
-            for ch in CHANNELS {
-                self.set_expression(ch, 1.0);
-            }
         } else {
+            // Only channel 1 let go here: the notes on channels of their own go through Release below, where
+            // letting go of every voice at once would cut their fades short to the instrument's own release
+            self.synth.note_off_all_channel(self.channel, false);
             // Let go as if each key were: notes fade by Release as they would
             for i in 0..self.env.slots.len() {
                 let s = self.env.slots[i];
@@ -221,7 +231,8 @@ impl Instrument for Sampled {
             self.env.advance(l.len(), self.attack, |ch, key| synth.note_off(ch, key as i32));
             for i in 0..self.env.slots.len() {
                 let s = self.env.slots[i];
-                if s.phase != Phase::Released {
+                // A released note's gain is only a reckoning of its level: its channel keeps the Expression it had
+                if matches!(s.phase, Phase::Held | Phase::Fading) {
                     self.set_expression(s.channel, s.gain);
                 }
             }

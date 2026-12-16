@@ -39,13 +39,13 @@ pub fn rate_for_release(own: f32, extra: f32, sr: f32) -> f32 {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Phase {
-    /// Free: nothing sounds on it
+    /// Free: what sounded on it is below hearing
     Idle,
     /// Its key is down: swelling in (gain < 1) or at full
     Held,
     /// Let go but still held underneath, fading by our Release (slower than the instrument's own would)
     Fading,
-    /// Let go and handed to the instrument's own release: may ring on a while, reused only when no channel is free
+    /// Let go and handed to the instrument's own release, its gain then only our reckoning of how loud it still is
     Released,
 }
 
@@ -56,15 +56,21 @@ pub struct Slot {
     pub phase: Phase,
     pub key: u8,
     pub gain: f32,
-    /// Fading: how much its gain's log falls per sample
+    /// How much its gain's log falls per sample: Fading by our Release, Released by the instrument's own
     pub rate: f32,
-    /// When it last started or was let go: the oldest is reused first
+    /// The instrument's own release for its key, as such a rate
+    pub own: f32,
+    /// When it last started or was let go: of the free ones, the oldest is taken first
     pub stamp: u64,
 }
 
 /// The channels a sampled track plays its notes on when Attack or Release is turned: every melodic one but 0, which
-/// plays as before when both are at their defaults (rustysynth's channel 10, index 9, is drums)
+/// plays as before at their defaults, and takes any note past these 14 (rustysynth's channel 10, index 9, is drums)
 pub const CHANNELS: [i32; 14] = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+/// A let-go note this quiet (-40 dB) may give its channel to a new note when none is free: what is cut is barely heard
+const STEAL: f32 = 0.01;
+/// Below this (-80 dB) a released note is gone, and its channel free
+const GONE: f32 = 0.0001;
 
 pub struct Envelopes {
     pub slots: [Slot; 14],
@@ -73,31 +79,35 @@ pub struct Envelopes {
 
 impl Envelopes {
     pub fn new() -> Self {
-        let mut slots = [Slot { channel: 0, phase: Phase::Idle, key: 0, gain: 1.0, rate: 0.0, stamp: 0 }; 14];
+        let mut slots = [Slot { channel: 0, phase: Phase::Idle, key: 0, gain: 1.0, rate: 0.0, own: 0.0, stamp: 0 }; 14];
         for (s, ch) in slots.iter_mut().zip(CHANNELS) {
             s.channel = ch;
         }
         Envelopes { slots, clock: 0 }
     }
 
-    /// The slot for a new note: a free one, else the one let go longest ago, else the oldest held. Its index, and
-    /// whether something may still sound on it (to be stopped first)
-    pub fn take(&mut self, key: u8, attack: f32) -> (usize, bool) {
-        let rank = |p: Phase| match p {
-            Phase::Idle => 0,
-            Phase::Released => 1,
-            Phase::Fading => 2,
-            Phase::Held => 3,
+    /// The slot for a new note (`own`: its key's own release, as a rate): a free one, else the quietest let-go one if
+    /// it is barely heard. None when every channel holds something that would be heard cut: the note then plays as
+    /// recorded on channel 1, rather than cutting another (more than 14 notes at once, or long tails overlapping)
+    pub fn take(&mut self, key: u8, attack: f32, own: f32) -> Option<usize> {
+        let free =
+            (0..self.slots.len()).filter(|&i| self.slots[i].phase == Phase::Idle).min_by_key(|&i| self.slots[i].stamp);
+        let quiet = || {
+            (0..self.slots.len())
+                .filter(|&i| {
+                    matches!(self.slots[i].phase, Phase::Fading | Phase::Released) && self.slots[i].gain < STEAL
+                })
+                .min_by(|&a, &b| self.slots[a].gain.total_cmp(&self.slots[b].gain))
         };
-        let i = (0..self.slots.len()).min_by_key(|&i| (rank(self.slots[i].phase), self.slots[i].stamp)).unwrap_or(0);
-        let busy = self.slots[i].phase != Phase::Idle;
+        let i = free.or_else(quiet)?;
         self.clock += 1;
         let s = &mut self.slots[i];
         s.phase = Phase::Held;
         s.key = key;
         s.gain = if attack > 0.0 { 0.0 } else { 1.0 };
+        s.own = own;
         s.stamp = self.clock;
-        (i, busy)
+        Some(i)
     }
 
     /// The key let go: the slots it was held on, to fade at `rate` (Release turned: rate_for_release) or to hand to
@@ -111,6 +121,7 @@ impl Envelopes {
                 s.rate = rate;
             } else {
                 s.phase = Phase::Released;
+                s.rate = s.own;
                 hand_over(s.channel);
             }
         }
@@ -129,7 +140,14 @@ impl Envelopes {
                     s.gain *= (-s.rate * n as f32).exp();
                     if s.gain < SILENT {
                         s.phase = Phase::Released;
+                        s.rate = s.own;
                         ended(s.channel, s.key);
+                    }
+                }
+                Phase::Released => {
+                    s.gain *= (-s.rate * n as f32).exp();
+                    if s.gain < GONE {
+                        s.phase = Phase::Idle;
                     }
                 }
                 _ => {}

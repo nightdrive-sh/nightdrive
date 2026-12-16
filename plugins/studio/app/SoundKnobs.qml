@@ -36,6 +36,9 @@ Flow {
         delegate: Knob {
             required property var modelData
             width: knobs.knobWidth
+            // Resonance rings at Brightness's cutoff: with Brightness all the way open there is no filter to ring, so
+            // it shows as resting until Brightness comes down
+            opacity: modelData.k === "resonance" && knobs.valueOf("bright") >= 1 ? 0.45 : 1
             c: knobs.c
             label: modelData.label; from: modelData.from; to: modelData.to
             reset: knobs.defaults[modelData.k]

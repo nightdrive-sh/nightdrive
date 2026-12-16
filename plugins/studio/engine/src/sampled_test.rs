@@ -214,3 +214,76 @@ fn an_old_song_renders_as_with_the_knobs_at_their_defaults_and_a_turned_one_diff
     let back: Track = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
     assert_eq!(back.sound, t.sound);
 }
+
+#[test]
+fn a_stop_lets_notes_fade_by_release_as_a_key_let_go_does() {
+    let Some(bank) = bank() else { return };
+    let p = SoundParams { release: 0.8, ..SoundParams::default() };
+    let tail = |stop: bool| {
+        let mut s = sampled(&bank, &p);
+        let (mut l, mut r) = ([0f32; 32], [0f32; 32]);
+        s.note_on(KEY, 100);
+        for _ in 0..750 {
+            s.render(&mut l, &mut r);
+        }
+        // The engine's stop: the song's notes let go, then the instrument told to let everything fade
+        s.note_off(KEY);
+        if stop {
+            s.all_off(false);
+        }
+        let mut out = Vec::new();
+        for _ in 0..1500 {
+            s.render(&mut l, &mut r);
+            out.extend_from_slice(&l);
+        }
+        envelope(&out[24000..48000])[0]
+    };
+    let (let_go, stopped) = (tail(false), tail(true));
+    assert!(stopped > 0.8 * let_go, "after a stop {stopped}, after a key let go {let_go}");
+}
+
+#[test]
+fn a_fifteenth_note_never_cuts_one_still_held() {
+    let Some(bank) = bank() else { return };
+    let p = SoundParams { attack: 0.02, release: 0.3, ..SoundParams::default() };
+    // A held bass note, alone or with a run over it of more notes than there are channels (each let go as the next
+    // comes): under the run it sounds as alone, the last 10 ms before it would be let go
+    let level = |with_run: bool| {
+        let mut s = sampled(&bank, &p);
+        let (mut l, mut r) = ([0f32; 32], [0f32; 32]);
+        let mut last = Vec::new();
+        s.note_on(40, 100);
+        for b in 0..(300 + 16 * 30 + 6000) {
+            if with_run && b >= 300 && (b - 300) % 30 == 0 && b < 300 + 16 * 30 {
+                let key = 60 + ((b - 300) / 30) as u8;
+                if key > 60 {
+                    s.note_off(key - 1);
+                }
+                s.note_on(key, 100);
+            }
+            if with_run && b == 300 + 16 * 30 {
+                s.note_off(75);
+            }
+            s.render(&mut l, &mut r);
+            if b >= 300 + 16 * 30 + 6000 - 15 {
+                last.extend_from_slice(&l);
+            }
+        }
+        (envelope(&last)[0], s.idle_slots())
+    };
+    let ((alone, _), (under, free)) = (level(false), level(true));
+    assert!((under - alone).abs() < 0.05 * alone, "the held note at {under}, alone {alone}");
+    // And once the run's tails are over, new notes get channels (and their Attack) again
+    assert!(free >= 13, "{free} channels free");
+}
+
+#[test]
+fn an_export_holds_a_long_release_to_its_end() {
+    let Some(bank) = bank() else { return };
+    let short = render::render(&song(None), Some(bank.clone()));
+    let long = render::render(&song(Some(r#"{ "release": 1 }"#)), Some(bank));
+    // Release 1 adds 5 s to the tail, and the file ends in silence
+    assert!(long.len() >= short.len() + 2 * 48000 * 5 - 2 * 4800);
+    let end = &long[long.len() - 4800..];
+    assert!(end.iter().all(|v| v.abs() < 1e-3), "the file ends while the note is still heard");
+}
