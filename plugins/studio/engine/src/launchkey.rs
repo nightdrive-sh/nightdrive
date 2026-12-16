@@ -97,37 +97,44 @@ fn session_pad(note: u8) -> Option<u8> {
 
 /// Somewhere DAW mode's messages go: a MIDI output, or a test's list
 pub trait Link {
-    fn send(&mut self, bytes: &[u8]);
+    /// Whether it went
+    fn send(&mut self, bytes: &[u8]) -> bool;
 }
 
 impl Link for midir::MidiOutputConnection {
-    fn send(&mut self, bytes: &[u8]) {
-        let _ = midir::MidiOutputConnection::send(self, bytes);
+    fn send(&mut self, bytes: &[u8]) -> bool {
+        midir::MidiOutputConnection::send(self, bytes).is_ok()
     }
 }
 
 /// The Launchkeys in DAW mode, by their DAW port's name
 pub struct Daw<L: Link> {
     links: Vec<(String, L)>,
+    /// Studio is quitting: a scan finishing meanwhile mustn't put a Launchkey back in DAW mode
+    released: bool,
 }
 
 impl<L: Link> Daw<L> {
     pub const fn new() -> Self {
-        Daw { links: Vec::new() }
+        Daw { links: Vec::new(), released: false }
     }
 
     /// The inputs there are now: a Launchkey's DAW port that is new is put in DAW mode (`open` gives its output), one
-    /// gone is forgotten (unplugged, there is nothing to send to)
+    /// gone is forgotten (unplugged, there is nothing to send to). One whose DAW mode didn't go is tried again next time.
     pub fn sync(&mut self, inputs: &[String], mut open: impl FnMut(&str) -> Option<L>) {
+        if self.released {
+            return;
+        }
         self.links.retain(|(name, _)| inputs.contains(name));
         for name in inputs.iter().filter(|n| is_daw_port(n)) {
             if self.links.iter().any(|(n, _)| n == name) {
                 continue;
             }
             if let Some(mut link) = open(name) {
-                link.send(&DAW_ON);
-                link.send(&PADS_DRUM);
-                self.links.push((name.clone(), link));
+                if link.send(&DAW_ON) {
+                    link.send(&PADS_DRUM);
+                    self.links.push((name.clone(), link));
+                }
             }
         }
     }
@@ -138,6 +145,7 @@ impl<L: Link> Daw<L> {
             link.send(&DAW_OFF);
         }
         self.links.clear();
+        self.released = true;
     }
 }
 
@@ -154,8 +162,9 @@ mod tests {
     type Sent = Rc<RefCell<Vec<(String, Vec<u8>)>>>;
     struct Fake(String, Sent);
     impl Link for Fake {
-        fn send(&mut self, bytes: &[u8]) {
+        fn send(&mut self, bytes: &[u8]) -> bool {
             self.1.borrow_mut().push((self.0.clone(), bytes.to_vec()));
+            true
         }
     }
 
@@ -188,25 +197,48 @@ mod tests {
         daw.sync(&ports, |n| open(n, &mut opened));
         assert_eq!(sent.borrow().len(), 2);
 
-        // Quitting: off, to it alone, once
+        // Quitting: off, to it alone, once; a scan finishing after it puts nothing back in DAW mode
         daw.release();
         daw.release();
+        daw.sync(&ports, |n| open(n, &mut opened));
         let mut all = on.clone();
         all.push((DAW.to_string(), DAW_OFF.to_vec()));
         assert_eq!(*sent.borrow(), all);
     }
 
     #[test]
+    fn daw_mode_that_didnt_go_is_tried_again() {
+        struct Refuses(Rc<RefCell<u32>>);
+        impl Link for Refuses {
+            fn send(&mut self, _: &[u8]) -> bool {
+                *self.0.borrow_mut() += 1;
+                false
+            }
+        }
+        let tries = Rc::new(RefCell::new(0));
+        let mut daw = Daw::new();
+        daw.sync(&[DAW.to_string()], |_| Some(Refuses(tries.clone())));
+        daw.sync(&[DAW.to_string()], |_| Some(Refuses(tries.clone())));
+        assert_eq!(*tries.borrow(), 2, "DAW on tried at each scan, nothing more after it failed");
+        daw.release();
+        assert_eq!(*tries.borrow(), 2, "no off to one never turned on");
+    }
+
+    #[test]
     fn an_unplugged_launchkey_is_sent_nothing() {
         let sent: Sent = Rc::default();
         let mut daw = Daw::new();
-        daw.sync(&[DAW.to_string()], |n| Some(Fake(n.to_string(), sent.clone())));
+        let plugged = [DAW.to_string()];
+        daw.sync(&plugged, |n| Some(Fake(n.to_string(), sent.clone())));
+        daw.sync(&[], |n| Some(Fake(n.to_string(), sent.clone())));
+        // Plugged in again: DAW mode anew
+        daw.sync(&plugged, |n| Some(Fake(n.to_string(), sent.clone())));
+        assert_eq!(sent.borrow().len(), 4);
+        assert_eq!(sent.borrow()[2].1, DAW_ON);
+        // Unplugged, then Studio quits: no off to a port that has gone
         daw.sync(&[], |n| Some(Fake(n.to_string(), sent.clone())));
         daw.release();
-        assert_eq!(sent.borrow().len(), 2, "on and drum layout only: {:?}", sent.borrow());
-        // Plugged in again: DAW mode anew
-        daw.sync(&[DAW.to_string()], |n| Some(Fake(n.to_string(), sent.clone())));
-        assert_eq!(sent.borrow()[2].1, DAW_ON);
+        assert_eq!(sent.borrow().len(), 4, "{:?}", sent.borrow());
     }
 
     #[test]

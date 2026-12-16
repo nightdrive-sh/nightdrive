@@ -22,6 +22,7 @@ mod sampled_shape;
 #[cfg(test)]
 mod sampled_test;
 mod serve;
+mod signals;
 mod synth;
 mod synth_map;
 

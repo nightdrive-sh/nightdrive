@@ -74,6 +74,7 @@ pub fn run() {
         std::process::exit(0);
     });
     let (mtx, mrx) = mpsc::channel();
+    crate::signals::on_exit(midi::release);
     midi::watch(mtx);
     let t = tx.clone();
     thread::spawn(move || {
