@@ -72,7 +72,7 @@ author=@jarilehtinen
 | `name` | Shown in the Launcher and `install.sh`; the README's title is the same |
 | `icon` | A [Lucide](https://lucide.dev/icons) icon name |
 | `description` | One line. Ending it in `(experimental)` marks the plugin as experimental in the Launcher and on the website (the README needn't say so) |
-| `default` | `on`: ticked in `install.sh`'s list; `off` (default): not. Nightdrive's apps are `on` (an `app` comes anyway, unless `bundled=no`: Garage, Forge and Home, `off`) |
+| `default` | `on`: ticked in `install.sh`'s list; `off` (default): not. Nightdrive's apps are `on` (an `app` comes anyway, unless `bundled=no`: Garage, Forge, Home, Logs, Story, `off`) |
 | `install` | A shell command, or a script in the folder, run in the folder in a terminal (it may ask things, and `sudo` works). Running it again must be safe. Default: nothing to install |
 | `installed` | A shell test, run in the folder: the plugin is installed while it succeeds. Make it quick: every `nightdrive plugins` runs all of them |
 | `packages` | The dnf packages the installer installs and the plugin needs, separated by spaces, e.g. `notmuch isync zenity`. Marked as installed by you once the installer has run (and by `nightdrive update`), so removing something that had pulled one in earlier, such as KDE with `nightdrive minimal`, leaves it in place. Not installed from here: the installer does that, after the repo it may need |
@@ -88,7 +88,7 @@ author=@jarilehtinen
 | `mcp` | `none`: the plugin gives Claude no tools, on purpose. Without it, a plugin with a command in `bin/` and no [`mcp.json`](#tools-for-claude-mcpjson) gets a warning from `nightdrive plugin check` |
 | `order` | A number, default 50: `install.sh` installs the plugins in this order, and the lists show them in it. Lower goes first; the same order keeps the folders' (alphabetical) order, then `plugins.txt`'s lines. Home Assistant has 90: its installer asks for addresses, so it runs last |
 
-An `app` (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Disk Usage, Inbox, Games) is part of Nightdrive, like the apps that come with macOS: every install gets it without asking,
+An `app` (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Disk Usage, Inbox, Games, Today) is part of Nightdrive, like the apps that come with macOS: every install gets it without asking,
 it isn't listed in System › Install while it's installed, and its settings are in Settings › Apps (Nightdrive apps
 turns one off or on). It must be fine installed and never set up: one that needs an account (Mail,
 Contacts, Calendar) stays quiet without it, its timers' units skipped by a `Condition…`/`ExecCondition` rather than
@@ -99,8 +99,8 @@ the ids it has offered are kept in
 user removed afterwards is never installed again. Whether a new app comes with Nightdrive or would be bloat there (then
 it is `recommended`) is decided for each app. An app that most users wouldn't want on every install, but that is still
 one of Nightdrive's own (built on the apps' kit, Settings › Apps once installed), has `bundled=no`: `install.sh` lists
-it unticked, `nightdrive update` never installs it, and it waits in Install › Recommended (Garage, Forge, Home). One
-not ready to recommend yet has `bundled=no` and a description starting with `Preview:` (Chat): it waits in Install ›
+it unticked, `nightdrive update` never installs it, and it waits in Install › Recommended (Garage, Forge, Home, Logs, Story). One
+not ready to recommend yet has `bundled=no` and a description starting with `Preview:` (Chat, Soundlane): it waits in Install ›
 Plugins instead, tagged PREVIEW. Only the repo's own plugins can be apps: `nightdrive update` doesn't
 install an external plugin by its group.
 
@@ -443,7 +443,7 @@ An act that could leave the user without a usable screen or network can also go 
 ```sh
 nightdrive plugins install disk    # runs its installer in a terminal, then gathers its parts
 nightdrive plugins installed       # after changing module.jsonc, or adding a menu file
-qs kill; setsid -f qs              # after changing its menu
+nightdrive restart                 # after changing its menu
 hyprctl reload                     # after changing its bindings.lua or hyprland.lua (SHORTCUTS.md shows right away)
 nightdrive plugin check disk       # the rules on this page
 ```

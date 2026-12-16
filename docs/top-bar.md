@@ -10,7 +10,7 @@ enough, the logo and then the empty workspaces make room.
 |---|---|
 | **Wi-Fi**, Ethernet | the networks, and your wired profiles |
 | **Bluetooth** | your devices ([below](#bluetooth)) |
-| **Display** | brightness, night light, scale, refresh rate and Arrange displays ([below](#displays)) |
+| **Display** | brightness, night light, scale and refresh rate; Arrange displays is in Settings ([below](#displays)) |
 | **Battery** | time left, the battery's health and Low Power Mode ([below](#battery)) |
 | **System** | load, memory, temperatures and the heaviest processes |
 | **Date and time** | a month's calendar with week numbers; with Calendar, today's events |
@@ -36,7 +36,7 @@ Plugins add menus of their own.
 
 ## Displays
 
-**Arrange displays** (also Launcher › Settings › Display, or `nightdrive displays`) shows the screens as tiles. Drag them
+**Arrange displays** (Launcher › Settings › Display, or `nightdrive displays`) shows the screens as tiles. Drag them
 where they stand on your desk, the laptop's too with the lid closed, and the pointer crosses where they meet. A drop
 applies at once. Beside the picture are the picked display's resolution, scale and refresh rate. A new resolution or
 refresh rate asks to be kept, and goes back in 20 seconds unless you do, so a screen left dark comes back by itself.

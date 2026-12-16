@@ -5,8 +5,8 @@ installed on another ([Programs](#programs)). What belongs to the hardware stays
 keyboards and audio devices.
 
 Today it syncs the settings already in the shared folder: the theme, the top bar, app keys, the launcher's apps,
-notifications and their sounds, the screensaver, Home's favorites, the plugins turned off, your themes and Claude's
-write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below
+notifications and their sounds, the screensaver, Home's favorites, the plugins turned off, your themes, the Claude
+accounts turned off and Claude's write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below
 (mail and calendar accounts among them) is still in its old place and moves in area by area; until then this page is
 also the plan for them.
 

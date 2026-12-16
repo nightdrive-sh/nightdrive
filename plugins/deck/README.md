@@ -7,7 +7,7 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 - Launcher › Music: your albums, Curated and Spotify search. `Enter` plays; a song plays its album from that song. Settings › Launcher › Include Deck artists, albums and songs brings them into the Launcher's own search too.
 - While music plays, a player row sits on top of the Launcher, and Ctrl+Space plays or pauses.
 - The music icon in the top bar opens the player: the cover, the controls, the like and the speaker to play on.
-- Hyper+M opens Deck's window. ⌘W closes it and the music keeps playing; ⌘Q quits Deck, the music too.
+- Hyper M opens Deck's window. ⌘W closes it and the music keeps playing; ⌘Q quits Deck, the music too.
 
 ## The window
 
@@ -76,4 +76,4 @@ On the signal bus ([docs/signals.md](../../docs/signals.md)) Deck sends `deck.tr
 
 Homepage: https://github.com/nightdrive-sh/deck
 Needs: Spotify Premium
-Keys: Hyper+M
+Keys: Hyper M
