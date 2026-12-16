@@ -79,6 +79,9 @@ class Pull(Base):
     def test_news_brief(self):
         """Only the newest few commits, each to its first sentence and cut short, then how many more (#5255)"""
         d = self.clone("plain")
+        # A merge is neither listed nor counted in "more"
+        self.git(self.seed, "switch", "-qc", "side"); self.commit(self.seed, "s")
+        self.git(self.seed, "switch", "-q", "main"); self.git(self.seed, "merge", "-q", "--no-ff", "-m", "Merge side", "side")
         for i in range(8): self.news(f"n{i}")
         self.commit(self.seed, "long", "y")
         self.git(self.seed, "commit", "-q", "--amend", "-m", "Ääni " + "x" * 200 + ". Second sentence.")
@@ -89,7 +92,7 @@ class Pull(Base):
         self.assertTrue(lines[0].startswith("    Ääni xxx") and lines[0].endswith("…"), lines[0])
         self.assertEqual(len(lines[0]), 4 + 96)
         self.assertEqual(lines[1:5], ["    n7", "    n6", "    n5", "    n4"])
-        self.assertEqual(lines[5], "    … and 4 more")
+        self.assertEqual(lines[5], "    … and 5 more")
 
     def test_no_upstream(self):
         d = self.clone("plain"); self.git(d, "switch", "-qc", "mybranch"); self.news()
