@@ -299,16 +299,28 @@ ShellRoot {
                         required property var modelData
                         required property int index
                         c: win.look
-                        // A calendar's row: its colour inside the glyph's ring
+                        // A calendar's row: its colour inside a ring. The glyph's "circle" only keeps the name's place,
+                        // unseen: its ring sits off its text box's centre by a fraction of a pixel, so a dot centred on
+                        // the box looked shifted up and left (#5235). Ring and dot are drawn here as one instead.
                         glyph: modelData.id ? "circle" : "calendar-days"
+                        glyphColor: modelData.id ? "transparent" : selected ? win.look.accent : win.look.dim
                         label: modelData.name
                         selected: index === win.source
                         onClicked: win.pickSource(index)
                         Rectangle {
                             visible: nav.modelData.id !== ""
-                            anchors.centerIn: nav.glyphItem
-                            width: 9; height: 9; radius: 5
-                            color: nav.modelData.color || "transparent"
+                            // Even sizes and whole-pixel places, so the dot is centred exactly at any scale
+                            width: 14; height: 14; radius: 7
+                            x: Math.round(nav.glyphItem.x + (nav.glyphItem.width - width) / 2)
+                            y: Math.round((nav.height - height) / 2)
+                            color: "transparent"
+                            border.width: 1
+                            border.color: nav.selected ? win.look.accent : win.look.dim
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 8; height: 8; radius: 4
+                                color: nav.modelData.color || "transparent"
+                            }
                         }
                         // Its colour (#2031): a right click, or the palette under the pointer, as Mail's gear shows
                         TapHandler {
