@@ -54,7 +54,7 @@ check exit 4 saying so. A picture all of one colour (a window not drawn yet) get
 Whatever CMD is (an app, a terminal), it runs in a throwaway home, gone once the window is closed, so opening and
 killing it changes nothing of yours. It gets copies of the theme, the shared settings, the region and GTK's settings,
 your fonts and icons, and the commands you have installed, from the checkout testwin is in. It has none of your data,
-signal or session bus, keyring, sound, Hub or Claude, and a variable that leads into your home is dropped (give a
+signal or session bus, keyring, sound card, MIDI devices (ALSA has no configuration there), Hub or Claude, and a variable that leads into your home is dropped (give a
 test's own in CMD: `-- env NOTES_DIR=… qs -p …`). Data for a picture:
 
 - `--fill DIR`: made-up data, DIR laid out as a home (`DIR/.local/share/nightdrive/inbox/…`)

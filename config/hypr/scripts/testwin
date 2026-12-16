@@ -22,8 +22,9 @@ it was is in hypr/test-display.lua; the window goes there by NIGHTDRIVE_TESTWIN 
 
 The program runs in a throwaway home, whatever it is (#5044, testwin_home.py): an app opened on the user's real state
 changes it (Text took a kept draft, Inbox marked a message read). It has the desk's look and none of its data, bus,
-keyring, Hub or Claude. --copy PATH (repeatable; full, or from your home) copies data of yours into it, --fill DIR
-made-up data laid out as a home (DIR/.local/share/nightdrive/inbox/…). --real-home runs it on the real one.
+keyring, Hub, Claude, MIDI devices or sound (#5294: Studio took the user's Launchkey). --copy PATH (repeatable; full,
+or from your home) copies data of yours into it, --fill DIR made-up data laid out as a home
+(DIR/.local/share/nightdrive/inbox/…). --real-home runs it on the real one.
 
 --size takes a width alone too (the height is then DEFAULT_HEIGHT). Without --keep the window is closed once the
 picture is taken; with it, its name (TESTWIN-<pid>) is printed for shot, keys and close. A window waits for room on

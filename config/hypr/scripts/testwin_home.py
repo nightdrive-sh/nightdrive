@@ -9,7 +9,10 @@ its own, gone once the window is closed:
          ~/.local/bin, as this checkout's. `claude` there is a stand-in that refuses, and so is `ssh` with those that use
          it (REFUSED): ssh takes its keys from the user's real home whatever HOME says.
   run/   its XDG_RUNTIME_DIR: no signal bus, session bus, systemd, sound, Hyprland socket or Quickshell of the user's.
-         Only Wayland's socket is reached, by its full path (WAYLAND_DISPLAY).
+         Only Wayland's socket is reached, by its full path (WAYLAND_DISPLAY). And alsa.conf, ALSA's whole
+         configuration, empty: no sequencer and no sound card (ALSA_CONFIG_PATH). /dev/snd is the same in every
+         home, so Studio's engine listed the user's Launchkey and took it out of their own Studio's DAW mode, and a
+         program falling back to ALSA without PipeWire's socket would play on the speakers (#5294).
 
 Nothing in it links to the user's data, as an app may follow a link and write there. Fonts and icons are found where
 they are, by fontconfig's configuration and XDG_DATA_DIRS, which programs only read.
@@ -47,6 +50,9 @@ DROP = ("HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "NIGHTDRIVE_TASK", "NIGHTDRIV
 DROP_PREFIXES = ("CLAUDE_", "ANTHROPIC_")
 DROP_SUFFIXES = ("_TOKEN", "_API_KEY")
 REFUSED = ("claude", "ssh", "scp", "sftp", "rsync")     # commands that would act as the user
+# libasound's configuration in place of /usr/share/alsa/alsa.conf: defining nothing, it has no "default" or "hw" for a
+# program to open, sound card or sequencer (snd_seq_open fails, "Unknown SEQ default")
+ALSA_CONF = "# testwin (#5294): no MIDI devices and no sound card for a test window's program\n"
 STAND_IN = "#!/bin/sh\necho \"${0##*/} isn't run from a test window (nightdrive testwin)\" >&2\nexit 1\n"
 
 
@@ -189,6 +195,7 @@ def environment(root, env):
     out.update(HOME=home, XDG_RUNTIME_DIR=rundir, **{var: os.path.join(home, d) for var, d in XDG.items()})
     # An address that leads nowhere, not none: without one D-Bus finds or starts a bus by DISPLAY (#4751)
     out["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={rundir}/no-bus"
+    out["ALSA_CONFIG_PATH"] = os.path.join(rundir, "alsa.conf")     # make() writes it: no MIDI or sound (#5294)
     if run and env.get("WAYLAND_DISPLAY"):
         out["WAYLAND_DISPLAY"] = os.path.join(run, env["WAYLAND_DISPLAY"])
     path = [p for p in env.get("PATH", "/usr/local/bin:/usr/bin").split(":") if p and not inside(p, real)]
@@ -213,6 +220,7 @@ def make(copy=(), fill=None, env=None, repo=REPO, window=None, made=None):
         # AppTestKeys writes its NAME.quiet here, and Quickshell's FileView makes no folders
         os.makedirs(os.path.join(run, "nightdrive/testwin"), mode=0o700)
         os.chmod(run, 0o700)
+        write(os.path.join(run, "alsa.conf"), ALSA_CONF)
         os.mkdir(home, 0o700)
         for d in XDG.values():
             os.makedirs(os.path.join(home, d), mode=0o700)

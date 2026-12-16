@@ -2,6 +2,7 @@
 """testwin's throwaway home (#5044): `.github/ci/check.py --test config/hypr/scripts/testwin_home_test.py`. Against a
 made-up home standing for the user's: what is copied, what never is, that nothing in it leads back to the user's data or
 session, and that the user's home is byte for byte as before. The windows are testwin_home_sandbox_test.py's."""
+import ctypes.util
 import os
 import shutil
 import socket
@@ -15,6 +16,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import testwin_home as th  # noqa: E402
 
+# What libasound has for a program, without anything played or sent: the sequencer opened as midir opens it (closed
+# again at once, nothing sent) and the names a program opens
+ALSA_PROBE = """
+import ctypes, ctypes.util
+a = ctypes.CDLL(ctypes.util.find_library("asound"))
+h = ctypes.c_void_p()
+opened = a.snd_seq_open(ctypes.byref(h), b"default", 3, 0) == 0
+if opened:
+    a.snd_seq_close(h)
+print("seq-opened" if opened else "seq-refused")
+a.snd_config_update()
+n, cfg = ctypes.c_void_p(), ctypes.c_void_p.in_dll(a, "snd_config")
+for key in (b"pcm.default", b"pcm.hw", b"seq.default", b"ctl.default"):
+    print("found" if a.snd_config_search(cfg, key, ctypes.byref(n)) == 0 else "absent")
+"""
 DRAFT = ".local/state/nightdrive/text/unsaved/a.json"
 
 
@@ -220,6 +236,20 @@ class ThrowawayHome(unittest.TestCase):
         shutil.copy(fonts[0], mine)
         _, _, env = self.make()
         self.assertIn(mine, subprocess.run(["fc-list", "-f", "%{file}\n"], env=env, capture_output=True, text=True).stdout)
+
+    @unittest.skipUnless(ctypes.util.find_library("asound"), "needs libasound (alsa-lib)")
+    def test_no_midi_device_or_sound_card(self):
+        # Studio's engine in a test window put the user's Launchkey in DAW mode and took it out again (#5294). The
+        # sequencer and the cards are looked up in ALSA's configuration, whatever /dev/snd has: a CI machine has none,
+        # so it's the names that are asked for, and the sequencer opened as Studio's midir opens it
+        root, _, env = self.make(ALSA_CONFIG_PATH="/usr/share/alsa/alsa.conf")
+        self.assertTrue(env["ALSA_CONFIG_PATH"].startswith(root + "/"))
+        got = subprocess.run([sys.executable, "-I", "-c", ALSA_PROBE], env=env, capture_output=True, text=True)
+        self.assertEqual(got.stdout.split(), ["seq-refused", "absent", "absent", "absent", "absent"], got.stderr)
+        if os.path.isfile("/usr/share/alsa/alsa.conf"):     # the probe would find them on the desk
+            got = subprocess.run([sys.executable, "-I", "-c", ALSA_PROBE], env={**env, "ALSA_CONFIG_PATH": ""},
+                                 capture_output=True, text=True)
+            self.assertEqual(got.stdout.split()[1:], ["found"] * 4, got.stderr)
 
     def test_removes_only_its_own(self):
         th.remove(self.home)
