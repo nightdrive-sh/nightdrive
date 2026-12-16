@@ -67,18 +67,21 @@ Item {
         }
     }
 
-    // The wheel turns the pages, and is taken here rather than scrolling the panel (as a knob's turns the knob).
-    // No buttons: the rows' taps are theirs.
+    // The wheel turns the pages, and is taken here rather than scrolling the panel (as a knob's turns the knob), but
+    // with one page, or a sideways swipe, it is the panel's: it scrolls it in a narrow window. A touchpad sends many
+    // small steps: a page per notch's worth (120), not one per step. Whether it was taken (preset_list_test.py).
+    property real wheelSum: 0
+    function wheel(dy) {
+        if (pages < 2 || dy === 0) return false
+        wheelSum += dy
+        if (Math.abs(wheelSum) >= 120) { turn(wheelSum > 0 ? -1 : 1); wheelSum = 0 }
+        return true
+    }
+    // No buttons: the rows' taps are theirs
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
-        // A touchpad sends many small steps: a page per notch's worth (120), not one per step
-        property real sum: 0
-        onWheel: w => {
-            if (block.pages < 2) return
-            sum += w.angleDelta.y || w.angleDelta.x
-            if (Math.abs(sum) >= 120) { block.turn(sum > 0 ? -1 : 1); sum = 0 }
-        }
+        onWheel: w => w.accepted = block.wheel(w.angleDelta.y)
     }
 
     // The foot: ‹ the pages' dots ›, and the action at the right
@@ -108,7 +111,7 @@ Item {
                     Rectangle {
                         anchors.centerIn: parent
                         width: 6; height: 6; radius: 3
-                        color: index === block.page ? block.c.title : block.c.line
+                        color: index === block.page ? block.c.title : block.c.faint
                     }
                     TapHandler { onTapped: block.page = index }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
