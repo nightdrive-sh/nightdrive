@@ -13,7 +13,9 @@ QtObject {
     property bool on: false
     property real grid: 0.25
     property var held: ({})                 // key → { beat, vel, track } of notes down while recording
-    readonly property var knobs: ["wave", "bright", "shape", "length", "width", "motion", "bite", "sub"]
+    // A synth's: the five knobs on screen left to right, then the pad's two ways (Dark–Bright, Pluck–Pad) and Sub, so the
+    // keyboard's first knobs are the ones the panel shows as knobs (#5288), as an instrument track's six are
+    readonly property var knobs: ["wave", "length", "width", "motion", "bite", "bright", "shape", "sub"]
     // A sampled track's: the seventh and eighth knob turn nothing there
     readonly property var soundKnobs: ["bright", "resonance", "attack", "release", "drive", "tune"]
 

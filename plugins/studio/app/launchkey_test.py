@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A Launchkey MK3 in its DAW mode (#5288): the engine's events for its buttons and knobs (as `nightstudio-engine
 serve` sends them for the device's own messages) reach the window: Play, Stop, Record and Shift+Play go to the
-window's transport, Track ◀ ▶ pick the track before and after, and a knob (CC 21 on channel 16) turns the picked
-track's first knob. The engine's side (DAW mode on and off only to a Launchkey MK3's DAW port, the port's messages to
+window's transport, Track ◀ ▶ pick the track before and after, a knob (CC 21 on channel 16) turns the picked
+track's first knob, and the eight in the panel's order on a synth. The engine's side (DAW mode on and off only to a Launchkey MK3's DAW port, the port's messages to
 those events, a pad to the drum track) is its own Rust test (launchkey::, serve::), run here when cargo is there.
 
 Song.qml and Recorder.qml run in Quickshell offscreen with a stub engine.
@@ -45,6 +45,15 @@ ShellRoot {
             rec.midi({ type: "cc", ch: 15, cc: 21, value: 0, knob: 0 })
             out.bright = song.track.sound.bright
             ev("nextTrack"); ev("nextTrack"); out.last = song.track.id   // stays on the last
+            // On the synth: the knobs in the panel's order, the five on screen, then the pad's two ways and Sub
+            const names = []
+            for (let k = 0; k < 8; k++) {
+                const before = JSON.stringify(song.track.synth)
+                rec.midi({ type: "cc", ch: 15, cc: 21 + k, value: 127, knob: k })
+                const now = song.track.synth
+                names.push(Object.keys(now).filter(n => now[n] === 1 && JSON.parse(before)[n] !== 1)[0])
+            }
+            out.synthKnobs = names
             ev("prevTrack"); ev("prevTrack"); ev("prevTrack"); out.first = song.track.id
             ev("unknown")
             out.transport = root.transport
@@ -74,6 +83,7 @@ class Window(unittest.TestCase):
         self.assertEqual(out["next"], 12)
         self.assertEqual(out["bright"], 0)
         self.assertEqual(out["last"], 13)
+        self.assertEqual(out["synthKnobs"], ["wave", "length", "width", "motion", "bite", "bright", "shape", "sub"])
         self.assertEqual(out["first"], 11)
 
 

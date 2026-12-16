@@ -25,6 +25,7 @@ const KNOB_FIRST: u8 = 21;
 const PLAY: u8 = 115;
 const STOP: u8 = 116;
 const RECORD: u8 = 117;
+const LOOP: u8 = 118;
 const TRACK_LEFT: u8 = 103;
 const TRACK_RIGHT: u8 = 102;
 const SHIFT: u8 = 108;
@@ -61,7 +62,9 @@ impl DawPort {
             // A button acts as it goes down
             [STATUS_CC_16, _, 0, ..] => None,
             [STATUS_CC_16, cc, _, ..] => Some(MidiMsg::Button(match cc {
+                // Studio's loop is drawn on the ruler, so Loop plays from its start (or the song's), as Enter
                 PLAY if self.shift => Button::Restart,
+                LOOP => Button::Restart,
                 PLAY => Button::Play,
                 STOP => Button::Stop,
                 RECORD => Button::Record,
@@ -255,8 +258,9 @@ mod tests {
         assert_eq!(button(&[0xbf, 117, 127]), Some(Button::Record));
         assert_eq!(button(&[0xbf, 103, 127]), Some(Button::PrevTrack), "◀");
         assert_eq!(button(&[0xbf, 102, 127]), Some(Button::NextTrack), "▶");
-        // Loop, Capture MIDI, the scene buttons, the pot and pad mode reports, DAW mode's echo: nothing
-        for b in [[0xbf, 118, 127], [0xbf, 74, 127], [0xbf, 104, 127], [0xbf, 9, 3], [0xbf, 3, 2], [0x9f, 12, 127]] {
+        assert_eq!(button(&[0xbf, 118, 127]), Some(Button::Restart), "Loop");
+        // Capture MIDI, the scene buttons, the pot and pad mode reports, DAW mode's echo: nothing
+        for b in [[0xbf, 74, 127], [0xbf, 104, 127], [0xbf, 9, 3], [0xbf, 3, 2], [0x9f, 12, 127]] {
             assert_eq!(button(&b), None, "{b:?}");
         }
         assert_eq!(button(&[0xb0, 108, 127]), None, "Shift down");
