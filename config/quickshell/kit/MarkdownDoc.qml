@@ -183,8 +183,14 @@ QtObject {
     // is its Markdown only there: drawn again as the cursor comes or goes, but not while text is selected: the drawn lines stay as they are until the
     // selection ends (#5004)
     function selectionEnded() { if (!rendering && !moving) showLine() }
+    // A selection ending in a drawn table shows it as its Markdown at once, though: its rows past the first are hidden,
+    // and selected unseen they would go with ⌫ (#5263)
     function showLine() {
-        if (area.selectionStart !== area.selectionEnd) return
+        if (area.selectionStart !== area.selectionEnd) {
+            const p = area.cursorPosition
+            if (tables.some(t => t.drawn && p > t.from && p <= t.to)) { cursorLine = lineOf(p); render(anchor(), p) }
+            return
+        }
         const line = lineOf(area.cursorPosition)
         if (line !== cursorLine && (bare(line) || bare(cursorLine))) render(anchor(), area.cursorPosition)
     }

@@ -209,6 +209,16 @@ ShellRoot {
             const tableHeight = ed.tables.size(tabled.split("\n").slice(2, 5))[1]
             out.tables = [d.area.length === tabled.length, d.tables.length, d.tables[0].drawn,
                           (d.area.text.match(/<img/g) || []).length, Math.round(ty("b") - ty("| x")), Math.round(tableHeight)]
+            // A search's word marked in a drawn one
+            ed.words = ["x"]
+            const marked = ed.tables.html(tabled.split("\n").slice(2, 5).join("\n")).indexOf("background-color") >= 0
+            ed.words = []
+            // A selection from below that ends in its hidden rows: its Markdown shown, nothing selected unseen
+            ed.moveTo(tabled.indexOf("b"))
+            d.area.moveCursorSelection(tabled.indexOf("| **1**") + 3, TextEdit.SelectCharacters)
+            const selectedIn = d.tables[0].drawn
+            ed.moveTo(tabled.indexOf("b"))
+            out.tables.push(marked, selectedIn, d.tables[0].drawn)
             ed.moveTo(tabled.indexOf("| **1**") + 2)
             d.cursorMoved()
             out.tables.push(d.tables[0].drawn, d.area.length === tabled.length, (d.area.text.match(/<img/g) || []).length)
@@ -452,13 +462,15 @@ class Doc(unittest.TestCase):
         self.assertEqual(self.out["comments"][:4], [True, 1, 0, True], self.out["comments"])
 
     def test_tables_are_drawn_as_tables(self):
-        same, count, drawn, imgs, room, height, drawn_in, same_in, imgs_in = self.out["tables"]
+        same, count, drawn, imgs, room, height, marked, selected_in, drawn_after, drawn_in, same_in, imgs_in = self.out["tables"]
         self.assertEqual((same, count, drawn, imgs), (True, 1, True, 1))
         # The line after it below the whole table, with a block's gap and the blank line's nothing
         self.assertGreaterEqual(room, height)
         self.assertLess(room - height, 40)
         self.assertGreater(height, 40)                              # a header and a row, laid out as a table
         self.assertEqual((drawn_in, same_in, imgs_in), (False, True, 0))
+        self.assertTrue(marked)                                     # a search's word marked in a cell
+        self.assertEqual((selected_in, drawn_after), (False, True))  # a selection into it shows its Markdown
 
     def test_pictures_are_drawn_in_the_text(self):
         p = self.out["pictures"]

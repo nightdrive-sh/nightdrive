@@ -25,16 +25,20 @@ Item {
     }
 
     readonly property real room: Math.max(16, Math.floor(doc.area.width))
-    // Each table's size by its Markdown, at the text's width: [w, h, anywhere]. Learnt once each, as the text is drawn
-    // at every key
+    // Each table's size by its Markdown, at the text's width and in its font: [w, h, anywhere]. Learnt once each, as the
+    // text is drawn at every key
     property var sizes: ({})
-    property real sizedAt: 0
+    property string sizedAt: ""
+    readonly property string font: c.font + "/" + Theme.size.text
+    // Another font or text size (Settings › Appearance): each table measured anew, or its room would stay the old size
+    onFontChanged: if (doc.tables.length) Qt.callLater(redraw)
 
-    function html(md) { return Table.html(md.split("\n"), Markdown.inline, c, true) }
+    // A search's words are marked in it as in the rest of the text (doc.words)
+    function html(md) { return Markdown.mark(Table.html(md.split("\n"), Markdown.inline, c, true), doc.words || [], c) }
 
     // Its size as drawn, [w, h] (LiveMarkdown's opts.table.size)
     function size(lines) {
-        if (sizedAt !== room) { sizes = {}; sizedAt = room }
+        if (sizedAt !== room + "/" + font) { sizes = {}; sizedAt = room + "/" + font }
         const md = lines.join("\n")
         let s = sizes[md]
         if (!s) {
@@ -114,7 +118,8 @@ Item {
                     anchors.fill: parent
                     color: root.c.textSel
                     opacity: 0.5
-                    visible: root.doc.selectionStart <= table.modelData.from && table.modelData.from < root.doc.selectionEnd
+                    // Only a table selected whole is drawn so: one a selection ends in is its Markdown (MarkdownDoc.showLine)
+                    visible: root.doc.selectionStart <= table.modelData.from && table.modelData.to <= root.doc.selectionEnd
                 }
             }
         }
