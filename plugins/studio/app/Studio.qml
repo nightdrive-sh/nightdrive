@@ -403,8 +403,9 @@ Item {
                 Layout.preferredHeight: 236
                 Layout.maximumHeight: 236
                 Layout.margins: 16
-                // An instrument's families, its programs four to a row and its six knobs beside the mix
-                readonly property int minWidth: 1020
+                // An instrument's families and programs (two blocks of rows) and its six knobs in one row beside the mix,
+                // and the synth's five knobs in one row beside its pad and presets
+                readonly property int minWidth: 1050
                 contentWidth: Math.max(width, minWidth)
                 contentHeight: height
                 clip: true
@@ -468,8 +469,10 @@ Item {
                     }
                     Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: c.divider }
                     MixStrip {
+                        // Its four knobs in one row once the panel has room for it beside the sound's (#5311)
+                        wide: bottom.width >= 1200
                         Layout.fillWidth: false
-                        Layout.preferredWidth: 190
+                        Layout.preferredWidth: wide ? 314 : 190
                         Layout.fillHeight: true
                         c: studio.look
                         track: studio.track

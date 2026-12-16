@@ -54,6 +54,10 @@ Item {
         { k: "resonance", label: "Resonance", from: "Soft", to: "Ringing", reset: 0.2, more: true },
         { k: "glide", label: "Glide", from: "None", to: "Slow", reset: 0, more: true }
     ]
+    function indexOf(name) {
+        for (let i = 0; i < presets.length; i++) if (presets[i].name === name) return i
+        return -1
+    }
     // The pad's across: the synth's Brightness, the FM synth's Tone (how hard its modulators drive)
     readonly property string xKey: fm ? "tone" : "bright"
 
@@ -84,45 +88,37 @@ Item {
             FmPreview { anchors.fill: parent; visible: panel.fm; c: panel.c; fm: panel.fm ? panel.synth : null }
         }
 
+        // The presets, a block of rows beside the pad (PresetList.qml), Vary in its foot: a nudge to the setting as
+        // it is, not a preset of its own
+        PresetList {
+            Layout.preferredWidth: 116
+            Layout.fillHeight: true
+            label: panel.fm ? "fm" : "synth"
+            c: panel.c
+            names: panel.presets.map(p => p.name)
+            current: panel.nearest.exact ? panel.indexOf(panel.nearest.name) : -1
+            near: panel.nearest.exact ? -1 : panel.indexOf(panel.nearest.name)
+            action: "⚄ Vary"
+            onPicked: i => {
+                const p = panel.presets[i]
+                panel.started()
+                // A whole setting: an FM preset's left-out controls at their defaults
+                panel.edit(panel.fm ? FmPresets.full(p.fm) : JSON.parse(JSON.stringify(p.synth)))
+                panel.finished()
+                if (!panel.playing) hearSoon.restart()
+            }
+            onActed: {
+                panel.started()
+                panel.edit(Presets.vary(panel.synth, 0.12, panel.macros))
+                panel.finished()
+                if (!panel.playing) hearSoon.restart()
+            }
+        }
+
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 10
-
-            Flow {
-                // With More in a window too narrow for the eight knobs on one line (1280 and less), the presets step
-                // aside for the knobs' second row: the panel's height holds one or the other, not both
-                visible: !panel.more || knobs.oneRow
-                Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: panel.presets
-                    delegate: Chip {
-                        required property var modelData
-                        c: panel.c
-                        text: modelData.name
-                        on: panel.nearest.exact && panel.nearest.name === modelData.name
-                        near: !panel.nearest.exact && panel.nearest.name === modelData.name
-                        onClicked: {
-                            panel.started()
-                            // A whole setting: an FM preset's left-out controls at their defaults
-                            panel.edit(panel.fm ? FmPresets.full(modelData.fm) : JSON.parse(JSON.stringify(modelData.synth)))
-                            panel.finished()
-                            if (!panel.playing) hearSoon.restart()
-                        }
-                    }
-                }
-                Chip {
-                    c: panel.c
-                    text: "⚄ Vary"
-                    onClicked: {
-                        panel.started()
-                        panel.edit(Presets.vary(panel.synth, 0.12, panel.macros))
-                        panel.finished()
-                        if (!panel.playing) hearSoon.restart()
-                    }
-                }
-            }
 
             Flow {
                 id: knobs
@@ -130,7 +126,7 @@ Item {
                 spacing: 8
                 // Each knob's share of the row, so More's eight still fit on one line in a wide window (from ~1340)
                 readonly property int count: panel.more ? panel.knobList.length : 5
-                readonly property real knobWidth: Math.max(74, Math.min(84, (width - spacing * (count - 1)) / count))
+                readonly property real knobWidth: Math.max(72, Math.min(84, (width - spacing * (count - 1)) / count))
                 readonly property bool oneRow: knobWidth * count + spacing * (count - 1) <= width
                 Repeater {
                     model: panel.knobList

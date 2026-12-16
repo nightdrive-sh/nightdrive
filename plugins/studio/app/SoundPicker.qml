@@ -87,59 +87,36 @@ Item {
             }
             BetterSounds { Layout.fillWidth: true; c: picker.c; engine: picker.engine; job: download }
         }
-        // The families, and under them the offer of better sounds while the system's SoundFont plays
-        ColumnLayout {
+        // The families, then the family's eight instruments: two blocks of rows (PresetList.qml), so sixteen families
+        // take two pages of a narrow column instead of a wide cloud of chips (#5311)
+        PresetList {
             visible: picker.programs.length > 0
-            Layout.preferredWidth: 250
-            Layout.maximumWidth: 250
+            Layout.preferredWidth: 112
             Layout.fillHeight: true
-            spacing: 10
-            Flow {
-                Layout.fillWidth: true
-                spacing: 5
-                Repeater {
-                    model: picker.families
-                    delegate: Chip {
-                        required property var modelData
-                        required property int index
-                        c: picker.c
-                        text: modelData
-                        on: picker.family === index
-                        onClicked: picker.family = index
-                    }
-                }
-            }
-            BetterSounds { Layout.fillWidth: true; c: picker.c; engine: picker.engine; job: download }
-            Item { Layout.fillHeight: true }
+            label: "family"
+            c: picker.c
+            names: picker.families
+            current: picker.family
+            onPicked: i => picker.family = i
+        }
+        PresetList {
+            visible: picker.programs.length > 0
+            Layout.preferredWidth: 170
+            Layout.fillHeight: true
+            label: "program"
+            c: picker.c
+            names: picker.programs.slice(picker.family * 8, picker.family * 8 + 8)
+            current: picker.track !== null && Math.floor(picker.track.program / 8) === picker.family ? picker.track.program % 8 : -1
+            onPicked: i => { picker.edit({ program: picker.family * 8 + i }); hearSoon.restart() }
         }
         Rectangle { visible: picker.programs.length > 0; Layout.fillHeight: true; width: 1; color: picker.c.divider }
-        // The family's eight instruments, and the knobs under them
+        // The instrument's knobs, and under them the offer of better sounds while the system's SoundFont plays
         ColumnLayout {
             id: right
             visible: picker.programs.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 4
-            GridLayout {
-                Layout.fillWidth: true
-                // Four to a row when they fit (two rows, room for the knobs), else two
-                columns: right.width >= 480 ? 4 : 2
-                columnSpacing: 6
-                rowSpacing: 5
-                Repeater {
-                    model: 8
-                    delegate: Chip {
-                        required property int index
-                        readonly property int program: picker.family * 8 + index
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1      // equal columns, whatever their names' lengths
-                        c: picker.c
-                        text: picker.programs[program] || ""
-                        on: picker.track !== null && picker.track.program === program
-                        onClicked: { picker.edit({ program: program }); hearSoon.restart() }
-                    }
-                }
-            }
+            spacing: 10
             SoundKnobs {
                 Layout.fillWidth: true
                 c: picker.c
@@ -153,6 +130,7 @@ Item {
                 onFinished: picker.finished()
                 onAudition: picker.audition()
             }
+            BetterSounds { Layout.fillWidth: true; Layout.maximumWidth: 420; c: picker.c; engine: picker.engine; job: download }
             Item { Layout.fillHeight: true }
         }
     }

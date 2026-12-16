@@ -54,6 +54,14 @@ ShellRoot {
                 k.turn(dy, fine)
                 return k.value
             }
+            // For checks and pictures of the preset blocks (#5311): the visible block named name (synth, fm, family,
+            // program) turned by d pages, as its ‹ › do; the page it shows after, or -1 with none
+            function turnPresets(name: string, d: int): int {
+                const b = win.findNamed(studio, "presets:" + name)
+                if (!b) return -1
+                b.turn(d)
+                return b.page
+            }
             // A MIDI keyboard's message as the engine sends it ({"type": "cc", "knob": 0, "value": 20}, {"type": "button",
             // "button": "nextTrack"}), for checks and pictures of the knobs' pick-up (#5297); what is shown of the knobs
             // that haven't caught their value yet

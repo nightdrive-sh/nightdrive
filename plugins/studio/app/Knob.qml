@@ -8,6 +8,7 @@ import qs
 // click puts it back to its default. The value shows in the middle while the pointer is on it. started and finished
 // frame a turn (one undo step), moved comes on every change, as MacroSlider's. `ghost` (0–1, or -1 for none) is where a
 // MIDI keyboard's knob is while it hasn't caught the value yet (Recorder.qml's pick-up): a faint ring on the arc there.
+// `centred` is for a value whose middle is its rest (Pan): the arc fills from 12 o'clock towards either side.
 Item {
     id: knob
     required property QtObject c
@@ -20,6 +21,8 @@ Item {
     property real size: 50                 // the arc's outer diameter
     property real topPad: 8                // room above the arc, so a row of knobs doesn't sit on what's over it
     property real ghost: -1
+    property bool centred: false
+    property string valueText: Math.round(value * 100)   // shown in the middle while the pointer is on it
     signal moved(real v)
     signal started()
     signal finished()
@@ -82,7 +85,7 @@ Item {
         }
         Shape {
             anchors.fill: parent
-            visible: knob.value > 0.001
+            visible: knob.centred ? Math.abs(knob.value - 0.5) > 0.001 : knob.value > 0.001
             opacity: area.pressed ? 1 : 0.85
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
@@ -91,7 +94,8 @@ Item {
                 fillColor: "transparent"
                 capStyle: ShapePath.RoundCap
                 PathAngleArc { centerX: knob.size / 2; centerY: knob.size / 2; radiusX: (knob.size - knob.thickness) / 2; radiusY: radiusX
-                               startAngle: 90 + (360 - knob.sweep) / 2; sweepAngle: knob.sweep * knob.value }
+                               startAngle: knob.centred ? 270 : 90 + (360 - knob.sweep) / 2
+                               sweepAngle: knob.sweep * (knob.centred ? knob.value - 0.5 : knob.value) }
             }
         }
         // The pointer: a short tick inside the arc at the value, so the turn reads at a glance
@@ -120,7 +124,7 @@ Item {
         Text {
             anchors.centerIn: parent
             visible: knob.active
-            text: Math.round(knob.value * 100)
+            text: knob.valueText
             font.family: knob.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.medium
             color: knob.c.title
         }
