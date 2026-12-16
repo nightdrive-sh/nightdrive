@@ -41,7 +41,7 @@ appstream-data
 cliphist
 grim
 slurp
-# Screenshot › Copy text (⌘⌃S) reads a region's text: other languages are tesseract-langpack-<lang> (hypr/scripts/screenshot-text)
+# Screenshot › Copy text (⌘⌃S) reads a region's text: the locale's other languages come with install.sh (config/system/ocr-languages)
 tesseract
 tesseract-langpack-eng
 brightnessctl

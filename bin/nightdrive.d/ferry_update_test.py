@@ -79,7 +79,7 @@ class FerryUpdate(unittest.TestCase):
         # Minimal), and not to plugin.conf's packages=, which marks them as the user's (glib2, gtk4 in System › Remove)
         with open(os.path.join(HERE, "update.sh")) as f: body = f.read()
         self.assertIn('ferry_here && ferry_pk=$("$repo/plugins/ferry/install.sh" --packages', body)
-        self.assertRegex(body, r'for p in \$want \$ferry_pk; do rpm')
+        self.assertRegex(body, r'for p in \$want \$ferry_pk( \$\w+)*; do rpm')   # others may follow (OCR's, #5267)
         r = subprocess.run([os.path.join(REPO, "plugins/ferry/install.sh"), "--packages"], env=self.env,
                            capture_output=True, text=True, check=True)
         self.assertIn("openssl", r.stdout.split())

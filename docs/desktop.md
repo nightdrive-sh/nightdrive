@@ -57,8 +57,9 @@ edge) leaves the keyboard where it was, until the mouse moves on into a window o
 
 ## Text in a picture
 
-⌘⌃S copies the text in a region of the screen (OCR). It reads English. For other languages, install their
-`tesseract-langpack-<lang>` and list them in `~/.config/nightdrive/ocr-languages`, e.g. `eng+fin`.
+⌘⌃S copies the text in a region of the screen (OCR). It reads English, and the languages of your locale and region:
+the install and `nightdrive update` add their `tesseract-langpack-<lang>` and list them in
+`~/.config/nightdrive/ocr-languages`, e.g. `eng+fin`. Edit that file to choose others (each needs its langpack).
 
 ## Games
 

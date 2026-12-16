@@ -87,8 +87,12 @@ update() {
   # on Fedora Minimal, #5254).
   # Only Ferry's: an external plugin's packages= is never installed with root.
   local ferry_pk=""; ferry_here && ferry_pk=$("$repo/plugins/ferry/install.sh" --packages 2>/dev/null)
-  missing=$(for p in $want $ferry_pk; do rpm -q --whatprovides -- "$p" >/dev/null 2>&1 || echo "$p"; done | awk '!seen[$0]++')
+  # Text recognition's packs for the locale's languages, as install.sh adds them; none once ocr-languages exists (#5267)
+  local ocr_pk; ocr_pk=$("$repo/config/system/ocr-languages" --packages 2>/dev/null || true)
+  missing=$(for p in $want $ferry_pk $ocr_pk; do rpm -q --whatprovides -- "$p" >/dev/null 2>&1 || echo "$p"; done | awk '!seen[$0]++')
   if [[ -n $missing ]]; then echo "    $(echo $missing)"; as_root "New packages" sudo dnf install -y --skip-unavailable -- $missing; else echo "    none"; fi
+  # …and ocr-languages naming those installed (eng+fin), so ⌘⌃S reads them
+  "$repo/config/system/ocr-languages" --write | sed 's/^/    /' || true
   # install.sh marks the list's packages as wanted, so removing KDE doesn't take them along. One added to it since may
   # be here as KDE's dependency (pipewire-utils, 25.10.2026): marked too. -C: the installed ones only, no metadata download
   # The installed plugins' packages likewise (plugin.conf's packages=, marked by plugins install since 25.10.2026)

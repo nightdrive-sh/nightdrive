@@ -290,6 +290,12 @@ if ! rpm -q glibc-all-langpacks >/dev/null 2>&1; then
   langpacks=$(for p in $langpacks; do rpm -q "$p" >/dev/null 2>&1 || echo "$p"; done)
   [[ -z $langpacks ]] || sudo dnf install -y --skip-unavailable $langpacks
 fi
+# Text recognition in those languages too: their tesseract packs, and ocr-languages naming them (eng+fin), unless the
+# user's file is there already (config/system/ocr-languages, #5267)
+ocr=$("$repo/config/system/ocr-languages" --packages)
+ocr=$(for p in $ocr; do rpm -q "$p" >/dev/null 2>&1 || echo "$p"; done)
+[[ -z $ocr ]] || sudo dnf install -y --skip-unavailable $ocr
+"$repo/config/system/ocr-languages" --write
 # One that came with Hyprland before the exclude above (a second run of install.sh). Weak: only Hyprland's supplement
 # brought it; one installed on purpose, or that another package of the user's needs, stays
 if [[ $(dnf -q -C repoquery --installed --setopt=disable_excludes='*' --qf '%{reason}' nwg-panel 2>/dev/null) == "Weak Dependency" ]]; then
