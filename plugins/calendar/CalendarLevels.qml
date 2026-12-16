@@ -6,8 +6,8 @@ import qs.kit
 // Calendar's part of the launcher (plugin-parts lists it while the plugin is on): the root search finds the events of
 // the next DAYS days by title, place or calendar (rootRows), and Enter opens one in Calendar on its day; "New event"
 // opens the window's editor on today. `calendar events --json` gives them, read on every open of the launcher, so a
-// sync shows the next time. Settings › Launcher › Include calendar events turns the events off (New event stays: it is
-// a command, not your data).
+// sync shows the next time. The events show only with Settings › Launcher › Include calendar events on, off by default
+// (#5313; New event stays either way: it is a command, not your data).
 // Launcher.qml asks it like its own level files (levels, titles, parents, items, activate, footer, entered); it has no
 // levels of its own, as an event's place is its window.
 Item {
@@ -53,12 +53,17 @@ Item {
         const rows = [{ item: { kind: "calnew", name: "New event", glyph: "calendar-plus", from: "Calendar",
                                 footer: "Enter: a new event in Calendar, today" },
                         text: "New event", extra: "calendar add appointment meeting" }]
-        if (launcher.prefs.calendar === false) return rows
+        if (launcher.prefs.calendar !== true) return rows
         const seen = {}
         const next = events.filter(e => seen[e.calendar + "/" + e.uid] ? false : (seen[e.calendar + "/" + e.uid] = true))
+        // One line each, elided with … in the row's width (subMax 1): a long title or place, or one with line breaks in
+        // it, would otherwise wrap and push the other rows down (#5313)
+        const line = t => (t || "").replace(/\s+/g, " ").trim()
+        // A meeting link as the place says nothing past its host (zoom.us, teams.microsoft.com), and its path is long
+        const place = t => { const l = line(t); const m = l.match(/^[a-z][a-z0-9+.-]*:\/\/(?:[^@\/?#\s]*@)?([^\/?#:\s]+)\S*$/i); return m ? m[1] : l }
         return rows.concat(next.map(e => ({
-            item: { kind: "calevent", name: e.title || "(No title)", glyph: "calendar", from: "Calendar",
-                    sub: [when(e), e.location].filter(x => x).join("  ·  "), calendar: e.calendar, uid: e.uid, day: e.start.slice(0, 10),
+            item: { kind: "calevent", name: line(e.title) || "(No title)", glyph: "calendar", from: "Calendar", subMax: 1,
+                    sub: [when(e), place(e.location)].filter(x => x).join("  ·  "), calendar: e.calendar, uid: e.uid, day: e.start.slice(0, 10),
                     footer: "Enter: open in Calendar" },
             text: e.title || "",
             extra: [e.location, e.calendar_name].join(" ")
