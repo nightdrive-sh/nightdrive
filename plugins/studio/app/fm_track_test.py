@@ -48,6 +48,7 @@ ShellRoot {
             out.engineHas = root.whole.tracks[1].fm
             for (let n = 0; n < 8; n++) {
                 rec.knob(n, 127 * 0.25)
+                rec.flushKnobs()                          // what the throttle applies a moment later (#5295)
                 rec.knobIdle.stop(); song.endGesture()
             }
             out.turned = song.track.fm
@@ -57,6 +58,7 @@ ShellRoot {
             // A track that is FM without its controls (a hand-edited song): the first turn fills in the rest
             song.open({ tracks: [{ id: 3, kind: "fm", notes: [] }] }, "/nonexistent/y.studio")
             rec.knob(5, 127)                              // the sixth: Tone (Soft–Metallic)
+            rec.flushKnobs()
             out.filled = song.track.fm
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)

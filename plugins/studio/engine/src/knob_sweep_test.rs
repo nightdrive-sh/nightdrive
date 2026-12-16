@@ -6,7 +6,8 @@ use crate::control::Control;
 use crate::engine::{self, Cmd, Engine, Shared};
 use crate::fx::Delay;
 use crate::instrument::Instrument;
-use crate::project::{DelayParams, Kind, Note, Project, ReverbParams, SoundParams, SynthParams, Track};
+use crate::fm::Fm;
+use crate::project::{DelayParams, FmParams, Kind, Note, Project, ReverbParams, SoundParams, SynthParams, Track};
 use crate::sampled::{Sampled, SoundBank};
 use crate::synth::Synth;
 use std::sync::Arc;
@@ -191,6 +192,54 @@ fn every_knob_of_the_synth_at_its_ends_and_swept_stays_a_number_and_heard() {
         p.mono = (b + 150) / 300 % 2 == 1;
     };
     assert_heard(&default, &play(&mut { all }, "synth all swept"), "synth all swept");
+}
+
+/// The FM synth's knobs (fm_map.rs), the same way
+fn set_fm(p: &mut FmParams, k: usize, v: f32) {
+    match k {
+        0 => p.tone = v,
+        1 => p.shape = v,
+        2 => p.bell = v,
+        3 => p.length = v,
+        4 => p.bite = v,
+        5 => p.width = v,
+        6 => p.motion = v,
+        _ => p.glide = v,
+    }
+}
+const FM_KNOBS: [&str; 8] = ["Tone", "Shape", "Bell", "Length", "Bite", "Width", "Motion", "Glide"];
+
+#[test]
+fn every_knob_of_the_fm_synth_at_its_ends_and_swept_stays_a_number_and_heard() {
+    let play = |turn: &mut dyn FnMut(&mut FmParams, usize), what: &str| {
+        let mut p = FmParams::default();
+        let mut s = Fm::new(&p, SR);
+        loudest(
+            &mut s,
+            &mut |inst, b| {
+                turn(&mut p, b);
+                inst.set_fm(&p);
+            },
+            what,
+        )
+    };
+    let default = play(&mut |_, _| {}, "defaults");
+    for (k, name) in FM_KNOBS.iter().enumerate() {
+        for end in [0.0, 1.0] {
+            let what = format!("FM {name} at {end}");
+            assert_heard(&default, &play(&mut |p, _| set_fm(p, k, end), &what), &what);
+        }
+        let what = format!("FM {name} swept");
+        assert_heard(&default, &play(&mut |p, b| set_fm(p, k, sweep(b)), &what), &what);
+    }
+    let all = |p: &mut FmParams, b: usize| {
+        for k in 0..8 {
+            set_fm(p, k, sweep(b + k * 7));
+        }
+        p.octave = (b / 200 % 7) as i32 - 3;
+        p.mono = (b + 150) / 300 % 2 == 1;
+    };
+    assert_heard(&default, &play(&mut { all }, "FM all swept"), "FM all swept");
 }
 
 /// An instrument gone wrong: a sample that isn't a number once a note starts, until it is stopped hard
