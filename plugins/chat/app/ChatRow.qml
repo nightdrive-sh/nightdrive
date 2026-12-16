@@ -2,10 +2,12 @@ import QtQuick
 import qs
 import qs.kit
 
-// A row of Chat's sidebar: a channel (#) or a person, its name, and how much waits there. Unread lines make the name
-// brighter with their count beside it, quiet; a line naming the user (or any line in a conversation with one person)
-// is a filled badge in the theme's colour, so the two are told apart at a glance. The network's name shows small only
-// when it tells two rows apart (two #linux). A person here has a green dot on the glyph.
+// A row of Chat's sidebar: a channel (#) or a person, its name, and how much waits there. Read and unread are told
+// apart at a glance (#5296): read is dim and of normal weight; unread is white and demibold (Bold was too heavy at
+// this size), its glyph in the theme's colour and its count in the text colour; a line naming the user (or any line
+// in a conversation with one person) is a filled badge in the theme's colour on top of that. The bar's menu
+// (ChatMenu.qml) marks them the same way. The network's name shows small only when it tells two rows apart (two
+// #linux). A person here has a green dot on the glyph.
 AppNavRow {
     id: row
     property string name
@@ -16,7 +18,7 @@ AppNavRow {
     property bool here: false
     glyph: person ? "user" : "hash"
     label: ""
-    glyphColor: selected ? c.accent : person && !here ? c.faint : c.dim
+    glyphColor: selected ? c.accent : unread > 0 ? c.primary : person && !here ? c.faint : c.dim
 
     Rectangle {
         visible: row.person && row.here
@@ -37,8 +39,9 @@ AppNavRow {
             textFormat: Text.PlainText
             text: row.name
             font.family: row.c.font; font.pixelSize: Theme.size.text
-            font.weight: row.selected ? Theme.weight.demibold : row.unread > 0 ? Theme.weight.medium : Theme.weight.normal
-            color: row.selected || row.unread > 0 ? row.c.title : row.c.text
+            // Picked, a read row keeps the title colour: dim on the highlight read poorly
+            font.weight: row.unread > 0 || row.selected ? Theme.weight.demibold : Theme.weight.normal
+            color: row.selected || row.unread > 0 ? row.c.title : row.c.dim
         }
         Text {
             id: net
@@ -65,9 +68,9 @@ AppNavRow {
             textFormat: Text.PlainText
             text: badge.loud ? String(row.mentions) : String(row.unread)
             font.family: row.c.font; font.pixelSize: Theme.size.caption
-            font.weight: badge.loud ? Theme.weight.bold : Theme.weight.normal
+            font.weight: badge.loud ? Theme.weight.bold : Theme.weight.medium
             font.features: { "tnum": 1 }
-            color: badge.loud ? row.c.solid : row.c.faint
+            color: badge.loud ? row.c.solid : row.c.text
         }
     }
 }

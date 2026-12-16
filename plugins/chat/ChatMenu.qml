@@ -6,7 +6,8 @@ import qs
 // Chat's menu, from the top bar's speech bubble (#5280): the channels, then the conversations with one person, as
 // Chat's watcher (backend/watch.py) knows them from soju, with Chat's window closed too. A row whose mentions or
 // private lines wait unseen comes first with their count in red (they are what put the bar's dot); one with only
-// ordinary lines unread is brighter than the rest. A click opens Chat at it (`chat open NETWORK TARGET`), the header's
+// ordinary lines unread follows, white and bold with its glyph in the theme's colour and its count, and the read ones
+// are dim, as the window's sidebar has them (#5296). A click opens Chat at it (`chat open NETWORK TARGET`), the header's
 // Open the window. What isn't connected (soju stopped, the Hub out of reach, a network down) is said above the rows.
 // The file is the watcher's, read as it changes: nothing is worked out here but how to show it.
 Column {
@@ -77,18 +78,19 @@ Column {
             readonly property bool unread: (modelData.unread || 0) > 0
             width: m.width
             icon: modelData.private ? "user" : "hash"
+            iconColor: unseen || unread ? Theme.primary : Theme.dim
             onClicked: m.open(["open", modelData.network, modelData.target])
 
-            // Its own name in place of MenuRow's label: brighter for unread, bold for unseen. Plain text: a channel's
-            // or a person's name is someone else's, never markup
+            // Its own name in place of MenuRow's label: white and bold for unread or unseen, dim for read. Plain text:
+            // a channel's or a person's name is someone else's, never markup
             Text {
                 anchors { left: parent.left; leftMargin: 30; right: tail.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 textFormat: Text.PlainText
                 text: row.modelData.target
                 elide: Text.ElideRight
-                color: row.unseen || row.unread ? Theme.text : Theme.dim
+                color: row.unseen || row.unread ? Theme.title : Theme.dim
                 font { family: Theme.font; pixelSize: Theme.size.body
-                       weight: row.unseen ? Theme.weight.demibold : row.unread ? Theme.weight.medium : Theme.weight.normal }
+                       weight: row.unseen || row.unread ? Theme.weight.bold : Theme.weight.normal }
             }
             Row {
                 id: tail
@@ -101,6 +103,14 @@ Column {
                     text: row.modelData.network_name
                     color: Theme.dim
                     font { family: Theme.font; pixelSize: Theme.size.caption }
+                }
+                // Only ordinary lines unread: how many, in the text colour, as the sidebar's count
+                Text {
+                    visible: row.unread && !row.unseen
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.modelData.unread > 99 ? "99+" : row.modelData.unread
+                    color: Theme.text
+                    font { family: Theme.font; pixelSize: Theme.size.caption; weight: Theme.weight.medium; features: { "tnum": 1 } }
                 }
                 // The unseen mentions or private lines: red as the bar's dot they put there
                 Rectangle {
