@@ -31,15 +31,17 @@ def names(text, me):
     return run(NICK, "names(" + json.dumps(text) + ", " + json.dumps(me) + ")")
 
 
-def build(messages, read=0, me="aurora", named=None):
+def build(messages, read=0, me="aurora", named=None, keys=False):
     src = JS.read_text(encoding="utf-8").replace(".pragma library", "", 1)
     with tempfile.TemporaryDirectory() as d:
         prog = Path(d) / "run.js"
         prog.write_text(src + "\nprocess.stdout.write(JSON.stringify(build(" + json.dumps(messages) + ", "
                         + json.dumps(read) + ", " + json.dumps(me) + ", 5, "
                         + ("t => t.includes(" + json.dumps(named) + ")" if named else "null") + ")))\n", encoding="utf-8")
-        return json.loads(subprocess.run([NODE, str(prog)], capture_output=True, text=True, check=True,
-                                         env={"TZ": "UTC"}).stdout)
+        out = json.loads(subprocess.run([NODE, str(prog)], capture_output=True, text=True, check=True,
+                                        env={"TZ": "UTC"}).stdout)
+    # Each row's key (#5279) is left out unless asked, so the rows compare by what they show
+    return out if keys else [{k: v for k, v in o.items() if k != "key"} for o in out]
 
 
 def msg(time, who, text="hi", kind="msg"):
@@ -139,6 +141,42 @@ class Lines(unittest.TestCase):
         out = build([msg("10:00", "aurora"), msg("10:10", "otso"), msg("11:00", "otso")])
         self.assertEqual([o["mine"] for o in out[1:]], [True, False, False])
         self.assertEqual([o["pause"] for o in out[1:]], [True, False, True])
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Keys(unittest.TestCase):
+    """#5279: the view keeps the rows it has by their keys (ScriptModel's objectProp). A row's key changing as lines
+    come, or a page before, made the list build its rows anew and the conversation hop."""
+
+    def keys(self, messages, read=0):
+        out = build(messages, read, keys=True)
+        ks = [o["key"] for o in out]
+        self.assertEqual(len(ks), len(set(ks)), ks)
+        return ks
+
+    def test_lines_coming_keep_every_row_before(self):
+        talk = [msg("10:00", "otso", "a"), dict(msg("10:00", "otso", "b"), time="2026-12-14T10:00:01Z"),
+                msg("10:01", "lumi", "", "join"), msg("10:02", "lumi", "c")]
+        was = self.keys(talk, read=2)
+        # A line joining the last burst, a join folding into the line before, another's run: the rows there keep theirs
+        more = [dict(msg("10:02", "lumi", "d"), time="2026-12-14T10:02:01Z"), msg("10:03", "x", "", "join"),
+                msg("10:03", "kalle", "e")]
+        now = self.keys(talk + more, read=2)
+        self.assertEqual(was, now[:len(was)])
+        self.assertEqual(len(now), len(was) + 2)          # x's join, kalle's run
+
+    def test_a_page_before_keeps_the_rows_shown(self):
+        page = [{"time": "2026-12-13T22:00:00Z", "from": "otso", "text": "x", "kind": "msg"}, msg("08:00", "kalle")]
+        talk = [msg("10:00", "otso"), msg("10:01", "lumi"), msg("10:02", "otso")]
+        was = self.keys(talk)
+        now = self.keys(page + talk)
+        # Every row shown keeps its key and order, today's divider too (now above kalle's earlier line)
+        self.assertEqual(was, [k for k in now if k in was])
+        self.assertEqual(len(now), len(was) + 3)
+
+    def test_the_same_line_twice_has_two_keys(self):
+        same = msg("10:00", "otso", "hi", "note")
+        self.assertEqual(len(self.keys([same, same])), 3)
 
 
 @unittest.skipUnless(NODE, "needs node")

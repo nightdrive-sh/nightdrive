@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs
 import qs.kit
 import "Lines.js" as Lines
@@ -33,8 +34,10 @@ Item {
     readonly property var person: store.conversation
     readonly property string id: store.picked
     readonly property bool bubbles: person !== null && store.personLook === "bubbles"
-    // The lines drawn, made anew only when this conversation's own lines change: a new array resets the list to its
-    // top, so a line elsewhere (any change bumps chat.revision) must not, and one here keeps the place or the end
+    // The lines drawn, made anew only when this conversation's own lines change. The list keeps the rows it has by their
+    // keys (Lines.js, ScriptModel's objectProp): a line coming adds its row or grows the last one, and the rows on
+    // screen stay where they are. A new array as the model built every row anew and put the view back by contentY,
+    // which landed elsewhere among rows not laid out yet: a burst made the conversation hop (#5279)
     property var lines: []
     property int shownCount: -1
     property string shownId: ""
@@ -53,8 +56,7 @@ Item {
         const first = same && shownCount === 0 && msgs.length > 0
         // At the end, or the user's own line just sent, or what is wrong with it (#5202): the end, to see it
         const last = msgs.length ? msgs[msgs.length - 1] : null
-        const end = list.atYEnd || list.contentHeight <= list.height || !!last && (last.from === chat.me || !!last.answer)
-        const y = list.contentY
+        const end = pinned || atEnd() || !!last && (last.from === chat.me || !!last.answer)
         // An older page put before the lines (scrolled to the top): the place where the user left off moves down by
         // as many, and the view stays on the line it showed
         const grown = same && shownFirst && msgs.length && msgs[0] !== shownFirst ? msgs.indexOf(shownFirst) : -1
@@ -72,10 +74,14 @@ Item {
         placing = true
         // A channel's lines naming the user are tinted (MessageLine, #5228)
         const net = ch ? ch.network : ""
-        lines = Lines.build(msgs, readAt, chat.me, 0, ch ? text => chat.named(text, net) : null)
+        const rows = Lines.build(msgs, readAt, chat.me, 0, ch ? text => chat.named(text, net) : null)
+        // Another conversation's rows are others, though a day's or the New line's key is the same there
+        for (const r of rows) r.key = id + "|" + r.key
+        lines = rows
         if (!same || first || seeking) Qt.callLater(arrive)
         else if (anchor) Qt.callLater(() => keep(anchor))
-        else Qt.callLater(() => { if (end) list.positionViewAtEnd(); else list.contentY = y; placing = false; nearTop() })
+        // Scrolled back, nothing to do: the rows shown keep their places as rows come under them
+        else Qt.callLater(() => { if (end) { list.positionViewAtEnd(); pinned = true } placing = false; nearTop() })
         Qt.callLater(countBelow)
     }
     // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened
@@ -189,21 +195,17 @@ Item {
         onFinished: { list.positionViewAtEnd(); root.pinned = true; root.countBelow() }
     }
 
-    // The first message at the top of the view, counted from the end (the rows before it change with the page:
-    // a day's divider moves up, a burst may join its first line) and how far it is past the top
-    function rowKey(r) { return r ? r.type + "|" + (r.time || "") + "|" + (r.text || "").slice(0, 40) : "" }
+    // The first message at the top of the view, by its key, and how far it is past the top. The list keeps it there as a
+    // page comes before it; this puts it back if a burst joined the page's last line (its key then the page's)
     function topRow() {
         let i = Math.max(0, list.indexAt(list.width / 2, list.contentY + 1))
         while (i < lines.length && lines[i].type !== "msg") i++
         const item = i < lines.length ? list.itemAtIndex(i) : null
-        return item ? { key: rowKey(lines[i]), back: lines.length - i, off: list.contentY - item.y } : null
+        return item ? { key: lines[i].key, back: lines.length - i, off: list.contentY - item.y } : null
     }
     function keep(anchor) {
-        let n = lines.length - anchor.back
-        if (rowKey(lines[n]) !== anchor.key) {
-            const found = lines.findIndex(r => rowKey(r) === anchor.key)
-            if (found >= 0) n = found
-        }
+        let n = lines.findIndex(r => r.key === anchor.key)
+        if (n < 0) n = lines.length - anchor.back
         n = Math.max(0, Math.min(lines.length - 1, n))
         list.positionViewAtIndex(n, ListView.Beginning)
         const item = list.itemAtIndex(n)
@@ -312,7 +314,7 @@ Item {
                 onContentHeightChanged: if (root.pinned && root.settled && !root.placing && !glide.running) Qt.callLater(root.followEnd)
                 // A short conversation sits at the foot, by the field, as in every messages app
                 topMargin: Math.max(0, height - contentHeight)
-                model: root.lines
+                model: ScriptModel { values: root.lines; objectProp: "key" }
                 // An older page coming (#5234), quietly at the top; then, in a conversation with one person, the calm
                 // word about privacy, where it scrolls away. While older pages remain, the top line keeps its room
                 // whether one is loading or not, so the lines don't move when a page comes; at the history's start it
