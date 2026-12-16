@@ -81,7 +81,7 @@ class PageOrderIsTheDesktops(unittest.TestCase):
         cls.desktop = [t["id"] for t in json.loads(p.stdout)["tasks"] if not t["parent"]]
         web = Path(TMP, "web")
         web.mkdir()
-        for name in ("taskdata.js", "region.js"):
+        for name in ("taskdata.js", "region.js", "synchold.js"):
             shutil.copy(HERE.parent / "web" / name, web)
         (web / "package.json").write_text('{"type": "module"}')
         api = Path(TMP, "api.json")

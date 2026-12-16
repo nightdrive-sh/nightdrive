@@ -137,7 +137,7 @@ function syncLine() {
   const count = data.loaded ? `${data.notes.length} note${data.notes.length === 1 ? "" : "s"}` : "";
   if (!s) return esc(count);
   const time = s.last ? clock(new Date(s.last)) : "";
-  const sync = syncTrouble(s) || (time ? `Synced ${time}` : "");
+  const sync = syncTrouble(s) || (s.syncing ? "Syncing…" : time ? `Synced ${time}` : "");   // syncing: synchold.js
   return [count, sync].filter(Boolean).map(esc).join(" · ");
 }
 

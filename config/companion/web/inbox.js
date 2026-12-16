@@ -183,7 +183,7 @@ function countLine() {
   const unread = data.unread ? `${data.unread} unread` : "All read";
   const s = data.sync;
   if (!s) return unread;
-  const sync = syncTrouble(s) || (s.last ? `Synced ${clock(new Date(s.last))}` : "");
+  const sync = syncTrouble(s) || (s.syncing ? "Syncing…" : s.last ? `Synced ${clock(new Date(s.last))}` : "");   // syncing: synchold.js
   return [unread, sync].filter(Boolean).join(" · ");
 }
 

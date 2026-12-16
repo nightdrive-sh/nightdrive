@@ -6,6 +6,7 @@
 // tasks), a task's open tasks inside it under it, and the due as a person reads it.
 
 import { hhmm } from "./region.js";
+import { holder } from "./synchold.js";
 export const data = { tasks: [], lists: [], today: "", version: "", sync: null, source: "", error: "", loaded: false };
 const listeners = [];
 export function onTasks(fn) { listeners.push(fn); }
@@ -23,9 +24,16 @@ async function call(path, body) {
   return answer;
 }
 
+// The app's copy half way through its sync isn't drawn (synchold.js, #5239)
+const held = holder();
+
 export async function load() {
   try {
     const got = await call(`/api/tasks${data.version ? `?since=${encodeURIComponent(data.version)}` : ""}`);
+    if (held(got, data)) {
+      data.sync = got.sync;
+      return changed();
+    }
     if (!got.same) Object.assign(data, { tasks: got.tasks || [], lists: got.lists || [], today: got.today || "" });
     Object.assign(data, { version: got.version || "", sync: got.sync || null, source: got.source || "", error: "",
                           loaded: true });

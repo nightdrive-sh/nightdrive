@@ -65,7 +65,7 @@ class AddedCard(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp()
-        for name in ("addedcard.js", "taskdata.js"):
+        for name in ("addedcard.js", "taskdata.js", "synchold.js"):
             shutil.copy(os.path.join(WEB, name), cls.tmp)
         for name, text in STUBS.items():
             with open(os.path.join(cls.tmp, name), "w") as f:

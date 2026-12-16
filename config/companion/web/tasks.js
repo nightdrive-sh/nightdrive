@@ -27,6 +27,7 @@ const KEEP_MORE = "nightdrive.tasks.more";    // More's projects shown
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
 const LOOK_HOME_MS = 5000;      // on the home: its Tasks tile has Needs you's rows, the computer's part too (#4283)
 const LOOK_HIDDEN_MS = 60000;   // with another view in front
+const SYNC_LOOK_MS = 1000;      // the copy alone, while the app's sync is at the tasks: drawn as soon as it is through
 const NARROW_PX = 720;          // under this the sidebar is a drawer over the list
 const VIEWS = ["needs", "quick", "running", "today", "upcoming", "done"];
 const NewTask = await import("./shared/NewTask.js").catch(() => null);
@@ -82,6 +83,8 @@ function syncLine() {
   if (s.reach === "noHub") return `${glyph("cloud-off")}<span>No Hub set</span>`;
   if (s.reach === "offline") return `${glyph("cloud-off")}<span>Offline${waiting ? " · " + waiting : ""}</span>`;
   if (s.pending) return `${glyph("cloud")}<span>${s.pending} to send</span>`;
+  // the copy is being brought up to date: what shows waits for it (synchold.js, #5239)
+  if (s.syncing) return `${glyph("cloud")}<span>Syncing…</span>`;
   return time ? `${glyph("cloud")}<span>Synced ${time}</span>` : "";
 }
 
@@ -247,6 +250,17 @@ async function look() {
   render();
 }
 
+// While the app's sync is at the tasks the page holds what it shows (synchold.js, #5239): it asks the copy alone each
+// second then, so the synced tasks come as soon as the pull is through, without the computer's part each time (with
+// the computer off the app holds that request until it knows, up to 6 s)
+let copying = false, lastCopy = 0;
+async function copyLook() {
+  if (copying || Date.now() - lastCopy < SYNC_LOOK_MS) return;
+  copying = true;
+  lastCopy = Date.now();
+  try { await load(); } finally { copying = false; }
+}
+
 onTasks(render);
 onApp(id => { if (id === "tasks" || id === "home") look(); });
 render();
@@ -258,6 +272,7 @@ setInterval(() => {
   if (document.visibilityState !== "visible") return;
   const every = app() === "tasks" ? LOOK_MS : app() === "home" ? LOOK_HOME_MS : LOOK_HIDDEN_MS;
   if (Date.now() - lastLook >= every) look();
+  else if (data.sync?.syncing && every < LOOK_HIDDEN_MS) copyLook();
 }, 1000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && (app() === "tasks" || app() === "home")) look();

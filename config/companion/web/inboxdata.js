@@ -4,6 +4,7 @@
 // way the same JSON, message.json's own fields, so this file doesn't know which. A button (press) is the computer's
 // alone: the app passes it on, and says it isn't on when it isn't.
 import { store } from "./api.js";
+import { holder } from "./synchold.js";
 
 // scope: the list asked for, the sidebar's Archive and the search's words (#4256); unread is always the inbox's.
 // archived, query: what the answer says it is. An answerer that doesn't know them (an iOS app from before #4256) says
@@ -28,6 +29,7 @@ async function call(path, body) {
 }
 
 let asked = 0;      // the newest look: an older one's answer, for a scope left meanwhile, is dropped
+const held = holder();   // the app's copy half way through its sync isn't drawn (synchold.js, #5239)
 
 // The list (scope: another one to show, else the one shown); the home's card looks with none
 export async function load(scope) {
@@ -45,6 +47,10 @@ export async function load(scope) {
   try {
     const got = await call(`/api/inbox${params.size ? `?${params}` : ""}`);
     if (mine !== asked) return;
+    if (held(got, data)) {
+      data.sync = got.sync;
+      return changed();
+    }
     if (!got.same) {
       Object.assign(data, { messages: got.messages || [], total: got.total || 0, unread: got.unread || 0,
                             archived: got.archived === true, query: typeof got.query === "string" ? got.query : "" });

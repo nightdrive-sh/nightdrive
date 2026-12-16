@@ -225,7 +225,10 @@ its own). The JSON is the same both ways.
   read only, with no field to write in.
 - `done: true` closes the tasks inside it too (the page asks first); `false` takes the task alone back.
 - `source`: `computer` or `app`; `sync` is the app's, null on the computer: `{ reach: reachable|offline|noHub|unknown,
-  pending, last, problem }`, `pending` the changes waiting for the Hub and `last` the last sync (epoch ms).
+  pending, last, problem, syncing }`, `pending` the changes waiting for the Hub and `last` the last sync (epoch ms).
+  `syncing` is true while a sync is at this collection, whose files then come one by one: the page keeps what it
+  shows until it is through, at most 20 s at a time, rather than drawing a copy half written (`web/synchold.js`,
+  #5239); an answer asked for whole (no `since`) is drawn all the same. Notes' and Inbox's `sync` say it of theirs.
 - A 400 `{ error }` for what can't be done (no title, no such task or list).
 
 ## Notes

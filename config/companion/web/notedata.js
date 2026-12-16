@@ -5,6 +5,7 @@
 
 import { inApp } from "./off.js";
 import { clock } from "./region.js";
+import { holder } from "./synchold.js";
 export const data = { notes: [], folders: [], tags: [], version: "", sync: null, source: "", error: "", loaded: false };
 const listeners = [];
 export function onNotes(fn) { listeners.push(fn); }
@@ -25,9 +26,16 @@ async function call(path, body, more = {}) {
   return answer;
 }
 
+// The app's copy half way through its sync isn't drawn (synchold.js, #5239)
+const held = holder();
+
 export async function load() {
   try {
     const got = await call(`/api/notes${data.version ? `?since=${encodeURIComponent(data.version)}` : ""}`);
+    if (held(got, data)) {
+      data.sync = got.sync;
+      return changed();
+    }
     if (!got.same) Object.assign(data, { notes: got.notes || [], folders: got.folders || [], tags: got.tags || [] });
     Object.assign(data, { version: got.version || "", sync: got.sync || null, source: got.source || "", error: "",
                           loaded: true });
