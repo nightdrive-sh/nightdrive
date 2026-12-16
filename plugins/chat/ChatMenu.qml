@@ -6,7 +6,7 @@ import qs
 // Chat's menu, from the top bar's speech bubble (#5280): the channels, then the conversations with one person, as
 // Chat's watcher (backend/watch.py) knows them from soju, with Chat's window closed too. A row whose mentions or
 // private lines wait unseen comes first with their count in red (they are what put the bar's dot); one with only
-// ordinary lines unread follows, white and bold with its glyph in the theme's colour and its count, and the read ones
+// ordinary lines unread follows, white and demibold with its glyph in the theme's colour and its count, and the read ones
 // are dim, as the window's sidebar has them (#5296). A click opens Chat at it (`chat open NETWORK TARGET`), the header's
 // Open the window. What isn't connected (soju stopped, the Hub out of reach, a network down) is said above the rows.
 // The file is the watcher's, read as it changes: nothing is worked out here but how to show it.
@@ -81,7 +81,7 @@ Column {
             iconColor: unseen || unread ? Theme.primary : Theme.dim
             onClicked: m.open(["open", modelData.network, modelData.target])
 
-            // Its own name in place of MenuRow's label: white and bold for unread or unseen, dim for read. Plain text:
+            // Its own name in place of MenuRow's label: white and demibold for unread or unseen (Bold was a touch heavy), dim for read. Plain text:
             // a channel's or a person's name is someone else's, never markup
             Text {
                 anchors { left: parent.left; leftMargin: 30; right: tail.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
@@ -90,7 +90,7 @@ Column {
                 elide: Text.ElideRight
                 color: row.unseen || row.unread ? Theme.title : Theme.dim
                 font { family: Theme.font; pixelSize: Theme.size.body
-                       weight: row.unseen || row.unread ? Theme.weight.bold : Theme.weight.normal }
+                       weight: row.unseen || row.unread ? Theme.weight.demibold : Theme.weight.normal }
             }
             Row {
                 id: tail
