@@ -96,5 +96,5 @@ case ${1:-open} in
   update)   move_over && update_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *)        move_over; app_command "$@"; rc=$?; ((rc == 2)) && { sed -n '2p' "$0" | sed 's/^# //' >&2; }; exit $rc ;;
+  *)        [[ ${1:-open} != open ]] || move_over; app_command "$@"; rc=$?; ((rc == 2)) && { sed -n '2p' "$0" | sed 's/^# //' >&2; }; exit $rc ;;
 esac

@@ -75,16 +75,20 @@ class Move(Base):
         self.assertFalse((self.home / ".local/share/applications/soundlane.desktop").exists())
         self.assertEqual(self.run_move("pending").returncode, 1)
 
-    def test_a_song_studio_has_already_stays(self):
-        self.put("Music/Soundlane/Tune.soundlane", "old")
+    def test_a_name_studio_has_already_gets_another(self):
+        # Studio's own demo song, written when it opened before the move, beside the preview's of the same name
+        self.put("Music/Soundlane/First song.soundlane", "old")
         self.put("Music/Soundlane/Other.soundlane", "other")
-        self.put("Music/Studio/Tune.studio", "new")
+        self.put("Music/Studio/First song.studio", "new")
+        self.put("Music/Studio/First song (Soundlane).studio", "older")
         r = self.run_move("move")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((self.songs / "Tune.studio").read_text(), "new")
-        self.assertEqual((self.old / "Tune.soundlane").read_text(), "old")
+        self.assertEqual((self.songs / "First song.studio").read_text(), "new")
+        self.assertEqual((self.songs / "First song (Soundlane).studio").read_text(), "older")
+        self.assertEqual((self.songs / "First song (Soundlane 2).studio").read_text(), "old")
         self.assertEqual((self.songs / "Other.studio").read_text(), "other")
-        self.assertIn("kept", r.stderr)
+        self.assertFalse(self.old.exists())
+        self.assertEqual(self.run_move("pending").returncode, 1)
 
     def test_installed_asks_for_studio_and_finish_takes_the_old_engine(self):
         engine = self.put(".local/bin/soundlane-engine", "#!/bin/sh\n")
@@ -109,21 +113,66 @@ class Move(Base):
         self.assertEqual(self.settings(f"machines/{MACHINE}/programs.json"), {"plugin:studio": None})
         self.assertEqual(self.run_move("pending").returncode, 1)
 
-    def test_an_open_window_is_asked_to_quit_first(self):
-        # A Soundlane window as /proc shows it, its process not this test's child (the fake qs ends it, as its quit would)
+    def test_launcher_choice_and_hyper_key_follow(self):
+        self.put(".config/nightdrive/settings/apps.json", json.dumps({"soundlane.desktop": "hidden", "deck.desktop": "shown"}))
+        self.put(".config/nightdrive/settings/app-keys.json", json.dumps({"M": "soundlane.desktop", "N": "nightdrive-notes.desktop"}))
+        self.assertEqual(self.run_move("pending").returncode, 0)
+        r = self.run_move("move")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.settings("apps.json"), {"nightstudio.desktop": "hidden", "deck.desktop": "shown"})
+        self.assertEqual(self.settings("app-keys.json"), {"M": "nightstudio.desktop", "N": "nightdrive-notes.desktop"})
+        self.assertEqual(self.run_move("pending").returncode, 1)
+
+    def window(self, app):
+        """A Soundlane window as /proc shows it, running app; its process not this test's child, so it is gone once
+        ended (the fake qs ends it, as its quit would)."""
         pid = int(subprocess.run(["bash", "-c", "sleep 60 >/dev/null 2>&1 & echo $!"], capture_output=True,
                                  text=True).stdout)
+        self.addCleanup(subprocess.run, ["kill", str(pid)], capture_output=True)
         (self.proc / str(pid)).mkdir()
-        (self.proc / str(pid) / "cmdline").write_bytes(b"/usr/bin/qs\0-p\0/x/dotfiles/plugins/soundlane/app\0")
+        (self.proc / str(pid) / "cmdline").write_bytes(b"/usr/bin/qs\0-p\0" + os.fsencode(app) + b"\0")
+        return pid
+
+    def fake_qs(self, quits=True):
         calls = self.root / "qs-calls"
-        (self.fake / "qs").write_text(f"#!/bin/sh\necho \"$*\" >> '{calls}'\nkill \"$3\"\n")
+        (self.fake / "qs").write_text(f"#!/bin/sh\necho \"$*\" >> '{calls}'\n" + ('kill "$3"\n' if quits else ""))
         (self.fake / "qs").chmod(0o755)
-        try:
-            r = self.run_move("move")
-            self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(calls.read_text().strip(), f"ipc --pid {pid} call leave quit")
-        finally:
-            subprocess.run(["kill", str(pid)], capture_output=True)
+        return calls
+
+    def test_an_open_window_is_asked_to_quit_first(self):
+        pid = self.window(str(PLUGIN.parent / "soundlane/app"))
+        calls = self.fake_qs()
+        self.put("Music/Soundlane/Tune.soundlane", "{}")
+        r = self.run_move("move")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls.read_text().strip(), f"ipc --pid {pid} call leave quit")
+        self.assertTrue((self.songs / "Tune.studio").exists())
+
+    def test_another_checkouts_window_is_left_alone(self):
+        pid = self.window("/elsewhere/dotfiles-old/plugins/soundlane/app")
+        calls = self.fake_qs()
+        r = self.run_move("move")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(calls.exists())
+        self.assertTrue(subprocess.run(["kill", "-0", str(pid)]).returncode == 0)
+
+    def test_a_window_that_stays_open_moves_nothing(self):
+        # Neither its quit nor SIGTERM ends it (a stand-in that ignores TERM): its songs stay until the next run
+        pid = int(subprocess.run(["bash", "-c", "(trap '' TERM; exec sleep 60) >/dev/null 2>&1 & echo $!"],
+                                 capture_output=True, text=True).stdout)
+        self.addCleanup(subprocess.run, ["kill", "-9", str(pid)], capture_output=True)
+        (self.proc / str(pid)).mkdir()
+        (self.proc / str(pid) / "cmdline").write_bytes(
+            b"/usr/bin/qs\0-p\0" + os.fsencode(str(PLUGIN.parent / "soundlane/app")) + b"\0")
+        self.fake_qs(quits=False)
+        self.put("Music/Soundlane/Tune.soundlane", "{}")
+        r = subprocess.run(["python3", "-I", "-c", "import sys; sys.argv[0] = 'x'; sys.path.insert(0, %r);"
+                            "import soundlane_move as m; m.QUIT_WAIT = m.TERM_WAIT = 0.3; sys.exit(m.main(['move']))"
+                            % str(PLUGIN)], env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("didn't close", r.stderr)
+        self.assertTrue((self.old / "Tune.soundlane").exists())
+        self.assertFalse(self.songs.exists())
 
 
 class Install(Base):
@@ -170,6 +219,25 @@ class Install(Base):
         r = subprocess.run([str(self.cmd), "update"], env=self.env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.strip(), "up to date")
+
+    def test_the_old_build_left_in_the_checkout_goes(self):
+        old = self.root / "dotfiles/plugins/soundlane"
+        (old / "engine/target/release").mkdir(parents=True)
+        (old / "engine/target/release/soundlane-engine").write_text("")
+        self.assertEqual(subprocess.run(["python3", "-I", str(self.cmd.parents[1] / "soundlane_move.py"), "pending"],
+                                        env=self.env).returncode, 0)
+        r = subprocess.run([str(self.cmd), "update"], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(old.exists())
+
+    def test_an_old_checkouts_plugin_stays(self):
+        # A branch from before the rename has the folder in git (plugin.conf): nothing of it is touched
+        old = self.root / "dotfiles/plugins/soundlane"
+        (old / "engine/target").mkdir(parents=True)
+        (old / "plugin.conf").write_text("name=Soundlane\n")
+        r = subprocess.run([str(self.cmd), "update"], env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((old / "engine/target").is_dir())
 
     def test_not_installed_builds_nothing(self):
         self.put("Music/Soundlane/Loop.soundlane", "{}")
