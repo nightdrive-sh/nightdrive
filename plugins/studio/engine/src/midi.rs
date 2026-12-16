@@ -13,6 +13,12 @@ const PAD_CHANNEL: u8 = 9;
 /// Arturia's MiniLab, Korg's nanoPAD. Any other keyboard's channel is only a setting of its own (an LPK25's presets
 /// pick one), so channel 10 there is keys like any other and plays the picked track (#5283).
 const PAD_DEVICES: [&str; 6] = ["MPK", "MPD", "Launchkey", "MiniLab", "nanoPAD", "LPD"];
+/// The synth's eight knobs: CC 70–77 (the "sound controllers", an MPK Mini mk3's knobs) from any input
+const KNOBS: u8 = 70;
+/// Inputs whose knobs send CC 1–8 instead (an MPK Mini mk2), by their port's name with only its letters and digits,
+/// lowercased. Elsewhere CC 1 is a mod wheel and 2–8 breath, foot, volume and the like, so a keyboard playing mustn't
+/// turn the synth with them (#5286).
+const LOW_KNOB_DEVICES: [&str; 2] = ["mpkmini2", "mpkminimkii"];
 
 #[derive(Debug, Clone, Copy)]
 pub enum MidiMsg {
@@ -28,10 +34,12 @@ pub enum MidiMsg {
         key: u8,
         pad: bool,
     },
+    /// `knob`: which of the synth's eight knobs it turns (0–7), if it is one of them on this input
     Cc {
         ch: u8,
         cc: u8,
         value: u8,
+        knob: Option<u8>,
     },
 }
 
@@ -44,9 +52,23 @@ pub fn has_pads(port: &str) -> bool {
     PAD_DEVICES.iter().any(|w| port.to_lowercase().contains(&w.to_lowercase()))
 }
 
-/// A message from an input; `pads`: whether that input has pads (has_pads). Program changes, pitch bend and the rest
+pub fn has_low_knobs(port: &str) -> bool {
+    let name: String = port.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
+    LOW_KNOB_DEVICES.iter().any(|w| name.contains(w))
+}
+
+/// Which knob a control change turns, if any; `low`: the input's knobs send CC 1–8 (has_low_knobs)
+pub fn knob(cc: u8, low: bool) -> Option<u8> {
+    match cc {
+        c if (KNOBS..KNOBS + 8).contains(&c) => Some(c - KNOBS),
+        c if low && (1..=8).contains(&c) => Some(c - 1),
+        _ => None,
+    }
+}
+
+/// A message from an input; `pads`: whether that input has pads (has_pads), `low`: whether its knobs send CC 1–8. Program changes, pitch bend and the rest
 /// are left out: a keyboard's preset button sends a program change, and it mustn't change the track's sound.
-pub fn parse(bytes: &[u8], pads: bool) -> Option<MidiMsg> {
+pub fn parse(bytes: &[u8], pads: bool, low: bool) -> Option<MidiMsg> {
     let (&status, rest) = bytes.split_first()?;
     let ch = status & 0x0f;
     let pad = pads && ch == PAD_CHANNEL;
@@ -54,7 +76,7 @@ pub fn parse(bytes: &[u8], pads: bool) -> Option<MidiMsg> {
         (0x90, [key, 0, ..]) => Some(MidiMsg::NoteOff { ch, key: *key, pad }),
         (0x90, [key, vel, ..]) => Some(MidiMsg::NoteOn { ch, key: *key, vel: *vel, pad }),
         (0x80, [key, ..]) => Some(MidiMsg::NoteOff { ch, key: *key, pad }),
-        (0xb0, [cc, value, ..]) => Some(MidiMsg::Cc { ch, cc: *cc, value: *value }),
+        (0xb0, [cc, value, ..]) => Some(MidiMsg::Cc { ch, cc: *cc, value: *value, knob: knob(*cc, low) }),
         _ => None,
     }
 }
@@ -86,11 +108,12 @@ pub fn watch(tx: Sender<MidiEvent>) {
                 let Some(port) = input.ports().get(*i).cloned() else { continue };
                 let tx = tx.clone();
                 let pads = has_pads(name);
+                let low = has_low_knobs(name);
                 let conn = input.connect(
                     &port,
                     "nightstudio-in",
                     move |_, bytes, _| {
-                        if let Some(m) = parse(bytes, pads) {
+                        if let Some(m) = parse(bytes, pads, low) {
                             let _ = tx.send(MidiEvent::Msg(m));
                         }
                     },
@@ -121,17 +144,41 @@ mod tests {
     fn pads_only_on_a_device_that_has_them() {
         assert!(has_pads("MPK mini 3:MPK mini 3 MIDI 1 20:0"));
         assert!(!has_pads("LPK25 mk2:LPK25 mk2 MIDI 1 24:0"));
-        let on = |ch: u8, pads| parse(&[0x90 | ch, 60, 100], pads);
+        let on = |ch: u8, pads| parse(&[0x90 | ch, 60, 100], pads, false);
         assert!(matches!(on(9, true), Some(MidiMsg::NoteOn { pad: true, .. })));
         for ch in [0, 1, 9, 15] {
             assert!(matches!(on(ch, false), Some(MidiMsg::NoteOn { pad: false, key: 60, vel: 100, .. })));
         }
-        assert!(matches!(parse(&[0x99, 60, 0], true), Some(MidiMsg::NoteOff { pad: true, .. })));
+        assert!(matches!(parse(&[0x99, 60, 0], true, false), Some(MidiMsg::NoteOff { pad: true, .. })));
     }
 
     #[test]
     fn program_change_is_left_out() {
-        assert!(parse(&[0xc0, 5], false).is_none());
-        assert!(parse(&[0xc9, 5], true).is_none());
+        assert!(parse(&[0xc0, 5], false, false).is_none());
+        assert!(parse(&[0xc9, 5], true, false).is_none());
+    }
+
+    #[test]
+    fn a_mod_wheel_turns_no_knob() {
+        let lpk = "LPK25 mk2:LPK25 mk2 MIDI 1 24:0";
+        let mk3 = "MPK mini 3:MPK mini 3 MIDI 1 20:0";
+        let mk2 = "MPKmini2:MPKmini2 MIDI 1 20:0";
+        assert!(!has_low_knobs(lpk) && !has_low_knobs(mk3));
+        assert!(has_low_knobs(mk2) && has_low_knobs("MPK Mini Mk II:MPK Mini Mk II MIDI 1 28:0"));
+        let turn = |cc: u8, port: &str| match parse(&[0xb0, cc, 64], has_pads(port), has_low_knobs(port)) {
+            Some(MidiMsg::Cc { knob, value: 64, .. }) => knob,
+            m => panic!("{m:?}"),
+        };
+        // A mod wheel (CC 1) and CC 2–8 on a keyboard without knobs there, and on an mk3, whose knobs are 70–77
+        for port in [lpk, mk3] {
+            assert_eq!(turn(1, port), None);
+            assert_eq!(turn(8, port), None);
+            assert_eq!(turn(70, port), Some(0));
+            assert_eq!(turn(77, port), Some(7));
+        }
+        assert_eq!(turn(1, mk2), Some(0));
+        assert_eq!(turn(8, mk2), Some(7));
+        assert_eq!(turn(9, mk2), None);
+        assert_eq!(turn(78, mk2), None);
     }
 }

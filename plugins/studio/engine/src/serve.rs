@@ -141,8 +141,8 @@ pub fn run() {
                         }
                         emit(json!({"ev": "midi", "type": "off", "ch": ch, "key": key, "track": to, "beat": beat}));
                     }
-                    MidiMsg::Cc { ch, cc, value } => {
-                        emit(json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value}))
+                    MidiMsg::Cc { ch, cc, value, knob } => {
+                        emit(json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value, "knob": knob}))
                     }
                 }
             }
@@ -296,7 +296,7 @@ mod tests {
 
     // What a note from each input plays, with track 2 picked and track 1 the first drum track (#5283)
     fn plays(port: &str, ch: u8) -> Option<u32> {
-        match midi::parse(&[0x90 | ch, 60, 100], midi::has_pads(port)) {
+        match midi::parse(&[0x90 | ch, 60, 100], midi::has_pads(port), false) {
             Some(MidiMsg::NoteOn { pad, .. }) => route(pad, Some(2), Some(1)),
             _ => None,
         }

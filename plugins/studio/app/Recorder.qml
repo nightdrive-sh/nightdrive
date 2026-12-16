@@ -2,7 +2,8 @@ import QtQuick
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
-// controls. An Akai MPK Mini's eight knobs send CC 70–77 (mk3) or 1–8 (mk2), in the order the synth panel shows.
+// controls. The engine says which of the eight knobs a control change is (an Akai MPK Mini's CC 70–77, or 1–8 on an
+// mk2, where another keyboard's mod wheel is CC 1: #5286), in the order the synth panel shows.
 QtObject {
     id: rec
     required property QtObject song
@@ -30,7 +31,7 @@ QtObject {
     }
 
     function midi(m) {
-        if (m.type === "cc") { knob(m.cc, m.value); return }
+        if (m.type === "cc") { knob(m.knob, m.value); return }
         if (!on || !engine.playing || m.track === null || m.track === undefined) return
         const id = m.ch + ":" + m.key
         if (m.type === "on") {
@@ -60,10 +61,9 @@ QtObject {
 
     property Timer knobIdle: Timer { interval: 700; onTriggered: rec.song.endGesture() }
 
-    function knob(cc, value) {
-        const n = cc >= 70 && cc <= 77 ? cc - 70 : cc >= 1 && cc <= 8 ? cc - 1 : -1
+    function knob(n, value) {
         const t = song.track
-        if (n < 0 || !t || t.kind !== "synth") return
+        if (n === null || n === undefined || n < 0 || n > 7 || !t || t.kind !== "synth") return
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
         const o = {}
