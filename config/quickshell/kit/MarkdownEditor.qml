@@ -33,6 +33,7 @@ import "Markdown.js" as Markdown
 // Pictures (#4141): ![](path) is drawn as the picture, as wide as the text at most, and is one character to the keys.
 // With filePath set, a picture dropped from Files or pasted (⌘V) is copied beside the file (imageDir) and linked where
 // it was put; a click shows it big. MarkdownImages.qml has it all.
+// Tables (#5263) are drawn as tables the same way, and are their Markdown with the cursor in them (MarkdownTables.qml).
 Item {
     id: root
     required property QtObject c
@@ -94,10 +95,12 @@ Item {
     readonly property bool focused: area.activeFocus    // the keyboard is in the text
     // The text has the keys in the window, in front or not (activeFocus goes with the window): AppKeep keeps it
     readonly property bool typing: area.focus
-    readonly property string hoveredLink: area.hoveredLink  // the link under the pointer, as a browser shows its address
+    // the link under the pointer, as a browser shows its address
+    readonly property string hoveredLink: area.hoveredLink || tables.hoveredLink
     readonly property alias saver: saver                // its signals (Notes' discarded), and discard()
     readonly property alias doc: doc                    // its text and keys, for the kit's tests (markdowndoc_test.py)
     readonly property alias images: images              // its pictures' sizes, for the same
+    readonly property alias tables: tables              // its tables' sizes, for the same
 
     function focusText() { if (open) area.forceActiveFocus() }
     // Text put in at the cursor, as if typed (one step of undo)
@@ -317,6 +320,7 @@ Item {
         imageUrl: src => images.url(src)
         imageSize: url => images.size(url)
         imagePaste: s => images.paste(s)
+        tableSize: lines => tables.size(lines)
         // From doc.text itself, not root.dirty: this handler may run before root.text's binding has the change, and a
         // lone change from a saved text (one key, a draft accepted whole) then read dirty as false and never saved by
         // itself (#4158)
@@ -333,11 +337,18 @@ Item {
         // Where links are read from changed (another file): its pictures drawn anew
         onToBaseChanged: { forget(); redraw() }
     }
+    MarkdownTables { id: tables; c: root.c; doc: doc; onLinkClicked: url => root.openLink(url) }
     MarkdownHelp { id: help; doc: doc; onMessage: (text, danger) => root.message(text, danger) }
 
     Timer { id: autosave; interval: root.saveDelay; onTriggered: root.flush() }
-    // The pictures drawn again at the text's new width, once it has settled
-    Timer { id: rewidth; interval: 150; onTriggered: images.redraw() }
+    // The pictures and tables drawn again at the text's new width, once it has settled
+    Timer { id: rewidth; interval: 150; onTriggered: doc.tables.length ? tables.redraw() : images.redraw() }
+    // A link ⌘-clicked: a #tag says so; only the schemes the reading view links (#4775): a file: or smb: address hides
+    // behind its text
+    function openLink(l) {
+        if (l.startsWith("tag:")) root.tagClicked(l.slice(4))
+        else if (l && Markdown.safeUrl(l)) Qt.openUrlExternally(l)
+    }
 
     // fit: the text's height and the room under it, for the app's view to give the editor
     implicitHeight: fit ? area.y + area.implicitHeight + 8 : 0
@@ -403,12 +414,7 @@ Item {
             // ⌘ and a click opens a link (a plain click writes in it); a click on a task box ticks it
             TapHandler {
                 acceptedModifiers: Qt.ControlModifier | Qt.MetaModifier
-                onTapped: ev => {
-                    const l = area.linkAt(ev.position.x, ev.position.y)
-                    if (l.startsWith("tag:")) root.tagClicked(l.slice(4))
-                    // only the schemes the reading view links (#4775): a file: or smb: address hides behind its text
-                    else if (l && Markdown.safeUrl(l)) Qt.openUrlExternally(l)
-                }
+                onTapped: ev => root.openLink(area.linkAt(ev.position.x, ev.position.y))
             }
             TapHandler {
                 acceptedModifiers: Qt.NoModifier

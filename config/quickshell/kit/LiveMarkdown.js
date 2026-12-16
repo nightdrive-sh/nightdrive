@@ -18,8 +18,11 @@
 // whose "!" is drawn as the picture, one character as Qt's <img> is, and the rest hidden, so the cursor and the keys
 // take it as one character (MarkdownMarks.js).
 //
-// Tables, rules and comment lines are shown as the text they are, in the code's font or dimmed: a table's cells can't
-// be laid out without moving its characters. A code block's fences take no room but on the cursor's line, as blank lines.
+// A table (#5263) can't be laid out in the text without moving its characters, so with opts.table it is drawn as a
+// picture is: its first character room as big as the table (a see-through <img>), the rest of its lines hidden with no
+// room, and the app draws the table over that room (MarkdownTables.qml). With the cursor on one of its lines it is the
+// text it is, in the code's font, to be written in; so are rules and comment lines (dimmed). A code block's fences take
+// no room but on the cursor's line, as blank lines.
 
 // The opts: raw (every mark shown, nothing formatted: the file as it is), pending (an empty pair the cursor is in, as
 // ⌘B with nothing selected leaves: { at, mark }, hidden though it holds nothing yet), words (a search's, lower case:
@@ -27,7 +30,7 @@
 // click: Notes picks its notes), image ({ url, size }: a picture's path as the file has it to the address it is
 // read from, "" for one not shown; and its size as it is drawn, [w, h], the room left for it, null for one that
 // can't be read; a picture not shown, or without opts.image, is a link), hideComments (a comment line see-through but
-// on the cursor's)
+// on the cursor's), table ({ size }: a table's lines to its size as drawn, [w, h], or null to show it as text)
 
 function escape(s) { return Syntax.escape(s) }
 
@@ -217,7 +220,7 @@ function layout(lines, cursorLine) {
         } else if (!line.trim()) kind = i === cursorLine ? "text" : "blank"
         else if (Table.starts(lines, i)) {
             const n = Table.length(lines, i)
-            for (let k = 0; k < n; k++) out.push({ kind: "table", block: block + 1 })
+            for (let k = 0; k < n; k++) out.push({ kind: "table", block: block + 1, cat: "table", start: i, count: n })
             block++; last = "table"; i += n - 1
             continue
         }
@@ -266,7 +269,8 @@ function gap(prev, next) {
 function render(md, c, opts) {
     opts = opts || {}
     const lines = md.split("\n")
-    const out = { runs: [], spans: [], atoms: [] }
+    // tables: each { from, to, line, count, md, drawn }: where it is, its lines, and whether it is drawn over its room
+    const out = { runs: [], spans: [], atoms: [], tables: [] }
     const html = []
     const sizes = [0, 22, 19, 17, 15, 14, 14].map(n => Math.round(n * (c.fontScale || 1)))
     const lh = opts.lineHeight ? `line-height:${opts.lineHeight}%; ` : ""
@@ -284,7 +288,7 @@ function render(md, c, opts) {
         else if (lastLine >= 0 && kinds[lastLine].cat === "tasks") below[lastLine] = TASK_ROW
         if (k) lastLine = i
     }
-    let base = 0, levels = []
+    let base = 0, levels = [], drawnTable = null
     for (let i = 0; i < lines.length; base += lines[i].length + 1, i++) {
         const line = lines[i]
         if (opts.raw) { html.push(para("margin-bottom:0px; " + lh, escape(line))); continue }
@@ -299,7 +303,25 @@ function render(md, c, opts) {
         const mono = `font-family:'${c.mono}'; color:${c.accent}; `
         if (k.kind === "fence") { html.push(para(mb + mono + `color:${c.faint}; `, escape(line))); continue }
         if (k.kind === "code") { html.push(para(mb + mono, plain(line, words, c))); continue }
-        if (k.kind === "table") { html.push(para(mb + lh + `font-family:'${c.mono}'; `, plain(line, words, c))); continue }
+        if (k.kind === "table") {
+            if (i === k.start) {
+                const rows = lines.slice(i, i + k.count)
+                const md = rows.join("\n")
+                const cursorIn = opts.cursorLine >= i && opts.cursorLine < i + k.count
+                const size = opts.table && !cursorIn ? opts.table.size(rows) : null
+                out.tables.push({ from: base, to: base + md.length, line: i, count: k.count, md: md, drawn: !!size })
+                drawnTable = size
+                // Its room: the first character as big as the table, the rest of the line with no size
+                if (size) {
+                    html.push(para(mb, `<img src="${BLANK}" width="${size[0]}" height="${size[1]}">`
+                                       + (line.length > 1 ? `<span style="${HIDE}">${escape(line.slice(1))}</span>` : "")))
+                    continue
+                }
+            }
+            if (drawnTable) { html.push(para(mb + "font-size:0.1pt; line-height:100%; ", `<span style="${HIDE}">${escape(line)}</span>`)); continue }
+            html.push(para(mb + lh + `font-family:'${c.mono}'; `, plain(line, words, c)))
+            continue
+        }
         if (k.kind === "rule") { levels = []; html.push(para(mb + lh + `color:${c.faint}; `, escape(line))); continue }
         // A line that is only an HTML comment (Story's draft markers, #4118) reads as a note beside the text, faint and
         // small, shown as it is. With opts.hideComments it is unseen but on the cursor's line, so the cursor never types

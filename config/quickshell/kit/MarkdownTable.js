@@ -51,8 +51,9 @@ function unbroken(html) {
 }
 
 // The table's HTML; inline is Markdown.js's own (bold, code, links inside a cell), c the look for the colours. A row
-// with fewer cells than the header gets empty ones, extra cells are left out, as GitHub does.
-function html(lines, inline, c) {
+// with fewer cells than the header gets empty ones, extra cells are left out, as GitHub does. alone: the table by itself,
+// without the room above it (the editor's, MarkdownTables.qml, which draws it over a room of its own)
+function html(lines, inline, c, alone) {
     const align = aligns(lines[1])
     function row(line, head) {
         const got = cells(line)
@@ -66,8 +67,8 @@ function html(lines, inline, c) {
     }
     const body = lines.slice(2).map(l => row(l, false)).join("")
     // A small empty line above: Qt ignores a table's own top margin, and a heading's would leave it right under it
-    return `<p style="font-size:4px; margin-top:0; margin-bottom:0">&nbsp;</p>`
+    return (alone ? "" : `<p style="font-size:4px; margin-top:0; margin-bottom:0">&nbsp;</p>`)
            + `<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse; border-style:solid; `
-           + `border-color:${c.line}; margin-bottom:8px">`
+           + `border-color:${c.line}; margin-bottom:${alone ? 0 : 8}px">`
            + `<thead>${row(lines[0], true)}</thead>${body}</table>`
 }

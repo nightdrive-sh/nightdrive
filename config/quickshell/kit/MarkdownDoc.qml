@@ -33,6 +33,9 @@ QtObject {
     property var imageSize: null                // a function (its address): its size as drawn, [w, h]
     // A paste: a function (the clipboard's text) that says true when it took it as pictures (MarkdownImages.paste)
     property var imagePaste: null
+    // Tables drawn as tables (#5263): a function (a table's lines) giving its size as drawn, [w, h]; null shows them as
+    // their Markdown. MarkdownTables has it.
+    property var tableSize: null
 
     property string text: ""
     readonly property int cursorPosition: area.cursorPosition
@@ -42,6 +45,7 @@ QtObject {
 
     property var marks: Marks.make([], [])      // where the hidden marks are, as the last render put them
     property var images: []                     // the pictures, as the last render drew them: { from, to, src, url }
+    property var tables: []                     // the tables, the same: { from, to, line, count, md, drawn }
     property var pending: null                  // an empty pair the cursor is in (⌘B with nothing selected): { at, mark }
     property bool rendering: false
     property bool moving: false                 // the cursor is being put somewhere by this, not the user
@@ -87,7 +91,8 @@ QtObject {
         if (a === cur || cursorLine < 0 || cursorLine >= text.split("\n").length) cursorLine = lineOf(cur)
         let r = Live.render(text, c, { raw: raw, pending: pending, lineHeight: lineHeight, cursorLine: cursorLine,
                                          words: words, tags: tags, numbers: numbers, hideComments: hideComments,
-                                         image: imageUrl ? { url: imageUrl, size: imageSize } : null })
+                                         image: imageUrl ? { url: imageUrl, size: imageSize } : null,
+                                         table: tableSize ? { size: tableSize } : null })
         // A selection held over the new text sent Qt looking for its places in the old one ("Position '-1' out of
         // range"): it is put back below anyway
         area.deselect()
@@ -101,6 +106,7 @@ QtObject {
         }
         marks = Marks.make(r.runs, r.spans, r.atoms)
         images = r.atoms || []
+        tables = r.tables || []
         shown = area.getText(0, area.length)
         moving = true
         const n = area.length
@@ -173,8 +179,8 @@ QtObject {
         settleCursor()
         showLine()
     }
-    // A blank line or a code fence takes room only with the cursor on it, and a hidden comment shows only there: drawn
-    // again as the cursor comes or goes, but not while text is selected: the drawn lines stay as they are until the
+    // A blank line or a code fence takes room only with the cursor on it, a hidden comment shows only there, and a table
+    // is its Markdown only there: drawn again as the cursor comes or goes, but not while text is selected: the drawn lines stay as they are until the
     // selection ends (#5004)
     function selectionEnded() { if (!rendering && !moving) showLine() }
     function showLine() {
@@ -186,7 +192,8 @@ QtObject {
     function bare(n) {
         if (n < 0 || raw) return false
         const line = text.split("\n")[n]
-        return line !== undefined && (!line.trim() || /^\s*(```|~~~)/.test(line) || (hideComments && /^\s*<!--.*-->\s*$/.test(line)))
+        return line !== undefined && (!line.trim() || /^\s*(```|~~~)/.test(line) || (hideComments && /^\s*<!--.*-->\s*$/.test(line))
+                                      || tables.some(t => n >= t.line && n < t.line + t.count))
     }
     // The cursor out of a hidden mark (Marks.settle): after the user moved it, or after deleting, which may leave it
     // at a mark's far end ("**ab** |c", ⌫: on after the b, bold)

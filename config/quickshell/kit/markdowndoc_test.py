@@ -201,6 +201,17 @@ ShellRoot {
             out.comments.push(seeThrough())
             ed.hideComments = false
             out.comments.push(hidden < ly("c") - ly("b"), hidden, ly("c") - ly("b"))
+            // Tables drawn as tables (#5263): every character at its place, the table's first one a room as tall as the
+            // table drawn over it, the rest hidden; with the cursor in it, its Markdown
+            const tabled = "a\n\n| x | y |\n|---|:-:|\n| **1** | 2 |\n\nb"
+            ed.load("tables", tabled, 0)
+            const ty = q => d.area.positionToRectangle(tabled.indexOf(q)).y
+            const tableHeight = ed.tables.size(tabled.split("\n").slice(2, 5))[1]
+            out.tables = [d.area.length === tabled.length, d.tables.length, d.tables[0].drawn,
+                          (d.area.text.match(/<img/g) || []).length, Math.round(ty("b") - ty("| x")), Math.round(tableHeight)]
+            ed.moveTo(tabled.indexOf("| **1**") + 2)
+            d.cursorMoved()
+            out.tables.push(d.tables[0].drawn, d.area.length === tabled.length, (d.area.text.match(/<img/g) || []).length)
             // Where a link is read from: the file's folder (base), ./ and ../ from the file's, a web address not at all
             const u = d.imageUrl
             out.urls = [u("a b.png"), u("../up.png"), u("/abs/p.png"), u("https://x.y/p.png"), u("file:///f%%20g.png")]
@@ -439,6 +450,15 @@ class Doc(unittest.TestCase):
         # Every character at its place, the opening marker see-through, the closing one taking less room than shown;
         # with the cursor on the opening one it shows
         self.assertEqual(self.out["comments"][:4], [True, 1, 0, True], self.out["comments"])
+
+    def test_tables_are_drawn_as_tables(self):
+        same, count, drawn, imgs, room, height, drawn_in, same_in, imgs_in = self.out["tables"]
+        self.assertEqual((same, count, drawn, imgs), (True, 1, True, 1))
+        # The line after it below the whole table, with a block's gap and the blank line's nothing
+        self.assertGreaterEqual(room, height)
+        self.assertLess(room - height, 40)
+        self.assertGreater(height, 40)                              # a header and a row, laid out as a table
+        self.assertEqual((drawn_in, same_in, imgs_in), (False, True, 0))
 
     def test_pictures_are_drawn_in_the_text(self):
         p = self.out["pictures"]
