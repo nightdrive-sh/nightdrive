@@ -15,6 +15,7 @@ Canvas {
     property var notes: []
     property var ghosts: []             // the other tracks' notes, [{ notes, color }…], drawn faintly behind in their colours
     property int active: -1             // the note being drawn or moved, lit
+    property var selected: []           // the selected notes' indices (select.js): lit and outlined
     property real loopStart: 0
     property real loopEnd: 0
     property real viewX: 0
@@ -29,6 +30,7 @@ Canvas {
     onGhostsChanged: requestPaint()
     onNoteColorChanged: requestPaint()
     onActiveChanged: requestPaint()
+    onSelectedChanged: requestPaint()
     onPpbChanged: requestPaint()
     onViewXChanged: requestPaint()
     onViewYChanged: requestPaint()
@@ -104,7 +106,10 @@ Canvas {
             }
         }
 
-        // This track's notes: brighter the harder they're played
+        // This track's notes: brighter the harder they're played; the selected ones in the accent, outlined, so they
+        // stand apart from the rest however hard any is played
+        const picked = {}
+        for (const i of selected) picked[i] = true
         for (let i = 0; i < notes.length; i++) {
             const n = notes[i]
             const r = rowOf(n.key)
@@ -112,11 +117,19 @@ Canvas {
             const x = n.t * ppb, nw = Math.max(3, n.len * ppb - 1), y = r * rowH + 1
             if (x > x1 || x + nw < x0 || y > y1 || y + rowH < y0) continue
             const vel = (n.vel === undefined ? 100 : n.vel) / 127
-            ctx.fillStyle = i === active ? c.accent : shade(noteColor, 0.45 + 0.55 * vel)
+            const on = picked[i] === true
+            ctx.fillStyle = i === active || on ? c.accent : shade(noteColor, 0.45 + 0.55 * vel)
             const rad = Math.min(4, nw / 2, (rowH - 2) / 2)
             ctx.beginPath()
             ctx.roundedRect(x, y, nw, rowH - 2, rad, rad)
             ctx.fill()
+            if (on) {
+                ctx.strokeStyle = c.title
+                ctx.lineWidth = 1.5
+                ctx.beginPath()
+                ctx.roundedRect(x + 0.75, y + 0.75, nw - 1.5, rowH - 3.5, rad, rad)
+                ctx.stroke()
+            }
             // The grip at the right end: drag it for a longer or shorter note
             if (!drums && nw > 14) {
                 ctx.fillStyle = "rgba(0,0,0,0.25)"

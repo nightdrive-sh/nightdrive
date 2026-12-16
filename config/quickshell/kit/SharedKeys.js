@@ -98,7 +98,12 @@ const DATA = (
     { "app": "studio", "key": "r",  "what": "Record the MIDI keyboard into the track", "why": "a DAW's record key; a track is renamed by a click on its name" },
     { "app": "studio", "key": "l",  "what": "Take the loop away",      "why": "a roll has nothing to open: l for loop" },
     { "app": "studio", "key": "s",  "what": "Solo the track (m mutes)", "why": "a mixer's mute and solo; notes are marked with the mouse" },
-    { "app": "studio", "key": "⏎",  "what": "Play from the start, or the loop's start", "why": "a DAW's return to zero (Logic's); a roll has nothing to open" }
+    { "app": "studio", "key": "⏎",  "what": "Play from the start, or the loop's start", "why": "a DAW's return to zero (Logic's); a roll has nothing to open" },
+    { "app": "studio", "key": "←",  "what": "With notes selected: move them a grid step earlier (→ later)", "why": "a roll's notes move in time and pitch, as a DAW's arrows do; nothing goes back" },
+    { "app": "studio", "key": "↑",  "what": "With notes selected: move them a step up in the scale", "why": "a DAW's arrows move the selected notes; without a selection ↑ picks a track as before" },
+    { "app": "studio", "key": "↓",  "what": "With notes selected: move them a step down in the scale", "why": "a DAW's arrows move the selected notes; without a selection ↓ picks a track as before" },
+    { "app": "studio", "key": "⇧↑", "what": "With notes selected: move them an octave up", "why": "a DAW's octave key; notes are selected with the mouse, not on the way" },
+    { "app": "studio", "key": "⇧↓", "what": "With notes selected: move them an octave down", "why": "a DAW's octave key; notes are selected with the mouse, not on the way" }
   ]
 }
 // shared-keys-json-end

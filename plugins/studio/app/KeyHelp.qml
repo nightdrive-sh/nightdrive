@@ -2,7 +2,8 @@ import QtQuick
 import "kit/SharedKeys.js" as Shared
 
 // The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml). Studio.qml does what they say: change a key
-// there, and its line here. r, l and s are a DAW's (record, loop, solo): kit/SharedKeys.js lists them as exceptions.
+// there, and its line here. r, l and s are a DAW's (record, loop, solo), and with notes selected the arrows move them:
+// kit/SharedKeys.js lists them as exceptions.
 QtObject {
     readonly property var groups: [
         { title: "Drawing", keys: [
@@ -13,6 +14,19 @@ QtObject {
             ["{Scroll, ⇧ scroll}", "Up and down, left and right"],
             ["{Ctrl scroll}  +  −", "Zoom"],
             ["1 2 3 4", "Grid: 1/4, 1/8, 1/16, 1/32"]] },
+        { title: "Selected notes", keys: [
+            ["{Ctrl drag, middle drag}", "Select the notes in a box"],
+            ["{Ctrl click, middle click}", "Select a note, or take it out"],
+            Shared.like("select", "⌘A", "Select every note on the track"),
+            Shared.like("close", "Esc", "Let them go (or click the empty grid)"),
+            ["{Drag one}", "Move them all, on the grid"],
+            ["← →", "Move them a grid step"],
+            ["↑ ↓", "Move them a step in the scale (on drums, a row)"],
+            ["⇧↑ ⇧↓", "Move them an octave"],
+            Shared.like("delete", "Del  ⌫", "Delete them"),
+            Shared.like("copy", "⌘C", "Copy them"),
+            Shared.like("paste", "⌘V", "Paste at the marker"),
+            ["⌘D", "Duplicate them right after themselves"]] },
         { title: "Playing", keys: [
             ["Space", "Play from the marker, or stop (twice: silence everything)"],
             ["⏎", "Play from the start, or the loop's start (as in Logic)"],
@@ -23,7 +37,7 @@ QtObject {
             Shared.line("move", "Pick a track"),
             ["m  s", "Mute, solo"],
             ["{Right click a track}", "Its menu: mute, solo, rename, duplicate, move, delete"],
-            ["⌘D", "Duplicate the track"],
+            ["⌘D", "Duplicate the track (with notes selected: the notes)"],
             Shared.like("delete", "⌘⌫", "Delete the track (⌘Z: back)")] },
         { title: "Song", keys: [
             Shared.like("undo", "⌘Z  ⌘⇧Z", "Undo, redo"),

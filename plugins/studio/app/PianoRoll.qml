@@ -1,11 +1,15 @@
 import QtQuick
 import "music.js" as Music
+import "select.js" as Select
 
 // The pencil: where notes are drawn. A press on an empty cell makes a note (as long as the last one), dragging right
 // makes it longer and up or down changes its pitch; a press on a note moves it, on its right end resizes it. On a drum
 // track (or with Shift) a drag paints a hit on every cell it passes. The right button erases what it passes, and so
 // does a double click. Every note heard as it is drawn. The changes are made on a copy and become the song's (one undo
 // step) when the button is let go.
+// A Ctrl drag, or a middle-button drag, draws a selection box (#5278); a Ctrl or middle click puts a note in it or takes
+// it out. Dragging a selected note moves them all; the keys (Studio.qml) move, delete, copy and duplicate them through
+// the functions at the end, each one undo step (select.js does the arithmetic).
 Item {
     id: roll
     required property QtObject c
@@ -23,6 +27,9 @@ Item {
     property real playBeat: 0
     property bool playing: false
     property real zoom: 1                   // 1: the whole song fits the width
+    property real marker: 0                 // where ⌘V pastes
+    property var sel: []                    // the selected notes: indices into work, sorted (select.js)
+    property var clip: []                   // what ⌘C copied, from beat 0 (select.js copy): kept across tracks
     signal commit(var notes)
     signal audition(int key, int vel)
     signal seek(real beat)
@@ -42,13 +49,19 @@ Item {
     property var work: track ? track.notes : []
     property int active: -1
     property real lastLen: 1
-    onTrackChanged: if (mode === "") work = track ? track.notes : []
+    // The selection is indices into work: notes that aren't the ones it was made on (an undo, another track, a
+    // recording) let it go, while the roll's own commit, which comes back as the same notes, keeps it
+    onTrackChanged: if (mode === "") {
+        const next = track ? track.notes : []
+        if (sel.length && JSON.stringify(next) !== JSON.stringify(work)) sel = []
+        work = next
+    }
     // Scrolled to the notes only when another track is picked: an edit gives the same track anew, and the view
     // jumping under the pencil after each note would lose the place
     readonly property int trackId: track ? track.id : -1
     onTrackIdChanged: scrollToNotes()
 
-    property string mode: ""                // draw, move, resize, paint, erase
+    property string mode: ""                // draw, move, resize, paint, erase, box, moveSel
     property real grab: 0                   // move: where in the note it was taken, in beats
     property int lastKey: -1
 
@@ -115,6 +128,7 @@ Item {
             rows: roll.rows; rowH: roll.rowH; ppb: roll.ppb
             beats: roll.beats; beatsPerBar: roll.beatsPerBar; grid: roll.grid
             notes: roll.work; ghosts: roll.ghosts; noteColor: roll.noteColor; active: roll.active
+            selected: roll.sel
             loopStart: roll.loopStart; loopEnd: roll.loopEnd
             viewX: flick.contentX; viewY: flick.contentY
             drums: roll.drums
@@ -129,16 +143,36 @@ Item {
             opacity: roll.playing ? 0.9 : 0.45
         }
 
+        // The selection box while it is drawn
+        Rectangle {
+            visible: roll.mode === "box" && pen.boxed
+            x: Math.min(pen.from.x, pen.to.x); y: Math.min(pen.from.y, pen.to.y)
+            width: Math.abs(pen.to.x - pen.from.x); height: Math.abs(pen.to.y - pen.from.y)
+            color: Qt.rgba(roll.c.accent.r, roll.c.accent.g, roll.c.accent.b, 0.12)
+            border.width: 1
+            border.color: roll.c.accent
+        }
+
         MouseArea {
             id: pen
             width: flick.contentWidth; height: flick.contentHeight
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             hoverEnabled: true
             cursorShape: roll.mode === "move" ? Qt.ClosedHandCursor
                        : roll.mode === "resize" || hoverEdge ? Qt.SizeHorCursor
                        : roll.mode === "erase" ? Qt.ForbiddenCursor : Qt.CrossCursor
             property bool hoverEdge: false
             property bool changed: false
+            // A box (or a Ctrl click): where it began, where the pointer is, the selection before it, and whether the
+            // pointer went far enough to be a box rather than a click
+            property point from: Qt.point(0, 0)
+            property point to: Qt.point(0, 0)
+            property var base: []
+            property bool boxed: false
+            // Moving the selection: the notes as they were, and the rows then (a row a note leaves may go)
+            property var origin: []
+            property var rows0: []
+            property int pressRow: 0
 
             function edgeAt(x, y) {
                 const i = roll.noteAt(x, y)
@@ -184,8 +218,19 @@ Item {
                 lastPaintKey = -1
                 roll.lastKey = -1
                 roll.work = roll.work.slice()
-                if (m.button === Qt.RightButton) { roll.mode = "erase"; eraseAt(m.x, m.y); return }
                 const hit = roll.noteAt(m.x, m.y)
+                if (m.button === Qt.MiddleButton || (m.button === Qt.LeftButton && (m.modifiers & Qt.ControlModifier))) {
+                    roll.boxBegin(m.x, m.y)
+                    return
+                }
+                if (m.button === Qt.LeftButton && hit >= 0 && roll.sel.indexOf(hit) >= 0) { roll.moveBegin(hit, m.x, m.y); return }
+                // Anything else works on single notes, whose indices it changes: the selection goes. A click on the
+                // empty grid only lets it go, and draws nothing.
+                if (roll.sel.length) {
+                    roll.sel = []
+                    if (m.button === Qt.LeftButton && hit < 0) return
+                }
+                if (m.button === Qt.RightButton) { roll.mode = "erase"; eraseAt(m.x, m.y); return }
                 if (hit >= 0) {
                     roll.active = hit
                     const n = roll.work[hit]
@@ -209,6 +254,8 @@ Item {
             onPositionChanged: m => {
                 if (roll.mode === "") { hoverEdge = edgeAt(m.x, m.y); return }
                 const b = Math.max(0, m.x / roll.ppb)
+                if (roll.mode === "box") { roll.boxTo(m.x, m.y); return }
+                if (roll.mode === "moveSel") { roll.moveTo(m.x, m.y); return }
                 if (roll.mode === "erase") { eraseAt(m.x, m.y); canvas.requestPaint(); return }
                 if (roll.mode === "paint") { paintAt(m.x, m.y); canvas.requestPaint(); return }
                 const n = roll.work[roll.active]
@@ -230,6 +277,7 @@ Item {
                 roll.work = roll.work.slice()
             }
             onReleased: {
+                if (roll.mode === "box") { roll.boxEnd(); return }
                 const n = roll.work[roll.active]
                 if (n && (roll.mode === "draw" || roll.mode === "resize")) roll.lastLen = n.len
                 if (changed) roll.commit(roll.work)
@@ -237,7 +285,7 @@ Item {
                 roll.active = -1
             }
             onDoubleClicked: m => {
-                if (m.button !== Qt.LeftButton) return
+                if (m.button !== Qt.LeftButton || (m.modifiers & Qt.ControlModifier) || roll.sel.length) return
                 // The first click of the two drew a note or took one: either way the note under the pointer goes
                 eraseAt(m.x, m.y)
                 roll.commit(roll.work)
@@ -258,6 +306,130 @@ Item {
                 }
             }
         }
+    }
+
+    // ---- The selection. The box's functions take the pointer in the roll's content (as pen's events give it); IPC calls
+    // them too, for checks and pictures, as a test window gets keys but no mouse.
+
+    function boxBegin(x, y) {
+        mode = "box"
+        pen.from = Qt.point(x, y)
+        pen.to = pen.from
+        pen.base = sel
+        pen.boxed = false
+    }
+    function boxTo(x, y) {
+        pen.to = Qt.point(x, y)
+        if (Math.abs(x - pen.from.x) + Math.abs(y - pen.from.y) > 4) pen.boxed = true
+        if (!pen.boxed) return
+        const r0 = rowAt(Math.min(pen.from.y, y)), r1 = rowAt(Math.max(pen.from.y, y))
+        const keys = rows.slice(r0, r1 + 1).map(r => r.key)
+        sel = Select.inBox(work, Math.max(0, pen.from.x) / ppb, Math.max(0, x) / ppb, keys)
+    }
+    function boxEnd() {
+        // Not far enough for a box: a click, which takes the note under it in or out
+        if (!pen.boxed) {
+            const hit = noteAt(pen.from.x, pen.from.y)
+            sel = hit >= 0 ? Select.toggle(pen.base, hit) : pen.base
+        }
+        mode = ""
+        pen.boxed = false
+    }
+
+    // Dragging a selected note (i, taken at x, y): the others go with it
+    function moveBegin(i, x, y) {
+        pen.changed = false
+        mode = "moveSel"
+        active = i
+        pen.origin = work.slice()
+        pen.rows0 = rows
+        pen.pressRow = rowAt(y)
+        grab = x / ppb - work[i].t
+        lastKey = -1
+        hear(work[i].key)
+    }
+    // The selected notes after the pointer: the note taken stays under it, snapped to the grid, and all of them go as
+    // many rows up or down as the pointer did. At an edge they stay as a whole (select.js shift).
+    function moveTo(x, y) {
+        const rows0 = pen.rows0, n = pen.origin[active]
+        const t = Math.min(beats - grid, snapNear(Math.max(0, x / ppb) - grab))
+        const dRow = Math.max(0, Math.min(rows0.length - 1, Math.floor(y / rowH))) - pen.pressRow
+        const keyOf = k => {
+            const at = rows0.findIndex(r => r.key === k)
+            return at >= 0 && at + dRow >= 0 && at + dRow < rows0.length ? rows0[at + dRow].key : null
+        }
+        const w = Select.shift(pen.origin, sel, t - n.t, keyOf, beats)
+        if (!w) return
+        work = w
+        hear(w[active].key)
+        pen.changed = true
+    }
+    // Let go: one undo step (pen's onReleased does the same)
+    function moveEnd() {
+        if (pen.changed) commit(work)
+        pen.changed = false
+        mode = ""
+        active = -1
+    }
+
+    function selectAll() { sel = Select.all(work) }
+    function clearSelection() { sel = [] }
+
+    function edit(w, s) {
+        if (!w) return false
+        work = w
+        sel = s === undefined ? sel : s
+        commit(work)
+        return true
+    }
+    // ← →: a grid step
+    function nudge(dir) { edit(Select.shift(work, sel, dir * grid, null, beats)) }
+    // ↑ ↓: a step in the scale (on drums, the next row), or with ⇧ an octave
+    function transpose(dir, octave) {
+        let keyOf
+        if (drums) {
+            if (octave) return
+            keyOf = k => {
+                const i = rows.findIndex(r => r.key === k) - dir
+                return i >= 0 && i < rows.length ? rows[i].key : null
+            }
+        } else if (octave) {
+            keyOf = k => k + 12 * dir >= Music.LOWEST && k + 12 * dir <= Music.HIGHEST ? k + 12 * dir : null
+        } else {
+            const steps = Music.scaleOf(scale).steps
+            keyOf = k => Select.stepKey(k, dir, root, steps, Music.LOWEST, Music.HIGHEST)
+        }
+        if (edit(Select.shift(work, sel, 0, keyOf, beats))) { lastKey = -1; hear(work[sel[0]].key) }
+    }
+    function deleteSelected() { if (sel.length) edit(Select.remove(work, sel), []) }
+    function copySelected() { if (sel.length) clip = Select.copy(work, sel) }
+    function paste() {
+        if (!clip.length) return
+        const r = Select.paste(work, clip, Math.min(marker, beats - grid), beats)
+        edit(r.notes, r.sel)
+    }
+    function duplicateSelected() {
+        if (!sel.length) return
+        const r = Select.duplicate(work, sel, grid, beats)
+        if (r.sel.length) edit(r.notes, r.sel)
+    }
+
+    // For checks over IPC, in beats and keys rather than pixels: the box from (t0, key0) to (t1, key1), let go or not
+    // (a picture of it being drawn), and a drag of the note at (t, key) to (t1, key1)
+    function yOf(key) { return Math.max(0, rows.findIndex(r => r.key === key)) * rowH + rowH / 2 }
+    function testBox(t0, key0, t1, key1, done) {
+        boxBegin(t0 * ppb, yOf(key0))
+        boxTo(t1 * ppb, yOf(key1))
+        if (done) boxEnd()
+    }
+    function testDrag(t, key, t1, key1) {
+        const i = noteAt(t * ppb + 1, yOf(key))
+        if (i < 0 || sel.indexOf(i) < 0) return false
+        const y1 = yOf(key1)
+        moveBegin(i, t * ppb + 1, yOf(key))
+        moveTo(t1 * ppb + 1, y1)
+        moveEnd()
+        return true
     }
 
     // While playing, the view follows the playhead a page at a time

@@ -12,6 +12,7 @@ Item {
     required property QtObject engine
     required property string folder           // where songs are kept (~/Music/Studio)
     readonly property QtObject look: c
+    readonly property Item pianoRoll: roll   // for shell.qml's checks over IPC
     focus: true
 
     AppLook { id: c }
@@ -168,7 +169,14 @@ Item {
     Shortcut { sequences: ["Ctrl+O", "Meta+O"]; onActivated: studio.openSongs() }
     Shortcut { sequences: ["Ctrl+E", "Meta+E"]; onActivated: studio.exportSong() }
     Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: studio.showSettings = !studio.showSettings }
-    Shortcut { sequences: ["Ctrl+D", "Meta+D"]; enabled: !studio.panelOpen; onActivated: song.duplicateTrack(song.picked) }
+    // ⌘D duplicates the selected notes when there are some (#5278), else the track, as before
+    Shortcut {
+        sequences: ["Ctrl+D", "Meta+D"]; enabled: !studio.panelOpen
+        onActivated: roll.sel.length ? roll.duplicateSelected() : song.duplicateTrack(song.picked)
+    }
+    Shortcut { sequences: ["Ctrl+A", "Meta+A"]; enabled: !studio.panelOpen; onActivated: roll.selectAll() }
+    Shortcut { sequences: ["Ctrl+C", "Meta+C"]; enabled: !studio.panelOpen && roll.sel.length > 0; onActivated: roll.copySelected() }
+    Shortcut { sequences: ["Ctrl+V", "Meta+V"]; enabled: !studio.panelOpen && roll.clip.length > 0; onActivated: roll.paste() }
     Shortcut { sequences: ["Ctrl+Backspace", "Meta+Backspace"]; enabled: !studio.panelOpen; onActivated: song.removeTrack(song.picked) }
 
     Keys.onPressed: e => {
@@ -176,6 +184,7 @@ Item {
         if (sheet.shown) { sheet.shown = false; e.accepted = true; return }
         const k = e.key, t = e.text
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { sheet.pressed(e); return }
+        if (roll.sel.length && selectionKey(e)) { e.accepted = true; return }
         if (k === Qt.Key_Space) play()
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) restart()   // a field with focus (a name) takes it first
         else if (k === Qt.Key_Home) { marker = 0; if (!engine.playing) engine.send({ cmd: "locate", beat: 0 }) }
@@ -191,6 +200,17 @@ Item {
         else if (t === "-") roll.zoom = Math.max(1, roll.zoom * 0.8)
         else { sheet.pressed(e); return }
         e.accepted = true
+    }
+
+    // With notes selected, the arrows move them instead of picking a track, and Delete, ⌫ and Esc are theirs (#5278)
+    function selectionKey(e) {
+        const k = e.key, shift = (e.modifiers & Qt.ShiftModifier) !== 0
+        if (k === Qt.Key_Left || k === Qt.Key_Right) roll.nudge(k === Qt.Key_Right ? 1 : -1)
+        else if (k === Qt.Key_Up || k === Qt.Key_Down) roll.transpose(k === Qt.Key_Up ? 1 : -1, shift)
+        else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) roll.deleteSelected()
+        else if (k === Qt.Key_Escape) roll.clearSelection()
+        else return false
+        return true
     }
 
     // ---- The window
@@ -266,6 +286,7 @@ Item {
                 loopEnd: studio.project ? studio.project.loopEnd : 0
                 playBeat: studio.engine.playing ? studio.engine.beat : studio.marker
                 playing: studio.engine.playing
+                marker: studio.marker
                 onCommit: notes => song.setNotes(song.picked, notes)
                 onAudition: (key, vel) => studio.audition(key, vel)
                 onSeek: b => { studio.marker = b; if (studio.engine.playing) studio.engine.send({ cmd: "locate", beat: b }) }
