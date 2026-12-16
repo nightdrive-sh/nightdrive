@@ -38,21 +38,21 @@ Item {
     readonly property var nearest: synth ? Presets.nearest(synth, presets, macros, fm ? "fm" : "synth")
                                          : ({ name: "", exact: false })
     readonly property var knobList: fm ? [
-        { k: "bell", label: "Bell", from: "Harmonic", to: "Bell", reset: 0 },
-        { k: "length", label: "Length", from: "Short", to: "Long", reset: 0.55 },
-        { k: "width", label: "Width", from: "Thin", to: "Wide", reset: 0.35 },
-        { k: "motion", label: "Motion", from: "Still", to: "Wobbly", reset: 0.25 },
-        { k: "bite", label: "Bite", from: "Soft", to: "Hard", reset: 0.55 },
-        { k: "glide", label: "Glide", from: "None", to: "Slow", reset: 0, more: true }
+        { k: "bell", label: "Bell", reset: 0 },
+        { k: "length", label: "Length", reset: 0.55 },
+        { k: "width", label: "Width", reset: 0.35 },
+        { k: "motion", label: "Motion", reset: 0.25 },
+        { k: "bite", label: "Bite", reset: 0.55 },
+        { k: "glide", label: "Glide", reset: 0, more: true }
     ] : [
-        { k: "wave", label: "Wave", from: "Smooth", to: "Buzzy", reset: 0.67 },
-        { k: "length", label: "Length", from: "Short", to: "Long", reset: 0.5 },
-        { k: "width", label: "Width", from: "Thin", to: "Wide", reset: 0.3 },
-        { k: "motion", label: "Motion", from: "Still", to: "Wobbly", reset: 0 },
-        { k: "bite", label: "Bite", from: "Clean", to: "Snappy", reset: 0.3 },
-        { k: "sub", label: "Sub", from: "None", to: "Deep", reset: 0, more: true },
-        { k: "resonance", label: "Resonance", from: "Soft", to: "Ringing", reset: 0.2, more: true },
-        { k: "glide", label: "Glide", from: "None", to: "Slow", reset: 0, more: true }
+        { k: "wave", label: "Wave", reset: 0.67 },
+        { k: "length", label: "Length", reset: 0.5 },
+        { k: "width", label: "Width", reset: 0.3 },
+        { k: "motion", label: "Motion", reset: 0 },
+        { k: "bite", label: "Bite", reset: 0.3 },
+        { k: "sub", label: "Sub", reset: 0, more: true },
+        { k: "resonance", label: "Resonance", reset: 0.2, more: true },
+        { k: "glide", label: "Glide", reset: 0, more: true }
     ]
     function indexOf(name) {
         for (let i = 0; i < presets.length; i++) if (presets[i].name === name) return i
@@ -134,11 +134,8 @@ Item {
                         required property var modelData
                         visible: !modelData.more || panel.more
                         width: knobs.knobWidth
-                        // Two rows (More in a narrower window) fit the panel's height only a little smaller
-                        size: knobs.oneRow ? 50 : 44
-                        topPad: knobs.oneRow ? 8 : 0
                         c: panel.c
-                        label: modelData.label; from: modelData.from; to: modelData.to; reset: modelData.reset
+                        label: modelData.label; reset: modelData.reset
                         value: panel.synth ? panel.synth[modelData.k] : 0
                         ghost: panel.ghosts[modelData.k] !== undefined ? panel.ghosts[modelData.k] : -1
                         onStarted: panel.started()

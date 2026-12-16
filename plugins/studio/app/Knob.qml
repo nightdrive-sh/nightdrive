@@ -3,8 +3,8 @@ import QtQuick.Shapes
 import qs
 
 // A round control for an amount (how long, how wide, how much reverb), where a slider's length would only take room:
-// an arc from lower left to lower right, its name under it, and what it does at either end in plain words ("Short ·
-// Long"). Drag up or down to turn it (⇧ for fine steps), scroll, or click on the arc to go straight there; a double
+// an arc from lower left to lower right and its name under it (no words for either end: #5311 took them away as
+// clutter, the name and the turn say enough). Drag up or down to turn it (⇧ for fine steps), scroll, or click on the arc to go straight there; a double
 // click puts it back to its default. The value shows in the middle while the pointer is on it. started and finished
 // frame a turn (one undo step), moved comes on every change, as MacroSlider's. `ghost` (0–1, or -1 for none) is where a
 // MIDI keyboard's knob is while it hasn't caught the value yet (Recorder.qml's pick-up): a faint ring on the arc there.
@@ -13,8 +13,6 @@ Item {
     id: knob
     required property QtObject c
     property string label
-    property string from: ""
-    property string to: ""
     property real value: 0
     property real reset: 0.5
     property color fill: c.primary
@@ -27,8 +25,8 @@ Item {
     signal started()
     signal finished()
     objectName: "knob:" + label            // shell.qml's turnKnob finds it by its name (checks over IPC)
-    implicitWidth: Math.max(size + 24, ends.implicitWidth + 4, name.implicitWidth + 4)
-    implicitHeight: topPad + size + 5 + name.implicitHeight + (ends.visible ? 3 + ends.implicitHeight : 0)
+    implicitWidth: Math.max(size + 24, name.implicitWidth + 4)
+    implicitHeight: topPad + size + 5 + name.implicitHeight
 
     // A full turn of the drag: 160 px from one end to the other, four times that with ⇧
     readonly property real dragSpan: 160
@@ -137,16 +135,6 @@ Item {
         font.family: knob.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
         color: knob.active ? knob.c.title : knob.c.text
     }
-    Text {
-        id: ends
-        visible: knob.from !== "" || knob.to !== ""
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: name.bottom; anchors.topMargin: 3
-        text: knob.from + " · " + knob.to
-        font.family: knob.c.font; font.pixelSize: Theme.size.caption
-        color: knob.c.faint
-    }
-
     MouseArea {
         id: area
         anchors.fill: parent

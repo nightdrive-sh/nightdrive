@@ -94,14 +94,14 @@ AppPanel {
                 spacing: 10
                 Knob {
                     width: 82
-                    c: panel.c; label: "Room"; from: "Small"; to: "Hall"; reset: 0.6
+                    c: panel.c; label: "Room"; reset: 0.6
                     value: panel.project ? panel.project.reverb.size : 0
                     onStarted: panel.started(); onFinished: panel.finished()
                     onMoved: v => panel.setFx("reverb", "size", v)
                 }
                 Knob {
                     width: 82
-                    c: panel.c; label: "Tone"; from: "Warm"; to: "Airy"; reset: 0.5
+                    c: panel.c; label: "Tone"; reset: 0.5
                     value: panel.project ? panel.project.reverb.tone : 0
                     onStarted: panel.started(); onFinished: panel.finished()
                     onMoved: v => panel.setFx("reverb", "tone", v)
@@ -131,14 +131,14 @@ AppPanel {
                 spacing: 10
                 Knob {
                     width: 82
-                    c: panel.c; label: "Repeats"; from: "One"; to: "Many"; reset: 0.35
+                    c: panel.c; label: "Repeats"; reset: 0.35
                     value: panel.project ? panel.project.delay.feedback / 0.9 : 0
                     onStarted: panel.started(); onFinished: panel.finished()
                     onMoved: v => panel.setFx("delay", "feedback", v * 0.9)
                 }
                 Knob {
                     width: 82
-                    c: panel.c; label: "Tone"; from: "Dark"; to: "Bright"; reset: 0.5
+                    c: panel.c; label: "Tone"; reset: 0.5
                     value: panel.project ? panel.project.delay.tone : 0
                     onStarted: panel.started(); onFinished: panel.finished()
                     onMoved: v => panel.setFx("delay", "tone", v)

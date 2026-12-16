@@ -21,12 +21,12 @@ Flow {
     // The engine's defaults (project.rs SoundParams): the instrument as the SoundFont plays it
     readonly property var defaults: ({ bright: 1, resonance: 0, attack: 0, release: 0, drive: 0, tune: 0.5 })
     readonly property var list: [
-        { k: "bright", label: "Brightness", from: "Dark", to: "Open" },
-        { k: "resonance", label: "Resonance", from: "Soft", to: "Ringing" },
-        { k: "attack", label: "Attack", from: "As is", to: "Slow" },
-        { k: "release", label: "Release", from: "As is", to: "Long" },
-        { k: "drive", label: "Drive", from: "Clean", to: "Dirty" },
-        { k: "tune", label: "Tune", from: "Flat", to: "Sharp" }
+        { k: "bright", label: "Brightness" },
+        { k: "resonance", label: "Resonance" },
+        { k: "attack", label: "Attack" },
+        { k: "release", label: "Release" },
+        { k: "drive", label: "Drive" },
+        { k: "tune", label: "Tune" }
     ]
     function valueOf(k) { return knobs.sound && knobs.sound[k] !== undefined ? knobs.sound[k] : knobs.defaults[k] }
 
@@ -41,7 +41,7 @@ Flow {
             // it shows as resting until Brightness comes down
             opacity: modelData.k === "resonance" && knobs.valueOf("bright") >= 1 ? 0.45 : 1
             c: knobs.c
-            label: modelData.label; from: modelData.from; to: modelData.to
+            label: modelData.label
             reset: knobs.defaults[modelData.k]
             value: knobs.valueOf(modelData.k)
             ghost: knobs.ghosts[modelData.k] !== undefined ? knobs.ghosts[modelData.k] : -1

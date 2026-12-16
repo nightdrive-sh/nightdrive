@@ -17,10 +17,10 @@ RowLayout {
 
     // Each knob's 0–1 is mapped onto its value's own range (volume goes past 1 for a little headroom)
     readonly property var list: [
-        { k: "volume", label: "Volume", from: "Silent", to: "Loud", reset: 0.8, min: 0, max: 1.2 },
-        { k: "pan", label: "Pan", from: "Left", to: "Right", reset: 0, min: -1, max: 1, centred: true },
-        { k: "reverb", label: "Reverb", from: "Dry", to: "Far", reset: 0.15, min: 0, max: 1 },
-        { k: "delay", label: "Delay", from: "None", to: "Echoes", reset: 0, min: 0, max: 1 }
+        { k: "volume", label: "Volume", reset: 0.8, min: 0, max: 1.2 },
+        { k: "pan", label: "Pan", reset: 0, min: -1, max: 1, centred: true },
+        { k: "reverb", label: "Reverb", reset: 0.15, min: 0, max: 1 },
+        { k: "delay", label: "Delay", reset: 0, min: 0, max: 1 }
     ]
     function shown(k, v) {
         if (k !== "pan") return String(Math.round(v * 100))
@@ -28,13 +28,13 @@ RowLayout {
         return (v < 0 ? "L" : "R") + Math.round(Math.abs(v) * 100)
     }
 
-    // Room above the knobs and between their rows, so the words under the first don't touch the second (#5311)
+    // The knobs the size of the sound's beside them, their tops on one line with the sound's (Knob's own topPad), and
+    // room between the rows (#5311)
     GridLayout {
         Layout.alignment: Qt.AlignTop
-        Layout.topMargin: 16
         columns: 2
         columnSpacing: 10
-        rowSpacing: 22
+        rowSpacing: 16
         Repeater {
             model: strip.list
             delegate: Knob {
@@ -42,12 +42,10 @@ RowLayout {
                 readonly property real span: modelData.max - modelData.min
                 readonly property real raw: strip.track ? strip.track[modelData.k] : modelData.reset
                 Layout.preferredWidth: 86
-                size: 44
-                topPad: 0
                 c: strip.c
                 fill: strip.c.dim
                 centred: modelData.centred === true
-                label: modelData.label; from: modelData.from; to: modelData.to
+                label: modelData.label
                 reset: (modelData.reset - modelData.min) / span
                 value: (raw - modelData.min) / span
                 valueText: strip.shown(modelData.k, raw)

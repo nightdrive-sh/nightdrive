@@ -469,7 +469,9 @@ Item {
                     MixStrip {
                         Layout.fillWidth: false
                         Layout.preferredWidth: implicitWidth
-                        Layout.fillHeight: true
+                        // At the top, so its knobs' tops are on one line with the sound's (a layout of no filling
+                        // child is only its own height, and was centred)
+                        Layout.alignment: Qt.AlignTop
                         c: studio.look
                         track: studio.track
                         onEdit: changes => song.setTrack(song.picked, changes)
