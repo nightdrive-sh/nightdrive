@@ -74,6 +74,7 @@ NotificationStack 1.0 NotificationStack.qml
 Bar 1.0 Bar.qml
 BarModule 1.0 BarModule.qml
 BarText 1.0 BarText.qml
+BarDot 1.0 BarDot.qml
 BarOverflow 1.0 BarOverflow.qml
 MenuSection 1.0 MenuSection.qml
 MenuNote 1.0 MenuNote.qml

@@ -1,9 +1,13 @@
 #!/bin/bash
-# A top bar module's state as the bar reads it: one line of JSON {icon, text, class} (format: modules.jsonc).
-#   emit ICON TEXT [CLASS]        as a command (no icon and no text = hidden)
+# A top bar module's state as the bar reads it: one line of JSON {icon, text, class[, dot]} (format: modules.jsonc).
+#   emit ICON TEXT [CLASS] [DOT]  as a command (no icon and no text = hidden)
 #   . ~/.config/topbar/scripts/emit   sourced: defines emit() for a status script (scripts/status, a plugin's status)
+# DOT puts the bar's dot (BarDot.qml) on the icon, for something that waits for you: a count (how many unread; shown in
+# the "…" menu when the module is tucked there) or any other word for none. A dot, not the number, so the icon's width
+# doesn't change and the icons beside it stay put (#5281). Empty or 0: no dot.
 emit() {
-  jq -nc --arg i "$1" --arg t "$2" --arg c "${3:-}" '{icon: $i, text: $t, class: $c}'
+  jq -nc --arg i "$1" --arg t "$2" --arg c "${3:-}" --arg d "${4:-}" '{icon: $i, text: $t, class: $c}
+    + (if $d == "" or $d == "0" then {} elif ($d | test("^[0-9]+$")) then {dot: ($d | tonumber)} else {dot: true} end)'
 }
 [[ ${BASH_SOURCE[0]} == "$0" ]] && emit "$@"
 true

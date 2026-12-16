@@ -109,7 +109,8 @@ case $kind in
     f=$HOME/.local/state/nightdrive/reminders-open.json
     n=0
     [[ -f $f ]] && n=$(jq -r '.reminders | length' "$f" 2>/dev/null)
-    emit menu "$( (( ${n:-0} > 0 )) && echo "$n")" ;;
+    # The bar's dot while there are some, not the count (#5281): the icon keeps its width; the menu lists them
+    emit menu "" "" "${n:-0}" ;;
   hub)
     # Only while Hub sync has stopped because another Hub answers at its address (#4348, config/hub/lib/cli.py): a click
     # opens Settings › Hub, whose Use the new Hub… row joins it again after showing whose machine it is

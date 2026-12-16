@@ -28,7 +28,7 @@ It comes as a banner at the top of the screen with a sound, apart from the notif
 - **Later** waits again: 15 minutes, 1 hour or tomorrow at 9:00.
 - **A two-finger swipe** closes the banner without Done. It comes back once in an hour, then at the next login, then
   only in the lists.
-- **The open ones** are first in the Notifications menu, counted on its icon, and under Open in Tools › Remind (Enter
+- **The open ones** are first in the Notifications menu, a red dot on its icon while there are any, and under Open in Tools › Remind (Enter
   twice: Done).
 - **Make a task** (with Tasks on) turns it into a task due today.
 - **The waiting ones** are in Tools › Remind too: Enter twice cancels one.

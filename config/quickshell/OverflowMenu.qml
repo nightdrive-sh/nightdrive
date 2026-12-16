@@ -25,7 +25,8 @@ Column {
                 // a number)
                 icon: TopBar.moduleGlyph(modelData.def)
                 label: TopBar.moduleLabel(modelData.def)
-                detail: st && st.text ? st.text : ""
+                // Its text, or the count its dot stands for (Inbox's unread: the bar shows only the dot, #5281)
+                detail: !st ? "" : st.text ? st.text : typeof st.dot === "number" ? String(st.dot) : ""
                 interactive: modelData.menu !== "" || !!modelData.def.click
                 // A module whose left click is a command (modules.jsonc "click") runs it here too
                 onClicked: {

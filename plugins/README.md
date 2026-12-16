@@ -130,16 +130,18 @@ explains every key), with a few differences:
 ```
 
 `status` is an executable script in the folder (the module runs it without a `status` key). It prints one line of JSON,
-`{"icon": "inbox", "text": "2", "class": "active"}`: the icon is a Lucide name (or `pack:name` from Iconify, or the name
+`{"icon": "inbox", "text": "", "class": "active", "dot": 2}`: the icon is a Lucide name (or `pack:name` from Iconify, or the name
 of an SVG in the plugin's `icons/`, drawn in `currentColor`: Tailscale's shield), the text comes after it, and the class is one of `off` (dimmed), `warning`, `critical`, `active` (highlighted), `pulse` (highlighted, the icon fading in and out: something in progress) or `stale`.
-`"dot": true` adds a small red dot to the icon, for something that waits for you. No icon and no text hides the module. The shared helper prints that line:
+`"dot"` (`true`, or the count it stands for) puts the bar's small red dot on the icon's corner, for something that waits
+for you: unread messages, things from the phone (`BarDot.qml`). Use it rather than a count in the text, which widens the
+icon and moves every icon beside it; the count shows in the "…" menu when the module is tucked away there. No icon and no text hides the module. The shared helper prints that line:
 
 ```bash
 #!/bin/bash
-. ~/.config/topbar/scripts/emit          # emit ICON TEXT [CLASS]
+. ~/.config/topbar/scripts/emit          # emit ICON TEXT [CLASS] [DOT]
 systemctl --user -q is-active ferry.service || { emit inbox "" off; exit; }
 n=$(jq '[.items[]? | select(.to == "computer" and (.seen | not))] | length' ~/.local/share/ferry/items.json 2>/dev/null)
-if (( ${n:-0} > 0 )); then emit inbox "$n" active; else emit inbox ""; fi
+if (( ${n:-0} > 0 )); then emit inbox "" active "$n"; else emit inbox ""; fi
 ```
 
 Keep it fast and quiet: it runs every `interval` seconds. `qs ipc call bar refreshModule ferry` (or

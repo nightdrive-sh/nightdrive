@@ -1,7 +1,7 @@
 #!/bin/bash
-# Ferry's top bar module (module.jsonc): highlighted with a count while things from the phone wait unseen (opening the
-# menu sees them); dimmed while its server isn't running
+# Ferry's top bar module (module.jsonc): highlighted with the bar's dot while things from the phone wait unseen (opening
+# the menu sees them; a dot, not the count, keeps the icon's width, #5281); dimmed while its server isn't running
 . ~/.config/topbar/scripts/emit
 systemctl --user -q is-active ferry.service || { emit inbox "" off; exit; }
 n=$(jq '[.items[]? | select(.to == "computer" and (.seen | not))] | length' "${XDG_DATA_HOME:-$HOME/.local/share}/ferry/items.json" 2>/dev/null)
-if (( ${n:-0} > 0 )); then emit inbox "$n" active; else emit inbox ""; fi
+if (( ${n:-0} > 0 )); then emit inbox "" active "$n"; else emit inbox ""; fi

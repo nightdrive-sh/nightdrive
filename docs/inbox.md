@@ -27,8 +27,8 @@ the number. **Make a task** (`⇧T`) opens Tasks' New task with the message's ti
 the message's text as its note and its pictures as attachments. The message then shows the task's number, and is
 archived too unless you turn off *Archive the message* there.
 
-The top bar shows a mailbox: its flag up and how many while some are unread, its flag down once all are read (Settings › Top bar › Items
-hides it). A click opens its menu: the newest messages, unread ones marked; a click on one opens Inbox on it, and Open
+The top bar shows a mailbox: its flag up and a red dot while some are unread, its flag down once all are read (Settings › Top bar › Items
+hides it). A click opens its menu: how many are unread, the newest messages, unread ones marked; a click on one opens Inbox on it, and Open
 Inbox the whole window. Nothing more: no sound, no pop-up.
 
 ## The command
