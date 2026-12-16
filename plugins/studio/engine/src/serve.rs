@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 // The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
 // they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
 pub const PROTOCOL: u32 = 1;
+use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
@@ -102,6 +103,9 @@ pub fn run() {
 
     let mut target: Option<u32> = None;
     let mut drum_target: Option<u32> = None;
+    // The track each held key went down on: its key up goes there, though another track was picked meanwhile, or the
+    // first track's note would sound on (a synth with a long Length)
+    let mut held: HashMap<(u8, u8), Option<u32>> = HashMap::new();
     let mut was_playing = false;
     let mut last_peak = Instant::now();
     for input in rx {
@@ -122,6 +126,7 @@ pub fn run() {
                 let to = |pad: bool| route(pad, target, drum_target);
                 match m {
                     MidiMsg::NoteOn { ch, key, vel, pad } => {
+                        held.insert((ch, key), to(pad));
                         if let Some(track) = to(pad) {
                             control.send(Cmd::NoteOn { track, key, vel, secs: None });
                         }
@@ -130,10 +135,11 @@ pub fn run() {
                         );
                     }
                     MidiMsg::NoteOff { ch, key, pad } => {
-                        if let Some(track) = to(pad) {
+                        let to = key_up(&mut held, ch, key, to(pad));
+                        if let Some(track) = to {
                             control.send(Cmd::NoteOff { track, key });
                         }
-                        emit(json!({"ev": "midi", "type": "off", "ch": ch, "key": key, "track": to(pad), "beat": beat}));
+                        emit(json!({"ev": "midi", "type": "off", "ch": ch, "key": key, "track": to, "beat": beat}));
                     }
                     MidiMsg::Cc { ch, cc, value } => {
                         emit(json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value}))
@@ -162,6 +168,11 @@ fn route(pad: bool, target: Option<u32>, drum_target: Option<u32>) -> Option<u32
     } else {
         target
     }
+}
+
+/// Where a key going up sends its note-off: the track it went down on (held), else where it would play now
+fn key_up(held: &mut HashMap<(u8, u8), Option<u32>>, ch: u8, key: u8, now: Option<u32>) -> Option<u32> {
+    held.remove(&(ch, key)).unwrap_or(now)
 }
 
 fn handle(
@@ -298,6 +309,15 @@ mod tests {
         for ch in [0, 3, 9] {
             assert_eq!(plays(lpk, ch), Some(2), "channel {}", ch + 1);
         }
+    }
+
+    #[test]
+    fn a_key_held_across_a_pick_lets_go_of_the_track_it_played() {
+        let mut held = HashMap::new();
+        held.insert((0, 60), Some(2));
+        // Track 3 picked while the key is down: the note-off still goes to 2, and only once
+        assert_eq!(key_up(&mut held, 0, 60, Some(3)), Some(2));
+        assert_eq!(key_up(&mut held, 0, 60, Some(3)), Some(3));
     }
 
     #[test]
