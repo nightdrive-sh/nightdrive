@@ -11,7 +11,8 @@ use std::io::BufReader;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// Where a SoundFont is looked for, first found wins: STUDIO_SOUNDFONT, any .sf2 in Studio's folder (a user's own
+/// Where a SoundFont is looked for, first found wins: STUDIO_SOUNDFONT, any .sf2 in Studio's folder (GeneralUser GS,
+/// which the window offers to download (soundfont_get.py), or a user's own
 /// choice), then the distributions' General MIDI sets (Fedora: fluid-soundfont-gm; Ubuntu: the same name).
 fn candidates() -> Vec<PathBuf> {
     let mut out = Vec::new();
@@ -43,6 +44,8 @@ const SAMPLED_GAIN: f32 = 3.0;
 pub struct SoundBank {
     pub font: Arc<SoundFont>,
     pub name: String,
+    /// The file it was read from, links followed: the window offers a better one only over the system's
+    pub path: PathBuf,
 }
 
 impl SoundBank {
@@ -51,8 +54,11 @@ impl SoundBank {
             let Ok(f) = File::open(&p) else { continue };
             match SoundFont::new(&mut BufReader::new(f)) {
                 Ok(font) => {
-                    let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-                    return Some(SoundBank { font: Arc::new(font), name });
+                    // Fedora's default.sf2 is a link to FluidR3_GM.sf2: the name shown is the file's own. The path stays
+                    // as found, so one linked into Studio's folder is still the user's own there.
+                    let real = std::fs::canonicalize(&p).unwrap_or_else(|_| p.clone());
+                    let name = real.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                    return Some(SoundBank { font: Arc::new(font), name, path: p });
                 }
                 Err(e) => eprintln!("nightstudio-engine: {} is not a SoundFont I can read: {e:?}", p.display()),
             }

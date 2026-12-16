@@ -65,6 +65,10 @@ Item {
         }
         function onExported(path) { studio.say("Exported " + path) }
         function onFailed(message) { studio.say(message, true) }
+        function onRebanked() {
+            if (song.project) studio.engine.send({ cmd: "project", project: song.project })
+            studio.say(studio.engine.soundfont ? "Instruments now play from " + studio.engine.soundfont : "No SoundFont found", !studio.engine.soundfont)
+        }
         function onMidi(m) { recorder.midi(m) }
     }
     Timer {
@@ -352,6 +356,7 @@ Item {
                         kits: studio.engine.kits
                         programs: studio.engine.programs
                         soundfont: studio.engine.soundfont
+                        engine: studio.engine
                         playing: studio.engine.playing
                         onEdit: changes => song.setTrack(song.picked, changes)
                         onEditSound: changes => song.setSound(song.picked, changes)

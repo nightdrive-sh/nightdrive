@@ -45,6 +45,13 @@ impl Control {
         Control { tx: ends.tx, trash: ends.trash, sr, bank, keys: HashMap::new() }
     }
 
+    /// A SoundFont downloaded or put in Studio's folder: every track's instrument is built again with it when the
+    /// window sends the project next (keys forgotten), so a song plays on at once with the new sounds
+    pub fn set_bank(&mut self, bank: Option<Arc<SoundBank>>) {
+        self.bank = bank;
+        self.keys.clear();
+    }
+
     /// Drops what the audio thread gave back
     pub fn sweep(&self) {
         while self.trash.try_recv().is_ok() {}
@@ -134,5 +141,33 @@ mod tests {
         control.set_project(&two);
         engine.render(&mut l, &mut r);
         assert_eq!(engine.track_ids(), vec![1, 9]);
+    }
+
+    /// Whether each track of the Tracks command sent came with a new instrument
+    fn news(rx: &std::sync::mpsc::Receiver<Cmd>) -> Vec<bool> {
+        let mut out = Vec::new();
+        while let Ok(cmd) = rx.try_recv() {
+            if let Cmd::Tracks { list, .. } = cmd {
+                out = list.iter().map(|i| matches!(i, Incoming::New(_))).collect();
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_new_soundfont_builds_every_tracks_instrument_again() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(16);
+        let (_keep, trash) = std::sync::mpsc::sync_channel(16);
+        let mut control = Control::new(ControlEnds { tx, trash }, 48000.0, None);
+        let sampled = Track { id: 1, kind: crate::project::Kind::Sampled, program: 48, ..Track::default() };
+        let p = Project { tracks: vec![sampled, Track { id: 2, ..Track::default() }], ..Project::default() };
+        control.set_project(&p);
+        assert_eq!(news(&rx), vec![true, true]);
+        control.set_project(&p);
+        assert_eq!(news(&rx), vec![false, false], "an unchanged song keeps its instruments");
+        // The window sends the song again after {"cmd": "soundfont"}: the instruments are the new bank's
+        control.set_bank(None);
+        control.set_project(&p);
+        assert_eq!(news(&rx), vec![true, true]);
     }
 }

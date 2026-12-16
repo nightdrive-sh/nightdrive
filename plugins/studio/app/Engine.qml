@@ -11,7 +11,7 @@ Item {
     readonly property string binary: Quickshell.env("STUDIO_ENGINE") || (Quickshell.env("HOME") + "/.local/bin/nightstudio-engine")
     readonly property int restartDelay: 1500
     // The protocol this window speaks (engine/docs/protocol.md › Its version): raised with PROTOCOL in engine/src/serve.rs
-    readonly property int protocol: 2
+    readonly property int protocol: 3
 
     property bool ready: false
     // The engine's protocol differs (0 from one older than the version, #5184): built before an update, it would misread
@@ -21,6 +21,7 @@ Item {
     property bool audioOk: false
     property string audioError: ""
     property string soundfont: ""
+    property string soundfontPath: ""         // its file, so the window can tell the system's from one Studio downloaded
     property var kits: []
     property var programs: []
     property var drumRows: []
@@ -30,6 +31,8 @@ Item {
     property real peak: 0
 
     signal started()
+    // Another SoundFont was found ({"cmd": "soundfont"}): every track's instrument is built anew when the song is sent
+    signal rebanked()
     signal midi(var m)
     signal loaded(string path, var project)
     signal saved(string path)
@@ -53,6 +56,12 @@ Item {
         if (proc.running) proc.write(JSON.stringify(obj) + "\n")
     }
 
+    function bank(m) {
+        soundfont = m.soundfont || ""
+        soundfontPath = m.soundfontPath || ""
+        kits = m.kits; programs = m.programs
+    }
+
     function handle(line) {
         let m
         try { m = JSON.parse(line) } catch (e) { return }
@@ -64,11 +73,12 @@ Item {
             engineProtocol = m.protocol || 0
             audioOk = m.audio.ok
             audioError = m.audio.ok ? "" : (m.audio.error || "")
-            soundfont = m.soundfont || ""
-            kits = m.kits; programs = m.programs; drumRows = m.drumRows
+            bank(m)
+            drumRows = m.drumRows
             ready = true
             eng.started()
             break
+        case "soundfont": bank(m); eng.rebanked(); break
         case "loaded": eng.loaded(m.path, m.project); break
         case "saved": eng.saved(m.path); break
         case "exported": eng.exported(m.path); break

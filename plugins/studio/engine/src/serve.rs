@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 
 // The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
 // they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
-pub const PROTOCOL: u32 = 2;
+pub const PROTOCOL: u32 = 3;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::atomic::Ordering;
@@ -43,7 +43,7 @@ fn error(message: impl std::fmt::Display) {
 
 pub fn run() {
     let (tx, rx) = mpsc::channel::<Input>();
-    let bank = SoundBank::find().map(Arc::new);
+    let mut bank = SoundBank::find().map(Arc::new);
 
     let (control_ends, engine_ends) = engine::link();
     let shared = Arc::new(Shared::default());
@@ -55,22 +55,11 @@ pub fn run() {
     };
     let mut control = Control::new(control_ends, sr, bank.clone());
 
-    let kits: Vec<Value> = drums::KITS
-        .iter()
-        .filter(|(id, _)| bank.is_some() || drums::sampled_kit(id).is_none())
-        .map(|(id, name)| json!({"id": id, "name": name}))
-        .collect();
+    let mut ready = json!({"ev": "ready", "protocol": PROTOCOL, "audio": audio_state, "sampleRate": sr});
     let rows: Vec<Value> = drums::ROWS.iter().map(|(k, n)| json!({"key": k, "name": n})).collect();
-    emit(json!({
-        "ev": "ready",
-        "protocol": PROTOCOL,
-        "audio": audio_state,
-        "sampleRate": sr,
-        "soundfont": bank.as_ref().map(|b| b.name.clone()),
-        "kits": kits,
-        "drumRows": rows,
-        "programs": if bank.is_some() { json!(GM_NAMES.to_vec()) } else { json!([]) },
-    }));
+    ready["drumRows"] = json!(rows);
+    merge(&mut ready, bank_info(&bank));
+    emit(ready);
 
     let t = tx.clone();
     thread::spawn(move || {
@@ -115,7 +104,7 @@ pub fn run() {
                     error(format!("Not JSON: {line}"));
                     continue;
                 };
-                handle(&v, &mut control, &bank, &tx, &mut target, &mut drum_target);
+                handle(&v, &mut control, &mut bank, &tx, &mut target, &mut drum_target);
             }
             Input::Done(v) => emit(v),
             Input::Midi(MidiEvent::Ports(ports)) => emit(json!({"ev": "midiPorts", "ports": ports})),
@@ -175,10 +164,32 @@ fn key_up(held: &mut HashMap<(u8, u8), Option<u32>>, ch: u8, key: u8, now: Optio
     held.remove(&(ch, key)).unwrap_or(now)
 }
 
+/// What the window shows of the SoundFont: its name and file (null without one), the kits (its recorded ones only with
+/// it) and its 128 programs' names (none without it)
+fn bank_info(bank: &Option<Arc<SoundBank>>) -> Value {
+    let kits: Vec<Value> = drums::KITS
+        .iter()
+        .filter(|(id, _)| bank.is_some() || drums::sampled_kit(id).is_none())
+        .map(|(id, name)| json!({"id": id, "name": name}))
+        .collect();
+    json!({
+        "soundfont": bank.as_ref().map(|b| b.name.clone()),
+        "soundfontPath": bank.as_ref().map(|b| b.path.to_string_lossy().into_owned()),
+        "kits": kits,
+        "programs": if bank.is_some() { json!(GM_NAMES.to_vec()) } else { json!([]) },
+    })
+}
+
+fn merge(into: &mut Value, from: Value) {
+    if let (Some(a), Value::Object(b)) = (into.as_object_mut(), from) {
+        a.extend(b);
+    }
+}
+
 fn handle(
     v: &Value,
     control: &mut Control,
-    bank: &Option<Arc<SoundBank>>,
+    bank: &mut Option<Arc<SoundBank>>,
     tx: &mpsc::Sender<Input>,
     target: &mut Option<u32>,
     drum_target: &mut Option<u32>,
@@ -196,6 +207,15 @@ fn handle(
             Ok(t) => control.set_track(&t),
             Err(e) => error(format!("Bad track: {e}")),
         },
+        // Looked for again (a SoundFont downloaded into Studio's folder): the window sends the project after `soundfont`,
+        // which builds every track's instrument anew with it. The old one is dropped as its instruments come back.
+        "soundfont" => {
+            *bank = SoundBank::find().map(Arc::new);
+            control.set_bank(bank.clone());
+            let mut ev = json!({"ev": "soundfont"});
+            merge(&mut ev, bank_info(bank));
+            emit(ev);
+        }
         "play" => control.send(Cmd::Play(num("from").unwrap_or(0.0))),
         "stop" => control.send(Cmd::Stop),
         "locate" => control.send(Cmd::Locate(num("beat").unwrap_or(0.0))),

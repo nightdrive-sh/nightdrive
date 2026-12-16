@@ -12,6 +12,7 @@ Item {
     property var kits: []
     property var programs: []
     property string soundfont: ""
+    property QtObject engine: null            // for the better SoundFont's offer (BetterSounds.qml)
     property bool playing: false
     signal edit(var changes)
     signal editSound(var changes)
@@ -55,6 +56,12 @@ Item {
                 + (picker.soundfont ? "" : "  The recorded kits need a SoundFont (install.sh puts one in).")
             font.family: picker.c.font; font.pixelSize: Theme.size.small; color: picker.c.faint
         }
+        BetterSounds {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 420
+            c: picker.c
+            engine: picker.engine
+        }
         Item { Layout.fillHeight: true }
     }
 
@@ -63,29 +70,43 @@ Item {
         spacing: 16
         visible: !picker.drums
 
-        Text {
+        ColumnLayout {
             visible: picker.programs.length === 0
             Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: "No SoundFont found, so this track plays on the synth. Run Studio's installer (or install fluid-soundfont-gm) for recorded instruments: piano, bass, strings, brass and more."
-            font.family: picker.c.font; font.pixelSize: Theme.size.body; color: picker.c.dim
+            Layout.alignment: Qt.AlignTop
+            spacing: 10
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: "No SoundFont found, so this track plays on the synth. Download one below, or run Studio's installer (or install fluid-soundfont-gm), for recorded instruments: piano, bass, strings, brass and more."
+                font.family: picker.c.font; font.pixelSize: Theme.size.body; color: picker.c.dim
+            }
+            BetterSounds { Layout.fillWidth: true; c: picker.c; engine: picker.engine }
         }
-        Flow {
+        // The families, and under them the offer of better sounds while the system's SoundFont plays
+        ColumnLayout {
             visible: picker.programs.length > 0
             Layout.preferredWidth: 250
+            Layout.maximumWidth: 250
             Layout.fillHeight: true
-            spacing: 5
-            Repeater {
-                model: picker.families
-                delegate: Chip {
-                    required property var modelData
-                    required property int index
-                    c: picker.c
-                    text: modelData
-                    on: picker.family === index
-                    onClicked: picker.family = index
+            spacing: 10
+            Flow {
+                Layout.fillWidth: true
+                spacing: 5
+                Repeater {
+                    model: picker.families
+                    delegate: Chip {
+                        required property var modelData
+                        required property int index
+                        c: picker.c
+                        text: modelData
+                        on: picker.family === index
+                        onClicked: picker.family = index
+                    }
                 }
             }
+            BetterSounds { Layout.fillWidth: true; c: picker.c; engine: picker.engine }
+            Item { Layout.fillHeight: true }
         }
         Rectangle { visible: picker.programs.length > 0; Layout.fillHeight: true; width: 1; color: picker.c.divider }
         // The family's eight instruments, and the knobs under them

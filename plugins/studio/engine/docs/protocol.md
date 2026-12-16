@@ -46,13 +46,15 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"cmd": "demo", "path": P}` | Write the demo song there and open it: answered by `loaded` |
 | `{"cmd": "songs", "path": DIR}` | The `.studio` files in a folder: answered by `songs` |
 | `{"cmd": "export", "path": P, "project": SONG}` | Render the song (once through, with the effects' tails) to a 16-bit WAV, on a thread of its own: answered by `exported` |
+| `{"cmd": "soundfont"}` | Look for the SoundFont again (one downloaded into Studio's folder): answered by `soundfont`, after which the window sends the project, building every track's instrument anew with it |
 | `{"cmd": "quit"}` | Quit |
 
 ## Events
 
 | Event | When |
 | --- | --- |
-| `{"ev": "ready", "protocol", "audio": {"ok", "device" or "error"}, "sampleRate", "soundfont", "kits": [{id, name}], "drumRows": [{key, name}], "programs": [128 names]}` | At start. `protocol` is this protocol's version (below). Without a SoundFont, `soundfont` is null, `programs` is empty and the sampled kits are left out |
+| `{"ev": "ready", "protocol", "audio": {"ok", "device" or "error"}, "sampleRate", "soundfont", "soundfontPath", "kits": [{id, name}], "drumRows": [{key, name}], "programs": [128 names]}` | At start. `protocol` is this protocol's version (below). `soundfont` is its name, `soundfontPath` its file as found. Without a SoundFont both are null, `programs` is empty and the sampled kits are left out |
+| `{"ev": "soundfont", "soundfont", "soundfontPath", "kits", "programs"}` | The answer to `soundfont`, as in `ready` |
 | `{"ev": "pos", "beat", "playing", "peak"}` | ~30 times a second while playing (and once after), and when something sounds. `peak` is the loudest sample since the last one |
 | `{"ev": "midi", "type": "on"/"off"/"cc", "ch", "key", "vel", "cc", "value", "track", "beat"}` | A MIDI keyboard's key, pad or knob. Its notes have already been played on `track`; `beat` is where the song was |
 | `{"ev": "midiPorts", "ports": [names]}` | The MIDI inputs connected, when that changes (checked every 2 s) |
@@ -63,7 +65,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 
 ## Its version
 
-`protocol` in `ready` is a number, now 2 (2: a sampled track's `sound`), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 3 (2: a sampled track's `sound`; 3: `soundfont`), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).
