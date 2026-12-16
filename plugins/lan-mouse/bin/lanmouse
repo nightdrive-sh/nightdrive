@@ -16,6 +16,7 @@ upstream's program, installed by install.sh at ~/.local/lib/nightdrive/lan-mouse
 import json
 import os
 import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -95,11 +96,21 @@ def window(args):
     if start():
         return 1
     sock = os.path.join(RUNTIME, "lan-mouse-socket.sock") if RUNTIME else ""
-    for _ in range(50):   # up to 5 s for the daemon to bind its socket
-        if sock and os.path.exists(sock):
+    # A socket file alone may be a stopped daemon's: only one that takes a connection is the service listening
+    for _ in range(50):   # up to 5 s for the daemon to listen
+        if sock and listening(sock):
             break
         time.sleep(0.1)
     os.execv(BINARY, [BINARY, *args])
+
+
+def listening(path):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        try:
+            s.connect(path)
+            return True
+        except OSError:
+            return False
 
 
 def rules(args):

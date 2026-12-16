@@ -92,6 +92,22 @@ class StartAt(unittest.TestCase):
         self.assertEqual(self.calls, [["remove", "r1"], ["remove", "r2"]])
         self.assertEqual(choice, {"mode": "login", "place": "", "rules": []})
 
+    def test_a_failed_add_leaves_nothing_untracked(self):
+        start_at.apply(self.home, "work", "lanmouse", self.rules)
+        real = self.rules
+
+        def second_add_fails(args):
+            if args[0] == "add" and args[1] == "place.leave":
+                raise RuntimeError("rules: can't write rules.json")
+            return real(args)
+        with self.assertRaises(RuntimeError):
+            start_at.apply(self.home, "home", "lanmouse", second_add_fails)
+        # The old rules are gone, the new "on at home" rule is kept to be removed later, and the menu says by hand
+        self.assertEqual(start_at.load(self.home), {"mode": "manual", "place": "", "rules": ["r3"]})
+        self.calls.clear()
+        start_at.apply(self.home, "manual", "lanmouse", self.rules)
+        self.assertEqual(self.calls, [["remove", "r3"]])
+
     def test_unreadable_choice_is_by_hand(self):
         os.makedirs(os.path.dirname(start_at.path(self.home)))
         with open(start_at.path(self.home), "w") as f:
@@ -148,6 +164,7 @@ class Detect(unittest.TestCase):
 
 # The Mac's side, after lan-mouse's input-emulation/src/macos.rs: a modifier key's press and release set and clear its
 # flag, Modifiers sets the whole state, and a click carries the flags as they are
+NUM = {"KEY_LEFTMETA": 125, "KEY_LEFTSHIFT": 42, "KEY_LEFTCTRL": 29, "KEY_LEFTALT": 56, "KEY_RIGHTALT": 100}
 MAC_FLAGS = {125: "cmd", 126: "cmd", 42: "shift", 54: "shift", 29: "ctrl", 97: "ctrl", 56: "alt", 100: "altgr"}
 
 
@@ -206,32 +223,60 @@ class CrossingWithModifierHeld(unittest.TestCase):
                 break
             time.sleep(0.05)
         with open(got) as f:
-            self.assertEqual(f.read().split(), ["release"])
+            self.assertEqual(f.read().split(), ["release", "1796000000"])   # with the crossing's time
         with open(os.path.join(tmp, "nightdrive-lan-mouse.state")) as f:
             self.assertEqual(st.parse_state(f.read())["on"], -1)   # back here after the leave
 
+    def codes(self):
+        return [[NUM[k] for k in g] for g in modifiers.GROUPS]
+
     def test_click_after_crossing_with_cmd_held_is_plain(self):
-        from_mac = Mac()
+        mac = Mac()
         # ⌘ held while crossing: the capture's first modifier state says so, and its release stays on this side
-        from_mac.modifiers({"cmd"})
-        self.assertEqual(from_mac.click(), ["cmd"])   # without the plugin: a ⌘-click
-        device = FakeDevice(from_mac)
-        codes = [125, 42, 29, 56, 100]   # KEY_LEFTMETA, LEFTSHIFT, LEFTCTRL, LEFTALT, RIGHTALT
-        modifiers.release(device, codes, sleep=lambda s: None)
-        self.assertEqual(from_mac.click(), [])
-        # One key at a time, never two held together (a chord could mean something on the Mac)
-        self.assertEqual(device.events, [(c, v) for c in codes for v in (1, 0)])
+        mac.modifiers({"cmd"})
+        self.assertEqual(mac.click(), ["cmd"])   # without the plugin: a ⌘-click
+        modifiers.release(FakeDevice(mac), self.codes(), sleep=lambda s: None)
+        self.assertEqual(mac.click(), [])
 
     def test_hyper_parts_and_shift(self):
         mac = Mac()
-        mac.modifiers({"cmd", "ctrl", "alt", "shift"})
-        modifiers.release(FakeDevice(mac), [125, 42, 29, 56, 100], sleep=lambda s: None)
+        mac.modifiers({"cmd", "ctrl", "alt", "shift", "altgr"})
+        modifiers.release(FakeDevice(mac), self.codes(), sleep=lambda s: None)
         self.assertEqual(mac.click(), [])
 
-    def test_keys_are_modifiers_only(self):
+    def test_never_a_modifier_alone(self):
+        """A lone Super opens Windows' Start menu and GNOME's overview, a lone Alt a menu bar: each one's press and
+        release has another key pressed between them, and Alt never meets Shift (Windows' layout switch)."""
+        device = FakeDevice(Mac())
+        modifiers.release(device, self.codes(), sleep=lambda s: None)
+        held, between = [], {}
+        for code, value in device.events:
+            if value:
+                for k in held:
+                    between.setdefault(k, set()).add(code)
+                held.append(code)
+            else:
+                self.assertTrue(between.get(code) or any(code in v for k, v in between.items() if k != code),
+                                f"key {code} pressed and let go of alone")
+                held.remove(code)
+            alt_shift = {NUM["KEY_LEFTALT"], NUM["KEY_LEFTSHIFT"]}
+            self.assertFalse(alt_shift <= set(held), "Alt and Shift held together")
+        self.assertEqual(held, [])
         self.assertNotIn("KEY_CAPSLOCK", modifiers.KEYS)   # the Mac would toggle its lock
-        self.assertEqual(set(modifiers.KEYS), {"KEY_LEFTMETA", "KEY_LEFTSHIFT", "KEY_LEFTCTRL", "KEY_LEFTALT",
-                                               "KEY_RIGHTALT"})
+
+    def test_bounce_back_presses_nothing(self):
+        """Lan Mouse logs enter, acknowledged and leave within 10 ms on a return: by the time the helper reads the
+        state the pointer is back, and nothing is pressed (on this computer, where the keys would land)."""
+        tmp = tempfile.mkdtemp()
+        state = os.path.join(tmp, "state")
+        with open(state, "w") as f:
+            f.write("on=-1\nat=1796000001\nlost=0\ngave_up=0\n")
+        self.assertFalse(modifiers.still_there(state, "1796000000"))
+        with open(state, "w") as f:
+            f.write("on=0\nat=1796000000\nlost=0\ngave_up=0\n")
+        self.assertTrue(modifiers.still_there(state, "1796000000"))
+        self.assertFalse(modifiers.still_there(state, "1796000005"))   # a later crossing: its own release comes
+        self.assertFalse(modifiers.still_there(os.path.join(tmp, "none"), "1796000000"))
 
 
 if __name__ == "__main__":

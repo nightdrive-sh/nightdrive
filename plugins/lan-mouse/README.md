@@ -20,7 +20,7 @@ One mouse and keyboard for this computer and another one beside it, a Mac, Windo
 
 ## What the plugin looks after
 
-- A modifier held while crossing (⌘, ⇧, ⌥, Ctrl or Hyper) is let go of on the other computer as the pointer gets there, so a click there isn't a ⌘-click. This uses a virtual keyboard: the installer lets the user at the screen use `/dev/uinput` for it.
+- A modifier held while crossing (⌘, ⇧, ⌥, Ctrl or Hyper) is let go of on the other computer as the pointer gets there, so a click there isn't a ⌘-click. It presses and lets go of them in pairs that do nothing on a Mac, Windows or Linux (never Super or Alt alone, which would open a menu there), through a virtual keyboard: the installer lets the user at the screen use `/dev/uinput` for it.
 - The watchdog restarts Lan Mouse when its capture is stuck on the other computer or has stopped (a crashed desktop portal), with a notification you can mute (signals `lan-mouse.restarted` and `lan-mouse.gave_up`).
 - The Hyprland portal gets room for more open files: it keeps one for every capture Lan Mouse opened, and ran out within a day.
 

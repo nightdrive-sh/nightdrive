@@ -17,7 +17,10 @@ Column {
     function picked(mode, place) {
         return s.choice !== null && s.choice.mode === mode && (mode !== "place" || s.choice.place === place)
     }
-    function pick(arg) { cmd.command = [s.cmdPath, "start-at", arg]; cmd.running = true }
+    // A script, not a command: Sh sets exitCode and passes on stderr only for one. The place's name is the user's, so
+    // it goes in single quotes, each of its own closed and reopened around an escaped one
+    function quote(t) { return "'" + String(t).replace(/'/g, "'\\''") + "'" }
+    function pick(arg) { cmd.script = s.quote(s.cmdPath) + " start-at " + s.quote(arg) + " 2>&1"; cmd.running = true }
 
     Component.onCompleted: list.running = true
     Sh {

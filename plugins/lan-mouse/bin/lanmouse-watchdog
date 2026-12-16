@@ -9,8 +9,8 @@
 # Modifiers (#5272): crossing to the other computer with ⌘, ⇧ or Hyper held left a modifier down there (a Dock click
 # opened Finder, a click selected two threads: a ⌘-click). Lan Mouse sends the peer the keyboard's modifier state as the
 # capture starts, and the release of a key pressed before it goes to this computer, so the peer never hears it. Once
-# the peer acknowledges the crossing, lib/modifiers.py taps each modifier on a virtual keyboard of its own, which the
-# capture sends on: the peer ends with none held. On leaving, Lan Mouse itself sends the releases (upstream, from
+# the peer acknowledges the crossing, lib/modifiers.py presses and lets go of them on a virtual keyboard of its own (in
+# pairs, never one alone), which the capture sends on: the peer ends with none held. On leaving, Lan Mouse itself sends the releases (upstream, from
 # main-cf22560 on); after that the capture is gone, and nothing sent from here would reach the peer.
 #
 # Stuck release (#3526): a restarted xdg-desktop-portal while the capture was active left every release Lan Mouse
@@ -169,7 +169,8 @@ journalctl --user -u "$SERVICE" -u xdg-desktop-portal.service -u "$XDPH" -f -n 0
     case $what in
       enter) state[on]=$detail; state[at]=$t; save ;;
       leave) state[on]=-1; state[at]=$t; save ;;
-      acked) if [[ -n ${MODS_PID:-} ]]; then echo release >&"${MODS[1]}" || true; fi ;;
+      # With the crossing's time, so the helper presses nothing once the pointer is back or crossed again
+      acked) if [[ -n ${MODS_PID:-} ]]; then echo "release ${state[at]}" >&"${MODS[1]}" || true; fi ;;
       *)     restart "$what" "$detail" ;;
     esac
   done

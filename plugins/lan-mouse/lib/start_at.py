@@ -64,7 +64,12 @@ def parse_choice(arg):
 
 def apply(home, arg, command, rules):
     """Makes the choice: removes the rules this made before, adds the new ones. rules(args) runs `nightdrive rules …`
-    and returns its output (raising on failure), so the tests give their own. Returns the new choice."""
+    and returns its output (raising on failure), so the tests give their own. Returns the new choice.
+
+    What is saved is always what stands: each rule's id is kept the moment it is added, and the file is written whatever
+    happens, so a failure halfway leaves no rule that a later choice wouldn't remove. A place whose rules didn't all get
+    made isn't the choice: by hand stands then, with the rules that did (removed by the next choice), and the error
+    goes on to the caller."""
     mode, place = parse_choice(arg)
     old = load(home)
     kept = []
@@ -75,15 +80,19 @@ def apply(home, arg, command, rules):
             # Gone already (removed by hand) is fine; anything else keeps it listed, to try again next time
             if "no rule" not in str(err).lower() and "not found" not in str(err).lower():
                 kept.append(rid)
-    new = {"mode": mode, "place": place, "rules": kept}
-    if mode == "place":
-        for args in rules_for(place, command):
-            out = rules(["add"] + args)
-            try:
-                rid = json.loads(out).get("id")
-            except (ValueError, AttributeError):
-                rid = None
-            if rid:
+    new = {"mode": "manual", "place": "", "rules": kept}
+    try:
+        if mode == "place":
+            for args in rules_for(place, command):
+                out = rules(["add"] + args)
+                try:
+                    rid = json.loads(out).get("id")
+                except (ValueError, AttributeError):
+                    rid = None
+                if not rid:
+                    raise RuntimeError("rules add gave no rule id: " + out.strip()[:200])
                 new["rules"].append(rid)
-    save(home, new)
+        new["mode"], new["place"] = mode, place
+    finally:
+        save(home, new)
     return new

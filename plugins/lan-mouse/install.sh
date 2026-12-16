@@ -82,7 +82,7 @@ EOF
 # The units (link.sh links them too; here for an install before it ran) and the portal's room for files
 mkdir -p "$units" "${dropin%/*}"
 for u in "$here"/systemd/*.service; do
-  [[ -e $units/${u##*/} ]] || ln -s "$u" "$units/${u##*/}"
+  ln -sfn "$u" "$units/${u##*/}"   # -f: a link left dangling by a removed checkout
 done
 ln -sfn "$here/share/xdph-files.conf" "$dropin"
 # Without a user manager (a container) there is nothing to reload: the units are read as it starts

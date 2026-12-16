@@ -18,5 +18,8 @@ OnFailure=nightdrive-unit-failed@%n.service
 
 [Service]
 ExecStart=%h/.local/lib/nightdrive/lan-mouse/lan-mouse daemon
+# Lan Mouse shuts down cleanly (its socket removed) only on Ctrl+C: a TERM leaves the socket behind, and a window
+# opened later took that for a running service and started a daemon of its own, which ended with the window
+KillSignal=SIGINT
 Restart=on-failure
 RestartSec=3
