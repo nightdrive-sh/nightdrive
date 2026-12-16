@@ -24,17 +24,26 @@ tag=$(pinned tag)
 [[ -n $from || ( -n $tag && -n $(pinned install_sha256) && -n $(pinned tarball_sha256) ) ]] \
   || { echo "No Ferry release pinned in $here/release.conf (./pin writes it)" >&2; exit 1; }
 
-if [[ ${1:-} == --update && -z $from ]]; then
-  have=$(readlink -f "$HOME/.local/bin/ferry" 2>/dev/null) || have=""
-  # Ferry's own install is in ~/.local/lib/ferry; anything else there is this plugin's old server
-  if [[ $have == "$HOME/.local/lib/ferry/"* ]]; then
-    if [[ $("$have" version 2>/dev/null) == "${tag#v}" ]]; then
-      # A Ferry that updated itself to this release before Nightdrive pinned it has no managed flag yet: write it,
-      # so it stops offering its own update (install.sh --managed-by would write the same)
-      [[ -f $managed ]] || printf 'Nightdrive\n' >"$managed"
-      echo "    up to date"; exit 0
-    fi
-  fi
+# What Ferry's own install script installs with dnf (its dnf list in the pinned release): `nightdrive update` installs
+# the missing ones first, with sudo still cached, since this script gets none (#5254). Not plugin.conf's packages=,
+# which marks them as the user's: glib2 and gtk4 would show up in System › Remove.
+FERRY_PACKAGES="python3 python3-cryptography wl-clipboard xclip libnotify qrencode xdg-utils glib2 xdg-user-dirs curl
+openssl python3-gobject gtk4 librsvg2"
+[[ ${1:-} != --packages ]] || { echo $FERRY_PACKAGES; exit 0; }
+
+# The installed Ferry is the pinned release: Ferry's own install is in ~/.local/lib/ferry; anything else there is this
+# plugin's old server. --current asks only that (exit 0 when it is), for update's steps before this one.
+current() {
+  local have; have=$(readlink -f "$HOME/.local/bin/ferry" 2>/dev/null) || return 1
+  [[ $have == "$HOME/.local/lib/ferry/"* && $("$have" version 2>/dev/null) == "${tag#v}" ]]
+}
+[[ ${1:-} != --current ]] || { [[ -z $from ]] && current; exit; }
+
+if [[ ${1:-} == --update && -z $from ]] && current; then
+  # A Ferry that updated itself to this release before Nightdrive pinned it has no managed flag yet: write it,
+  # so it stops offering its own update (install.sh --managed-by would write the same)
+  [[ -f $managed ]] || printf 'Nightdrive\n' >"$managed"
+  echo "    up to date"; exit 0
 fi
 
 tmp=$(mktemp -d)
@@ -42,9 +51,9 @@ trap 'rm -rf "$tmp"' EXIT
 args=()
 if [[ -z $from ]]; then
   # Fedora Minimal has no openssl command, and the signature is checked before Ferry's own script could install it.
-  # `nightdrive update` installs it first (New packages: packages= here), so this asks only on a first install.
+  # `nightdrive update` installs it first (New packages: FERRY_PACKAGES), so this asks only on a first install.
   if ! command -v openssl >/dev/null; then
-    echo "    Ferry's release is checked with openssl, which isn't installed: sudo asks for your password to install it"
+    echo "    Ferry's release is checked with openssl, which isn't installed: asking for your password to install it"
     sudo dnf install -y openssl || true   # release_fetch says it when it's still missing
   fi
   release_fetch "$tag" "$tmp" "not installed"
@@ -72,7 +81,7 @@ systemctl --user stop nightdrive-ferry.service 2>/dev/null || true
 # "[sudo] password for …", so say why first (#5254). Ferry's script asks even when tailscaled isn't running, and fails.
 if command -v tailscale >/dev/null && ! sudo -n true 2>/dev/null \
     && ! tailscale debug prefs 2>/dev/null | grep -qF "\"OperatorUser\": \"$USER\""; then
-  echo "    Ferry's installer lets $USER publish Ferry on the tailnet (tailscale set --operator): sudo asks for your password for it"
+  echo "    Ferry's installer lets $USER publish Ferry on the tailnet (tailscale set --operator): it asks for your password for that"
 fi
 bash "$script" "${args[@]}"
 

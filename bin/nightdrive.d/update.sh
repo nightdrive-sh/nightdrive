@@ -82,10 +82,11 @@ update() {
   # Without what this machine can't have (config/system/packages: tuned-ppd beside TLP)
   want=$("$repo/config/system/packages" "$repo/packages.txt" "$repo/packages-hyprland.txt" \
     "$repo/packages-$("$scripts/platform" machine).txt" 2>/dev/null | grep -v '^@')
-  # Ferry's too, when its step below runs: its installer comes from Ferry's repo and gets no sudo cached, so a package it
-  # lacked asked for the password again at the end of a long update, unexplained (openssl on Fedora Minimal, #5254).
+  # Ferry's too (its install.sh --packages), when its step below runs: its installer comes from Ferry's repo and gets no
+  # sudo cached, so a package it lacked asked for the password again at the end of a long update, unexplained (openssl
+  # on Fedora Minimal, #5254).
   # Only Ferry's: an external plugin's packages= is never installed with root.
-  local ferry_pk=""; ferry_here && ferry_pk=$(conf_value "$repo/plugins/ferry/plugin.conf" packages)
+  local ferry_pk=""; ferry_here && ferry_pk=$("$repo/plugins/ferry/install.sh" --packages 2>/dev/null)
   missing=$(for p in $want $ferry_pk; do rpm -q --whatprovides -- "$p" >/dev/null 2>&1 || echo "$p"; done | awk '!seen[$0]++')
   if [[ -n $missing ]]; then echo "    $(echo $missing)"; as_root "New packages" sudo dnf install -y --skip-unavailable -- $missing; else echo "    none"; fi
   # install.sh marks the list's packages as wanted, so removing KDE doesn't take them along. One added to it since may
@@ -333,8 +334,11 @@ update_ferry() {
   # Tailscale's operator setting, which Ferry's installer asks sudo for when it's missing: here, with sudo still cached,
   # so the password isn't asked again below (#5254). Only while tailscaled answers; a Tailscale that isn't running
   # yet gets it from Welcome's Ferry setup, and Ferry's installer only says so.
+  # Only when Ferry is due an update: its installer touches the operator only then, and an update without a terminal
+  # would otherwise list a skipped step every time.
   local prefs
-  if command -v tailscale >/dev/null && prefs=$(tailscale debug prefs 2>/dev/null) \
+  if ! "$repo/plugins/ferry/install.sh" --current 2>/dev/null \
+      && command -v tailscale >/dev/null && prefs=$(tailscale debug prefs 2>/dev/null) \
       && ! grep -qF "\"OperatorUser\": \"$USER\"" <<<"$prefs"; then
     echo "    letting $USER publish Ferry on the tailnet (tailscale set --operator)"
     as_root "Ferry" sudo tailscale set --operator="$USER" || true
