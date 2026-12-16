@@ -66,6 +66,13 @@ ShellRoot {
                 const p = win.findNamed(studio, "synthPanel") || win.findNamed(studio, "fmPanel")
                 if (p) p.more = on
             }
+            // The transport bar drawn as if playing at beat (or stopped), for pictures without a sound engine (#5308)
+            function showPlaying(on: bool, beat: real): void {
+                const t = win.findNamed(studio, "transport")
+                if (t) { t.previewPlaying = on; t.previewBeat = beat }
+            }
+            // Each of the transport's controls' x, to check that Play's other state moves nothing (#5308)
+            function transportLayout(): string { const t = win.findNamed(studio, "transport"); return t ? JSON.stringify(t.layout()) : "{}" }
             // The bottom panel scrolled to x in a window too narrow for it, for pictures of its right side
             // The visible offer of better sounds clicked (#5290), for checks and pictures: false with none on show
             function getSounds(): bool { const o = win.findNamed(studio, "betterSounds"); if (o) o.start(); return o !== null }
