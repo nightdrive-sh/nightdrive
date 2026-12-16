@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import qs
 import qs.kit
 
 // The songs in Studio's folder (~/Music/Studio), newest first: a click opens one. New song starts an empty one with a
@@ -19,7 +20,7 @@ AppPanel {
 
     RowLayout {
         width: parent.width
-        Text { text: "Songs"; font.family: panel.c.font; font.pixelSize: 15; color: panel.c.title; Layout.fillWidth: true }
+        Text { text: "Songs"; font.family: panel.c.font; font.pixelSize: Theme.size.lead; color: panel.c.title; Layout.fillWidth: true }
         AppButton { c: panel.c; glyph: "plus"; label: "New song"; keys: "⌘N"; tip: "An empty song"; onClicked: panel.newSong() }
     }
     ListView {
@@ -40,13 +41,13 @@ AppPanel {
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: modelData.name
-                font.family: panel.c.font; font.pixelSize: 13; color: panel.c.text
+                font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.text
             }
             Text {
                 id: when
                 anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                 text: new Date(modelData.modified * 1000).toLocaleDateString(Qt.locale(), "d MMM")
-                font.family: panel.c.font; font.pixelSize: 11; color: panel.c.faint
+                font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.faint
             }
             TapHandler { onTapped: panel.open(modelData.path) }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -56,6 +57,6 @@ AppPanel {
         width: parent.width
         wrapMode: Text.Wrap
         text: "Songs are saved as you go, in " + panel.folder + ". Export makes a WAV file beside them."
-        font.family: panel.c.font; font.pixelSize: 11; color: panel.c.faint
+        font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.faint
     }
 }

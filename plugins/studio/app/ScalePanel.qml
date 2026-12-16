@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "music.js" as Music
 
@@ -16,7 +17,7 @@ AppPanel {
 
     Text {
         text: "Scale"
-        font.family: panel.c.font; font.pixelSize: 15; color: panel.c.title
+        font.family: panel.c.font; font.pixelSize: Theme.size.lead; color: panel.c.title
     }
     Flow {
         width: parent.width
@@ -34,7 +35,7 @@ AppPanel {
     }
     Text {
         text: "Root"
-        font.family: panel.c.font; font.pixelSize: 12; color: panel.c.text
+        font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.text
         opacity: panel.scale.mode === "chromatic" ? 0.4 : 1
     }
     Flow {

@@ -43,6 +43,25 @@ ShellRoot {
             function selectBox(t0: real, key0: int, t1: real, key1: int, done: bool): void { studio.pianoRoll.testBox(t0, key0, t1, key1, done) }
             function dragNote(t: real, key: int, t1: real, key1: int): bool { return studio.pianoRoll.testDrag(t, key, t1, key1) }
             function selected(): string { return JSON.stringify(studio.pianoRoll.sel) }
+            // For checks and pictures of the knobs (#5277): the visible knob named label turned as a vertical drag of dy
+            // pixels (up is more; fine as with ⇧), through the knob's own drag; its value after, or -1 with none
+            function turnKnob(label: string, dy: real, fine: bool): real {
+                const k = win.findNamed(studio, "knob:" + label)
+                if (!k) return -1
+                k.turn(dy, fine)
+                return k.value
+            }
+            // The synth's More (sub, resonance, glide, octave, mono) open or shut, for pictures
+            function showMore(on: bool): void { const p = win.findNamed(studio, "synthPanel"); if (p) p.more = on }
+        }
+        function findNamed(item, name) {
+            if (item.objectName === name && item.visible) return item
+            const kids = item.children || []
+            for (let i = 0; i < kids.length; i++) {
+                const k = findNamed(kids[i], name)
+                if (k) return k
+            }
+            return null
         }
         // kit/app.sh's stop (`nightstudio quit`, restart) asks this first, before it kills the window
         IpcHandler { target: "leave"; function quit(): void { studio.leave() } }

@@ -17,6 +17,9 @@ AppSidebar {
     signal add(string kind)
     signal menu(Item row, point pos, int i)     // a right click: the track's menu (TrackMenu.qml) at the pointer
     title: "Studio"
+    // The kit's sidebar title as Mail's and Notes' have it: their size, its top where theirs is
+    titleSize: 19
+    titleY: c.top - (c.compact ? 0 : 2) - 2
     spacing: 2
 
     readonly property var glyphs: ({ synth: "audio-waveform", drums: "drum", sampled: "piano" })

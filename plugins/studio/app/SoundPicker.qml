@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import qs
 
 // The instrument of a drum track (its kit) or of a recorded-instrument track (a General MIDI program from the
 // SoundFont, found by its family first: Piano, Bass, Strings…). A pick is heard at once.
@@ -26,7 +27,7 @@ Item {
 
         Text {
             text: "Kit"
-            font.family: picker.c.font; font.pixelSize: 12; color: picker.c.text
+            font.family: picker.c.font; font.pixelSize: Theme.size.body; color: picker.c.text
         }
         Flow {
             Layout.fillWidth: true
@@ -47,7 +48,7 @@ Item {
             wrapMode: Text.Wrap
             text: "Click a cell for a hit, drag along a row to paint hits on every step. Right button or a double click takes one away."
                 + (picker.soundfont ? "" : "  The recorded kits need a SoundFont (install.sh puts one in).")
-            font.family: picker.c.font; font.pixelSize: 11; color: picker.c.faint
+            font.family: picker.c.font; font.pixelSize: Theme.size.small; color: picker.c.faint
         }
         Item { Layout.fillHeight: true }
     }
@@ -62,7 +63,7 @@ Item {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: "No SoundFont found, so this track plays on the synth. Run Studio's installer (or install fluid-soundfont-gm) for recorded instruments: piano, bass, strings, brass and more."
-            font.family: picker.c.font; font.pixelSize: 12; color: picker.c.dim
+            font.family: picker.c.font; font.pixelSize: Theme.size.body; color: picker.c.dim
         }
         Flow {
             visible: picker.programs.length > 0

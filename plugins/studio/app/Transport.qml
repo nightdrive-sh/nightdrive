@@ -31,8 +31,8 @@ Item {
 
     readonly property int bpb: project ? project.beatsPerBar : 4
     readonly property var scale: project && project.scale ? project.scale : { root: 0, mode: "chromatic" }
-    // A narrow window (720) drops what has keys of its own (the grid: 1–4) or can go: the meter, then the position and
-    // Export's word, so the song's buttons stay on the bar
+    // A narrow window (720) drops what has keys of its own (the grid: 1–4, then undo and redo) or can go: the meter,
+    // then the position and Export's word, so the song's buttons stay on the bar
     readonly property bool narrow: width < 900
     readonly property bool tight: width < 600
 
@@ -134,12 +134,18 @@ Item {
 
         Item { Layout.fillWidth: true }
 
-        AppIconButton { c: bar.c; glyph: "undo-2"; tip: "Undo"; keys: "⌘Z"; tipAlign: "right"; onClicked: bar.undo() }
-        AppIconButton { c: bar.c; glyph: "redo-2"; tip: "Redo"; keys: "⌘⇧Z"; tipAlign: "right"; onClicked: bar.redo() }
-        AppIconButton { c: bar.c; glyph: "sliders-horizontal"; tip: "Song: name, tempo, length, reverb and delay"; keys: "⌘,"; tipAlign: "right"; onClicked: bar.openSettings() }
-        AppIconButton { c: bar.c; glyph: "folder-open"; tip: "Songs"; keys: "⌘O"; tipAlign: "right"; onClicked: bar.openSongs() }
-        AppIconButton { visible: bar.tight; c: bar.c; glyph: "download"; tip: "Export: save the song as a WAV file"; keys: "⌘E"; tipAlign: "right"; onClicked: bar.exportSong() }
-        AppButton { visible: !bar.tight; c: bar.c; glyph: "download"; label: "Export"; tip: "Save the song as a WAV file"; keys: "⌘E"; onClicked: bar.exportSong() }
+        // The song's buttons at the kit's header size, as Notes' and Mail's bars (AppBarButton large, AppButton large),
+        // close together as theirs. A tight bar drops undo and redo, which have their keys, so Songs and Export stay
+        Row {
+            spacing: 2
+            AppBarButton { visible: !bar.tight; large: true; c: bar.c; glyph: "undo-2"; tip: "Undo"; keys: "⌘Z"; tipAlign: "right"; onClicked: bar.undo() }
+            AppBarButton { visible: !bar.tight; large: true; c: bar.c; glyph: "redo-2"; tip: "Redo"; keys: "⌘⇧Z"; tipAlign: "right"; onClicked: bar.redo() }
+            AppBarButton { large: true; c: bar.c; glyph: "sliders-horizontal"; tip: "Song: name, tempo, length, reverb and delay"; keys: "⌘,"; tipAlign: "right"; onClicked: bar.openSettings() }
+            AppBarButton { large: true; c: bar.c; glyph: "folder-open"; tip: "Songs"; keys: "⌘O"; tipAlign: "right"; onClicked: bar.openSongs() }
+            AppBarButton { visible: bar.tight; large: true; c: bar.c; glyph: "download"; tip: "Export: save the song as a WAV file"; keys: "⌘E"; tipAlign: "right"; onClicked: bar.exportSong() }
+            Item { visible: !bar.tight; width: 6; height: 1 }
+            AppButton { visible: !bar.tight; large: true; c: bar.c; glyph: "download"; label: "Export"; tip: "Save the song as a WAV file"; keys: "⌘E"; onClicked: bar.exportSong() }
+        }
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: bar.c.divider }
 }

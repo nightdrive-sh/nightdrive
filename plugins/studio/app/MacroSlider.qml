@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // One of the synth's controls (and the mix's): its name, and what it does at either end in plain words ("Dark …
 // Bright"), so a turn can be predicted before it is heard. Drag anywhere along it, or scroll; a double click puts it
@@ -16,25 +17,25 @@ Item {
     signal moved(real v)
     signal started()
     signal finished()
-    implicitHeight: 40
+    implicitHeight: 46
     implicitWidth: 160
 
     Text {
         id: name
         text: sl.label
-        font.family: sl.c.font; font.pixelSize: 12
+        font.family: sl.c.font; font.pixelSize: Theme.size.body
         color: area.containsMouse || area.pressed ? sl.c.title : sl.c.text
     }
     Text {
         anchors.right: parent.right; anchors.baseline: name.baseline
         text: Math.round(sl.value * 100)
-        font.family: sl.c.font; font.pixelSize: 10
+        font.family: sl.c.font; font.pixelSize: Theme.size.caption
         color: sl.c.faint
         visible: sl.showValue && (area.containsMouse || area.pressed)
     }
     Rectangle {
         id: groove
-        y: 19; width: parent.width; height: 6; radius: 3
+        y: name.height + 4; width: parent.width; height: 6; radius: 3
         color: Qt.rgba(1, 1, 1, 0.08)
         Rectangle {
             width: Math.max(height, parent.width * sl.value); height: parent.height; radius: 3
@@ -51,20 +52,20 @@ Item {
     Text {
         anchors.left: parent.left; anchors.top: groove.bottom; anchors.topMargin: 3
         text: sl.from
-        font.family: sl.c.font; font.pixelSize: 9
+        font.family: sl.c.font; font.pixelSize: Theme.size.caption
         color: sl.c.faint
     }
     Text {
         anchors.right: parent.right; anchors.top: groove.bottom; anchors.topMargin: 3
         text: sl.to
-        font.family: sl.c.font; font.pixelSize: 9
+        font.family: sl.c.font; font.pixelSize: Theme.size.caption
         color: sl.c.faint
     }
 
     MouseArea {
         id: area
         anchors.fill: parent
-        anchors.topMargin: 12; anchors.bottomMargin: -2
+        anchors.topMargin: name.height - 6; anchors.bottomMargin: -2
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         preventStealing: true

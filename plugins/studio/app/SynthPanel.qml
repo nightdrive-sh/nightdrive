@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
+import qs
 import "presets.js" as Presets
 
 // Studio's synth, as the picked track has it: the pad (Bright × Shape), the presets to start from, and five plain-word
-// controls. More holds what fine-tunes it (sub, resonance, glide, octave, mono). Each change is heard at once: a short
+// knobs (Knob.qml: each an amount, so a round control rather than a slider's length; the MIDI keyboard's eight knobs
+// turn the same values, Recorder.qml). More holds what fine-tunes it (sub, resonance, glide, octave, mono). Each change is heard at once: a short
 // note plays after it (unless the song is playing), so turning a control is listening to it.
 Item {
     id: panel
@@ -12,6 +14,7 @@ Item {
     property var synth: null
     property bool playing: false
     property bool more: false
+    objectName: "synthPanel"             // shell.qml's showMore (pictures over IPC)
     signal edit(var changes)
     signal started()
     signal finished()
@@ -79,11 +82,13 @@ Item {
                 }
             }
 
-            GridLayout {
+            Flow {
+                id: knobs
                 Layout.fillWidth: true
-                columns: 3
-                columnSpacing: 22
-                rowSpacing: 6
+                spacing: 8
+                // Each knob's share of the row, so More's eight still fit on one line in a wide window
+                readonly property int count: panel.more ? 8 : 5
+                readonly property real knobWidth: Math.max(66, Math.min(84, (width - spacing * (count - 1)) / count))
                 Repeater {
                     model: [
                         { k: "wave", label: "Wave", from: "Smooth", to: "Buzzy", reset: 0.67 },
@@ -95,11 +100,10 @@ Item {
                         { k: "resonance", label: "Resonance", from: "Soft", to: "Ringing", reset: 0.2, more: true },
                         { k: "glide", label: "Glide", from: "None", to: "Slow", reset: 0, more: true }
                     ]
-                    delegate: MacroSlider {
+                    delegate: Knob {
                         required property var modelData
                         visible: !modelData.more || panel.more
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 110
+                        width: knobs.knobWidth
                         c: panel.c
                         label: modelData.label; from: modelData.from; to: modelData.to; reset: modelData.reset
                         value: panel.synth ? panel.synth[modelData.k] : 0
@@ -108,33 +112,37 @@ Item {
                         onMoved: v => panel.change(modelData.k, v)
                     }
                 }
-                Row {
-                    visible: panel.more
-                    spacing: 6
-                    Layout.alignment: Qt.AlignVCenter
-                    Chip { c: panel.c; text: "−"; onClicked: panel.change("octave", Math.max(-3, panel.synth.octave - 1)) }
-                    Text {
-                        width: 74; anchors.verticalCenter: parent.verticalCenter
-                        horizontalAlignment: Text.AlignHCenter
-                        text: "Octave " + (panel.synth && panel.synth.octave > 0 ? "+" : "") + (panel.synth ? panel.synth.octave : 0)
-                        font.family: panel.c.font; font.pixelSize: 11; color: panel.c.text
-                    }
-                    Chip { c: panel.c; text: "+"; onClicked: panel.change("octave", Math.min(3, panel.synth.octave + 1)) }
-                    Chip {
-                        c: panel.c
-                        text: panel.synth && panel.synth.mono ? "Mono" : "Poly"
-                        on: panel.synth ? panel.synth.mono : false
-                        onClicked: panel.change("mono", !panel.synth.mono)
-                    }
-                }
             }
             Item { Layout.fillHeight: true }
-            Text {
-                text: panel.more ? "Less" : "More: sub, resonance, glide, octave, mono"
-                font.family: panel.c.font; font.pixelSize: 10
-                color: moreHover.hovered ? panel.c.accent : panel.c.faint
-                HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: panel.more = !panel.more }
+            // The foot: More (or Less), and with More the octave and mono beside it
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Text {
+                    Layout.rightMargin: 12
+                    text: panel.more ? "Less" : "More: sub, resonance, glide, octave, mono"
+                    font.family: panel.c.font; font.pixelSize: Theme.size.small
+                    color: moreHover.hovered ? panel.c.accent : panel.c.faint
+                    HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: panel.more = !panel.more }
+                }
+                Chip { visible: panel.more; c: panel.c; text: "−"; onClicked: panel.change("octave", Math.max(-3, panel.synth.octave - 1)) }
+                Text {
+                    visible: panel.more
+                    Layout.preferredWidth: 76
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "Octave " + (panel.synth && panel.synth.octave > 0 ? "+" : "") + (panel.synth ? panel.synth.octave : 0)
+                    font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.text
+                }
+                Chip { visible: panel.more; c: panel.c; text: "+"; onClicked: panel.change("octave", Math.min(3, panel.synth.octave + 1)) }
+                Chip {
+                    visible: panel.more
+                    c: panel.c
+                    text: panel.synth && panel.synth.mono ? "Mono" : "Poly"
+                    on: panel.synth ? panel.synth.mono : false
+                    onClicked: panel.change("mono", !panel.synth.mono)
+                }
+                Item { Layout.fillWidth: true }
             }
         }
     }
