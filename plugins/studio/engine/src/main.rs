@@ -25,6 +25,7 @@ mod knob_sweep_test;
 mod launchkey;
 mod lights;
 mod midi;
+mod mix_glide;
 mod project;
 mod render;
 mod sampled;
@@ -35,6 +36,8 @@ mod serve;
 mod signals;
 mod synth;
 mod synth_map;
+#[cfg(test)]
+mod volume_sweep_test;
 
 use std::process::ExitCode;
 use std::sync::Arc;

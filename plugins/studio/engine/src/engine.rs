@@ -6,6 +6,7 @@
 use crate::click::Click;
 use crate::fx::{self, Delay, Reverb};
 use crate::instrument::Instrument;
+use crate::mix_glide::{self, MixGlide};
 use crate::project::{DelayParams, FmParams, Note, ReverbParams, SoundParams, SynthParams};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
@@ -139,6 +140,8 @@ pub struct Track {
     sounding: Vec<(u8, f64)>,
     /// Notes from outside with a duration: key and samples left
     timed: Vec<(u8, usize)>,
+    /// The mix levels the audio is at, gliding to the mix's (#5315)
+    levels: MixGlide,
 }
 
 impl Track {
@@ -147,7 +150,8 @@ impl Track {
         inst.set_synth(&mix.synth);
         inst.set_sound(&mix.sound);
         inst.set_fm(&mix.fm);
-        Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(128) }
+        let levels = MixGlide::at(&mix);
+        Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(128), levels }
     }
 }
 
@@ -163,6 +167,8 @@ pub struct Engine {
     beat: f64,
     playing: bool,
     metronome: Option<f32>,
+    /// MixGlide's step a sample at this rate
+    glide: f32,
     click: Click,
     reverb: Reverb,
     delay: Delay,
@@ -183,6 +189,7 @@ impl Engine {
             beat: 0.0,
             playing: false,
             metronome: None,
+            glide: MixGlide::coef(sr),
             click: Click::new(sr),
             reverb: Reverb::new(sr),
             delay: Delay::new(sr),
@@ -399,6 +406,7 @@ impl Engine {
     fn chunk(&mut self, l: &mut [f32], r: &mut [f32]) {
         let n = l.len();
         self.advance(n);
+        let glide = self.glide;
         let [tl, tr, rvl, rvr, dll, dlr] = &mut self.scratch;
         for b in [&mut *rvl, &mut *rvr, &mut *dll, &mut *dlr] {
             b[..n].fill(0.0);
@@ -429,17 +437,18 @@ impl Engine {
             }
             // Mute and solo act in schedule(): a muted track's song notes never start, while what is played on it
             // live (a MIDI key, a note drawn) still sounds
-            let g = t.mix.volume.clamp(0.0, 1.5).powi(2);
-            let (pl, pr) = crate::dsp::pan_gains(t.mix.pan);
-            let (gl, gr) = (g * pl * std::f32::consts::SQRT_2, g * pr * std::f32::consts::SQRT_2);
+            // Volume, Pan and the sends glide to a new setting rather than step there, which clicked (#5315)
+            let to = mix_glide::targets(&t.mix);
+            let settled = t.levels.settled(&to);
             for i in 0..n {
+                let [gl, gr, rv, dl] = if settled { to } else { t.levels.step(&to, glide) };
                 let (a, b) = (tl[i] * gl, tr[i] * gr);
                 l[i] += a;
                 r[i] += b;
-                rvl[i] += a * t.mix.reverb;
-                rvr[i] += b * t.mix.reverb;
-                dll[i] += a * t.mix.delay;
-                dlr[i] += b * t.mix.delay;
+                rvl[i] += a * rv;
+                rvr[i] += b * rv;
+                dll[i] += a * dl;
+                dlr[i] += b * dl;
             }
         }
         // The delay's echoes go into the reverb too, so they sit in the same room
