@@ -113,8 +113,10 @@ impl Control {
         if !always && self.chains.get(&id) == Some(&key) {
             return None;
         }
+        // Room for the old chain's effects to fade out in (FxChain::adopt), counted from its shape
+        let room = self.chains.get(&id).map_or(0, |k| if k.is_empty() { 0 } else { k.split(',').count() });
         self.chains.insert(id, key);
-        Some(Box::new(FxChain::new(&mix.effects, self.sr, self.tempo)))
+        Some(Box::new(FxChain::with_room(&mix.effects, self.sr, self.tempo, room)))
     }
 
     pub fn set_project(&mut self, p: &Project) {

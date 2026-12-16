@@ -43,6 +43,16 @@ impl Svf {
         self.ic1 = 0.0;
         self.ic2 = 0.0;
     }
+    /// Its state put to 0 once far below hearing: a filter in a feedback path (a delay's repeats) otherwise settles
+    /// into subnormal numbers for ever, which some CPUs work through many times slower (#5299)
+    pub fn flush(&mut self) {
+        if self.ic1.abs() < 1e-15 {
+            self.ic1 = 0.0;
+        }
+        if self.ic2.abs() < 1e-15 {
+            self.ic2 = 0.0;
+        }
+    }
 }
 
 /// The step a hard edge needs smoothed, so saws and squares don't alias into a hiss at high notes

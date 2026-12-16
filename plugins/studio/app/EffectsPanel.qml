@@ -26,6 +26,8 @@ Item {
     // Another track: its first effect
     readonly property int trackId: track ? track.id : -1
     onTrackIdChanged: current = 0
+    // The Sound page shown (a click on its tab, `e`): the menu doesn't stay open over it
+    onVisibleChanged: if (!visible && menu.shown) menu.close()
 
     function add(type, preset) {
         const j = song.addEffect(song.picked, type, preset)
@@ -118,7 +120,8 @@ Item {
                 Layout.fillWidth: true
                 spacing: 6
                 Text {
-                    Layout.fillWidth: true
+                    Layout.maximumWidth: 220
+                    Layout.rightMargin: 8
                     elide: Text.ElideRight
                     text: panel.def ? panel.def.name : panel.fx ? panel.fx.type + " (from a newer Studio)" : ""
                     font.family: panel.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
@@ -147,6 +150,7 @@ Item {
                     c: panel.c; glyph: "trash-2"; tip: "Remove this effect"
                     onClicked: panel.remove()
                 }
+                Item { Layout.fillWidth: true }
             }
 
             // Its knobs, one size, as the sound's (#5311); the value in units over the one turned

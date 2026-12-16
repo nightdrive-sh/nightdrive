@@ -120,6 +120,7 @@ impl Effect for TrackDelay {
         self.dry.end();
         self.wet.end();
         self.feedback.end();
+        self.tone.iter_mut().for_each(Svf::flush);
     }
     fn clear(&mut self) {
         self.lines.iter_mut().for_each(ModLine::clear);

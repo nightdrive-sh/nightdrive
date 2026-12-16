@@ -354,7 +354,8 @@ impl Engine {
         }
         let chain = mix.chain.take();
         std::mem::swap(&mut t.mix, mix);
-        if let Some(chain) = chain {
+        if let Some(mut chain) = chain {
+            chain.adopt(&mut t.chain);
             mix.chain = Some(std::mem::replace(&mut t.chain, chain));
         }
         t.chain.set(&t.mix.effects);

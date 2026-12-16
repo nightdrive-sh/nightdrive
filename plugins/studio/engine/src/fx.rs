@@ -120,6 +120,10 @@ impl Delay {
             l[i] = yl;
             r[i] = yr;
         }
+        // Its repeats' filters, which would otherwise leave subnormal numbers circling for ever (#5299)
+        for f in self.tone.iter_mut() {
+            f.flush();
+        }
     }
 }
 

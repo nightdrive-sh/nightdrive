@@ -5,7 +5,9 @@
 //
 // No change is heard as a step: the knobs glide to a new setting over ~20 ms, block by block (an effect recomputes its
 // coefficients from them and ramps its gains across the block), and Off fades the effect out over ~10 ms. Once it is
-// all the way off it isn't run at all, so a bypassed effect leaves the sound exactly as it was.
+// all the way off it isn't run at all, so a bypassed effect leaves the sound exactly as it was. A chain of a new shape
+// takes over the effects it shares with the old one, their sound and tails and all (adopt): an effect added fades in,
+// one taken away fades out, and the rest go on as they were.
 use crate::fx_kinds::{self, FxKind, Knobs, KNOBS};
 use crate::project::Effect as EffectSetting;
 
@@ -66,6 +68,9 @@ struct Slot {
     wet: f32,
     /// The tempo the effect was last set for (Delay's time follows it)
     tempo: f64,
+    /// Taken out of the song while it was heard: kept a moment to fade out, then skipped until the next chain
+    /// (adopt), and not one of the song's effects (same_shape and set pass it by)
+    leaving: bool,
 }
 
 pub struct FxChain {
@@ -80,11 +85,17 @@ impl FxChain {
         FxChain { slots: Vec::new(), dry: [[0.0; BLOCK]; 2], sr: 48000.0 }
     }
 
-    /// On the control side: each effect built and set to where the song has it, not gliding there
+    /// On the control side: each effect built and set to where the song has it, not gliding there. `room` more
+    /// slots are kept free for the effects of the chain it replaces that fade out (adopt), so taking them in never
+    /// allocates on the audio thread.
+    #[cfg(test)]
     pub fn new(settings: &[FxSetting], sr: f32, tempo: f64) -> Self {
-        let slots = settings
-            .iter()
-            .map(|s| {
+        Self::with_room(settings, sr, tempo, 0)
+    }
+
+    pub fn with_room(settings: &[FxSetting], sr: f32, tempo: f64, room: usize) -> Self {
+        let mut slots = Vec::with_capacity(settings.len() + room);
+        slots.extend(settings.iter().map(|s| {
                 let mut fx = s.kind.build(sr);
                 fx.set(&s.knobs, tempo);
                 Slot {
@@ -95,19 +106,63 @@ impl FxChain {
                     on: s.on,
                     wet: if s.on { 1.0 } else { 0.0 },
                     tempo,
+                    leaving: false,
                 }
-            })
-            .collect();
+            }));
         FxChain { slots, dry: [[0.0; BLOCK]; 2], sr }
+    }
+
+    /// On the audio thread, as this chain replaces `old`: each effect of a kind the old chain has (the first not yet
+    /// taken, in order) takes over the old one's object, so its sound, tail, knobs and fade go on; what is new fades
+    /// in; an old effect left over that is still heard comes along to fade out, in the room kept for it. Only boxes
+    /// and slots are moved: `old` keeps what is swapped out, to be dropped on the control side.
+    pub fn adopt(&mut self, old: &mut FxChain) {
+        // Which of the old chain's slots are taken: a chain longer than 64 effects has the rest built anew
+        let mut taken: u64 = 0;
+        for s in self.slots.iter_mut() {
+            let found = old
+                .slots
+                .iter()
+                .enumerate()
+                .position(|(i, o)| i < 64 && taken & (1 << i) == 0 && !o.leaving && o.kind == s.kind);
+            match found {
+                Some(i) => {
+                    taken |= 1 << i;
+                    let o = &mut old.slots[i];
+                    std::mem::swap(&mut s.fx, &mut o.fx);
+                    s.now = o.now;
+                    s.wet = o.wet;
+                    s.tempo = o.tempo;
+                }
+                // New to the chain: it fades in rather than start at full
+                None => s.wet = 0.0,
+            }
+        }
+        // From the end, so a slot swap_remove moves into place has been looked at already
+        for i in (0..old.slots.len()).rev() {
+            let gone = i >= 64 || taken & (1 << i) == 0;
+            if gone && old.slots[i].wet > 0.0 && self.slots.len() < self.slots.capacity() {
+                let mut o = old.slots.swap_remove(i);
+                o.on = false;
+                o.leaving = true;
+                let at = i.min(self.slots.len());
+                self.slots.insert(at, o);
+            }
+        }
     }
 
     pub fn is_empty(&self) -> bool {
         self.slots.is_empty()
     }
 
+    fn song_slots(&mut self) -> impl Iterator<Item = &mut Slot> {
+        self.slots.iter_mut().filter(|s| !s.leaving)
+    }
+
     /// Whether the settings are this chain's effects, in its order: only then can set() take them
     pub fn same_shape(&self, s: &[FxSetting]) -> bool {
-        self.slots.len() == s.len() && self.slots.iter().zip(s).all(|(a, b)| a.kind == b.kind)
+        let mine = self.slots.iter().filter(|s| !s.leaving);
+        mine.clone().count() == s.len() && mine.zip(s).all(|(a, b)| a.kind == b.kind)
     }
 
     /// New knobs and switches for the effects it has; settings of another shape are ignored (a new chain comes
@@ -116,7 +171,7 @@ impl FxChain {
         if !self.same_shape(s) {
             return;
         }
-        for (slot, f) in self.slots.iter_mut().zip(s) {
+        for (slot, f) in self.song_slots().zip(s) {
             slot.target = f.knobs;
             slot.on = f.on;
         }
@@ -142,7 +197,11 @@ impl FxChain {
                 continue;
             }
             if s.on && s.wet <= 0.0 {
+                // Back on: its memory is from long ago, and its knobs may have been turned while it was off, which
+                // the effect hasn't been told
                 s.fx.clear();
+                s.fx.set(&s.now, tempo);
+                s.tempo = tempo;
             }
             if s.now != s.target {
                 for i in 0..KNOBS {
@@ -177,6 +236,6 @@ impl FxChain {
 
     #[cfg(test)]
     pub fn kinds(&self) -> Vec<FxKind> {
-        self.slots.iter().map(|s| s.kind).collect()
+        self.slots.iter().filter(|s| !s.leaving).map(|s| s.kind).collect()
     }
 }

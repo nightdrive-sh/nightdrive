@@ -231,6 +231,9 @@ fn silence_stays_silent_and_tails_die_away() {
         let end = &l[l.len() - 4800..];
         let peak = end.iter().chain(&r[r.len() - 4800..]).fold(0f32, |m, v| m.max(v.abs()));
         assert!(peak < 1e-5, "{} {name}: {peak} left after 14 s", kind.id());
+        // And nothing circling below hearing as subnormal numbers, which some CPUs work through far slower (review)
+        let tiny = l.iter().chain(&r).rev().take(48000).filter(|v| v.is_subnormal()).count();
+        assert_eq!(tiny, 0, "{} {name}: subnormal samples in the last second", kind.id());
     }
 }
 
@@ -406,3 +409,78 @@ fn fx_numbers() {
     }
 }
 
+
+#[test]
+fn a_knob_turned_while_off_is_heard_when_switched_on() {
+    // Review: an effect off and faded out took the new knobs but wasn't told, and came back on at the old ones
+    let x = sine(220.0, 0.3, 1.0);
+    let (warm, fuzz) = (preset(FxKind::Drive, "Warm"), preset(FxKind::Drive, "Fuzz"));
+    let mut c = chain(FxKind::Drive, warm);
+    c.set(&[FxSetting { kind: FxKind::Drive, on: false, knobs: warm }]);
+    run(&mut c, &x[..4800], &x[..4800]);
+    c.set(&[FxSetting { kind: FxKind::Drive, on: false, knobs: fuzz }]);
+    run(&mut c, &x[..4800], &x[..4800]);
+    c.set(&[FxSetting { kind: FxKind::Drive, on: true, knobs: fuzz }]);
+    let (l, _) = run(&mut c, &x, &x);
+    let (want, _) = run(&mut chain(FxKind::Drive, fuzz), &x, &x);
+    let half = x.len() / 2;
+    assert!((harmonics(&l[half..], 220.0) - harmonics(&want[half..], 220.0)).abs() < 0.01);
+}
+
+/// A track playing a held chord through `before`, then its effects changed to `after` while it plays: the output
+/// around the change, and the largest step between neighbouring samples there and before it
+fn swap(before: Vec<Effect>, after: Vec<Effect>, stop_notes: bool) -> (Vec<f32>, f32, f32) {
+    let (ce, ee) = engine::link();
+    let mut engine = Engine::new(SR, ee, Arc::new(Shared::default()));
+    let mut control = Control::new(ce, SR, None);
+    let notes = if stop_notes { vec![Note { t: 0.0, len: 0.5, key: 60, vel: 100 }] } else {
+        [48, 55, 60, 64].iter().map(|&key| Note { t: 0.0, len: 16.0, key, vel: 100 }).collect()
+    };
+    let mut t = Track { id: 1, kind: Kind::Synth, notes, effects: before, reverb: 0.0, ..Track::default() };
+    control.set_project(&Project { tempo: TEMPO, bars: 8, tracks: vec![t.clone()], ..Project::default() });
+    control.send(Cmd::Play(0.0));
+    let mut out = Vec::new();
+    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+    for _ in 0..(SR as usize / 256) {
+        engine.render(&mut l, &mut r);
+        out.extend_from_slice(&l);
+    }
+    let at = out.len();
+    t.effects = after;
+    control.set_track(&t);
+    for _ in 0..40 {
+        engine.render(&mut l, &mut r);
+        out.extend_from_slice(&l);
+    }
+    let step = |x: &[f32]| x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0f32, f32::max);
+    let around = step(&out[at - 64..at + 2048]);
+    let steady = step(&out[at - 8192..at - 64]);
+    (out[at - 64..at + 2048].to_vec(), around, steady)
+}
+
+#[test]
+fn an_effect_added_keeps_the_others_tails() {
+    // Review: a new chain was built empty, so Reverb's tail dropped to silence when EQ was added after the notes
+    let hall = effect(FxKind::Reverb, "Hall", true);
+    let (out, _, _) = swap(vec![hall.clone()], vec![effect(FxKind::Eq, "Flat", true), hall], true);
+    let after = rms(&out[64..]);
+    let before = rms(&out[..64]);
+    assert!(after > before * 0.5, "the room rings on: {before} before, {after} after");
+}
+
+#[test]
+fn an_effect_added_or_taken_away_while_playing_fades() {
+    // Review: an added Fuzz came in at full in one sample, a removed one went in one sample
+    let fuzz = effect(FxKind::Drive, "Fuzz", true);
+    let squash = effect(FxKind::Compressor, "Squash", true);
+    for (what, before, after) in [
+        ("added", vec![squash.clone()], vec![squash.clone(), fuzz.clone()]),
+        ("taken away", vec![squash.clone(), fuzz.clone()], vec![squash.clone()]),
+        ("moved", vec![squash.clone(), fuzz.clone()], vec![fuzz.clone(), squash.clone()]),
+    ] {
+        let (_, around, steady) = swap(before.clone(), after.clone(), false);
+        let (_, _, steady_after) = swap(after, before, false);
+        let worst = steady.max(steady_after);
+        assert!(around <= worst * 1.5 + 0.01, "{what}: a step of {around} at the change, {worst} steady");
+    }
+}
