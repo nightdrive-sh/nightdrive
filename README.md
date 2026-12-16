@@ -1,14 +1,15 @@
 # Nightdrive
 
 **A keyboard-driven Hyprland desktop for Fedora, on a PC or an Apple Silicon Mac (Fedora Asahi Remix).**
-⌘ shortcuts that work in every app, one launcher for everything, a top bar of thoughtful little menus, and a synthwave look.
+Apps of its own, one launcher for everything, your computer on your phone, your data on a server of your own, and a
+synthwave look.
 
 ![Nightdrive: Firefox, the Deck window playing FM-84, Mail and the Launcher on top](docs/screenshots/desktop.jpg)
 
 **Hi, I'm [Jari Lehtinen](https://github.com/jarilehtinen).** I've always dreamed of making a desktop of my own. As a web
-developer, user interfaces and ease of use are at the core of what I do. So I built a
-desktop around what I wanted: windows managed and moved from the keyboard, one launcher for
-everything, a top bar that just works, fast and light. With Claude Code, the dream came true, evening by evening.
+developer, user interfaces and ease of use are at the core of what I do. So I built the desktop I wanted: windows
+managed from the keyboard, one launcher for everything, apps that look and work alike, a top bar that just works, and
+all of it within reach from my phone.
 
 > **Work in progress.** Nightdrive is my daily setup, published so others can use it or borrow from it. It's made for a PC
 > and an Apple Silicon Mac: used every day on a MacBook Pro 14″ (M2 Max), and tested on PCs and in virtual machines.
@@ -31,21 +32,23 @@ Nightdrive puts all of that together into one opinionated desktop.
 
 ## Highlights
 
-### A launcher for everything
+### Your computer on your phone and iPad
 
-**⌘Space** opens the Launcher. Start typing, and one search reaches all of it:
+Companion brings Nightdrive to an iPhone or iPad, over Tailscale and from anywhere: your tasks and today's events, your
+notes and Inbox, what Deck is playing, a button to dictate into the computer, and your Claude Code sessions to answer
+from the sofa. It's an iOS app (in TestFlight) or a web app on the home screen; with a [Hub](#your-own-cloud-the-hub),
+the app's Tasks, Notes and Inbox work with the computer off ([Companion](docs/companion.md)).
 
-- **Apps**, **clipboard history**, **emoji** and **screenshots**
-- **Passwords** from 1Password, with usernames and one-time codes
-- **Settings** and every **keybinding**
-- **Software** to install and remove, and updates
-- **Power**: lock, sleep, log out, restart and shut down
-- **Answers**: `15% of 80`, `5 km in miles`, `100 eur in usd`
-- **Claude**: type a request, press ⌘Enter, and Claude does it with Nightdrive's tools
+![Companion on an iPad: a tile for each Claude Code session, and one session's view with its question](docs/releases/0.7.0-companion.jpg)
 
-More in [The Launcher](docs/launcher.md) and [Ask Claude](docs/claude.md#ask-claude).
+### Your own cloud: the Hub
 
-![The Launcher](docs/screenshots/launcher.jpg)
+Hub keeps Tasks, Notes, Inbox, Recorder, Deck and the Launcher's snippets the same on all your computers (Tasks, Notes
+and Inbox on your phone too), through a small server of your own instead of a paid cloud: a home server, a virtual
+machine or one of your computers, over Tailscale. Every device keeps a full copy and works offline; the Hub carries the
+changes and keeps every version. `nightdrive hub setup` sets one up ([Hub](docs/hub.md)).
+
+![The Hub in the middle: a laptop, a desktop, a phone and a tablet send their changes to it, and it passes each one on to the others](docs/screenshots/hub.svg)
 
 ### Apps of its own
 
@@ -72,62 +75,48 @@ but Garage, Forge and Home come with every install.
 
 ![Mail four ways: folders, list and message; list and message; and in a narrow window the list, then the message](docs/releases/0.6.0-mail-sizes.jpg)
 
-### Claude writes
+### A launcher for everything
 
-Select a rough draft or your notes in any app and press ⌘⇧C. Claude writes it out in a tone that fits the place, in the
-same language, and Enter puts it in place of the selection. With nothing selected, it asks what to write. It needs a
-Claude Pro or Max plan ([more, and what it sends](docs/claude.md#claude-writes)).
+**⌘Space** opens the Launcher. Start typing, and one search reaches all of it:
 
-![Replying in Mail: a few careless words, ⌘⇧C, and Claude's reply goes in with Enter](docs/releases/0.6.0-claude-writes.gif)
+- **Apps**, **clipboard history**, **emoji** and **screenshots**
+- **Passwords** from 1Password, with usernames and one-time codes
+- **Settings** and every **keybinding**
+- **Software** from Fedora and Flathub, Nightdrive's optional apps and plugins, and updates
+  ([installing](docs/launcher.md#installing-software))
+- **Power**: lock, sleep, log out, restart and shut down
+- **Answers**: `15% of 80`, `5 km in miles`, `100 eur in usd`
 
-### Ask Claude about this window
+More in [The Launcher](docs/launcher.md).
 
-Press Hyper Space, and Ask Claude opens offering what you're looking at: the selected files or text, or a picture from
-the clipboard. Tab attaches it; write your question and press Enter. Password managers and private windows are never read
-([more](docs/claude.md#ask-about-a-window-a-picture-or-a-file)).
+![The Launcher](docs/screenshots/launcher.jpg)
 
-### Menus you want to click
+### Claude, built in
 
-Click an icon in the top bar and a small menu opens under it:
+[Claude Code](https://claude.com/claude-code) is part of the desktop, as far as you let it be:
 
-- **Wi-Fi**, **Bluetooth** and **Tailscale**: networks and devices
-- **Display**: brightness, night light, scale, and the screens arranged as they stand on your desk
-- **Sound** and **Headphones**: outputs, microphones, EQ presets, the battery of your AirPods
-- **Battery** and **System**: time left, Low Power Mode, load and the heaviest processes
-- **Date and time**: a month's calendar, and today's events
-- **Notifications** (⌘Esc): the ones you've had, what still needs you, and Do Not Disturb
-- **Music**: what Deck is playing, and the controls
-- **Claude**: your Claude Code sessions and usage limits. The **bottom bar** shows every session in a row and tells which
-  one needs you; a click goes to its window ([Claude sessions](docs/sessions.md)).
+- **Ask Claude**: Hyper Space anywhere, or type in the Launcher and press ⌘Enter. Claude does it with Nightdrive's tools:
+  finds a mail and drafts the reply, adds a task, plays an album. What's selected in the window is offered to attach.
+- **Sessions**: the bottom bar shows every Claude Code session and which one needs you ([Claude sessions](docs/sessions.md)).
+- **Tasks' runs**: *Do task* hands a task to a session; its questions and its report wait on the task's page.
+- **Claude writes** (⌘⇧C): a rough draft in any app, written out in a tone that fits.
+- **Access**: each area (Mail, Files…) is *Allow*, *Ask* or *No*; sending, installing and devices always ask, and
+  passwords are never there.
 
-⌘⇧Space walks through the menus with the arrow keys. More in [The top bar](docs/top-bar.md).
-
-![The music, home and headphones menus in the top bar](docs/screenshots/menus.jpg)
-
-### Apps without a terminal, and only the parts you want
-
-**Launcher › System › Install › Software** searches Fedora's packages and Flathub's apps at once. Nightdrive's optional
-parts are beside it: **Recommended** apps it sets up for you (1Password, Home Assistant…), **Webapp** for any site as an
-app, and **Plugins** for the desktop. A part that isn't installed doesn't show anywhere
-([more](docs/launcher.md#installing-software)).
-
-### A drawer for what you want at hand
-
-⌘⇧D drops the active window into the drawer, and ⌘D slides the drawer up over your windows. It suits notes, a to-do list
-or a chat you want one keystroke away without giving them a workspace of their own.
-
-![The drawer empty, and with a terminal and Files in it](docs/screenshots/drawer.jpg)
+It needs a Claude Pro or Max plan; the rest of Nightdrive works without one. The tools are experimental, and what Claude
+reads goes to Anthropic ([Claude and your desktop](docs/claude.md), [What reaches Anthropic](docs/claude.md#what-reaches-anthropic)).
 
 ### Little things that add up
 
+- **[Menus in the top bar](docs/top-bar.md)**: Wi-Fi, Bluetooth, sound, display, battery and the rest, a click away;
+  ⌘⇧Space walks them with the arrow keys.
 - **[Dictation](docs/dictation.md)**: hold a key, speak, and let go. It runs fully offline.
 - **[Reminders](docs/reminders.md)**: in 15 minutes, at 22:45, or when you get to work. Commands can wait the same way.
 - **Snippets**: type a trigger anywhere, and it becomes the text ([more](docs/launcher.md#tools)).
+- **[Settings sync](docs/sync.md)**: `nightdrive sync` makes your settings the same on all your computers, with a Hub.
 - **Closed by mistake?** ⌘⇧U opens the window again, in the same place.
-- **Background apps**: ⌘W only hides chat apps and the music player, so they keep running.
 - **Themes**: seven colours that change the whole desktop at once, two synthwave wallpapers and your own.
 - **[Web apps](docs/desktop.md#web-apps)**: any site as an app window, with its own icon and notifications.
-- **[Screen Mirroring](plugins/mirroring/README.md)**: your screen on an Apple TV or an AirPlay TV, with sound.
 - **Battery ran out?** The next login offers to open your windows again ([more](docs/top-bar.md#battery)).
 - **[Remote login](docs/desktop.md#remote-login)**: SSH over Tailscale and on the networks you allow, off by default.
 - **[Signals and rules](docs/signals.md)**: the desktop does something when something happens, as you tell it.
@@ -151,7 +140,7 @@ Nightdrive's own apps are [above](#apps-of-its-own). Under and beside them:
 | Printing | CUPS | [no drivers](docs/printing.md): the printers on the network you're on |
 | Backup | restic | [once a day](docs/backup.md), encrypted, to a server, a bucket or a disk |
 | Sync | [Hub](docs/hub.md) | Tasks, Notes and more on all your computers, through a small server of your own |
-| Phone and iPad | [Companion](docs/companion.md) | your Claude sessions, tasks and dictation, over Tailscale |
+| Phone and iPad | [Companion](docs/companion.md) | your tasks, notes, dictation and Claude sessions, over Tailscale |
 | Lock and idle | hypridle and Nightdrive's login screen | [a screensaver](docs/desktop.md#the-screensaver), then the lock |
 | Images, Markdown | Loupe, [Apostrophe](https://apps.gnome.org/Apostrophe/) | |
 | Fonts | [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | |
@@ -256,7 +245,7 @@ The rest are in [The nightdrive command](docs/commands.md).
 |---|---|
 | ⌘ Space | Launcher |
 | ⌘ Enter | Terminal (in the Launcher with text typed: Ask Claude) |
-| Hyper Space | [Ask Claude](#ask-claude-about-this-window) |
+| Hyper Space | [Ask Claude](#claude-built-in) |
 | ⌘ ⌃ Enter | Claude Code in a terminal |
 | Hyper B / F / E / M / P | Browser / Files / Email / Music / 1Password |
 | ⌘ C / ⌘ V / ⌘ X | Copy, paste, cut, in every app |
@@ -270,7 +259,7 @@ The rest are in [The nightdrive command](docs/commands.md).
 | ⌘ 1…0 / ⌘ ⇧ 1…0 | Go to a workspace / move the window there |
 | ⌘ D / ⌘ ⇧ D | The drawer / put the window in it, or take it back out |
 | ⌘ ⇧ V / ⌘ ⇧ E | Clipboard history / emoji |
-| ⌘ ⇧ C | [Claude writes](#claude-writes) |
+| ⌘ ⇧ C | [Claude writes](docs/claude.md#claude-writes) |
 | ⌘ ⇧ S | Screenshot to the clipboard: drag a region, click a window, right-click for the whole display (⌘ ⌥ S / ⌘ ⌥ ⇧ S: straight to a window / every display) |
 | ⌘ ⌃ S | [The text in a region](docs/desktop.md#text-in-a-picture) to the clipboard |
 | ⌘ Esc | Notifications |
@@ -312,9 +301,6 @@ from `~/dotfiles` into `~/.config`, so an edit shows as you save it. More in [Ho
 - **Known issues** with a workaround but no fix yet are in [docs/known-issues.md](docs/known-issues.md).
 - **Hyprland and Quickshell come from Nightdrive's own COPR**, as Fedora has no Hyprland
   ([which packages](docs/how-it-works.md#where-the-packages-come-from)).
-- **Claude uses your desktop only as far as you allow.** Each area (Mail, Files…) is *Allow*, *Ask* or *No*. Sending,
-  installing and devices always ask, and passwords are never there. The tools are experimental, and what Claude reads goes
-  to Anthropic ([What reaches Anthropic](docs/claude.md#what-reaches-anthropic)).
 - **No credentials are stored in this repo.** Tokens stay with each app or in 1Password.
 
 ## Want to participate?
