@@ -266,6 +266,7 @@ ShellRoot {
             function networks(net: string): void { win.find(); if (net) findView.lookAt(net); else findView.choose(findView.count - 1) }
             function look(name: string): void { store.personLook = name }
             function people(shown: bool): void { panes.peopleWanted = shown }
+            function peopleEnd(): void { peoplePanel.toEnd() }               // its list scrolled to the end (#5302), for pictures
             function info(shown: bool): void { conv.infoOpen = shown }       // a channel's details (#5182), for pictures
             // A name's menu (by the people panel, or the conversation where it is hidden) and the topic's field, for
             // pictures (#5205)
@@ -442,6 +443,7 @@ ShellRoot {
                 channelId: store.channel ? store.channel.id : ""
                 total: store.channel ? store.channel.people : 0
                 onePane: panes.onePane
+                listBottom: sidebar.bottomMargin
                 onClosed: win.people()
                 onNickClicked: (anchor, nick) => win.nickMenu(anchor, nick)
             }

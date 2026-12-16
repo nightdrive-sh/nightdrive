@@ -16,6 +16,8 @@ Rectangle {
     property string channelId: ""
     property int total: 0                 // the channel's own count: more than the names known here
     property bool onePane: false
+    // Room under the last row, scrolled with the rows: the sidebar's (AppSidebar.bottomMargin), so both lists end alike (#5302)
+    property int listBottom: 18
     signal closed()
     signal nickClicked(Item anchor, string nick)
     color: c.raised
@@ -31,6 +33,9 @@ Rectangle {
         triggeredOnStart: true
         onTriggered: root.now = Date.now()
     }
+
+    // The list scrolled to its end, its bottom margin included (TouchScroll's end): for pictures (#5302)
+    function toEnd() { list.contentY = Math.max(list.originY - list.topMargin, list.originY + list.contentHeight + list.bottomMargin - list.height) }
 
     Rectangle { width: 1; height: parent.height; color: root.c.divider; visible: !root.onePane }
 
@@ -89,6 +94,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.topMargin: 14
+            bottomMargin: root.listBottom
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: root.rows
