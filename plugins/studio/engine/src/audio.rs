@@ -24,14 +24,15 @@ pub struct Output {
     pub device: String,
 }
 
-/// The engine is made once the rate is known: `make` gets it and returns the engine the stream will own
+/// The engine is made once a stream has opened and its rate is known: `make` gets it and returns the engine the
+/// stream will own
 pub fn open(make: impl FnOnce(f32) -> Engine) -> Result<Output, String> {
     let host = cpal::default_host();
     let device = host.default_output_device().ok_or("No sound output found")?;
     let name = device.name().unwrap_or_else(|_| "Output".into());
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
     let format = supported.sample_format();
-    let mut config: StreamConfig = supported.into();
+    let config: StreamConfig = supported.into();
     // The same format and channels at RATE, if the device has it
     let ranges: Vec<(u32, u32)> = device
         .supported_output_configs()
@@ -41,28 +42,43 @@ pub fn open(make: impl FnOnce(f32) -> Engine) -> Result<Output, String> {
                 .collect()
         })
         .unwrap_or_default();
-    config.sample_rate = SampleRate(pick_rate(&ranges, config.sample_rate.0));
-    let sample_rate = config.sample_rate.0;
-    // Only the audio thread ever locks it: the mutex is there because a stream that fails to open must hand the
-    // engine on to the next try, not for sharing
-    let engine = Arc::new(Mutex::new(make(sample_rate as f32)));
-
-    // A small buffer first; a device that refuses it gets its own default
-    let mut small = config.clone();
-    small.buffer_size = BufferSize::Fixed(PERIOD_FRAMES * PERIODS);
-    let stream = match build(&device, &small, format, engine.clone()) {
-        Ok(s) => s,
-        Err(_) => build(&device, &config, format, engine).map_err(|e| e.to_string())?,
-    };
-    stream.play().map_err(|e| e.to_string())?;
-    Ok(Output { _stream: stream, sample_rate, device: name })
+    // RATE first, then the device's own should it refuse RATE after all; each with a small buffer first, then the
+    // device's default buffer for one that refuses it
+    let own = config.sample_rate.0;
+    let mut tries = Vec::new();
+    for rate in [pick_rate(&ranges, own), own] {
+        for buffer in [BufferSize::Fixed(PERIOD_FRAMES * PERIODS), BufferSize::Default] {
+            let c = StreamConfig { sample_rate: SampleRate(rate), buffer_size: buffer, ..config.clone() };
+            if !tries.contains(&c) {
+                tries.push(c);
+            }
+        }
+    }
+    // The engine is made only once a stream has opened, at its rate; until then (between build and here) the
+    // callback plays silence. Only the audio thread locks it after that.
+    let slot: Arc<Mutex<Option<Engine>>> = Arc::new(Mutex::new(None));
+    let mut failed = String::from("No way to open the sound output");
+    for c in &tries {
+        match build(&device, c, format, slot.clone()) {
+            Ok(stream) => {
+                let sample_rate = c.sample_rate.0;
+                if let Ok(mut s) = slot.lock() {
+                    *s = Some(make(sample_rate as f32));
+                }
+                stream.play().map_err(|e| e.to_string())?;
+                return Ok(Output { _stream: stream, sample_rate, device: name });
+            }
+            Err(e) => failed = e,
+        }
+    }
+    Err(failed)
 }
 
 fn build(
     device: &Device,
     cfg: &StreamConfig,
     format: SampleFormat,
-    engine: Arc<Mutex<Engine>>,
+    engine: Arc<Mutex<Option<Engine>>>,
 ) -> Result<Stream, String> {
     match format {
         SampleFormat::F32 => stream::<f32>(device, cfg, engine, |x| x),
@@ -75,13 +91,17 @@ fn build(
 fn stream<T: SizedSample + Send + 'static>(
     device: &Device,
     cfg: &StreamConfig,
-    engine: Arc<Mutex<Engine>>,
+    engine: Arc<Mutex<Option<Engine>>>,
     conv: fn(f32) -> T,
 ) -> Result<Stream, String> {
     let channels = cfg.channels.max(1) as usize;
     let (mut l, mut r) = (vec![0f32; MAX_FRAMES], vec![0f32; MAX_FRAMES]);
     let callback = move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
         let Ok(mut engine) = engine.lock() else { return };
+        let Some(engine) = engine.as_mut() else {
+            data.fill(conv(0.0));
+            return;
+        };
         let frames = data.len() / channels;
         let mut done = 0;
         while done < frames {

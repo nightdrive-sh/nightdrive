@@ -52,7 +52,10 @@ impl MixGlide {
     pub fn step(&mut self, to: &[f32; 4], coef: f32) -> [f32; 4] {
         for (n, t) in self.now.iter_mut().zip(to) {
             let d = t - *n;
-            *n = if d.abs() < SNAP { *t } else { *n + d * coef };
+            let next = *n + d * coef;
+            // A step too small to change an f32 (near 1, any d under ~1e-5) would leave it a few ulps short for ever,
+            // and the block never settled again: put on its target then too
+            *n = if d.abs() < SNAP || next == *n { *t } else { next };
         }
         self.now
     }

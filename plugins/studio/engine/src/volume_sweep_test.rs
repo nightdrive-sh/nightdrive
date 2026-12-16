@@ -157,3 +157,19 @@ fn a_volume_or_pan_changed_at_once_glides_instead_of_clicking() {
     // There within a few glide times, not lagging the hand: 99 % after 4.6 of them
     const { assert!(GLIDE_SECS * 4.6 < 0.03) };
 }
+
+#[test]
+fn a_glide_settles_on_its_target_and_stays_there() {
+    let coef = MixGlide::coef(SR);
+    let mix = |volume: f32, pan: f32| mix_of(&Track { volume, pan, reverb: 0.3, delay: 0.1, ..Track::default() });
+    // Up and down between levels near 1, where f32's steps are coarsest, and to silence
+    for (from, to) in [(0.0, 0.8), (0.8, 1.0), (0.0, VOLUME_MAX), (0.3, 0.5), (0.8, 0.2), (0.5, 0.0)] {
+        let mut g = MixGlide::at(&mix(from, -0.4));
+        let target = crate::mix_glide::targets(&mix(to, 0.4));
+        // 0.1 s is twenty glide times: settled, so the engine's block takes the quick way again
+        for _ in 0..(SR as usize / 10) {
+            g.step(&target, coef);
+        }
+        assert!(g.settled(&target), "{from} → {to}: at {:?}, not {target:?}", g.now);
+    }
+}
