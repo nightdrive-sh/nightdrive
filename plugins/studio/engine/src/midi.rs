@@ -75,7 +75,14 @@ pub enum MidiMsg {
 /// The Launchkeys put in DAW mode, so that release() can take them out of it from any thread
 static DAW: Mutex<Daw<MidiOutputConnection>> = Mutex::new(Daw::new());
 
-/// Studio is quitting: every Launchkey back to its standalone mode. Called before the engine exits.
+/// Every Launchkey's lights to this picture (lights.rs), sending only what changed
+pub fn paint(want: &crate::lights::Surface) {
+    if let Ok(mut daw) = DAW.lock() {
+        daw.paint(want);
+    }
+}
+
+/// Studio is quitting: every Launchkey dark and back to its standalone mode. Called before the engine exits.
 pub fn release() {
     if let Ok(mut daw) = DAW.lock() {
         daw.release();
@@ -157,10 +164,19 @@ pub fn watch(tx: Sender<MidiEvent>) {
                 let low = has_low_knobs(name);
                 // A Launchkey's DAW port has a reader of its own: its notes are pads, never keys
                 let mut daw_port = launchkey::is_daw_port(name).then(DawPort::default);
+                let port_name = name.clone();
                 let conn = input.connect(
                     &port,
                     "nightstudio-in",
                     move |_, bytes, _| {
+                        // The user picked another pad layout: its lights are painted anew in it (#5298)
+                        if daw_port.is_some() {
+                            if let Some(layout) = launchkey::layout_report(bytes) {
+                                if let Ok(mut daw) = DAW.lock() {
+                                    daw.set_layout(&port_name, layout);
+                                }
+                            }
+                        }
                         let m = match daw_port.as_mut() {
                             Some(d) => d.parse(bytes),
                             None => parse(bytes, pads, low),

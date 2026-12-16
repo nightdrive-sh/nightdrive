@@ -6,6 +6,7 @@ use crate::control::Control;
 use crate::demo;
 use crate::drums;
 use crate::engine::{self, Cmd, Engine, Shared};
+use crate::lights::{self, Lights};
 use crate::midi::{self, MidiEvent, MidiMsg};
 use crate::project::{Project, Track};
 use crate::render;
@@ -14,7 +15,7 @@ use serde_json::{json, Value};
 
 // The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
 // they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
-pub const PROTOCOL: u32 = 4;
+pub const PROTOCOL: u32 = 5;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::atomic::Ordering;
@@ -99,6 +100,10 @@ pub fn run() {
     let mut held: HashMap<(u8, u8), Option<u32>> = HashMap::new();
     let mut was_playing = false;
     let mut last_peak = Instant::now();
+    // A Launchkey's lights (#5298): the pads held, the drum track's notes as they play, play and record
+    let mut lights = Lights::default();
+    let mut song = lights::Song::default();
+    let mut last_beat = 0.0;
     for input in rx {
         match input {
             Input::Line(line) => {
@@ -106,7 +111,7 @@ pub fn run() {
                     error(format!("Not JSON: {line}"));
                     continue;
                 };
-                handle(&v, &mut control, &mut bank, &tx, &mut target, &mut drum_target);
+                handle(&v, &mut control, &mut bank, &tx, &mut target, &mut drum_target, (&mut lights, &mut song));
             }
             Input::Done(v) => emit(v),
             Input::Midi(MidiEvent::Ports(ports)) => emit(json!({"ev": "midiPorts", "ports": ports})),
@@ -117,6 +122,12 @@ pub fn run() {
                 if let Some(cmd) = cmd {
                     control.send(cmd);
                 }
+                match m {
+                    MidiMsg::NoteOn { key, pad: true, .. } => lights.press(key, true),
+                    MidiMsg::NoteOff { key, pad: true, .. } => lights.press(key, false),
+                    _ => {}
+                }
+                midi::paint(&lights.surface(Instant::now()));
                 emit(ev);
             }
             Input::Tick => {
@@ -127,6 +138,21 @@ pub fn run() {
                     emit(json!({"ev": "pos", "beat": beat, "playing": playing, "peak": peak}));
                     last_peak = Instant::now();
                 }
+                let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));
+                let now = Instant::now();
+                lights.playing = playing;
+                if playing {
+                    // About two ticks of the song: where a play that just started or came round the loop looks back
+                    let span = song.tempo.max(1.0) / 60.0 * POS_EVERY.as_secs_f64() * 2.0;
+                    let from = if was_playing { last_beat } else { beat - span };
+                    for key in
+                        drum_target.map(|id| lights::played(song.heard(id), from, beat, span)).unwrap_or_default()
+                    {
+                        lights.flash(key, now);
+                    }
+                }
+                last_beat = beat;
+                midi::paint(&lights.surface(now));
                 was_playing = playing;
             }
         }
@@ -210,6 +236,7 @@ fn handle(
     tx: &mpsc::Sender<Input>,
     target: &mut Option<u32>,
     drum_target: &mut Option<u32>,
+    (lights, song): (&mut Lights, &mut lights::Song),
 ) {
     let num = |k: &str| v.get(k).and_then(Value::as_f64);
     let id = |k: &str| v.get(k).and_then(Value::as_u64).map(|n| n as u32);
@@ -217,11 +244,17 @@ fn handle(
     let path = v.get("path").and_then(Value::as_str).unwrap_or("").to_string();
     match v.get("cmd").and_then(Value::as_str).unwrap_or("") {
         "project" => match serde_json::from_value::<Project>(v["project"].clone()) {
-            Ok(p) => control.set_project(&p),
+            Ok(p) => {
+                control.set_project(&p);
+                song.set_project(&p);
+            }
             Err(e) => error(format!("Bad project: {e}")),
         },
         "track" => match serde_json::from_value::<Track>(v["track"].clone()) {
-            Ok(t) => control.set_track(&t),
+            Ok(t) => {
+                control.set_track(&t);
+                song.set_track(&t);
+            }
             Err(e) => error(format!("Bad track: {e}")),
         },
         // Looked for again (a SoundFont downloaded into Studio's folder): the window sends the project after `soundfont`,
@@ -246,6 +279,13 @@ fn handle(
             if let Some(track) = id("track") {
                 control.send(Cmd::NoteOff { track, key: byte("key", 60) });
             }
+        }
+        // What a Launchkey's lights show that only the window knows: the theme's accent and whether it is recording
+        "surface" => {
+            if let Some(rgb) = v.get("accent").and_then(Value::as_str).and_then(lights::parse_hex) {
+                lights.set_accent(rgb);
+            }
+            lights.recording = v.get("recording").and_then(Value::as_bool).unwrap_or(false);
         }
         "midiTarget" => {
             *target = id("track");

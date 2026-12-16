@@ -54,10 +54,19 @@ Item {
 
     // ---- The engine
 
+    // A Launchkey's lights (#5298): its pads in the theme's accent and ▶ pulsing red while recording. Sent again when
+    // either changes and to an engine started again.
+    function sendSurface() {
+        studio.engine.send({ cmd: "surface", accent: String(studio.look.accent), recording: recorder.on })
+    }
+    readonly property var surfaceNow: [String(look.accent), recorder.on]
+    onSurfaceNowChanged: sendSurface()
+
     Connections {
         target: studio.engine
         function onStarted() {
             songFiles.restarted()
+            studio.sendSurface()
             if (song.project) {
                 // A restarted engine: give it the song again, and save it, as a save sent while it was down was lost
                 studio.engine.send({ cmd: "project", project: song.project })

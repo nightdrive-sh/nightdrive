@@ -10,6 +10,12 @@
 // Session layout are notes on channel 1 (top row 96–103, bottom 112–119), in Drum layout on channel 10 (36–51). The
 // guide says the Drum layout stays on the keys' port, but once a host has picked it in DAW mode its pads come on this
 // one (read from the device).
+//
+// The pads' and ▶'s lights (#5298) are the host's in DAW mode: a pad's colour is a note on this port, its velocity an
+// index into the device's palette (lights.rs). In the Drum layout that is its drum note on channel 10 (steady), in the
+// Session layout its Session note on channel 1; the ▶ (Scene Launch, CC 104) takes a CC on channel 1 (steady) or 3
+// (pulsing). Play, Stop, Record and Loop have no light on any MK3 (the guide's list), so ▶ shows play and record.
+use crate::lights::{Scene, Surface, FIRST_PAD, PADS};
 use crate::midi::{Button, MidiMsg};
 
 /// DAW mode on and off: a note on channel 16, key 12 (the guide's "DAW Mode Control")
@@ -26,6 +32,10 @@ const PLAY: u8 = 115;
 const STOP: u8 = 116;
 const RECORD: u8 = 117;
 const LOOP: u8 = 118;
+/// ▶ beside the pads (Scene Launch): plays or stops as Play does, and is lit to show it
+const SCENE: u8 = 104;
+/// The pads' layout, reported by the device as it changes (and set by Studio: PADS_DRUM)
+const PAD_MODE: u8 = 3;
 const TRACK_LEFT: u8 = 103;
 const TRACK_RIGHT: u8 = 102;
 const SHIFT: u8 = 108;
@@ -65,7 +75,7 @@ impl DawPort {
                 // Studio's loop is drawn on the ruler, so Loop plays from its start (or the song's), as Enter
                 PLAY if self.shift => Button::Restart,
                 LOOP => Button::Restart,
-                PLAY => Button::Play,
+                PLAY | SCENE => Button::Play,
                 STOP => Button::Stop,
                 RECORD => Button::Record,
                 TRACK_LEFT => Button::PrevTrack,
@@ -89,6 +99,63 @@ impl DawPort {
     }
 }
 
+/// The pads' layouts Studio lights; in any other (chords, a custom mode) the device keeps them
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Drum,
+    Session,
+}
+
+/// A message that reports the pads' layout (the user picked another with Shift): Some(None) for one Studio doesn't light
+pub fn layout_report(bytes: &[u8]) -> Option<Option<Layout>> {
+    match *bytes {
+        [STATUS_CC_16, PAD_MODE, v, ..] => Some(match v {
+            1 => Some(Layout::Drum),
+            2 => Some(Layout::Session),
+            _ => None,
+        }),
+        _ => None,
+    }
+}
+
+/// The message that gives a pad (its place from the drum note 36) its colour in a layout
+fn pad_colour(layout: Layout, i: usize, colour: u8) -> [u8; 3] {
+    let key = FIRST_PAD + i as u8;
+    match layout {
+        Layout::Drum => [0x99, key, colour],
+        Layout::Session => [0x90, session_note(key).unwrap_or(key), colour],
+    }
+}
+
+/// ▶'s light: a CC on channel 1 sets it steady (0 off, which also ends a pulse), on channel 3 pulsing
+fn scene_colour(scene: Scene) -> [u8; 3] {
+    match scene {
+        Scene::Off => [STATUS_CC_1, SCENE, 0],
+        Scene::Steady(c) => [STATUS_CC_1, SCENE, c],
+        Scene::Pulse(c) => [STATUS_CC_1 | 2, SCENE, c],
+    }
+}
+
+/// The messages that change what is shown (`shown`, None when it isn't known) into `want`
+fn changes(layout: Layout, shown: Option<&Surface>, want: &Surface) -> Vec<[u8; 3]> {
+    let mut out = Vec::new();
+    for i in 0..PADS {
+        if shown.map(|s| s.pads[i]) != Some(want.pads[i]) {
+            out.push(pad_colour(layout, i, want.pads[i]));
+        }
+    }
+    if shown.map(|s| s.scene) != Some(want.scene) {
+        out.push(scene_colour(want.scene));
+    }
+    out
+}
+
+/// The Session-layout pad that plays a drum note (session_pad's other way)
+fn session_note(key: u8) -> Option<u8> {
+    let at = |row: &[u8; 8], first: u8| row.iter().position(|&k| k == key).map(|i| first + i as u8);
+    at(&DRUM_TOP, 96).or_else(|| at(&DRUM_BOTTOM, 112))
+}
+
 /// The drum note a Session-layout pad plays
 fn session_pad(note: u8) -> Option<u8> {
     match note {
@@ -110,9 +177,18 @@ impl Link for midir::MidiOutputConnection {
     }
 }
 
+/// A Launchkey in DAW mode: its DAW port, the pads' layout and what its lights show now (None: not known, as after
+/// DAW mode came on or the layout changed, so all is sent)
+pub struct Device<L: Link> {
+    name: String,
+    link: L,
+    layout: Option<Layout>,
+    shown: Option<Surface>,
+}
+
 /// The Launchkeys in DAW mode, by their DAW port's name
 pub struct Daw<L: Link> {
-    links: Vec<(String, L)>,
+    links: Vec<Device<L>>,
     /// Studio is quitting: a scan finishing meanwhile mustn't put a Launchkey back in DAW mode
     released: bool,
 }
@@ -128,24 +204,46 @@ impl<L: Link> Daw<L> {
         if self.released {
             return;
         }
-        self.links.retain(|(name, _)| inputs.contains(name));
+        self.links.retain(|d| inputs.contains(&d.name));
         for name in inputs.iter().filter(|n| is_daw_port(n)) {
-            if self.links.iter().any(|(n, _)| n == name) {
+            if self.links.iter().any(|d| &d.name == name) {
                 continue;
             }
             if let Some(mut link) = open(name) {
                 if link.send(&DAW_ON) {
                     link.send(&PADS_DRUM);
-                    self.links.push((name.clone(), link));
+                    self.links.push(Device { name: name.clone(), link, layout: Some(Layout::Drum), shown: None });
                 }
             }
         }
     }
 
-    /// Studio is going: every Launchkey back to standalone mode
+    /// The user picked another layout on the keyboard: its pads are lit anew in it, or left to it
+    pub fn set_layout(&mut self, name: &str, layout: Option<Layout>) {
+        for d in self.links.iter_mut().filter(|d| d.name == name) {
+            d.layout = layout;
+            d.shown = None;
+        }
+    }
+
+    /// Every Launchkey's lights to `want`, sending only what changed
+    pub fn paint(&mut self, want: &Surface) {
+        for d in self.links.iter_mut() {
+            let Some(layout) = d.layout else { continue };
+            let mut ok = true;
+            for m in changes(layout, d.shown.as_ref(), want) {
+                ok &= d.link.send(&m);
+            }
+            // One that didn't go is sent again whole next time
+            d.shown = ok.then_some(*want);
+        }
+    }
+
+    /// Studio is going: every Launchkey dark, then back to standalone mode, where it lights its pads itself
     pub fn release(&mut self) {
-        for (_, link) in self.links.iter_mut() {
-            link.send(&DAW_OFF);
+        self.paint(&Surface::OFF);
+        for d in self.links.iter_mut() {
+            d.link.send(&DAW_OFF);
         }
         self.links.clear();
         self.released = true;
@@ -200,11 +298,13 @@ mod tests {
         daw.sync(&ports, |n| open(n, &mut opened));
         assert_eq!(sent.borrow().len(), 2);
 
-        // Quitting: off, to it alone, once; a scan finishing after it puts nothing back in DAW mode
+        // Quitting: its lights dark and DAW off, to it alone, once; a scan finishing after it puts nothing back in DAW mode
         daw.release();
         daw.release();
         daw.sync(&ports, |n| open(n, &mut opened));
         let mut all = on.clone();
+        all.extend((36..52).map(|k| (DAW.to_string(), vec![0x99, k, 0])));
+        all.push((DAW.to_string(), vec![0xb0, 104, 0]));
         all.push((DAW.to_string(), DAW_OFF.to_vec()));
         assert_eq!(*sent.borrow(), all);
     }
@@ -259,8 +359,9 @@ mod tests {
         assert_eq!(button(&[0xbf, 103, 127]), Some(Button::PrevTrack), "◀");
         assert_eq!(button(&[0xbf, 102, 127]), Some(Button::NextTrack), "▶");
         assert_eq!(button(&[0xbf, 118, 127]), Some(Button::Restart), "Loop");
-        // Capture MIDI, the scene buttons, the pot and pad mode reports, DAW mode's echo: nothing
-        for b in [[0xbf, 74, 127], [0xbf, 104, 127], [0xbf, 9, 3], [0xbf, 3, 2], [0x9f, 12, 127]] {
+        assert_eq!(button(&[0xbf, 104, 127]), Some(Button::Play), "▶ beside the pads");
+        // Capture MIDI, Stop/Solo/Mute, the pot and pad mode reports, DAW mode's echo: nothing
+        for b in [[0xbf, 74, 127], [0xbf, 105, 127], [0xbf, 9, 3], [0xbf, 3, 2], [0x9f, 12, 127]] {
             assert_eq!(button(&b), None, "{b:?}");
         }
         assert_eq!(button(&[0xb0, 108, 127]), None, "Shift down");
@@ -283,6 +384,65 @@ mod tests {
         assert!(matches!(p.parse(&[0x99, 40, 112]), Some(MidiMsg::NoteOn { ch: 9, key: 40, vel: 112, pad: true })));
         assert!(matches!(p.parse(&[0x99, 40, 0]), Some(MidiMsg::NoteOff { key: 40, pad: true, .. })));
         assert!(p.parse(&[0xa0, 96, 40]).is_none(), "aftertouch");
+    }
+
+    // The lights (#5298): a held pad, play and record, in both layouts, only what changed and only to the Launchkey
+    #[test]
+    fn the_lights_for_a_hit_pad_and_play() {
+        use crate::lights::Lights;
+        use std::time::Instant;
+        let sent: Sent = Rc::default();
+        let mut daw = Daw::new();
+        let mpk = "MPK mini 3:MPK mini 3 MIDI 1 20:0".to_string();
+        daw.sync(&[KEYS.to_string(), DAW.to_string(), mpk], |n| Some(Fake(n.to_string(), sent.clone())));
+        let take = || -> Vec<Vec<u8>> {
+            let all = sent.borrow_mut().drain(..).collect::<Vec<_>>();
+            assert!(all.iter().all(|(n, _)| n == DAW), "{all:?}");
+            all.into_iter().map(|m| m.1).collect()
+        };
+        take();
+        let (mut l, t) = (Lights::default(), Instant::now());
+
+        // First: every pad dim in the accent (lavender: 50), ▶ off
+        daw.paint(&l.surface(t));
+        let mut first: Vec<Vec<u8>> = (36..52).map(|k| vec![0x99, k, 50]).collect();
+        first.push(vec![0xb0, 104, 0]);
+        assert_eq!(take(), first);
+        daw.paint(&l.surface(t));
+        assert!(take().is_empty(), "nothing changed, nothing sent");
+
+        // The kick's pad hit, then let go
+        l.press(36, true);
+        daw.paint(&l.surface(t));
+        assert_eq!(take(), [vec![0x99, 36, 48]]);
+        l.press(36, false);
+        daw.paint(&l.surface(t));
+        assert_eq!(take(), [vec![0x99, 36, 50]]);
+
+        // Play, record, stop
+        l.playing = true;
+        daw.paint(&l.surface(t));
+        assert_eq!(take(), [vec![0xb0, 104, 21]]);
+        l.recording = true;
+        daw.paint(&l.surface(t));
+        assert_eq!(take(), [vec![0xb2, 104, 5]]);
+        (l.playing, l.recording) = (false, false);
+        daw.paint(&l.surface(t));
+        assert_eq!(take(), [vec![0xb0, 104, 0]]);
+
+        // The user picks the Session layout: all again, on its notes; the kick is its lower left pad (112)
+        daw.set_layout(DAW, layout_report(&[0xbf, 3, 2]).unwrap());
+        l.press(36, true);
+        daw.paint(&l.surface(t));
+        let session = take();
+        assert_eq!(session.len(), 17);
+        assert!(session.contains(&vec![0x90, 112, 48]) && session.contains(&vec![0x90, 103, 50]), "{session:?}");
+        // Chords: the device's own lights, nothing sent
+        daw.set_layout(DAW, layout_report(&[0xbf, 3, 3]).unwrap());
+        l.press(36, false);
+        daw.paint(&l.surface(t));
+        assert!(take().is_empty());
+        assert_eq!(layout_report(&[0xbf, 9, 2]), None, "a pot mode report");
     }
 
     #[test]

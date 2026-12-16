@@ -46,6 +46,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"cmd": "noteOn", "track": ID, "key": K, "vel": V, "secs": S}` | Play a note on a track now; with `secs` it stops by itself |
 | `{"cmd": "noteOff", "track": ID, "key": K}` | Let it go |
 | `{"cmd": "midiTarget", "track": ID, "drums": ID}` | Which track a MIDI keyboard plays (any channel), and which a pad device's pads (its channel 10) play |
+| `{"cmd": "surface", "accent": "#rrggbb", "recording": bool}` | What a Launchkey MK3's lights show that only the window knows: its pads take the accent's nearest palette colour, and its ▶ pulses red while `recording` |
 | `{"cmd": "save", "path": P, "project": SONG}` | Write the song (written beside and moved over) |
 | `{"cmd": "load", "path": P}` | Read a song: answered by `loaded` |
 | `{"cmd": "demo", "path": P}` | Write the demo song there and open it: answered by `loaded` |
@@ -71,7 +72,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 
 ## Its version
 
-`protocol` in `ready` is a number, now 4 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 5 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

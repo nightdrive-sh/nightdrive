@@ -3,7 +3,7 @@
 serve` sends them for the device's own messages) reach the window: Play, Stop, Record and Shift+Play go to the
 window's transport, Track ◀ ▶ pick the track before and after, a knob (CC 21 on channel 16) turns the picked
 track's first knob, and the eight in the panel's order on a synth. The engine's side (DAW mode on and off only to a Launchkey MK3's DAW port, the port's messages to
-those events, a pad to the drum track) is its own Rust test (launchkey::, serve::), run here when cargo is there.
+those events, a pad to the drum track) is its own Rust test (launchkey::, lights::, serve::; the pads' and ▶'s lights, #5298), run here when cargo is there.
 
 Song.qml and Recorder.qml run in Quickshell offscreen with a stub engine.
 
@@ -136,7 +136,7 @@ class Window(unittest.TestCase):
 @unittest.skipUnless(CARGO, "needs cargo")
 class Engine(unittest.TestCase):
     def test_daw_mode_and_messages(self):
-        p = subprocess.run([CARGO, "test", "--release", "--quiet", "--", "launchkey::", "serve::"],
+        p = subprocess.run([CARGO, "test", "--release", "--quiet", "--", "launchkey::", "lights::", "serve::"],
                            cwd=HERE.parent / "engine", capture_output=True, text=True, timeout=600)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 

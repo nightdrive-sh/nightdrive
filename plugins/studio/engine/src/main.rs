@@ -20,6 +20,7 @@ mod instrument;
 #[cfg(test)]
 mod knob_sweep_test;
 mod launchkey;
+mod lights;
 mod midi;
 mod project;
 mod render;
