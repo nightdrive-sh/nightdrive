@@ -28,45 +28,47 @@ Item {
     SoundfontDownload { id: download; engine: picker.engine }
     Timer { id: hearSoon; interval: 60; onTriggered: picker.audition() }
 
-    ColumnLayout {
+    // A drum track's kits: a list as the instruments' and the presets' (PresetList.qml, #5311), and beside it what
+    // the recorded kits need
+    RowLayout {
         anchors.fill: parent
-        spacing: 10
+        spacing: 16
         visible: picker.drums
 
-        Text {
-            text: "Kit"
-            font.family: picker.c.font; font.pixelSize: Theme.size.body; color: picker.c.text
-        }
-        Flow {
-            Layout.fillWidth: true
-            spacing: 6
-            Repeater {
-                model: picker.kits
-                delegate: Chip {
-                    required property var modelData
-                    c: picker.c
-                    text: modelData.name
-                    on: picker.track !== null && picker.track.kit === modelData.id
-                    onClicked: { picker.edit({ kit: modelData.id }); hearSoon.restart() }
-                }
-            }
-        }
-        // Only what the user can't see for themselves: how the grid is played is left to trying it (and the key sheet)
-        Text {
-            Layout.fillWidth: true
-            visible: !picker.soundfont
-            wrapMode: Text.Wrap
-            text: "The recorded kits need a SoundFont (install.sh puts one in)."
-            font.family: picker.c.font; font.pixelSize: Theme.size.small; color: picker.c.faint
-        }
-        BetterSounds {
-            Layout.fillWidth: true
-            Layout.maximumWidth: 420
+        PresetList {
+            Layout.preferredWidth: 180
+            Layout.fillHeight: true
+            label: "kit"
             c: picker.c
-            engine: picker.engine
-            job: download
+            names: picker.kits.map(k => k.name)
+            current: {
+                for (let i = 0; i < picker.kits.length; i++) if (picker.track && picker.track.kit === picker.kits[i].id) return i
+                return -1
+            }
+            onPicked: i => { picker.edit({ kit: picker.kits[i].id }); hearSoon.restart() }
         }
-        Item { Layout.fillHeight: true }
+        Rectangle { Layout.fillHeight: true; width: 1; color: picker.c.divider }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 10
+            // Only what the user can't see for themselves: how the grid is played is left to trying it (and the key sheet)
+            Text {
+                Layout.fillWidth: true
+                visible: !picker.soundfont
+                wrapMode: Text.Wrap
+                text: "The recorded kits need a SoundFont (install.sh puts one in)."
+                font.family: picker.c.font; font.pixelSize: Theme.size.small; color: picker.c.faint
+            }
+            BetterSounds {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 420
+                c: picker.c
+                engine: picker.engine
+                job: download
+            }
+            Item { Layout.fillHeight: true }
+        }
     }
 
     RowLayout {
