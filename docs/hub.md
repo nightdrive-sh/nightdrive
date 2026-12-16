@@ -6,6 +6,8 @@ keeps a full copy and works on it, online or not: the Hub only carries the chang
 version. It carries the settings too, for [`nightdrive sync`](sync.md). A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it. With [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
 when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
 
+![The Hub in the middle: a laptop, a desktop, a phone and a tablet send their changes to it, and it passes each one on to the others](screenshots/hub.svg)
+
 ## Setting up a Hub
 
 The Hub is a server on one of your machines, reached over Tailscale. Set it up once, from any Nightdrive computer:
