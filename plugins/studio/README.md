@@ -24,6 +24,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | Right click a track | Its menu: mute, solo, rename, duplicate, move up or down, delete |
 | ⌘Z ⌘⇧Z | Undo, redo |
 | `n` ⌘N, ⌘O | New song, your songs |
+| In your songs (⌘O) | ↑ ↓ or `j` `k` pick one, `Enter` opens it, `r` or F2 renames it, ⌘D duplicates it, `d`, `Delete` or ⌘⌫ moves it to the trash (⌘Z or Undo: back). A right click gives the same |
 | ⌘E | Export as WAV |
 | ⌘, | The song's name, length, tempo, reverb and delay |
 
@@ -34,7 +35,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 - **The ruler** over the roll puts the marker where you click. Drag on it to set a loop, and `l` removes the loop.
 - **A MIDI keyboard** (an Akai MPK Mini or LPK25, say) plays the picked track as soon as it is plugged in, on whatever channel it sends. A keyboard with pads (Akai MPK, MPD and LPD, Launchkey, MiniLab, nanoPAD) plays the first drum track with them, and its eight knobs turn the synth's controls (the five on screen left to right, then Dark–Bright, Pluck–Pad and Sub) or the FM synth's in the same places (then Soft–Metallic, Struck–Swell and Glide), or an instrument track's six (CC 70–77 from any keyboard, 1–8 only from an MPK Mini mk2, so a mod wheel leaves the synth alone). A knob picks up: one whose position isn't the value on screen changes nothing until you turn it to that value, and meanwhile a faint ring on the knob (a line on the pad) shows where it is. Program changes are ignored. `r` records what you play, snapped to the grid.
 - **A Novation Launchkey MK3** is put in its DAW mode while Studio is open, and back as it was when Studio closes: there is nothing to set on the keyboard. Play plays or stops, Stop stops, Loop (or ⇧ Play) plays from the start or the loop's start, Record records, Track ◀ ▶ pick the track before or after, its eight knobs turn the picked track's, and its pads play the drums in either the Drum or the Session layout. The other buttons do nothing here.
-- Songs are saved as you go, in Music › Studio. Export writes a WAV file beside them, and `nightstudio render SONG.studio OUT.wav` does the same without the window.
+- Songs are saved as you go, in Music › Studio. Export writes a WAV file beside them, and `nightstudio render SONG.studio OUT.wav` does the same without the window. In your songs (⌘O), Duplicate makes "NAME copy" beside the song and leaves the open one open; Move to Trash takes its WAV along, and on the open song opens the newest one left (or a new one). Demo song writes the song Studio starts with again, under a free name.
 - **The recorded instruments** come from a General MIDI SoundFont: Fedora's FluidR3, which the installer puts in. For better ones, click **Download 31 MB** under an instrument track's families: it fetches [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) (free for any music you make, private or commercial; its licence is saved beside it), checks it, and the song plays on with it at once. Your own `.sf2` works the same: put it in `~/.local/share/nightdrive/studio/soundfonts/` (the first by name wins) and restart Studio. `.sf3` files can't be read.
 
 Needs: Rust, ALSA and a General MIDI SoundFont, which the installer puts in. A MIDI keyboard is optional

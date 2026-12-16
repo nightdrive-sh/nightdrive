@@ -98,6 +98,20 @@ QtObject {
         save()
     }
 
+    // Renamed in the load menu (SongFiles.qml): the file and the name inside are the new ones, and no undo step brings
+    // the old name back (undo would export it under the old one), so the steps kept take the new name too
+    function renamed(file, name) {
+        const rename = s => { const o = JSON.parse(s); o.name = name; return JSON.stringify(o) }
+        undoStack = undoStack.map(rename)
+        redoStack = redoStack.map(rename)
+        const p = clone(project)
+        p.name = name
+        project = p
+        path = file
+        rev++
+        save()
+    }
+
     // ---- Tracks
 
     function nextId() {

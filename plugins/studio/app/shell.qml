@@ -38,6 +38,8 @@ ShellRoot {
             // For checks and screenshots: the song as the window holds it
             function song(): string { return JSON.stringify(studio.project) }
             function trackMenu(i: int): void { studio.trackMenu(i) }
+            // The i-th song's menu in the open songs (#5301), as its right click gives it: false with no such row
+            function songMenu(i: int): bool { return studio.songMenu(i) }
             // For checks and pictures of the selection (#5278), as a test window gets keys but no mouse: a box from
             // (beat, key) to (beat, key), left drawn when done is false; a drag of a selected note; what is selected
             function selectBox(t0: real, key0: int, t1: real, key1: int, done: bool): void { studio.pianoRoll.testBox(t0, key0, t1, key1, done) }

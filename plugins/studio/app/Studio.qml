@@ -38,6 +38,12 @@ Item {
     property bool showSettings: false
     property bool showScale: false
     property bool showSongs: false
+    property bool keepSongs: false            // the next song loaded leaves the songs open: one opened for a deleted one
+    // However the songs close (a song opened, a new one), the keys come back to the window: a hidden panel kept them,
+    // and its d would have moved a song to the trash unseen
+    onShowSongsChanged: if (!showSongs) forceActiveFocus()
+    readonly property bool recording: recorder.on
+    readonly property Item toast: toastCard
 
     readonly property var project: song.project
     readonly property var track: song.track
@@ -51,17 +57,18 @@ Item {
     Connections {
         target: studio.engine
         function onStarted() {
+            songFiles.restarted()
             if (song.project) {
                 // A restarted engine: give it the song again, and save it, as a save sent while it was down was lost
                 studio.engine.send({ cmd: "project", project: song.project })
                 song.save()
                 song.sendMidiTarget()
-            } else {
-                studio.engine.send({ cmd: "songs", path: studio.folder })
             }
+            songFiles.askSongs()
         }
         function onSongs(list) {
             studio.songList = list
+            songFiles.songsCame()
             if (song.project) return
             // The first start: the newest song, or the demo for a new user
             if (list.length) studio.engine.send({ cmd: "load", path: list[0].path })
@@ -71,7 +78,8 @@ Item {
             if (!project.scale) project.scale = { root: 9, mode: "minor" }
             song.open(project, path)
             studio.marker = 0
-            studio.showSongs = false
+            if (!studio.keepSongs) studio.showSongs = false
+            studio.keepSongs = false
         }
         function onExported(path) { studio.say("Exported " + path) }
         function onFailed(message) { studio.say(message, true) }
@@ -121,6 +129,7 @@ Item {
         return name
     }
     function trackMenu(i) { trackList.openMenu(i) }
+    function songMenu(i) { return songsPanel.menuFor(i) }
 
     // Quitting (the window closed, ⌘Q, `nightstudio quit`): what is still to be saved first, then the engine
     function leave() {
@@ -129,7 +138,7 @@ Item {
         engine.quit()
     }
 
-    function newSong() {
+    function newSong(keepPanel) {
         // The song open now keeps its last edit and its recording: neither may land in the new one
         if (recorder.on) stop()
         song.flush()
@@ -154,7 +163,7 @@ Item {
         // Known at once, so the next new song isn't given this name (and saved over it) before the list comes again
         songList = songList.concat([{ name: name, path: folder + "/" + name + ".studio" }])
         marker = 0
-        showSongs = false
+        if (!keepPanel) showSongs = false
     }
     function exportSong() {
         if (!project) return
@@ -163,14 +172,40 @@ Item {
         engine.send({ cmd: "export", path: folder + "/" + name + ".wav", project: project })
     }
     function openSongs() {
-        engine.send({ cmd: "songs", path: folder })
+        songFiles.askSongs()
         showSongs = true
     }
-    Connections { target: studio.engine; function onSaved(path) { if (studio.showSongs) studio.engine.send({ cmd: "songs", path: studio.folder }) } }
+    Connections { target: studio.engine; function onSaved(path) { if (studio.showSongs) songFiles.askSongs() } }
+
+    // The open song went to the trash (SongFiles.qml): the newest song left opens in its place, or a new one, the songs
+    // staying open; and Undo opens it again, the one in its place saved first
+    function openOther(gone) {
+        const other = songList.find(s => s.path !== gone)
+        if (other) { keepSongs = true; engine.send({ cmd: "load", path: other.path }) }
+        else newSong(true)
+    }
+    function reopen(path) {
+        song.flush()
+        song.save()
+        keepSongs = true
+        engine.send({ cmd: "load", path: path })
+    }
+    // The first song a new user gets, written again beside the others under a free name, and opened
+    function demoSong() {
+        song.save()
+        engine.send({ cmd: "demo", path: folder + "/" + uniqueName("First song") + ".studio" })
+    }
+    SongFiles {
+        id: songFiles
+        engine: studio.engine; song: song; studio: studio; folder: studio.folder
+        onFailed: text => toastCard.show(text, { danger: true })
+        onPick: path => songsPanel.pick(path)
+    }
 
     // ---- Keys (KeyHelp.qml lists them)
 
-    Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: song.undo() }
+    // With the songs open, ⌘Z takes back a song moved to the trash while its Undo shows (as Files' does)
+    Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: if (!(studio.showSongs && toastCard.act())) song.undo() }
     Shortcut { sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z", "Ctrl+Y"]; onActivated: song.redo() }
     Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: studio.newSong() }
     Shortcut { sequences: ["Ctrl+O", "Meta+O"]; onActivated: studio.openSongs() }
@@ -442,6 +477,7 @@ Item {
         onDone: { studio.showScale = false; studio.forceActiveFocus() }
     }
     SongsPanel {
+        id: songsPanel
         behind: content
         visible: studio.showSongs
         c: studio.look
@@ -450,6 +486,10 @@ Item {
         folder: studio.folder
         onOpen: path => { song.save(); studio.engine.send({ cmd: "load", path: path }) }
         onNewSong: { song.save(); studio.newSong() }
+        onDemoSong: studio.demoSong()
+        onDuplicate: path => songFiles.duplicate(path)
+        onRename: (path, name) => songFiles.rename(path, name)
+        onTrash: path => songFiles.trash(path)
         onDone: { studio.showSongs = false; studio.forceActiveFocus() }
     }
 
@@ -461,4 +501,5 @@ Item {
     }
 
     KeySheet { id: sheet; c: studio.look; groups: keyHelp.groups }
+    AppToast { id: toastCard; c: studio.look }
 }
