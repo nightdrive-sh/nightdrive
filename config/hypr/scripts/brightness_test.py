@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "brightness")
@@ -246,14 +247,80 @@ class BrightnessTest(unittest.TestCase):
         self.assertEqual(self.run_("up", "--quiet", dev="kbd"), 40)
         self.assertEqual(self.run_("down", "--quiet", dev="kbd"), 30)
 
-    def test_dim_saves_and_only_lowers(self):
-        self.run_("dim", "10")
-        self.assertEqual(self.raw(), 5)   # 500 * 0.1^2
-        with open(self.state + ".saved") as f:
-            self.assertEqual(int(f.read()), 400)
+    def dim(self, pct="10", fade_ms=None):
+        env = dict(self.env, BRIGHTNESS_DIM_FADE_MS=str(fade_ms)) if fade_ms is not None else self.env
+        out = subprocess.run([SCRIPT, "screen", "dim", pct], env=env, capture_output=True, text=True, check=True).stdout
+        return json.loads(out)["brightness"]
+
+    def fading(self):
+        return os.path.exists(os.path.join(self.dir, "nightdrive-dim.fade"))
+
+    def wait_fade(self, limit=5):
+        end = time.monotonic() + limit
+        while self.fading() and time.monotonic() < end:
+            time.sleep(0.02)
+        self.assertFalse(self.fading(), "the fade didn't end")
+
+    def sets(self):
+        try:
+            with open(self.state + ".log") as f:
+                return [int(v) for v in f.read().split()]
+        except FileNotFoundError:
+            return []
+
+    def test_dim_fades_on_the_eyes_curve(self):
+        # 400 of 500 (89 %) to 10 % (5): the command returns at once, the steps come over the fade's time
+        start = time.monotonic()
+        self.assertEqual(self.dim(fade_ms=300), 10)
+        self.assertLess(time.monotonic() - start, 0.25)
+        self.wait_fade()
+        got = self.sets()
+        self.assertEqual(got[-1], 5)
+        self.assertEqual(got, sorted(got, reverse=True))
+        self.assertEqual(len(got), len(set(got)))   # no value written twice
+        self.assertGreaterEqual(len(got), 25)       # smooth, not a few stairs
+        # Even steps of the percent: the first step drops more device value than the last
+        self.assertGreater(400 - got[0], got[-2] - got[-1])
+
+    def test_undim_during_the_fade_restores_at_once_and_for_good(self):
+        self.dim(fade_ms=3000)
+        time.sleep(0.4)
+        self.assertLess(self.raw(), 400)   # under way
+        self.assertTrue(self.fading())
+        start = time.monotonic()
+        self.assertEqual(self.run_("undim"), 89)
+        self.assertLess(time.monotonic() - start, 0.3)
+        self.assertEqual(self.raw(), 400)
+        self.assertFalse(self.fading())
+        time.sleep(0.3)   # no step of the fade lands after it
+        self.assertEqual(self.raw(), 400)
+
+    def test_undim_after_the_fade_restores(self):
+        self.dim(fade_ms=100)
+        self.wait_fade()
+        self.assertEqual(self.raw(), 5)
+        self.run_("undim")
+        self.assertEqual(self.raw(), 400)
+        self.run_("50")
+        self.run_("undim")   # nothing saved any more: stays
+        self.assertEqual(self.raw(), 125)
+
+    def test_dim_only_lowers(self):
         self.panel(3, 500, "linear")
-        self.run_("dim", "10")
+        self.dim()
+        self.wait_fade()
         self.assertEqual(self.raw(), 3)
+        self.assertEqual(self.sets(), [])
+
+    def test_a_setting_stops_the_fade_and_wins(self):
+        self.dim(fade_ms=3000)
+        time.sleep(0.2)
+        self.run_("60")
+        self.assertFalse(self.fading())
+        time.sleep(0.2)
+        self.assertEqual(self.raw(), 180)
+        self.run_("undim")   # the user's setting stays
+        self.assertEqual(self.raw(), 180)
 
     def test_rejects_bad_percent(self):
         r = subprocess.run([SCRIPT, "screen", "150"], env=self.env, capture_output=True, text=True)

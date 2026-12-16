@@ -7,8 +7,10 @@
 # brightness <screen|kbd> [PCT] [--quiet]: prints {brightness} (percent) as JSON, after setting it to PCT when given
 #   (the sliders in DisplayMenu.qml and Settings › Display, Osd.qml, `nightdrive brightness`, Claude's display_brightness
 #   in config/mcp/tools/sound-display.json).
-# brightness screen dim PCT: hypridle's dimming: saves the value (`brightnessctl -c backlight -r` restores it) and
-#   lowers it to PCT, never raises it; no toast.
+# brightness screen dim PCT: hypridle's dimming: saves the value and fades it down to PCT (never up) in the background,
+#   over DIM_FADE_MS in DIM_FADE_STEPS even steps of the percent (the eye's curve, as the sliders), not at once (#5320).
+# brightness screen undim: hypridle's resume: stops a fade still running and puts the saved value back at once, so
+#   coming back during the fade never leaves the screen dim. Any other setting stops a fade too and drops the saved value.
 # --quiet: no toast (a slider shows the value itself). up and down print the JSON too.
 #
 # The percent everyone sees is perceptual: the eye sees brightness roughly logarithmically, so a panel whose kernel
@@ -29,6 +31,9 @@ SCREEN_STEP=5
 KBD_STEP=10
 SYSFS=${BRIGHTNESS_SYSFS:-/sys/class/backlight}   # the tests point it at a fake one
 PANEL_OUTPUTS='^(eDP|LVDS|DSI)-[A-Za-z0-9-]+$'   # a laptop's own panel among Hyprland's outputs
+DIM_FADE_MS=${BRIGHTNESS_DIM_FADE_MS:-1200}   # the idle dim's fade (the tests shorten or lengthen it)
+DIM_FADE_STEPS=30                              # ~40 ms apart: smooth to the eye, cheap for brightnessctl
+DIM_STATE=${XDG_RUNTIME_DIR:-/tmp}/nightdrive-dim      # the value before the dim; .fade: "TOKEN PID" of a running fade
 
 dev=$1; shift
 quiet=0 args=()
@@ -37,7 +42,7 @@ set -- "${args[@]}"
 case $dev in
   screen) sel=(-c backlight); step=$SCREEN_STEP; osd=brightness ;;   # -c backlight: not the first LED (a Compose light)
   kbd)    sel=(-d "*kbd_backlight*"); step=$KBD_STEP; osd=kbd ;;   # MacBook: kbd_backlight, ThinkPad: tpacpi::kbd_backlight
-  *) echo "usage: brightness screen|kbd [up|down|PCT|dim PCT] [--quiet]" >&2; exit 1 ;;
+  *) echo "usage: brightness screen|kbd [up|down|PCT|dim PCT|undim] [--quiet]" >&2; exit 1 ;;
 esac
 if ! IFS=, read -r name _ cur _ max < <(brightnessctl "${sel[@]}" -m 2>/dev/null) || [[ -z $max ]]; then
   echo "This machine has no $([[ $dev == kbd ]] && echo "keyboard backlight" || echo "screen brightness") to set (an external screen sets its own)." >&2
@@ -98,6 +103,42 @@ light() {
   wake false; dark=0
 }
 
+# The fade's values, one per step: even steps of the percent from now to the target, so it looks even to the eye
+fade_values() {
+  awk -v g="$g" -v max="$max" -v from="$cur" -v to="$1" -v n="$DIM_FADE_STEPS" 'BEGIN {
+    p0 = 100 * (from / max) ^ (1 / g); p1 = 100 * (to / max) ^ (1 / g)
+    for (i = 1; i <= n; i++) { r = int(max * ((p0 + (p1 - p0) * i / n) / 100) ^ g + 0.5); if (r < to) r = to; print r }
+  }'
+}
+# Stops a running fade and waits for it to end, so no step of it lands after what comes next. The fade checks its
+# token before every step and finishes the step under way before it exits on TERM.
+stop_fade() {
+  local tok pid
+  read -r tok pid 2>/dev/null < "$DIM_STATE.fade" || return 0
+  rm -f "$DIM_STATE.fade"
+  [[ -n $pid ]] && kill "$pid" 2>/dev/null || return 0
+  for _ in {1..100}; do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.01; done
+}
+fade() {
+  local tok=$1 vals=$2 t0=${EPOCHREALTIME/./} i=0 v last=$cur now w cur_tok
+  trap 'exit 0' TERM
+  for v in $vals; do
+    i=$((i + 1))
+    # On the clock, not a sleep per step: brightnessctl's own time doesn't stretch the fade
+    now=${EPOCHREALTIME/./}; w=$(( t0 + i * DIM_FADE_MS * 1000 / DIM_FADE_STEPS - now ))
+    (( w > 0 )) && sleep "$(printf '%d.%06d' $((w / 1000000)) $((w % 1000000)))"
+    read -r cur_tok _ 2>/dev/null < "$DIM_STATE.fade"
+    [[ $cur_tok == "$tok" ]] || exit 0   # undim or a setting came: not one more step
+    (( v == last )) && continue
+    brightnessctl "${sel[@]}" set "$v" >/dev/null; last=$v
+  done
+  rm -f "$DIM_STATE.fade"
+}
+
+case $1 in
+  ""|dim|undim) ;;
+  *) stop_fade; rm -f "$DIM_STATE" ;;   # a setting of the user's wins over the idle dim's
+esac
 case $1 in
   "") ;;
   up)
@@ -109,8 +150,22 @@ case $1 in
     if [[ $dev == screen ]] && (( n == 0 )); then go_dark; else light; set_pct "$n"; fi; toast ;;
   dim)
     if ! [[ $2 =~ ^[0-9]{1,3}$ ]] || (( 10#$2 > 100 )); then echo "usage: brightness screen dim PCT" >&2; exit 1; fi
+    [[ $dev == screen ]] || { echo "usage: brightness screen dim PCT" >&2; exit 1; }
+    # A fade still running (dim twice without a resume) keeps the value saved before it
+    if [[ -e $DIM_STATE.fade ]]; then stop_fade; else echo "$cur" > "$DIM_STATE"; fi
     to=$(curve raw "$((10#$2))"); (( to < cur )) || to=$cur
-    brightnessctl "${sel[@]}" -s set "$to" >/dev/null; cur=$to ;;
+    if (( to < cur )); then
+      tok=$EPOCHREALTIME.$$; echo "$tok" > "$DIM_STATE.fade"
+      fade "$tok" "$(fade_values "$to")" </dev/null >/dev/null 2>&1 &
+      echo "$tok $!" > "$DIM_STATE.fade"
+    fi
+    cur=$to ;;
+  undim)
+    [[ $dev == screen ]] || { echo "usage: brightness screen undim" >&2; exit 1; }
+    stop_fade
+    if read -r saved 2>/dev/null < "$DIM_STATE" && [[ $saved =~ ^[0-9]+$ ]]; then
+      rm -f "$DIM_STATE"; brightnessctl "${sel[@]}" set "$saved" >/dev/null; cur=$saved
+    fi ;;
   *)
     if ! [[ $1 =~ ^[0-9]{1,3}$ ]] || (( 10#$1 > 100 )); then echo "Brightness is a percent, 0 to 100 (not $1)." >&2; exit 1; fi
     p=$((10#$1))
