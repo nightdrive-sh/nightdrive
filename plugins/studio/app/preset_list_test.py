@@ -45,8 +45,12 @@ ShellRoot {
                 step(() => { big.current = -1; big.near = 1 }, () => {
                     out.afterNear = big.view.contentY
                     out.listY = back.view.y; out.plainY = big.view.y
-                    console.warn("RESULT " + JSON.stringify(out))
-                    Qt.exit(0)
+                    big.view.contentY = 120
+                    step(() => { big.near = -1; big.names = ["p","q","r","s","t","u","v","w","x"] }, () => {
+                        out.otherNames = big.view.contentY     // nothing picked among them: from the top
+                        console.warn("RESULT " + JSON.stringify(out))
+                        Qt.exit(0)
+                    })
                 })
             })
         }
@@ -79,6 +83,7 @@ class List(unittest.TestCase):
         self.assertEqual(out["afterNear"], 0)             # the second row: from the top
         self.assertEqual(out["plainY"], 0)
         self.assertEqual(out["listY"], 34)                # under the back row and its gap
+        self.assertEqual(out["otherNames"], 0)
 
 
 if __name__ == "__main__":

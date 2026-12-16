@@ -29,7 +29,7 @@ Item {
     // layout's smaller height leaves no scroll behind), else in the middle of the view
     function reveal() {
         const i = current >= 0 ? current : near
-        if (i < 0 || i >= names.length) return
+        if (i < 0 || i >= names.length) { list.positionViewAtBeginning(); return }   // another family's, from its top
         if ((i + 1) * rowHeight <= list.height) list.positionViewAtBeginning()
         else list.positionViewAtIndex(i, ListView.Center)
     }

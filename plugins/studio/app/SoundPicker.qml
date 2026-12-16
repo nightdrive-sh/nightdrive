@@ -97,9 +97,10 @@ Item {
             Layout.fillHeight: true
             clip: true
             property bool families: false
-            // Another track: its own family's instruments, not the families left open on the last one
-            readonly property int trackId: picker.track ? picker.track.id : -1
-            onTrackIdChanged: {
+            // Another track, another song, or an undo of a pick: the instrument playing, in its own family's list, not
+            // the families or another family left open (a family picked breaks `family`'s binding to the program)
+            readonly property string playing: picker.track && !picker.drums ? picker.track.id + ":" + picker.track.program : ""
+            onPlayingChanged: {
                 families = false
                 if (picker.track && !picker.drums) picker.family = Math.floor(picker.track.program / 8)
             }
