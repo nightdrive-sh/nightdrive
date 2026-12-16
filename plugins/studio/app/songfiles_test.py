@@ -78,6 +78,27 @@ class Files(unittest.TestCase):
         self.assertTrue(src.is_file())
         self.assertEqual(json.loads((self.folder / "Other.studio").read_text())["name"], "Other")
 
+    def test_a_wav_another_song_may_own_stays(self):
+        # The demo written again: "First song 2.studio" is called First song inside, as the first is
+        self.song("First song")
+        twin = self.song("First song 2", dict(SONG, name="First song"))
+        twin.write_text(json.dumps(dict(SONG, name="First song")), encoding="utf-8")
+        wav = self.folder / "First song.wav"
+        wav.write_bytes(b"RIFF")
+        r = self.run_it("trash", twin)
+        self.assertEqual(len(r["items"]), 1)
+        self.assertTrue(wav.is_file())
+        twin.write_text(json.dumps(dict(SONG, name="First song")), encoding="utf-8")
+        self.run_it("rename", twin, "Groove")
+        self.assertTrue(wav.is_file())
+        self.assertFalse((self.folder / "Groove.wav").exists())
+
+    def test_rename_names_the_wav_as_export_does(self):
+        src = self.song("Tune")
+        (self.folder / "Tune.wav").write_bytes(b"RIFF")
+        self.run_it("rename", src, "a\\b")
+        self.assertTrue((self.folder / "a-b.wav").is_file())
+
     def test_trash_and_back(self):
         src = self.song("Tune")
         (self.folder / "Tune.wav").write_bytes(b"RIFF")
@@ -145,7 +166,7 @@ ShellRoot {
         function stop() {}
         function openOther(gone) { root.out.opened = gone }
         function reopen(path) { root.out.reopened = path }
-        property QtObject toast: QtObject { function show(t, o) { root.out.toasts.push(t); if (o && o.run) root.undo = o.run } }
+        property QtObject toast: QtObject { function show(t, o) { root.out.toasts.push(t); if (o && o.run && !root.undo) root.undo = o.run } }
     }
     Song { id: song; engine: eng }
     SongFiles { id: files; engine: eng; song: song; studio: studio; folder: root.folder
@@ -161,11 +182,21 @@ ShellRoot {
             out.heldPath = song.path
         } else if (i === 1) {
             // Edits after it went, and quitting: none may write it back
+            out.openedForA = out.opened
             song.setSong({ tempo: 120 })
             song.flush()
             song.save()
             files.duplicate(b)
+            // Another trash of the open song, and another song opened before it is done: that one stays open
+            const c = root.folder + "/C.studio"
+            song.open({ name: "C", tempo: 100, tracks: [{ id: 1, kind: "synth", notes: [] }] }, c)
+            song.save()
+            root.out.opened = ""
+            files.trash(c)
+            song.open({ name: "B", tempo: 90, tracks: [{ id: 1, kind: "synth", notes: [] }] }, b)
         } else if (i === 2) {
+            out.openedForC = out.opened
+            out.pathAfterC = song.path
             // Gone from the folder after the edits and the quit's saves
             out.trashToast = out.toasts.slice()
             probe.command = ["test", "-e", a]
@@ -205,13 +236,15 @@ class Window(unittest.TestCase):
             out = json.loads(m.group(1))
             trashed = d / "data/Trash/files/A.studio"
             self.assertEqual(out["heldPath"], "")
-            self.assertEqual(out["opened"], str(songs / "A.studio"))
+            self.assertEqual(out["openedForA"], str(songs / "A.studio"))
             self.assertIn("Moved A to the trash", out["trashToast"])
             self.assertIn("Duplicated as B copy", out["trashToast"])
             # The save sent before the trash landed in the trashed file, and the edits after it nowhere
             self.assertEqual(json.loads(trashed.read_text() if trashed.exists() else
                                         (songs / "A.studio").read_text())["tempo"], 99)
             self.assertTrue(out["goneAfterQuit"])
+            self.assertEqual(out["openedForC"], "")
+            self.assertEqual(out["pathAfterC"], str(songs / "B.studio"))
             self.assertTrue((songs / "B copy.studio").is_file())
             # Undo brought it back as it went, and asked the window to open it again
             self.assertEqual(out["reopened"], str(songs / "A.studio"))

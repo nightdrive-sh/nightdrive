@@ -22,7 +22,8 @@ ShellRoot {
             id: studio
             anchors.fill: parent
             engine: engine
-            folder: Quickshell.env("STUDIO_SONGS") || (Quickshell.env("HOME") + "/Music/Studio")
+            // No / at its end: the open song's path is compared with the list's as a string (SongFiles)
+            folder: (Quickshell.env("STUDIO_SONGS") || (Quickshell.env("HOME") + "/Music/Studio")).replace(/(.)\/+$/, "$1")
         }
 
         IpcHandler {

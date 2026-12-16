@@ -78,11 +78,17 @@ Item {
             if (!project.scale) project.scale = { root: 9, mode: "minor" }
             song.open(project, path)
             studio.marker = 0
+            studio.replacing = false
+            if (studio.demoName) { song.renamed(path, studio.demoName); studio.demoName = "" }
             if (!studio.keepSongs) studio.showSongs = false
             studio.keepSongs = false
         }
         function onExported(path) { studio.say("Exported " + path) }
-        function onFailed(message) { studio.say(message, true) }
+        function onFailed(message) {
+            studio.say(message, true)
+            studio.demoName = ""
+            if (studio.replacing) { studio.replacing = false; studio.keepSongs = false; studio.newSong(true) }
+        }
         function onRebanked() {
             if (song.project) studio.engine.send({ cmd: "project", project: song.project })
             studio.say(studio.engine.soundfont ? "Instruments now play from " + studio.engine.soundfont : "No SoundFont found", !studio.engine.soundfont)
@@ -179,9 +185,12 @@ Item {
 
     // The open song went to the trash (SongFiles.qml): the newest song left opens in its place, or a new one, the songs
     // staying open; and Undo opens it again, the one in its place saved first
+    // replacing: such a load is on its way, and one that fails makes a new song instead, as the window must never
+    // stay on the trashed one, where nothing is saved
+    property bool replacing: false
     function openOther(gone) {
-        const other = songList.find(s => s.path !== gone)
-        if (other) { keepSongs = true; engine.send({ cmd: "load", path: other.path }) }
+        const other = songList.find(s => s.path !== gone && songFiles.gone.indexOf(s.path) < 0)
+        if (other) { keepSongs = true; replacing = true; engine.send({ cmd: "load", path: other.path }) }
         else newSong(true)
     }
     function reopen(path) {
@@ -191,9 +200,13 @@ Item {
         engine.send({ cmd: "load", path: path })
     }
     // The first song a new user gets, written again beside the others under a free name, and opened
+    // The engine names it First song inside whatever its file: it takes its file's name, so its Export doesn't share
+    // one with the first First song's
+    property string demoName: ""
     function demoSong() {
         song.save()
-        engine.send({ cmd: "demo", path: folder + "/" + uniqueName("First song") + ".studio" })
+        demoName = uniqueName("First song")
+        engine.send({ cmd: "demo", path: folder + "/" + demoName + ".studio" })
     }
     SongFiles {
         id: songFiles

@@ -51,12 +51,32 @@ def write(path, project):
     os.replace(tmp, path)
 
 
+def wav_name(name):
+    """A song's name as Export names its WAV (Studio.qml: exportSong)."""
+    return name.replace("/", "-").replace("\\", "-")
+
+
+def inner_name(song):
+    try:
+        project = read(song)
+    except (OSError, ValueError):
+        return None
+    return str(project.get("name") or "") if isinstance(project, dict) else None
+
+
 def wav_of(song, project):
-    """The song's Export beside it, as Studio names it (Studio.qml: exportSong), when it is there."""
+    """The song's Export beside it, when it is there and surely its own: Export names it for the name inside, which
+    another song may have too (the demo written again, a copy renamed by hand, a name changed in ⌘,). Then it is
+    left alone, never taken along with the wrong song."""
     name = str(project.get("name") or "") if isinstance(project, dict) else ""
-    name = name.replace("/", "-").replace("\\", "-") or song.stem
-    wav = song.with_name(name + ".wav")
-    return wav if wav.is_file() else None
+    stem = wav_name(name) or song.stem
+    wav = song.with_name(stem + ".wav")
+    if not wav.is_file():
+        return None
+    for other in song.parent.glob("*" + EXT):
+        if other != song and (wav_name(inner_name(other) or "") or other.stem) == stem:
+            return None
+    return wav
 
 
 def check_name(name):
@@ -115,7 +135,7 @@ def rename(src, name):
     if dst != src:
         src.unlink()
     if wav:
-        new_wav = dst.with_name(name + ".wav")
+        new_wav = dst.with_name(wav_name(name) + ".wav")
         if not new_wav.exists():
             wav.rename(new_wav)
     out({"path": str(dst), "name": name})

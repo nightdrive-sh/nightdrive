@@ -20,6 +20,7 @@ Item {
     property int got: 0
     property var queue: []                   // [{ args, need, then }]: need, the answer to wait for
     property var job: null
+    property var gone: []                    // songs this window moved to the trash: the list may still have them
     signal failed(string text)
     signal pick(string path)                 // the list's cursor goes to this song once the list has it
 
@@ -72,8 +73,9 @@ Item {
         const open = path === song.path
         if (open) { song.flush(); song.path = "" }
         run(["rename", path, name], r => {
-            // Open now, or opened meanwhile: a load sent before the rename came back with its old name
-            if (open || song.path === path) {
+            // Still held (no other song opened meanwhile), or opened meanwhile: a load sent before the rename came
+            // back with its old name
+            if (open && song.path === "" || song.path === path) {
                 if (r) song.renamed(r.path, r.name)
                 else { song.path = path; song.save() }
             }
@@ -94,14 +96,17 @@ Item {
             song.path = ""
         }
         run(["trash", path], r => {
+            // Still held: no other song was opened or made meanwhile, which stays open then
+            const held = open && song.path === ""
             if (!r) {
-                if (open) { song.path = path; song.save() }
+                if (held) { song.path = path; song.save() }
                 return
             }
+            gone = gone.concat([path])
             // Opened meanwhile (a load sent before the trash): let go now, and another opens in its place too
-            const opened = !open && song.path === path
+            const opened = song.path === path
             if (opened) { song.saveTimer.stop(); song.path = "" }
-            if (open || opened) studio.openOther(path)
+            if (held || opened) studio.openOther(path)
             askSongs()
             const ids = r.items.map(i => i.id).filter(i => !!i)
             const undo = ids.length === r.items.length
@@ -113,6 +118,7 @@ Item {
     function restore(ids, reopen, path) {
         run(["restore"].concat(ids), r => {
             if (!r) return
+            gone = gone.filter(p => p !== path)
             askSongs()
             files.pick(path)
             if (reopen) studio.reopen(reopen)
