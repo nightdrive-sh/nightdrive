@@ -11,6 +11,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -19,15 +20,19 @@ APP_SH = Path(__file__).resolve().parent / "app.sh"
 LOAD = 0.4   # the stand-in app's time to load: as long as a real one's, the window the bug's second launch missed
 
 # Quickshell's stand-in. State in $FAKE: run.N (a running instance, its pid), loaded.N (it answers over IPC and has its
-# window), starts (a line per start). SLOW_QUIT: a kill is ignored, as by an app still saving.
+# window), starts (a line per start). SLOW_QUIT: a kill is ignored, as by an app still saving. between: it is between
+# two engine generations (a reload, its popup), answers IPC "Not ready" with exit 0 as Quickshell 0.3.2 does, and a
+# `qs kill` then would segfault on its way out (#5291): it leaves crashed.
 FAKE_QS = r'''#!/bin/bash
 F=$FAKE
 live() { for f in "$F"/run.*; do [[ -e $f ]] && kill -0 "$(cat "$f")" 2>/dev/null && echo "$f"; done; }
 case $1 in
   list) for f in $(live); do echo "  Process ID: $(cat "$f")"; done ;;
-  ipc)  [[ $2 == -p && $4 == show ]] || exit 1
+  ipc)  [[ -e $F/between ]] && { echo "Not ready to accept queries yet."; exit 0; }
+        [[ $2 == -p && $4 == show ]] || exit 1
         for f in $(live); do [[ -e $F/loaded.${f##*.} ]] && { echo "target $APP_IPC"; exit 0; }; done; exit 1 ;;
-  kill) for f in $(live); do kill -TERM "$(cat "$f")"; done ;;
+  kill) [[ -e $F/between ]] && : > "$F/crashed"
+        for f in $(live); do kill -TERM "$(cat "$f")"; done ;;
   -p)   echo start >> "$F/starts"
         n=$$; echo $$ > "$F/run.$n"
         if [[ -n ${SLOW_QUIT:-} ]]; then trap '' TERM; else trap 'rm -f "$F/run.$n" "$F/loaded.$n"; exit 0' TERM; fi
@@ -131,6 +136,30 @@ class Launch(unittest.TestCase):
         self.assertIn("still quitting", r.stderr)
         self.assertEqual(self.starts(), 2, "restart doesn't start a second copy beside the one quitting")
         self.assertEqual(self.live(), 1)
+
+    def test_stop_waits_out_a_reload(self):
+        # A failed reload's popup, 5.5 s and some: stop waits for one generation again before it asks the app to go. The old stop
+        # took the "Not ready" answer to `leave quit` for a yes, waited 4 s and sent `qs kill` into the popup
+        self.assertEqual(self.sh("open_window").returncode, 0)
+        (self.fake / "between").touch()
+        settles = threading.Timer(7, (self.fake / "between").unlink)
+        settles.start()
+        self.addCleanup(settles.cancel)
+        r = self.sh("stop; echo $?")
+        self.assertEqual(r.stdout.strip(), "0", r.stderr)
+        self.assertEqual(self.live(), 0)
+        self.assertFalse((self.fake / "crashed").exists(), "qs kill came between two generations")
+
+    def test_stop_ends_one_that_never_settles_without_qs_kill(self):
+        # A failed reload's popup held under the pointer: after APP_SETTLE, SIGTERM, which tears nothing down
+        self.assertEqual(self.sh("open_window").returncode, 0)
+        (self.fake / "between").touch()
+        t = time.monotonic()
+        r = self.sh("stop; echo $?", APP_SETTLE="1")
+        self.assertEqual(r.stdout.strip(), "0", r.stderr)
+        self.assertLess(time.monotonic() - t, 5, "it waits for one settle, not two")
+        self.assertEqual(self.live(), 0)
+        self.assertFalse((self.fake / "crashed").exists(), "qs kill came between two generations")
 
 
 if __name__ == "__main__":

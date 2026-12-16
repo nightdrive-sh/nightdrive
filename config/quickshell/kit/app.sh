@@ -19,15 +19,39 @@ start() {
   fi
 }
 
+# Between two of Quickshell's engine generations it answers IPC with "Not ready to accept queries yet." (and exit 0):
+# during a reload (AppReload's, after a change to the app's files) and for as long as Quickshell's "reloaded" popup
+# shows, which has a generation of its own (~2 s; ~5.5 s for a failed reload, and longer under the pointer). `qs kill`
+# then leaves the event loop without tearing the app down first: its windows go after the application object, and a
+# focused text field (QInputMethod::commit) or a Shortcut (QShortcutMap) segfaults on the way out (Quickshell 0.3.2,
+# #5291). Seconds to wait for it to settle before stopping it:
+APP_SETTLE=${APP_SETTLE:-8}
+settled() { ! timeout 2 qs ipc -p "$QS_DIR" show 2>&1 | grep -q 'Not ready'; }
+settle() {
+  local end=$((SECONDS + APP_SETTLE))
+  until settled; do (( SECONDS < end )) || return 1; sleep 0.1; done
+}
+
 # 1 while it is still quitting after 3 s (an app saving on quit takes a while): a start then would make a second copy
 # beside it (#4774), so callers start again only after a 0.
 # An app with something written and not saved puts the last of it on the disk and quits by itself (AppDraft, #5048).
+# One that never settles (a popup held under the pointer) gets SIGTERM instead of `qs kill`: no teardown at all, so no
+# crash, and nothing saved on the way out, which that `qs kill` wouldn't have done either.
 stop() {
   running || return 0
-  if timeout 2 qs ipc -p "$QS_DIR" call leave quit >/dev/null 2>&1; then
-    for _ in $(seq 40); do running || return 0; sleep 0.1; done
+  local out p ok=
+  if settle; then
+    ok=1
+    if out=$(timeout 2 qs ipc -p "$QS_DIR" call leave quit 2>&1) && [[ $out != *"Not ready"* ]]; then
+      for _ in $(seq 40); do running || return 0; sleep 0.1; done
+    fi
   fi
-  qs kill -p "$QS_DIR" >/dev/null 2>&1
+  # settled again: a reload may have come while it was asked to leave
+  if [[ -n $ok ]] && settle; then
+    qs kill -p "$QS_DIR" >/dev/null 2>&1
+  else
+    p=$(pid) && [[ -n $p ]] && kill -TERM "$p" 2>/dev/null
+  fi
   for _ in $(seq 30); do running || return 0; sleep 0.1; done
   return 1
 }

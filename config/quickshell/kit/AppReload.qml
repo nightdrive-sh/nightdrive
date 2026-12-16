@@ -20,6 +20,14 @@ Scope {
 
     Component.onCompleted: Quickshell.watchFiles = false
 
+    // No "Config reloaded" popup after a reload that worked: the popup is an engine generation of its own, and while it
+    // lasts (2 s, longer when its fade is held up) the app answers IPC "Not ready" and a `qs kill` crashes it on the way
+    // out (#5291). A failed reload still shows its popup, which says why.
+    Connections {
+        target: Quickshell
+        function onReloadCompleted() { Quickshell.inhibitReloadPopup() }
+    }
+
     // When the reload was asked for, kept into the reloaded code: a file written after it, while Quickshell was
     // reading the files, came before this generation's watcher and is reloaded once it settles. 0 on a first start
     PersistentProperties {
