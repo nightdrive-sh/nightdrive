@@ -4,7 +4,7 @@
 Apps of its own, one launcher for everything, your computer on your phone, your data on a server of your own, and a
 synthwave look.
 
-![Nightdrive: Firefox, the Deck window playing FM-84, Mail and the Launcher on top](docs/screenshots/desktop.jpg)
+![Nightdrive: Mail, Calendar's week and Tasks side by side, with the top bar and the sessions bar](docs/screenshots/desktop.jpg)
 
 **Hi, I'm [Jari Lehtinen](https://github.com/jarilehtinen).** I've always dreamed of making a desktop of my own. As a web
 developer, user interfaces and ease of use are at the core of what I do. So I built the desktop I wanted: windows
@@ -39,7 +39,7 @@ notes and Inbox, what Deck is playing, a button to dictate into the computer, an
 from the sofa. It's an iOS app (in TestFlight) or a web app on the home screen; with a [Hub](#your-own-cloud-the-hub),
 the app's Tasks, Notes and Inbox work with the computer off ([Companion](docs/companion.md)).
 
-![Companion on an iPad: a tile for each Claude Code session, and one session's view with its question](docs/releases/0.7.0-companion.jpg)
+![Companion on an iPad: the home with your tasks, today's events, music and dictation, and a Claude Code session's question](docs/releases/0.7.0-companion.jpg)
 
 ### Your own cloud: the Hub
 
@@ -73,7 +73,7 @@ but Garage, Forge and Home come with every install.
 - **[Forge](plugins/forge/README.md)** (optional): 3D printing without a slicer to learn, and your prints in a library
 - **[Home](plugins/home/README.md)** (optional): your rooms from Home Assistant, with the lights, scenes, heating, locks and sensors you choose
 
-![Mail four ways: folders, list and message; list and message; and in a narrow window the list, then the message](docs/releases/0.6.0-mail-sizes.jpg)
+![Mail, Calendar, Files and Tasks, each in a window of its own](docs/screenshots/apps.jpg)
 
 ### A launcher for everything
 
@@ -89,7 +89,7 @@ but Garage, Forge and Home come with every install.
 
 More in [The Launcher](docs/launcher.md).
 
-![The Launcher](docs/screenshots/launcher.jpg)
+![The Launcher: Ask Claude, Apps, Clipboard, Sessions, Tools, Keybindings, Settings, System and Power](docs/screenshots/launcher.jpg)
 
 ### Claude, built in
 
@@ -102,6 +102,8 @@ More in [The Launcher](docs/launcher.md).
 - **Claude writes** (⌘⇧C): a rough draft in any app, written out in a tone that fits.
 - **Access**: each area (Mail, Files…) is *Allow*, *Ask* or *No*; sending, installing and devices always ask, and
   passwords are never there.
+
+![Ask Claude over Files, offering the three pictures marked there to attach to the question](docs/screenshots/ask-claude.jpg)
 
 It needs a Claude Pro or Max plan; the rest of Nightdrive works without one. The tools are experimental, and what Claude
 reads goes to Anthropic ([Claude and your desktop](docs/claude.md), [What reaches Anthropic](docs/claude.md#what-reaches-anthropic)).

@@ -6,6 +6,8 @@ Nautilus and other apps share. It opens folders for the whole desktop: Hyper F, 
 browser's "Show in folder", each in a new window on the workspace you are on (several share one cut and the settings). Nautilus stays installed beside it as Files (Nautilus): out of the Launcher's Apps list,
 found by a search for "files" or "nautilus" after Files.
 
+![Files: a folder of pictures as a grid, with the picked one's preview](files.jpg)
+
 ## Using it
 
 | Keys | |

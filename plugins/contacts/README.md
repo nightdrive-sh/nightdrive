@@ -2,6 +2,8 @@
 
 Your contacts from iCloud, Google or another CardDAV server, kept in sync both ways with your phone. Mail completes addresses from them and the Launcher finds them. They are kept on your computer, so they open at once and are there offline too.
 
+![Contacts: the list by name, and one person's card](contacts.jpg)
+
 ## Using it
 
 | Keys | |

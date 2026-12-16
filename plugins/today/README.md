@@ -5,6 +5,8 @@ in Tasks, your quick tasks, unread mail, Inbox and the Claude sessions waiting f
 the bottom bar already have, so it opens at once and costs no tokens. On a light day Claude suggests what to do from
 your open tasks, and on the day's first unlock a notification invites you to the review. It never opens by itself.
 
+![Today: the day's events, the tasks due, Needs you, quick tasks, unread mail and Inbox](today.jpg)
+
 ## Using it
 
 Open it from the launcher, or the morning notification's Open. Overview shows each part as a card of its first

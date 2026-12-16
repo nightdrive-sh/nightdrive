@@ -2,7 +2,7 @@
 
 Keeps the computer awake while you need it: watching, presenting, a long download. No screensaver, lock, screen-off or sleep, for a few hours or until you turn it off.
 
-![Keep Awake's menu in the top bar, on for 2 hours](keep-awake.jpg)
+![Keep Awake's menu in the top bar: until turned off, or for an hour to eight](keep-awake.jpg)
 
 - The coffee cup in the top bar is lit while Keep Awake is on. A click opens its menu: until turned off, or 1, 2, 4 or 8 hours. A right click turns it on or off.
 - In the Launcher: Tools › Keep Awake (or type awake or caffeine).

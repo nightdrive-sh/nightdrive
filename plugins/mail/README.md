@@ -2,6 +2,8 @@
 
 A quiet mail client for the keyboard. New mail arrives as a notification you can answer from, and Claude writes a reply for you to read before it goes. Your mail stays on your computer, so it opens at once and works offline.
 
+![Mail: the folders, a thread of four in the list, and the thread open](mail.jpg)
+
 ## Reading
 
 | Keys | |
