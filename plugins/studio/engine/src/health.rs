@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 
 /// Callbacks that haven't come for this long: the output has stopped. A sound card asks every ~5 ms (audio.rs).
 pub const STALL: Duration = Duration::from_secs(3);
+/// The first callback is given longer: a Bluetooth sink, say, may take a while to wake
+pub const FIRST: Duration = Duration::from_secs(10);
 
 /// Counted since the output opened
 #[derive(Default)]
@@ -75,7 +77,7 @@ impl Watchdog {
             self.since = now;
             return false;
         }
-        now.duration_since(self.since) >= STALL
+        now.duration_since(self.since) >= if callbacks == 0 { FIRST } else { STALL }
     }
 }
 
@@ -88,6 +90,10 @@ mod tests {
         let t0 = Instant::now();
         let mut w = Watchdog::new(t0);
         let at = |ms: u64| t0 + Duration::from_millis(ms);
+        // None yet: the first is given ten seconds
+        assert!(!w.stalled(0, at(5000)));
+        assert!(w.stalled(0, at(10_000)));
+        let mut w = Watchdog::new(t0);
         // Coming as they should: never
         for (i, ms) in (0..100).step_by(33).enumerate() {
             assert!(!w.stalled(i as u64 * 7 + 1, at(ms)));

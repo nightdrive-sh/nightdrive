@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 pub const PROTOCOL: u32 = 7;
 use std::collections::HashMap;
 use std::io::BufRead;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread;
@@ -156,11 +156,13 @@ pub fn run() {
                 // The sound card stopped asking (gone, PipeWire restarted): the engine ends and the window starts it
                 // again (app/Engine.qml), which opens the output anew and gets the song back. One that never opened
                 // is looked for every few seconds, and the engine started again once it opens (#5317).
+                let exporting = EXPORTS.load(Ordering::SeqCst) > 0;
                 if let Ok(o) = &output {
-                    if watchdog.stalled(o.health.callbacks.load(Ordering::Relaxed), Instant::now()) {
+                    // Still stalled once the export is done: the next tick after it
+                    if watchdog.stalled(o.health.callbacks.load(Ordering::Relaxed), Instant::now()) && !exporting {
                         restart("The sound output stopped: starting the engine again");
                     }
-                } else if looked.elapsed() > RETRY && !audio::null_wanted() {
+                } else if looked.elapsed() > RETRY && !audio::null_wanted() && !exporting {
                     looked = Instant::now();
                     if audio::available() {
                         restart("A sound output came: starting the engine again with it");
@@ -194,6 +196,10 @@ pub fn run() {
     }
     drop(output);
 }
+
+/// Exports rendering now (`export`, each on a thread of its own): the engine isn't started again under one, which needs
+/// no sound card and would be lost, its WAV left half written (#5317)
+static EXPORTS: AtomicUsize = AtomicUsize::new(0);
 
 /// The engine ends for the window to start it again (app/Engine.qml restarts one that exits), saying why first
 fn restart(why: &str) -> ! {
@@ -374,12 +380,14 @@ fn handle(
             Ok(p) => {
                 // Rendered beside the live engine, on a thread of its own, so the window and the sound go on
                 let (bank, tx) = (bank.clone(), tx.clone());
+                EXPORTS.fetch_add(1, Ordering::SeqCst);
                 thread::spawn(move || {
                     let samples = render::render(&p, bank);
                     let ev = match render::write_wav(&path, &samples) {
                         Ok(()) => json!({"ev": "exported", "path": path}),
                         Err(e) => json!({"ev": "error", "message": format!("Couldn't export {path}: {e}")}),
                     };
+                    EXPORTS.fetch_sub(1, Ordering::SeqCst);
                     let _ = tx.send(Input::Done(ev));
                 });
             }

@@ -70,3 +70,62 @@ fn an_output_that_stops_ends_the_engine_for_the_window_to_start_again() {
     assert!(status.success(), "{status}");
     assert!(started.elapsed() < Duration::from_secs(6), "ended {:?} after it started", started.elapsed());
 }
+
+// An export under way when the output stops (the review's finding): it needs no sound card, so the engine waits for it
+// before it ends, and the WAV is written whole rather than lost with a `.part` left behind
+#[test]
+fn an_export_under_way_is_finished_before_the_engine_ends() {
+    let dir = std::env::temp_dir().join(format!("nightstudio-watchdog-export-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let conf = dir.join("alsa.conf");
+    std::fs::write(&conf, "# no devices\n").unwrap();
+    let exe = env!("CARGO_BIN_EXE_nightstudio-engine");
+    // The bench song, slowed and lengthened to a few minutes: its export takes longer than the watchdog's 3 s
+    let song = dir.join("heavy.studio");
+    assert!(Command::new(exe).args(["bench", "--save"]).arg(&song).status().unwrap().success());
+    let mut p: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&song).unwrap()).unwrap();
+    p["tempo"] = 20.into();
+    p["bars"] = 16.into();
+    let wav = dir.join("out.wav");
+    let mut child = Command::new(exe)
+        .arg("serve")
+        .env("STUDIO_AUDIO", "null")
+        .env("STUDIO_AUDIO_STALL", "0.2")
+        .env("ALSA_CONFIG_PATH", &conf)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let out = child.stdout.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(out).lines().map_while(Result::ok) {
+            let _ = tx.send(line);
+        }
+    });
+    rx.recv_timeout(Duration::from_secs(10)).expect("ready");
+    let cmd = serde_json::json!({"cmd": "export", "path": wav.to_string_lossy(), "project": p});
+    writeln!(stdin, "{cmd}").unwrap();
+    let started = Instant::now();
+    let (mut exported, mut stopped) = (None, None);
+    while started.elapsed() < Duration::from_secs(120) && stopped.is_none() {
+        match rx.recv_timeout(Duration::from_millis(200)) {
+            Ok(line) if line.contains("\"ev\":\"exported\"") => exported = Some(started.elapsed()),
+            Ok(line) if line.contains("sound output stopped") => stopped = Some(started.elapsed()),
+            Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    let whole = std::fs::metadata(&wav).map(|m| m.len()).unwrap_or(0);
+    let part = dir.join("out.wav.part").exists();
+    let _ = std::fs::remove_dir_all(&dir);
+    let exported = exported.expect("the export finished");
+    assert!(exported > Duration::from_secs(4), "the export outlasted the watchdog's 3 s: {exported:?}");
+    let stopped = stopped.expect("the engine still ends after it");
+    assert!(stopped >= exported, "ended at {stopped:?}, before the export at {exported:?}");
+    assert!(whole > 1_000_000 && !part, "the WAV written whole ({whole} bytes), no .part left");
+}

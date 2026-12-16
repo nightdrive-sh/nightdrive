@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "restart.js" as Restart
 
 // The sound engine (engine/, `nightstudio-engine serve`) as the window's child process: commands go to its stdin as JSON lines,
 // its events come back on stdout (engine/docs/protocol.md). It lives as long as the window; one that dies is started again,
@@ -10,6 +11,9 @@ Item {
     // The engine built by install.sh, else a development build in the plugin's engine/ (bin/nightstudio sets STUDIO_ENGINE)
     readonly property string binary: Quickshell.env("STUDIO_ENGINE") || (Quickshell.env("HOME") + "/.local/bin/nightstudio-engine")
     readonly property int restartDelay: 1500
+    // When the running engine started, and how many in a row ended soon after starting (restart.js: each waits longer)
+    property real startedAt: 0
+    property int quickEnds: 0
     // The protocol this window speaks (engine/docs/protocol.md › Its version): raised with PROTOCOL in engine/src/serve.rs
     readonly property int protocol: 7
 
@@ -103,6 +107,7 @@ Item {
         command: [eng.binary, "serve"]
         running: true
         stdinEnabled: true
+        onRunningChanged: if (running) eng.startedAt = Date.now()
         stdout: SplitParser { onRead: line => eng.handle(line) }
         stderr: SplitParser { onRead: line => console.log("nightstudio-engine:", line) }
         onExited: code => {
@@ -110,8 +115,11 @@ Item {
             eng.ready = false
             eng.playing = false
             if (code !== 0) eng.failed("The sound engine stopped (" + code + "): starting it again")
+            const r = Restart.next(eng.restartDelay, Date.now() - eng.startedAt, eng.quickEnds)
+            eng.quickEnds = r.quick
+            again.interval = r.delay
             again.start()
         }
     }
-    Timer { id: again; interval: eng.restartDelay; onTriggered: proc.running = true }
+    Timer { id: again; onTriggered: proc.running = true }
 }

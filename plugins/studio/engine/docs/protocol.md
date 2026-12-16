@@ -81,10 +81,11 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 
 ## When the sound output goes
 
-The engine watches its output: when its callbacks stop for 3 s (a sound card gone, PipeWire restarted) it sends an
-`error` saying so and exits, and the window starts it again, which opens the output anew and sends the song back. An
-engine that started without an output (its `ready` has `audio.ok` false) looks for one every 5 s and does the same once
-one opens. A MIDI input unplugged with keys down lets them go, with their `midi` `off` events, as if they were released.
+The engine watches its output: when its callbacks stop for 3 s (10 s for the first: a sink slow to wake) — a sound card
+gone, PipeWire restarted — it sends an `error` saying so and exits, and the window starts it again, which opens the
+output anew and sends the song back. An engine that started without an output (its `ready` has `audio.ok` false) looks
+for one every 5 s and does the same once one opens. An export under way is finished first. The window waits 1.5 s before
+starting it again, twice as long after each engine that ended within 30 s of starting, up to a minute (`app/restart.js`). A MIDI input unplugged with keys down lets them go, with their `midi` `off` events, as if they were released.
 
 `STUDIO_AUDIO=null` plays into nothing on a clock of its own instead of a sound card: a test window or a measurement
 without sound still plays, its playhead moving. `nightstudio-engine bench --live` uses it.

@@ -120,7 +120,8 @@ pub fn available() -> bool {
 
 fn quiet<T: SizedSample + Send + 'static>(device: &Device, config: &StreamConfig) -> bool {
     let silence = |data: &mut [T], _: &cpal::OutputCallbackInfo| data.fill(T::EQUILIBRIUM);
-    device.build_output_stream(config, silence, |_| {}, None).is_ok()
+    // Played too, as open() does: one that builds but won't play would start the engine again and again
+    device.build_output_stream(config, silence, |_| {}, None).is_ok_and(|s| s.play().is_ok())
 }
 
 /// The null output (STUDIO_AUDIO=null): the engine rendered a period at a time on the clock, as a sound card would
