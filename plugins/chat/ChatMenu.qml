@@ -93,7 +93,9 @@ Column {
                     // A long name gives way to the pill, never under it
                     width: Math.min(implicitWidth, parent.width - (pill.visible ? pill.width + parent.spacing : 0))
                     textFormat: Text.PlainText
-                    text: row.modelData.target
+                    // A channel without its leading #, which the icon says, as the window's sidebar has it (#5307):
+                    // one # only, so ##x shows #x and &x stays whole
+                    text: row.modelData.private ? row.modelData.target : row.modelData.target.replace(/^#/, "")
                     elide: Text.ElideRight
                     color: row.unseen || row.unread ? Theme.title : Theme.dim
                     font { family: Theme.font; pixelSize: Theme.size.body
