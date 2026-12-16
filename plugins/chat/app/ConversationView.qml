@@ -490,9 +490,9 @@ Item {
         Item {
             implicitHeight: 28
             Rectangle { anchors.verticalCenter: parent.verticalCenter; id: newRule; x: root.colLeft(parent.width); width: root.colSpan(parent.width); height: 1; color: root.c.primary; opacity: 0.6 }
+            // Centred on the rule itself, as the day's chip is, so it stays in its middle at every width (#5305)
             Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: newRule.right
+                anchors.centerIn: newRule
                 width: newText.implicitWidth + 14; height: 18; radius: 9
                 color: root.c.solid
                 Text {
