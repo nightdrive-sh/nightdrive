@@ -42,6 +42,10 @@ function state(task, sessions, runs, counts, now) {
 // Its tasks inside aren't all done yet (st.inner: innerCounts' {done, total})
 function innerLeft(st) { return !!st.inner && st.inner.done < st.inner.total }
 
+// Declared above the functions that use them: QML's JS engine warns of a use before the declaration (#5257)
+// The kinds held() holds back while a due is ahead
+const HELD = ["ready", "land", "plan", "uncommitted"]
+
 // Waits for the user, but not yet (#4487: #4466 waited in Needs you all day for a print at home at 18): Ready, a
 // branch to land, a plan, uncommitted files or a session's waiting, with a due ahead (Later, or a time set). It comes
 // to Needs you as its due does, with the due's notification (due.py). A question is never held: a run waits on it
@@ -50,7 +54,6 @@ function held(task, st, now) {
     const waits = !!task.waiting || HELD.indexOf(st.kind) >= 0
     return waits && later(task, now)
 }
-const HELD = ["ready", "land", "plan", "uncommitted"]
 
 // The due as "Needs you …" ends: "at 18:00" today, else its label ("tomorrow 18:00", "Fri 11.12.")
 function dueWords(task) {
@@ -156,6 +159,9 @@ function labelWith(st, kind) {
     return n ? (base ? base + " · " : "") + (n === 1 ? "1 command" : n + " commands") + " in the background" : base
 }
 
+// The kinds Seen takes out of Needs you (needsYou, seeable, below)
+const SEEABLE = ["replied", "done", "failed"]
+
 // Needs you is what needs the user now (#3920): a question (asking, permission) always; a task a session said waits for
 // them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended
 // its turn (replied, done) or broke off (failed), until its reply is read (seen, or Seen). A task moved later (Later, or a due
@@ -178,7 +184,6 @@ function needsYou(task, st, now) {
 // task open on purpose sat there as Your turn, Done its only way out): a reply or a turn that broke off, until the
 // next one. A plan, Ready, a branch to land, a question or a session's waiting stay: those want an answer. now as
 // needsYou's; without it a due ahead isn't asked about
-const SEEABLE = ["replied", "done", "failed"]
 function seeable(task, st, now) {
     return !!task && !!st && !task.done && !task.waiting && SEEABLE.indexOf(st.kind) >= 0 && !seen(task, st) && !later(task, now)
 }
