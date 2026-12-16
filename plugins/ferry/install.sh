@@ -41,8 +41,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 args=()
 if [[ -z $from ]]; then
-  # Fedora Minimal has no openssl command, and the signature is checked before Ferry's own script could install it
-  command -v openssl >/dev/null || sudo dnf install -y openssl || true   # release_fetch says it when it's still missing
+  # Fedora Minimal has no openssl command, and the signature is checked before Ferry's own script could install it.
+  # `nightdrive update` installs it first (New packages: packages= here), so this asks only on a first install.
+  if ! command -v openssl >/dev/null; then
+    echo "    Ferry's release is checked with openssl, which isn't installed: sudo asks for your password to install it"
+    sudo dnf install -y openssl || true   # release_fetch says it when it's still missing
+  fi
   release_fetch "$tag" "$tmp" "not installed"
   # Neither runs unless both are what was pinned: the tarball too, since the script would otherwise fetch its own
   printf '%s  install.sh\n%s  ferry-linux.tar.gz\n' "$(pinned install_sha256)" "$(pinned tarball_sha256)" \
@@ -63,6 +67,13 @@ grep -q -- '--managed-by' "$script" && args+=(--managed-by Nightdrive)
 # The plugin's old server holds Ferry's port. Ferry turns it off for good itself, but after an update its unit file is gone
 # (link.sh removed the dead link), and then `systemctl disable --now` fails before it stops it.
 systemctl --user stop nightdrive-ferry.service 2>/dev/null || true
+# Ferry's installer asks sudo for Tailscale's operator setting when this user lacks it. `nightdrive update` sets it
+# before dropping sudo, while tailscaled answers; when it still lacks it, the password prompt that follows says only
+# "[sudo] password for …", so say why first (#5254). Ferry's script asks even when tailscaled isn't running, and fails.
+if command -v tailscale >/dev/null && ! sudo -n true 2>/dev/null \
+    && ! tailscale debug prefs 2>/dev/null | grep -qF "\"OperatorUser\": \"$USER\""; then
+  echo "    Ferry's installer lets $USER publish Ferry on the tailnet (tailscale set --operator): sudo asks for your password for it"
+fi
 bash "$script" "${args[@]}"
 
 # The hook: Ferry runs ~/.config/ferry/hook when the box changes or files were picked, and Nightdrive's is this folder's

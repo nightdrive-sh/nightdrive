@@ -82,8 +82,12 @@ update() {
   # Without what this machine can't have (config/system/packages: tuned-ppd beside TLP)
   want=$("$repo/config/system/packages" "$repo/packages.txt" "$repo/packages-hyprland.txt" \
     "$repo/packages-$("$scripts/platform" machine).txt" 2>/dev/null | grep -v '^@')
-  missing=$(for p in $want; do rpm -q --whatprovides "$p" >/dev/null 2>&1 || echo "$p"; done)
-  if [[ -n $missing ]]; then echo "    $(echo $missing)"; as_root "New packages" sudo dnf install -y --skip-unavailable $missing; else echo "    none"; fi
+  # Ferry's too, when its step below runs: its installer comes from Ferry's repo and gets no sudo cached, so a package it
+  # lacked asked for the password again at the end of a long update, unexplained (openssl on Fedora Minimal, #5254).
+  # Only Ferry's: an external plugin's packages= is never installed with root.
+  local ferry_pk=""; ferry_here && ferry_pk=$(conf_value "$repo/plugins/ferry/plugin.conf" packages)
+  missing=$(for p in $want $ferry_pk; do rpm -q --whatprovides -- "$p" >/dev/null 2>&1 || echo "$p"; done | awk '!seen[$0]++')
+  if [[ -n $missing ]]; then echo "    $(echo $missing)"; as_root "New packages" sudo dnf install -y --skip-unavailable -- $missing; else echo "    none"; fi
   # install.sh marks the list's packages as wanted, so removing KDE doesn't take them along. One added to it since may
   # be here as KDE's dependency (pipewire-utils, 25.10.2026): marked too. -C: the installed ones only, no metadata download
   # The installed plugins' packages likewise (plugin.conf's packages=, marked by plugins install since 25.10.2026)
@@ -225,15 +229,7 @@ update() {
   # Ferry (plugins/ferry): its own app from its own repo, which the plugin installs, and Nightdrive's update brings the
   # release pinned there along. A Ferry from before (the plugin's own server, until 10.2026; its state is still in
   # Nightdrive's folder) is replaced by it here, with its phones and box: its old command and unit are gone from the plugin.
-  if systemctl --user -q is-enabled ferry.service 2>/dev/null || [[ -d $HOME/.local/share/nightdrive/ferry ]]; then
-    echo "==> Ferry"
-    # Not through as_root: Ferry's installer comes from another repo, so the sudo timestamp the steps above cached is
-    # dropped first, and it gets root only by asking for the password itself (a package it lacks). What it runs is the
-    # release pinned in plugins/ferry/release.conf, checked by its signature and sha256. Nothing after this step needs sudo.
-    sudo -k
-    "$repo/plugins/ferry/install.sh" --update \
-      || { echo "    failed" >&2; missed+=("Ferry: $repo/plugins/ferry/install.sh --update"); }
-  fi
+  ! ferry_here || update_ferry
 
   plugins_installed >/dev/null     # the optional parts' list, before the reload reads it (hypr/bindings.lua)
   "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true   # the launcher's app list, as at the end of install.sh
@@ -326,6 +322,31 @@ offer_apps() {
     [[ $id == deck ]] && deck=0
   done
   (( did )) || echo "    up to date"
+}
+
+# Ferry is here for update to update: Ferry's own (its unit enabled), or the plugin's old server, whose state it moves
+ferry_here() { systemctl --user -q is-enabled ferry.service 2>/dev/null || [[ -d $HOME/.local/share/nightdrive/ferry ]]; }
+
+# update's Ferry step, run in update's shell (its can_sudo and missed)
+update_ferry() {
+  echo "==> Ferry"
+  # Tailscale's operator setting, which Ferry's installer asks sudo for when it's missing: here, with sudo still cached,
+  # so the password isn't asked again below (#5254). Only while tailscaled answers; a Tailscale that isn't running
+  # yet gets it from Welcome's Ferry setup, and Ferry's installer only says so.
+  local prefs
+  if command -v tailscale >/dev/null && prefs=$(tailscale debug prefs 2>/dev/null) \
+      && ! grep -qF "\"OperatorUser\": \"$USER\"" <<<"$prefs"; then
+    echo "    letting $USER publish Ferry on the tailnet (tailscale set --operator)"
+    as_root "Ferry" sudo tailscale set --operator="$USER" || true
+  fi
+  # Not through as_root: Ferry's installer comes from another repo, so the sudo timestamp the steps above cached is
+  # dropped first, and it gets root only by asking for the password itself (a package it lacks). What it runs is the
+  # release pinned in plugins/ferry/release.conf, checked by its signature and sha256. Nothing after this step needs sudo.
+  # Its packages came with New packages and its operator setting above, so it rarely asks; when it does,
+  # install.sh says why first.
+  sudo -k
+  "$repo/plugins/ferry/install.sh" --update \
+    || { echo "    failed" >&2; missed+=("Ferry: $repo/plugins/ferry/install.sh --update"); }
 }
 
 # as_root WHAT CMD…: an update step that needs sudo (CMD is sudo itself, or a script that runs it). Skipped without a
