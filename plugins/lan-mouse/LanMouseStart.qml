@@ -57,7 +57,6 @@ Column {
             width: s.width
             icon: "map-pin"
             label: "At " + modelData
-            detail: "off on leaving"
             checkIcon: s.picked("place", modelData) ? "check" : ""
             onClicked: s.pick(modelData)
         }

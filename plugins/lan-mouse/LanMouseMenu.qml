@@ -58,8 +58,7 @@ Column {
     }
     MenuNote {
         text: !m.st ? "" : m.st.off ? "Turned off as a plugin: Launcher › System › Install › Plugins › Lan Mouse turns it on."
-              : !m.on ? "Off: the mouse and keyboard stay on this computer."
-              : m.st.peers.length ? "" : "No computer yet: add one in Lan Mouse's window, and this computer on the other one."
+              : !m.on || m.st.peers.length ? "" : "No computer yet: add one in Lan Mouse's window, and this computer on the other one."
     }
 
     MenuSection { title: "Computers"; visible: m.on && m.st.peers.length > 0 }
