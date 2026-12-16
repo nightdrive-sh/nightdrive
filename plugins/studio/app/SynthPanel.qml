@@ -52,6 +52,9 @@ Item {
             spacing: 10
 
             Flow {
+                // With More in a window too narrow for the eight knobs on one line (1280 and less), the presets step
+                // aside for the knobs' second row: the panel's height holds one or the other, not both
+                visible: !panel.more || knobs.oneRow
                 Layout.fillWidth: true
                 spacing: 6
                 Repeater {
@@ -86,9 +89,10 @@ Item {
                 id: knobs
                 Layout.fillWidth: true
                 spacing: 8
-                // Each knob's share of the row, so More's eight still fit on one line in a wide window
+                // Each knob's share of the row, so More's eight still fit on one line in a wide window (from ~1340)
                 readonly property int count: panel.more ? 8 : 5
-                readonly property real knobWidth: Math.max(66, Math.min(84, (width - spacing * (count - 1)) / count))
+                readonly property real knobWidth: Math.max(74, Math.min(84, (width - spacing * (count - 1)) / count))
+                readonly property bool oneRow: knobWidth * count + spacing * (count - 1) <= width
                 Repeater {
                     model: [
                         { k: "wave", label: "Wave", from: "Smooth", to: "Buzzy", reset: 0.67 },
