@@ -99,6 +99,14 @@ class OcrLanguages(unittest.TestCase):
         self.run_it("--write")
         self.assertEqual(self.written(), "eng")
 
+    def test_commented_out_locale_is_not_one(self):
+        self.region('# LC_TIME=de_DE.UTF-8\n#LC_PAPER=fi_FI.UTF-8\n')
+        self.assertEqual(self.run_it("--packages"), [])
+
+    def test_serbian_latin(self):
+        self.system("sr_RS.UTF-8@latin", LC_TIME="sr_RS.UTF-8")
+        self.assertEqual(self.run_it("--packages"), ["tesseract-langpack-srp_latn", "tesseract-langpack-srp"])
+
     def test_unknown_language_is_skipped(self):
         self.system("xx_YY.UTF-8")
         self.assertEqual(self.run_it("--packages"), [])

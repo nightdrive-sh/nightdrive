@@ -14,7 +14,8 @@ FILE=$conf/nightdrive/ocr-languages
 
 # A locale's language (ISO 639-1, or 639-2 where it has no two letters) → tesseract's name for it, which is its
 # langpack's: those Fedora packages (dnf repoquery 'tesseract-langpack-*'), from iso-codes' 639-2 table. Norwegian's
-# nb and nn are tesseract's nor; Chinese is simplified except in Taiwan and Hong Kong (below).
+# nb and nn are tesseract's nor; Chinese is simplified except in Taiwan and Hong Kong, Serbian
+# Cyrillic unless @latin (below).
 TABLE="af:afr am:amh ar:ara as:asm az:aze be:bel bn:ben bo:bod bs:bos br:bre bg:bul ca:cat cs:ces co:cos cy:cym
 da:dan de:deu dv:div dz:dzo el:ell eo:epo et:est eu:eus fo:fao fa:fas fi:fin fr:fra fy:fry gd:gla ga:gle gl:glg
 gu:guj ht:hat he:heb hi:hin hr:hrv hu:hun hy:hye iu:iku id:ind is:isl it:ita jv:jav ja:jpn kn:kan ka:kat kk:kaz
@@ -23,10 +24,10 @@ ne:nep nl:nld no:nor nb:nor nn:nor oc:oci or:ori pa:pan pl:pol pt:por ps:pus qu:
 sk:slk sl:slv sd:snd es:spa sq:sqi sr:srp su:sun sw:swa sv:swe ta:tam tt:tat te:tel tg:tgk th:tha ti:tir to:ton
 tr:tur ug:uig uk:ukr ur:urd uz:uzb vi:vie yi:yid yo:yor zh:chi_sim ku:kmr fil:fil chr:chr ceb:ceb syr:syr"
 
-# The locales, LANG first: localectl's (or /etc/locale.conf where it can't answer, as in a container), then the user's
+# The locales, LANG first (a line commented out isn't one): localectl's (or /etc/locale.conf where it can't answer, as in a container), then the user's
 locales() {
   { localectl status 2>/dev/null || cat /etc/locale.conf 2>/dev/null || true
-    cat "$conf/locale.conf" 2>/dev/null || true; } | grep -oE '\b(LANG|LC_[A-Z]+)=[^[:space:]]+' | sed 's/^[^=]*=//; s/"//g'
+    cat "$conf/locale.conf" 2>/dev/null || true; } | grep -oE '^[[:space:]]*(System Locale: )?(LANG|LC_[A-Z]+)=[^[:space:]]+' | sed 's/^[^=]*=//; s/"//g'
 }
 
 # tesseract's names for them, English left out, each once
@@ -36,6 +37,7 @@ wanted() {
     lang=${loc%%[_.@]*} terr=${loc#*_}; terr=${terr%%[.@]*}
     code=$(tr ' ' '\n' <<<"$TABLE" | awk -F: -v l="$lang" '$1 == l { print $2 }')
     if [[ $lang == zh && $terr == @(TW|HK|MO) ]]; then code=chi_tra; fi
+    if [[ $lang == sr && $loc == *@latin ]]; then code=srp_latn; fi
     if [[ -n $code && $code != eng ]]; then echo "$code"; fi
   done | awk '!seen[$0]++'
 }
