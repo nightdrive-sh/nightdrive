@@ -155,5 +155,5 @@ fn a_volume_or_pan_changed_at_once_glides_instead_of_clicking() {
         assert!((l[BLOCK - 1] - want).abs() < 1e-4, "volume {volume}: settled at {}, not {want}", l[BLOCK - 1]);
     }
     // There within a few glide times, not lagging the hand: 99 % after 4.6 of them
-    assert!(GLIDE_SECS * 4.6 < 0.03);
+    const { assert!(GLIDE_SECS * 4.6 < 0.03) };
 }
