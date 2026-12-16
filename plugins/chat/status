@@ -1,0 +1,8 @@
+#!/bin/bash
+# Chat's top bar module (module.jsonc): the speech bubble with the bar's dot while mentions or private lines wait unseen
+# (#5280), dimmed while the watcher can't follow the networks (this computer's soju stopped, the Hub out of reach, the
+# watcher not running). backend/watch.py writes the file and refreshes the module when either changes.
+. ~/.config/topbar/scripts/emit
+f=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/chat/unseen.json
+read -r state n < <(jq -r '"\(.state // "") \(.unseen // 0)"' "$f" 2>/dev/null)
+if [[ ${state:-} == ok ]]; then emit message-circle "" "" "${n:-0}"; else emit message-circle "" off "${n:-0}"; fi

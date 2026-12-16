@@ -5,6 +5,8 @@ set -uo pipefail
 
 APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
 QS_DIR=$APP_DIR/app                                     # Chat's own Quickshell config, apart from the desktop's shell
+# The top bar's watcher (backend/watch.py, #5280), enabled by its path: that links it again after a disable
+WATCH_UNIT=$APP_DIR/systemd/nightdrive-chat-watch.service
 
 # The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
 # shellcheck disable=SC2034  # read by kit/app.sh, sourced below
@@ -23,7 +25,14 @@ install_app() {
   sed "s|^Exec=chat|Exec=$HOME/.local/bin/chat|" "$APP_DIR/share/chat.desktop" > "$apps/nightdrive-chat.desktop"
   command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
   "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  enable_watch
   echo "Installed: $apps/nightdrive-chat.desktop"
+}
+
+# The bar's dot and menu follow soju with the window closed: the watcher starts with the session from now on
+enable_watch() {
+  [[ -n ${XDG_RUNTIME_DIR:-} ]] && command -v systemctl >/dev/null || return 0
+  systemctl --user enable --now "$WATCH_UNIT" >/dev/null 2>&1 || echo "The top bar's Chat watcher didn't start: systemctl --user status nightdrive-chat-watch" >&2
 }
 
 # Takes Chat out of the desktop's apps and off the networks; its history and names stay in ~/.local/share/nightdrive/chat
@@ -31,6 +40,7 @@ uninstall_app() {
   local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
   systemctl --user stop nightdrive-chat-soju 2>/dev/null || true
+  systemctl --user disable --now nightdrive-chat-watch 2>/dev/null || true
   rm -f "$data/applications/nightdrive-chat.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-chat.svg"
   command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
   "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
@@ -43,6 +53,7 @@ Usage: chat [command]
 
   (none), open       open Chat, or bring it forward if it is open
   open NETWORK TARGET  open that channel or conversation (a notification's Open)
+  watch              the top bar's watcher (its unit runs it): what is unseen, while the window is closed too
   demo [NICK]        open it with a made-up world, as after a while of use (the connection stops until restart)
   restart            close and open again (after a change to the app)
   quit               close Chat
@@ -58,6 +69,8 @@ USAGE
 case ${1:-open} in
   demo)      open_ready; ipc demo "${2:-}" ;;
   install)   install_app ;;
+  enable-watch) enable_watch ;;
+  watch)     exec python3 "$APP_DIR/backend/watch.py" ;;    # Chat turned off: its unit's drop-in keeps it stopped
   uninstall) uninstall_app ;;
   open)      [[ -n ${2:-} && -n ${3:-} ]] || { open_window; exit; }
              open_ready; ipc conversation "$2" "$3" ;;

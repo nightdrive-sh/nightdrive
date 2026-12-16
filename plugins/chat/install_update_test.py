@@ -19,7 +19,11 @@ STUB_SYSTEMCTL = """#!/bin/bash
 echo "systemctl $*" >> "$LOG"
 [[ " $* " == *" is-active "* ]] && exit "${ACTIVE:-3}"
 [[ " $* " == *" restart "* ]] && exit "${RESTART:-0}"
+[[ " $* " == *" is-enabled "* ]] && exit "${ENABLED:-0}"
 exit 0
+"""
+STUB_CHAT = """#!/bin/bash
+echo "chat $*" >> "$LOG"
 """
 
 
@@ -31,10 +35,12 @@ class Update(unittest.TestCase):
         self.bin = os.path.join(self.home, ".cache/nightdrive/chat/bin")
         self.plugin = os.path.join(t, "chat")
         os.makedirs(os.path.join(self.plugin, "backend"))
+        os.makedirs(os.path.join(self.plugin, "bin"))
         shutil.copy(os.path.join(HERE, "install.sh"), self.plugin)
         stubs = os.path.join(t, "stubs"); os.makedirs(stubs)
         for path, text in ((os.path.join(self.plugin, "backend/build-poc.sh"), STUB_BUILD),
                            (os.path.join(stubs, "systemctl"), STUB_SYSTEMCTL),
+                           (os.path.join(self.plugin, "bin/chat"), STUB_CHAT),
                            (os.path.join(stubs, "rpm"), "#!/bin/bash\nexit 0\n")):
             with open(path, "w") as f: f.write(text)
             os.chmod(path, 0o755)
@@ -52,7 +58,26 @@ class Update(unittest.TestCase):
         r = subprocess.run([os.path.join(self.plugin, "install.sh"), "--update"], env={**self.env, **env},
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        return open(self.log).read().splitlines() if os.path.exists(self.log) else []
+        calls = open(self.log).read().splitlines() if os.path.exists(self.log) else []
+        # The top bar's watcher (#5280) apart: the tests below are about soju's build
+        self.watch = [c for c in calls if "chat-watch" in c or c.startswith("chat ")]
+        return [c for c in calls if c not in self.watch]
+
+    def test_the_watcher_is_enabled_once_where_chat_is_installed_and_on(self):
+        self.run_update(ENABLED="1")
+        self.assertEqual(self.watch, [])                 # not installed: nothing
+        self.built(PIN)
+        self.run_update(ENABLED="1")
+        self.assertEqual(self.watch[-1], "chat enable-watch")
+        os.remove(self.log)
+        self.run_update(ENABLED="0")                     # enabled already
+        self.assertNotIn("chat enable-watch", self.watch)
+        off = os.path.join(self.home, ".local/state/nightdrive/plugins-off")
+        os.makedirs(off)
+        open(os.path.join(off, "chat"), "w").close()
+        os.remove(self.log)
+        self.run_update(ENABLED="1")                     # turned off: left as it is
+        self.assertEqual(self.watch, [])
 
     def test_not_installed_builds_nothing(self):
         self.assertEqual(self.run_update(), [])

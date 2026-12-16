@@ -81,7 +81,13 @@ their networks, channels and reserved names the first time Chat opens, without a
 - A line naming you in a channel, or a message from one person, gives a notification while Chat's window isn't the one you're using: Open shows the conversation. They are the signals `chat.mention` and `chat.message`, so Notifications' rules and Do not disturb apply (`nightdrive rules mute default:chat.mention`). The text shows as it was written, never as links or formatting.
 - With a Hub, your phone gets them too, from the Hub (Companion's notifications), a minute later and only if you haven't read it on any device meanwhile.
 - ⋯ › Mute notifications on a channel or a conversation stops both, on every computer.
-- With Chat closed the desktop isn't told: the phone is, with a Hub, and the line waits in Chat.
+- With Chat closed the desktop isn't told: the phone is, with a Hub, and the line waits in Chat, with the top bar's dot.
+
+## In the top bar
+
+- Chat's speech bubble gets the bar's red dot while a line naming you or a message from one person waits unseen (not ordinary channel lines, nor a muted channel). Reading it in Chat, or on another device, takes the dot away.
+- Its menu lists your channels, then your conversations with one person: the ones waiting first, with how many in red; those with other new lines brighter. A click opens Chat there, Open the window. It says when Chat isn't connected, or a network is down.
+- It follows soju with the window closed too (the user unit `nightdrive-chat-watch`). With this computer's soju stopped, as after a restart until Chat opens, the bubble dims and keeps what was waiting.
 
 ## Keys
 
@@ -139,7 +145,8 @@ From a terminal:
 
 ## Where things are
 
-`backend/chatd.py` is the window's connection (its README); soju's data, the nickname, the passwords of the names
+`backend/chatd.py` is the window's connection (its README), and `backend/watch.py` the top bar's (the unit
+`nightdrive-chat-watch`, enabled by Chat's install, its file `~/.local/state/nightdrive/chat/unseen.json`); soju's data, the nickname, the passwords of the names
 Chat reserved (`names.json`, readable only by you) and the search's list are in `~/.local/share/nightdrive/chat`. soju runs as the user unit `nightdrive-chat-soju`, started by opening Chat (not at
 login yet): `systemctl --user stop nightdrive-chat-soju` takes Chat off the networks. soju and sojuctl are built by
 `backend/build-poc.sh` (the installer runs it with `--soju-only`) into `~/.cache/nightdrive/chat/bin`; without them

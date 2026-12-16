@@ -1,0 +1,14 @@
+# Chat's watcher (plugins/chat/backend/watch.py, #5280): keeps the top bar's Chat icon (its dot) and menu right while
+# Chat's window is closed. Enabled by Chat's install (bin/chat install); stopped with Chat turned off.
+[Unit]
+Description=Nightdrive Chat: unseen mentions and messages for the top bar
+PartOf=nightdrive-session.target
+After=nightdrive-session.target
+
+[Service]
+ExecStart=%h/.local/bin/chat watch
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=nightdrive-session.target

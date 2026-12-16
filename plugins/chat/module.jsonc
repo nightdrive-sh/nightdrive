@@ -1,0 +1,5 @@
+// Chat's top bar module (#5280): the speech bubble, with the bar's dot while a line naming you or a message from one
+// person waits unseen (on any device: soju's read markers), dimmed while Chat can't follow the networks. Its state:
+// ./status, from the watcher's file (backend/watch.py, which refreshes the module as the dot changes: the interval is
+// only a fallback); a click opens ChatMenu.qml. Beside Inbox: both are things waiting for you.
+{ "interval": 60, "before": ["inbox", "claude"], "size": 17, "label": "Chat – Unseen mentions and messages", "glyph": "message-circle" }

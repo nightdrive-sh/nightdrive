@@ -33,6 +33,11 @@ it.
 - `realname.py`: one's short description and others' (#5220), IRC's realname: what is hidden as saying nothing, one's own
   cleaned, the lines that carry them (SETNAME, WHO) and the commands (who, about) for network.py and chatd.py.
 - `mention.py`: what notifies (a line naming you, one person's line), for chatd's signals and the Hub's notifier.
+- `watch.py`: the top bar's Chat icon and menu (#5280), with the window closed too: a client of soju of its own (the
+  unit `nightdrive-chat-watch`, `chat watch`) that reads each conversation's read marker and the lines after it, follows
+  the markers as any device moves them, and writes `~/.local/state/nightdrive/chat/unseen.json`, refreshing the bar's
+  module as its dot changes. It never starts soju: with this computer's stopped it says "off" and keeps what it had.
+- `unseen.py`: its rule, mention.py's lines after the read marker or one's own last line (`unseen_test.py`).
 - `networks.json`: the networks Chat knows, what others see of the computer there, the first start's places.
 - `ircclient.py`: the client. `Bouncer` lists and adds networks; `Session` is bound to one network (channels,
   history, the people one has talked with, send, read markers, search, the network's LIST); `list_direct` asks a
@@ -40,6 +45,7 @@ it.
 - `testnet.py`: two Ergo test networks and a soju in a temporary folder, all on loopback; alone it starts them and
   waits. TestA verifies a reserved name by mail, to `testmail.py`'s sink (with `--keep DIR`, also `DIR/mail/`). The window on it: `CHAT_ADDR=unix:<its socket> CHAT_USER=tester CHAT_PASSWORD=testpass
   CHAT_NETWORKS=<a networks.json of its ports> CHAT_HOME=<a folder> qs -p ../app` (in `nightdrive testwin`).
+- `watch_test.py`: the watcher on testnet's soju (unseen before and after it starts, cleared from another client).
 - `ircclient_test.py`, `chatd_test.py`, `hubchat_test.py` (two computers on a TLS soju, the move), `kept_test.py` (the
   channels soju keeps with Chat closed): the client and chatd against it. They skip themselves without the programs (CI).
 - `build-poc.sh`: builds soju and Ergo from pinned tags into `~/.cache/nightdrive/chat/bin` (Go ≥ 1.26 and gcc).

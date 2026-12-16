@@ -1,0 +1,146 @@
+"""The bar's watcher (#5280, watch.py) on testnet.py's Ergo and soju: what was unseen before it started (a mention, a
+private line), what comes while it runs, and both cleared once read on another client (soju's read marker), the bar
+told each time the dot changes. Made-up nicks on loopback networks only.
+
+Skips itself where soju or Ergo isn't built (CI): plugins/chat/backend/build-poc.sh builds them.
+"""
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ircclient  # noqa: E402
+import testnet  # noqa: E402
+from chatd_test import read_until, rnd, say  # noqa: E402
+import watch  # noqa: E402
+from watch import Watcher  # noqa: E402
+
+WHY = testnet.available()
+
+
+def stamp(offset=0.0):
+    t = time.time() + offset
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int(t * 1000) % 1000:03d}Z"
+
+
+@unittest.skipUnless(not WHY, WHY)
+class WatchTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.net = testnet.TestNet().start()
+        cls.tmp = tempfile.mkdtemp(prefix="watch-test-")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.net.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def setUp(self):
+        self.user = self.net.add_user(rnd("w"))
+        self.me = rnd("aur")
+        self.home = os.path.join(self.tmp, self.user)
+        os.makedirs(self.home)
+        with open(os.path.join(self.home, "state.json"), "w") as f:
+            json.dump({"nick": self.me, "closed": {}}, f)
+        self.out = os.path.join(self.home, "unseen.json")
+        b = ircclient.Bouncer(self.net.addr, self.user, self.net.password)
+        self.nid = b.add_network(**self.net.network("TestA"), nickname=self.me)
+        for _ in range(100):        # connected upstream, so the join reaches Ergo
+            if next(n for n in b.networks() if n["id"] == self.nid).get("state") == "connected":
+                break
+            time.sleep(0.1)
+        b.close()
+        # The window's own client: joins, and later reads (moves the markers) as the user opens the conversations
+        self.window = ircclient.Session(self.net.addr, self.user, self.net.password, self.nid, nick=self.me)
+        self.window.join("#room")
+        # Read before the join, as the window has it on opening the channel. A marker of this computer's clock at the
+        # very moment the lines come could land on one of them (soju's lines carry their own time): 5 s before
+        self.window.mark_read("#room", stamp(-5))
+        self.other = testnet.direct(self.net.ports["TestA"], rnd("otso"))
+
+    def tearDown(self):
+        self.window.close()
+        self.other.close()
+        if getattr(self, "w", None):
+            self.w.stop.set()
+            self.thread.join(10)
+
+    def start(self):
+        self.refreshed = []
+        known = {"TestA": {"name": "Test A"}}
+        self.w = Watcher(self.home, known, self.out, self.net.addr, self.user, self.net.password,
+                         refresh=lambda: self.refreshed.append(self.doc()["unseen"]))
+        self.thread = threading.Thread(target=self.w.run, daemon=True)
+        self.thread.start()
+
+    def doc(self):
+        try:
+            with open(self.out) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
+    def wait(self, pred, what):
+        end = time.monotonic() + 15
+        while time.monotonic() < end:
+            d = self.doc()
+            if d and pred(d):
+                return d
+            time.sleep(0.1)
+        self.fail(f"{what}: {json.dumps(self.doc(), indent=1)}")
+
+    def row(self, d, target):
+        return next((r for r in d["conversations"] if r["target"].lower() == target.lower()), None)
+
+    def test_unseen_before_and_after_start_and_seen_elsewhere(self):
+        o = self.other
+        say(o, "JOIN #room")
+        read_until(o, "366")
+        say(o, "PRIVMSG #room :hello everyone")
+        say(o, f"PRIVMSG #room :{self.me}: are you there?")
+        say(o, f"PRIVMSG {self.me} :psst")
+        time.sleep(0.5)                 # stored in soju before the watcher reads its history
+        self.start()
+        d = self.wait(lambda d: d["state"] == "ok" and d["unseen"] == 2, "a mention and a private line unseen")
+        room = self.row(d, "#room")
+        self.assertEqual((room["unseen"], room["unread"], room["private"], room["network_name"]), (1, 2, False, "Test A"))
+        person = next(r for r in d["conversations"] if r["private"])
+        self.assertEqual(person["unseen"], 1)
+        self.assertEqual(d["conversations"][0]["target"], "#room")      # channels first
+
+        # Live: another mention while it runs; an ordinary line only adds to unread
+        say(o, f"PRIVMSG #room :{self.me}, one more")
+        say(o, "PRIVMSG #room :nothing for you")
+        d = self.wait(lambda d: d["unseen"] == 3 and self.row(d, "#room")["unread"] == 4, "a live mention")
+
+        # Read in the window (another client): soju tells the watcher, and the dot goes
+        self.window.mark_read("#room", stamp(1))
+        d = self.wait(lambda d: d["unseen"] == 1, "the channel seen elsewhere")
+        self.assertEqual(self.row(d, "#room")["unread"], 0)
+        self.window.mark_read(person["target"], stamp(1))
+        d = self.wait(lambda d: d["unseen"] == 0, "the person seen elsewhere")
+        self.assertEqual(self.refreshed[-1], 0)          # the bar was told as the dot went
+        self.assertIn(2, self.refreshed)
+
+    def test_off_without_soju_and_stopped(self):
+        w = Watcher(self.home, {}, self.out, refresh=lambda: None)        # no soju of its own in this home
+        def off():
+            raise watch.Off()
+        w.soju = off
+        t = threading.Thread(target=w.run, daemon=True)
+        t.start()
+        self.wait(lambda d: d["state"] == "off", "off without soju")
+        w.stopped()
+        t.join(15)
+        self.assertEqual(self.doc()["state"], "stopped")
+
+
+if __name__ == "__main__":
+    unittest.main()
