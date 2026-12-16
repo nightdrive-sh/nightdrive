@@ -19,6 +19,12 @@ QtObject {
     readonly property int undoDepth: 200
     readonly property int saveDelay: 800
 
+    // The song as it was opened (#5310), for Revert: songs are saved as you go, so this is the way back to it. Kept in
+    // memory only, as it was on open (a new song: as made); a rename keeps it, under the new name
+    property string opened: ""
+    // A function, not a binding: the song is written out to compare, which only the open settings need on each change
+    function differsFromOpened() { return project !== null && opened !== "" && JSON.stringify(project) !== opened }
+
     property var undoStack: []
     property var redoStack: []
     property bool gesture: false              // a drag is under way: its changes make one undo step
@@ -75,8 +81,20 @@ QtObject {
         picked = 0
         undoStack = []
         redoStack = []
+        opened = JSON.stringify(p)
         rev++
         engine.send({ cmd: "project", project: project })
+    }
+
+    // Back to the song as it was opened: one undo step, so ⌘Z takes it back, and saved as any change. The name stays the
+    // one it has now (renamed() keeps the copy's in step), as the file is that name's
+    function revert() {
+        if (!differsFromOpened()) return
+        pushUndo()
+        project = JSON.parse(opened)
+        era++
+        picked = Math.min(picked, project.tracks.length - 1)
+        changed()
     }
 
     function setSong(changes) {
@@ -98,12 +116,13 @@ QtObject {
         save()
     }
 
-    // Renamed in the load menu (SongFiles.qml): the file and the name inside are the new ones, and no undo step brings
+    // Renamed in the load menu or the song's settings (SongFiles.qml): the file and the name inside are the new ones, and no undo step brings
     // the old name back (undo would export it under the old one), so the steps kept take the new name too
     function renamed(file, name) {
         const rename = s => { const o = JSON.parse(s); o.name = name; return JSON.stringify(o) }
         undoStack = undoStack.map(rename)
         redoStack = redoStack.map(rename)
+        if (opened) opened = rename(opened)
         const p = clone(project)
         p.name = name
         project = p

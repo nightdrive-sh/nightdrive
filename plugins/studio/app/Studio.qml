@@ -194,6 +194,11 @@ Item {
         marker = 0
         if (!keepPanel) showSongs = false
     }
+    // Back to the song as it was opened (#5310): a recording under way stops first, so it doesn't write on after it
+    function revert() {
+        if (recorder.on) stop()
+        song.revert()
+    }
     function exportSong() {
         if (!project) return
         const name = project.name.replace(/[\/\\]/g, "-")
@@ -507,7 +512,10 @@ Item {
         visible: studio.showSettings && studio.project !== null
         c: studio.look
         project: studio.project
+        canRevert: visible && song.rev >= 0 && song.differsFromOpened()
         onEdit: changes => song.setSong(changes)
+        onRename: name => songFiles.rename(song.path, name)
+        onRevert: studio.revert()
         onStarted: song.beginGesture()
         onFinished: song.endGesture()
         onDone: { studio.showSettings = false; studio.forceActiveFocus() }

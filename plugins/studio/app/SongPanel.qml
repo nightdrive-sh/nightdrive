@@ -3,13 +3,16 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// The song's own settings (⌘,): its name, length and tempo (a slider: its length reads as the range), and the two
+// The song's own settings (⌘,): its name (the file's too), Revert, its length and tempo (a slider: its length reads as the range), and the two
 // effects every track sends to, as knobs: the reverb's room and the delay's echoes. At the kit's larger sizes, as the
 // transport bar (#5316): labels of the main text's size, headings, large chips, a taller name field.
 AppPanel {
     id: panel
     property var project: null
+    property bool canRevert: false
     signal edit(var changes)
+    signal rename(string name)
+    signal revert()
     signal started()
     signal finished()
     signal done()
@@ -26,18 +29,44 @@ AppPanel {
         edit(ch)
     }
 
-    Rectangle {
-        width: parent.width; height: 44; radius: 8
-        color: "transparent"; border.color: nameField.activeFocus ? panel.c.primary : panel.c.line
-        TextInput {
-            id: nameField
-            anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
-            verticalAlignment: TextInput.AlignVCenter
-            text: panel.project ? panel.project.name : ""
-            font.family: panel.c.font; font.pixelSize: Theme.size.large; color: panel.c.title
-            selectionColor: panel.c.textSel; selectedTextColor: panel.c.textSelText
-            onEditingFinished: if (panel.project && text.trim() && text.trim() !== panel.project.name) panel.edit({ name: text.trim() })
-            Keys.onReturnPressed: panel.done()
+    // The name, which renames the song's file too (with its WAV), as Rename in the songs (⌘O) does: the same path
+    // (SongFiles.rename), so the two never differ. A name taken or bad is refused there (a toast) and the field shows
+    // the song's own again. Revert beside it: the song as it was opened (#5310), lit while it differs
+    RowLayout {
+        width: parent.width
+        spacing: 12
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 44
+            radius: 8
+            color: "transparent"; border.color: nameField.activeFocus ? panel.c.primary : panel.c.line
+            TextInput {
+                id: nameField
+                objectName: "songName"
+                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+                verticalAlignment: TextInput.AlignVCenter
+                clip: true
+                text: panel.project ? panel.project.name : ""
+                font.family: panel.c.font; font.pixelSize: Theme.size.large; color: panel.c.title
+                selectionColor: panel.c.textSel; selectedTextColor: panel.c.textSelText
+                onEditingFinished: {
+                    const name = text.trim()
+                    if (panel.project && name && name !== panel.project.name) panel.rename(name)
+                    // Back to the song's name: the new one once the rename is done, the old one if it is refused
+                    text = Qt.binding(() => panel.project ? panel.project.name : "")
+                }
+                Keys.onReturnPressed: panel.done()
+            }
+        }
+        AppButton {
+            objectName: "revert"
+            c: panel.c
+            large: true
+            glyph: "history"
+            label: "Revert"
+            enabled: panel.canRevert
+            tip: "Back to the song as it was when you opened it (⌘Z takes it back)"
+            onClicked: panel.revert()
         }
     }
 
