@@ -2,11 +2,20 @@
 // note drawn sounds at once. The engine renders straight into its callback.
 use crate::engine::Engine;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{BufferSize, Device, SampleFormat, SizedSample, Stream, StreamConfig};
+use cpal::{BufferSize, Device, SampleFormat, SampleRate, SizedSample, Stream, StreamConfig};
 use std::sync::{Arc, Mutex};
 
-/// Frames per callback asked for: ~5 ms at 48 kHz. The system may give another size; the engine takes any.
-const BUFFER_FRAMES: u32 = 256;
+/// Frames per callback asked for: ~5 ms at 48 kHz. PipeWire runs the whole graph the output is in at the shortest
+/// period any of its streams asks for, the system's own sound chain too (Easy Effects, a MacBook's speaker DSP and
+/// speakersafetyd): asked for 64 frames at 44.1 kHz (1.5 ms, below), that chain ran at the edge of the CPU, and a volume
+/// key (its tick a stream of its own, a few processes) made it crackle or cut out (#5315).
+const PERIOD_FRAMES: u32 = 256;
+/// cpal's ALSA host splits a fixed buffer into four periods (period = buffer / 4)
+const PERIODS: u32 = 4;
+/// The rate asked for when the device has it: PipeWire's own (clock.rate). cpal's default picks 44.1 kHz whenever a
+/// device allows it, and a stream at another rate than the graph's switches the speakers' rate as it starts (the
+/// MacBook's speaker chain is set up again) or is resampled.
+const RATE: u32 = 48000;
 const MAX_FRAMES: usize = 8192;
 
 pub struct Output {
@@ -22,7 +31,17 @@ pub fn open(make: impl FnOnce(f32) -> Engine) -> Result<Output, String> {
     let name = device.name().unwrap_or_else(|_| "Output".into());
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
     let format = supported.sample_format();
-    let config: StreamConfig = supported.into();
+    let mut config: StreamConfig = supported.into();
+    // The same format and channels at RATE, if the device has it
+    let ranges: Vec<(u32, u32)> = device
+        .supported_output_configs()
+        .map(|it| {
+            it.filter(|c| c.sample_format() == format && c.channels() == config.channels)
+                .map(|c| (c.min_sample_rate().0, c.max_sample_rate().0))
+                .collect()
+        })
+        .unwrap_or_default();
+    config.sample_rate = SampleRate(pick_rate(&ranges, config.sample_rate.0));
     let sample_rate = config.sample_rate.0;
     // Only the audio thread ever locks it: the mutex is there because a stream that fails to open must hand the
     // engine on to the next try, not for sharing
@@ -30,7 +49,7 @@ pub fn open(make: impl FnOnce(f32) -> Engine) -> Result<Output, String> {
 
     // A small buffer first; a device that refuses it gets its own default
     let mut small = config.clone();
-    small.buffer_size = BufferSize::Fixed(BUFFER_FRAMES);
+    small.buffer_size = BufferSize::Fixed(PERIOD_FRAMES * PERIODS);
     let stream = match build(&device, &small, format, engine.clone()) {
         Ok(s) => s,
         Err(_) => build(&device, &config, format, engine).map_err(|e| e.to_string())?,
@@ -81,4 +100,34 @@ fn stream<T: SizedSample + Send + 'static>(
     device
         .build_output_stream(cfg, callback, |e| eprintln!("nightstudio-engine: sound output: {e}"), None)
         .map_err(|e| e.to_string())
+}
+
+/// RATE when one of the device's ranges has it, else the device's default
+fn pick_rate(ranges: &[(u32, u32)], default: u32) -> u32 {
+    if ranges.iter().any(|&(lo, hi)| lo <= RATE && RATE <= hi) {
+        RATE
+    } else {
+        default
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pipewires_rate_is_asked_for_when_the_device_has_it() {
+        // PipeWire's ALSA plugin: any rate, where cpal's default is 44.1 kHz
+        assert_eq!(pick_rate(&[(1, 384000)], 44100), 48000);
+        // A device without it keeps its own
+        assert_eq!(pick_rate(&[(44100, 44100)], 44100), 44100);
+        assert_eq!(pick_rate(&[], 44100), 44100);
+    }
+
+    #[test]
+    fn a_period_is_about_five_ms() {
+        // Not the 64 frames (1.5 ms) a 256-frame buffer gave, which the whole sound chain then ran at (#5315)
+        let ms = PERIOD_FRAMES as f32 / RATE as f32 * 1000.0;
+        assert!((4.0..=11.0).contains(&ms), "{ms} ms");
+    }
 }
