@@ -84,6 +84,14 @@ Item {
         menuWidth: 200
         offsetX: 0
         onPicked: item => bar.setGrid(item.beats)
+        // The caps it shows work in it too: 1–4 pick that grid and close, as they do on the roll
+        keyFilter: e => {
+            if (e.text >= "1" && e.text <= "4" && e.text.length === 1 && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                bar.setGrid(Music.GRIDS[parseInt(e.text) - 1].beats)
+                gridMenu.close()
+                e.accepted = true
+            }
+        }
     }
     readonly property var gridNow: Music.GRIDS.find(g => Math.abs(bar.grid - g.beats) < 1e-6) || null
 
@@ -104,8 +112,11 @@ Item {
         MenuPick {
             objectName: "scale"
             c: bar.c
-            // The room up to ⏮, so a long scale's name ends in an ellipsis rather than under it
-            maxWidth: Math.max(60, restartButton.x - 10 - left.x - gridPick.width - left.spacing)
+            // The room up to ⏮, so a long scale's name ends in an ellipsis rather than under it; where there is
+            // too little room for a word (a window under ~600, where the bar has no room for all) it goes rather than lie under it
+            readonly property real room: restartButton.x - 10 - left.x - gridPick.width - left.spacing
+            visible: room >= 56
+            maxWidth: room
             text: bar.scale.mode === "chromatic" ? "All notes" : Music.NAMES[bar.scale.root] + " " + Music.scaleOf(bar.scale.mode).name.toLowerCase()
             tip: "Scale: the notes the roll shows"
             onClicked: bar.openScale()
@@ -117,7 +128,10 @@ Item {
     AppButton {
         id: playButton
         objectName: "play"
-        anchors.centerIn: parent
+        // In the middle, unless a bar narrower than 720's would put what follows it under the song's buttons: then
+        // as far left as they need, the scale's name eliding before ⏮
+        x: Math.round(Math.min((bar.width - width) / 2, songButtons.x - 8 - bar.rightIcons - 6 - width))
+        anchors.verticalCenter: parent.verticalCenter
         width: bar.compact ? 36 : Math.ceil(Math.max(playMeasure.fullWidth, stopMeasure.fullWidth))
         c: bar.c
         large: true
@@ -187,7 +201,8 @@ Item {
         }
     }
     // Measured from the parts' own widths, not the row's, which the position is part of
-    readonly property bool positionFits: playButton.x + playButton.width + 6 + (canRecord ? 38 : 0) + 36 + 2 + 8
+    readonly property real rightIcons: (canRecord ? 38 : 0) + 36
+    readonly property bool positionFits: playButton.x + playButton.width + 6 + rightIcons + 2 + 8
                                          + posMeasure.advanceWidth + 12 <= songButtons.x
 
     // The song's buttons, quiet icons as Notes' and Mail's bars (AppBarButton large), close together as theirs. A
