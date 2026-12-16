@@ -229,12 +229,21 @@ Item {
             placeSoon.restart()
         }
     }
-    // The column the lines keep (MessageLine's and BubbleLine's), for the dividers to match. A narrow pane centres it
-    // with 26 at each side, as before; a wide one starts it under the header's name, the marks level with the title,
-    // and leaves the free room on the right (Jari, #5211: centred in a big window, it was far from the title)
-    readonly property real columnMax: bubbles ? 760 : 720
+    // The column the lines keep (MessageLine's and BubbleLine's), for the dividers to match. A narrow pane has 26 at
+    // each side, as before; a wider one grows its sides up to the header's: the left under the header's name, the marks
+    // level with the title (#5211), the right where the header's buttons end, so the column fills the pane (Jari,
+    // #5273: capped and centred, it left wide empty sides). Its text keeps a readable width of its own (lineMax,
+    // bubbleMax), counted in characters of the messages' font, so it follows the text's size
+    readonly property real columnMax: bubbles ? 760 : 720     // the width at which the sides start to grow
     function colLeft(w) { return Math.max(26, Math.min((w - columnMax) / 2, header.nameItem.x)) }
-    function colSpan(w) { return Math.max(0, Math.min(columnMax, w - colLeft(w) - 26)) }
+    function colRight(w) { return Math.max(26, Math.min((w - columnMax) / 2, header.indent)) }
+    function colSpan(w) { return Math.max(0, w - colLeft(w) - colRight(w)) }
+    // A character's width in running text: the font's averageCharacterWidth is a third wider than a sentence's letters
+    FontMetrics { id: textMetrics; font.family: root.c.font; font.pixelSize: Theme.size.text }
+    readonly property string sample: "the quick brown fox jumps over the lazy dog, The Quick Brown Fox Jumps Over 1234567890."
+    readonly property real charWidth: textMetrics.advanceWidth(sample) / sample.length
+    readonly property real lineMax: Math.round(charWidth * 96)     // a channel line's text, as wide as before
+    readonly property real bubbleMax: Math.round(charWidth * 80)   // a bubble's text, a little wider than before
     // Up to the header too (an older page loading, #5234): it sits above the first line, before y 0
     function scroll(pages) {
         const top = list.originY - list.topMargin, bottom = list.originY + list.contentHeight - list.height
@@ -357,7 +366,7 @@ Item {
                         id: message
                         MessageLine {
                             c: root.c; line: slot.modelData; linkMenu: root.linkMenu
-                            side: root.colLeft(width); end: side + root.colSpan(width)
+                            side: root.colLeft(width); end: side + root.colSpan(width); textMax: root.lineMax
                             named: root.namedAt(slot.index)
                             // A run's lines naming the user one after another share one tint
                             joinUp: named && !slot.modelData.head && root.namedAt(slot.index - 1)
@@ -365,7 +374,7 @@ Item {
                             onNickClicked: (anchor, nick) => root.nickClicked(anchor, nick)
                         }
                     }
-                    Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu; side: root.colLeft(width); end: side + root.colSpan(width) } }
+                    Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu; side: root.colLeft(width); end: side + root.colSpan(width); textMax: root.bubbleMax } }
                 }
             }
 
@@ -515,8 +524,10 @@ Item {
             Text {
                 id: quiet
                 // In line with the posts' text, past their marks (MessageLine's textX); bubbles have none (Chat's own
-                // line: past its icon). Wrapped: a new channel's line (#5197) says how to keep it, and must be read whole
-                x: root.colLeft(parent.width) + (root.bubbles ? (ev.own ? 26 : 0) : 50); width: root.colLeft(parent.width) + root.colSpan(parent.width) - x
+                // line: past its icon). Wrapped at the messages' readable width: a new channel's line (#5197) says how to
+                // keep it, and must be read whole
+                x: root.colLeft(parent.width) + (root.bubbles ? (ev.own ? 26 : 0) : 50)
+                width: Math.min(root.colLeft(parent.width) + root.colSpan(parent.width) - x, root.bubbles ? root.bubbleMax : root.lineMax)
                 anchors.verticalCenter: parent.verticalCenter
                 wrapMode: Text.Wrap
                 maximumLineCount: ev.own ? 5 : 3

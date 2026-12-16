@@ -7,8 +7,8 @@ import "Nick.js" as Nick
 // feed's posts (Threads, Jari's pick): a run starts with a round mark of the person (their initials in their colour:
 // IRC has no pictures), their name bold and how long ago faint on one line, the text under it, and room (no
 // line, Jari #5206) between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
-// the column stays a readable width, from under the header's name (ConversationView's colLeft, #5211), its text to
-// the left. A line naming the user is tinted across the row; an action (/me) is one quiet line in italics. A click on
+// the column spans the pane from under the header's name (ConversationView's colLeft, #5211, #5273), its text to
+// the left and wrapped at a readable width (textMax). A line naming the user is tinted across the row; an action (/me) is one quiet line in italics. A click on
 // the name or the mark: that person's menu; a right click anywhere on the line too (#5205), but on a link, whose own menu it is.
 Item {
     id: root
@@ -17,7 +17,7 @@ Item {
     property var linkMenu: null
     property bool named: false            // it names the user
     signal nickClicked(Item anchor, string nick)
-    readonly property real column: 720    // the whole post's widest: long lines are hard to read
+    property real textMax: 670            // the text's widest, ConversationView's lineMax: long lines are hard to read
     // The column's left and right edges, ConversationView's (colLeft, colSpan): set by it, these the narrow defaults
     property real side: 26
     property real end: width - 26
@@ -74,7 +74,7 @@ Item {
         id: col
         x: root.textX
         y: root.line.head ? 16 : 6
-        width: Math.min(root.end - x, root.column - root.mark - 14)
+        width: Math.min(root.end - x, root.textMax)
         spacing: 4
         Row {
             visible: root.line.head && !root.action

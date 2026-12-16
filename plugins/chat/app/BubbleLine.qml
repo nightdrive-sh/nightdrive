@@ -10,11 +10,13 @@ Item {
     required property QtObject c
     required property var line
     property var linkMenu: null
-    // A wide pane keeps the two sides within a column of a phone's proportions, not at the window's far edges: its
-    // left and right edges ConversationView's (colLeft, colSpan, #5211), these the narrow defaults
+    // The two sides are the column's edges, ConversationView's (colLeft, colSpan, #5211), these the narrow defaults: in a
+    // wide pane the pane's, the user's at the right and the other's at the left (#5273). A bubble keeps a readable width
+    // (textMax, ConversationView's bubbleMax, in characters), never the window's as macOS's Messages lets it (Jari)
     property real side: 26
     property real end: width - 26
-    readonly property real most: Math.min(520, (end - side) * 0.75)
+    property real textMax: 492
+    readonly property real most: Math.min(textMax + 28, (end - side) * 0.75)
     implicitHeight: (stamp.visible ? stamp.height + 14 : 0) + bubble.height + (line.last ? 10 : 3)
 
     Text {
