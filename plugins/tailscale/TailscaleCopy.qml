@@ -8,16 +8,17 @@ Rectangle {
     id: b
     required property var menu      // TailscaleMenu: copy(), copied, mouseOk()
     required property string ip
-    required property var row       // the MenuRow it sits on: its padding sets the button's place
+    required property var row       // the MenuRow it sits on: its check icon's place sets the button's
     readonly property bool copied: menu.copied === ip
     property bool navSelected: false
     readonly property bool navEnabled: visible && ip !== ""
     function navActivate() { menu.copy(ip) }
     readonly property bool lit: navSelected || area.containsMouse && !MenuPointer.pointerAway
 
-    // The row's reserve: from the button's left edge to where the row's trailing text would end
-    readonly property real reserve: width - (row.pad - margin)
-    readonly property real margin: Math.max(0, row.pad - 5)   // its icon where a row's check icon stands
+    // The row's reserve: from the button's left edge to the row's right edge, where its trailing text would end
+    readonly property real reserve: width + margin
+    // Its icon centred where a row's check icon stands (at the row's edge): the button reaches into the row's highlight room
+    readonly property real margin: row.checkIconSize / 2 - width / 2
 
     anchors { right: row.right; rightMargin: margin; verticalCenter: row.verticalCenter }
     z: 1   // over the row's own MouseArea: a click here copies, it doesn't open the row

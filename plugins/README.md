@@ -159,7 +159,8 @@ calendar's grid, Ferry's drop zone and QR code are all fine).
 - **Rows are `MenuRow`**: `icon`, `label`, `detail` (dimmed, on the right), `tag` (a pill before the label, as a task's
   `#42`), `onClicked`. `danger: true` red,
   `active: true` the selected one, `interactive: false` an information row. Rows get keyboard navigation (⌘⇧Space) for
-  free.
+  free. A row's icon and text start at its edges, in line with the titles, and its highlight reaches 8 px out past them
+  into the menu's padding: a row in a view that clips (a `Flickable`) needs that room beside it.
 - **Esc closes what is open inside the menu first** (a row opened to show its buttons, as Tailscale's machines): give
   the menu `function navEscape()`, which closes it and returns the row the arrows go back to (or `true`), or `false`
   when nothing was open, and the menu closes.

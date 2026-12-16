@@ -239,7 +239,7 @@ Column {
         property string value                     // what a click copies; "" = nothing to copy yet
         property bool copied: false
         visible: m.wifiUp
-        x: 27                                     // the text stays under the network's name (33) with 6 px padding
+        x: 24                                     // the text stays under the network's name (30) with 6 px padding
         width: line.width + 12
         height: line.height + 4
         radius: 4
@@ -322,7 +322,7 @@ Column {
     }
     Rates { visible: m.wifiUp && !m.onCable }
     component Rates: Row {
-        leftPadding: 33   // under the network's name (circle inset 3 + icon 20 + gap 10)
+        leftPadding: 30   // under the network's name (icon 20 + gap 10)
         spacing: 18
         Row {
             spacing: 6
@@ -348,7 +348,7 @@ Column {
     }
     Row {      // the link: 6 GHz · Wi-Fi 6E · 1.9 Gb/s
         visible: m.wifiOn && m.activeNet !== null
-        leftPadding: 33
+        leftPadding: 30
         spacing: 6
         Text { text: Icons.g("radio-tower"); color: Theme.accent; font { family: Icons.family; pixelSize: 13 } anchors.verticalCenter: parent.verticalCenter }
         Text { text: m.linkLine; color: Theme.dim; font { family: Theme.font; pixelSize: Theme.size.small } }

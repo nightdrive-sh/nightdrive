@@ -144,7 +144,6 @@ Column {
         icon: "laptop-minimal-check"   // this machine, connected
         tinted: true
         interactive: false
-        padded: true
         label: m.selfName
         detail: m.copied === m.selfIp ? "copied" : m.selfIp
         reserve: selfCopy.reserve

@@ -1,7 +1,10 @@
 import QtQuick
 
 // Menu row: icon, label, dimmed detail text and a trailing icon on the right edge.
-Rectangle {
+// The icon and text start at the row's own edges, in line with MenuHeader and MenuSection; the highlight (hover, the
+// selected row, a tint) reaches out past them by `reach` on both sides, into the menu card's padding (#5237). A row in a
+// clipping parent (a Flickable) needs that much room around it.
+Item {
     id: row
     property string icon: ""
     property string label: ""
@@ -23,10 +26,12 @@ Rectangle {
     property bool busy: false          // in progress (connecting …): animated dots instead of the detail text
     property real reserve: 0           // room at the right edge, after the detail, for a button laid over the row there
                                        // (Tailscale's copy button, TailscaleCopy.qml)
-    property bool interactive: true    // false: an information row (no hover, not clickable, skipped by the keyboard, no side padding)
+    property bool interactive: true    // false: an information row (no hover, not clickable, skipped by the keyboard)
     readonly property bool navEnabled: interactive
-    property bool padded: interactive  // side padding like a clickable row (an information row among clickable ones)
-    readonly property int pad: padded ? 10 : 0
+    property bool padded: false        // no longer used (#5237): kept so a plugin's older menu that sets it still loads
+    readonly property int pad: 0       // the content's inset from the row's edges: none since #5237 (older menus read it)
+    // How far the highlight reaches out past the row's edges: the content's padding inside it, less than the card's 18
+    readonly property int reach: 8
     signal clicked()
     signal rightClicked()
     // The mouse's hover, put away by a key till the mouse moves (MenuPointer.qml)
@@ -35,12 +40,16 @@ Rectangle {
     readonly property bool hoverOnly: checkIcon === "" && hoverCheckIcon !== ""   // nothing to show until the mouse comes
 
     height: 34
-    radius: 5
-    // Action buttons (Open …, Disconnect) get a faint wash of the theme colour so they read as buttons
-    color: (pointed && interactive) || navSelected ? Theme.hover
-         : active && interactive ? Theme.sel
-         : action || tinted ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.07) : "transparent"
-    border { width: navSelected ? 1 : 0; color: Theme.primary }
+    Rectangle {
+        id: bg
+        anchors { fill: parent; leftMargin: -row.reach; rightMargin: -row.reach }
+        radius: 5
+        // Action buttons (Open …, Disconnect) get a faint wash of the theme colour so they read as buttons
+        color: (row.pointed && row.interactive) || row.navSelected ? Theme.hover
+             : row.active && row.interactive ? Theme.sel
+             : row.action || row.tinted ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.07) : "transparent"
+        border { width: row.navSelected ? 1 : 0; color: Theme.primary }
+    }
 
     readonly property color fg: danger ? Theme.danger : (active ? Theme.accent : Theme.text)
 
@@ -63,10 +72,10 @@ Rectangle {
     Text {
         id: ic
         visible: row.icon !== ""
-        // A filled circle (26 px) is wider than the icon (20 px): without side padding it starts at the left edge
+        // A filled circle (26 px) is wider than the icon (20 px): it reaches 3 px into the highlight's room, so every
+        // row's icon stays in one column
         anchors { left: parent.left; verticalCenter: parent.verticalCenter
-                  leftMargin: row.centered ? Math.max(6, (row.width - width - 10 - lbl.implicitWidth) / 2)
-                                           : row.pad + (row.iconFilled && !row.padded ? 3 : 0) }
+                  leftMargin: row.centered ? Math.max(6, (row.width - width - 10 - lbl.implicitWidth) / 2) : 0 }
         width: 20
         horizontalAlignment: Text.AlignHCenter
         text: Icons.g(row.icon)
@@ -77,7 +86,7 @@ Rectangle {
     Rectangle {
         id: tagPill
         visible: row.tag !== ""
-        anchors { left: ic.visible ? ic.right : parent.left; leftMargin: ic.visible ? 10 : (row.padded ? 12 : 0)
+        anchors { left: ic.visible ? ic.right : parent.left; leftMargin: ic.visible ? 10 : 0
                   verticalCenter: parent.verticalCenter }
         width: tagText.implicitWidth + 12
         height: 20
@@ -96,7 +105,7 @@ Rectangle {
         id: lbl
         anchors {
             left: tagPill.visible ? tagPill.right : ic.visible ? ic.right : parent.left
-            leftMargin: tagPill.visible || ic.visible ? 10 : (row.padded ? 12 : 0)
+            leftMargin: tagPill.visible || ic.visible ? 10 : 0
             right: row.centered ? parent.right : trailing.left; rightMargin: row.centered ? 6 : 8   // centred: a narrow button, no detail
             verticalCenter: parent.verticalCenter
             // An action's uppercase text has no descenders, so centring by line height leaves it high next to the icon
@@ -112,7 +121,7 @@ Rectangle {
     }
     Row {
         id: trailing
-        anchors { right: parent.right; rightMargin: row.pad; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         spacing: 8
         BusyDots {
             visible: row.busy
@@ -165,7 +174,7 @@ Rectangle {
     Text {
         id: hoverIcon
         visible: row.hoverOnly
-        anchors { right: parent.right; rightMargin: row.pad; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         text: Icons.g(row.hoverCheckIcon)
         color: row.active ? Theme.accent : Theme.dim
         font { family: Icons.family; pixelSize: row.checkIconSize }
@@ -178,7 +187,7 @@ Rectangle {
         visible: row.interactive   // not just disabled: a disabled MouseArea still sets the hand cursor
         cursorShape: Qt.PointingHandCursor
         id: area
-        anchors.fill: parent
+        anchors.fill: bg   // the highlight's room is the row's too
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouse => mouse.button === Qt.RightButton ? row.rightClicked() : row.clicked()

@@ -82,7 +82,7 @@ Column {
                 // sender's data, which Qt would read as HTML if it held a tag, and load its <img> from the net (#4799)
                 Text {
                     id: title
-                    anchors { left: parent.left; leftMargin: row.pad + 26; right: time.left; rightMargin: 10
+                    anchors { left: parent.left; leftMargin: 26; right: time.left; rightMargin: 10
                               top: parent.top; topMargin: 6 }
                     textFormat: Text.PlainText
                     text: row.modelData.title
@@ -99,14 +99,14 @@ Column {
                     font { family: Theme.font; pixelSize: Theme.size.caption }
                 }
                 Text {
-                    anchors { left: parent.left; leftMargin: row.pad + 3; baseline: title.baseline; baselineOffset: 2 }   // the glyph sits high on the baseline
+                    anchors { left: parent.left; leftMargin: 3; baseline: title.baseline; baselineOffset: 2 }   // the glyph sits high on the baseline
                     text: Icons.g(row.isUnread ? "mail" : "mail-open")
                     color: row.isUnread ? Theme.primary : Theme.dim
                     font { family: Icons.family; pixelSize: 13 }
                 }
                 Text {
                     id: time
-                    anchors { right: parent.right; rightMargin: row.pad; baseline: title.baseline }
+                    anchors { right: parent.right; baseline: title.baseline }
                     text: m.when(row.modelData.at)
                     color: Theme.dim
                     font { family: Theme.font; pixelSize: Theme.size.caption }

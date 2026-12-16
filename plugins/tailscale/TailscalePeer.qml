@@ -51,9 +51,14 @@ Rectangle {
     Component.onCompleted: if (open) menu.openRow = row   // a refresh that changed the list makes the rows anew
     width: parent ? parent.width : 300
     height: top.height + (open ? buttons.height + 8 : 0)
-    radius: 5
-    // A faint wash of the theme colour, as a tinted row's, so the buttons' own fill stands out on it
-    color: open ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.10) : "transparent"
+    color: "transparent"
+    // A faint wash of the theme colour, as a tinted row's, so the buttons' own fill stands out on it. It reaches out as
+    // far as the row's highlight (MenuRow's reach), so the open row's hover stays inside it
+    Rectangle {
+        anchors { fill: parent; leftMargin: -row.reach; rightMargin: -row.reach }
+        radius: 5
+        color: peer.open ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.10) : "transparent"
+    }
 
     Item {
         id: top
@@ -69,7 +74,6 @@ Rectangle {
             reserve: copy.reserve
             opacity: peer.modelData.online ? 1 : 0.5
             interactive: peer.actions.length > 0
-            padded: true   // in line with the rows that open, whose padding a clickable row has
             function navActivate() { peer.menu.toggleRow(peer.key) }   // a key: no wait (mouseOk)
             onClicked: if (peer.menu.mouseOk()) navActivate()
         }
@@ -84,7 +88,7 @@ Rectangle {
         id: buttons
         visible: peer.open
         y: top.height
-        x: 40   // the row's label: its padding, icon and gap
+        x: 30   // the row's label: its icon and gap
         width: peer.width - x - 8
         spacing: 8
         Repeater {

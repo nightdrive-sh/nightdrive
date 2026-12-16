@@ -137,7 +137,8 @@ PanelWindow {
         // Only the tasks scroll: the header and New session stay in sight however many there are (#5102)
         Flickable {
             id: flick
-            anchors { left: parent.left; right: parent.right; leftMargin: p.pad; rightMargin: p.pad }
+            // 8 px wider on each side than the rest: the rows' highlight reaches that far (MenuRow's reach), and the clip would cut it
+            anchors { left: parent.left; right: parent.right; leftMargin: p.pad - 8; rightMargin: p.pad - 8 }
             y: card.listY
             height: Math.max(0, card.height - card.listY - card.footRoom)
             contentHeight: list.implicitHeight
@@ -156,7 +157,8 @@ PanelWindow {
 
             Column {
                 id: list
-                width: flick.width
+                x: 8
+                width: flick.width - 16
                 spacing: p.gap
                 Repeater {
                     id: rows

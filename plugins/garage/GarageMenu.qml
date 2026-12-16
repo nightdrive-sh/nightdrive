@@ -144,7 +144,7 @@ Column {
                 // Booting up or shutting down: the word and pulsing dots where the icons would be; Force off once it is slow
                 Row {
                     visible: vm.busy || vm.slow
-                    anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }   // where the row's detail ends
                     spacing: 8
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -162,7 +162,7 @@ Column {
                 // Over the row's right end, where its detail would be: each takes its own click
                 Row {
                     visible: vm.on
-                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: -5; verticalCenter: parent.verticalCenter }   // the last glyph (16 in 26) ends at the row's edge
                     spacing: 2
                     Text {
                         visible: vm.paused

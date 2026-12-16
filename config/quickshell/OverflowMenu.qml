@@ -27,7 +27,6 @@ Column {
                 label: TopBar.moduleLabel(modelData.def)
                 detail: st && st.text ? st.text : ""
                 interactive: modelData.menu !== "" || !!modelData.def.click
-                padded: true
                 // A module whose left click is a command (modules.jsonc "click") runs it here too
                 onClicked: {
                     if (modelData.def.click) { TopBar.run(modelData.def.click, modelData.def.name); m.close() }

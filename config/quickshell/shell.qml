@@ -361,9 +361,10 @@ ShellRoot {
                 // A new menu starts at its top
                 Connections { target: root; function onCurrentChanged() { menuFlick.contentY = 0 } }
 
+                // 18 px at the sides: a MenuRow's highlight reaches 8 px out of it (MenuRow.qml's reach), leaving 10
                 Loader {
                     id: loader
-                    anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: card.bare ? 0 : 16; rightMargin: card.bare ? 0 : 16
+                    anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: card.bare ? 0 : 18; rightMargin: card.bare ? 0 : 18
                               topMargin: card.bare ? 0 : 10 }
                     source: root.current === "" ? ""
                           : TopBar.plugin.menus[root.current] ? "file://" + TopBar.plugin.menus[root.current]

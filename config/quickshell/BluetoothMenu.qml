@@ -142,7 +142,9 @@ Column {
         id: flick
         readonly property int maxRows: 8
         visible: m.powered
-        width: parent.width
+        // Wider than the menu by the rows' highlight room (MenuRow's reach, 8), which the clip would cut off
+        x: -8
+        width: parent.width + 16
         height: Math.min(rows.implicitHeight, maxRows * (34 + rows.spacing) - rows.spacing)
         contentHeight: rows.implicitHeight
         clip: true
@@ -150,7 +152,8 @@ Column {
         TouchScroll { view: flick }
         Column {
             id: rows
-            width: flick.width
+            x: 8
+            width: flick.width - 16
             spacing: 2
             Repeater {
                 model: m.powered ? m.shown : []
