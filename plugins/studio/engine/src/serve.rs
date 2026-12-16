@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 // The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
 // they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
-pub const PROTOCOL: u32 = 5;
+pub const PROTOCOL: u32 = 6;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::atomic::Ordering;
@@ -274,6 +274,11 @@ fn handle(
                 let secs = num("secs").map(|s| s as f32);
                 control.send(Cmd::NoteOn { track, key: byte("key", 60), vel: byte("vel", 100), secs });
             }
+        }
+        // The metronome (#5300): on or off, and its volume 0–1. The live engine's only: an export never clicks.
+        "metronome" => {
+            let on = v.get("on").and_then(Value::as_bool).unwrap_or(false);
+            control.send(Cmd::Metronome { on, volume: num("volume").unwrap_or(0.6) as f32 });
         }
         "noteOff" => {
             if let Some(track) = id("track") {

@@ -47,6 +47,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"cmd": "noteOff", "track": ID, "key": K}` | Let it go |
 | `{"cmd": "midiTarget", "track": ID, "drums": ID}` | Which track a MIDI keyboard plays (any channel), and which a pad device's pads (its channel 10) play |
 | `{"cmd": "surface", "accent": "#rrggbb", "recording": bool}` | What a Launchkey MK3's lights show that only the window knows: its pads take the accent's nearest palette colour, and its ▶ pulses red while `recording` |
+| `{"cmd": "metronome", "on": bool, "volume": V}` | The metronome: a click on each beat while playing, the bar's first higher, at `volume` 0–1 (0.6 if left out). Off at start; an export never has it |
 | `{"cmd": "save", "path": P, "project": SONG}` | Write the song (written beside and moved over) |
 | `{"cmd": "load", "path": P}` | Read a song: answered by `loaded` |
 | `{"cmd": "demo", "path": P}` | Write the demo song there and open it: answered by `loaded` |
@@ -63,7 +64,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"ev": "soundfont", "soundfont", "soundfontPath", "soundfontOwn", "kits", "programs"}` | The answer to `soundfont`, as in `ready` |
 | `{"ev": "pos", "beat", "playing", "peak"}` | ~30 times a second while playing (and once after), and when something sounds. `peak` is the loudest sample since the last one |
 | `{"ev": "midi", "type": "on"/"off"/"cc", "ch", "key", "vel", "cc", "value", "track", "beat"}` | A MIDI keyboard's key, pad or knob. Its notes have already been played on `track`; `beat` is where the song was |
-| `{"ev": "midi", "type": "button", "button"}` | A control surface's button (a Launchkey MK3's, in the DAW mode the engine puts it in): `play` (play or stop), `stop`, `record`, `restart`, `prevTrack`, `nextTrack` |
+| `{"ev": "midi", "type": "button", "button"}` | A control surface's button (a Launchkey MK3's, in the DAW mode the engine puts it in): `play` (play or stop), `stop`, `record`, `restart`, `prevTrack`, `nextTrack`, `click` (the metronome on or off) |
 | `{"ev": "midiPorts", "ports": [names]}` | The MIDI inputs connected, when that changes (checked every 2 s) |
 | `{"ev": "loaded", "path", "project"}` | A song read |
 | `{"ev": "saved", "path"}`, `{"ev": "exported", "path"}` | Done |
@@ -72,7 +73,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 
 ## Its version
 
-`protocol` in `ready` is a number, now 5 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 6 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

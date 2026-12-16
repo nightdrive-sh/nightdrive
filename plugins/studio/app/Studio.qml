@@ -19,6 +19,9 @@ Item {
     AppLook { id: c }
     KeyHelp { id: keyHelp }
     Song { id: song; engine: studio.engine; folder: studio.folder }
+    // Studio's own settings, the same on every machine (docs/sync.md): the metronome is how one works, not part of a
+    // song, so it is kept here rather than in the .studio file, where turning it on would be an edit to undo and save
+    NdSettings { id: prefs; area: "studio" }
     Recorder {
         id: recorder; song: song; engine: studio.engine; grid: studio.grid
         // A Launchkey's buttons (#5288): Play as Space, Stop only stops (twice: silence), Shift+Play as Enter
@@ -27,6 +30,7 @@ Item {
             else if (button === "stop") studio.stop()
             else if (button === "record") studio.record()
             else if (button === "restart") studio.restart()
+            else if (button === "click") studio.toggleMetronome()
         }
     }
 
@@ -62,11 +66,21 @@ Item {
     readonly property var surfaceNow: [String(look.accent), recorder.on]
     onSurfaceNowChanged: sendSurface()
 
+    // The metronome (#5300): a click on each beat while playing (and recording), never in an export
+    readonly property bool metronome: prefs.values.metronome === true
+    readonly property real metronomeVolume: typeof prefs.values.metronomeVolume === "number"
+        ? Math.max(0.1, Math.min(1, prefs.values.metronomeVolume)) : 0.6
+    function toggleMetronome() { prefs.set({ metronome: !metronome }) }
+    function sendMetronome() { studio.engine.send({ cmd: "metronome", on: metronome, volume: metronomeVolume }) }
+    readonly property var metronomeNow: [metronome, metronomeVolume]
+    onMetronomeNowChanged: sendMetronome()
+
     Connections {
         target: studio.engine
         function onStarted() {
             songFiles.restarted()
             studio.sendSurface()
+            studio.sendMetronome()
             if (song.project) {
                 // A restarted engine: give it the song again, and save it, as a save sent while it was down was lost
                 studio.engine.send({ cmd: "project", project: song.project })
@@ -255,6 +269,7 @@ Item {
         else if (k === Qt.Key_Up || t === "k") song.pick(song.picked - 1)
         else if (k === Qt.Key_Down || t === "j") song.pick(song.picked + 1)
         else if (t === "r" || t === "R") record()
+        else if (t === "c") toggleMetronome()
         else if (t === "m" && track) song.setTrack(song.picked, { mute: !track.mute })
         else if (t === "s" && track) song.setTrack(song.picked, { solo: !track.solo })
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
@@ -319,6 +334,10 @@ Item {
                 onStop: studio.stop()
                 onRestart: studio.restart()
                 onRecord: studio.record()
+                metronome: studio.metronome
+                metronomeVolume: studio.metronomeVolume
+                onToggleMetronome: studio.toggleMetronome()
+                onSetMetronomeVolume: v => prefs.set({ metronomeVolume: v })
                 onSetTempo: bpm => song.setSong({ tempo: bpm })
                 onSetGrid: g => studio.grid = g
                 onOpenScale: studio.showScale = true

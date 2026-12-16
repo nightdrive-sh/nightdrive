@@ -6,7 +6,7 @@
 // Every number here is from Novation's "Launchkey [MK3] Programmer's Reference Guide" v1 and was read from a Launchkey
 // MK3 25 itself (16.12.2026): the DAW port sends, on channel 16, the knobs as CC 21–28 (in any pot mode), Play 115,
 // Stop 116, Record 117, Loop 118, Track ◀ 103 and Track ▶ 102 (127 down, 0 up: the guide's picture has the
-// two the other way round); Shift is CC 108 on channel 1; the pads in
+// two the other way round), Capture MIDI 74; Shift is CC 108 on channel 1; the pads in
 // Session layout are notes on channel 1 (top row 96–103, bottom 112–119), in Drum layout on channel 10 (36–51). The
 // guide says the Drum layout stays on the keys' port, but once a host has picked it in DAW mode its pads come on this
 // one (read from the device).
@@ -33,6 +33,10 @@ const PLAY: u8 = 115;
 const STOP: u8 = 116;
 const RECORD: u8 = 117;
 const LOOP: u8 = 118;
+/// Click, the metronome on or off (#5300): its own button on the 49, 61 and 88, a Shift function on the 25 and 37.
+/// The guide's function buttons are Capture MIDI 74 (read from a 25), Quantise 75, Click 76 and Undo 77; Click wasn't
+/// read from the device yet (the task's step). Studio sends it no light: the window's button shows the state.
+const CLICK: u8 = 76;
 /// ▶ beside the pads (Scene Launch): plays or stops as Play does, and is lit to show it
 const SCENE: u8 = 104;
 /// The pads' layout, reported by the device as it changes (and set by Studio: PADS_DRUM)
@@ -81,6 +85,7 @@ impl DawPort {
                 LOOP => Button::Restart,
                 PLAY | SCENE => Button::Play,
                 STOP => Button::Stop,
+                CLICK => Button::Click,
                 RECORD => Button::Record,
                 TRACK_LEFT => Button::PrevTrack,
                 TRACK_RIGHT => Button::NextTrack,
@@ -377,6 +382,8 @@ mod tests {
         assert_eq!(button(&[0xbf, 102, 127]), Some(Button::NextTrack), "▶");
         assert_eq!(button(&[0xbf, 118, 127]), Some(Button::Restart), "Loop");
         assert_eq!(button(&[0xbf, 104, 127]), Some(Button::Play), "▶ beside the pads");
+        assert_eq!(button(&[0xbf, 76, 127]), Some(Button::Click), "Click");
+        assert_eq!(button(&[0xbf, 76, 0]), None, "Click let go");
         // Capture MIDI, Stop/Solo/Mute, the pot and pad mode reports, DAW mode's echo: nothing
         for b in [[0xbf, 74, 127], [0xbf, 105, 127], [0xbf, 9, 3], [0xbf, 3, 2], [0x9f, 12, 127]] {
             assert_eq!(button(&b), None, "{b:?}");

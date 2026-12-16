@@ -38,7 +38,14 @@ pub fn mix_of(t: &Track) -> TrackMix {
 
 pub fn global_of(p: &Project) -> Global {
     let (loop_start, loop_end) = p.loop_range();
-    Global { tempo: p.tempo, loop_start, loop_end, reverb: p.reverb.clone(), delay: p.delay.clone() }
+    Global {
+        tempo: p.tempo,
+        beats_per_bar: p.beats_per_bar,
+        loop_start,
+        loop_end,
+        reverb: p.reverb.clone(),
+        delay: p.delay.clone(),
+    }
 }
 
 impl Control {

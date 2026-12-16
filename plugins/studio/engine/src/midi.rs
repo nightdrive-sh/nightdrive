@@ -32,6 +32,8 @@ pub enum Button {
     Restart,
     PrevTrack,
     NextTrack,
+    /// The metronome on or off (#5300)
+    Click,
 }
 
 impl Button {
@@ -44,6 +46,7 @@ impl Button {
             Button::Restart => "restart",
             Button::PrevTrack => "prevTrack",
             Button::NextTrack => "nextTrack",
+            Button::Click => "click",
         }
     }
 }

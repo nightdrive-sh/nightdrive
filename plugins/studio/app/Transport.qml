@@ -17,6 +17,8 @@ Item {
     property bool playing: false
     property bool recording: false
     property bool canRecord: false
+    property bool metronome: false
+    property real metronomeVolume: 0.6
     property real grid: 0.25
     property real peak: 0
     // For checks and pictures (IPC showPlaying): the bar drawn as if playing at previewBeat, with no engine to play
@@ -28,6 +30,8 @@ Item {
     signal stop()
     signal restart()
     signal record()
+    signal toggleMetronome()
+    signal setMetronomeVolume(real volume)
     signal setTempo(real bpm)
     signal setGrid(real beats)
     signal openScale()
@@ -100,6 +104,22 @@ Item {
             tip: bar.recording ? "Stop recording" : "Record the MIDI keyboard into the track"
             keys: "r"
             onClicked: bar.record()
+        }
+        // The metronome (#5300): lit while on; the wheel over it sets its volume, which its tip tells
+        AppIconButton {
+            objectName: "metronome"
+            implicitWidth: 36; implicitHeight: 36; radius: 18; glyphSize: 16
+            c: bar.c
+            glyph: "metronome"
+            picked: bar.metronome
+            glyphColor: bar.metronome ? bar.c.accent : bar.c.dim
+            tip: (bar.metronome ? "Metronome off" : "Metronome: a click on each beat while playing")
+                 + " (scroll: volume " + Math.round(bar.metronomeVolume * 100) + "%)"
+            keys: "c"
+            onClicked: bar.toggleMetronome()
+            WheelHandler {
+                onWheel: w => bar.setMetronomeVolume(Math.round(Math.max(0.1, Math.min(1, bar.metronomeVolume + (w.angleDelta.y > 0 ? 0.1 : -0.1))) * 10) / 10)
+            }
         }
         // Where the song is: bar and beat
         Text {

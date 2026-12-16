@@ -11,7 +11,7 @@ Item {
     readonly property string binary: Quickshell.env("STUDIO_ENGINE") || (Quickshell.env("HOME") + "/.local/bin/nightstudio-engine")
     readonly property int restartDelay: 1500
     // The protocol this window speaks (engine/docs/protocol.md › Its version): raised with PROTOCOL in engine/src/serve.rs
-    readonly property int protocol: 5
+    readonly property int protocol: 6
 
     property bool ready: false
     // The engine's protocol differs (0 from one older than the version, #5184): built before an update, it would misread

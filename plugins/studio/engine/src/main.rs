@@ -6,6 +6,9 @@
 #[cfg(test)]
 mod alloc_test;
 mod audio;
+mod click;
+#[cfg(test)]
+mod click_test;
 mod control;
 mod demo;
 mod drums;

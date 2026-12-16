@@ -3,6 +3,7 @@
 // through Cmd messages, read at the start of each block, so nothing here ever waits on a lock. Nor does it allocate or
 // free: what a message replaces (an instrument, a track's notes, the message's own boxes) goes back as Trash for the
 // control side to drop, as a SoundFont player freed here could make the sound crackle (#5185).
+use crate::click::Click;
 use crate::fx::{self, Delay, Reverb};
 use crate::instrument::Instrument;
 use crate::project::{DelayParams, FmParams, Note, ReverbParams, SoundParams, SynthParams};
@@ -47,6 +48,8 @@ pub struct TrackMix {
 
 pub struct Global {
     pub tempo: f64,
+    /// The metronome's accent falls on each bar's first beat
+    pub beats_per_bar: u32,
     pub loop_start: f64,
     pub loop_end: f64,
     pub reverb: ReverbParams,
@@ -83,6 +86,12 @@ pub enum Cmd {
     NoteOff {
         track: u32,
         key: u8,
+    },
+    /// The metronome (#5300): a click on each beat while playing, at a volume 0–1. Only the live engine is sent it, so
+    /// an export (render.rs) never has one.
+    Metronome {
+        on: bool,
+        volume: f32,
     },
 }
 
@@ -149,9 +158,12 @@ pub struct Engine {
     shared: Arc<Shared>,
     tracks: Vec<Track>,
     tempo: f64,
+    beats_per_bar: u32,
     loop_range: (f64, f64),
     beat: f64,
     playing: bool,
+    metronome: Option<f32>,
+    click: Click,
     reverb: Reverb,
     delay: Delay,
     scratch: [[f32; CHUNK]; 6],
@@ -166,9 +178,12 @@ impl Engine {
             shared,
             tracks: Vec::new(),
             tempo: 110.0,
+            beats_per_bar: 4,
             loop_range: (0.0, 32.0),
             beat: 0.0,
             playing: false,
+            metronome: None,
+            click: Click::new(sr),
             reverb: Reverb::new(sr),
             delay: Delay::new(sr),
             scratch: [[0.0; CHUNK]; 6],
@@ -241,6 +256,7 @@ impl Engine {
             }
             Cmd::Global(g) => {
                 self.tempo = g.tempo.clamp(TEMPO_MIN, TEMPO_MAX);
+                self.beats_per_bar = g.beats_per_bar.max(1);
                 self.loop_range = (g.loop_start, g.loop_end.max(g.loop_start + 0.25));
                 self.reverb.set(&g.reverb);
                 self.delay.set(&g.delay, self.tempo);
@@ -255,6 +271,7 @@ impl Engine {
                 // Stop while stopped is the panic button: everything silent at once, the echoes too
                 let hard = !self.playing;
                 self.playing = false;
+                self.click.silence();
                 self.release_song_notes();
                 for t in self.tracks.iter_mut() {
                     t.inst.all_off(hard);
@@ -282,6 +299,12 @@ impl Engine {
             Cmd::NoteOff { track, key } => {
                 if let Some(t) = self.find(track) {
                     t.inst.note_off(key);
+                }
+            }
+            Cmd::Metronome { on, volume } => {
+                self.metronome = on.then_some(volume.clamp(0.0, 1.0));
+                if !on {
+                    self.click.silence();
                 }
             }
         }
@@ -335,11 +358,24 @@ impl Engine {
         }
     }
 
+    /// A beat in [b0, b1) gets the metronome's click, `before` samples into the block plus how far into [b0, b1) it is
+    fn tick(&mut self, b0: f64, b1: f64, before: f64, per_sample: f64) {
+        if self.metronome.is_none() {
+            return;
+        }
+        let k = b0.ceil();
+        if k < b1 {
+            let at = before + (k - b0) / per_sample;
+            self.click.trigger(at as usize, (k as i64).rem_euclid(self.beats_per_bar as i64) == 0);
+        }
+    }
+
     fn advance(&mut self, frames: usize) {
         if !self.playing {
             return;
         }
-        let beats = frames as f64 * self.tempo / 60.0 / self.sr as f64;
+        let per_sample = self.tempo / 60.0 / self.sr as f64;
+        let beats = frames as f64 * per_sample;
         let (ls, le) = self.loop_range;
         if self.beat >= le || self.beat < 0.0 {
             self.beat = ls;
@@ -347,11 +383,15 @@ impl Engine {
         let b1 = self.beat + beats;
         if b1 >= le {
             self.schedule(self.beat, le);
+            self.tick(self.beat, le, 0.0, per_sample);
             self.release_song_notes();
+            let before = (le - self.beat) / per_sample;
             self.beat = ls + (b1 - le);
             self.schedule(ls, self.beat);
+            self.tick(ls, self.beat, before, per_sample);
         } else {
             self.schedule(self.beat, b1);
+            self.tick(self.beat, b1, 0.0, per_sample);
             self.beat = b1;
         }
     }
@@ -421,8 +461,16 @@ impl Engine {
             rvr[..n].fill(0.0);
         }
         for i in 0..n {
-            l[i] = fx::limit(l[i] + dll[i] + rvl[i]);
-            r[i] = fx::limit(r[i] + dlr[i] + rvr[i]);
+            l[i] += dll[i] + rvl[i];
+            r[i] += dlr[i] + rvr[i];
+        }
+        // The click dry, over the effects (none of its own in the reverb), then the limiter over it all
+        if let Some(volume) = self.metronome {
+            self.click.render(l, r, volume);
+        }
+        for i in 0..n {
+            l[i] = fx::limit(l[i]);
+            r[i] = fx::limit(r[i]);
         }
     }
 

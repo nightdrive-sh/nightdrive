@@ -32,6 +32,7 @@ QtObject {
             ["⏎", "Play from the start, or the loop's start (as in Logic)"],
             Shared.like("ends", "Home", "Marker to the start"),
             ["r", "Record the MIDI keyboard into the track, from the marker"],
+            ["c", "Metronome on or off (scroll over its button: volume)"],
             ["l", "Take the loop away (drag on the bar numbers for one)"]] },
         { title: "Tracks", keys: [
             Shared.line("move", "Pick a track"),
