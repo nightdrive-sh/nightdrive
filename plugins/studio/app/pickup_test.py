@@ -30,6 +30,8 @@ ShellRoot {
     property var out: ({})
     // A knob's message, and what the throttle would apply a moment later
     function turn(n, v) { rec.midi({ type: "cc", ch: 15, cc: 21 + n, value: v, knob: n }); rec.flushKnobs() }
+    // Another keyboard's knob in the same place: an MPK's CC 70 on channel 1
+    function mpk(n, v) { rec.midi({ type: "cc", ch: 0, cc: 70 + n, value: v, knob: n }); rec.flushKnobs() }
     function bright() { return Math.round((song.track.sound ? song.track.sound.bright : 1) * 127) }
     function wave() { return Math.round(song.track.synth.wave * 127) }
     Timer {
@@ -80,6 +82,26 @@ ShellRoot {
             // A knob untouched since it set the value is still caught when its track comes back
             song.pick(0); song.pick(1); turn(0, 30)
             out.stillCaught = wave()
+            // Two keyboards: the Launchkey's first knob at 115, Wave set to 64 on screen, the MPK's first knob at 10, then
+            // the Launchkey's at 116: neither passed Wave on its own, so the MPK's 10 to the Launchkey's 116 isn't a pass
+            turn(0, 115)
+            song.setSynth(1, { wave: 64 / 127 })
+            mpk(0, 10); turn(0, 116)
+            out.twoKeyboards = wave()
+            // A turn still waiting for the throttle when undo comes: the undone value isn't taken for the knob's own
+            rec.knobIdle.stop(); song.endGesture()
+            turn(0, 64); turn(0, 70)
+            rec.knobIdle.stop(); song.endGesture()
+            rec.knobThrottle.stop()
+            rec.midi({ type: "cc", ch: 15, cc: 21, value: 100, knob: 0 })   // flushed at once
+            rec.midi({ type: "cc", ch: 15, cc: 21, value: 105, knob: 0 })   // waits
+            rec.knobIdle.stop(); song.endGesture()
+            song.undo()                                    // Wave back at 70
+            rec.midi({ type: "cc", ch: 15, cc: 21, value: 110, knob: 0 })
+            rec.flushKnobs()
+            rec.midi({ type: "cc", ch: 15, cc: 21, value: 112, knob: 0 })
+            rec.flushKnobs()
+            out.afterUndoPending = wave()
             // With pick-up off, a knob jumps as before
             rec.pickup = false
             song.pick(0); turn(0, 5)
@@ -121,6 +143,8 @@ class Pickup(unittest.TestCase):
         self.assertEqual(out["afterDrums"], 90)
         self.assertEqual(out["backCaught"], 95)
         self.assertEqual(out["stillCaught"], 30)
+        self.assertEqual(out["twoKeyboards"], 64)
+        self.assertEqual(out["afterUndoPending"], 70)
         self.assertEqual(out["jump"], 5)
 
 

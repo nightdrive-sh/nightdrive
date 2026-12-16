@@ -46,7 +46,7 @@ QtObject {
     }
 
     function midi(m) {
-        if (m.type === "cc") { knob(m.knob, m.value); return }
+        if (m.type === "cc") { knob(m.knob, m.value, m.ch + ":" + m.cc); return }
         if (m.type === "button") { button(m.button); return }
         if (!on || !engine.playing || m.track === null || m.track === undefined) return
         const id = m.ch + ":" + m.key
@@ -99,8 +99,10 @@ QtObject {
     // reaches the value: within catchWidth of it, or passing it between two messages. Then it follows again.
     property bool pickup: true
     readonly property real catchWidth: 2 / 127
-    property var phys: []                   // each knob's last position (0–1), as its messages said
-    property var owner: []                  // each knob's { id, kind, k, v }: the control it caught, and the value it set
+    // By the physical knob (channel:CC), not its place n: an MPK's and a Launchkey's first knobs both turn n = 0, and
+    // one's position must not count as the other's having passed the value
+    property var phys: ({})                 // each knob's last position (0–1), as its messages said
+    property var owner: ({})                // each knob's { id, kind, k, v }: the control it caught, and the value it set
     // Where the picked track's uncaught knobs are, by control ({ bright: 0.2 }), for a faint marker on screen; cleared
     // a while after the last such turn, on a catch, and when another track is picked or the song replaced
     property var ghosts: ({})
@@ -120,7 +122,7 @@ QtObject {
     }
     // The value the control has now: a change waiting for the throttle first, as it is the newest
     function valueOf(t, k) {
-        if (pending && pending.id === t.id && pending.kind === t.kind && pending.changes[k] !== undefined)
+        if (pending && pending.era === song.era && pending.id === t.id && pending.kind === t.kind && pending.changes[k] !== undefined)
             return pending.changes[k]
         if (t.kind === "sampled") {
             const s = t.sound && t.sound[k] !== undefined ? t.sound : song.soundDefaults()
@@ -129,11 +131,11 @@ QtObject {
         if (t.kind === "fm") return FmPresets.full(t.fm || {})[k]
         return t.synth ? t.synth[k] : undefined
     }
-    function catches(n, t, k, v, prev) {
+    function catches(key, t, k, v, prev) {
         if (!pickup) return true
         const cur = valueOf(t, k)
         if (cur === undefined || cur === null) return true
-        const o = owner[n]
+        const o = owner[key]
         if (o && o.id === t.id && o.kind === t.kind && o.k === k && Math.abs(o.v - cur) < 1e-6) return true
         if (Math.abs(v - cur) <= catchWidth) return true
         return prev !== undefined && (prev - cur) * (v - cur) <= 0
@@ -144,24 +146,27 @@ QtObject {
         ghosts = g
     }
 
-    function knob(n, value) {
+    function knob(n, value, physical) {
         if (n === null || n === undefined || n < 0 || n > 7) return
         const v = value / 127
         // Where the knob is, whatever it turns: a turn on a drum track still moves it, and must uncatch it
-        const prev = phys[n]
-        phys[n] = v
+        const key = physical || String(n)
+        const prev = phys[key]
+        phys[key] = v
+        // A turn waiting from before the song was replaced (undo, open) is dropped, and doesn't count as the value
+        if (pending && pending.era !== song.era) pending = null
         const t = song.track
         const k = t ? controlName(t, n) : null
-        const caught = k && catches(n, t, k, v, prev)
+        const caught = k && catches(key, t, k, v, prev)
         // A knob that moved without setting its control has left the value it set
-        if (!caught) owner[n] = null
+        if (!caught) delete owner[key]
         if (!k) return
         if (!caught) {
             setGhost(k, v)
             ghostIdle.restart()
             return
         }
-        owner[n] = { id: t.id, kind: t.kind, k: k, v: v }
+        owner[key] = { id: t.id, kind: t.kind, k: k, v: v }
         setGhost(k, null)
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
