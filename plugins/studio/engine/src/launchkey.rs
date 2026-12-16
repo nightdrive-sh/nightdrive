@@ -87,6 +87,9 @@ impl DawPort {
                 STOP => Button::Stop,
                 CLICK => Button::Click,
                 RECORD => Button::Record,
+                // With Shift: the effect before or after, whose knobs the hardware's turn on the Effects page (#5321)
+                TRACK_LEFT if self.shift => Button::PrevEffect,
+                TRACK_RIGHT if self.shift => Button::NextEffect,
                 TRACK_LEFT => Button::PrevTrack,
                 TRACK_RIGHT => Button::NextTrack,
                 // In the window's log, so a button that does nothing can be told by its number (Click on a 25, #5300)
@@ -394,6 +397,8 @@ mod tests {
         }
         assert_eq!(button(&[0xb0, 108, 127]), None, "Shift down");
         assert_eq!(button(&[0xbf, 115, 127]), Some(Button::Restart));
+        assert_eq!(button(&[0xbf, 103, 127]), Some(Button::PrevEffect), "Shift ◀");
+        assert_eq!(button(&[0xbf, 102, 127]), Some(Button::NextEffect), "Shift ▶");
         assert_eq!(button(&[0xb0, 108, 0]), None, "Shift up");
         assert_eq!(button(&[0xbf, 115, 127]), Some(Button::Play));
 

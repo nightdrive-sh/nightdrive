@@ -25,6 +25,10 @@ Item {
     NdSettings { id: prefs; area: "studio" }
     Recorder {
         id: recorder; song: song; engine: studio.engine; grid: studio.grid
+        // On the Effects page the hardware's knobs turn the picked effect's, Shift + Track ◀ ▶ pick another (#5321)
+        effectsShown: studio.effectsPage && studio.track !== null
+        effect: effectsPanel.picked
+        onStepEffect: d => effectsPanel.step(d)
         // A Launchkey's buttons (#5288): Play as Space, Stop only stops (twice: silence), Shift+Play as Enter
         onTransport: button => {
             if (button === "play") studio.play()
@@ -441,11 +445,13 @@ Item {
                         onPicked: fx => studio.effectsPage = fx
                     }
                     EffectsPanel {
+                        id: effectsPanel
                         visible: studio.track !== null && studio.effectsPage
                         Layout.fillWidth: true; Layout.fillHeight: true
                         c: studio.look
                         song: song
                         track: studio.track
+                        ghosts: recorder.ghosts
                     }
                     SynthPanel {
                         visible: studio.track !== null && studio.track.kind === "synth" && !studio.effectsPage

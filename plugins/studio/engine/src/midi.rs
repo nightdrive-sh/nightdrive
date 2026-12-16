@@ -32,6 +32,9 @@ pub enum Button {
     Restart,
     PrevTrack,
     NextTrack,
+    /// The effect before or after on the track's Effects page (Shift + Track ◀ ▶, #5321): its knobs on the hardware's
+    PrevEffect,
+    NextEffect,
     /// The metronome on or off (#5300)
     Click,
 }
@@ -46,6 +49,8 @@ impl Button {
             Button::Restart => "restart",
             Button::PrevTrack => "prevTrack",
             Button::NextTrack => "nextTrack",
+            Button::PrevEffect => "prevEffect",
+            Button::NextEffect => "nextEffect",
             Button::Click => "click",
         }
     }

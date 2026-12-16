@@ -272,7 +272,9 @@ QtObject {
         })
     }
     function setEffectOn(i, j, on) { editEffects(i, list => { if (list[j]) list[j].on = on }) }
-    function setEffectParam(i, j, k, v) { editEffects(i, list => { if (list[j]) list[j].params[k] = v }) }
+    function setEffectParam(i, j, k, v) { const o = {}; o[k] = v; setEffectParams(i, j, o) }
+    // Several knobs at once, as a MIDI keyboard's turns come (Recorder.qml)
+    function setEffectParams(i, j, changes) { editEffects(i, list => { if (list[j]) Object.assign(list[j].params, changes) }) }
     function setEffectPreset(i, j, name) {
         editEffects(i, list => {
             const fx = list[j] && Effects.make(list[j].type, name)

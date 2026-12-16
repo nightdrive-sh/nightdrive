@@ -15,6 +15,7 @@ Item {
     required property QtObject song
     property var track: null
     property int current: 0
+    property var ghosts: ({})              // where a MIDI keyboard's uncaught knobs are, by knob (Recorder.qml, #5321)
     objectName: "effectsPanel"
     clip: true
 
@@ -36,6 +37,8 @@ Item {
     function chain(name) { song.setChain(song.picked, name); current = 0 }
     function remove() { song.removeEffect(song.picked, picked); current = Math.max(0, picked - 1) }
     function move(d) { current = song.moveEffect(song.picked, picked, d) }
+    // The effect before or after (a Launchkey's Shift + Track ◀ ▶), stopping at the ends
+    function step(d) { if (effects.length) current = Math.max(0, Math.min(effects.length - 1, picked + d)) }
 
     // The menu: the effects, then Chains › (a level of its own, AppMenu's opens)
     readonly property var glyphs: ({ eq: "sliders-horizontal", compressor: "gauge", drive: "flame", chorus: "waves",
@@ -169,6 +172,7 @@ Item {
                         label: modelData.label
                         reset: defaultValue
                         value: raw
+                        ghost: panel.ghosts[modelData.k] !== undefined ? panel.ghosts[modelData.k] : -1
                         tip: Effects.show(panel.fx.type, modelData.k, raw)
                         onStarted: panel.song.beginGesture()
                         onFinished: panel.song.endGesture()

@@ -1,12 +1,16 @@
 import QtQuick
 import "fm_presets.js" as FmPresets
+import "effects.js" as Effects
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
 // controls, an FM synth's (in the same places: Bell where Wave is, Tone where Dark–Bright is), or a sampled track's
-// first six (SoundKnobs.qml). The engine says which of the eight knobs a control change
-// is (an Akai MPK Mini's CC 70–77, or 1–8 on an mk2, where another keyboard's mod wheel is CC 1: #5286), in the order
-// the panel shows. A control surface's buttons (a Launchkey MK3's in its DAW mode, #5288) pick the track before or after,
+// first six (SoundKnobs.qml). With the track's Effects page shown they turn the picked effect's knobs instead (#5321),
+// its three to five left to right as the page shows them (knobs 6–8 nothing), and Shift + Track ◀ ▶ picks the effect
+// before or after: only that effect's knobs are on screen, so the hardware turns what is seen, in the same places, rather
+// than spreading the chain over the eight where a knob's effect would have to be guessed. The engine says which of the
+// eight knobs a control change is (an Akai MPK Mini's CC 70–77, or 1–8 on an mk2, where another keyboard's mod wheel is
+// CC 1: #5286), in the order the panel shows. A control surface's buttons (a Launchkey MK3's in its DAW mode, #5288) pick the track before or after,
 // and its transport goes to the window as transport(): play (Play and Stop as Space), stop, record, restart, click (the metronome).
 // The knobs pick up (#5297): a keyboard's knobs are absolute pots, and one whose position isn't the sound's value takes
 // over only once it reaches that value, so touching it doesn't make the value jump; until then `ghosts` says where it is.
@@ -26,7 +30,13 @@ QtObject {
     // (Soft–Metallic, Struck–Swell), then Glide
     readonly property var fmKnobs: ["bell", "length", "width", "motion", "bite", "tone", "shape", "glide"]
 
+    // The track's Effects page shown, and which of its effects is picked there (EffectsPanel.qml)
+    property bool effectsShown: false
+    property int effect: -1
+
     signal transport(string button)
+    // Shift + Track ◀ ▶ on the Effects page: the effect before (−1) or after (+1)
+    signal stepEffect(int d)
 
     function start() {
         held = {}
@@ -76,6 +86,9 @@ QtObject {
     function button(name) {
         if (name === "prevTrack") song.pick(song.picked - 1)
         else if (name === "nextTrack") song.pick(song.picked + 1)
+        // On the Sound page, where no effect is picked, Shift + Track steps the tracks as Track alone does
+        else if (name === "prevEffect") effectsShown ? stepEffect(-1) : song.pick(song.picked - 1)
+        else if (name === "nextEffect") effectsShown ? stepEffect(1) : song.pick(song.picked + 1)
         else if (["play", "stop", "record", "restart", "click"].indexOf(name) >= 0) transport(name)
     }
 
@@ -88,7 +101,8 @@ QtObject {
     // knobs on screen lagged and jumped after the hand (#5295). So the first message of a turn is taken at once, and the
     // rest at most once a knobEvery, each knob at its latest value.
     readonly property int knobEvery: 30
-    property var pending: null              // { id, era, kind, changes } not yet applied: the track by its id
+    property var pending: null              // { id, era, kind, changes } not yet applied: the track by its id, kind
+                                            // its own or an effect's, "fx:<index>:<type>"
     property Timer knobThrottle: Timer {
         interval: rec.knobEvery
         onTriggered: if (rec.pending) { rec.flushKnobs(); restart() }
@@ -113,6 +127,9 @@ QtObject {
         function onPickedChanged() { rec.ghosts = {} }
         function onEraChanged() { rec.ghosts = {} }
     }
+    // The sound's knobs and an effect's are on different pages: the markers of one aren't left on the other
+    onEffectsShownChanged: ghosts = {}
+    onEffectChanged: ghosts = {}
 
     function controlName(t, n) {
         if (t.kind === "sampled") return n < soundKnobs.length ? soundKnobs[n] : null
@@ -120,10 +137,26 @@ QtObject {
         if (t.kind === "synth") return knobs[n]
         return null
     }
+    // What knob n turns now on the picked track t, as { kind, k }, or null: on the Effects page the picked effect's
+    // knob n (its kind naming the effect's place and type, so one moved or replaced meanwhile isn't turned for it)
+    function target(t, n) {
+        if (!t) return null
+        if (effectsShown) {
+            const fx = t.effects && effect >= 0 ? t.effects[effect] : null
+            const d = fx ? Effects.byType(fx.type) : null
+            return d && n < d.knobs.length ? { kind: "fx:" + effect + ":" + fx.type, k: d.knobs[n].k } : null
+        }
+        const k = controlName(t, n)
+        return k ? { kind: t.kind, k: k } : null
+    }
     // The value the control has now: a change waiting for the throttle first, as it is the newest
-    function valueOf(t, k) {
-        if (pending && pending.era === song.era && pending.id === t.id && pending.kind === t.kind && pending.changes[k] !== undefined)
+    function valueOf(t, kind, k) {
+        if (pending && pending.era === song.era && pending.id === t.id && pending.kind === kind && pending.changes[k] !== undefined)
             return pending.changes[k]
+        if (kind.indexOf("fx:") === 0) {
+            const fx = t.effects[effect], d = Effects.byType(fx.type)
+            return fx.params[k] !== undefined ? fx.params[k] : d.presets[0].params[k]
+        }
         if (t.kind === "sampled") {
             const s = t.sound && t.sound[k] !== undefined ? t.sound : song.soundDefaults()
             return s[k]
@@ -131,12 +164,12 @@ QtObject {
         if (t.kind === "fm") return FmPresets.full(t.fm || {})[k]
         return t.synth ? t.synth[k] : undefined
     }
-    function catches(key, t, k, v, prev) {
+    function catches(key, t, kind, k, v, prev) {
         if (!pickup) return true
-        const cur = valueOf(t, k)
+        const cur = valueOf(t, kind, k)
         if (cur === undefined || cur === null) return true
         const o = owner[key]
-        if (o && o.id === t.id && o.kind === t.kind && o.k === k && Math.abs(o.v - cur) < 1e-6) return true
+        if (o && o.id === t.id && o.kind === kind && o.k === k && Math.abs(o.v - cur) < 1e-6) return true
         if (Math.abs(v - cur) <= catchWidth) return true
         return prev !== undefined && (prev - cur) * (v - cur) <= 0
     }
@@ -156,8 +189,10 @@ QtObject {
         // A turn waiting from before the song was replaced (undo, open) is dropped, and doesn't count as the value
         if (pending && pending.era !== song.era) pending = null
         const t = song.track
-        const k = t ? controlName(t, n) : null
-        const caught = k && catches(key, t, k, v, prev)
+        const tg = target(t, n)
+        const k = tg ? tg.k : null
+        const kind = tg ? tg.kind : ""
+        const caught = k && catches(key, t, kind, k, v, prev)
         // A knob that moved without setting its control has left the value it set
         if (!caught) delete owner[key]
         if (!k) return
@@ -166,25 +201,33 @@ QtObject {
             ghostIdle.restart()
             return
         }
-        owner[key] = { id: t.id, kind: t.kind, k: k, v: v }
+        owner[key] = { id: t.id, kind: kind, k: k, v: v }
         setGhost(k, null)
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
         // Another track picked meanwhile (Track ◀ ▶): what was waiting goes to the track it was turned on
-        if (pending && (pending.id !== t.id || pending.kind !== t.kind)) flushKnobs()
-        if (!pending) pending = { id: t.id, era: song.era, kind: t.kind, changes: {} }
+        if (pending && (pending.id !== t.id || pending.kind !== kind)) flushKnobs()
+        if (!pending) pending = { id: t.id, era: song.era, kind: kind, changes: {} }
         pending.changes[k] = v
         if (!knobThrottle.running) { flushKnobs(); knobThrottle.start() }
     }
 
-    // What the knobs turned since the last change, as one change of the track they were turned on: found by its id, as
-    // a track moved or removed meanwhile changes the indexes; dropped when the song was replaced (another opened, undo)
+    // What the knobs turned since the last change, as one change of the track (or its effect) they were turned on: the
+    // track found by its id, as a track moved or removed meanwhile changes the indexes; dropped when the song was
+    // replaced (another opened, undo)
     function flushKnobs() {
         const p = pending
         pending = null
         if (!p || !song.project || p.era !== song.era) return
         const i = trackIndex(p.id)
-        if (i < 0 || song.project.tracks[i].kind !== p.kind) return
+        if (i < 0) return
+        const t = song.project.tracks[i]
+        if (p.kind.indexOf("fx:") === 0) {
+            const j = parseInt(p.kind.split(":")[1]), type = p.kind.split(":")[2]
+            if (t.effects && t.effects[j] && t.effects[j].type === type) song.setEffectParams(i, j, p.changes)
+            return
+        }
+        if (t.kind !== p.kind) return
         if (p.kind === "sampled") song.setSound(i, p.changes)
         else if (p.kind === "fm") song.setFm(i, p.changes)
         else song.setSynth(i, p.changes)
