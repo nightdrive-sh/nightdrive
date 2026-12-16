@@ -27,7 +27,10 @@ Item {
     property real playBeat: 0
     property bool playing: false
     property real zoom: 1                   // 1: the whole song fits the width
-    readonly property int cornerWidth: zoomButtons.width + 20   // what the zoom buttons take of the bottom-right
+    // The zoom buttons' room from the grid's edges (Jari: clear of them, not tight in the corner), and what they take
+    // of the bottom-right, the room included
+    readonly property int cornerMargin: 20
+    readonly property int cornerWidth: zoomButtons.width + 2 * cornerMargin
     readonly property real minZoom: 1
     readonly property real maxZoom: 16
     property real marker: 0                 // where ⌘V pastes
@@ -302,7 +305,7 @@ Item {
     // edges, where nothing scrolls by a bar either
     ZoomButtons {
         id: zoomButtons
-        anchors.right: flick.right; anchors.bottom: flick.bottom; anchors.margins: 10
+        anchors.right: flick.right; anchors.bottom: flick.bottom; anchors.margins: roll.cornerMargin
         z: 2                                // over the window's message line (Studio), which keeps left of them
         c: roll.c
         roll: roll

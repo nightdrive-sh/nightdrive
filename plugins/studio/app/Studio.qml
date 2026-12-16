@@ -376,8 +376,8 @@ Item {
                 Text {
                     visible: studio.message !== "" || studio.engine.mismatch || (studio.engine.ready && !studio.engine.audioOk)
                     anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 12
-                    anchors.rightMargin: roll.cornerWidth + 4      // left of the zoom buttons (#5314)
-                    anchors.bottomMargin: 17                         // on their middle's line
+                    anchors.rightMargin: roll.cornerWidth - roll.cornerMargin + 12   // left of the zoom buttons (#5314)
+                    anchors.bottomMargin: roll.cornerMargin + 7                      // on their middle's line
                     // Within the roll, wrapped: the engine's errors can be long (ALSA's)
                     width: Math.min(implicitWidth, parent.width - 24 - roll.cornerWidth)
                     wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight
