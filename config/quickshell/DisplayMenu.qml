@@ -228,7 +228,9 @@ Column {
                                     cur: r.chosen !== "auto" && Math.abs(hz - r.chosen) < 0.01 }))
                       .concat([{ value: "auto", label: "Automatic", detail: "preferred mode", cur: r.chosen === "auto" }])
                 : []
-            MenuSection { visible: rateRows.length > 0; title: "Refresh rate" }
+            // Apart, as the Scale title: it follows a list of rows (#5236). This Column's spacing is 2 where the menu's
+            // is 10, so the 8 more keeps the room above it the same as above Scale.
+            MenuSection { visible: rateRows.length > 0; apart: true; topPadding: 28; title: "Refresh rate" }
             Repeater {
                 model: rateRows
                 delegate: MenuRow {
