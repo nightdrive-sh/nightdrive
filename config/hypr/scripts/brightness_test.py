@@ -322,6 +322,36 @@ class BrightnessTest(unittest.TestCase):
         self.run_("undim")   # the user's setting stays
         self.assertEqual(self.raw(), 180)
 
+    def test_a_brightness_key_wakes_from_the_value_before_the_dim(self):
+        # The key is the input that ends the idle: its step and undim run together, in either order
+        for first_undim in (False, True):
+            self.panel(400, 500, "linear")
+            self.dim(fade_ms=3000)
+            time.sleep(0.2)
+            if first_undim:
+                self.run_("undim")
+            self.assertEqual(self.run_("up", "--quiet"), 90)   # 89 % before the dim, one step up
+            self.run_("undim")
+            self.assertEqual(self.run_(), 90, first_undim)
+            self.assertFalse(self.fading())
+
+    def test_the_keyboard_light_leaves_the_screens_dim_alone(self):
+        self.dim(fade_ms=100)
+        self.wait_fade()
+        self.run_("up", "--quiet", dev="kbd")   # the same fake device: only the screen's saved value matters here
+        self.panel(5, 500, "linear")
+        self.run_("undim")
+        self.assertEqual(self.raw(), 400)
+
+    def test_a_dim_overtaken_by_its_resume_doesnt_fade(self):
+        # The resume took the lock before the dim that hypridle started first: undim's time is after the dim began
+        with open(os.path.join(self.dir, "nightdrive-dim.resumed"), "w") as f:
+            f.write(str(int((time.time() + 60) * 1e6)))
+        self.dim(fade_ms=100)
+        time.sleep(0.3)
+        self.assertEqual(self.raw(), 400)
+        self.assertFalse(self.fading())
+
     def test_rejects_bad_percent(self):
         r = subprocess.run([SCRIPT, "screen", "150"], env=self.env, capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)
