@@ -3,7 +3,7 @@
 HOME: a fetch from a server that never answers ends at its time limit; a branch with no upstream, or a detached HEAD, is
 listed as not updated, not "up to date" (Deck's own pinned clone excepted); a skip says why (own commits, another git's
 index.lock, untracked files in the way); a second update can't start while one runs, its re-exec keeps the lock, and
-update check waits its turn. And config/system/firewall: a firewalld `firewall on` installed but never started is none.
+update check waits its turn; what a pull brings is listed briefly (#5255). And config/system/firewall: a firewalld `firewall on` installed but never started is none.
 Run through .github/ci/check.py --test bin/nightdrive.d/update_test.py."""
 import fcntl, os, socket, subprocess, tempfile, threading, time, unittest
 
@@ -75,6 +75,21 @@ class Pull(Base):
         r, missed = self.pull(d)
         self.assertEqual(missed, [], r.stdout + r.stderr)
         self.assertEqual(self.git(d, "rev-parse", "HEAD"), self.git(self.origin, "rev-parse", "main"))
+
+    def test_news_brief(self):
+        """Only the newest few commits, each to its first sentence and cut short, then how many more (#5255)"""
+        d = self.clone("plain")
+        for i in range(8): self.news(f"n{i}")
+        self.commit(self.seed, "long", "y")
+        self.git(self.seed, "commit", "-q", "--amend", "-m", "Ääni " + "x" * 200 + ". Second sentence.")
+        self.git(self.seed, "push", "-q", "origin", "HEAD:main")
+        r, _ = self.pull(d)
+        lines = [l for l in r.stdout.splitlines() if l.startswith("    ")]
+        self.assertEqual(len(lines), 6, r.stdout)
+        self.assertTrue(lines[0].startswith("    Ääni xxx") and lines[0].endswith("…"), lines[0])
+        self.assertEqual(len(lines[0]), 4 + 96)
+        self.assertEqual(lines[1:5], ["    n7", "    n6", "    n5", "    n4"])
+        self.assertEqual(lines[5], "    … and 4 more")
 
     def test_no_upstream(self):
         d = self.clone("plain"); self.git(d, "switch", "-qc", "mybranch"); self.news()

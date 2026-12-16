@@ -38,6 +38,22 @@ fetch_repo() {
     git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 -C "$1" fetch -q </dev/null
 }
 
+# news_brief REPO RANGE COUNT: what a pull brings, briefly (#5255). This repo's commit messages are a paragraph on one
+# line, and a stable update spans hundreds or thousands of them (0.6.1 → 0.7: 2329), which once all scrolled past. So
+# only the newest few, merges left out, each cut to its first sentence and to NEWS_WIDTH, then how many more; the
+# release notes tell the rest.
+NEWS_SHOWN=5 NEWS_WIDTH=96
+news_brief() {
+  local LC_ALL=C.UTF-8 s shown=0
+  while IFS= read -r s; do
+    s=${s%%. *}; s=${s%.}
+    (( ${#s} > NEWS_WIDTH )) && s="${s:0:NEWS_WIDTH-1}…"
+    echo "    $s"; shown=$((shown + 1))
+  done < <(git -C "$1" --no-pager log --no-merges -n "$NEWS_SHOWN" --format=%s "$2")
+  (( $3 > shown )) && echo "    … and $(( $3 - shown )) more"
+  return 0
+}
+
 # pull_repos: update's first step. Fetches each repo (repos) and fast-forwards it to what it follows (upstream), never over
 # the user's own work: what it couldn't pull goes to the caller's missed, with why and what to run; Deck's source coming
 # in sets deck=1 (rebuilt later). The reason comes from the repo's state, not from merge's exit (#4727): own commits are
@@ -67,7 +83,7 @@ pull_repos() {
       echo "    $n new, but it has uncommitted changes: skipped (commit or stash them, then run this again)"
       missed+=("$name: $n new, not pulled over uncommitted changes (commit or stash them in $r)"); continue
     fi
-    git -C "$r" --no-pager log --format='    %s' "HEAD..$u"
+    news_brief "$r" "HEAD..$u" "$n"
     if ! err=$(git -C "$r" merge -q --ff-only "$u" 2>&1); then
       lock=$(git -C "$r" rev-parse --path-format=absolute --git-path index.lock)
       if (( $(git -C "$r" rev-list --count "$u..HEAD" 2>/dev/null || echo 0) > 0 )); then
