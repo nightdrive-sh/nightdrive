@@ -54,25 +54,14 @@ ShellRoot {
                 k.turn(dy, fine)
                 return k.value
             }
-            // For checks and pictures of the preset blocks (#5311): the visible block named name (synth, fm, family,
-            // program) turned by d pages, as its ‹ › do; the page it shows after, or -1 with none
-            function turnPresets(name: string, d: int): int {
-                const b = win.findNamed(studio, "presets:" + name)
-                if (!b) return -1
-                b.turn(d)
-                return b.page
-            }
+            // For pictures of an instrument track's list (#5311): its families (true) or the family's instruments
+            function showFamilies(on: bool): void { const d = win.findNamed(studio, "instrumentList"); if (d) d.families = on }
             // A MIDI keyboard's message as the engine sends it ({"type": "cc", "knob": 0, "value": 20}, {"type": "button",
             // "button": "nextTrack"}), for checks and pictures of the knobs' pick-up (#5297); what is shown of the knobs
             // that haven't caught their value yet
             function midi(message: string): string {
                 studio.knobs.midi(JSON.parse(message))
                 return JSON.stringify(studio.knobs.ghosts)
-            }
-            // The synth's More (sub, resonance, glide, octave, mono), or the FM synth's, open or shut, for pictures
-            function showMore(on: bool): void {
-                const p = win.findNamed(studio, "synthPanel") || win.findNamed(studio, "fmPanel")
-                if (p) p.more = on
             }
             // The transport bar drawn as if playing at beat (or stopped), for pictures without a sound engine (#5308)
             function showPlaying(on: bool, beat: real): void {

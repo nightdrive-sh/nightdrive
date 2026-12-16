@@ -1,132 +1,105 @@
 import QtQuick
 import qs
 
-// A compact block of names to pick one from (#5311): the synth's and FM synth's presets, a SoundFont's families and
-// their programs. Rows one under another in a fixed size, as many as its height holds; more than fit go on pages,
-// turned with ‹ › or a page's dot under them (or the wheel over the block). The picked one is lit (`current`), the
-// one a preset was turned away from is shown dimmer (`near`), and the page follows either when it changes from
-// elsewhere (undo, another track). `action` is a word of its own in the foot, beside the pages (the synth's Vary).
+// A compact list of names to pick one from (#5311): the synth's and FM synth's presets, a SoundFont's families and a
+// family's programs. Its rows are the sidebar's (kit/AppNavRow.qml) a size smaller: the picked one filled, its name
+// heavier and brighter. More than fit scroll (the wheel, a drag); the picked one is scrolled into sight when it changes.
+// `near` is the preset the sound was turned away from, framed faintly and its name in the accent. `back`, when set, is a row on top that
+// goes up a level ("‹ Piano" over a family's programs, SoundPicker.qml); `action` a word of its own under the list
+// (the synth's Vary), not one of its rows.
 Item {
     id: block
     required property QtObject c
-    property string label: ""                // its objectName's, for shell.qml's turnPresets
+    property string label: ""                // its objectName's (shell.qml's checks)
     property var names: []
     property int current: -1
     property int near: -1
+    property string back: ""
     property string action: ""
     signal picked(int i)
+    signal wentBack()
     signal acted()
     objectName: "presets:" + label
 
-    readonly property real rowHeight: 24
-    readonly property real footHeight: 24
-    // The foot keeps its room even with one page, so the rows never depend on the page count
-    readonly property int rows: Math.max(1, Math.floor((height - footHeight - 4) / rowHeight))
-    readonly property int pages: Math.max(1, Math.ceil(names.length / rows))
-    property int page: 0
+    readonly property real rowHeight: 30
+    readonly property alias view: list
+    readonly property real footHeight: action !== "" ? 34 : 0
 
-    function turn(d) { page = (page + d + pages) % pages }     // round, so two pages are one click either way
-    function follow() {
+    // The picked one in sight, once the rows are laid out: from the top when it is among the first rows (so an early
+    // layout's smaller height leaves no scroll behind), else in the middle of the view
+    function reveal() {
         const i = current >= 0 ? current : near
-        page = i >= 0 ? Math.min(pages - 1, Math.floor(i / rows)) : Math.min(page, pages - 1)
+        if (i < 0 || i >= names.length) return
+        if ((i + 1) * rowHeight <= list.height) list.positionViewAtBeginning()
+        else list.positionViewAtIndex(i, ListView.Center)
     }
-    onCurrentChanged: follow()
-    onNearChanged: follow()
-    onRowsChanged: follow()
-    onNamesChanged: follow()
+    onCurrentChanged: Qt.callLater(reveal)
+    onNearChanged: Qt.callLater(reveal)
+    onNamesChanged: Qt.callLater(reveal)
+    onHeightChanged: Qt.callLater(reveal)
 
-    Column {
-        width: parent.width
-        Repeater {
-            model: block.rows
-            delegate: Rectangle {
-                id: row
-                required property int index
-                readonly property int i: block.page * block.rows + index
-                readonly property bool on: i === block.current
-                readonly property bool near: !on && i === block.near
-                visible: i < block.names.length
-                width: block.width
-                height: block.rowHeight
-                radius: 6
-                color: on ? block.c.sel : hover.hovered ? block.c.hover : "transparent"
-                border.width: on || near ? 1 : 0
-                border.color: on ? block.c.primary : Qt.rgba(block.c.primary.r, block.c.primary.g, block.c.primary.b, 0.5)
-                Text {
-                    anchors.left: parent.left; anchors.leftMargin: 10
-                    anchors.right: parent.right; anchors.rightMargin: 8
-                    anchors.verticalCenter: parent.verticalCenter
-                    elide: Text.ElideRight
-                    text: row.visible ? block.names[row.i] : ""
-                    font.family: block.c.font; font.pixelSize: Theme.size.small
-                    color: row.on ? block.c.title : row.near ? block.c.accent : block.c.dim
-                }
-                HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: block.picked(row.i) }
-            }
-        }
-    }
-
-    // The wheel turns the pages, and is taken here rather than scrolling the panel (as a knob's turns the knob), but
-    // with one page, or a sideways swipe, it is the panel's: it scrolls it in a narrow window. A touchpad sends many
-    // small steps: a page per notch's worth (120), not one per step. Whether it was taken (preset_list_test.py).
-    property real wheelSum: 0
-    function wheel(dy) {
-        if (pages < 2 || dy === 0) return false
-        wheelSum += dy
-        if (Math.abs(wheelSum) >= 120) { turn(wheelSum > 0 ? -1 : 1); wheelSum = 0 }
-        return true
-    }
-    // No buttons: the rows' taps are theirs
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.NoButton
-        onWheel: w => w.accepted = block.wheel(w.angleDelta.y)
-    }
-
-    // The foot: ‹ the pages' dots ›, and the action at the right
-    Item {
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: block.footHeight
-        Row {
-            visible: block.pages > 1
+    component NameRow: Rectangle {
+        id: row
+        property string text
+        property bool on: false
+        property bool near: false
+        property bool dim: false
+        signal clicked()
+        width: block.width
+        height: block.rowHeight
+        radius: 7
+        color: on ? block.c.sel : hover.hovered ? block.c.hover : "transparent"
+        // The preset turned away from: a faint frame, as the chips had it
+        border.width: near ? 1 : 0
+        border.color: Qt.rgba(block.c.primary.r, block.c.primary.g, block.c.primary.b, 0.5)
+        Text {
+            anchors.left: parent.left; anchors.leftMargin: 10
+            anchors.right: parent.right; anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-            component Arrow: Text {
-                id: arrow
-                property int step
-                width: 18; height: block.footHeight
-                horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                font.family: block.c.font; font.pixelSize: Theme.size.body
-                color: arrowHover.hovered ? block.c.title : block.c.dim
-                HoverHandler { id: arrowHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: block.turn(arrow.step) }
-            }
-            Arrow { text: "‹"; step: -1 }
-            Repeater {
-                model: block.pages
-                delegate: Item {
-                    required property int index
-                    width: 12; height: block.footHeight
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 6; height: 6; radius: 3
-                        color: index === block.page ? block.c.title : block.c.faint
-                    }
-                    TapHandler { onTapped: block.page = index }
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                }
-            }
-            Arrow { text: "›"; step: 1 }
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            text: row.text
+            font.family: block.c.font; font.pixelSize: Theme.size.body
+            font.weight: row.on ? Theme.weight.demibold : Theme.weight.normal
+            color: row.on ? block.c.title : row.near ? block.c.accent : row.dim ? block.c.dim : block.c.text
         }
-        Chip {
-            visible: block.action !== ""
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            height: block.footHeight
-            c: block.c
-            text: block.action
-            onClicked: block.acted()
+        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: row.clicked() }
+    }
+
+    NameRow {
+        id: backRow
+        visible: block.back !== ""
+        text: "‹  " + block.back
+        dim: true
+        onClicked: block.wentBack()
+    }
+
+    ListView {
+        id: list
+        anchors.top: backRow.visible ? backRow.bottom : parent.top
+        anchors.topMargin: backRow.visible ? 4 : 0
+        anchors.left: parent.left; anchors.right: parent.right
+        anchors.bottom: parent.bottom; anchors.bottomMargin: block.footHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        model: block.names
+        delegate: NameRow {
+            required property var modelData
+            required property int index
+            text: modelData
+            on: index === block.current
+            near: index !== block.current && index === block.near
+            onClicked: block.picked(index)
         }
+    }
+
+    Chip {
+        visible: block.action !== ""
+        anchors.left: parent.left; anchors.leftMargin: 4
+        anchors.bottom: parent.bottom
+        c: block.c
+        text: block.action
+        onClicked: block.acted()
     }
 }

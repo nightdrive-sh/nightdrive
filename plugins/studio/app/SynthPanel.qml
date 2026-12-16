@@ -6,10 +6,11 @@ import "fm_presets.js" as FmPresets
 
 // Studio's synth, as the picked track has it: the pad (Bright × Shape), the presets to start from, and five plain-word
 // knobs (Knob.qml: each an amount, so a round control rather than a slider's length; the MIDI keyboard's eight knobs
-// turn the same values, Recorder.qml). More holds what fine-tunes it (sub, resonance, glide, octave, mono). Each change
+// turn the same values, Recorder.qml), and with them what fine-tunes it (sub, resonance, glide, octave, mono), all in sight
+// (#5311 took away the More that hid them). Each change
 // is heard at once: a short note plays after it (unless the song is playing), so turning a control is listening to it.
 // With `fm` it is the FM synth's (#5289), laid out the same: the pad Tone × Shape, its presets (fm_presets.js), Bell,
-// Length, Width, Motion and Bite, and glide, octave and mono under More. `synth` is then the track's `fm`.
+// Length, Width, Motion and Bite, and glide, octave and mono. `synth` is then the track's `fm`.
 Item {
     id: panel
     required property QtObject c
@@ -17,9 +18,8 @@ Item {
     property var synth: null
     property bool fm: false
     property bool playing: false
-    property bool more: false
     property var ghosts: ({})                  // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
-    objectName: fm ? "fmPanel" : "synthPanel"   // shell.qml's showMore (pictures over IPC)
+    objectName: fm ? "fmPanel" : "synthPanel"
     signal edit(var changes)
     signal started()
     signal finished()
@@ -43,16 +43,16 @@ Item {
         { k: "width", label: "Width", reset: 0.35 },
         { k: "motion", label: "Motion", reset: 0.25 },
         { k: "bite", label: "Bite", reset: 0.55 },
-        { k: "glide", label: "Glide", reset: 0, more: true }
+        { k: "glide", label: "Glide", reset: 0 }
     ] : [
         { k: "wave", label: "Wave", reset: 0.67 },
         { k: "length", label: "Length", reset: 0.5 },
         { k: "width", label: "Width", reset: 0.3 },
         { k: "motion", label: "Motion", reset: 0 },
         { k: "bite", label: "Bite", reset: 0.3 },
-        { k: "sub", label: "Sub", reset: 0, more: true },
-        { k: "resonance", label: "Resonance", reset: 0.2, more: true },
-        { k: "glide", label: "Glide", reset: 0, more: true }
+        { k: "sub", label: "Sub", reset: 0 },
+        { k: "resonance", label: "Resonance", reset: 0.2 },
+        { k: "glide", label: "Glide", reset: 0 }
     ]
     function indexOf(name) {
         for (let i = 0; i < presets.length; i++) if (presets[i].name === name) return i
@@ -64,6 +64,33 @@ Item {
     RowLayout {
         anchors.fill: parent
         spacing: 18
+
+        // The presets first, a list of rows at the left as an instrument track's (PresetList.qml), Vary under it: a
+        // nudge to the setting as it is, not a preset of its own
+        PresetList {
+            Layout.preferredWidth: 130
+            Layout.fillHeight: true
+            label: panel.fm ? "fm" : "synth"
+            c: panel.c
+            names: panel.presets.map(p => p.name)
+            current: panel.nearest.exact ? panel.indexOf(panel.nearest.name) : -1
+            near: panel.nearest.exact ? -1 : panel.indexOf(panel.nearest.name)
+            action: "⚄ Vary"
+            onPicked: i => {
+                const p = panel.presets[i]
+                panel.started()
+                // A whole setting: an FM preset's left-out controls at their defaults
+                panel.edit(panel.fm ? FmPresets.full(p.fm) : JSON.parse(JSON.stringify(p.synth)))
+                panel.finished()
+                if (!panel.playing) hearSoon.restart()
+            }
+            onActed: {
+                panel.started()
+                panel.edit(Presets.vary(panel.synth, 0.12, panel.macros))
+                panel.finished()
+                if (!panel.playing) hearSoon.restart()
+            }
+        }
 
         XYPad {
             Layout.preferredWidth: Math.min(260, panel.height * 1.35)
@@ -88,33 +115,6 @@ Item {
             FmPreview { anchors.fill: parent; visible: panel.fm; c: panel.c; fm: panel.fm ? panel.synth : null }
         }
 
-        // The presets, a block of rows beside the pad (PresetList.qml), Vary in its foot: a nudge to the setting as
-        // it is, not a preset of its own
-        PresetList {
-            Layout.preferredWidth: 116
-            Layout.fillHeight: true
-            label: panel.fm ? "fm" : "synth"
-            c: panel.c
-            names: panel.presets.map(p => p.name)
-            current: panel.nearest.exact ? panel.indexOf(panel.nearest.name) : -1
-            near: panel.nearest.exact ? -1 : panel.indexOf(panel.nearest.name)
-            action: "⚄ Vary"
-            onPicked: i => {
-                const p = panel.presets[i]
-                panel.started()
-                // A whole setting: an FM preset's left-out controls at their defaults
-                panel.edit(panel.fm ? FmPresets.full(p.fm) : JSON.parse(JSON.stringify(p.synth)))
-                panel.finished()
-                if (!panel.playing) hearSoon.restart()
-            }
-            onActed: {
-                panel.started()
-                panel.edit(Presets.vary(panel.synth, 0.12, panel.macros))
-                panel.finished()
-                if (!panel.playing) hearSoon.restart()
-            }
-        }
-
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -124,15 +124,13 @@ Item {
                 id: knobs
                 Layout.fillWidth: true
                 spacing: 8
-                // Each knob's share of the row, so More's eight still fit on one line in a wide window (from ~1340)
-                readonly property int count: panel.more ? panel.knobList.length : 5
+                // Each knob's share of the row, so all of them fit on one line in a wide window; else they wrap
+                readonly property int count: panel.knobList.length
                 readonly property real knobWidth: Math.max(72, Math.min(84, (width - spacing * (count - 1)) / count))
-                readonly property bool oneRow: knobWidth * count + spacing * (count - 1) <= width
                 Repeater {
                     model: panel.knobList
                     delegate: Knob {
                         required property var modelData
-                        visible: !modelData.more || panel.more
                         width: knobs.knobWidth
                         c: panel.c
                         label: modelData.label; reset: modelData.reset
@@ -145,29 +143,19 @@ Item {
                 }
             }
             Item { Layout.fillHeight: true }
-            // The foot: More (or Less), and with More the octave and mono beside it
+            // The foot: the octave and mono
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
+                Chip { c: panel.c; text: "−"; onClicked: panel.change("octave", Math.max(-3, panel.synth.octave - 1)) }
                 Text {
-                    Layout.rightMargin: 12
-                    text: panel.more ? "Less" : panel.fm ? "More: glide, octave, mono" : "More: sub, resonance, glide, octave, mono"
-                    font.family: panel.c.font; font.pixelSize: Theme.size.small
-                    color: moreHover.hovered ? panel.c.accent : panel.c.faint
-                    HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: panel.more = !panel.more }
-                }
-                Chip { visible: panel.more; c: panel.c; text: "−"; onClicked: panel.change("octave", Math.max(-3, panel.synth.octave - 1)) }
-                Text {
-                    visible: panel.more
                     Layout.preferredWidth: 76
                     horizontalAlignment: Text.AlignHCenter
                     text: "Octave " + (panel.synth && panel.synth.octave > 0 ? "+" : "") + (panel.synth ? panel.synth.octave : 0)
                     font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.text
                 }
-                Chip { visible: panel.more; c: panel.c; text: "+"; onClicked: panel.change("octave", Math.min(3, panel.synth.octave + 1)) }
+                Chip { c: panel.c; text: "+"; onClicked: panel.change("octave", Math.min(3, panel.synth.octave + 1)) }
                 Chip {
-                    visible: panel.more
                     c: panel.c
                     text: panel.synth && panel.synth.mono ? "Mono" : "Poly"
                     on: panel.synth ? panel.synth.mono : false

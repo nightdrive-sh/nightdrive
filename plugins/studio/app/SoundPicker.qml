@@ -87,27 +87,44 @@ Item {
             }
             BetterSounds { Layout.fillWidth: true; c: picker.c; engine: picker.engine; job: download }
         }
-        // The families, then the family's eight instruments: two blocks of rows (PresetList.qml), so sixteen families
-        // take two pages of a narrow column instead of a wide cloud of chips (#5311)
-        PresetList {
+        // The family's eight instruments, and over them "‹ Piano" back to the families, which slide in in their place:
+        // one list a level at a time (PresetList.qml), as narrow as a name (#5311)
+        Item {
+            id: drill
             visible: picker.programs.length > 0
-            Layout.preferredWidth: 112
+            objectName: "instrumentList"          // shell.qml's showFamilies (pictures over IPC)
+            Layout.preferredWidth: 180
             Layout.fillHeight: true
-            label: "family"
-            c: picker.c
-            names: picker.families
-            current: picker.family
-            onPicked: i => picker.family = i
-        }
-        PresetList {
-            visible: picker.programs.length > 0
-            Layout.preferredWidth: 170
-            Layout.fillHeight: true
-            label: "program"
-            c: picker.c
-            names: picker.programs.slice(picker.family * 8, picker.family * 8 + 8)
-            current: picker.track !== null && Math.floor(picker.track.program / 8) === picker.family ? picker.track.program % 8 : -1
-            onPicked: i => { picker.edit({ program: picker.family * 8 + i }); hearSoon.restart() }
+            clip: true
+            property bool families: false
+            // Another track: its own family's instruments, not the families left open on the last one
+            readonly property int trackId: picker.track ? picker.track.id : -1
+            onTrackIdChanged: {
+                families = false
+                if (picker.track && !picker.drums) picker.family = Math.floor(picker.track.program / 8)
+            }
+            PresetList {
+                width: drill.width; height: drill.height
+                x: drill.families ? 0 : -drill.width
+                Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                label: "family"
+                c: picker.c
+                names: picker.families
+                current: picker.family
+                onPicked: i => { picker.family = i; drill.families = false }
+            }
+            PresetList {
+                width: drill.width; height: drill.height
+                x: drill.families ? drill.width : 0
+                Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                label: "program"
+                c: picker.c
+                back: picker.families[picker.family]
+                names: picker.programs.slice(picker.family * 8, picker.family * 8 + 8)
+                current: picker.track !== null && Math.floor(picker.track.program / 8) === picker.family ? picker.track.program % 8 : -1
+                onPicked: i => { picker.edit({ program: picker.family * 8 + i }); hearSoon.restart() }
+                onWentBack: drill.families = true
+            }
         }
         Rectangle { visible: picker.programs.length > 0; Layout.fillHeight: true; width: 1; color: picker.c.divider }
         // The instrument's knobs, and under them the offer of better sounds while the system's SoundFont plays
