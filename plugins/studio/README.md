@@ -21,6 +21,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | `f` | Give the selected notes an effect of their own: its menu opens, and they go through what you pick, apart from the track's other notes. More under **Effects on notes** |
 | Ctrl scroll, `+` `−` | Zoom, as the − + buttons in the grid's bottom-right corner do. The keys and buttons keep the playhead in place, or the view's middle |
 | `1`–`4` | Grid: 1/4, 1/8, 1/16, 1/32 (the grid's menu at the bar's left has the triplets too) |
+| `q`, ⇧`Q` | Quantize: the selected notes (none selected: the track's) half way to the grid, `q` again right after all the way; their lengths are kept. Humanize: their starts up to 12 ms early or late and velocities up to 8 softer or louder, at random, a little more with each press. Each press is one Undo |
 | Click, drag a section | Click: its notes selected, the marker at its start. Drag: it moves with its notes on every track; ⌥ drag puts a copy there. Drag its edge for longer or shorter, double-click to rename. More under **Sections** |
 | `L` | Loop the section the marker is in, or no longer |
 | `Space` | Play from the marker, or stop. Stopping twice silences everything |

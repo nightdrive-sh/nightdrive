@@ -15,7 +15,9 @@ QtObject {
             ["{Right drag}", "Erase what it passes (a double click erases one)"],
             ["{Scroll, ⇧ scroll}", "Up and down, left and right"],
             ["{Ctrl scroll}  +  −", "Zoom"],
-            ["1 2 3 4", "Grid: 1/4, 1/8, 1/16, 1/32"]] },
+            ["1 2 3 4", "Grid: 1/4, 1/8, 1/16, 1/32"],
+            ["q", "Quantize the selected notes (none: the track's) half way to the grid; q again: all the way"],
+            ["⇧Q", "Humanize them: starts a few ms off, velocities a little softer or louder (each press, again)"]] },
         { title: "Selected notes", keys: [
             ["{Ctrl drag, middle drag}", "Select the notes in a box"],
             ["{Ctrl click, middle click}", "Select a note, or take it out"],

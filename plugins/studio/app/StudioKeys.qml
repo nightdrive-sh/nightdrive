@@ -66,6 +66,8 @@ Item {
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
         else if (t === "L") sections.loopAt(engine.playing ? engine.beat : s.marker)
         else if (t === "n") s.newSong()               // the apps' shared n (kit/SharedKeys.js), as ⌘N
+        else if (t === "q" && s.track && !s.audioTrack) quantize()
+        else if (t === "Q" && s.track && !s.audioTrack) humanize()
         else if (t >= "1" && t <= "4") s.grid = [1, 0.5, 0.25, 0.125][parseInt(t) - 1]
         else if (t === "+" || t === "=") roll.zoomBy(1)
         else if (t === "-") roll.zoomBy(-1)
@@ -84,6 +86,19 @@ Item {
         else if (e.text === "f") studio.noteEffect()           // an effect of their own (#5367)
         else return false
         return true
+    }
+
+    // q, ⇧Q (#5371): the selected notes, or with none the track's, to the grid or a little off it
+    function quantize() {
+        const scope = roll.sel.length ? "selected notes" : "track's notes"
+        const r = roll.quantize()
+        if (r === "half") studio.say("The " + scope + " half way to the grid: q again for all the way")
+        else if (r === "full") studio.say("The " + scope + " on the grid")
+        else studio.say(roll.work.length ? "On the grid already" : "No notes to quantize")
+    }
+    function humanize() {
+        const p = studio.project, n = roll.humanize(60 / (p && p.tempo ? p.tempo : 120))
+        studio.say(n ? n + (n === 1 ? " note" : " notes") + " humanized: a little off the grid, softer or louder" : "No notes to humanize")
     }
 
     // ← → with nothing selected (#5354): the marker a grid step along (⇧: a bar), kept in sight; playing, playback jumps

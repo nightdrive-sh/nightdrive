@@ -3,6 +3,7 @@ import "music.js" as Music
 import "select.js" as Select
 import "regions.js" as Regions
 import "notefx.js" as NoteFx
+import "groove.js" as Groove
 
 // The pencil: where notes are drawn. A press on an empty cell makes a note (as long as the last one), dragging right
 // makes it longer and up or down changes its pitch; a press on a note moves it, on its right end resizes it. On a drum
@@ -556,6 +557,26 @@ Item {
         if (!sel.length) return
         const r = Select.duplicate(work, sel, grid, beats)
         if (r.sel.length) edit(r.notes, r.sel)
+    }
+    // q (#5371): the selected notes (none: the track's) half way to the grid; q again right after, onto it. The second
+    // press is known by the notes being as the first left them: an edit, an undo or another grid in between starts
+    // over at half. "half", "full", or "" when every note is on the grid already. One undo step each.
+    property string quantized: ""
+    function quantize() {
+        const idx = sel.length ? sel : Select.all(work)
+        const mark = JSON.stringify([trackId, grid, idx, work])
+        const full = quantized === mark
+        if (!edit(Groove.quantize(work, idx, grid, full ? 1 : 0.5, beats))) { quantized = ""; return "" }
+        quantized = full ? "" : JSON.stringify([trackId, grid, idx, work])
+        return full ? "full" : "half"
+    }
+    // ⇧Q: small random errors in the same notes' starts and velocities, as played (Groove.HUMAN_MS, HUMAN_VEL); spb is
+    // the song's seconds a beat. Each press one undo step, on top of the last. The number of notes changed.
+    function humanize(spb) {
+        const idx = sel.length ? sel : Select.all(work)
+        if (!idx.length || !edit(Groove.humanize(work, idx, Groove.HUMAN_MS, Groove.HUMAN_VEL, spb, beats))) return 0
+        quantized = ""
+        return idx.length
     }
 
     // A key's row's middle in the content, for checks over IPC (RollTests.qml) and the velocity wheel's tip
