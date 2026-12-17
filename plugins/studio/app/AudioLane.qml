@@ -46,6 +46,7 @@ Item {
     readonly property var clips: track && track.clips ? track.clips : []
     readonly property real fitPpb: Math.max(8, (flick.width - 12) / Math.max(1, beats))
     readonly property real ppb: fitPpb * zoom
+    readonly property real viewX: flick.contentX   // the view's scroll, for the sections over it (SectionStrip)
     // A drag under way: the clips as they would be, shown until it is let go
     property var work: null
     readonly property var shown: work || clips

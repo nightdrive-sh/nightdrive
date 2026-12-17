@@ -57,6 +57,7 @@ Item {
                                        : (scale === "chromatic" ? 14 : 20)
     readonly property real fitPpb: Math.max(8, (flick.width - 12) / Math.max(1, beats))
     readonly property real ppb: fitPpb * zoom
+    readonly property real viewX: flick.contentX   // the view's scroll, for the sections over it (SectionStrip)
     readonly property real minLen: grid
 
     // The notes being worked on: the track's, or the copy a drag is changing
@@ -479,6 +480,8 @@ Item {
     }
 
     function selectAll() { if (mode === "") sel = Select.all(work) }
+    // The notes that start in [t0, t1): a section's, picked over the roll (#5329)
+    function selectRange(t0, t1) { if (mode === "") sel = work.map((n, i) => n.t >= t0 - 1e-6 && n.t < t1 - 1e-6 ? i : -1).filter(i => i >= 0) }
     function clearSelection() { if (mode === "") sel = [] }
 
     // A key's edit, one undo step. Not while the mouse is at work: a drag rebuilds the notes from where it began, and

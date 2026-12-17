@@ -4,6 +4,7 @@ import qs
 import qs.kit
 import "TrackColors.js" as TrackColors
 import "playhead.js" as Playhead
+import "sections.js" as Sections
 
 // Studio's window, inside: the tracks on the left, the transport over the pencil's roll, and the picked track's sound
 // (its synth, FM synth, kit or instrument, and its mix) below. It holds the song (Song.qml) and talks to the engine (Engine.qml,
@@ -18,6 +19,7 @@ Item {
     readonly property QtObject songModel: song   // the same: FramePerf's measured edits (#5317)
     readonly property QtObject audioTakes: takes // the same: arming and the takes (#5318)
     readonly property Item audioLane: lane
+    readonly property Item sections: sectionStrip   // the same: the song's sections (#5329)
     focus: true
 
     AppLook { id: c }
@@ -172,6 +174,8 @@ Item {
         marker = looped ? Math.max(0, p.loopStart) : 0
         engine.send(engine.playing ? { cmd: "locate", beat: marker } : { cmd: "play", from: marker })
     }
+    // The marker put at beat b (a click on the bar numbers or a section), the playhead there too while playing
+    function seek(b) { marker = b; if (engine.playing) engine.send({ cmd: "locate", beat: b }) }
     function stop() {
         // The take first, so it ends where the song did, not after
         takes.stop()
@@ -221,22 +225,9 @@ Item {
         if (takes.busy) { if (takes.recording) stop(); takes.finish(() => studio.newSong(keepPanel)); return }
         if (recorder.on) stop()
         song.flush()
-        const keys = engine.programs.length
-            ? Object.assign(song.newTrack("sampled", "Keys"), { program: 0, reverb: 0.25 })
-            : song.newTrack("synth", "Keys")
-        const tracks = [
-            Object.assign(song.newTrack("drums", "Drums"), { reverb: 0.08 }),
-            Object.assign(song.newTrack("synth", "Bass"), {
-                synth: { wave: 0.67, bright: 0.3, shape: 0.35, length: 0.35, width: 0.1, motion: 0, bite: 0.55,
-                         sub: 0.5, resonance: 0.2, glide: 0.2, octave: -1, mono: true }, reverb: 0.02 }),
-            keys,
-            Object.assign(song.newTrack("synth", "Lead"), { delay: 0.25, reverb: 0.3 })
-        ]
-        tracks.forEach((t, i) => t.id = i + 1)
         const name = uniqueName("Song")
-        const p = { version: 1, name: name, tempo: 110, bars: 8, beatsPerBar: 4, loopStart: 0, loopEnd: 0,
-                    reverb: { size: 0.6, tone: 0.5 }, delay: { time: 0.75, feedback: 0.35, tone: 0.5 },
-                    scale: { root: 9, mode: "minor" }, tracks: tracks }
+        // A song's usual frame to start from (#5329): Intro, Verse, Chorus… as sections, changed as the song finds its own
+        const p = Object.assign(song.blank(name, engine.programs.length > 0), { bars: Sections.frameBars(), sections: Sections.frame(4) })
         song.open(p, folder + "/" + name + ".studio")
         song.save()
         // Known at once, so the next new song isn't given this name (and saved over it) before the list comes again
@@ -347,6 +338,7 @@ Item {
         else if (t === "s" && track) song.setTrack(song.picked, { solo: !track.solo })
         else if (t === "h" && track) toggleHidden(song.picked)
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
+        else if (t === "L") sectionStrip.loopAt(engine.playing ? engine.beat : marker)
         else if (t === "n") newSong()               // the apps' shared n (kit/SharedKeys.js), as ⌘N
         else if (t >= "1" && t <= "4") grid = [1, 0.5, 0.25, 0.125][parseInt(t) - 1]
         else if (t === "+" || t === "=") roll.zoomBy(1)
@@ -449,6 +441,23 @@ Item {
                 onRedo: song.redo()
             }
 
+            // The song's sections over the roll's or the lane's bar numbers (#5329)
+            SectionStrip {
+                id: sectionStrip
+                Layout.fillWidth: true
+                Layout.preferredHeight: 26
+                c: studio.look
+                song: song
+                view: studio.audioTrack ? lane : roll
+                leftW: studio.audioTrack ? lane.gutterW : roll.keysW
+                onPicked: (s, e) => { studio.seek(s); if (!studio.audioTrack) roll.selectRange(s, e); studio.forceActiveFocus() }
+                onTold: text => studio.say(text)
+                onLoopSet: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
+                // A clip picked by its index would be another after a move cut and sorted the clips
+                onArranged: lane.sel = -1
+                onFinished: studio.forceActiveFocus()
+            }
+
             // The pencil's roll, or an audio track's lane: the message line over either
             Item {
                 Layout.fillWidth: true
@@ -479,7 +488,7 @@ Item {
                     onCommitLinked: t => song.setLinked(song.picked, t)
                     onMessage: text => studio.say(text)
                     onAudition: (key, vel) => studio.audition(key, vel)
-                    onSeek: b => { studio.marker = b; if (studio.engine.playing) studio.engine.send({ cmd: "locate", beat: b }) }
+                    onSeek: b => studio.seek(b)
                     onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
                 }
 
@@ -510,7 +519,7 @@ Item {
                     onGestureBegin: song.beginGesture()
                     onGestureEnd: song.endGesture()
                     onTold: text => studio.say(text)
-                    onSeek: b => { studio.marker = b; if (studio.engine.playing) studio.engine.send({ cmd: "locate", beat: b }) }
+                    onSeek: b => studio.seek(b)
                     onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
                 }
 

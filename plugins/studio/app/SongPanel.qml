@@ -67,7 +67,11 @@ AppPanel {
         spacing: 14
         Text { text: "Length"; font.family: panel.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium; color: panel.c.title }
         Repeater {
-            model: [4, 8, 16, 32, 64]
+            // The song's own length among them when it is another (a new song's frame is 40 bars, #5329)
+            model: {
+                const l = [4, 8, 16, 32, 64], b = panel.project ? panel.project.bars : 8
+                return l.indexOf(b) >= 0 ? l : l.concat([b]).sort((x, y) => x - y)
+            }
             delegate: Chip {
                 required property int modelData
                 c: panel.c

@@ -173,6 +173,24 @@ QtObject {
         }
     }
 
+    // A new song's tracks and settings (Studio's ⌘N, which gives it its frame): drums, bass, keys (the SoundFont's piano
+    // when there is one) and a lead, 8 bars at 110
+    function blank(name, sampled) {
+        const keys = sampled ? Object.assign(newTrack("sampled", "Keys"), { program: 0, reverb: 0.25 }) : newTrack("synth", "Keys")
+        const tracks = [
+            Object.assign(newTrack("drums", "Drums"), { reverb: 0.08 }),
+            Object.assign(newTrack("synth", "Bass"), {
+                synth: { wave: 0.67, bright: 0.3, shape: 0.35, length: 0.35, width: 0.1, motion: 0, bite: 0.55,
+                         sub: 0.5, resonance: 0.2, glide: 0.2, octave: -1, mono: true }, reverb: 0.02 }),
+            keys,
+            Object.assign(newTrack("synth", "Lead"), { delay: 0.25, reverb: 0.3 })
+        ]
+        tracks.forEach((t, i) => t.id = i + 1)
+        return { version: 1, name: name, tempo: 110, bars: 8, beatsPerBar: 4, loopStart: 0, loopEnd: 0,
+                 reverb: { size: 0.6, tone: 0.5 }, delay: { time: 0.75, feedback: 0.35, tone: 0.5 },
+                 scale: { root: 9, mode: "minor" }, tracks: tracks }
+    }
+
     function addTrack(kind) {
         const p = clone(project)
         const names = { synth: "Synth", drums: "Drums", sampled: "Instrument", fm: "FM", audio: "Audio" }
@@ -326,6 +344,11 @@ QtObject {
         else { delete p.tracks[i].patterns; delete p.tracks[i].regions }
         apply(p, i)
     }
+
+    // The song as a section's change left it (#5329, sections.js makes it): a marker renamed, stretched, added or
+    // deleted, or what is in a section moved or copied on every track. One undo step, the whole song sent. null (no
+    // change) leaves no step.
+    function arrange(p) { if (p) apply(p) }
 
     function pick(i) { if (project) picked = Math.max(0, Math.min(project.tracks.length - 1, i)) }
 

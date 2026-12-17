@@ -63,6 +63,14 @@ ShellRoot {
             function pasteAt(beat: real, linked: bool): void { studio.marker = beat; linked ? studio.pianoRoll.paste() : studio.pianoRoll.pastePlain() }
             function unlink(): bool { return studio.pianoRoll.unlinkSelected() }
             function regionMenu(n: int): bool { return studio.pianoRoll.regionMenu(n) }
+            // The song's sections (#5329), as the strip's mouse does it: section i dragged to start at beat (copy: ⌥, a
+            // copy put there), an edge ("left", "right") dragged to beat, left held when done is false; a click on one;
+            // its menu (-1: the empty strip's at beat); L
+            function sectionDrag(i: int, beat: real, copy: bool, done: bool): bool { return studio.sections.testDrag(i, beat, copy, done) }
+            function sectionStretch(i: int, edge: string, beat: real, done: bool): bool { return studio.sections.testStretch(i, edge, beat, done) }
+            function sectionPick(i: int): void { studio.sections.pick(i) }
+            function sectionMenu(i: int, beat: real): bool { return studio.sections.testMenu(i, beat) }
+            function sectionLoop(): void { studio.sections.loopAt(studio.marker) }
             // For checks and pictures of the zoom buttons (#5314): "in" or "out" pressed as a click does (nothing at the
             // zoom's limit); the zoom, the grid's width and the view after
             function zoomButton(which: string): string {

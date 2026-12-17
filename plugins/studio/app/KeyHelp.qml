@@ -40,6 +40,14 @@ QtObject {
             ["r", "Record the MIDI keyboard into the track, and an armed audio track's input, from the marker"],
             ["c", "Metronome on or off (scroll over its button: volume)"],
             ["l", "Take the loop away (drag on the bar numbers for one)"]] },
+        { title: "Sections", keys: [
+            ["{Click a section}", "Select its notes on the track, the marker at its start"],
+            ["{Drag a section}", "Move it with its notes on every track; the others make room"],
+            ["{⌥ drag a section}", "Put a copy of it there, every track's notes"],
+            ["{Drag its edge}", "Longer or shorter (past the next one, room is made)"],
+            ["{Double-click it}", "Rename it"],
+            ["{Right click it}", "Loop, Rename, Duplicate, Add Section After, Delete"],
+            ["L", "Loop the section the marker is in (again: no loop)"]] },
         { title: "Audio tracks", keys: [
             ["a", "Arm the track: its input on the meter, and r records a take onto it"],
             ["b", "Cut the clip at the playhead (the marker when stopped) in two"],
