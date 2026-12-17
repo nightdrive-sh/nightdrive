@@ -53,6 +53,8 @@ ShellRoot {
             function dragNote(t: real, key: int, t1: real, key1: int): bool { return studio.pianoRoll.testDrag(t, key, t1, key1) }
             // An Alt click's chord at (beat, key), for checks and pictures (#5325): false when nothing was drawn
             function chord(t: real, key: int): bool { return studio.pianoRoll.testChord(t, key) }
+            // A Shift drag's repeated note on key's row from beat t0 to t1, let go when done (#5326): false when it can't
+            function repeat(t0: real, t1: real, key: int, done: bool): bool { return studio.pianoRoll.testRepeat(t0, t1, key, done) }
             function selected(): string { return JSON.stringify(studio.pianoRoll.sel) }
             // For checks and pictures of the zoom buttons (#5314): "in" or "out" pressed as a click does (nothing at the
             // zoom's limit); the zoom, the grid's width and the view after

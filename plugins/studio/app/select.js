@@ -124,3 +124,26 @@ function duplicate(notes, sel, grid, beats) {
     var span = Math.ceil((end - first) / grid - EPS) * grid
     return paste(notes, copy(notes, sel), first + span, beats)
 }
+
+// A ⇧ drag's repeated note (#5326): one note on key at every grid step from the step under beat t0 (where the drag
+// began) to the one under t1 (where it is), either way, each one step long (cut at the song's end) at velocity 100. A
+// step where key already sounds (a note starting there or held over it) is skipped. The drag calls it on the notes as
+// they were when it began, so dragging back takes off what it passed. sel: the new notes.
+function repeat(notes, key, t0, t1, grid, beats) {
+    var s0 = Math.floor(Math.max(0, Math.min(t0, t1)) / grid + EPS)
+    var s1 = Math.floor(Math.max(0, Math.max(t0, t1)) / grid + EPS)
+    var add = []
+    for (var s = s0; s <= s1; s++) {
+        var c = s * grid
+        if (c > beats - EPS) break
+        var busy = false
+        for (var i = 0; i < notes.length && !busy; i++) {
+            var n = notes[i]
+            busy = n.key === key && n.t < c + grid - EPS && n.t + n.len > c + EPS
+        }
+        if (!busy) add.push({ t: c, len: Math.min(grid, beats - c), key: key, vel: 100 })
+    }
+    var sel = []
+    for (var k = 0; k < add.length; k++) sel.push(notes.length + k)
+    return { notes: notes.concat(add), sel: sel }
+}

@@ -11,7 +11,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | `?` | Studio's keys |
 | Click, drag | Draw a note: drag right for a longer one, up or down for another pitch |
 | Drag a note | Move it. Drag its right end to make it longer or shorter |
-| ⇧ drag | Paint a note on every step. On a drum track any drag does |
+| ⇧ drag | Repeat a note on every grid step along its row, one step long: a hi-hat row or a bass line in one drag. Dragging back takes them off; steps where the note already sounds are skipped, and the new notes come selected. On a drum track any drag paints a hit on every step it passes |
 | Alt click | Draw a triad on the note from the song's scale: in C major a click on D gives D F A (D minor), without a scale a major one. It comes selected, so the same drag moves it |
 | Right drag | Erase what it passes. A double click erases one note |
 | Ctrl drag, middle drag | Select the notes in a box. Ctrl click or middle click selects a note or takes it out, ⌘A selects every note on the track, `Esc` or a click on the empty grid lets them go |

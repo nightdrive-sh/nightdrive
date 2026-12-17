@@ -4,7 +4,8 @@ import "select.js" as Select
 
 // The pencil: where notes are drawn. A press on an empty cell makes a note (as long as the last one), dragging right
 // makes it longer and up or down changes its pitch; a press on a note moves it, on its right end resizes it. On a drum
-// track (or with Shift) a drag paints a hit on every cell it passes. The right button erases what it passes, and so
+// track a drag paints a hit on every cell it passes; on another a Shift drag repeats a note a grid step along its row
+// (#5326, select.js repeat), dragging back taking them off, the new notes selected. The right button erases what it passes, and so
 // does a double click. Every note heard as it is drawn. The changes are made on a copy and become the song's (one undo
 // step) when the button is let go.
 // A Ctrl drag, or a middle-button drag, draws a selection box (#5278); a Ctrl or middle click puts a note in it or takes
@@ -68,7 +69,7 @@ Item {
     readonly property int trackId: track ? track.id : -1
     onTrackIdChanged: scrollToNotes()
 
-    property string mode: ""                // draw, move, resize, paint, erase, box, moveSel
+    property string mode: ""                // draw, move, resize, paint, repeat, erase, box, moveSel
     property real grab: 0                   // move: where in the note it was taken, in beats
     property int lastKey: -1
 
@@ -206,7 +207,7 @@ Item {
                 if (key === lastPaintKey && lastPaint >= 0) { from = Math.min(t, lastPaint); to = Math.max(t, lastPaint) }
                 lastPaint = t
                 lastPaintKey = key
-                const len = roll.drums ? roll.grid : Math.min(roll.lastLen, roll.grid)
+                const len = roll.grid
                 const add = []
                 for (let c = from; c <= to + 1e-6; c += roll.grid) {
                     if (!roll.work.some(n => n.key === key && Math.abs(n.t - c) < 1e-6))
@@ -218,6 +219,10 @@ Item {
                 roll.hear(key)
                 changed = true
             }
+
+            // A Shift drag's repeat: the row's key and the beat where it began; the notes as they were are origin
+            property int repeatKey: -1
+            property real repeatFrom: 0
 
             onPressed: m => {
                 changed = false
@@ -239,10 +244,13 @@ Item {
                 if (m.button === Qt.LeftButton && hit >= 0 && roll.sel.indexOf(hit) >= 0) { roll.moveBegin(hit, m.x, m.y); return }
                 // Anything else works on single notes, whose indices it changes: the selection goes. A click on the
                 // empty grid only lets it go, and draws nothing.
+                const repeat = m.button === Qt.LeftButton && hit < 0 && !roll.drums && (m.modifiers & Qt.ShiftModifier)
                 if (roll.sel.length) {
                     roll.sel = []
-                    if (m.button === Qt.LeftButton && hit < 0) return
+                    // A repeat goes on: a row drawn after another lets the first go and is selected itself
+                    if (m.button === Qt.LeftButton && hit < 0 && !repeat) return
                 }
+                if (repeat) { roll.repeatBegin(m.x, m.y); return }
                 if (m.button === Qt.RightButton) { roll.mode = "erase"; eraseAt(m.x, m.y); return }
                 if (hit >= 0) {
                     roll.active = hit
@@ -250,7 +258,7 @@ Item {
                     roll.work[hit] = Object.assign({}, n)
                     if (edgeAt(m.x, m.y)) roll.mode = "resize"
                     else { roll.mode = "move"; roll.grab = m.x / roll.ppb - n.t; roll.hear(n.key) }
-                } else if (roll.drums || (m.modifiers & Qt.ShiftModifier)) {
+                } else if (roll.drums) {
                     roll.mode = "paint"
                     paintAt(m.x, m.y)
                 } else {
@@ -269,6 +277,7 @@ Item {
                 const b = Math.max(0, m.x / roll.ppb)
                 if (roll.mode === "box") { roll.boxTo(m.x, m.y); return }
                 if (roll.mode === "moveSel") { roll.moveTo(m.x, m.y); return }
+                if (roll.mode === "repeat") { roll.repeatTo(m.x); return }
                 if (roll.mode === "erase") { eraseAt(m.x, m.y); canvas.requestPaint(); return }
                 if (roll.mode === "paint") { paintAt(m.x, m.y); canvas.requestPaint(); return }
                 const n = roll.work[roll.active]
@@ -291,6 +300,7 @@ Item {
             }
             onReleased: {
                 if (roll.mode === "box") { roll.boxEnd(); return }
+                if (roll.mode === "repeat") { roll.repeatEnd(); return }
                 const n = roll.work[roll.active]
                 if (n && (roll.mode === "draw" || roll.mode === "resize")) roll.lastLen = n.len
                 if (changed) roll.commit(roll.work)
@@ -417,6 +427,31 @@ Item {
         active = -1
     }
 
+    // A Shift drag from (x, y): the notes on its row from where it began to where the pointer is, worked out anew from
+    // the notes before it at each step, so dragging back takes them off; each new step heard
+    function repeatBegin(x, y) {
+        mode = "repeat"
+        pen.origin = work.slice()
+        pen.repeatKey = keyAt(y)
+        pen.repeatFrom = x / ppb
+        pen.changed = false
+        repeatTo(x)
+    }
+    function repeatTo(x) {
+        if (pen.repeatFrom >= beats) return
+        const r = Select.repeat(pen.origin, pen.repeatKey, pen.repeatFrom, Math.max(0, x / ppb), grid, beats)
+        if (r.sel.length > sel.length) audition(pen.repeatKey, 100)
+        work = r.notes
+        sel = r.sel
+        pen.changed = r.sel.length > 0
+    }
+    // Let go: one undo step, the new notes left selected
+    function repeatEnd() {
+        if (pen.changed) commit(work)
+        pen.changed = false
+        mode = ""
+    }
+
     function selectAll() { if (mode === "") sel = Select.all(work) }
     function clearSelection() { if (mode === "") sel = [] }
 
@@ -482,6 +517,15 @@ Item {
         boxBegin(t0 * ppb, yOf(key0))
         boxTo(t1 * ppb, yOf(key1))
         if (done) boxEnd()
+    }
+    // A Shift drag on key's row from beat t0 to t1 (#5326), let go or not
+    function testRepeat(t0, t1, key, done) {
+        if (drums || mode !== "") return false
+        sel = []
+        repeatBegin(t0 * ppb, yOf(key))
+        repeatTo(t1 * ppb)
+        if (done) repeatEnd()
+        return true
     }
     function testChord(t, key) {
         const i = drawChord(snapDown(t), key)
