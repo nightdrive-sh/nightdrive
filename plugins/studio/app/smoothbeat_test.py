@@ -98,6 +98,15 @@ class SmoothBeat(unittest.TestCase):
         self.assertLess(at[1], before[1], (before, at))
         self.assertLess(abs(at[1] - at[2]), 0.03, at)
 
+    def test_a_small_step_back_is_drawn_back_at_any_tempo(self):
+        # ← goes to the grid step before, which may be near: a stall until the song caught up showed (review)
+        for bps, back in ((2, 0.11), (2, 0.07), (0.5, 0.09)):
+            frames = run('sim(5, [[0, {"bps": %s}], [3.0, {"back": %s}]])' % (bps, back))
+            after = [f for f in frames if f[0] >= 3.0 + 1 / 30 + 0.02]
+            # Never more than 40 ms of the song ahead of it
+            ahead = max(d - t for _, d, t in after)
+            self.assertLess(ahead, bps * 0.04, (bps, back, ahead))
+
     def test_stopped_it_shows_the_marker(self):
         frames = run('sim(3, [[2.0, "stop"]])')
         self.assertTrue(all(d == 3 for t, d, _ in frames if t >= 2.0))

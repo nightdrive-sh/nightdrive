@@ -12,8 +12,8 @@ var MIN_SPAN = 0.15    // and only once they span this much; before that the las
 var AHEAD = 0.1        // at most this far past the last pos (it may be late, or playing may have stopped)
 var PULL = 0.08        // the drawn beat closes on where the song is with this time constant
 var JUMP = 0.25        // a pos this many beats from where the song was expected to be is a jump, drawn at once
-var BACK = 0.1         // and one this far behind it (← a grid step while playing): never drawn back otherwise
-var LATE = 0.06        // a pos handled this late (a busy window) is behind by as much, and isn't one
+var BACK = 0.02        // and one this far behind it (← to the grid step before, however near): never drawn back
+var LATE = 0.03        // otherwise; within this much of the song's time behind, a pos only came late, which it may
 
 function make() {
     return { playing: false, beat: 0, at: 0, rate: 0, seen: [], shown: 0, drawnAt: 0 }

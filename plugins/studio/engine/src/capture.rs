@@ -156,7 +156,11 @@ pub fn open(spec: InputSpec, rate: u32, clock: Arc<crate::engine::Shared>) -> Re
         let spec2 = spec.clone();
         let t = std::thread::spawn(move || alsa_input(&spec2, &s, &clock.clock, ready_tx));
         match ready_rx.recv_timeout(Duration::from_secs(5)) {
-            Ok(Ok(())) => t,
+            Ok(Ok(())) => {
+                // The input's PipeWire context may have raised RLIMIT_RTTIME's soft limit to the hard (rt.rs)
+                crate::rt::recap();
+                t
+            }
             Ok(Err(e)) => {
                 let _ = t.join();
                 return Err(e);

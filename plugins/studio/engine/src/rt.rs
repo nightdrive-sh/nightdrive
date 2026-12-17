@@ -29,6 +29,8 @@ const RTKIT_RTTIME_USEC: u64 = 200_000;
 /// The thread made real-time, for the SIGXCPU handler, and whether it has put it back
 static RT_TID: AtomicI32 = AtomicI32::new(0);
 static DEMOTED: AtomicBool = AtomicBool::new(false);
+/// RLIMIT_RTTIME has been capped (cap_rttime): recap() keeps its soft limit under the hard one
+static CAPPED: AtomicBool = AtomicBool::new(false);
 
 /// The audio thread's id, set once by its first callback (0: not yet), and the outcome: -1 still asking, 0 normal
 /// priority, else the real-time priority it runs at
@@ -104,9 +106,12 @@ fn promote_when_ready(req: Arc<Request>) {
                 return;
             }
         }
-        // Said once on stderr should it be put back (the handler itself may not print)
+        // Said once on stderr should it be put back (the handler itself may not print). Meanwhile the soft limit is
+        // kept under the hard one: another PipeWire context opened in this process (an input armed) loads
+        // libpipewire-module-rt, which sets both to rtkit's most (review)
         while !DEMOTED.load(Ordering::Relaxed) {
             std::thread::sleep(Duration::from_secs(1));
+            recap();
         }
         eprintln!("nightstudio-engine: the audio thread ran without a pause too long: back at normal priority");
     });
@@ -188,13 +193,29 @@ fn cap_rttime(usec: u64) -> Result<(), String> {
         return Err("getrlimit failed".into());
     }
     let (cur, max) = capped(lim.rlim_cur, lim.rlim_max, usec as libc::rlim_t);
-    let cur = cur.min(max / 2);
-    let lim = libc::rlimit { rlim_cur: cur, rlim_max: max };
+    let lim = libc::rlimit { rlim_cur: cur.min(max / 2), rlim_max: max };
     // SAFETY: as above; lowering a limit needs no privilege
     if unsafe { libc::setrlimit(libc::RLIMIT_RTTIME, &lim) } != 0 {
         return Err(format!("setrlimit RLIMIT_RTTIME: {}", std::io::Error::last_os_error()));
     }
+    CAPPED.store(true, Ordering::Relaxed);
     Ok(())
+}
+
+/// The soft limit back under half the hard one, should something in the process (PipeWire's module-rt) have raised it;
+/// nothing before RLIMIT_RTTIME has been capped
+pub fn recap() {
+    if !CAPPED.load(Ordering::Relaxed) {
+        return;
+    }
+    let mut lim = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: lim is a valid rlimit to fill, then a lowered copy of it
+    unsafe {
+        if libc::getrlimit(libc::RLIMIT_RTTIME, &mut lim) == 0 && lim.rlim_cur > lim.rlim_max / 2 {
+            lim.rlim_cur = lim.rlim_max / 2;
+            libc::setrlimit(libc::RLIMIT_RTTIME, &lim);
+        }
+    }
 }
 
 /// The soft and hard limits brought down to `cap` (RLIM_INFINITY is the largest value, so min does it)
@@ -245,6 +266,28 @@ mod tests {
         assert_eq!(r.priority(), 0);
         go.send(()).unwrap();
         t.join().unwrap();
+    }
+
+    #[test]
+    fn a_soft_limit_raised_by_pipewire_is_brought_down_again() {
+        // module-rt sets soft = hard (both rtkit's most) when a context opens; recap puts soft back at half. Only
+        // this test process's own limit, which other tests don't read.
+        cap_rttime(RTKIT_RTTIME_USEC).unwrap();
+        let get = || {
+            let mut l = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+            // SAFETY: as cap_rttime
+            unsafe { libc::getrlimit(libc::RLIMIT_RTTIME, &mut l) };
+            (l.rlim_cur, l.rlim_max)
+        };
+        // At most rtkit's 200 ms hard (lower where the machine's limit already was), soft half of it
+        let (cur, max) = get();
+        assert!(max <= 200_000 && cur == max / 2, "{cur} {max}");
+        let raised = libc::rlimit { rlim_cur: max, rlim_max: max };
+        // SAFETY: raising soft up to hard needs no privilege
+        assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_RTTIME, &raised) }, 0);
+        assert_eq!(get(), (max, max));
+        recap();
+        assert_eq!(get(), (max / 2, max));
     }
 
     #[test]
