@@ -44,6 +44,11 @@ pub enum Cmd {
         track: u32,
         key: u8,
     },
+    /// A keyboard's mod wheel (CC 1), 0–1, to the track it plays (#5364)
+    Wheel {
+        track: u32,
+        value: f32,
+    },
     /// The metronome (#5300): a click on each beat while playing, at a volume 0–1. Only the live engine is sent it, so
     /// an export (render.rs) never has one.
     Metronome {

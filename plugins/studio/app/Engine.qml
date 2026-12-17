@@ -15,7 +15,7 @@ Item {
     property real startedAt: 0
     property int quickEnds: 0
     // The protocol this window speaks (engine/docs/protocol.md › Its version): raised with PROTOCOL in engine/src/serve.rs
-    readonly property int protocol: 9
+    readonly property int protocol: 10
 
     property bool ready: false
     // The engine's protocol differs (0 from one older than the version, #5184): built before an update, it would misread

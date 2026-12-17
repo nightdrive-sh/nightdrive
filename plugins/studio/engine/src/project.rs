@@ -232,7 +232,7 @@ fn default_vel() -> u8 {
 /// The synth's controls, as the window shows them: each 0–1 and named for what it does to the sound, not for the
 /// circuit underneath (synth_map.rs turns them into oscillators, filter and envelopes).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct SynthParams {
     /// Sine → triangle → saw → square
     pub wave: f32,
@@ -255,6 +255,70 @@ pub struct SynthParams {
     #[serde(deserialize_with = "int")]
     pub octave: i32,
     pub mono: bool,
+    // The rows' knobs (#5364, synth_rows.rs), each 0–1 and set outright; one left out (null, or a song from before them)
+    // is where the macros above put it. In the song as camelCase (ampRise, cutRest …).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amp_rise: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amp_fall: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amp_hold: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amp_tail: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amp_wobble: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amp_speed: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_rest: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_edge: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_peak: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_rise: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_fall: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_wobble: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_speed: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut_follow: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pitch_bend: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pitch_slide: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pitch_wobble: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pitch_speed: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pitch_fade: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tone_shift: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tone_over: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tone_grit: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tone_noise: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width_voices: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width_detune: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width_spread: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width_wobble: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width_speed: Option<f32>,
+    /// Harder playing makes it louder, and brighter (the filter's envelope opens further)
+    pub vel_loud: bool,
+    pub vel_bright: bool,
+    /// What the mod wheel does: 0 vibrato, 1 brighter, 2 wider
+    #[serde(deserialize_with = "int")]
+    pub wheel: u8,
 }
 
 impl Default for SynthParams {
@@ -272,6 +336,37 @@ impl Default for SynthParams {
             glide: 0.0,
             octave: 0,
             mono: false,
+            amp_rise: None,
+            amp_fall: None,
+            amp_hold: None,
+            amp_tail: None,
+            amp_wobble: None,
+            amp_speed: None,
+            cut_rest: None,
+            cut_edge: None,
+            cut_peak: None,
+            cut_rise: None,
+            cut_fall: None,
+            cut_wobble: None,
+            cut_speed: None,
+            cut_follow: None,
+            pitch_bend: None,
+            pitch_slide: None,
+            pitch_wobble: None,
+            pitch_speed: None,
+            pitch_fade: None,
+            tone_shift: None,
+            tone_over: None,
+            tone_grit: None,
+            tone_noise: None,
+            width_voices: None,
+            width_detune: None,
+            width_spread: None,
+            width_wobble: None,
+            width_speed: None,
+            vel_loud: true,
+            vel_bright: true,
+            wheel: 0,
         }
     }
 }

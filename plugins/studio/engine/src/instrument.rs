@@ -18,6 +18,8 @@ pub trait Instrument: Send {
     fn set_sound(&mut self, _p: &SoundParams) {}
     /// The FM synth's controls
     fn set_fm(&mut self, _p: &FmParams) {}
+    /// The mod wheel, 0–1 (only the synth does anything with it, #5364)
+    fn wheel(&mut self, _v: f32) {}
 }
 
 /// A track's instrument, built anew when its kind, kit or program changes (Track::instrument_key). Without the

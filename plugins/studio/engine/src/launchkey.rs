@@ -46,6 +46,10 @@ const PAD_MODE: u8 = 3;
 const SETTLE: Duration = Duration::from_millis(1500);
 const TRACK_LEFT: u8 = 103;
 const TRACK_RIGHT: u8 = 102;
+/// ▲ and ▼ by the pads (the guide's "Up/Down arrows"; their numbers not yet read from a device): the synth's row above or
+/// below (#5364), which nothing else in Studio uses
+const ARROW_UP: u8 = 106;
+const ARROW_DOWN: u8 = 107;
 const SHIFT: u8 = 108;
 /// The Drum layout's notes, which the Session layout's pads play instead (left to right): the pads play the drums in
 /// either layout, should the user pick Session on the keyboard
@@ -92,6 +96,8 @@ impl DawPort {
                 TRACK_RIGHT if self.shift => Button::NextEffect,
                 TRACK_LEFT => Button::PrevTrack,
                 TRACK_RIGHT => Button::NextTrack,
+                ARROW_UP => Button::RowUp,
+                ARROW_DOWN => Button::RowDown,
                 // In the window's log, so a button that does nothing can be told by its number (Click on a 25, #5300)
                 _ => {
                     eprintln!("nightstudio-engine: Launchkey button CC {cc} does nothing in Studio");
@@ -398,6 +404,8 @@ mod tests {
         assert_eq!(button(&[0xb0, 108, 127]), None, "Shift down");
         assert_eq!(button(&[0xbf, 115, 127]), Some(Button::Restart));
         assert_eq!(button(&[0xbf, 103, 127]), Some(Button::PrevEffect), "Shift ◀");
+        assert_eq!(button(&[0xbf, 106, 127]), Some(Button::RowUp), "▲ by the pads");
+        assert_eq!(button(&[0xbf, 107, 127]), Some(Button::RowDown), "▼ by the pads");
         assert_eq!(button(&[0xbf, 102, 127]), Some(Button::NextEffect), "Shift ▶");
         assert_eq!(button(&[0xb0, 108, 0]), None, "Shift up");
         assert_eq!(button(&[0xbf, 115, 127]), Some(Button::Play));

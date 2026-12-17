@@ -62,6 +62,9 @@ mod serve;
 mod signals;
 mod synth;
 mod synth_map;
+mod synth_rows;
+#[cfg(test)]
+mod synth_rows_test;
 mod take;
 #[cfg(test)]
 mod volume_sweep_test;

@@ -1,8 +1,10 @@
 // The synth's few plain-word controls (project::SynthParams: Wave, Bright, Shape, Length, Width, Motion, Bite) turned
 // into the many numbers a subtractive synth runs on. This mapping is the synth's design: each control moves several
 // parameters together the way a sound designer would, so any setting sounds like an instrument and none needs another
-// to make sense.
+// to make sense. The rows' knobs (#5364, synth_rows.rs) then set any of those numbers outright: a song or preset with
+// none plays exactly as the macros make it.
 use crate::project::SynthParams;
+use crate::synth_rows;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Mapped {
@@ -22,13 +24,37 @@ pub struct Mapped {
     /// The filter's own envelope: how many octaves it opens at the note's start, and how fast it closes
     pub fenv_oct: f32,
     pub fenv_decay: f32,
-    pub lfo_hz: f32,
-    pub vibrato_cents: f32,
+    /// The filter's own attack (it opens over this, then closes over fenv_decay)
+    pub fenv_attack: f32,
+    /// Each row's wobble (an LFO of its own: the macros run the vibrato's and the filter's at one rate, in step)
+    pub filter_hz: f32,
     pub lfo_filter_oct: f32,
+    pub vib_hz: f32,
+    pub vibrato_cents: f32,
+    /// The vibrato's fade in from the note's start, in seconds (0: at once)
+    pub vib_fade: f32,
+    /// Tremolo: how deep (0–1 of the level) and how fast
+    pub trem_depth: f32,
+    pub trem_hz: f32,
+    /// The pitch a note starts off by (semitones) and the time it slides home in
+    pub bend: f32,
+    pub bend_time: f32,
+    /// How far the wave moves over the note (−1–1 of Wave's range) and over how long
+    pub shift: f32,
+    pub shift_time: f32,
+    pub noise: f32,
+    /// The voice swinging left and right: how far (0–1) and how fast
+    pub pan_wobble: f32,
+    pub pan_hz: f32,
     pub drive: f32,
     pub glide: f32,
     pub octave: i32,
     pub mono: bool,
+    /// Harder playing: louder, and the filter's envelope opening further
+    pub vel_amp: bool,
+    pub vel_bright: bool,
+    /// What the mod wheel does: 0 vibrato, 1 brighter, 2 wider
+    pub wheel: u8,
 }
 
 pub const MAX_UNISON: usize = 5;
@@ -54,7 +80,8 @@ pub fn map(p: &SynthParams) -> Mapped {
         (0.005 + 1.2 * u * u * m.sqrt(), 0.5 * m, 1.0 - 0.25 * u, (0.3 + 1.7 * u) * m)
     };
 
-    Mapped {
+    let lfo_hz = 0.4 + motion * 5.5;
+    let mut m = Mapped {
         wave: c(p.wave),
         unison: (1 + (width * 4.0).round() as usize).min(MAX_UNISON),
         detune_cents: width * 22.0,
@@ -71,12 +98,29 @@ pub fn map(p: &SynthParams) -> Mapped {
         release,
         fenv_oct: bite * 4.5,
         fenv_decay: lerp(0.08, 0.6, length),
-        lfo_hz: 0.4 + motion * 5.5,
-        vibrato_cents: motion.powf(1.5) * 25.0,
+        fenv_attack: attack.min(0.05),
+        filter_hz: lfo_hz,
         lfo_filter_oct: motion * 2.0,
+        vib_hz: lfo_hz,
+        vibrato_cents: motion.powf(1.5) * 25.0,
+        vib_fade: 0.0,
+        trem_depth: 0.0,
+        trem_hz: lfo_hz,
+        bend: 0.0,
+        bend_time: 0.08,
+        shift: 0.0,
+        shift_time: 1.0,
+        noise: 0.0,
+        pan_wobble: 0.0,
+        pan_hz: lfo_hz,
         drive: 1.0 + bite * bite * 8.0,
         glide: c(p.glide).powi(2) * 0.4,
         octave: p.octave.clamp(-3, 3),
         mono: p.mono,
-    }
+        vel_amp: p.vel_loud,
+        vel_bright: p.vel_bright,
+        wheel: p.wheel.min(2),
+    };
+    synth_rows::apply(p, &mut m);
+    m
 }

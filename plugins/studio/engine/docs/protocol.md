@@ -21,6 +21,15 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 - `kind` is `synth` (Studio's synth, its controls in `synth`), `drums` (`kit`: `808`, `909`, `lofi`, or `gm:N` for the
   SoundFont's drum kit N), `sampled` (`program`: a General MIDI program, 0–127, its knobs in `sound`) or `fm` (Studio's
   FM synth, its controls in `fm`).
+- `synth`, a synth track's controls: the macros, each 0–1 (`wave`, `bright`, `shape`, `length`, `width`, `motion`,
+  `bite`, `sub`, `resonance`, `glide`), `octave` (−3 to 3) and `mono`, which `synth_map.rs` turns into the synth's
+  numbers; then the rows' knobs (#5364, `synth_rows.rs`), each 0–1 and left out until turned, which set one of those
+  numbers outright: `ampRise`, `ampFall`, `ampHold`, `ampTail`, `ampWobble`, `ampSpeed` (Loudness), `cutRest`,
+  `cutEdge`, `cutPeak`, `cutRise`, `cutFall`, `cutWobble`, `cutSpeed`, `cutFollow` (Brightness), `pitchBend`,
+  `pitchSlide`, `pitchWobble`, `pitchSpeed`, `pitchFade` (Pitch), `toneShift`, `toneOver`, `toneGrit`, `toneNoise`
+  (Tone), `widthVoices`, `widthDetune`, `widthSpread`, `widthWobble`, `widthSpeed` (Width); and `velLoud`, `velBright`
+  (true: harder playing is louder, brighter) and `wheel` (what the mod wheel does: 0 vibrato, 1 brighter, 2 wider).
+  A song without the rows' knobs plays as it did before them, to the bit.
 - `fm`, an FM track's controls, each 0–1 but `octave`: `tone` (0.3, soft to metallic), `shape` (0.12, struck to held to
   swelling), `bell` (0, harmonic to bell-like), `length` (0.55), `bite` (0.55, the attack's hardness), `width` (0.35),
   `motion` (0.25, vibrato and tremolo), `glide` (0), `octave` (0, −3 to 3) and `mono` (false). Left out, a key is at
@@ -89,8 +98,8 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"ev": "ready", "protocol", "audio": {"ok", "device" or "error"}, "sampleRate", "soundfont", "soundfontPath", "soundfontOwn", "kits": [{id, name}], "drumRows": [{key, name}], "programs": [128 names]}` | At start. `protocol` is this protocol's version (below). `soundfont` is its name, `soundfontPath` its file as found, `soundfontOwn` true for one chosen (`STUDIO_SOUNDFONT` or Studio's folder) rather than the system's. Without a SoundFont both are null, `programs` is empty and the sampled kits are left out |
 | `{"ev": "soundfont", "soundfont", "soundfontPath", "soundfontOwn", "kits", "programs"}` | The answer to `soundfont`, as in `ready` |
 | `{"ev": "pos", "beat", "playing", "peak", "levels"}` | ~30 times a second while playing (and once after), and when something sounds. `peak` is the loudest sample since the last one; `levels` the same for each track after its volume and pan, by its id (`{"3": 0.42}`), for the first 32 tracks |
-| `{"ev": "midi", "type": "on"/"off"/"cc", "ch", "key", "vel", "cc", "value", "track", "beat"}` | A MIDI keyboard's key, pad or knob. Its notes have already been played on `track`; `beat` is where the song was |
-| `{"ev": "midi", "type": "button", "button"}` | A control surface's button (a Launchkey MK3's, in the DAW mode the engine puts it in): `play` (play or stop), `stop`, `record`, `restart`, `prevTrack`, `nextTrack`, `prevEffect`, `nextEffect` (Shift + Track ◀ ▶), `click` (the metronome on or off) |
+| `{"ev": "midi", "type": "on"/"off"/"cc", "ch", "key", "vel", "cc", "value", "track", "beat"}` | A MIDI keyboard's key, pad or knob. Its notes have already been played on `track`, and a mod wheel (CC 1 that isn't one of its knobs) turned there (the synth's `wheel`); `beat` is where the song was |
+| `{"ev": "midi", "type": "button", "button"}` | A control surface's button (a Launchkey MK3's, in the DAW mode the engine puts it in): `play` (play or stop), `stop`, `record`, `restart`, `prevTrack`, `nextTrack`, `prevEffect`, `nextEffect` (Shift + Track ◀ ▶), `click` (the metronome on or off), `rowUp`, `rowDown` (▲ ▼ by the pads: the synth's row above or below) |
 | `{"ev": "midiPorts", "ports": [names]}` | The MIDI inputs connected, when that changes (checked every 2 s) |
 | `{"ev": "loaded", "path", "project"}` | A song read |
 | `{"ev": "saved", "path"}`, `{"ev": "exported", "path"}` | Done |
@@ -130,7 +139,7 @@ records a real source under the null output instead.
 
 ## Its version
 
-`protocol` in `ready` is a number, now 9 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording; 9: `track` without `notes`), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 10 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording; 9: `track` without `notes`; 10: the synth's rows, `rowUp` and `rowDown`), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

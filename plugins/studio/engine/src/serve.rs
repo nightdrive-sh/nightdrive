@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 
 // The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
 // they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
-pub const PROTOCOL: u32 = 9;
+pub const PROTOCOL: u32 = 10;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -280,11 +280,17 @@ fn on_midi(
             )
         }
         MidiMsg::Cc { ch, cc, value, knob } => {
-            (None, json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value, "knob": knob}))
+            // A mod wheel (CC 1 where it isn't one of the keyboard's knobs) goes to the track the keys play (#5364)
+            let wheel = (cc == MOD_WHEEL && knob.is_none())
+                .then(|| to(false).map(|track| Cmd::Wheel { track, value: value as f32 / 127.0 }))
+                .flatten();
+            (wheel, json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value, "knob": knob}))
         }
         MidiMsg::Button(b) => (None, json!({"ev": "midi", "type": "button", "button": b.name()})),
     }
 }
+
+const MOD_WHEEL: u8 = 1;
 
 /// The track a MIDI note plays: a pad (midi::parse) the first drum track, any key on any channel the picked track
 fn route(pad: bool, target: Option<u32>, drum_target: Option<u32>) -> Option<u32> {

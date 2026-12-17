@@ -267,6 +267,11 @@ impl Engine {
                     t.inst.note_off(key);
                 }
             }
+            Cmd::Wheel { track, value } => {
+                if let Some(t) = self.find(track) {
+                    t.inst.wheel(value);
+                }
+            }
             Cmd::Metronome { on, volume } => {
                 self.metronome = on.then_some(volume.clamp(0.0, 1.0));
                 if !on {
