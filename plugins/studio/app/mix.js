@@ -1,7 +1,7 @@
 .pragma library
 
-// A track's mix controls, shared by the track panel's MixStrip and the Mixer page's columns (#5322), so both show and
-// set the same values the same way. Each knob's 0–1 is mapped onto its value's own range (volume goes past 1 for a
+// A track's mix controls, shared by the bottom panel's volume and pan (TrackLevel.qml, #5365) and the Mixer page's
+// columns (#5322), so both show and set the same values the same way. Each knob's 0–1 is mapped onto its value's own range (volume goes past 1 for a
 // little headroom).
 const LIST = [
     { k: "volume", label: "Volume", reset: 0.8, min: 0, max: 1.2 },

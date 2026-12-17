@@ -64,6 +64,9 @@ Item {
     property bool showSongs: false
     // The bottom panel's page: the picked track's sound, its effects (#5299), or every track's mix (#5322)
     property string panelPage: "sound"
+    // The bottom panel's height: what the synth's rows need (#5364), a little more in a tall window, the roll keeping
+    // the rest
+    readonly property int panelHeight: Math.round(Math.max(330, Math.min(430, height * 0.44)))
     readonly property bool effectsPage: panelPage === "effects"
     readonly property bool mixerPage: panelPage === "mixer"
     property string pageBeforeMixer: "sound"  // where x goes back to from the Mixer
@@ -296,99 +299,107 @@ Item {
 
     // ---- The window
 
-    RowLayout {
+    // The track list and the roll over the bottom panel, which takes the window's whole width (#5365): its pages have
+    // the room the sidebar's column would leave empty under the list
+    ColumnLayout {
         id: content
         anchors.fill: parent
         spacing: 0
-        AppPointer { c: studio.look }
-
-        TrackList {
-            id: trackList
-            Layout.preferredWidth: 210
-            c: studio.look
-            tracks: studio.project ? studio.project.tracks : []
-            picked: song.picked
-            midiPorts: studio.engine.midiPorts
-            recording: studio.recording
-            armed: takes.armed
-            onPick: i => { song.pick(i); studio.forceActiveFocus() }
-            onRename: (i, name) => { song.setTrack(i, { name: name }); studio.forceActiveFocus() }
-            onAdd: kind => song.addTrack(kind)
-            onMenu: (row, pos, i) => trackMenu.openAt(row, pos, i)
-            onUnhide: i => { studio.toggleHidden(i); studio.forceActiveFocus() }
-        }
-
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
+            AppPointer { c: studio.look }
 
-            Transport {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 62
+            TrackList {
+                id: trackList
+                Layout.preferredWidth: 210
                 c: studio.look
-                project: studio.project
-                beat: studio.engine.playing ? studio.engine.beat : studio.marker
-                playing: studio.engine.playing
+                tracks: studio.project ? studio.project.tracks : []
+                picked: song.picked
+                midiPorts: studio.engine.midiPorts
                 recording: studio.recording
-                canRecord: studio.engine.midiPorts.length > 0 || takes.canRecord
-                grid: studio.grid
-                onPlay: studio.play()
-                onStop: studio.stop()
-                onRestart: studio.restart()
-                onRecord: studio.record()
-                metronome: studio.metronome
-                metronomeVolume: studio.metronomeVolume
-                onToggleMetronome: studio.toggleMetronome()
-                onSetMetronomeVolume: v => prefs.set({ metronomeVolume: v })
-                onSetGrid: g => studio.grid = g
-                onOpenScale: studio.showScale = true
-                onOpenSettings: studio.showSettings = true
-                onOpenSongs: studio.openSongs()
-                onExportSong: studio.exportSong()
-                onUndo: song.undo()
-                onRedo: song.redo()
+                armed: takes.armed
+                onPick: i => { song.pick(i); studio.forceActiveFocus() }
+                onRename: (i, name) => { song.setTrack(i, { name: name }); studio.forceActiveFocus() }
+                onAdd: kind => song.addTrack(kind)
+                onMenu: (row, pos, i) => trackMenu.openAt(row, pos, i)
+                onUnhide: i => { studio.toggleHidden(i); studio.forceActiveFocus() }
             }
 
-            // The song's sections over the roll's or the lane's bar numbers (#5329)
-            SectionStrip {
-                id: sectionStrip
-                Layout.fillWidth: true
-                Layout.preferredHeight: 26
-                c: studio.look
-                song: song
-                view: studio.audioTrack ? editView.lane : editView.roll
-                leftW: studio.audioTrack ? editView.lane.gutterW : editView.roll.keysW
-                onPicked: (s, e) => { studio.seek(s); if (!studio.audioTrack) editView.roll.selectRange(s, e); studio.forceActiveFocus() }
-                onTold: text => studio.say(text)
-                onLoopSet: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
-                // A clip picked by its index would be another after a move cut and sorted the clips
-                onArranged: editView.lane.sel = -1
-                onFinished: studio.forceActiveFocus()
-            }
-
-            // The pencil's roll, or an audio track's lane, and the message line (EditView.qml)
-            EditView {
-                id: editView
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                studio: studio; song: song; takes: takes
-            }
+                spacing: 0
 
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: c.divider }
+                Transport {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 62
+                    c: studio.look
+                    project: studio.project
+                    beat: studio.engine.playing ? studio.engine.beat : studio.marker
+                    playing: studio.engine.playing
+                    recording: studio.recording
+                    canRecord: studio.engine.midiPorts.length > 0 || takes.canRecord
+                    grid: studio.grid
+                    onPlay: studio.play()
+                    onStop: studio.stop()
+                    onRestart: studio.restart()
+                    onRecord: studio.record()
+                    metronome: studio.metronome
+                    metronomeVolume: studio.metronomeVolume
+                    onToggleMetronome: studio.toggleMetronome()
+                    onSetMetronomeVolume: v => prefs.set({ metronomeVolume: v })
+                    onSetGrid: g => studio.grid = g
+                    onOpenScale: studio.showScale = true
+                    onOpenSettings: studio.showSettings = true
+                    onOpenSongs: studio.openSongs()
+                    onExportSong: studio.exportSong()
+                    onUndo: song.undo()
+                    onRedo: song.redo()
+                }
 
-            BottomPanel {
-                id: bottomPanel
-                Layout.fillWidth: true
-                Layout.fillHeight: false
-                Layout.preferredHeight: 236
-                Layout.maximumHeight: 236
-                Layout.margins: 16
-                studio: studio
-                song: song
-                recorder: recorder
-                takes: takes
+                // The song's sections over the roll's or the lane's bar numbers (#5329)
+                SectionStrip {
+                    id: sectionStrip
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 26
+                    c: studio.look
+                    song: song
+                    view: studio.audioTrack ? editView.lane : editView.roll
+                    leftW: studio.audioTrack ? editView.lane.gutterW : editView.roll.keysW
+                    onPicked: (s, e) => { studio.seek(s); if (!studio.audioTrack) editView.roll.selectRange(s, e); studio.forceActiveFocus() }
+                    onTold: text => studio.say(text)
+                    onLoopSet: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
+                    // A clip picked by its index would be another after a move cut and sorted the clips
+                    onArranged: editView.lane.sel = -1
+                    onFinished: studio.forceActiveFocus()
+                }
+
+                // The pencil's roll, or an audio track's lane, and the message line (EditView.qml)
+                EditView {
+                    id: editView
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    studio: studio; song: song; takes: takes
+                }
             }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: c.divider }
+
+        BottomPanel {
+            id: bottomPanel
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            Layout.preferredHeight: studio.panelHeight
+            Layout.maximumHeight: studio.panelHeight
+            Layout.margins: 16
+            Layout.topMargin: 8
+            studio: studio
+            song: song
+            recorder: recorder
+            takes: takes
         }
     }
 

@@ -1,13 +1,15 @@
 import QtQuick
 import QtQuick.Layouts
 import qs
+import "TrackColors.js" as TrackColors
 
-// The picked track's sound, and its place in the mix. Fitted to the window's width (#5350): the page tabs at the left
-// and the track's mix (MixStrip) at the right stay whole, and the page between them gives way, narrower, its lists
-// narrower and its knobs wrapping into a column that scrolls up and down (VScroll.qml). Only when even the narrowest
-// page doesn't fit (a window under ~800 px) does the whole panel scroll sideways, by the wheel, a touchpad or the bar
-// under it (HScroll.qml). Its Mixer page (#5322) is every track's mix instead, which scrolls by itself. Its own file
-// (#5322), out of Studio.qml, which lays it out under the roll.
+// The picked track's sound, its effects and every track's mix, under the roll and the track list: the window's whole
+// width (#5365). Its pages are tabs over it (PanelTabs.qml), beside the picked track's name, and at the right of that
+// line the track's volume and pan (TrackLevel.qml); the rest of the track's mix is on the Mixer page. Fitted to the
+// window's width (#5350): the page gives way, its lists narrower and its knobs wrapping into a column that scrolls up
+// and down (VScroll.qml), and only when even the narrowest page doesn't fit does it scroll sideways, by the wheel, a
+// touchpad or the bar under it (HScroll.qml). The Mixer page scrolls by itself. Its own file (#5322), out of
+// Studio.qml, which lays it out under the roll.
 Item {
     id: bottom
     required property Item studio
@@ -22,16 +24,61 @@ Item {
     // Tighter in a narrow window, so the page between keeps what room there is
     readonly property bool narrow: width < 900
     readonly property int gap: narrow ? 14 : 22
-    // The page shown, for its narrowest (each page's minWidth): the panel scrolls sideways under the tabs, the page
-    // at its narrowest and the mix
+    // The page shown, for its narrowest (each page's minWidth): the panel scrolls sideways under the tabs' line once
+    // the page is at its narrowest
     readonly property Item page: [effectsPanel, synthPage, fmPage, pickerPage, audioPage].find(p => p.visible) || null
-    readonly property int minWidth: tabs.width + gap + (page ? page.minWidth : 0) + (gap * 2 + 1 + strip.implicitWidth)
+    readonly property int minWidth: page ? page.minWidth : 0
     function scrollBy(dx) { hbar.scrollBy(dx) }
     function scrollTo(x) { hbar.scrollTo(x) }
+
+    // The tabs' line: the track, its pages, and its volume and pan at the right
+    Item {
+        id: head
+        width: parent.width; height: 34
+        Row {
+            spacing: 26
+            height: parent.height
+            Row {
+                visible: !bottom.narrow && studio.track !== null
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 10; height: 10; radius: 5
+                    color: studio.track ? TrackColors.of(bottom.c.primary, studio.track.id) : "transparent"
+                }
+                Text {
+                    width: Math.min(implicitWidth, 160); elide: Text.ElideRight
+                    text: studio.track ? studio.track.name : ""
+                    font.family: bottom.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
+                    color: bottom.c.title
+                }
+            }
+            PanelTabs {
+                id: tabs
+                c: bottom.c
+                page: studio.panelPage
+                count: studio.track && studio.track.effects ? studio.track.effects.length : 0
+                onPicked: p => studio.showPage(p)
+            }
+        }
+        TrackLevel {
+            anchors.right: parent.right
+            visible: !studio.mixerPage && studio.track !== null
+            c: bottom.c
+            narrow: bottom.narrow
+            track: studio.track
+            peak: visible && studio.track ? studio.engine.levels[studio.track.id] || 0 : 0
+            onEdit: changes => bottom.song.setTrack(bottom.song.picked, changes)
+            onStarted: bottom.song.beginGesture()
+            onFinished: bottom.song.endGesture()
+        }
+    }
 
     Flickable {
         id: flick
         anchors.fill: parent
+        anchors.topMargin: head.height + 10
         contentWidth: studio.mixerPage ? width : Math.max(width, bottom.minWidth)
         contentHeight: height
         clip: true
@@ -43,16 +90,6 @@ Item {
             height: flick.height
             spacing: bottom.gap
 
-            // Sound | Effects (#5299) | Mixer (#5322)
-            PanelTabs {
-                id: tabs
-                width: bottom.narrow ? 84 : 92
-                Layout.alignment: Qt.AlignTop
-                c: studio.look
-                page: studio.panelPage
-                count: studio.track && studio.track.effects ? studio.track.effects.length : 0
-                onPicked: p => studio.showPage(p)
-            }
             MixerPanel {
                 visible: studio.mixerPage
                 Layout.fillWidth: true; Layout.fillHeight: true
@@ -139,23 +176,6 @@ Item {
                 takes: bottom.takes
                 track: studio.track
                 onEdit: changes => bottom.song.setTrack(bottom.song.picked, changes)
-            }
-            Rectangle { visible: !studio.mixerPage; Layout.fillHeight: true; Layout.preferredWidth: 1; color: c.divider }
-            MixStrip {
-                id: strip
-                objectName: "mixStrip"
-                narrow: bottom.narrow
-                visible: !studio.mixerPage
-                Layout.fillWidth: false
-                Layout.preferredWidth: implicitWidth
-                // At the top, so its knobs' tops are on one line with the sound's (a layout of no filling
-                // child is only its own height, and was centred)
-                Layout.alignment: Qt.AlignTop
-                c: studio.look
-                track: studio.track
-                onEdit: changes => bottom.song.setTrack(bottom.song.picked, changes)
-                onStarted: bottom.song.beginGesture()
-                onFinished: bottom.song.endGesture()
             }
         }
     }
