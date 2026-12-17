@@ -85,17 +85,23 @@ Item {
         })
     }
 
-    // To the trash at once, with Undo (as Files' ⌘⌫): its WAV goes with it. The open song is let go first and another
+    // To the trash at once, with Undo (as Files' ⌘⌫): its WAV and the takes only it uses go with it. The open song is let go first and another
     // opens in its place (the newest left, or a new one when none is)
     function trash(path) {
         const open = path === song.path
+        // A take being recorded into it lands in the song first, so it goes along too, not left behind unused
+        const takes = studio.audioTakes
+        if (open && takes && takes.busy) { if (takes.recording) studio.stop(); takes.finish(() => files.trash(path)); return }
         const name = nameOf(path)
+        // Another song open: its last edit on disk first, and every take it may still need (Undo, Revert) kept
+        if (!open) song.flush()
+        const keep = open ? [] : filesInUse()
         if (open) {
             if (studio.recording) studio.stop()
             song.saveTimer.stop()
             song.path = ""
         }
-        run(["trash", path], r => {
+        run(keep.reduce((a, f) => a.concat(["--keep", f]), ["trash", path]), r => {
             // Still held: no other song was opened or made meanwhile, which stays open then
             const held = open && song.path === ""
             if (!r) {
@@ -112,6 +118,15 @@ Item {
             const undo = ids.length === r.items.length
             studio.toast.show("Moved " + name + " to the trash", undo ? { action: "Undo", run: () => files.restore(ids, open || opened ? path : "", path) } : {})
         })
+    }
+
+    // The clips' files the open song uses or can get back: now, in its undo and redo steps and as it was opened
+    function filesInUse() {
+        const seen = {}
+        const add = p => { for (const t of (p && p.tracks) || []) for (const c of t.clips || []) if (c.file) seen[c.file] = true }
+        add(song.project)
+        for (const s of song.undoStack.concat(song.redoStack, song.opened ? [song.opened] : [])) add(JSON.parse(s))
+        return Object.keys(seen)
     }
 
     // Undo: back where they were; a song that was open opens again, the one opened in its place saved first

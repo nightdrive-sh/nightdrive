@@ -3,7 +3,7 @@
 
     songfiles.py duplicate SONG          -> {"path", "name"}: "NAME copy.studio" beside it, its name inside too
     songfiles.py rename SONG NAME        -> {"path", "name"}: the file and the name inside, its WAV with it
-    songfiles.py trash SONG              -> {"items": [{"origin", "id"}]}: the song and its WAV, to the trash
+    songfiles.py trash SONG [--keep F]...-> {"items": [{"origin", "id"}]}: the song, its WAV and takes, to the trash
     songfiles.py restore ID...           -> {"paths": [...]}: back where they were
 
 Each prints one JSON line, or {"error": "..."} with exit 1. The window runs it only once the engine has done the
@@ -16,6 +16,15 @@ so it has no Undo (the trash still has it).
 
 A song's WAV is its Export, named for the song's name inside ("NAME.wav" beside it): it goes to the trash with the
 song, as a render of it is no use without it and Undo brings both back; a rename takes it along.
+
+A song's takes (#5338) are its audio clips' WAVs in the songs' folder's Audio/ (AudioTakes.qml records them there), a
+clip's file relative to the songs' folder. Trash takes those no other song's clips use (a duplicate shares them, as a
+take is never changed) along with the song, in the same items, so Undo brings them back too. A file outside Audio/ is
+never taken, nor any take while another song there can't be read: it might use it. --keep names a clip's file the
+window still needs though no song on disk has it (the open song's Undo or Revert brings it back: SongFiles.qml).
+
+Restore moves nothing unless all of it can go back: a song back without its take would play whatever was recorded
+under the take's name since (the name was free again).
 """
 import datetime
 import errno
@@ -77,6 +86,38 @@ def wav_of(song, project):
         if other != song and (wav_name(inner_name(other) or "") or other.stem) == stem:
             return None
     return wav
+
+
+def takes_of(folder, project):
+    """The resolved paths of the WAVs project's audio clips play, as the engine finds them (clips.rs: path)."""
+    found = set()
+    tracks = project.get("tracks") if isinstance(project, dict) else None
+    for t in tracks if isinstance(tracks, list) else []:
+        clips = t.get("clips") if isinstance(t, dict) else None
+        for c in clips if isinstance(clips, list) else []:
+            f = c.get("file") if isinstance(c, dict) else None
+            if isinstance(f, str) and f:
+                found.add((folder / f).resolve())
+    return found
+
+
+def own_takes(song, project, keep=()):
+    """The song's takes no other song in its folder uses, nor the window (keep): in the Audio folder, there, sorted
+    (the order trashed)."""
+    folder = song.parent
+    audio = (folder / "Audio").resolve()
+    mine = {p for p in takes_of(folder, project) if p.parent == audio and p.is_file()}
+    mine -= {(folder / k).resolve() for k in keep}
+    for other in folder.glob("*" + EXT):
+        if not mine:
+            break
+        if other == song:
+            continue
+        try:
+            mine -= takes_of(folder, read(other))
+        except (OSError, ValueError):
+            return []
+    return sorted(mine)
 
 
 def check_name(name):
@@ -184,13 +225,15 @@ def trash_one(path):
     return str(info_file)
 
 
-def trash(song):
+def trash(song, keep=()):
     try:
-        wav = wav_of(song, read(song))
+        project = read(song)
     except (OSError, ValueError):
-        wav = None
+        project = None
+    # An unreadable song goes alone: what it uses is unknown
+    along = [wav_of(song, project)] + own_takes(song, project, keep) if project is not None else []
     items = []
-    for p in [song] + ([wav] if wav else []):
+    for p in [song] + [p for p in along if p]:
         try:
             items.append({"origin": str(p), "id": trash_one(p)})
         except (OSError, subprocess.CalledProcessError) as e:
@@ -201,7 +244,7 @@ def trash(song):
 
 def restore(ids):
     trash = home_trash()
-    paths = []
+    found = []
     for i in ids:
         info_file = Path(i)
         # Only an info file of home's trash: an id is never a path elsewhere to move things from
@@ -216,6 +259,10 @@ def restore(ids):
             fail(f"Not in the trash: {info_file.stem}")
         if origin.exists():
             fail(f"There is a {origin.name} there already")
+        found.append((info_file, item, origin))
+    # All checked first: none goes back unless all can
+    paths = []
+    for info_file, item, origin in found:
         origin.parent.mkdir(parents=True, exist_ok=True)
         os.rename(item, origin)
         info_file.unlink()
@@ -228,12 +275,12 @@ def main(argv):
         duplicate(song_arg(argv[1]))
     elif len(argv) == 3 and argv[0] == "rename":
         rename(song_arg(argv[1]), argv[2])
-    elif len(argv) == 2 and argv[0] == "trash":
-        trash(song_arg(argv[1]))
+    elif len(argv) >= 2 and argv[0] == "trash" and len(argv) % 2 == 0 and all(a == "--keep" for a in argv[2::2]):
+        trash(song_arg(argv[1]), argv[3::2])
     elif len(argv) >= 2 and argv[0] == "restore":
         restore(argv[1:])
     else:
-        fail("usage: songfiles.py duplicate SONG | rename SONG NAME | trash SONG | restore ID...")
+        fail("usage: songfiles.py duplicate SONG | rename SONG NAME | trash SONG [--keep FILE]... | restore ID...")
 
 
 if __name__ == "__main__":

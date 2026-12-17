@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The load menu's song files (#5301): songfiles.py duplicates a song (the copy loads the same, under its own name),
-renames it with its WAV, moves it and its WAV to the trash (freedesktop's, in a throwaway XDG_DATA_HOME) and back.
+renames it with its WAV, moves it, its WAV and its own takes to the trash (freedesktop's, in a throwaway XDG_DATA_HOME) and back.
 SongFiles.qml, in Quickshell offscreen with a stub engine that saves slowly, trashes the open song only after a save
 sent just before it is done, so the save doesn't bring it back, and nothing saves it afterwards (quitting flushes).
 
@@ -121,6 +121,63 @@ class Files(unittest.TestCase):
         # The second can't come back over it
         self.assertIn("already", self.run_it("restore", r2["items"][0]["id"], ok=False)["error"])
 
+    def take(self, name):
+        audio = self.folder / "Audio"
+        audio.mkdir(exist_ok=True)
+        (audio / name).write_bytes(b"RIFF")
+        return audio / name
+
+    def with_clips(self, *files):
+        clips = [{"file": f, "start": 0, "offset": 0, "len": 1} for f in files]
+        return dict(SONG, tracks=SONG["tracks"] + [{"id": 2, "kind": "audio", "name": "Voice", "clips": clips}])
+
+    def test_trash_takes_the_songs_own_takes_and_undo_brings_them_back(self):
+        mine, shared = self.take("Tune - Voice.wav"), self.take("Tune - Gtr.wav")
+        unused = self.take("Old - Voice.wav")
+        outside = self.folder / "Loop.wav"
+        outside.write_bytes(b"RIFF")
+        # Two pieces of a split share a file; the copy shares one take; one clip is a WAV outside Audio/
+        src = self.song("Tune", self.with_clips("Audio/Tune - Voice.wav", "Audio/Tune - Voice.wav",
+                                                "Audio/Tune - Gtr.wav", "Loop.wav", "Audio/gone.wav"))
+        self.song("Tune copy", self.with_clips("Audio/Tune - Gtr.wav"))
+        r = self.run_it("trash", src)
+        self.assertEqual([i["origin"] for i in r["items"]], [str(src), str(mine)])
+        self.assertFalse(mine.exists())
+        self.assertTrue(shared.is_file())
+        self.assertTrue(unused.is_file())
+        self.assertTrue(outside.is_file())
+        self.run_it("restore", *[i["id"] for i in r["items"]])
+        self.assertTrue(src.is_file())
+        self.assertTrue(mine.is_file())
+
+    def test_a_take_the_window_keeps_stays(self):
+        take = self.take("Tune - Voice.wav")
+        src = self.song("Tune", self.with_clips("Audio/Tune - Voice.wav"))
+        self.assertEqual(len(self.run_it("trash", src, "--keep", "Audio/Tune - Voice.wav")["items"]), 1)
+        self.assertTrue(take.is_file())
+        self.run_it("trash", self.song("Tune"), "--oops", "x", ok=False)
+
+    def test_undo_brings_back_all_or_nothing(self):
+        take = self.take("Tune - Voice.wav")
+        src = self.song("Tune", self.with_clips("Audio/Tune - Voice.wav"))
+        r = self.run_it("trash", src)
+        # Another take recorded under the freed name meanwhile: the song stays in the trash with its take
+        take.write_bytes(b"RIFF new")
+        self.assertIn("already", self.run_it("restore", *[i["id"] for i in r["items"]], ok=False)["error"])
+        self.assertFalse(src.exists())
+        self.assertEqual(take.read_bytes(), b"RIFF new")
+        take.unlink()
+        self.run_it("restore", *[i["id"] for i in r["items"]])
+        self.assertTrue(src.is_file())
+        self.assertEqual(take.read_bytes(), b"RIFF")
+
+    def test_takes_stay_while_another_song_cant_be_read(self):
+        take = self.take("Tune - Voice.wav")
+        src = self.song("Tune", self.with_clips("Audio/Tune - Voice.wav"))
+        (self.folder / "Broken.studio").write_text("{", encoding="utf-8")
+        self.assertEqual(len(self.run_it("trash", src)["items"]), 1)
+        self.assertTrue(take.is_file())
+
     def test_restore_takes_only_home_trash_ids(self):
         other = self.root / "x.trashinfo"
         other.write_text("[Trash Info]\nPath=/tmp/x\n")
@@ -194,6 +251,10 @@ ShellRoot {
             root.out.opened = ""
             files.trash(c)
             song.open({ name: "B", tempo: 90, tracks: [{ id: 1, kind: "synth", notes: [] }] }, b)
+            // B gets a clip of D's take and loses it again: only its Undo has it now, so trashing D keeps the take
+            song.setClips(0, [{ file: "Audio/D - Voice.wav", start: 0, offset: 0, len: 1 }])
+            song.setClips(0, [])
+            files.trash(root.folder + "/D.studio")
         } else if (i === 2) {
             out.openedForC = out.opened
             out.pathAfterC = song.path
@@ -228,6 +289,10 @@ class Window(unittest.TestCase):
             (app / "shell.qml").write_text(SHELL, encoding="utf-8")
             (songs / "A.studio").write_text(json.dumps(dict(SONG, name="A")), encoding="utf-8")
             (songs / "B.studio").write_text(json.dumps(dict(SONG, name="B")), encoding="utf-8")
+            (songs / "Audio").mkdir()
+            (songs / "Audio/D - Voice.wav").write_bytes(b"RIFF")
+            (songs / "D.studio").write_text(json.dumps(dict(SONG, name="D", tracks=[{"id": 1, "kind": "audio", "clips": [
+                {"file": "Audio/D - Voice.wav", "start": 0, "offset": 0, "len": 1}]}])), encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", SONGS=str(songs), XDG_DATA_HOME=str(d / "data"))
             env.pop("WAYLAND_DISPLAY", None)
             p = subprocess.run([QS, "-p", str(app / "shell.qml")], env=env, capture_output=True, text=True, timeout=60)
@@ -246,6 +311,8 @@ class Window(unittest.TestCase):
             self.assertEqual(out["openedForC"], "")
             self.assertEqual(out["pathAfterC"], str(songs / "B.studio"))
             self.assertTrue((songs / "B copy.studio").is_file())
+            self.assertTrue((d / "data/Trash/files/D.studio").is_file())
+            self.assertTrue((songs / "Audio/D - Voice.wav").is_file())
             # Undo brought it back as it went, and asked the window to open it again
             self.assertEqual(out["reopened"], str(songs / "A.studio"))
             self.assertFalse(trashed.exists())
