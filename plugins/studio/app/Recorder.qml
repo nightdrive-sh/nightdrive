@@ -341,8 +341,9 @@ QtObject {
             return
         }
         // The master's (#5382): Song's track `master`
+        // A track's turn whose track is gone meanwhile is dropped: trackIndex's −1 is also the master's index (review)
         const i = p.id === -1 ? song.master : trackIndex(p.id)
-        if (i < 0 && i !== song.master) return
+        if (p.id !== -1 && i < 0) return
         const t = i === song.master ? masterTrack() : song.project.tracks[i]
         if (p.kind.indexOf("fx:") === 0) {
             const j = parseInt(p.kind.split(":")[1]), type = p.kind.split(":")[2]

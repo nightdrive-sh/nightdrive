@@ -103,6 +103,12 @@ ShellRoot {
             out.midiSent = eng.masters[eng.masters.length - 1][1].params.mix
             // The turn's gesture over, as Recorder's knobIdle ends it a moment later
             song.endGesture()
+            // A track's Reverb turn waiting for the throttle when its track was deleted: dropped, not put on the
+            // master's effect at the same place (trackIndex's −1 is the master's index: the review's finding)
+            const before = song.project.effects[1].params.mix
+            rec.pending = { id: 99, era: song.era, kind: "fx:1:reverb", changes: { mix: 0.1 } }
+            rec.flushKnobs()
+            out.goneTrack = song.project.effects[1].params.mix === before
             panel.song.setEffectOn(panel.target, 0, false)
             out.off = song.project.effects[0].on
             out.tracksSent = eng.tracks
@@ -142,6 +148,7 @@ class MasterFx(unittest.TestCase):
         self.assertEqual(out["listed"], 2)
         self.assertAlmostEqual(out["midiMix"], 1.0, places=5)
         self.assertAlmostEqual(out["midiSent"], 1.0, places=5)
+        self.assertTrue(out["goneTrack"], "a deleted track's knob turn landed on the master")
         self.assertFalse(out["off"])
         self.assertEqual(out["tracksSent"], 0, "a track was sent for the master's change")
         # Two added, the knob's turn (one gesture), Off
