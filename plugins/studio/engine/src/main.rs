@@ -23,6 +23,7 @@ mod demo;
 mod drums;
 mod dsp;
 mod engine;
+mod engine_msg;
 mod fm;
 mod fm_map;
 #[cfg(test)]
