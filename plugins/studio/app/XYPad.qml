@@ -1,10 +1,10 @@
 import QtQuick
 import qs
 
-// The synth's main control (and the FM synth's): a square to drag a dot round. Left to right goes from dark to bright
-// (soft to metallic), bottom to top from a short pluck to a long swelling pad: two controls at once, so the sound's
+// The FM synth's main control: a square to drag a dot round (the synth's own until its rows, #5364). Left to right goes
+// from soft to metallic, bottom to top from struck to swelling: two controls at once, so the sound's
 // character is found in one gesture. The sound under the dot is drawn behind it (the picture given as its child:
-// SoundPreview, FmPreview), and played while dragging.
+// FmPreview), and played while dragging.
 Item {
     id: pad
     required property QtObject c
@@ -14,9 +14,9 @@ Item {
     property real xGhost: -1
     property real yGhost: -1
     // What each way does, in words: up and down, left and right
-    property string up: "↑ Pad"
-    property string down: "↓ Pluck"
-    property string across: "Dark ← → Bright"
+    property string up: "↑ Swell"
+    property string down: "↓ Struck"
+    property string across: "Soft ← → Metallic"
     default property alias picture: holder.data
     signal moved(real x, real y)
     signal started()

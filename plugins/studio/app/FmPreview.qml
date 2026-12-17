@@ -1,6 +1,6 @@
 import QtQuick
 
-// A picture of the FM synth's sound, as SoundPreview is the synth's: one note held a while and let go, its wave slowed
+// A picture of the FM synth's sound: one note held a while and let go, its wave slowed
 // down. The outline is the envelope (Shape and Length: a strike's long fall, an organ's hold, brass's swell); the wave
 // thickens with Tone and as the modulation's own envelope opens, Bell bends it out of repeating, Bite spikes its start,
 // Width doubles it and Motion makes it waver. Worked out from the same numbers as engine/src/fm_map.rs.

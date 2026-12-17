@@ -26,7 +26,8 @@ import Quickshell
 ShellRoot {
     QtObject { id: eng; property bool playing: false; function send(o) {} }
     Song { id: song; engine: eng }
-    Recorder { id: rec; song: song; engine: eng }
+    // On the synth the Tone row (#5364), whose first knob is Wave
+    Recorder { id: rec; song: song; engine: eng; synthRow: 3 }
     property var out: ({})
     // A knob's message, and what the throttle would apply a moment later
     function turn(n, v) { rec.midi({ type: "cc", ch: 15, cc: 21 + n, value: v, knob: n }); rec.flushKnobs() }
@@ -118,7 +119,7 @@ ShellRoot {
 class Pickup(unittest.TestCase):
     def test_knobs_pick_up(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
+            for f in ("Song.qml", "Recorder.qml", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")

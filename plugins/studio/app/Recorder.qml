@@ -1,6 +1,7 @@
 import QtQuick
 import "fm_presets.js" as FmPresets
 import "effects.js" as Effects
+import "synthrows.js" as SynthRows
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
@@ -23,9 +24,17 @@ QtObject {
     property bool on: false
     property real grid: 0.25
     property var held: ({})                 // key → { beat, vel, track } of notes down while recording
-    // A synth's: the five knobs on screen left to right, then the pad's two ways (Dark–Bright, Pluck–Pad) and Sub, so the
-    // keyboard's first knobs are the ones the panel shows as knobs (#5288), as an instrument track's six are
-    readonly property var knobs: ["wave", "length", "width", "motion", "bite", "bright", "shape", "sub"]
+    // A synth's: the picked row's knobs (#5364, SynthRows.qml), numbered 1–8 on screen as the keyboard's; a Launchkey's
+    // ▲ ▼ pick the row above or below, and rowShown says so
+    property int synthRow: 0
+    readonly property var knobs: SynthRows.rowKeys(synthRow)
+    signal rowShown(string name, int n, int of)
+    onSynthRowChanged: ghosts = {}
+    function stepRow(d) {
+        const n = SynthRows.ROWS.length
+        synthRow = (synthRow + d + n) % n
+        rowShown(SynthRows.ROWS[synthRow].name, synthRow + 1, n)
+    }
     // A sampled track's: the seventh and eighth knob turn nothing there
     readonly property var soundKnobs: ["bright", "resonance", "attack", "release", "drive", "tune"]
     // An FM synth's in the same places: its five on screen (Bell, Length, Width, Motion, Bite), its pad's two ways
@@ -94,6 +103,9 @@ QtObject {
         // On the Sound page, where no effect is picked, Shift + Track steps the tracks as Track alone does
         else if (name === "prevEffect") effectsShown ? stepEffect(-1) : song.pick(song.picked - 1)
         else if (name === "nextEffect") effectsShown ? stepEffect(1) : song.pick(song.picked + 1)
+        // ▲ ▼ by the pads: the synth's row above or below, where a synth is picked and its page shown
+        else if ((name === "rowUp" || name === "rowDown") && song.track && song.track.kind === "synth" && !effectsShown && !mixerShown)
+            stepRow(name === "rowUp" ? -1 : 1)
         else if (["play", "stop", "record", "restart", "click"].indexOf(name) >= 0) transport(name)
     }
 
@@ -143,7 +155,7 @@ QtObject {
     function controlName(t, n) {
         if (t.kind === "sampled") return n < soundKnobs.length ? soundKnobs[n] : null
         if (t.kind === "fm") return fmKnobs[n]
-        if (t.kind === "synth") return knobs[n]
+        if (t.kind === "synth") return n < knobs.length ? knobs[n] : null
         return null
     }
     // What knob n turns now on the picked track t, as { kind, k }, or null: on the Effects page the picked effect's
@@ -180,7 +192,8 @@ QtObject {
             return s[k]
         }
         if (t.kind === "fm") return FmPresets.full(t.fm || {})[k]
-        return t.synth ? t.synth[k] : undefined
+        // A row knob a song hasn't set stands where the macros put it
+        return t.synth ? SynthRows.value(t.synth, k) : undefined
     }
     function catches(key, t, kind, k, v, prev) {
         if (!pickup) return true

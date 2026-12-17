@@ -4,22 +4,19 @@ import qs
 import "presets.js" as Presets
 import "fm_presets.js" as FmPresets
 
-// Studio's synth, as the picked track has it: the pad (Bright × Shape), the presets to start from, and five plain-word
-// knobs (Knob.qml: each an amount, so a round control rather than a slider's length; the MIDI keyboard's eight knobs
-// turn the same values, Recorder.qml), and with them what fine-tunes it (sub, resonance, glide, octave, mono), all in sight
-// (#5311 took away the More that hid them). Each change
-// is heard at once: a short note plays after it (unless the song is playing), so turning a control is listening to it.
-// With `fm` it is the FM synth's (#5289), laid out the same: the pad Tone × Shape, its presets (fm_presets.js), Bell,
-// Length, Width, Motion and Bite, and glide, octave and mono. `synth` is then the track's `fm`.
+// The FM synth's panel (#5289), as the picked FM track has it: the pad (Tone × Shape: soft to metallic, struck to
+// swelling), the presets to start from (fm_presets.js), and its plain-word knobs (Bell, Length, Width, Motion, Bite,
+// Glide; Knob.qml, which a MIDI keyboard's eight knobs turn too, Recorder.qml), with the octave and mono under them. Each
+// change is heard at once: a short note plays after it (unless the song is playing), so turning a control is listening
+// to it. `synth` is the track's `fm`. The synth's own page is SynthRows.qml (#5364), which this was until it had rows.
 Item {
     id: panel
     required property QtObject c
     clip: true
     property var synth: null
-    property bool fm: false
     property bool playing: false
     property var ghosts: ({})                  // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
-    objectName: fm ? "fmPanel" : "synthPanel"
+    objectName: "fmPanel"
     signal edit(var changes)
     signal started()
     signal finished()
@@ -33,33 +30,24 @@ Item {
     }
     Timer { id: hearSoon; interval: 120; onTriggered: panel.audition() }
 
-    readonly property var presets: fm ? FmPresets.LIST : Presets.LIST
-    readonly property var macros: fm ? FmPresets.MACROS : Presets.MACROS
-    readonly property var nearest: synth ? Presets.nearest(synth, presets, macros, fm ? "fm" : "synth")
+    readonly property var presets: FmPresets.LIST
+    readonly property var macros: FmPresets.MACROS
+    readonly property var nearest: synth ? Presets.nearest(synth, presets, macros, "fm")
                                          : ({ name: "", exact: false })
-    readonly property var knobList: fm ? [
+    readonly property var knobList: [
         { k: "bell", label: "Bell", reset: 0 },
         { k: "length", label: "Length", reset: 0.55 },
         { k: "width", label: "Width", reset: 0.35 },
         { k: "motion", label: "Motion", reset: 0.25 },
         { k: "bite", label: "Bite", reset: 0.55 },
         { k: "glide", label: "Glide", reset: 0 }
-    ] : [
-        { k: "wave", label: "Wave", reset: 0.67 },
-        { k: "length", label: "Length", reset: 0.5 },
-        { k: "width", label: "Width", reset: 0.3 },
-        { k: "motion", label: "Motion", reset: 0 },
-        { k: "bite", label: "Bite", reset: 0.3 },
-        { k: "sub", label: "Sub", reset: 0 },
-        { k: "resonance", label: "Resonance", reset: 0.2 },
-        { k: "glide", label: "Glide", reset: 0 }
     ]
     function indexOf(name) {
         for (let i = 0; i < presets.length; i++) if (presets[i].name === name) return i
         return -1
     }
-    // The pad's across: the synth's Brightness, the FM synth's Tone (how hard its modulators drive)
-    readonly property string xKey: fm ? "tone" : "bright"
+    // The pad's across: Tone (how hard its modulators drive)
+    readonly property string xKey: "tone"
     // In a narrow window the presets and the pad give way (#5350), down to room for two knobs (and a scroll bar) beside
     // them, and then the knobs wrap into a column that scrolls; its narrowest: the presets', the pad's and one knob's
     readonly property int presetsWidth: width >= 640 ? 130 : 100
@@ -74,7 +62,7 @@ Item {
         PresetList {
             Layout.preferredWidth: panel.presetsWidth
             Layout.fillHeight: true
-            label: panel.fm ? "fm" : "synth"
+            label: "fm"
             c: panel.c
             names: panel.presets.map(p => p.name)
             current: panel.nearest.exact ? panel.indexOf(panel.nearest.name) : -1
@@ -83,7 +71,7 @@ Item {
                 const p = panel.presets[i]
                 panel.started()
                 // A whole setting: an FM preset's left-out controls at their defaults
-                panel.edit(panel.fm ? FmPresets.full(p.fm) : JSON.parse(JSON.stringify(p.synth)))
+                panel.edit(FmPresets.full(p.fm))
                 panel.finished()
                 if (!panel.playing) hearSoon.restart()
             }
@@ -97,9 +85,9 @@ Item {
             yValue: panel.synth ? panel.synth.shape : 0.3
             xGhost: panel.ghosts[panel.xKey] !== undefined ? panel.ghosts[panel.xKey] : -1
             yGhost: panel.ghosts.shape !== undefined ? panel.ghosts.shape : -1
-            up: panel.fm ? "↑ Swell" : "↑ Pad"
-            down: panel.fm ? "↓ Struck" : "↓ Pluck"
-            across: panel.fm ? "Soft ← → Metallic" : "Dark ← → Bright"
+            up: "↑ Swell"
+            down: "↓ Struck"
+            across: "Soft ← → Metallic"
             onStarted: panel.started()
             onFinished: panel.finished()
             onMoved: (x, y) => {
@@ -108,8 +96,7 @@ Item {
                 panel.edit(o)
                 if (!panel.playing) hearSoon.restart()
             }
-            SoundPreview { anchors.fill: parent; visible: !panel.fm; c: panel.c; synth: panel.fm ? null : panel.synth }
-            FmPreview { anchors.fill: parent; visible: panel.fm; c: panel.c; fm: panel.fm ? panel.synth : null }
+            FmPreview { anchors.fill: parent; c: panel.c; fm: panel.synth }
         }
 
         // The knobs, and under them at the foot the octave and mono, and Vary: one column, which scrolls once the

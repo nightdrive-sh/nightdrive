@@ -120,7 +120,8 @@ Item {
                 track: studio.track
                 ghosts: bottom.recorder.ghosts
             }
-            SynthPanel {
+            // The synth: its rows (#5364), the picked one's knobs the keyboard's
+            SynthRows {
                 id: synthPage
                 visible: studio.track !== null && studio.track.kind === "synth" && bottom.sound
                 Layout.fillWidth: true; Layout.fillHeight: true
@@ -128,16 +129,17 @@ Item {
                 synth: studio.track ? studio.track.synth : null
                 ghosts: bottom.recorder.ghosts
                 playing: studio.engine.playing
+                row: bottom.recorder.synthRow
+                onPickRow: i => bottom.recorder.synthRow = i
                 onEdit: changes => bottom.song.setSynth(bottom.song.picked, changes)
                 onStarted: bottom.song.beginGesture()
                 onFinished: bottom.song.endGesture()
                 onAudition: studio.audition(60, 100)
             }
-            // The FM synth: the same panel, its own controls (#5289)
-            SynthPanel {
+            // The FM synth: its pad, presets and knobs (#5289)
+            FmPanel {
                 id: fmPage
                 visible: studio.track !== null && studio.track.kind === "fm" && bottom.sound
-                fm: true
                 Layout.fillWidth: true; Layout.fillHeight: true
                 c: studio.look
                 synth: studio.track ? studio.track.fm || null : null

@@ -36,6 +36,8 @@ Item {
         mixerShown: studio.mixerPage
         effect: bottomPanel.effectsPanel.picked
         onStepEffect: d => bottomPanel.effectsPanel.step(d)
+        // The Launchkey's ▲ ▼ picked another of the synth's rows: its name a moment (#5364)
+        onRowShown: (name, n, of) => studio.say(name + " " + n + "/" + of + ": the keyboard's knobs turn its row")
         // A Launchkey's buttons (#5288): Play as Space, Stop only stops (twice: silence), Shift+Play as Enter
         onTransport: button => {
             if (button === "play") studio.play()

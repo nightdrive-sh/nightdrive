@@ -53,17 +53,17 @@ ShellRoot {
             // The third knob: no third track
             turn(2, 0); turn(2, 127)
             out.tracks = song.project.tracks.length
-            // Wave untouched by all that
-            out.wave = Math.round(song.project.tracks[0].synth.wave * 127)
+            // Rise untouched by all that: still where the macros put it, not set
+            out.wave = song.project.tracks[0].synth.ampRise === undefined
             // The knobs turned without a pause are one undo step, as on the other pages: undone, both are back
             rec.knobIdle.stop(); song.endGesture()
             song.undo()
             out.vol0Undone = vol(0)
             out.vol1AfterUndo = vol(1)
-            // Off the page the first knob turns Wave again
+            // Off the page the first knob turns Rise again
             rec.mixerShown = false
             turn(0, 64); turn(0, 20)
-            out.waveAfter = Math.round(song.project.tracks[0].synth.wave * 127)
+            out.waveAfter = Math.round(song.project.tracks[0].synth.ampRise * 127)
             out.vol0After = vol(0)
             // Two knobs turned at once, their messages in turn: they wait together for the throttle (#5295) rather
             // than each flushing the other's, so the song changes once at the first message and once at the flush
@@ -92,7 +92,7 @@ ShellRoot {
 class MixerKnobs(unittest.TestCase):
     def test_knob_n_turns_track_n_volume(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
+            for f in ("Song.qml", "Recorder.qml", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
@@ -109,7 +109,7 @@ class MixerKnobs(unittest.TestCase):
         self.assertEqual(out["vol0"], 30)
         self.assertTrue(out["ghostAfterCatch"])
         self.assertEqual(out["tracks"], 2)
-        self.assertEqual(out["wave"], 64)
+        self.assertTrue(out["wave"])
         self.assertEqual(out["vol0Undone"], 64)
         self.assertEqual(out["vol1AfterUndo"], 95)
         self.assertEqual(out["waveAfter"], 20)

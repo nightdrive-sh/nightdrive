@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""The bottom panel fits the window's width (#5350): at the width of a 1000 px window every Sound page (synth, FM,
-instrument, drums, audio) and the Effects page fit without a sideways scroll, the track's mix (MixStrip) whole at the
-right, and knobs wrapped past the panel's height scroll up and down with the wheel, which then doesn't turn them. In a
-560 px window the panel scrolls sideways: the wheel over a spot of no knob or list, a sideways swipe even over a knob
-(which then doesn't turn), and a drag of the bar, all of them moving it, and its end shows the mix whole; a knob's up and
-down still turns it. A panel that fits shows no bar. The Mixer page's columns scroll the same way. Real wheel and mouse
-events (QtTest) on BottomPanel.qml with Song.qml and a stub engine, in a Quickshell window, offscreen.
+"""The bottom panel fits the window's width (#5350), which it takes whole (#5365): at the width of a 1000 px window every
+Sound page (synth, FM, instrument, drums, audio) and the Effects page fit without a sideways scroll, the track's volume
+and pan whole in the tabs' line, and knobs wrapped past the panel's height scroll up and down with the wheel, which then
+doesn't turn them. In a 560 px window the synth's page (#5364) scrolls sideways: the wheel over a spot of no knob or
+list, a sideways swipe even over a knob (which then doesn't turn), and a drag of the bar, all of them moving it, and its
+end shows its Playing column whole; a knob's up and down still turns it. A panel that fits shows no bar. The Mixer
+page's columns scroll the same way. Real wheel and mouse events (QtTest) on BottomPanel.qml with Song.qml and a stub
+engine, in a Quickshell window, offscreen.
 
     .github/ci/check.py --test plugins/studio/app/bottom_fit_test.py
 """
@@ -28,7 +29,7 @@ import qs.kit
 ShellRoot {
     FloatingWindow {
         id: win
-        implicitWidth: 1300; implicitHeight: 300
+        implicitWidth: 1400; implicitHeight: 400
         AppLook { id: look }
         QtObject {
             id: eng
@@ -59,12 +60,12 @@ ShellRoot {
             function showPage(p) { panelPage = p }
             function audition(k, v) {}
         }
-        QtObject { id: rec; property var ghosts: ({}) }
+        QtObject { id: rec; property var ghosts: ({}); property int synthRow: 0 }
         QtObject { id: takes; property int armed: -1; function toggle(id) {} }
         Item {
             id: all
             anchors.fill: parent
-            BottomPanel { id: panel; x: 0; y: 0; width: 758; height: 236; studio: studio; song: song; recorder: rec; takes: takes }
+            BottomPanel { id: panel; x: 0; y: 0; width: 968; height: 330; studio: studio; song: song; recorder: rec; takes: takes }
         }
         TestCase {
             id: tc; when: false; name: "bottomfit"
@@ -78,12 +79,13 @@ ShellRoot {
                 for (const c of from.children || []) findAll(c, pre, out)
                 return out
             }
-            // The mix's right edge in the panel's view, and whether it is whole there
-            function stripWhole() {
-                const s = find(panel, "mixStrip")
+            // Whether an item is whole in the panel's view: the track's volume and pan, the synth's Playing column
+            function whole(name) {
+                const s = find(panel, name)
                 const r = s.mapToItem(panel, s.width, 0).x, l = s.mapToItem(panel, 0, 0).x
-                return l >= 0 && r <= panel.width + 0.5
+                return l >= -0.5 && r <= panel.width + 0.5
             }
+            function stripWhole() { return whole("trackLevel") }
             function bar() { return find(panel, "hscroll") }
             function pt(item, dx, dy) { return item.mapToItem(all, dx === undefined ? item.width / 2 : dx, dy === undefined ? item.height / 2 : dy) }
             function settle() { wait(120) }
@@ -112,41 +114,43 @@ ShellRoot {
                 settle()
 
                 // A 1400 px window's panel and a 1000 px one's: everything fits
-                panel.width = 1190; out.wide = fits()
-                panel.width = 758; out.mid = fits()
+                panel.width = 1368; out.wide = fits()
+                panel.width = 968; out.mid = fits()
 
-                // At 758 the synth's knobs wrap past the height: the wheel over a knob scrolls them, and doesn't turn it
-                page("synth")
-                const box = find(panel, "vscroll"), knob = find(box, "knob:Wave")
-                const before = song.track.synth.wave
+                // In a 560 px window the FM synth's knobs wrap past the height: the wheel over a knob scrolls them, and
+                // doesn't turn it
+                panel.width = 528
+                page("fm")
+                const box = find(panel, "vscroll"), knob = find(box, "knob:Bell")
+                const before = song.track.fm.bell
                 mouseWheel(all, pt(knob).x, pt(knob).y, 0, -120); settle()
-                out.vscroll = [box.canScroll, box.flick.contentY > 0, song.track.synth.wave === before]
+                out.vscroll = [box.canScroll, box.flick.contentY > 0, song.track.fm.bell === before]
                 // A drag of its bar to the foot: Vary in sight
                 const vh = find(box, "vscrollHandle")
                 const v0 = pt(vh)
                 mousePress(all, v0.x, v0.y); mouseMove(all, v0.x, v0.y + 200, 10, Qt.LeftButton); mouseRelease(all, v0.x, v0.y + 200); settle()
                 out.vdrag = Math.abs(box.flick.contentY - (box.flick.contentHeight - box.flick.height)) < 1
 
-                // A 560 px window's panel: it scrolls sideways
-                panel.width = 318
+                // A 560 px window's panel: the synth's page scrolls sideways
+                panel.width = 528
                 page("synth")
                 out.narrowBar = bar() !== null && panel.flick.contentX === 0
-                // The wheel over the tabs' empty foot: sideways
-                const tabs = find(panel, "panelTabs")
-                mouseWheel(all, pt(tabs).x, pt(tabs, 20, tabs.height + 40).y, 0, -120); settle()
-                const afterWheel = panel.flick.contentX
-                out.wheel = afterWheel > 0
-                // A sideways swipe over a knob of the mix's: the panel scrolls, the knob doesn't turn
+                // The wheel over the picked row's name under the rows, no knob or list: sideways
+                const rows = find(panel, "synthRows")
+                const spot = pt(rows, 100 + 14 + 30, rows.height - 30)
+                mouseWheel(all, spot.x, spot.y, 0, -120); settle()
+                out.wheel = panel.flick.contentX > 0
+                // At its end the Playing column is whole; a sideways swipe over a knob scrolls back, the knob unturned
                 panel.scrollTo(100000); settle()
-                out.endWhole = stripWhole()
-                const vol = find(find(panel, "mixStrip"), "knob:Volume")
-                const v1 = song.track.volume, x1 = panel.flick.contentX
-                mouseWheel(all, pt(vol).x, pt(vol).y, 120, 0); settle()
-                out.swipe = [panel.flick.contentX < x1, song.track.volume === v1]
+                out.endWhole = whole("playingColumn")
+                const rise = find(rows, "knob:Rise")
+                const v1 = song.track.synth.ampRise, x1 = panel.flick.contentX
+                mouseWheel(all, pt(rise).x, pt(rise).y, 120, 0); settle()
+                out.swipe = [panel.flick.contentX < x1, song.track.synth.ampRise === v1]
                 // Its up and down turns it
-                const vol2 = find(find(panel, "mixStrip"), "knob:Volume")
-                mouseWheel(all, pt(vol2).x, pt(vol2).y, 0, 120); settle()
-                out.turn = song.track.volume !== v1
+                const rise2 = find(rows, "knob:Rise")
+                mouseWheel(all, pt(rise2).x, pt(rise2).y, 0, 120); settle()
+                out.turn = song.track.synth.ampRise !== v1
                 // The bar's handle dragged to the start, then a click at the bar's end jumps there
                 const h = find(panel, "hscrollHandle"), hp = pt(h)
                 mousePress(all, hp.x, hp.y); mouseMove(all, hp.x - 400, hp.y, 10, Qt.LeftButton); mouseRelease(all, hp.x - 400, hp.y); settle()
@@ -171,8 +175,8 @@ ShellRoot {
                 out.offer = btn !== null && btn.width + 0.5 >= btn.implicitWidth && btn.mapToItem(offer, btn.width, 0).x <= offer.width + 0.5
                 eng.soundfontOwn = true
 
-                // The Mixer: nine tracks don't fit at 758, two do (no bar)
-                panel.width = 758
+                // The Mixer: nine tracks don't fit at 968, two do (no bar)
+                panel.width = 968
                 studio.panelPage = "mixer"; settle()
                 const mixer = find(panel, "mixerPanel"), mbar = find(mixer, "hscroll")
                 const mflick = mbar.view

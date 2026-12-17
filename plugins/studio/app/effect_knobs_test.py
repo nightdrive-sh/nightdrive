@@ -32,7 +32,8 @@ ShellRoot {
     // A Launchkey knob's message, and what the throttle would apply a moment later
     function turn(n, v) { rec.midi({ type: "cc", ch: 15, cc: 21 + n, value: v, knob: n }); rec.flushKnobs() }
     function fx(j, k) { return Math.round(song.project.tracks[0].effects[j].params[k] * 127) }
-    function wave() { return Math.round(song.project.tracks[0].synth.wave * 127) }
+    // The synth's first knob on the Sound page: Loudness's Rise (#5364)
+    function wave() { return Math.round(song.project.tracks[0].synth.ampRise * 127) }
     Timer {
         interval: 50; running: true
         onTriggered: {
@@ -41,7 +42,7 @@ ShellRoot {
                                      { type: "reverb", on: true, params: { size: 0.35, decay: 0.35, tone: 0.55, mix: 0.25 } },
                                      { type: "delay", on: true, params: { time: 0.3, feedback: 0.35, tone: 0.6, spread: 0, mix: 0.3 } }] },
                                  { id: 12, kind: "drums", notes: [] }] }, "/nonexistent/x.studio")
-            // The Sound page: the first knob turns Wave as before
+            // The Sound page: the first knob turns the synth's row's first (Rise)
             turn(0, 64); turn(0, 20)
             out.soundWave = wave()
             out.soundSize = fx(0, "size")
@@ -55,7 +56,7 @@ ShellRoot {
             turn(0, 44); turn(0, 100)
             out.size = fx(0, "size")
             out.ghostAfterCatch = rec.ghosts.size === undefined
-            // The fourth knob is Mix; the sixth turns nothing (Reverb has four); Wave untouched meanwhile
+            // The fourth knob is Mix; the sixth turns nothing (Reverb has four); Rise untouched meanwhile
             turn(3, 32); turn(3, 90)
             out.mix = fx(0, "mix")
             turn(5, 10); turn(5, 120)
@@ -106,7 +107,7 @@ ShellRoot {
 class EffectKnobs(unittest.TestCase):
     def test_knobs_turn_the_picked_effect(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
+            for f in ("Song.qml", "Recorder.qml", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")

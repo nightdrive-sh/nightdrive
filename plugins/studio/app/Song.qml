@@ -268,7 +268,8 @@ QtObject {
     function setSynth(i, changes) {
         const p = withTrack(i)
         const s = Object.assign({}, p.tracks[i].synth)
-        for (const k in changes) s[k] = changes[k]
+        // null takes a key away: a row knob back where the macros put it (a preset picked, #5364)
+        for (const k in changes) { if (changes[k] === null) delete s[k]; else s[k] = changes[k] }
         p.tracks[i].synth = s
         apply(p, i)
     }

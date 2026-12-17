@@ -45,16 +45,26 @@ ShellRoot {
             rec.midi({ type: "cc", ch: 15, cc: 21, value: 0, knob: 0 })
             out.bright = song.track.sound.bright
             ev("nextTrack"); ev("nextTrack"); out.last = song.track.id   // stays on the last
-            // On the synth: the knobs in the panel's order, the five on screen, then the pad's two ways and Sub
-            const names = []
-            for (let k = 0; k < 8; k++) {
-                const before = JSON.stringify(song.track.synth)
-                rec.midi({ type: "cc", ch: 15, cc: 21 + k, value: 127, knob: k })
-                rec.flushKnobs()    // what the throttle would apply a moment later
-                const now = song.track.synth
-                names.push(Object.keys(now).filter(n => now[n] === 1 && JSON.parse(before)[n] !== 1)[0])
+            // On the synth: the picked row's knobs in the page's order (#5364), Loudness first; ▼ by the pads the row
+            // below (Brightness), ▲ back and ▲ again round to the last (Width)
+            function turnAll() {
+                const names = []
+                for (let k = 0; k < 8; k++) {
+                    const before = JSON.stringify(song.track.synth)
+                    rec.midi({ type: "cc", ch: 15, cc: 21 + k, value: 127, knob: k })
+                    rec.flushKnobs()    // what the throttle would apply a moment later
+                    const now = song.track.synth
+                    names.push(Object.keys(now).filter(n => now[n] === 1 && JSON.parse(before)[n] !== 1)[0] || null)
+                }
+                return names
             }
-            out.synthKnobs = names
+            out.synthKnobs = turnAll()
+            const shown = []
+            rec.rowShown.connect((name, n, of) => shown.push(name + " " + n + "/" + of))
+            ev("rowDown"); out.brightKnobs = turnAll()
+            ev("rowUp"); ev("rowUp"); out.lastRow = rec.synthRow
+            out.shown = shown
+            rec.synthRow = 0
             ev("prevTrack"); ev("prevTrack"); ev("prevTrack"); out.first = song.track.id
             ev("unknown")
             out.transport = root.transport
@@ -106,7 +116,7 @@ ShellRoot {
 class Window(unittest.TestCase):
     def test_buttons_and_knobs(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
+            for f in ("Song.qml", "Recorder.qml", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
@@ -120,7 +130,11 @@ class Window(unittest.TestCase):
         self.assertEqual(out["next"], 12)
         self.assertEqual(out["bright"], 0)
         self.assertEqual(out["last"], 13)
-        self.assertEqual(out["synthKnobs"], ["wave", "length", "width", "motion", "bite", "bright", "shape", "sub"])
+        self.assertEqual(out["synthKnobs"], ["ampRise", "ampFall", "ampHold", "ampTail", "ampWobble", "ampSpeed", None, None])
+        self.assertEqual(out["brightKnobs"], ["cutRest", "cutEdge", "cutPeak", "cutRise", "cutFall", "cutFollow",
+                                              "cutWobble", "cutSpeed"])
+        self.assertEqual(out["lastRow"], 4)
+        self.assertEqual(out["shown"], ["Brightness 2/5", "Loudness 1/5", "Width 5/5"])
         self.assertEqual(out["first"], 11)
         # The first message at once, the rest as one change a throttle step later, at the last value
         self.assertEqual(out["burstAtOnce"], 1)
