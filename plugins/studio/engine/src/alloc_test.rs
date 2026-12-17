@@ -12,7 +12,7 @@ fn count(f: impl FnOnce()) -> (usize, usize) {
 }
 
 fn track(id: u32, kind: Kind, kit: &str, keys: &[u8]) -> Track {
-    let notes = keys.iter().enumerate().map(|(i, &key)| Note { t: i as f64 * 0.5, len: 0.4, key, vel: 100 }).collect();
+    let notes = keys.iter().enumerate().map(|(i, &key)| Note { t: i as f64 * 0.5, len: 0.4, key, vel: 100, fx: 0 }).collect();
     Track { id, kind, kit: kit.into(), notes, ..Track::default() }
 }
 
@@ -49,7 +49,7 @@ fn edits_reach_the_audio_thread_without_allocating_there() {
     b2.kit = "909".into();
     let mut a3 = a2.clone();
     a3.volume = 0.5;
-    a3.notes.push(Note { t: 1.75, len: 0.2, key: 74, vel: 90 });
+    a3.notes.push(Note { t: 1.75, len: 0.2, key: 74, vel: 90, fx: 0 });
     let mut a4 = a3.clone();
     a4.kind = Kind::Drums;
     // A knob's step sent without the notes (#5324)

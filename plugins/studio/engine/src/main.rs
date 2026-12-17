@@ -24,6 +24,7 @@ mod drums;
 mod dsp;
 mod engine;
 mod engine_msg;
+mod engine_track;
 mod fm;
 mod fm_map;
 #[cfg(test)]
@@ -48,6 +49,9 @@ mod lights;
 mod meter_test;
 mod midi;
 mod mix_glide;
+mod note_fx;
+#[cfg(test)]
+mod note_fx_test;
 #[cfg(test)]
 mod pitch_wheel_test;
 mod project;

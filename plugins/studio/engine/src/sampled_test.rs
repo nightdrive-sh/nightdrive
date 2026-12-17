@@ -222,7 +222,7 @@ fn an_old_song_renders_as_with_the_knobs_at_their_defaults_and_a_turned_one_diff
     let (open, dark) = (left(piano(None)), left(piano(Some(r#"{ "bright": 0.3 }"#))));
     assert!(brightness(&dark) < 0.75 * brightness(&open), "{} against {}", brightness(&dark), brightness(&open));
     // Saved with them, read back the same
-    let mut t = Track { notes: vec![Note { t: 0.0, len: 1.0, key: KEY, vel: 100 }], ..Track::default() };
+    let mut t = Track { notes: vec![Note { t: 0.0, len: 1.0, key: KEY, vel: 100, fx: 0 }], ..Track::default() };
     t.sound.release = 0.4;
     let back: Track = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
     assert_eq!(back.sound, t.sound);

@@ -44,7 +44,9 @@ pub fn render_in(p: &Project, bank: Option<Arc<SoundBank>>, dir: Option<&std::pa
                 _ => 0.0,
             };
             // The track's own echoes and room ring on after that (#5299)
-            inst + crate::fx_chain::tail_secs(&crate::fx_chain::settings_of(&t.effects), p.tempo)
+            // A note group's after its last note, through the track's after that (#5367)
+            inst + crate::note_fx::tail_secs(t, p.tempo)
+                + crate::fx_chain::tail_secs(&crate::fx_chain::settings_of(&t.effects), p.tempo)
         })
         .fold(0.0, f64::max);
     let tail_secs = TAIL_SECS + extra;

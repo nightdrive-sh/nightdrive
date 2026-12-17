@@ -3,7 +3,7 @@
 use crate::project::{Kind, Note, Project, SynthParams, Track};
 
 fn n(t: f64, len: f64, key: u8, vel: u8) -> Note {
-    Note { t, len, key, vel }
+    Note { t, len, key, vel, fx: 0 }
 }
 
 fn synth(wave: f32, bright: f32, shape: f32, length: f32, width: f32, motion: f32, bite: f32) -> SynthParams {

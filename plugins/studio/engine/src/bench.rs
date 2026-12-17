@@ -51,7 +51,7 @@ impl Stats {
 }
 
 fn n(t: f64, len: f64, key: u8, vel: u8) -> Note {
-    Note { t, len, key, vel }
+    Note { t, len, key, vel, fx: 0 }
 }
 
 fn fx(kinds: &[&str]) -> Vec<Effect> {

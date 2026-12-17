@@ -21,7 +21,7 @@ const EVERY: usize = 3;
 
 /// A note held across the whole song, again and again, dry (no reverb or delay, which would blur the level)
 fn song(kind: Kind) -> Project {
-    let notes = (0..16).map(|i| Note { t: i as f64 * 2.0, len: 2.0, key: 60, vel: 100 }).collect();
+    let notes = (0..16).map(|i| Note { t: i as f64 * 2.0, len: 2.0, key: 60, vel: 100, fx: 0 }).collect();
     let t = Track { id: 1, kind, program: 0, reverb: 0.0, delay: 0.0, notes, ..Track::default() };
     Project { bars: 8, tracks: vec![t], ..Project::default() }
 }

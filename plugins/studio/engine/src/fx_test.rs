@@ -275,12 +275,12 @@ fn a_knob_jumped_glides_without_a_click() {
 }
 
 fn song(effects: Vec<Effect>) -> Project {
-    let notes = (0..8).map(|i| Note { t: i as f64 * 0.5, len: 0.4, key: 48 + (i % 4) * 5, vel: 100 }).collect();
+    let notes = (0..8).map(|i| Note { t: i as f64 * 0.5, len: 0.4, key: 48 + (i % 4) * 5, vel: 100, fx: 0 }).collect();
     let synth = Track { id: 1, kind: Kind::Synth, notes, effects: effects.clone(), ..Track::default() };
     let drums = Track {
         id: 2,
         kind: Kind::Drums,
-        notes: (0..8).map(|i| Note { t: i as f64 * 0.5, len: 0.1, key: 36 + (i % 2) * 2, vel: 110 }).collect(),
+        notes: (0..8).map(|i| Note { t: i as f64 * 0.5, len: 0.1, key: 36 + (i % 2) * 2, vel: 110, fx: 0 }).collect(),
         effects,
         ..Track::default()
     };
@@ -433,8 +433,8 @@ fn swap(before: Vec<Effect>, after: Vec<Effect>, stop_notes: bool) -> (Vec<f32>,
     let (ce, ee) = engine::link();
     let mut engine = Engine::new(SR, ee, Arc::new(Shared::default()));
     let mut control = Control::new(ce, SR, None);
-    let notes = if stop_notes { vec![Note { t: 0.0, len: 0.5, key: 60, vel: 100 }] } else {
-        [48, 55, 60, 64].iter().map(|&key| Note { t: 0.0, len: 16.0, key, vel: 100 }).collect()
+    let notes = if stop_notes { vec![Note { t: 0.0, len: 0.5, key: 60, vel: 100, fx: 0 }] } else {
+        [48, 55, 60, 64].iter().map(|&key| Note { t: 0.0, len: 16.0, key, vel: 100, fx: 0 }).collect()
     };
     let mut t = Track { id: 1, kind: Kind::Synth, notes, effects: before, reverb: 0.0, ..Track::default() };
     control.set_project(&Project { tempo: TEMPO, bars: 8, tracks: vec![t.clone()], ..Project::default() });

@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 
 // The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
 // they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
-pub const PROTOCOL: u32 = 10;
+pub const PROTOCOL: u32 = 11;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::atomic::{AtomicUsize, Ordering};

@@ -277,7 +277,7 @@ fn a_track_that_goes_wrong_is_reset_and_the_rest_play_on() {
     let song = Project {
         bars: 1,
         tracks: vec![
-            track(1, Kind::Synth, vec![Note { t: 0.0, len: 4.0, key: 60, vel: 100 }]),
+            track(1, Kind::Synth, vec![Note { t: 0.0, len: 4.0, key: 60, vel: 100, fx: 0 }]),
             track(2, Kind::Synth, Vec::new()),
         ],
         ..Project::default()
@@ -313,7 +313,7 @@ fn the_songs_reverb_and_delay_at_their_ends_stay_numbers_and_die_away() {
             bars: 1,
             reverb: ReverbParams { size, tone },
             delay: DelayParams { time, feedback, tone },
-            tracks: vec![track(1, Kind::Synth, vec![Note { t: 0.0, len: 1.0, key: 60, vel: 127 }])],
+            tracks: vec![track(1, Kind::Synth, vec![Note { t: 0.0, len: 1.0, key: 60, vel: 127, fx: 0 }])],
             ..Project::default()
         };
         control.set_project(&song);

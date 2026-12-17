@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 fn track(id: u32, volume: f32, mute: bool) -> Track {
-    let notes = (0..8).map(|i| Note { t: i as f64 * 0.5, len: 0.4, key: 60, vel: 110 }).collect();
+    let notes = (0..8).map(|i| Note { t: i as f64 * 0.5, len: 0.4, key: 60, vel: 110, fx: 0 }).collect();
     Track { id, kind: Kind::Synth, notes, volume, mute, ..Track::default() }
 }
 

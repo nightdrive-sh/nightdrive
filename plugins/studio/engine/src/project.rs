@@ -135,6 +135,22 @@ pub struct Track {
     /// Audio: its recorded clips on the timeline (#5318); none on other kinds, and none written out
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub clips: Vec<Clip>,
+    /// Effects on some of its notes (#5367): each group's chain, which the notes whose `fx` is its id go through before
+    /// the track's own effects; none written out
+    #[serde(rename = "noteFx", skip_serializing_if = "Vec::is_empty")]
+    pub note_fx: Vec<NoteFx>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+/// A note-effect group (#5367): its id (a note's `fx`, unique on the track, never 0) and its effects in order, as a
+/// track's own are
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NoteFx {
+    #[serde(deserialize_with = "int")]
+    pub id: u32,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -197,6 +213,7 @@ impl Default for Track {
             notes: Vec::new(),
             effects: Vec::new(),
             clips: Vec::new(),
+            note_fx: Vec::new(),
             extra: BTreeMap::new(),
         }
     }
@@ -224,9 +241,15 @@ pub struct Note {
     pub key: u8,
     #[serde(default = "default_vel", deserialize_with = "int")]
     pub vel: u8,
+    /// Its note-effect group's id (#5367, Track::note_fx), 0 for none: not written out then
+    #[serde(default, deserialize_with = "int", skip_serializing_if = "is_none_fx")]
+    pub fx: u32,
 }
 fn default_vel() -> u8 {
     100
+}
+fn is_none_fx(v: &u32) -> bool {
+    *v == 0
 }
 
 /// The synth's controls, as the window shows them: each 0–1 and named for what it does to the sound, not for the

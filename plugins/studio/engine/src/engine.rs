@@ -4,12 +4,10 @@
 // free: what a message replaces (an instrument, a track's notes, the message's own boxes) goes back as Trash for the
 // control side to drop, as a SoundFont player freed here could make the sound crackle (#5185).
 use crate::click::Click;
-use crate::clips::{self, ClipPlay};
+use crate::clips;
 use crate::fx::{self, Delay, Reverb};
-use crate::fx_chain::{FxChain, FxSetting};
-use crate::instrument::Instrument;
 use crate::mix_glide::{self, MixGlide};
-use crate::project::{DelayParams, FmParams, Note, ReverbParams, SoundParams, SynthParams};
+use crate::project::{DelayParams, ReverbParams};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::sync::Arc;
@@ -27,31 +25,6 @@ fn finite(l: &[f32], r: &[f32]) -> bool {
     l.iter().chain(r.iter()).all(|v| v.is_finite())
 }
 
-/// A track's mix and notes: everything about it but the instrument object
-pub struct TrackMix {
-    pub id: u32,
-    pub volume: f32,
-    pub pan: f32,
-    pub reverb: f32,
-    pub delay: f32,
-    pub mute: bool,
-    pub solo: bool,
-    pub synth: SynthParams,
-    pub sound: SoundParams,
-    pub fm: FmParams,
-    /// Sorted by start
-    pub notes: Vec<Note>,
-    /// Its effects' knobs and switches, in order (#5299)
-    pub effects: Vec<FxSetting>,
-    /// A chain of another shape (an effect added, taken away or moved), built on the control side: it replaces the
-    /// track's, and the old one goes back in its place to be dropped there
-    pub chain: Option<Box<FxChain>>,
-    /// An audio track's clips, their files read on the control side (#5318)
-    pub clips: Vec<ClipPlay>,
-    /// Sent without its notes (a knob's step, #5324): the track keeps the ones it has
-    pub keep_notes: bool,
-}
-
 pub struct Global {
     pub tempo: f64,
     /// The metronome's accent falls on each bar's first beat
@@ -63,33 +36,8 @@ pub struct Global {
 }
 
 pub use crate::engine_msg::*;
-
-pub struct Track {
-    mix: TrackMix,
-    inst: Box<dyn Instrument>,
-    /// Song notes sounding now, with the beat they end at (both lists have room for every MIDI key: Track::new)
-    sounding: Vec<(u8, f64)>,
-    /// Notes from outside with a duration: key and samples left
-    timed: Vec<(u8, usize)>,
-    /// The mix levels the audio is at, gliding to the mix's (#5315)
-    levels: MixGlide,
-    /// Its effects, which its sound goes through before the mix (#5299)
-    chain: Box<FxChain>,
-}
-
-impl Track {
-    /// On the control side: the instrument set up and the lists given their room before the audio thread has it
-    pub fn new(mix: TrackMix, mut inst: Box<dyn Instrument>) -> Self {
-        inst.set_synth(&mix.synth);
-        inst.set_sound(&mix.sound);
-        inst.set_fm(&mix.fm);
-        let levels = MixGlide::at(&mix);
-        let mut mix = mix;
-        let mut chain = mix.chain.take().unwrap_or_else(|| Box::new(FxChain::empty()));
-        chain.set(&mix.effects);
-        Track { mix, inst, sounding: Vec::with_capacity(64), timed: Vec::with_capacity(128), levels, chain }
-    }
-}
+pub use crate::engine_track::{Track, TrackMix};
+use crate::engine_track::inst_of;
 
 pub struct Engine {
     sr: f32,
@@ -108,7 +56,7 @@ pub struct Engine {
     click: Click,
     reverb: Reverb,
     delay: Delay,
-    scratch: [[f32; CHUNK]; 6],
+    scratch: [[f32; CHUNK]; 8],
     /// The chunk's stretches of the song, for the clips: its first frame's beat, and from which frame for how many (two
     /// when the loop comes round in it, none when stopped)
     segs: [(f64, usize, usize); 2],
@@ -135,7 +83,7 @@ impl Engine {
             click: Click::new(sr),
             reverb: Reverb::new(sr),
             delay: Delay::new(sr),
-            scratch: [[0.0; CHUNK]; 6],
+            scratch: [[0.0; CHUNK]; 8],
             segs: [(0.0, 0, 0); 2],
             nsegs: 0,
             heard_from: 0,
@@ -162,15 +110,18 @@ impl Engine {
         self.tracks.iter().find(|t| t.mix.id == id).map(|t| t.chain.kinds()).unwrap_or_default()
     }
 
+    #[cfg(test)]
+    pub fn group_ids(&self, id: u32) -> Vec<u32> {
+        self.tracks.iter().find(|t| t.mix.id == id).map(|t| t.groups.iter().map(|g| g.id).collect()).unwrap_or_default()
+    }
+
     fn find(&mut self, id: u32) -> Option<&mut Track> {
         self.tracks.iter_mut().find(|t| t.mix.id == id)
     }
 
     fn release_song_notes(&mut self) {
         for t in self.tracks.iter_mut() {
-            for (key, _) in t.sounding.drain(..) {
-                t.inst.note_off(key);
-            }
+            t.release();
         }
     }
 
@@ -184,7 +135,7 @@ impl Engine {
                         Incoming::Keep(mut mix) => {
                             if let Some(i) = old.iter().position(|t| t.mix.id == mix.id) {
                                 let mut t = old.swap_remove(i);
-                                Self::update(&mut t, &mut mix);
+                                t.update(&mut mix);
                                 self.tracks.push(t);
                             }
                             // The old mix goes back in its slot, to be dropped with the list
@@ -206,7 +157,7 @@ impl Engine {
                         t.sounding.clear();
                         t.timed.clear();
                     }
-                    Self::update(t, &mut mix);
+                    t.update(&mut mix);
                 } else if let Some(inst) = inst {
                     replaced = Some(inst);
                 }
@@ -239,6 +190,12 @@ impl Engine {
                 for t in self.tracks.iter_mut() {
                     t.inst.all_off(hard);
                     t.timed.clear();
+                    for g in t.groups.iter_mut() {
+                        g.inst.all_off(hard);
+                        if hard {
+                            g.chain.clear();
+                        }
+                    }
                     if hard {
                         t.chain.clear();
                     }
@@ -270,6 +227,9 @@ impl Engine {
             Cmd::Wheel { track, value } => {
                 if let Some(t) = self.find(track) {
                     t.inst.wheel(value);
+                    for g in t.groups.iter_mut() {
+                        g.inst.wheel(value);
+                    }
                 }
             }
             Cmd::Bend { track, semis } => {
@@ -285,43 +245,6 @@ impl Engine {
             }
         }
     }
-
-    /// Swaps the new mix in: `mix` holds the old one after, its notes not freed here
-    fn update(t: &mut Track, mix: &mut TrackMix) {
-        if mix.keep_notes {
-            // Moved, not copied: the empty list sent goes back with the old mix
-            std::mem::swap(&mut mix.notes, &mut t.mix.notes);
-        }
-        if mix.synth != t.mix.synth {
-            t.inst.set_synth(&mix.synth);
-        }
-        if mix.sound != t.mix.sound {
-            t.inst.set_sound(&mix.sound);
-        }
-        if mix.fm != t.mix.fm {
-            t.inst.set_fm(&mix.fm);
-        }
-        if (mix.mute && !t.mix.mute) || mix.notes.len() < t.mix.notes.len() {
-            // Muted, or notes taken away: let go of what sounds, so nothing hangs
-            for (key, _) in t.sounding.drain(..) {
-                t.inst.note_off(key);
-            }
-        }
-        let chain = mix.chain.take();
-        std::mem::swap(&mut t.mix, mix);
-        // A clip's gain changed glides from where it was (#5319): the same clip in the old list gives its level
-        for c in t.mix.clips.iter_mut() {
-            if let Some(old) = mix.clips.iter().find(|o| c.same_place(o)) {
-                c.now = old.now;
-            }
-        }
-        if let Some(mut chain) = chain {
-            chain.adopt(&mut t.chain);
-            mix.chain = Some(std::mem::replace(&mut t.chain, chain));
-        }
-        t.chain.set(&t.mix.effects);
-    }
-
     /// The song's notes that start in [b0, b1), and those that end there
     fn schedule(&mut self, b0: f64, b1: f64) {
         let any_solo = self.tracks.iter().any(|t| t.mix.solo);
@@ -329,8 +252,8 @@ impl Engine {
             let mut i = 0;
             while i < t.sounding.len() {
                 if t.sounding[i].1 <= b1 {
-                    let (key, _) = t.sounding.swap_remove(i);
-                    t.inst.note_off(key);
+                    let (key, _, g) = t.sounding.swap_remove(i);
+                    inst_of(&mut t.inst, &mut t.groups, g).note_off(key);
                 } else {
                     i += 1;
                 }
@@ -340,12 +263,16 @@ impl Engine {
             }
             let start = t.mix.notes.partition_point(|n| n.t < b0);
             for n in t.mix.notes[start..].iter().take_while(|n| n.t < b1) {
-                if let Some(i) = t.sounding.iter().position(|(k, _)| *k == n.key) {
+                // A note of a group the track has plays on the group's instrument, any other on the track's own
+                let g = if n.fx != 0 && t.groups.iter().any(|x| x.id == n.fx) { n.fx } else { 0 };
+                if let Some(i) = t.sounding.iter().position(|&(k, _, sg)| k == n.key && sg == g) {
                     t.sounding.swap_remove(i);
-                    t.inst.note_off(n.key);
+                    inst_of(&mut t.inst, &mut t.groups, g).note_off(n.key);
                 }
-                t.inst.note_on(n.key, n.vel);
-                t.sounding.push((n.key, n.t + n.len.max(0.01)));
+                if t.sounding.len() < t.sounding.capacity() {
+                    inst_of(&mut t.inst, &mut t.groups, g).note_on(n.key, n.vel);
+                    t.sounding.push((n.key, n.t + n.len.max(0.01), g));
+                }
             }
         }
     }
@@ -401,7 +328,7 @@ impl Engine {
         let any_solo = self.tracks.iter().any(|t| t.mix.solo);
         let bps = self.tempo / 60.0;
         let (sr, segs) = (self.sr, &self.segs[..self.nsegs]);
-        let [tl, tr, rvl, rvr, dll, dlr] = &mut self.scratch;
+        let [tl, tr, rvl, rvr, dll, dlr, gl, gr] = &mut self.scratch;
         for b in [&mut *rvl, &mut *rvr, &mut *dll, &mut *dlr] {
             b[..n].fill(0.0);
         }
@@ -419,6 +346,21 @@ impl Engine {
                 }
             }
             t.inst.render(&mut tl[..n], &mut tr[..n]);
+            // Its notes' own effects (#5367): each group's instrument through the group's chain, added to the track's
+            // sound before its own chain. One that goes wrong is cleared and its block dropped, as below.
+            for g in t.groups.iter_mut() {
+                g.inst.render(&mut gl[..n], &mut gr[..n]);
+                g.chain.process(&mut gl[..n], &mut gr[..n], self.tempo);
+                if !finite(&gl[..n], &gr[..n]) {
+                    g.inst.all_off(true);
+                    g.chain.clear();
+                    continue;
+                }
+                for i in 0..n {
+                    tl[i] += gl[i];
+                    tr[i] += gr[i];
+                }
+            }
             // An audio track's clips, where the song is (#5318); muted and soloed as song notes are
             if !t.mix.clips.is_empty() && !t.mix.mute && (!any_solo || t.mix.solo) {
                 for &(beat, from, len) in segs {
@@ -433,7 +375,8 @@ impl Engine {
                 tl[..n].fill(0.0);
                 tr[..n].fill(0.0);
                 t.inst.all_off(true);
-                t.sounding.clear();
+                // Its own instrument's notes: a group's play on (theirs was checked above)
+                t.sounding.retain(|e| e.2 != 0);
                 t.timed.clear();
             }
             // The track's own effects, then its mix (#5299). One that goes wrong is cleared, its block dropped, as

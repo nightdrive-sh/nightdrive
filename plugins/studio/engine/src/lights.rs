@@ -271,7 +271,7 @@ mod tests {
 
     #[test]
     fn a_silent_track_lights_nothing() {
-        let note = |t, key| crate::project::Note { t, len: 0.25, key, vel: 100 };
+        let note = |t, key| crate::project::Note { t, len: 0.25, key, vel: 100, fx: 0 };
         let drums = Track { id: 1, notes: vec![note(0.0, 36)], ..Track::default() };
         let synth = Track { id: 2, notes: vec![note(0.0, 60)], ..Track::default() };
         let mut song = Song::default();

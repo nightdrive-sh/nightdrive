@@ -47,6 +47,12 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
   0–1, its names in `src/fx_kinds.rs` (and `app/effects.js`, with the presets), one left out at the kind's first preset.
   `on` false (bypassed) leaves the sound exactly as without it. A song from before them has none and is written
   without the key; a type or knob the engine doesn't know is kept as it is, and not played.
+- `noteFx`, effects on some of a track's notes (#5367): `[{ "id": 1, "effects": [ … ] }]`, each group's chain as
+  `effects` above, and a note's `fx` its group's id (left out, or 0, for none). A group's notes play on an instrument of
+  its own, the track's kind, through its chain, and into the track before the track's `effects`, so its reverb or delay
+  rings past them; a note naming a group the track lacks plays as one without. A knob of a group sets its chain; groups
+  of a new shape (their ids, their effects' kinds or order) are built again, and keep the sound of what they share with
+  the old ones. An export's tail is longer by a group's tail. Written without the keys when there are none.
 - `kind` `audio` (#5318) is recorded sound: no notes, its `clips` play where they sit, through its effects and mix as any
   track's sound: `[{ "file": "Audio/Song - Voice.wav", "start": 4, "offset": 0.5, "len": 3.2 }]`. `file` is relative to
   the songs' folder (the `dir` the window sends), `start` in beats, `offset` (into the file) and `len` in seconds, so a
@@ -141,7 +147,7 @@ records a real source under the null output instead.
 
 ## Its version
 
-`protocol` in `ready` is a number, now 10 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording; 9: `track` without `notes`; 10: the synth's rows, `rowUp` and `rowDown`), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 11 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording; 9: `track` without `notes`; 10: the synth's rows, `rowUp` and `rowDown`; 11: a track's `noteFx` and a note's `fx`), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

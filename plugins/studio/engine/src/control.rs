@@ -5,6 +5,7 @@ use crate::clips::ClipCache;
 use crate::engine::{Cmd, ControlEnds, Global, Incoming, TrackMix, Trash};
 use crate::fx_chain::{self, FxChain};
 use crate::instrument;
+use crate::note_fx;
 use crate::project::{Project, Track};
 use crate::sampled::SoundBank;
 use std::collections::HashMap;
@@ -20,6 +21,8 @@ pub struct Control {
     keys: HashMap<u32, String>,
     /// The shape of each track's effect chain on the audio side (fx_chain::shape_key)
     chains: HashMap<u32, String>,
+    /// The shape of each track's note-effect groups on the audio side (note_fx::shape_key)
+    groups: HashMap<u32, String>,
     /// The song's tempo, which a new Delay is set for
     tempo: f64,
     /// The audio tracks' recorded files (#5318)
@@ -45,6 +48,8 @@ pub fn mix_of(t: &Track) -> TrackMix {
         chain: None,
         clips: Vec::new(),
         keep_notes: false,
+        groups: note_fx::settings_of(t),
+        new_groups: None,
     }
 }
 
@@ -69,6 +74,7 @@ impl Control {
             bank,
             keys: HashMap::new(),
             chains: HashMap::new(),
+            groups: HashMap::new(),
             tempo: 110.0,
             clips: ClipCache::default(),
         }
@@ -79,6 +85,7 @@ impl Control {
     pub fn set_bank(&mut self, bank: Option<Arc<SoundBank>>) {
         self.bank = bank;
         self.keys.clear();
+        self.groups.clear();
     }
 
     /// Drops what the audio thread gave back
@@ -109,6 +116,7 @@ impl Control {
         if !self.offer(cmd) {
             self.keys.clear();
             self.chains.clear();
+            self.groups.clear();
         }
     }
 
@@ -133,6 +141,21 @@ impl Control {
         Some(Box::new(FxChain::with_room(&mix.effects, self.sr, self.tempo, room)))
     }
 
+    /// New note-effect groups for a track whose groups changed shape, or whose instrument is new (`new_inst`, which
+    /// builds them again of its kind); None keeps the ones it has
+    fn groups_for(&mut self, t: &Track, mix: &crate::engine::TrackMix, new_inst: bool) -> Option<Box<note_fx::NewGroups>> {
+        let key = note_fx::shape_key(t, &mix.groups);
+        let had = self.groups.get(&t.id);
+        if !new_inst && had == Some(&key) {
+            return None;
+        }
+        // Room for the old chains' effects to fade out in: the most any had
+        let room = had.map_or(0, |k| k.split(';').map(|g| g.split(',').filter(|s| !s.ends_with(':')).count()).max().unwrap_or(0));
+        self.groups.insert(t.id, key);
+        let list = note_fx::build(t, &mix.groups, self.sr, self.tempo, self.bank.as_deref(), room);
+        Some(Box::new(note_fx::NewGroups { list, keep_inst: !new_inst }))
+    }
+
     /// A track's mix with its clips' files read (an audio track's), at the song's tempo
     fn mix_with_clips(&mut self, t: &Track) -> TrackMix {
         let mut mix = mix_of(t);
@@ -149,6 +172,7 @@ impl Control {
         self.clips.keep_only(p.tracks.iter().flat_map(|t| t.clips.iter()));
         self.keys.retain(|id, _| p.tracks.iter().any(|t| t.id == *id));
         self.chains.retain(|id, _| p.tracks.iter().any(|t| t.id == *id));
+        self.groups.retain(|id, _| p.tracks.iter().any(|t| t.id == *id));
         let list: Vec<Incoming> = p
             .tracks
             .iter()
@@ -158,10 +182,12 @@ impl Control {
                     Some(inst) => {
                         // A new track object: its chain is built with it
                         mix.chain = self.chain_for(t.id, &mix, true);
+                        mix.new_groups = self.groups_for(t, &mix, true);
                         Incoming::New(crate::engine::Track::new(mix, inst))
                     }
                     None => {
                         mix.chain = self.chain_for(t.id, &mix, false);
+                        mix.new_groups = self.groups_for(t, &mix, false);
                         Incoming::Keep(mix)
                     }
                 }
@@ -183,9 +209,11 @@ impl Control {
             i.set_fm(&t.fm);
             i
         });
+        let new_inst = inst.is_some();
         let mut mix = self.mix_with_clips(t);
         mix.keep_notes = keep_notes;
         mix.chain = self.chain_for(t.id, &mix, false);
+        mix.new_groups = self.groups_for(t, &mix, new_inst);
         self.send_tracks(Cmd::Track(Box::new(mix), inst));
     }
 }
@@ -247,7 +275,7 @@ mod tests {
         let (ce, ee) = engine::link();
         let mut engine = Engine::new(48000.0, ee, Arc::new(Shared::default()));
         let mut control = Control::new(ce, 48000.0, None);
-        let notes = (0..8).map(|i| crate::project::Note { t: i as f64, len: 0.5, key: 60, vel: 100 }).collect();
+        let notes = (0..8).map(|i| crate::project::Note { t: i as f64, len: 0.5, key: 60, vel: 100, fx: 0 }).collect();
         let t = Track { id: 1, notes, ..Track::default() };
         control.set_project(&Project { tracks: vec![t.clone()], ..Project::default() });
         let (mut l, mut r) = (vec![0f32; 64], vec![0f32; 64]);
