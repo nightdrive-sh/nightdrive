@@ -40,17 +40,18 @@ Item {
             id: row
             height: flick.height
             spacing: 6
+            // The columns by count, each reading its track, as TrackList's rows (#5317): a new list each edit (Song.qml
+            // makes one) would build every column again, and a knob being dragged would go with its column
             Repeater {
                 id: cols
-                model: panel.tracks
+                model: panel.tracks.length
                 delegate: MixerColumn {
-                    required property var modelData
                     required property int index
                     height: row.height
                     c: panel.c
-                    track: modelData
+                    track: panel.tracks[index] || null
                     picked: index === panel.picked
-                    peak: panel.levels[String(modelData.id)] || 0
+                    peak: track ? panel.levels[String(track.id)] || 0 : 0
                     ghosts: panel.ghosts
                     onPick: panel.pick(index)
                     onEdit: changes => panel.edit(index, changes)

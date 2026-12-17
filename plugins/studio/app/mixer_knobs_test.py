@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """A MIDI keyboard's knobs on the Mixer page (#5322): knob n turns track n's volume, whichever track is picked, picking
 up as the other knobs do (#5297, its marker the track's: "mix:<id>"); a knob past the last track turns nothing; turns
-in one burst is one undo step; off the page the knobs turn the picked sound's again.
+in one burst are one undo step; off the page the knobs turn the picked sound's again; two turned at once wait together
+for the throttle.
 
 Song.qml and Recorder.qml run in Quickshell offscreen with a stub engine.
 
@@ -64,6 +65,21 @@ ShellRoot {
             turn(0, 64); turn(0, 20)
             out.waveAfter = Math.round(song.project.tracks[0].synth.wave * 127)
             out.vol0After = vol(0)
+            // Two knobs turned at once, their messages in turn: they wait together for the throttle (#5295) rather
+            // than each flushing the other's, so the song changes once at the first message and once at the flush
+            rec.mixerShown = true
+            turn(0, 64); turn(1, 95); turn(1, 120)
+            let changes = 0
+            const count = () => changes++
+            song.projectChanged.connect(count)
+            for (let s = 0; s < 10; s++) {
+                rec.midi({ type: "cc", ch: 15, cc: 21, value: 64 + s, knob: 0 })
+                rec.midi({ type: "cc", ch: 15, cc: 22, value: 120 - s, knob: 1 })
+            }
+            out.changesWhileTurning = changes
+            rec.flushKnobs()
+            song.projectChanged.disconnect(count)
+            out.bothAfterFlush = [vol(0), vol(1)]
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
         }
@@ -98,6 +114,8 @@ class MixerKnobs(unittest.TestCase):
         self.assertEqual(out["vol1AfterUndo"], 95)
         self.assertEqual(out["waveAfter"], 20)
         self.assertEqual(out["vol0After"], 64)
+        self.assertLessEqual(out["changesWhileTurning"], 1)
+        self.assertEqual(out["bothAfterFlush"], [73, 111])
 
 
 if __name__ == "__main__":

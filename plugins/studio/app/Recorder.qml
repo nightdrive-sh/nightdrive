@@ -165,9 +165,12 @@ QtObject {
     }
     // The value the control has now: a change waiting for the throttle first, as it is the newest
     function valueOf(t, kind, k) {
+        if (kind === "mix") {
+            const w = pending && pending.era === song.era && pending.kind === "mix" ? pending.changes[String(t.id)] : undefined
+            return w !== undefined ? w : t.volume / volumeMax
+        }
         if (pending && pending.era === song.era && pending.id === t.id && pending.kind === kind && pending.changes[k] !== undefined)
             return pending.changes[k]
-        if (kind === "mix") return t.volume / volumeMax
         if (kind.indexOf("fx:") === 0) {
             const fx = t.effects[effect], d = Effects.byType(fx.type)
             return fx.params[k] !== undefined ? fx.params[k] : d.presets[0].params[k]
@@ -223,9 +226,11 @@ QtObject {
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
         // Another track picked meanwhile (Track ◀ ▶): what was waiting goes to the track it was turned on
-        if (pending && (pending.id !== t.id || pending.kind !== kind)) flushKnobs()
+        // On the Mixer each knob turns its own track: they wait together, each track's volume by its id, so two turned
+        // at once still go through the throttle
+        if (pending && (pending.kind !== kind || (kind !== "mix" && pending.id !== t.id))) flushKnobs()
         if (!pending) pending = { id: t.id, era: song.era, kind: kind, changes: {} }
-        pending.changes[k] = v
+        pending.changes[kind === "mix" ? String(t.id) : k] = v
         if (!knobThrottle.running) { flushKnobs(); knobThrottle.start() }
     }
 
@@ -236,6 +241,13 @@ QtObject {
         const p = pending
         pending = null
         if (!p || !song.project || p.era !== song.era) return
+        if (p.kind === "mix") {
+            for (const id in p.changes) {
+                const j = trackIndex(parseInt(id))
+                if (j >= 0) song.setTrack(j, { volume: p.changes[id] * volumeMax })
+            }
+            return
+        }
         const i = trackIndex(p.id)
         if (i < 0) return
         const t = song.project.tracks[i]
@@ -244,7 +256,6 @@ QtObject {
             if (t.effects && t.effects[j] && t.effects[j].type === type) song.setEffectParams(i, j, p.changes)
             return
         }
-        if (p.kind === "mix") { song.setTrack(i, { volume: p.changes.volume * volumeMax }); return }
         if (t.kind !== p.kind) return
         if (p.kind === "sampled") song.setSound(i, p.changes)
         else if (p.kind === "fm") song.setFm(i, p.changes)
