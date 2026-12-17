@@ -65,13 +65,17 @@ QtObject {
         if (!canRecord) return false
         const t = song.project.tracks[trackIndex(armed)]
         from = beat
+        cancelled = false
         song0 = song.opens
         recording = true
         engine.send({ cmd: "record", path: folder + "/Audio/" + Clips.safe(song.project.name) + " - " + Clips.safe(t.name) + ".wav" })
         return true
     }
-    function stop() {
+    // cancel: stopped during the count-in (#5378), when nothing was meant to be recorded yet: no word that nothing was
+    property bool cancelled: false
+    function stop(cancel) {
         if (!recording) return
+        cancelled = cancel === true
         recording = false
         ending = true
         endWait.restart()
@@ -104,7 +108,7 @@ QtObject {
         const p = song.project
         const limit = p.loopEnd > p.loopStart + 0.01 && p.loopEnd <= song.beats ? p.loopEnd : song.beats
         const c = Clips.fromTake(m, folder, limit, p.tempo)
-        if (!c) { say("Nothing was recorded: the song didn't play", true); return }
+        if (!c) { if (!cancelled) say("Nothing was recorded: the song didn't play", true); return }
         song.setClips(i, Clips.place(p.tracks[i].clips || [], c, p.tempo))
         // Saved now: a song opened or the window closed next mustn't lose it
         song.flush()

@@ -38,7 +38,7 @@ Item {
         beatsPerBar: view.studio.project ? view.studio.project.beatsPerBar : 4
         loopStart: view.studio.project ? view.studio.project.loopStart : 0
         loopEnd: view.studio.project ? view.studio.project.loopEnd : 0
-        playBeat: view.studio.engine.playing ? view.studio.engine.beat : view.studio.marker
+        playBeat: view.studio.engine.playing ? Math.max(0, view.studio.engine.beat) : view.studio.marker
         playing: view.studio.engine.playing
         marker: view.studio.marker
         onCommit: notes => view.song.setNotes(view.song.picked, notes, true, view.carry())
@@ -71,7 +71,7 @@ Item {
         beatsPerBar: view.studio.project ? view.studio.project.beatsPerBar : 4
         loopStart: view.studio.project ? view.studio.project.loopStart : 0
         loopEnd: view.studio.project ? view.studio.project.loopEnd : 0
-        playBeat: view.studio.engine.playing ? view.studio.engine.beat : view.studio.marker
+        playBeat: view.studio.engine.playing ? Math.max(0, view.studio.engine.beat) : view.studio.marker
         playing: view.studio.engine.playing
         marker: view.studio.marker
         armed: view.studio.track !== null && view.takes.armed === view.studio.track.id && view.studio.engine.armed === view.takes.armed

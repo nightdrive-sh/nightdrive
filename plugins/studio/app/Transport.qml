@@ -17,6 +17,14 @@ Item {
     property bool playing: false
     property bool recording: false
     property bool canRecord: false
+    // Recording's count-in (#5378): under way, the beats left in its bar (4 3 2 1), and the setting (bars: 0 Off, 1, 2)
+    property bool counting: false
+    property int countLeft: 0
+    property int countIn: 1
+    // For pictures (IPC showCounting): the count drawn as if under way at that many beats left
+    property int previewCount: 0
+    readonly property bool shownCounting: counting || previewCount > 0
+    readonly property int shownCount: counting ? countLeft : previewCount
     property bool metronome: false
     property real metronomeVolume: 0.6
     property real grid: 0.25
@@ -31,6 +39,7 @@ Item {
     signal record()
     signal toggleMetronome()
     signal setMetronomeVolume(real volume)
+    signal setCountIn(int bars)
     signal setGrid(real beats)
     signal openScale()
     signal openSettings()
@@ -93,6 +102,22 @@ Item {
             }
         }
     }
+    // The count-in's choice: a right click on Record or the metronome, the setting beside the metronome's volume
+    function openCountIn(anchor) {
+        countMenu.open(anchor, [0, 1, 2].map(n => ({ text: n === 0 ? "No count-in" : "Count in " + n + (n === 1 ? " bar" : " bars"), bars: n })),
+                       bar.countIn)
+    }
+    AppMenu {
+        id: countMenu
+        c: bar.c
+        search: false
+        glyphs: false
+        menuWidth: 200
+        offsetX: 0
+        onPicked: item => bar.setCountIn(item.bars)
+    }
+    readonly property string countText: countIn === 0 ? "no count-in" : "count-in " + countIn + (countIn === 1 ? " bar" : " bars")
+
     readonly property var gridNow: Music.GRIDS.find(g => Math.abs(bar.grid - g.beats) < 1e-6) || null
 
     // The grid and the scale at the left, quiet menus
@@ -161,18 +186,30 @@ Item {
         anchors.left: playButton.right; anchors.leftMargin: 6; anchors.verticalCenter: parent.verticalCenter
         spacing: 2
         AppIconButton {
+            id: recordButton
             objectName: "record"
-            visible: bar.canRecord
+            visible: bar.canRecord || bar.previewCount > 0
             implicitWidth: 36; implicitHeight: 36; radius: 18; glyphSize: 16
             c: bar.c
             glyph: "circle"
-            glyphColor: bar.recording ? bar.c.danger : bar.c.dim
-            tip: bar.recording ? "Stop recording" : "Record the MIDI keyboard into the track"
+            glyphColor: bar.recording || bar.shownCounting ? bar.c.danger : bar.c.dim
+            tip: bar.counting ? "Counting in: stop (Esc)" : bar.recording ? "Stop recording"
+                 : "Record the MIDI keyboard into the track (" + bar.countText + "; right click: change)"
             keys: "r"
             onClicked: bar.record()
+            TapHandler { acceptedButtons: Qt.RightButton; onTapped: bar.openCountIn(recordButton) }
+            // Pulses while it counts in, steady once it records
+            SequentialAnimation on opacity {
+                running: bar.shownCounting
+                loops: Animation.Infinite
+                onRunningChanged: if (!running) recordButton.opacity = 1
+                NumberAnimation { to: 0.3; duration: 250; easing.type: Easing.InOutQuad }
+                NumberAnimation { to: 1; duration: 250; easing.type: Easing.InOutQuad }
+            }
         }
         // The metronome (#5300): its glyph lit while on; the wheel over it sets its volume, which its tip tells
         AppIconButton {
+            id: metronomeButton
             objectName: "metronome"
             implicitWidth: 36; implicitHeight: 36; radius: 18; glyphSize: 16
             c: bar.c
@@ -180,9 +217,10 @@ Item {
             glyphColor: bar.metronome ? bar.c.accent : bar.c.dim
             hoverGlyphColor: bar.metronome ? bar.c.accent : bar.c.text
             tip: (bar.metronome ? "Metronome off" : "Metronome: a click on each beat while playing")
-                 + " (scroll: volume " + Math.round(bar.metronomeVolume * 100) + "%)"
+                 + " (scroll: volume " + Math.round(bar.metronomeVolume * 100) + "%; right click: " + bar.countText + ")"
             keys: "c"
             onClicked: bar.toggleMetronome()
+            TapHandler { acceptedButtons: Qt.RightButton; onTapped: bar.openCountIn(metronomeButton) }
             // Only up or down: a sideways swipe (y 0) changes nothing
             WheelHandler {
                 onWheel: w => w.angleDelta.y !== 0 && bar.setMetronomeVolume(Math.round(Math.max(0.1, Math.min(1, bar.metronomeVolume + (w.angleDelta.y > 0 ? 0.1 : -0.1))) * 10) / 10)
@@ -195,13 +233,16 @@ Item {
             visible: bar.positionFits
             anchors.verticalCenter: parent.verticalCenter
             width: Math.ceil(posMeasure.advanceWidth)
-            text: (Math.floor(bar.shownBeat / bar.bpb) + 1) + "." + (Math.floor(bar.shownBeat % bar.bpb) + 1)
+            // Counting in: the beats left before recording begins, in Record's red
+            text: bar.shownCounting ? String(bar.shownCount)
+                  : (Math.floor(bar.shownBeat / bar.bpb) + 1) + "." + (Math.floor(bar.shownBeat % bar.bpb) + 1)
             font.family: bar.c.font; font.pixelSize: Theme.size.large; font.features: { "tnum": 1 }
-            color: bar.shownPlaying ? bar.c.title : bar.c.dim
+            font.weight: bar.shownCounting ? Font.DemiBold : Font.Normal
+            color: bar.shownCounting ? bar.c.danger : bar.shownPlaying ? bar.c.title : bar.c.dim
         }
     }
     // Measured from the parts' own widths, not the row's, which the position is part of
-    readonly property real rightIcons: (canRecord ? 38 : 0) + 36
+    readonly property real rightIcons: (canRecord || previewCount > 0 ? 38 : 0) + 36
     readonly property bool positionFits: playButton.x + playButton.width + 6 + rightIcons + 2 + 8
                                          + posMeasure.advanceWidth + 12 <= songButtons.x
 

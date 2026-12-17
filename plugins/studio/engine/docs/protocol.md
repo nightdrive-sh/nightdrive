@@ -75,6 +75,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"cmd": "project", "project": SONG}` | The song to play. Instruments are built only for tracks that are new or whose kind, kit or program changed |
 | `{"cmd": "track", "track": TRACK}` | One track changed (its notes, mix, synth, sound or effects): cheaper than the whole song, for a control being dragged. A new effect chain is built only when its kinds or order changed. Without `notes` the track keeps the ones it has: a knob's step sends none (nor `patterns` and `regions`), a few hundred bytes rather than kilobytes |
 | `{"cmd": "play", "from": BEAT}` | Play from a beat. Notes play round the loop until stopped |
+| `{"cmd": "play", "from": BEAT, "countIn": BEATS}` | Recording's count-in: play from `BEATS` before `from` (negative beats before the song's start, where only the clicks sound), the metronome clicking until `from` whether it is on or not. A take recording starts exactly on `from`, nothing captured before it kept; `pos`'s `counting` is true until then. `stop` or `locate` ends it |
 | `{"cmd": "stop"}` | Stop; the notes fade as if let go. A stop while stopped silences everything at once |
 | `{"cmd": "locate", "beat": BEAT}` | Jump while playing |
 | `{"cmd": "noteOn", "track": ID, "key": K, "vel": V, "secs": S}` | Play a note on a track now; with `secs` it stops by itself |
@@ -103,7 +104,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | --- | --- |
 | `{"ev": "ready", "protocol", "audio": {"ok", "device" or "error"}, "sampleRate", "soundfont", "soundfontPath", "soundfontOwn", "kits": [{id, name}], "drumRows": [{key, name}], "programs": [128 names]}` | At start. `protocol` is this protocol's version (below). `soundfont` is its name, `soundfontPath` its file as found, `soundfontOwn` true for one chosen (`STUDIO_SOUNDFONT` or Studio's folder) rather than the system's. Without a SoundFont both are null, `programs` is empty and the sampled kits are left out |
 | `{"ev": "soundfont", "soundfont", "soundfontPath", "soundfontOwn", "kits", "programs"}` | The answer to `soundfont`, as in `ready` |
-| `{"ev": "pos", "beat", "playing", "peak", "levels"}` | ~30 times a second while playing (and once after), and when something sounds. `peak` is the loudest sample since the last one; `levels` the same for each track after its volume and pan, by its id (`{"3": 0.42}`), for the first 32 tracks |
+| `{"ev": "pos", "beat", "playing", "counting", "peak", "levels"}` | ~30 times a second while playing (and once after), and when something sounds. `counting`: a count-in is under way (`beat` may be negative then). `peak` is the loudest sample since the last one; `levels` the same for each track after its volume and pan, by its id (`{"3": 0.42}`), for the first 32 tracks |
 | `{"ev": "midi", "type": "on"/"off"/"cc", "ch", "key", "vel", "cc", "value", "track", "beat"}` | A MIDI keyboard's key, pad or knob. Its notes have already been played on `track`, and a mod wheel (CC 1 that isn't one of its knobs) turned there (the synth's `wheel`; a new `midiTarget` and a hard stop put it back to 0); `beat` is where the song was |
 | `{"ev": "midi", "type": "bend", "ch", "value", "track"}` | A MIDI keyboard's pitch wheel, `value` 0–16383 (8192 its centre). The engine has already bent `track`'s notes, ±2 semitones at the ends (the synth, the FM synth and SoundFont instruments; a drum kit doesn't bend); a new `midiTarget` and a hard stop put it back to the centre. Not recorded |
 | `{"ev": "midi", "type": "mix", "ch", "cc", "value", "knob"}` | One of a control surface's eight knobs (`knob` 0–7) turned while its mix button is held (a Launchkey MK3's Capture MIDI): the window turns the picked track's Volume, Pan, Reverb and Delay with knobs 0–3 |
@@ -147,7 +148,7 @@ records a real source under the null output instead.
 
 ## Its version
 
-`protocol` in `ready` is a number, now 11 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording; 9: `track` without `notes`; 10: the synth's rows, `rowUp` and `rowDown`; 11: a track's `noteFx` and a note's `fx`), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 12 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording; 9: `track` without `notes`; 10: the synth's rows, `rowUp` and `rowDown`; 11: a track's `noteFx` and a note's `fx`; 12: `play`'s `countIn`, `pos`'s `counting`), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

@@ -44,6 +44,11 @@ impl Click {
         self.len = 0;
     }
 
+    /// A click waits or rings: a count-in's last one plays out after the count (#5378)
+    pub fn sounding(&self) -> bool {
+        self.wait.is_some() || self.pos < self.len
+    }
+
     fn start(&mut self) {
         self.pos = 0;
         self.len = (LENGTH_SECS * self.sr) as usize;

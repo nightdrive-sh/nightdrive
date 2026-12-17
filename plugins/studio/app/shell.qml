@@ -122,6 +122,8 @@ ShellRoot {
                 const t = win.findNamed(studio, "transport")
                 if (t) { t.previewPlaying = on; t.previewBeat = beat }
             }
+            // The transport bar drawn counting in to a recording, `left` beats to go (0: not), for pictures (#5378)
+            function showCounting(left: int): void { const t = win.findNamed(studio, "transport"); if (t) t.previewCount = left }
             // Each of the transport's controls' x, to check that Play's other state moves nothing (#5308)
             function transportLayout(): string { const t = win.findNamed(studio, "transport"); return t ? JSON.stringify(t.layout()) : "{}" }
             // The transport's grid menu opened, for pictures of it (#5312)

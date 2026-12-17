@@ -78,7 +78,12 @@ QtObject {
     // takes it once turned to its value
     signal mixTurned(var track, string k, real raw, bool caught)
 
-    function start() {
+    // Recording's count-in (#5378): while counting, a note is recorded only if the grid snaps it onto `from` or later,
+    // so one played a moment early lands on the start and the count's others are left out
+    property bool counting: false
+    property real from: -1
+    function start(at) {
+        from = typeof at === "number" ? at : -1
         held = {}
         song.beginGesture()
         on = true
@@ -110,6 +115,7 @@ QtObject {
         if (!on || !engine.playing || m.track === null || m.track === undefined) return
         const id = m.ch + ":" + m.key
         if (m.type === "on") {
+            if (counting && Math.round(m.beat / grid) * grid < from - 1e-6) return
             const h = held
             h[id] = { beat: m.beat, vel: m.vel, track: m.track, key: m.key }
             held = h

@@ -46,6 +46,8 @@ Item {
             stepMarker(k === Qt.Key_Right ? 1 : -1, true); e.accepted = true; return
         }
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { sheet.pressed(e); return }
+        // Esc during recording's count-in cancels it, before the selection's or a clip's Esc (#5378)
+        if (k === Qt.Key_Escape && s.counting) { s.stop(); e.accepted = true; return }
         if (roll.sel.length && selectionKey(e)) { e.accepted = true; return }
         if (s.audioTrack && lane.sel >= 0 && clipKey(e)) { e.accepted = true; return }
         if (k === Qt.Key_Space) s.play()

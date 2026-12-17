@@ -30,6 +30,12 @@ pub enum Cmd {
     Track(Box<TrackMix>, Option<Box<dyn Instrument>>),
     Global(Box<Global>),
     Play(f64),
+    /// Recording's count-in (#5378): plays from `from` (before the song's start too, as negative beats, where only the
+    /// clicks sound), the metronome clicking whether on or not until `to`, where recording begins
+    CountIn {
+        from: f64,
+        to: f64,
+    },
     Stop,
     Locate(f64),
     /// A note played from outside the song: a MIDI key, a note drawn, a synth knob turned. With a duration (in
@@ -107,6 +113,8 @@ pub struct Meter {
 pub struct Shared {
     pub beat: AtomicU64,
     pub playing: AtomicBool,
+    /// A count-in is under way (#5378): the song plays, nothing records yet
+    pub counting: AtomicBool,
     pub peak: AtomicU32,
     pub meters: [Meter; METERS],
     pub clock: Clock,

@@ -31,7 +31,7 @@ Item {
     // Each song exported for the Hub a minute after its edits, for Companion's Studio view (#5328)
     HubSync { id: hubSync; objectName: "hubSync"; folder: studio.folder; prefs: prefs }
     Recorder {
-        id: recorder; song: song; engine: studio.engine; grid: studio.grid
+        id: recorder; song: song; engine: studio.engine; grid: studio.grid; counting: studio.counting
         // On the Effects page the hardware's knobs turn the picked effect's, Shift + Track ◀ ▶ pick another (#5321)
         effectsShown: studio.effectsPage && studio.track !== null
         // On the Mixer page knob n turns track n's volume (#5322)
@@ -118,7 +118,7 @@ Item {
     // However the songs close (a song opened, a new one), the keys come back to the window: a hidden panel kept them,
     // and its d would have moved a song to the trash unseen
     onShowSongsChanged: if (!showSongs) forceActiveFocus()
-    readonly property bool recording: recorder.on || takes.recording
+    readonly property bool recording: (recorder.on || takes.recording) && !counting
     readonly property Item toast: toastCard
 
     readonly property var project: song.project
@@ -143,6 +143,20 @@ Item {
     readonly property real metronomeVolume: typeof prefs.values.metronomeVolume === "number"
         ? Math.max(0.1, Math.min(1, prefs.values.metronomeVolume)) : 0.6
     function toggleMetronome() { prefs.set({ metronome: !metronome }) }
+    // Recording's count-in (#5378): bars of clicks before Record starts, Studio's own setting as the metronome is
+    // (0 Off, 1, 2; 1 when never set). Counted only from a stop: Record while playing punches in at once.
+    readonly property int countIn: [0, 1, 2].indexOf(prefs.values.countIn) >= 0 ? prefs.values.countIn : 1
+    function setCountIn(bars) { prefs.set({ countIn: bars }) }
+    property bool counting: false
+    property real countTo: 0                  // the beat the count leads up to, where recording begins
+    // The count shown: the bar's beats left before the start, 4 3 2 1 (each bar of two counted down so)
+    readonly property int countLeft: {
+        if (!counting) return 0
+        const bpb = project ? project.beatsPerBar : 4
+        const now = engine.counting ? engine.beat : countTo - countIn * bpb
+        const left = Math.max(1, Math.ceil(countTo - now - 1e-6))
+        return (left - 1) % bpb + 1
+    }
     function sendMetronome() { studio.engine.send({ cmd: "metronome", on: metronome, volume: metronomeVolume }) }
     readonly property var metronomeNow: [metronome, metronomeVolume]
     onMetronomeNowChanged: sendMetronome()
@@ -217,16 +231,39 @@ Item {
     function seek(b) { marker = b; if (engine.playing) engine.send({ cmd: "locate", beat: b }) }
     function stop() {
         // The take first, so it ends where the song did, not after
-        takes.stop()
+        takes.stop(counting)
         engine.send({ cmd: "stop" })
         if (recorder.on) recorder.stop()
+        counting = false
     }
     // The MIDI keyboard into the track it plays, and with an audio track armed, a take onto it (#5318)
+    // From a stop with a count-in set (#5378), the song plays from that many bars before the marker (clicks only before
+    // the song's start) and recording begins on the marker, the loop's start if the marker is past the loop. The
+    // engine's take starts exactly there; a MIDI note played during the count isn't recorded, unless the grid snaps
+    // it onto the start (Recorder.qml). Stop or Esc during it records nothing.
     function record() {
-        if (recorder.on || takes.recording) { stop(); return }
-        takes.start(engine.playing ? engine.beat : marker)
-        recorder.start()
-        if (!engine.playing) engine.send({ cmd: "play", from: marker })
+        if (counting || recorder.on || takes.recording) { stop(); return }
+        // An engine older than the count-in (protocol 12) would play at once and never say the count is over
+        if (engine.playing || countIn === 0 || engine.engineProtocol < 12) {
+            takes.start(engine.playing ? engine.beat : marker)
+            recorder.start(-1)
+            if (!engine.playing) engine.send({ cmd: "play", from: marker })
+            return
+        }
+        const p = project
+        const looped = p && p.loopEnd > p.loopStart + 0.01 && p.loopEnd <= p.bars * p.beatsPerBar
+        countTo = looped && marker >= p.loopEnd ? p.loopStart : marker
+        counting = true
+        takes.start(countTo)
+        recorder.start(countTo)
+        engine.send({ cmd: "play", from: countTo, countIn: countIn * (p ? p.beatsPerBar : 4) })
+    }
+    // The count ends when the engine says it has (its pos events' counting going false while it plays); an engine that
+    // stopped by itself (restarted) ends it too
+    Connections {
+        target: studio.engine
+        function onCountingChanged() { if (!studio.engine.counting && studio.engine.playing) studio.counting = false }
+        function onPlayingChanged() { if (!studio.engine.playing) studio.counting = false }
     }
     // a: the picked audio track armed, or no longer
     function toggleArm() { if (audioTrack) takes.toggle(track.id) }
@@ -332,7 +369,7 @@ Item {
     }
 
     // ---- Keys (StudioKeys.qml; KeyHelp.qml lists them)
-    StudioKeys { id: keys; studio: studio; song: song; roll: editView.roll; lane: editView.lane; sheet: sheet; sections: sectionStrip }
+    StudioKeys { id: keys; objectName: "studioKeys"; studio: studio; song: song; roll: editView.roll; lane: editView.lane; sheet: sheet; sections: sectionStrip }
     Keys.onPressed: e => keys.pressed(e)
 
     // h, the track's menu and the eye on its row (#5348): the track's notes out of the faint background behind the
@@ -384,6 +421,10 @@ Item {
                     beat: studio.engine.playing ? studio.engine.beat : studio.marker
                     playing: studio.engine.playing
                     recording: studio.recording
+                    counting: studio.counting
+                    countLeft: studio.countLeft
+                    countIn: studio.countIn
+                    onSetCountIn: bars => studio.setCountIn(bars)
                     canRecord: studio.engine.midiPorts.length > 0 || takes.canRecord
                     grid: studio.grid
                     onPlay: studio.play()

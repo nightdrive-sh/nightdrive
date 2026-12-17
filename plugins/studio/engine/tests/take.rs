@@ -191,3 +191,35 @@ fn a_take_lands_where_it_was_played_and_exports_there() {
     assert!(m.iter().all(|ms| *ms < WITHIN_MS), "{m:?} ms");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_take_counted_in_starts_on_the_bar() {
+    // Recording's count-in (#5378): the song plays a bar before beat 4 with the input already recording, and nothing
+    // captured during the count is kept: the take's first sample is beat 4's, its notes on the beats
+    let dir: PathBuf = std::env::temp_dir().join(format!("nightstudio-countin-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut e = Engine::start(&dir);
+    e.send(serde_json::json!({"cmd": "project", "dir": dir, "project": song(serde_json::json!([]))}));
+    e.send(serde_json::json!({"cmd": "arm", "track": 1, "input": {"node": "", "stereo": false, "channel": 1}}));
+    assert_eq!(e.wait("armed")["track"], 1);
+    e.send(serde_json::json!({"cmd": "record", "path": dir.join("Audio/Count - Voice.wav")}));
+    let path = e.wait("recording")["path"].as_str().unwrap().to_string();
+    e.send(serde_json::json!({"cmd": "play", "from": 4.0, "countIn": 4.0}));
+    // The count lasts 2 s: a second of the take after it
+    std::thread::sleep(Duration::from_millis(3200));
+    e.send(serde_json::json!({"cmd": "recordStop"}));
+    let rec = e.wait("recorded");
+    e.send(serde_json::json!({"cmd": "stop"}));
+    let start = rec["start"].as_f64().unwrap();
+    let len = rec["len"].as_f64().unwrap();
+    let ms = (start - 4.0) * 60.0 / TEMPO * 1000.0;
+    eprintln!("count-in take: start {start:.5} beats ({ms:.2} ms from beat 4), {len:.3} s");
+    assert!(ms.abs() < WITHIN_MS, "start {start}");
+    assert!((0.9..1.4).contains(&len), "len {len} s: the count's 2 s were not recorded");
+    let (x, rate) = read_wav(Path::new(&path));
+    let on = onsets(&x, rate);
+    let m = misses(&on, start);
+    assert!(!on.is_empty(), "{on:?}");
+    assert!(m.iter().all(|ms| *ms < WITHIN_MS), "{m:?} ms");
+    let _ = std::fs::remove_dir_all(&dir);
+}

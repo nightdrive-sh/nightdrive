@@ -43,8 +43,10 @@ QtObject {
             Shared.like("ends", "Home", "Marker to the start"),
             ["← →", "Marker a grid step earlier or later, with nothing selected (playing: playback jumps there)"],
             ["⇧← ⇧→  Ctrl ← →", "Marker a bar earlier or later (Ctrl: with notes selected too)"],
-            ["r", "Record the MIDI keyboard into the track, and an armed audio track's input, from the marker"],
+            ["r", "Record the MIDI keyboard into the track, and an armed audio track's input, from the marker, after a bar's count-in"],
+            Shared.like("close", "Esc", "Stop the count-in, recording nothing"),
             ["c", "Metronome on or off (scroll over its button: volume)"],
+            ["{Right click Record or the metronome}", "Count-in: none, 1 bar or 2 bars"],
             ["l", "Take the loop away (drag on the bar numbers for one)"]] },
         { title: "Sections", keys: [
             ["{Click a section}", "Select its notes on the track, the marker at its start"],

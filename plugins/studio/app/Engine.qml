@@ -15,7 +15,7 @@ Item {
     property real startedAt: 0
     property int quickEnds: 0
     // The protocol this window speaks (engine/docs/protocol.md › Its version): raised with PROTOCOL in engine/src/serve.rs
-    readonly property int protocol: 11
+    readonly property int protocol: 12
 
     property bool ready: false
     // The engine's protocol differs (0 from one older than the version, #5184): built before an update, it would misread
@@ -33,6 +33,7 @@ Item {
     property var midiPorts: []
     property real beat: 0
     property bool playing: false
+    property bool counting: false            // recording's count-in under way (#5378)
     property real peak: 0
     // Each track's loudest sample since the last pos, by its id (the mixer's meters, #5322); emptied once pos events
     // stop coming (stopped and silent), so no meter stays lit
@@ -99,7 +100,7 @@ Item {
         try { m = JSON.parse(line) } catch (e) { return }
         switch (m.ev) {
         case "pos":
-            beat = m.beat; playing = m.playing; peak = m.peak
+            beat = m.beat; playing = m.playing; counting = m.counting === true; peak = m.peak
             levels = m.levels || {}
             quiet.restart()
             break
@@ -152,6 +153,7 @@ Item {
             if (eng.leaving) { Qt.quit(); return }
             eng.ready = false
             eng.playing = false
+            eng.counting = false
             // A new engine has no input open: the window arms the track again (AudioTakes)
             eng.armed = -1
             eng.inputPeak = 0

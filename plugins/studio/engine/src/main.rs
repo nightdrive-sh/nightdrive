@@ -15,6 +15,8 @@ mod capture;
 mod click;
 #[cfg(test)]
 mod click_test;
+#[cfg(test)]
+mod count_in_test;
 mod clips;
 #[cfg(test)]
 mod clips_test;

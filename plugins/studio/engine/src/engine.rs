@@ -50,7 +50,11 @@ pub struct Engine {
     loop_range: (f64, f64),
     beat: f64,
     playing: bool,
-    metronome: Option<f32>,
+    /// The metronome on, and its volume, which a count-in clicks at even with it off (#5378)
+    metronome: bool,
+    click_volume: f32,
+    /// The beat a count-in leads up to, while it does: clicks until then, and the take's start (heard_from) there
+    count_to: Option<f64>,
     /// MixGlide's step a sample at this rate
     glide: f32,
     click: Click,
@@ -78,7 +82,9 @@ impl Engine {
             loop_range: (0.0, 32.0),
             beat: 0.0,
             playing: false,
-            metronome: None,
+            metronome: false,
+            click_volume: 0.6,
+            count_to: None,
             glide: MixGlide::coef(sr),
             click: Click::new(sr),
             reverb: Reverb::new(sr),
@@ -180,11 +186,20 @@ impl Engine {
                 self.beat = from.max(0.0);
                 self.playing = true;
                 self.heard_from = 0;
+                self.count_to = None;
+            }
+            Cmd::CountIn { from, to } => {
+                self.release_song_notes();
+                self.beat = from.min(to);
+                self.playing = true;
+                self.heard_from = 0;
+                self.count_to = Some(to.max(0.0));
             }
             Cmd::Stop => {
                 // Stop while stopped is the panic button: everything silent at once, the echoes too
                 let hard = !self.playing;
                 self.playing = false;
+                self.count_to = None;
                 self.click.silence();
                 self.release_song_notes();
                 for t in self.tracks.iter_mut() {
@@ -207,6 +222,7 @@ impl Engine {
             }
             Cmd::Locate(b) => {
                 self.release_song_notes();
+                self.count_to = None;
                 self.beat = b.max(0.0);
             }
             Cmd::NoteOn { track, key, vel, secs } => {
@@ -242,8 +258,9 @@ impl Engine {
                 }
             }
             Cmd::Metronome { on, volume } => {
-                self.metronome = on.then_some(volume.clamp(0.0, 1.0));
-                if !on {
+                self.metronome = on;
+                self.click_volume = volume.clamp(0.0, 1.0);
+                if !on && self.count_to.is_none() {
                     self.click.silence();
                 }
             }
@@ -282,11 +299,13 @@ impl Engine {
     }
 
     /// A beat in [b0, b1) gets the metronome's click, `before` samples into the block plus how far into [b0, b1) it is
+    /// During a count-in the beats before its end click with the metronome off too.
     fn tick(&mut self, b0: f64, b1: f64, before: f64, per_sample: f64) {
-        if self.metronome.is_none() {
+        let k = b0.ceil();
+        let counting = self.count_to.is_some_and(|to| k < to);
+        if !self.metronome && !counting {
             return;
         }
-        let k = b0.ceil();
         if k < b1 {
             let at = before + (k - b0) / per_sample;
             self.click.trigger(at as usize, (k as i64).rem_euclid(self.beats_per_bar as i64) == 0);
@@ -301,10 +320,13 @@ impl Engine {
         let per_sample = self.tempo / 60.0 / self.sr as f64;
         let beats = frames as f64 * per_sample;
         let (ls, le) = self.loop_range;
-        if self.beat >= le || self.beat < 0.0 {
+        if self.beat >= le || (self.beat < 0.0 && self.count_to.is_none()) {
             self.beat = ls;
         }
         let b1 = self.beat + beats;
+        // The count-in's end reached in this chunk: the clicks it forced stop there, recording takes over (after
+        // this chunk's tick, which still counts the beats before it)
+        let count_ends = self.count_to.is_some_and(|to| b1 > to);
         if b1 >= le {
             self.schedule(self.beat, le);
             self.tick(self.beat, le, 0.0, per_sample);
@@ -322,6 +344,9 @@ impl Engine {
             self.schedule(self.beat, b1);
             self.tick(self.beat, b1, 0.0, per_sample);
             self.beat = b1;
+        }
+        if count_ends {
+            self.count_to = None;
         }
     }
 
@@ -443,8 +468,8 @@ impl Engine {
             r[i] += dlr[i] + rvr[i];
         }
         // The click dry, over the effects (none of its own in the reverb), then the limiter over it all
-        if let Some(volume) = self.metronome {
-            self.click.render(l, r, volume);
+        if self.metronome || self.count_to.is_some() || self.click.sounding() {
+            self.click.render(l, r, self.click_volume);
         }
         for i in 0..n {
             l[i] = fx::limit(l[i]);
@@ -465,10 +490,15 @@ impl Engine {
         if let Some(ns) = heard_ns {
             // The beat the first sample plays: a loop's start if the play position is past its end (advance())
             let (ls, le) = self.loop_range;
-            let beat = if self.beat >= le || self.beat < 0.0 { ls } else { self.beat };
+            let counting = self.count_to.is_some();
+            let beat = if self.beat >= le || (self.beat < 0.0 && !counting) { ls } else { self.beat };
             let bps = if self.playing { self.tempo / 60.0 } else { 0.0 };
             if !self.playing {
                 self.heard_from = 0;
+            } else if let (Some(to), true) = (self.count_to, bps > 0.0) {
+                // Counting in (#5378): the stretch a take may start in begins when the count's end is heard, so
+                // nothing captured during the count is recorded and the take starts exactly on it (capture.rs)
+                self.heard_from = ns + ((to - beat).max(0.0) / bps * 1e9) as u64;
             } else if self.heard_from == 0 {
                 self.heard_from = ns;
             }
@@ -491,6 +521,7 @@ impl Engine {
         }
         self.shared.beat.store(self.beat.to_bits(), Ordering::Relaxed);
         self.shared.playing.store(self.playing, Ordering::Relaxed);
+        self.shared.counting.store(self.count_to.is_some(), Ordering::Relaxed);
         // The places past the last track hold none (taken away): their meters are left out
         for m in self.shared.meters.iter().skip(self.tracks.len()) {
             m.id.store(0, Ordering::Relaxed);

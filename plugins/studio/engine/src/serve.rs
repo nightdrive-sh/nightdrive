@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 
 // The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
 // they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
-pub const PROTOCOL: u32 = 11;
+pub const PROTOCOL: u32 = 12;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -200,7 +200,9 @@ pub fn run() {
                             levels.insert(id.to_string(), json!((p as f64 * 1000.0).round() / 1000.0));
                         }
                     }
-                    emit(json!({"ev": "pos", "beat": beat, "playing": playing, "peak": peak, "levels": levels}));
+                    let counting = shared.counting.load(Ordering::Relaxed);
+                    emit(json!({"ev": "pos", "beat": beat, "playing": playing, "counting": counting, "peak": peak,
+                                "levels": levels}));
                     last_peak = Instant::now();
                 }
                 let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));
@@ -380,7 +382,14 @@ fn handle(
             merge(&mut ev, bank_info(bank));
             emit(ev);
         }
-        "play" => control.send(Cmd::Play(num("from").unwrap_or(0.0))),
+        // With countIn (beats, #5378) recording's count-in: the song from that far before `from`, clicking up to it
+        "play" => {
+            let from = num("from").unwrap_or(0.0);
+            match num("countIn").filter(|c| *c > 0.0) {
+                Some(c) => control.send(Cmd::CountIn { from: from - c, to: from }),
+                None => control.send(Cmd::Play(from)),
+            }
+        }
         "stop" => control.send(Cmd::Stop),
         "locate" => control.send(Cmd::Locate(num("beat").unwrap_or(0.0))),
         "noteOn" => {
