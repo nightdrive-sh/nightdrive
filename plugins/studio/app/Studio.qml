@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 import "TrackColors.js" as TrackColors
+import "playhead.js" as Playhead
 
 // Studio's window, inside: the tracks on the left, the transport over the pencil's roll, and the picked track's sound
 // (its synth, FM synth, kit or instrument, and its mix) below. It holds the song (Song.qml) and talks to the engine (Engine.qml,
@@ -328,6 +329,7 @@ Item {
         if (k === Qt.Key_Space) play()
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) restart()   // a field with focus (a name) takes it first
         else if (k === Qt.Key_Home) { marker = 0; if (!engine.playing) engine.send({ cmd: "locate", beat: 0 }) }
+        else if (k === Qt.Key_Left || k === Qt.Key_Right) stepMarker(k === Qt.Key_Right ? 1 : -1, (e.modifiers & Qt.ShiftModifier) !== 0)
         else if (k === Qt.Key_Up || t === "k") song.pick(song.picked - 1)
         else if (k === Qt.Key_Down || t === "j") song.pick(song.picked + 1)
         else if (t === "r" || t === "R") record()
@@ -358,6 +360,15 @@ Item {
         else if (e.text === "u") { if (!roll.unlinkSelected()) say("No linked copy selected") }
         else return false
         return true
+    }
+
+    // ← → with nothing selected (#5354): the marker a grid step along (⇧: a bar), kept in sight; playing, playback jumps
+    function stepMarker(dir, bar) {
+        const p = project, size = bar ? (p ? p.beatsPerBar : 4) : grid
+        marker = Playhead.step(engine.playing ? engine.beat : marker, dir, size, song.beats)
+        if (engine.playing) engine.send({ cmd: "locate", beat: marker })
+        const view = audioTrack ? lane : roll
+        view.reveal(marker)
     }
 
     // h, the track's menu and the eye on its row (#5348): the track's notes out of the faint background behind the

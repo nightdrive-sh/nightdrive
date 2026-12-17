@@ -102,7 +102,7 @@ const DATA = (
     { "app": "studio", "key": "s",  "what": "Solo the track (m mutes)", "why": "a mixer's mute and solo; notes are marked with the mouse" },
     { "app": "studio", "key": "h",  "what": "Hide the track from the faint notes behind the others", "why": "a roll and its track list have nothing to go back from: h for hide" },
     { "app": "studio", "key": "⏎",  "what": "Play from the start, or the loop's start", "why": "a DAW's return to zero (Logic's); a roll has nothing to open" },
-    { "app": "studio", "key": "←",  "what": "With notes selected: move them a grid step earlier (→ later)", "why": "a roll's notes move in time and pitch, as a DAW's arrows do; nothing goes back" },
+    { "app": "studio", "key": "←",  "what": "With notes selected: move them a grid step earlier (→ later); without, the marker", "why": "a roll's notes and playhead move in time, as a DAW's arrows do; nothing goes back" },
     { "app": "studio", "key": "↑",  "what": "With notes selected: move them a step up in the scale", "why": "a DAW's arrows move the selected notes; without a selection ↑ picks a track as before" },
     { "app": "studio", "key": "↓",  "what": "With notes selected: move them a step down in the scale", "why": "a DAW's arrows move the selected notes; without a selection ↓ picks a track as before" },
     { "app": "studio", "key": "⇧↑", "what": "With notes selected: move them an octave up", "why": "a DAW's octave key; notes are selected with the mouse, not on the way" },

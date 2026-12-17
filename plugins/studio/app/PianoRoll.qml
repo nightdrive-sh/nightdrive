@@ -363,6 +363,14 @@ Item {
             flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + dy * 0.5))
         }
     }
+    // The beat in sight, the view moved only as far as it must (← → moving the marker, #5354)
+    function reveal(beat) {
+        const x = beat * ppb, margin = 40
+        let to = flick.contentX
+        if (x < to + margin) to = x - margin
+        else if (x > to + flick.width - margin) to = x - flick.width + margin
+        flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, to))
+    }
     // A step in (dir 1) or out (-1), the + − keys' and buttons': round the playhead while it is in sight, else round
     // the view's centre, so what one looks at stays where it was
     function zoomBy(dir) {

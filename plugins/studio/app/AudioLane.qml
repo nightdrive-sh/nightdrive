@@ -336,6 +336,14 @@ Item {
             flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, flick.contentX + dx))
         }
     }
+    // The beat in sight, the view moved only as far as it must (← → moving the marker, #5354)
+    function reveal(beat) {
+        const x = beat * ppb, margin = 40
+        let to = flick.contentX
+        if (x < to + margin) to = x - margin
+        else if (x > to + flick.width - margin) to = x - flick.width + margin
+        flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, to))
+    }
     function zoomBy(dir) {
         const px = playBeat * ppb - flick.contentX
         const at = px >= 0 && px <= flick.width ? px : flick.width / 2
