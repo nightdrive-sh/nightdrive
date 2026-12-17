@@ -46,6 +46,7 @@ QtObject {
             ["{⌥ drag a section}", "Put a copy of it there, every track's notes"],
             ["{Drag its edge}", "Longer or shorter (past the next one, room is made)"],
             ["{Double-click it}", "Rename it"],
+            ["{Double-click the empty strip}", "Add a section there"],
             ["{Right click it}", "Loop, Rename, Duplicate, Add Section After, Delete"],
             ["L", "Loop the section the marker is in (again: no loop)"]] },
         { title: "Audio tracks", keys: [

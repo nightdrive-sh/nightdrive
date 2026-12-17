@@ -72,8 +72,6 @@ Item {
         search: false
         menuWidth: 260
         maxRows: 12
-        rowHeight: 38                   // Studio's menus at the kit's larger sizes (#5316)
-        textSize: Theme.size.lead
         onPicked: item => panel.menuPicked(item)
         onWentBack: { panel.effectsLevel(); menu.turn(panel.menuRows()) }
     }

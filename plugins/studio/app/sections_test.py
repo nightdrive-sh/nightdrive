@@ -287,6 +287,11 @@ ShellRoot {
             studio.audioLane.sel = 0
             studio.sections.testDrag(1, 64, false, true)
             out.clipSel = studio.audioLane.sel
+            // A double click on the empty strip past the last section: one there
+            song.setSong({ bars: 48 })
+            const strip = studio.sections
+            strip.doubleClickAt(strip.xOf(165))
+            out.added = studio.project.sections.slice(-1).map(s => [s.name, s.start, s.len])[0]
             // A name typed: the keys back to the window
             studio.sections.rename(0, "Start")
             out.renamed = [studio.project.sections[0].name, finishedCount]
@@ -325,6 +330,7 @@ class InTheWindow(unittest.TestCase):
         self.assertEqual(out["undone"], [40, [], 6])
         self.assertTrue(out["undoUnderDrag"], "a drag across an undo moved a section")
         self.assertEqual(out["clipSel"], -1)
+        self.assertEqual(out["added"], ["Pre-chorus", 164, 28])
         self.assertEqual(out["renamed"], ["Start", 1])
         self.assertEqual(out["moved"], [["Chorus", "Intro", "Verse", "Chorus", "Verse", "Outro"], [36], [57], 80, 112])
 

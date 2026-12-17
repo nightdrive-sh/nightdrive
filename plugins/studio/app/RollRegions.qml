@@ -154,8 +154,6 @@ Item {
         c: rr.c
         search: false
         menuWidth: 220
-        rowHeight: 38                   // Studio's menus at the kit's larger sizes (TrackMenu)
-        textSize: Theme.size.lead
         onPicked: item => rr.act(item.id)
     }
 }

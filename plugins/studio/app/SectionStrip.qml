@@ -8,7 +8,7 @@ import "TrackColors.js" as TrackColors
 // A click picks one: its notes on the picked track selected, the marker at its start. Dragging one moves what is in it
 // on every track to another place between sections (the others close up and make room), ⌥ dragging puts a copy there;
 // its edges stretch it (past the next one, room is made). A double click renames it; a right click gives its menu
-// (Loop, Rename, Duplicate, Add Section After, Delete), and on the empty strip Add Section. Every change is one undo step
+// (Loop, Rename, Duplicate, Add Section After, Delete); on the empty strip a double click or Add Section adds one. Every change is one undo step
 // (Song.arrange). It follows the roll or the audio lane below it: their scale (ppb), scroll (viewX) and left column.
 Item {
     id: strip
@@ -111,6 +111,13 @@ Item {
             if (n) picked(n.start, Sections.end(n))
         }
     }
+    // A double click at x (the strip's): on a section its name typed, on the empty strip a section there (as the menu's
+    // Add Section)
+    function doubleClickAt(x) {
+        const h = hit(x)
+        if (h.i < 0) add(beatAt(x))
+        else if (h.edge === "") editing = h.i
+    }
     function cancel() { mode = ""; dragged = -1; preview = null }
     function pick(i) { const s = sections[i]; if (s) picked(s.start, Sections.end(s)) }
     // For checks: section i dragged to beat (its start there), a copy with copy; let go when done
@@ -161,7 +168,7 @@ Item {
         visible: strip.sections.length === 0
         x: strip.leftW + 8
         anchors.verticalCenter: parent.verticalCenter
-        text: "Right click to add a section: Intro, Verse, Chorus…"
+        text: "Double-click or right click to add a section: Intro, Verse, Chorus…"
         font.family: strip.c.font; font.pixelSize: 10
         color: strip.c.faint
     }
@@ -258,7 +265,7 @@ Item {
             strip.cancel()
             strip.pick(i)
         }
-        onDoubleClicked: m => { if (m.button === Qt.LeftButton && at.i >= 0 && at.edge === "") strip.editing = at.i }
+        onDoubleClicked: m => { if (m.button === Qt.LeftButton) strip.doubleClickAt(m.x + strip.leftW) }
         onCanceled: strip.cancel()
     }
 
@@ -306,8 +313,6 @@ Item {
         c: strip.c
         search: false
         menuWidth: 240
-        rowHeight: 38                   // Studio's menus at the kit's larger sizes (TrackMenu)
-        textSize: Theme.size.lead
         onPicked: item => strip.act(item.id)
     }
 }

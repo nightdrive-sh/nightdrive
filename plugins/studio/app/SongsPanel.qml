@@ -88,8 +88,6 @@ AppPanel {
                 c: panel.c
                 search: false
                 menuWidth: 240
-                rowHeight: 38
-                textSize: Theme.size.lead
                 onPicked: item => panel.act(item.id, panel.menuSong)
             }
         }

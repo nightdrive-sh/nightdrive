@@ -50,8 +50,6 @@ Item {
         c: cm.c
         search: false
         menuWidth: 260
-        rowHeight: 38                   // Studio's menus at the kit's larger sizes (TrackMenu)
-        textSize: Theme.size.lead
         onPicked: item => cm.act(item.id)
     }
 }

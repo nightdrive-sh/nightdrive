@@ -58,8 +58,6 @@ Item {
         c: tm.c
         search: false
         menuWidth: 240
-        rowHeight: 38                   // Studio's menus at the kit's larger sizes, as its panels (#5316)
-        textSize: Theme.size.lead
         onPicked: item => tm.act(item.id)       // the keys go back where they were by themselves (AppMenu.close)
     }
 }
