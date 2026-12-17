@@ -8,7 +8,8 @@ import "select.js" as Select
 // does a double click. Every note heard as it is drawn. The changes are made on a copy and become the song's (one undo
 // step) when the button is let go.
 // A Ctrl drag, or a middle-button drag, draws a selection box (#5278); a Ctrl or middle click puts a note in it or takes
-// it out. Dragging a selected note moves them all; the keys (Studio.qml) move, delete, copy and duplicate them through
+// it out. An Alt click draws a triad from the scale on the clicked key (#5325, music.js chord), selected. Dragging a
+// selected note moves them all; the keys (Studio.qml) move, delete, copy and duplicate them through
 // the functions at the end, each one undo step (select.js does the arithmetic).
 Item {
     id: roll
@@ -229,6 +230,12 @@ Item {
                     roll.boxBegin(m.x, m.y)
                     return
                 }
+                // ⌥ click on the empty grid: a chord, selected, which the same drag moves on (moveSel)
+                if (m.button === Qt.LeftButton && (m.modifiers & Qt.AltModifier) && hit < 0 && !roll.drums) {
+                    const i = roll.drawChord(roll.snapDown(m.x / roll.ppb), roll.keyAt(m.y))
+                    if (i >= 0) roll.moveBegin(i, m.x, m.y)
+                    return
+                }
                 if (m.button === Qt.LeftButton && hit >= 0 && roll.sel.indexOf(hit) >= 0) { roll.moveBegin(hit, m.x, m.y); return }
                 // Anything else works on single notes, whose indices it changes: the selection goes. A click on the
                 // empty grid only lets it go, and draws nothing.
@@ -441,6 +448,20 @@ Item {
         }
         if (edit(Select.shift(work, sel, 0, keyOf, beats))) { lastKey = -1; hear(work[sel[0]].key) }
     }
+    // An ⌥ click's chord at beat t on key (the root), as long as the last note drawn: one undo step, the chord the
+    // selection (whatever was selected let go). A note already in its place is replaced, not doubled (Select.paste).
+    // The root's index, for the drag that may follow; -1 when nothing was drawn.
+    function drawChord(t, key) {
+        if (drums || t >= beats) return -1
+        const keys = Music.chord(key, root, Music.scaleOf(scale).steps, Music.HIGHEST)
+        const len = Math.min(lastLen, beats - t)
+        const r = Select.paste(work, keys.map(k => ({ t: 0, len: len, key: k, vel: 100 })), t, beats)
+        sel = []
+        if (!edit(r.notes, r.sel)) return -1
+        // The root is heard as the drag begins (moveBegin), the others here
+        for (let j = 1; j < keys.length; j++) audition(keys[j], 100)
+        return r.sel[0]
+    }
     function deleteSelected() { if (sel.length) edit(Select.remove(work, sel), []) }
     function copySelected() { if (sel.length) clip = Select.copy(work, sel) }
     function paste() {
@@ -455,12 +476,17 @@ Item {
     }
 
     // For checks over IPC, in beats and keys rather than pixels: the box from (t0, key0) to (t1, key1), let go or not
-    // (a picture of it being drawn), and a drag of the note at (t, key) to (t1, key1)
+    // (a picture of it being drawn), an ⌥ click's chord at (t, key), and a drag of the note at (t, key) to (t1, key1)
     function yOf(key) { return Math.max(0, rows.findIndex(r => r.key === key)) * rowH + rowH / 2 }
     function testBox(t0, key0, t1, key1, done) {
         boxBegin(t0 * ppb, yOf(key0))
         boxTo(t1 * ppb, yOf(key1))
         if (done) boxEnd()
+    }
+    function testChord(t, key) {
+        const i = drawChord(snapDown(t), key)
+        if (i >= 0) hear(work[i].key)
+        return i >= 0
     }
     function testDrag(t, key, t1, key1) {
         const i = noteAt(t * ppb + 1, yOf(key))

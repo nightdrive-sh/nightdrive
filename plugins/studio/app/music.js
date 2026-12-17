@@ -50,6 +50,26 @@ function melodicRows(root, mode, notes) {
     return rows
 }
 
+// The triad an ⌥ click draws on key (#5325): key, its third and its fifth, each taken from the scale (steps: semitones
+// from root), so in C major D gives D F A. The third is the scale's of a major or minor third above (major first, so
+// a chromatic "scale" gives a major triad), else a sus4 or sus2 (a pentatonic's degree with no third); the fifth the
+// perfect one, else the diminished or augmented one (B in C major: B D F). On a key out of the scale (a row kept for a
+// note drawn before the scale was picked), or with none of them in it, the major triad's. Keys above hi (the roll's
+// top) are left out.
+function chord(key, root, steps, hi) {
+    var own = steps.indexOf(((key - root) % 12 + 12) % 12) >= 0
+    function pick(choices) {
+        for (var i = 0; own && i < choices.length; i++) {
+            if (steps.indexOf(((key + choices[i] - root) % 12 + 12) % 12) >= 0) return key + choices[i]
+        }
+        return key + choices[0]
+    }
+    var keys = [key, pick([4, 3, 5, 2]), pick([7, 6, 8])]
+    var out = []
+    for (var i = 0; i < keys.length; i++) if (keys[i] <= hi) out.push(keys[i])
+    return out
+}
+
 function drumRows(list) {
     var rows = []
     for (var i = 0; i < list.length; i++)

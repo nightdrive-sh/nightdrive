@@ -9,6 +9,7 @@ QtObject {
         { title: "Drawing", keys: [
             ["{Click, drag}", "Draw a note: drag right for longer, up or down for another note"],
             ["{Drag a note}", "Move it; its right end: longer or shorter"],
+            ["{⌥ click}", "Draw a chord from the scale on the note, selected (drag to move it)"],
             ["{⇧ drag}", "Paint a note on every step (on drums, any drag)"],
             ["{Right drag}", "Erase what it passes (a double click erases one)"],
             ["{Scroll, ⇧ scroll}", "Up and down, left and right"],

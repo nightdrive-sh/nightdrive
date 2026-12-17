@@ -51,6 +51,8 @@ ShellRoot {
             // (beat, key) to (beat, key), left drawn when done is false; a drag of a selected note; what is selected
             function selectBox(t0: real, key0: int, t1: real, key1: int, done: bool): void { studio.pianoRoll.testBox(t0, key0, t1, key1, done) }
             function dragNote(t: real, key: int, t1: real, key1: int): bool { return studio.pianoRoll.testDrag(t, key, t1, key1) }
+            // An Alt click's chord at (beat, key), for checks and pictures (#5325): false when nothing was drawn
+            function chord(t: real, key: int): bool { return studio.pianoRoll.testChord(t, key) }
             function selected(): string { return JSON.stringify(studio.pianoRoll.sel) }
             // For checks and pictures of the zoom buttons (#5314): "in" or "out" pressed as a click does (nothing at the
             // zoom's limit); the zoom, the grid's width and the view after
