@@ -28,7 +28,8 @@ Rectangle {
     objectName: master ? "mixer:master" : "mixer:" + (track ? track.name : "")
     implicitWidth: master ? masterFx.implicitWidth + 16 : 150
     radius: 10
-    color: picked ? Qt.rgba(1, 1, 1, 0.05) : hover.hovered ? Qt.rgba(1, 1, 1, 0.025) : "transparent"
+    // The theme's selection colour, as the kit's picked rows and sidebar have it (#5340), not a grey of its own
+    color: picked ? c.sel : hover.hovered ? c.hover : "transparent"
 
     HoverHandler { id: hover }
     TapHandler { enabled: !col.master; onTapped: col.pick() }
@@ -57,7 +58,8 @@ Rectangle {
             }
         }
         MixMeter {
-            Layout.fillWidth: true; Layout.preferredHeight: 5; Layout.topMargin: 2
+            // Room under it before the knobs (#5340): close above them it read as their top edge
+            Layout.fillWidth: true; Layout.preferredHeight: 5; Layout.topMargin: 2; Layout.bottomMargin: 8
             c: col.c
             peak: col.peak
         }
@@ -106,8 +108,8 @@ Rectangle {
             visible: !col.master
             Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 6
             spacing: 6
-            Chip { c: col.c; text: "Mute"; width: 56; on: col.muted; onClicked: col.edit({ mute: !col.track.mute }) }
-            Chip { c: col.c; text: "Solo"; width: 56; on: col.track ? col.track.solo : false; onClicked: col.edit({ solo: !col.track.solo }) }
+            Chip { c: col.c; tinted: col.picked; text: "Mute"; width: 56; on: col.muted; onClicked: col.edit({ mute: !col.track.mute }) }
+            Chip { c: col.c; tinted: col.picked; text: "Solo"; width: 56; on: col.track ? col.track.solo : false; onClicked: col.edit({ solo: !col.track.solo }) }
         }
         Item { Layout.fillHeight: true }
     }
