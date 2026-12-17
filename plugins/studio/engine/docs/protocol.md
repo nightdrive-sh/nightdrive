@@ -43,7 +43,9 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
   the songs' folder (the `dir` the window sends), `start` in beats, `offset` (into the file) and `len` in seconds, so a
   take plays at its own speed whatever the tempo. A file at the output's rate plays its samples as they are; another
   rate is converted as it plays. A clip's edge fades over 2 ms, except where the next clip goes on in the same file
-  (a split), so a clip cut in two sounds exactly as it did whole. Its `input` (`{node, stereo, channel}`) is the
+  (a split), so a clip cut in two sounds exactly as it did whole. A clip's `gain` (#5319) is its own level in dB
+  (−60 to +24; left out at 0), before the track's effects and Volume; a new one glides there over a few ms, and two
+  pieces of a split at different gains each fade their edge. Its `input` (`{node, stereo, channel}`) is the
   window's, sent with `arm`.
 - Keys the engine doesn't know (the window's `scale`) are kept as they are, so a song saved through the engine keeps them.
 

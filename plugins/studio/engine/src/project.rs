@@ -149,8 +149,14 @@ pub struct Clip {
     #[serde(default)]
     pub offset: f64,
     pub len: f64,
+    /// Its own level in dB (#5319), before the track's effects and Volume: 0, as recorded, isn't written out
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub gain: f64,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
+}
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 /// One of a track's effects as the song has it: its kind (fx_kinds.rs), whether it is on, and its knobs by name, each

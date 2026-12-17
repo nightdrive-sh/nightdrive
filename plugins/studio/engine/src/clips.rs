@@ -12,6 +12,18 @@ use std::sync::Arc;
 /// A short fade where a clip starts or ends with silence after it (not where the next piece of the same take goes on),
 /// so a cut through a loud sample doesn't click
 pub const FADE_SECS: f64 = 0.002;
+/// A clip's gain in dB is kept within these (#5319; app/clips.js has the same): far enough down to be gone in a mix, and
+/// up enough to bring a quiet take to full level
+pub const GAIN_MIN_DB: f64 = -60.0;
+pub const GAIN_MAX_DB: f64 = 24.0;
+
+/// A clip's gain in dB as a factor; one that isn't a number is 0 dB
+pub fn gain_of(db: f64) -> f32 {
+    if !db.is_finite() {
+        return 1.0;
+    }
+    10f64.powf(db.clamp(GAIN_MIN_DB, GAIN_MAX_DB) / 20.0) as f32
+}
 
 pub struct ClipPlay {
     pub audio: Arc<Audio>,
@@ -22,6 +34,18 @@ pub struct ClipPlay {
     pub len: f64,
     pub fade_in: bool,
     pub fade_out: bool,
+    /// Its gain as a factor (#5319), and the one the last sample it played had: it glides there as the track's mix
+    /// levels do (mix_glide.rs), so a handle dragged while it plays doesn't crackle. Engine::update carries `now` over
+    /// from the clip it replaces.
+    pub gain: f32,
+    pub now: f32,
+}
+
+impl ClipPlay {
+    /// The same clip as `old`, changed only in its gain or fades: where the level it was at is carried over from
+    pub fn same_place(&self, old: &ClipPlay) -> bool {
+        Arc::ptr_eq(&self.audio, &old.audio) && self.start == old.start && self.offset == old.offset
+    }
 }
 
 /// An audio track's instrument: it plays no notes, its clips are its sound (Engine::chunk adds them)
@@ -38,12 +62,24 @@ impl Instrument for Silent {
 }
 
 /// Adds the clips heard over l and r's frames: the first frame at `beat`, each one `per_sample` beats on, the song at
-/// `bps` beats a second, the output at `sr`
-pub fn render(clips: &[ClipPlay], beat: f64, per_sample: f64, bps: f64, sr: f32, l: &mut [f32], r: &mut [f32]) {
+/// `bps` beats a second, the output at `sr`. A clip's gain glides `coef` of the way to its target each sample it plays
+/// (MixGlide::coef); one not heard in this stretch is put on it, so it doesn't glide in from an old level later.
+#[allow(clippy::too_many_arguments)]
+pub fn render(
+    clips: &mut [ClipPlay],
+    beat: f64,
+    per_sample: f64,
+    bps: f64,
+    sr: f32,
+    coef: f32,
+    l: &mut [f32],
+    r: &mut [f32],
+) {
     let n = l.len();
-    for c in clips {
+    for c in clips.iter_mut() {
         let end = c.start + c.len * bps;
         if end <= beat || c.start >= beat + n as f64 * per_sample || c.len <= 0.0 {
+            c.now = c.gain;
             continue;
         }
         let rate = c.audio.rate as f64;
@@ -67,7 +103,13 @@ pub fn render(clips: &[ClipPlay], beat: f64, per_sample: f64, bps: f64, sr: f32,
             if c.fade_out && c.len - t < FADE_SECS {
                 g *= ((c.len - t) / FADE_SECS).max(0.0);
             }
-            let g = g as f32;
+            if c.now != c.gain {
+                let d = c.gain - c.now;
+                let next = c.now + d * coef;
+                // Snapped once too close to change (MixGlide::step's reason)
+                c.now = if d.abs() < 1e-6 || next == c.now { c.gain } else { next };
+            }
+            let g = g as f32 * c.now;
             l[i] += a * g;
             r[i] += b * g;
         }
@@ -143,8 +185,10 @@ impl ClipCache {
     /// out (said once). A clip's edge fades only where the take doesn't go on in the next clip (a split), so a clip
     /// split in two plays as it did whole.
     pub fn plays(&mut self, clips: &[Clip], bps: f64) -> Vec<ClipPlay> {
+        // Two pieces at different gains aren't one sound going on: each fades its edge, so the step isn't a click
         let joined = |a: &Clip, b: &Clip| {
             a.file == b.file
+                && a.gain == b.gain
                 && (a.start + a.len * bps - b.start).abs() < 1e-6
                 && (a.offset + a.len - b.offset).abs() < 1e-6
         };
@@ -159,6 +203,8 @@ impl ClipCache {
                     len: c.len.max(0.0),
                     fade_in: !clips.iter().any(|o| joined(o, c)),
                     fade_out: !clips.iter().any(|o| joined(c, o)),
+                    gain: gain_of(c.gain),
+                    now: gain_of(c.gain),
                 })
             })
             .collect()
@@ -173,11 +219,11 @@ mod tests {
         Arc::new(Audio { rate, left, right: None })
     }
 
-    fn play(clips: &[ClipPlay], beat: f64, n: usize) -> Vec<f32> {
+    fn play(clips: &mut [ClipPlay], beat: f64, n: usize) -> Vec<f32> {
         // 120 bpm at 48 kHz
         let (bps, sr) = (2.0, 48000.0f32);
         let (mut l, mut r) = (vec![0f32; n], vec![0f32; n]);
-        render(clips, beat, bps / sr as f64, bps, sr, &mut l, &mut r);
+        render(clips, beat, bps / sr as f64, bps, sr, crate::mix_glide::MixGlide::coef(sr), &mut l, &mut r);
         assert_eq!(l, r, "a mono file plays on both sides");
         l
     }
@@ -186,8 +232,8 @@ mod tests {
     fn a_clip_plays_its_samples_as_they_are_where_it_starts() {
         let a = audio(48000, (0..48000).map(|i| (i % 100) as f32 / 100.0).collect());
         // At beat 1, from 0.5 s into the file
-        let c = ClipPlay { audio: a, start: 1.0, offset: 0.5, len: 0.25, fade_in: false, fade_out: false };
-        let out = play(&[c], 0.0, 48000);
+        let c = ClipPlay { audio: a, start: 1.0, offset: 0.5, len: 0.25, fade_in: false, fade_out: false, gain: 1.0, now: 1.0 };
+        let out = play(&mut [c], 0.0, 48000);
         // Beat 1 is 0.5 s in: frame 24000 plays the file's 24000th sample, unfiltered
         assert!(out[..24000].iter().all(|v| *v == 0.0));
         assert_eq!(out[24000], (24000 % 100) as f32 / 100.0);
@@ -201,8 +247,8 @@ mod tests {
     fn a_file_of_another_rate_plays_at_its_own_speed() {
         // A 1 kHz sine at 44.1 kHz, heard at 48 kHz: still 1 kHz, a period every 48 output frames
         let a = audio(44100, (0..44100).map(|i| (i as f32 / 44.1 * std::f32::consts::TAU).sin()).collect());
-        let c = ClipPlay { audio: a, start: 0.0, offset: 0.0, len: 1.0, fade_in: false, fade_out: false };
-        let out = play(&[c], 0.0, 4800);
+        let c = ClipPlay { audio: a, start: 0.0, offset: 0.0, len: 1.0, fade_in: false, fade_out: false, gain: 1.0, now: 1.0 };
+        let out = play(&mut [c], 0.0, 4800);
         let expect = |i: usize| (i as f32 / 48.0 * std::f32::consts::TAU).sin();
         assert!((100..4700).all(|i| (out[i] - expect(i)).abs() < 2e-3));
     }
@@ -210,12 +256,38 @@ mod tests {
     #[test]
     fn an_edge_fades_only_where_nothing_goes_on() {
         let a = audio(48000, vec![1.0; 48000]);
-        let mut c = ClipPlay { audio: a, start: 0.0, offset: 0.0, len: 0.5, fade_in: true, fade_out: false };
-        let out = play(std::slice::from_ref(&c), 0.0, 1000);
+        let mut c = ClipPlay { audio: a, start: 0.0, offset: 0.0, len: 0.5, fade_in: true, fade_out: false, gain: 1.0, now: 1.0 };
+        let out = play(std::slice::from_mut(&mut c), 0.0, 1000);
         assert_eq!(out[0], 0.0);
         assert!(out[48] > 0.45 && out[48] < 0.55, "{}", out[48]);
         assert_eq!(out[96], 1.0);
         c.fade_in = false;
-        assert_eq!(play(&[c], 0.0, 10)[0], 1.0);
+        assert_eq!(play(&mut [c], 0.0, 10)[0], 1.0);
+    }
+
+    #[test]
+    fn a_clips_gain_scales_it_and_a_new_one_glides_there() {
+        let a = audio(48000, vec![0.5; 48000]);
+        let mut c = ClipPlay { audio: a, start: 0.0, offset: 0.0, len: 1.0, fade_in: false, fade_out: false, gain: 0.0, now: 0.0 };
+        c.gain = gain_of(-6.0);
+        c.now = c.gain;
+        let out = play(std::slice::from_mut(&mut c), 0.0, 100);
+        assert!((out[50] - 0.5 * 0.501_187).abs() < 1e-5, "{}", out[50]);
+        // Raised by 12 dB while it plays: no step between two samples is bigger than a glide's, and it gets there
+        c.gain = gain_of(6.0);
+        let out = play(std::slice::from_mut(&mut c), 0.0, 4800);
+        let worst = out.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0f32, f32::max);
+        assert!(worst < 0.01, "a step of {worst}");
+        assert!(out[0] < 0.27, "{}", out[0]);
+        assert!((out[4799] - 0.5 * 1.995_262).abs() < 1e-4, "{}", out[4799]);
+        assert_eq!(c.now, c.gain);
+    }
+
+    #[test]
+    fn a_gain_out_of_range_or_not_a_number_is_kept_sane() {
+        assert_eq!(gain_of(0.0), 1.0);
+        assert_eq!(gain_of(f64::NAN), 1.0);
+        assert_eq!(gain_of(100.0), gain_of(GAIN_MAX_DB));
+        assert_eq!(gain_of(-1000.0), gain_of(GAIN_MIN_DB));
     }
 }

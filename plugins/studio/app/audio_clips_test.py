@@ -81,11 +81,37 @@ class Clips(unittest.TestCase):
     def test_a_take_is_named_safely(self):
         self.assertEqual(js("[safe('a/b'), safe('..x'), safe('')]"), ["a-b", "x", "Take"])
 
+    def test_a_clips_gain_is_kept_to_a_tenth_within_its_range_and_0_is_no_key(self):
+        out = js("[setGain([%s], 0, 3.14159)[0], setGain([%s], 0, 99)[0].gain, setGain([%s], 0, -200)[0].gain,"
+                 " setGain([Object.assign(%s, {gain: 4})], 0, 0)[0]]" % ((json.dumps(clip(0, 0, 1)),) * 4))
+        self.assertEqual(out[0]["gain"], 3.1)
+        self.assertEqual(out[1:3], [24, -60])
+        self.assertNotIn("gain", out[3])
+
+    def test_a_split_and_a_move_keep_the_gain(self):
+        c = dict(clip(0, 0, 2), gain=-4.5)
+        out = js("[split([%s], 0, 2, %d), move([%s], 0, 3, %d)]" % (json.dumps(c), TEMPO, json.dumps(c), TEMPO))
+        self.assertEqual([x["gain"] for x in out[0] + out[1]], [-4.5, -4.5, -4.5])
+
+    def test_normalize_brings_the_clips_own_peak_to_minus_1(self):
+        # 10 ms a peak: the clip is 1.0–1.5 s into the file, its loudest there 0.25; a louder one outside it doesn't count
+        wave = {"every": 0.01, "peaks": [0.9] * 100 + [0.1] * 20 + [0.25] + [0.1] * 29 + [0.9] * 50}
+        out = js("[peakOf(%s, %s), normalizeGain(peakOf(%s, %s)), normalizeGain(0), peakOf(%s, null)]"
+                 % ((json.dumps(clip(0, 1.0, 0.5)), json.dumps(wave)) * 2 + (json.dumps(clip(0, 0, 1)),)))
+        self.assertEqual(out[0], 0.25)
+        self.assertEqual(out[1], 11.0)         # −1 − 20·log10(0.25) = 11.04
+        self.assertIsNone(out[2])
+        self.assertEqual(out[3], -1)
+
+    def test_gain_text(self):
+        self.assertEqual(js("[gainText(0), gainText(3), gainText(-6.54), gainText(0.04)]"),
+                         ["0 dB", "+3.0 dB", "−6.5 dB", "0 dB"])
+
 
 @unittest.skipUnless(CARGO, "needs cargo")
 class Engine(unittest.TestCase):
     def test_takes_land_on_time_and_clips_play_as_recorded(self):
-        p = subprocess.run([CARGO, "test", "--release", "--quiet", "--", "clips", "wav::", "ring::", "clock::", "take::",
+        p = subprocess.run([CARGO, "test", "--release", "--quiet", "--", "clips", "gain", "wav::", "ring::", "clock::", "take::",
                             "capture::"], cwd=HERE.parent / "engine", capture_output=True, text=True, timeout=900)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         p = subprocess.run([CARGO, "test", "--release", "--quiet", "--test", "take", "--", "--nocapture"],

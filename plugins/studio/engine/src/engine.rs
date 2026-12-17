@@ -288,6 +288,12 @@ impl Engine {
         }
         let chain = mix.chain.take();
         std::mem::swap(&mut t.mix, mix);
+        // A clip's gain changed glides from where it was (#5319): the same clip in the old list gives its level
+        for c in t.mix.clips.iter_mut() {
+            if let Some(old) = mix.clips.iter().find(|o| c.same_place(o)) {
+                c.now = old.now;
+            }
+        }
         if let Some(mut chain) = chain {
             chain.adopt(&mut t.chain);
             mix.chain = Some(std::mem::replace(&mut t.chain, chain));
@@ -396,7 +402,7 @@ impl Engine {
             if !t.mix.clips.is_empty() && !t.mix.mute && (!any_solo || t.mix.solo) {
                 for &(beat, from, len) in segs {
                     let (a, b) = (&mut tl[from..from + len], &mut tr[from..from + len]);
-                    clips::render(&t.mix.clips, beat, bps / sr as f64, bps, sr, a, b);
+                    clips::render(&mut t.mix.clips, beat, bps / sr as f64, bps, sr, glide, a, b);
                 }
             }
             if !finite(&tl[..n], &tr[..n]) {

@@ -6,6 +6,11 @@
 
 // The shortest piece a split or a cut leaves: less is dropped
 const MIN_SECS = 0.01
+// A clip's own gain in dB (#5319; `gain`, left out at 0): the engine's range (clips.rs GAIN_MIN_DB, GAIN_MAX_DB), and
+// the peak Normalize brings a clip to
+const GAIN_MIN = -60
+const GAIN_MAX = 24
+const NORMALIZE_DB = -1
 
 function bps(tempo) { return Math.max(20, Math.min(400, tempo || 110)) / 60 }
 // Where a clip ends, in beats: the same sum as the engine's (clips.rs), so a split's two pieces meet exactly
@@ -91,3 +96,46 @@ function fromTake(m, folder, limit, tempo) {
 
 // A file name's own part: what a take's file is called after (no folders, no characters a file name can't have)
 function safe(name) { return String(name || "").replace(/[\/\\\0]/g, "-").replace(/^\.+/, "").trim() || "Take" }
+
+// ---- A clip's own gain (#5319): kept in dB to a tenth, 0 (as recorded) as no key at all, so a song without gains
+// changes nothing
+
+function gainOf(c) { return c && isFinite(c.gain) ? c.gain : 0 }
+function factor(db) { return Math.pow(10, db / 20) }
+function clampGain(db) { return Math.round(Math.max(GAIN_MIN, Math.min(GAIN_MAX, db)) * 10) / 10 }
+
+// Clip i at `db`: a new list
+function setGain(clips, i, db) {
+    const out = clips.slice()
+    const c = Object.assign({}, clips[i])
+    const g = clampGain(db)
+    if (g === 0) delete c.gain
+    else c.gain = g
+    out[i] = c
+    return out
+}
+
+// The loudest sample of clip c, 0–1, from its file's waveform (the engine's peaks event: the loudest of every `every`
+// seconds), its own stretch of the file only; -1 when it isn't known yet. A stretch at its edges counts whole, so it
+// may be a hair louder than the clip, never quieter: a clip normalized by it never goes past its target.
+function peakOf(c, wave) {
+    if (!c || !wave || !wave.peaks || !(wave.every > 0)) return -1
+    const i0 = Math.max(0, Math.floor(c.offset / wave.every))
+    const i1 = Math.min(wave.peaks.length, Math.ceil((c.offset + c.len) / wave.every))
+    let p = 0
+    for (let j = i0; j < i1; j++) p = Math.max(p, wave.peaks[j])
+    return p
+}
+
+// The gain that brings a clip whose loudest sample is `peak` to NORMALIZE_DB; null for silence or an unknown peak
+function normalizeGain(peak) {
+    if (!(peak > 0)) return null
+    return clampGain(NORMALIZE_DB - 20 * Math.log10(peak))
+}
+
+// A gain as the handle shows it: +3.0 dB, −6.5 dB, 0 dB
+function gainText(db) {
+    const g = Math.round(db * 10) / 10
+    if (g === 0) return "0 dB"
+    return (g > 0 ? "+" : "−") + Math.abs(g).toFixed(1) + " dB"
+}

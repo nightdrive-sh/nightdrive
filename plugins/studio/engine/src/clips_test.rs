@@ -23,7 +23,7 @@ fn noise_wav(dir: &std::path::Path) -> PathBuf {
 }
 
 fn clip(start: f64, offset: f64, len: f64) -> Clip {
-    Clip { file: "take.wav".into(), start, offset, len, extra: Default::default() }
+    Clip { file: "take.wav".into(), start, offset, len, gain: 0.0, extra: Default::default() }
 }
 
 fn song(clips: Vec<Clip>, effects: Vec<Effect>, mute: bool) -> Project {
@@ -117,4 +117,77 @@ fn a_loop_coming_round_starts_a_new_stretch() {
     let c = shared.clock.read().unwrap();
     assert!((c.from_ns as i64 - 1_200_000_000).abs() < 1_000_000, "{}", c.from_ns);
     assert!(c.beat < 1.0, "{}", c.beat);
+}
+
+#[test]
+fn a_clips_gain_is_in_the_export() {
+    // The level a clip's gain gives, as an export renders it (#5319): the numbers printed for the log
+    let d = dir();
+    let at = |gain: f64| {
+        let mut c = clip(0.0, 0.0, 0.9);
+        c.gain = gain;
+        let out = render::render_in(&song(vec![c], vec![], false), None, Some(&d));
+        let peak = out.iter().fold(0f32, |m, v| m.max(v.abs()));
+        let rms = (out.iter().map(|v| v * v).sum::<f32>() / out.len() as f32).sqrt();
+        (peak, rms)
+    };
+    let (p0, r0) = at(0.0);
+    let (pu, ru) = at(6.0);
+    let (pd, rd) = at(-12.0);
+    let _ = std::fs::remove_dir_all(&d);
+    let db = |a: f32, b: f32| 20.0 * (a / b).log10();
+    eprintln!("gain: 0 dB peak {p0:.4} rms {r0:.4}; +6 dB peak {pu:.4} ({:+.2} dB), rms {ru:.4} ({:+.2} dB)", db(pu, p0), db(ru, r0));
+    eprintln!("gain: -12 dB peak {pd:.4} ({:+.2} dB), rms {rd:.4} ({:+.2} dB)", db(pd, p0), db(rd, r0));
+    assert!((db(pu, p0) - 6.0).abs() < 0.01 && (db(ru, r0) - 6.0).abs() < 0.01);
+    assert!((db(pd, p0) + 12.0).abs() < 0.01 && (db(rd, r0) + 12.0).abs() < 0.01);
+}
+
+#[test]
+fn a_gain_of_zero_isnt_written_and_another_is_kept() {
+    let mut c = clip(0.0, 0.0, 1.0);
+    assert!(!serde_json::to_string(&c).unwrap().contains("gain"));
+    c.gain = -3.5;
+    let back: Clip = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+    assert_eq!(back.gain, -3.5);
+}
+
+#[test]
+fn a_clips_gain_changed_while_it_plays_glides_with_no_step() {
+    // Through the window's path (the track sent again, Control::set_track): a steady tone, its clip raised by 12 dB
+    // in one go, then back down, never jumps from one sample to the next (#5319)
+    use crate::control::Control;
+    use crate::engine::{self, Cmd, Engine, Shared};
+    use std::sync::Arc;
+    let d = dir();
+    let p = d.join("steady.wav");
+    let mut w = crate::wav::Writer::create(&p, 1, 48000).unwrap();
+    w.write(&vec![0.05f32; 48000]).unwrap();
+    w.finish().unwrap();
+    let (ce, ee) = engine::link();
+    let mut engine = Engine::new(48000.0, ee, Arc::new(Shared::default()));
+    let mut control = Control::new(ce, 48000.0, None);
+    control.clips.dir = d.clone();
+    let mut c = Clip { file: "steady.wav".into(), ..clip(0.0, 0.0, 1.0) };
+    let mut song = song(vec![c.clone()], vec![], false);
+    control.set_project(&song);
+    control.send(Cmd::Play(0.0));
+    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+    let mut out = Vec::new();
+    for b in 0..150 {
+        if b == 40 || b == 100 {
+            c.gain = if b == 40 { 12.0 } else { 0.0 };
+            song.tracks[0].clips = vec![c.clone()];
+            control.set_track(&song.tracks[0]);
+        }
+        engine.render(&mut l, &mut r);
+        out.extend_from_slice(&l);
+    }
+    let _ = std::fs::remove_dir_all(&d);
+    let before = out[30 * 256];
+    let raised = out[90 * 256];
+    let worst = out[256..].windows(2).map(|w| (w[1] - w[0]).abs()).fold(0f32, f32::max);
+    eprintln!("gain: steady {before:.4}, +12 dB {raised:.4} ({:+.2} dB), largest step {worst:.5}", 20.0 * (raised / before).log10());
+    assert!((20.0 * (raised / before).log10() - 12.0).abs() < 0.01);
+    assert!((out[149 * 256] - before).abs() < 1e-4, "back down");
+    assert!(worst < 0.02 * raised, "a step of {worst}");
 }
