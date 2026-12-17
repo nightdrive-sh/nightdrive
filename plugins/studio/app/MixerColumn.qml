@@ -17,6 +17,11 @@ Rectangle {
     property real peak: 0
     property var ghosts: ({})               // where uncaught MIDI knobs are, by "mix:<id>" (Recorder.qml)
     property var project: null              // the master's: the song, for its reverb and delay
+    // An audio track's (#5318): Arm beside Mute and Solo, and its input's meter under its own while armed
+    readonly property bool audio: !master && track !== null && track.kind === "audio"
+    property bool armed: false
+    property real inputPeak: 0
+    signal arm()
     signal pick()
     signal edit(var changes)                // a track's mix, or the master's song changes (reverb, delay)
     signal started()
@@ -63,6 +68,13 @@ Rectangle {
             c: col.c
             peak: col.peak
         }
+        MixMeter {
+            objectName: "inputMeter"
+            visible: col.armed
+            Layout.fillWidth: true; Layout.preferredHeight: 3
+            c: col.c
+            peak: col.inputPeak
+        }
         Grid {
             visible: !col.master
             Layout.alignment: Qt.AlignHCenter
@@ -108,8 +120,11 @@ Rectangle {
             visible: !col.master
             Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 6
             spacing: 6
-            Chip { c: col.c; tinted: col.picked; text: "Mute"; width: 56; on: col.muted; onClicked: col.edit({ mute: !col.track.mute }) }
-            Chip { c: col.c; tinted: col.picked; text: "Solo"; width: 56; on: col.track ? col.track.solo : false; onClicked: col.edit({ solo: !col.track.solo }) }
+            // Three to a column on an audio track: narrower, so they still fit its width
+            readonly property int chipW: col.audio ? 40 : 56
+            Chip { c: col.c; tinted: col.picked; text: "Mute"; width: parent.chipW; on: col.muted; onClicked: col.edit({ mute: !col.track.mute }) }
+            Chip { c: col.c; tinted: col.picked; text: "Solo"; width: parent.chipW; on: col.track ? col.track.solo : false; onClicked: col.edit({ solo: !col.track.solo }) }
+            Chip { visible: col.audio; c: col.c; tinted: col.picked; text: "Arm"; width: parent.chipW; on: col.armed; onClicked: col.arm() }
         }
         Item { Layout.fillHeight: true }
     }

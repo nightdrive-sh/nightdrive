@@ -15,7 +15,10 @@ Item {
     property var levels: ({})               // the engine's peaks by track id (Engine.qml)
     property real peak: 0                   // the song's
     property var ghosts: ({})
+    property int armed: -1                  // the armed audio track's id, and its input's level (#5318)
+    property real inputPeak: 0
     signal pick(int i)
+    signal arm(int i)
     signal edit(int i, var changes)
     signal editSong(var changes)            // the master's reverb and delay (Song.setSong)
     signal started()
@@ -56,6 +59,9 @@ Item {
                     picked: index === panel.picked
                     peak: track ? panel.levels[String(track.id)] || 0 : 0
                     ghosts: panel.ghosts
+                    armed: track !== null && track.id === panel.armed
+                    inputPeak: armed ? panel.inputPeak : 0
+                    onArm: panel.arm(index)
                     onPick: panel.pick(index)
                     onEdit: changes => panel.edit(index, changes)
                     onStarted: { panel.pick(index); panel.started() }

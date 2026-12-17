@@ -38,6 +38,13 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
   0–1, its names in `src/fx_kinds.rs` (and `app/effects.js`, with the presets), one left out at the kind's first preset.
   `on` false (bypassed) leaves the sound exactly as without it. A song from before them has none and is written
   without the key; a type or knob the engine doesn't know is kept as it is, and not played.
+- `kind` `audio` (#5318) is recorded sound: no notes, its `clips` play where they sit, through its effects and mix as any
+  track's sound: `[{ "file": "Audio/Song - Voice.wav", "start": 4, "offset": 0.5, "len": 3.2 }]`. `file` is relative to
+  the songs' folder (the `dir` the window sends), `start` in beats, `offset` (into the file) and `len` in seconds, so a
+  take plays at its own speed whatever the tempo. A file at the output's rate plays its samples as they are; another
+  rate is converted as it plays. A clip's edge fades over 2 ms, except where the next clip goes on in the same file
+  (a split), so a clip cut in two sounds exactly as it did whole. Its `input` (`{node, stereo, channel}`) is the
+  window's, sent with `arm`.
 - Keys the engine doesn't know (the window's `scale`) are kept as they are, so a song saved through the engine keeps them.
 
 ## Commands
@@ -61,6 +68,12 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"cmd": "export", "path": P, "project": SONG}` | Render the song (once through, with the effects' tails) to a 16-bit WAV, on a thread of its own: answered by `exported` |
 | `{"cmd": "soundfont"}` | Look for the SoundFont again (one downloaded into Studio's folder): answered by `soundfont`, after which the window sends the project, building every track's instrument anew with it |
 | `{"cmd": "stats"}` | The audio thread's numbers: answered by `stats` |
+| `"dir": DIR` on any command | The songs' folder, which audio clips' files are found in (`inputs` at start carries it) |
+| `{"cmd": "inputs"}` | The sources to record from: answered by `inputs` |
+| `{"cmd": "arm", "track": ID, "input": {"node", "stereo", "channel"}}` | Open the input for track ID (one at a time; `track` null closes it): a PipeWire source by its node name (`""` the default), mono from `channel` (from 1) or stereo from its first two, at the output's rate. Answered by `armed` |
+| `{"cmd": "record", "path": P}` | A take on the armed track into a new WAV at P (" 2", " 3"… before `.wav` if taken): it begins with the first sample captured while the song plays. Answered by `recording` |
+| `{"cmd": "recordStop"}` | The take ends and its file is made whole: answered by `recorded` |
+| `{"cmd": "peaks", "path": FILE}` | A WAV's waveform (FILE as a clip has it): answered by `peaks` |
 | `{"cmd": "quit"}` | Quit |
 
 ## Events
@@ -77,6 +90,12 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"ev": "saved", "path"}`, `{"ev": "exported", "path"}` | Done |
 | `{"ev": "songs", "songs": [{path, name, modified}]}` | Newest first |
 | `{"ev": "stats", "sampleRate", "callbacks", "frames", "avgUs", "worstUs", "load", "over", "errors"}` | The answer to `stats`, counted since the output opened: its callbacks, their average time and the longest since the last `stats`, `load` the share of the sound's time spent rendering it, `over` callbacks that took longer than their buffer lasts (each an underrun, heard as a click), `errors` the output's. Without an output only `sampleRate` |
+| `{"ev": "inputs", "inputs": [{node, name, channels, monitor}], "default"}` | The sources, from `pactl` (none without it); `default` is the default source's node |
+| `{"ev": "armed", "track", "error"}` | The armed track (null: none), and why the input didn't open, if it didn't |
+| `{"ev": "input", "track", "peak", "secs", "start", "path"}` | ~30 times a second while armed: the input's loudest sample since the last, and while a take records its length so far, where it began (once known) and its file |
+| `{"ev": "recording", "track", "path"}` | A take began, into `path` |
+| `{"ev": "recorded", "track", "path", "start", "len", "channels", "rate", "dropped"}` | A take ended: its first sample belongs at beat `start`, `len` seconds long. `len` 0 (and the file gone) when nothing was recorded: the song never played. `dropped`: frames lost to a disk that fell 20 s behind |
+| `{"ev": "peaks", "path", "secs", "rate", "every", "peaks"}` | A WAV's loudest sample every `every` seconds (10 ms), 0–1; `error` instead when it can't be read |
 | `{"ev": "error", "message"}` | Something failed, in words to show |
 
 ## When the sound output goes
@@ -90,9 +109,21 @@ starting it again, twice as long after each engine that ended within 30 s of sta
 `STUDIO_AUDIO=null` plays into nothing on a clock of its own instead of a sound card: a test window or a measurement
 without sound still plays, its playhead moving. `nightstudio-engine bench --live` uses it.
 
+## Recording
+
+A take lands where it was played: the output says when each buffer it renders will be heard (now plus the latency the
+sound card reports) and at which beat; the input says when each block was captured (now less its reported latency);
+both on one monotonic clock (`src/clock.rs`). A take's first sample is placed at the beat the speakers were playing as
+it was captured, the mean over its first 64 blocks so one late wake-up doesn't move it, and an overrun is filled with
+silence so what follows stays in time. The input's thread never waits on the disk: it pushes into a lock-free ring
+(20 s), which a writer thread empties into a 32-bit float WAV, its header written again every 0.5 s, so a crash keeps
+all but the last moment. With `STUDIO_AUDIO=null` the input is a test signal: a note on every beat as the null output
+plays it, with made-up latencies on both sides (`tests/take.rs` checks a take lands within 3 ms); `STUDIO_INPUT=alsa`
+records a real source under the null output instead.
+
 ## Its version
 
-`protocol` in `ready` is a number, now 7 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 8 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

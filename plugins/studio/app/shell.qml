@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "clips.js" as Clips
 
 // Studio, Nightdrive's music app: notes drawn with a pencil on tracks, played by Studio's own synth and FM synth, drum
 // machines and a SoundFont's instruments (README.md). This file is only the window and its engine; Studio.qml is what's in it.
@@ -122,6 +123,25 @@ ShellRoot {
             function perfStart(): void { perf.start() }
             function perfStop(): string { return JSON.stringify(perf.stop()) }
             function perfEdits(n: int): string { return JSON.stringify(perf.edits(studio.songModel, n)) }
+            // Audio tracks (#5318), for checks and pictures: a track added and picked, the picked one armed or not,
+            // a clip picked, cut at a beat, moved, deleted (each as the lane's mouse and keys do it), and the state
+            function addTrack(kind: string): void { studio.songModel.addTrack(kind) }
+            function pickTrack(i: int): void { studio.songModel.pick(i) }
+            function arm(on: bool): void { if (on !== (studio.audioTakes.armed === (studio.project.tracks[studio.songModel.picked] || {}).id)) studio.toggleArm() }
+            function record(): void { studio.record() }
+            function pickClip(i: int): void { studio.audioLane.sel = i }
+            function splitAt(beat: real): bool { return studio.audioLane.splitHere(beat) }
+            function moveClip(i: int, beat: real): void {
+                const l = studio.audioLane
+                studio.songModel.setClips(studio.songModel.picked, Clips.move(l.clips, i, beat, studio.project.tempo))
+            }
+            function deleteClip(i: int): bool { studio.audioLane.sel = i; return studio.audioLane.deleteSelected() }
+            function audio(): string {
+                const t = studio.track, e = studio.engine
+                return JSON.stringify({ armed: studio.audioTakes.armed, engineArmed: e.armed, recording: studio.audioTakes.recording,
+                    inputs: e.inputs.length, peak: e.inputPeak, take: e.takeSecs, sel: studio.audioLane.sel,
+                    clips: t && t.clips ? t.clips : [] })
+            }
             function scrollPanel(x: real): void { const p = win.findNamed(studio, "bottomPanel"); if (p) { p.contentX = 0; p.scrollBy(x) } }
         }
         function findNamed(item, name) {

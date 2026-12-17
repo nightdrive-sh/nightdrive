@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""An audio track's clips (#5318): clips.js's split, move, delete and a take put down over others, as the lane and the
+recording use them. clips.js is QML's JavaScript (.pragma library); it runs here in node, its pragma line left out.
+The sound is the engine's own Rust tests, run here when cargo is there: a take recorded from the null input lands on
+its beats within a few ms and exports there (tests/take.rs), a split clip renders sample for sample as the whole, the
+track's effects and mute act on clips (clips_test.rs), and the WAV writer, the ring and the clock.
+
+    .github/ci/check.py --test plugins/studio/app/audio_clips_test.py
+"""
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NODE = shutil.which("node")
+CARGO = shutil.which("cargo")
+TEMPO = 120  # two beats a second
+
+
+def js(expr):
+    """expr evaluated with clips.js loaded"""
+    src = (HERE / "clips.js").read_text(encoding="utf-8").replace(".pragma library", "", 1)
+    with tempfile.TemporaryDirectory() as d:
+        prog = Path(d) / "run.js"
+        prog.write_text(src + "\nprocess.stdout.write(JSON.stringify(" + expr + "))\n", encoding="utf-8")
+        return json.loads(subprocess.run([NODE, str(prog)], capture_output=True, text=True, check=True).stdout)
+
+
+def clip(start, offset, length, file="Audio/a.wav"):
+    return {"file": file, "start": start, "offset": offset, "len": length}
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Clips(unittest.TestCase):
+    def test_a_split_gives_two_pieces_that_meet(self):
+        # A 2 s clip at beat 1, 0.5 s into its file, cut at beat 2 (0.5 s in at 120 bpm)
+        out = js("split([%s], 0, 2, %d)" % (json.dumps(clip(1, 0.5, 2)), TEMPO))
+        self.assertEqual(out, [clip(1, 0.5, 0.5), clip(2, 1.0, 1.5)])
+
+    def test_a_split_at_or_near_an_edge_is_nothing(self):
+        for b in [1, 1.01, 5, 4.99, 0, 7]:
+            self.assertIsNone(js("split([%s], 0, %s, %d)" % (json.dumps(clip(1, 0, 2)), b, TEMPO)), b)
+
+    def test_a_clip_moved_over_another_cuts_away_what_it_covers(self):
+        # B (1 s, beats 2–4) moved to beat 5 lands in the middle of A (beats 4–8): A's left and right pieces stay
+        a, b = clip(4, 0, 2, "Audio/a.wav"), clip(2, 0, 1, "Audio/b.wav")
+        out = js("move([%s, %s], 0, 5, %d)" % (json.dumps(b), json.dumps(a), TEMPO))
+        self.assertEqual(out, [clip(4, 0, 0.5, "Audio/a.wav"), clip(5, 0, 1, "Audio/b.wav"), clip(7, 1.5, 0.5, "Audio/a.wav")])
+
+    def test_a_clip_moves_not_before_the_start(self):
+        self.assertEqual(js("move([%s], 0, -3, %d)" % (json.dumps(clip(2, 0, 1)), TEMPO)), [clip(0, 0, 1)])
+
+    def test_a_take_over_a_whole_clip_replaces_it(self):
+        old = clip(2, 0, 0.5, "Audio/old.wav")
+        out = js("place([%s], %s, %d)" % (json.dumps(old), json.dumps(clip(1, 0, 2, "Audio/new.wav")), TEMPO))
+        self.assertEqual(out, [clip(1, 0, 2, "Audio/new.wav")])
+
+    def test_a_take_ends_at_the_loop_and_is_named_from_the_folder(self):
+        m = {"path": "/m/Studio/Audio/Song - Voice.wav", "start": 2.0, "len": 10.0}
+        self.assertEqual(js("fromTake(%s, '/m/Studio', 8, %d)" % (json.dumps(m), TEMPO)), clip(2, 0, 3.0, "Audio/Song - Voice.wav"))
+        # Nothing recorded (the song never played), or all of it past the loop
+        self.assertIsNone(js("fromTake({path: '/x.wav', start: 0, len: 0}, '/m', 8, %d)" % TEMPO))
+        self.assertIsNone(js("fromTake({path: '/x.wav', start: 9, len: 1}, '/m', 8, %d)" % TEMPO))
+
+    def test_delete_and_find(self):
+        clips = json.dumps([clip(0, 0, 1), clip(4, 0, 1)])
+        self.assertEqual(js("[at(%s, 1.5, %d), at(%s, 3, %d), at(%s, 4, %d)]" % (clips, TEMPO, clips, TEMPO, clips, TEMPO)), [0, -1, 1])
+        self.assertEqual(js("remove(%s, 0)" % clips), [clip(4, 0, 1)])
+
+    def test_a_take_is_named_safely(self):
+        self.assertEqual(js("[safe('a/b'), safe('..x'), safe('')]"), ["a-b", "x", "Take"])
+
+
+@unittest.skipUnless(CARGO, "needs cargo")
+class Engine(unittest.TestCase):
+    def test_takes_land_on_time_and_clips_play_as_recorded(self):
+        p = subprocess.run([CARGO, "test", "--release", "--quiet", "--", "clips", "wav::", "ring::", "clock::", "take::",
+                            "capture::"], cwd=HERE.parent / "engine", capture_output=True, text=True, timeout=900)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        p = subprocess.run([CARGO, "test", "--release", "--quiet", "--test", "take", "--", "--nocapture"],
+                           cwd=HERE.parent / "engine", capture_output=True, text=True, timeout=900)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        # The numbers, for the log: how far each note landed from its beat
+        print("\n".join(line for line in p.stderr.splitlines() if line.startswith(("take:", "export:"))))
+
+
+if __name__ == "__main__":
+    unittest.main()

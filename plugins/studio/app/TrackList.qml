@@ -4,14 +4,15 @@ import qs
 import qs.kit
 import "TrackColors.js" as TrackColors
 
-// The sidebar: the song's tracks (a double click renames one), buttons to add a synth, an FM synth, a drum or a
-// recorded-instrument track, and the MIDI keyboards found.
+// The sidebar: the song's tracks (a double click renames one), buttons to add a synth, an FM synth, a drum, a
+// recorded-instrument or an audio track (#5318), and the MIDI keyboards found. An armed audio track shows a red mic.
 AppSidebar {
     id: side
     property var tracks: []
     property int picked: 0
     property var midiPorts: []
     property bool recording: false
+    property int armed: -1                      // the armed audio track's id
     signal pick(int i)
     signal rename(int i, string name)
     signal add(string kind)
@@ -22,7 +23,7 @@ AppSidebar {
     titleY: c.top - (c.compact ? 0 : 2) - 2
     spacing: 2
 
-    readonly property var glyphs: ({ synth: "audio-waveform", drums: "drum", sampled: "piano", fm: "bell-electric" })
+    readonly property var glyphs: ({ synth: "audio-waveform", drums: "drum", sampled: "piano", fm: "bell-electric", audio: "mic-vocal" })
     property int editing: -1
 
     // The menu of track i as a right click on its row opens it (IPC trackMenu, for checks and screenshots)
@@ -45,8 +46,9 @@ AppSidebar {
             label: side.editing === index ? "" : modelData.name
             selected: side.picked === index
             glyphColor: TrackColors.of(side.c.primary, modelData.id)   // the colour of its notes in the roll
-            countGlyph: modelData.mute ? "volume-x" : modelData.solo ? "headphones" : ""
-            countColor: modelData.solo ? side.c.accent : side.c.faint
+            readonly property bool armed: modelData.id === side.armed
+            countGlyph: armed ? "mic" : modelData.mute ? "volume-x" : modelData.solo ? "headphones" : ""
+            countColor: armed ? side.c.danger : modelData.solo ? side.c.accent : side.c.faint
             onClicked: side.pick(index)
             TapHandler { onDoubleTapped: side.editing = row.index }
             TapHandler {
@@ -84,6 +86,7 @@ AppSidebar {
         Chip { c: side.c; text: "FM"; onClicked: side.add("fm") }
         Chip { c: side.c; text: "Drums"; onClicked: side.add("drums") }
         Chip { c: side.c; text: "Instrument"; onClicked: side.add("sampled") }
+        Chip { c: side.c; text: "Audio"; onClicked: side.add("audio") }
     }
 
     Item { Layout.fillHeight: true }

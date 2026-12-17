@@ -15,7 +15,7 @@ Item {
     property real startedAt: 0
     property int quickEnds: 0
     // The protocol this window speaks (engine/docs/protocol.md › Its version): raised with PROTOCOL in engine/src/serve.rs
-    readonly property int protocol: 7
+    readonly property int protocol: 8
 
     property bool ready: false
     // The engine's protocol differs (0 from one older than the version, #5184): built before an update, it would misread
@@ -37,6 +37,16 @@ Item {
     // Each track's loudest sample since the last pos, by its id (the mixer's meters, #5322); emptied once pos events
     // stop coming (stopped and silent), so no meter stays lit
     property var levels: ({})
+    // Recording onto an audio track (#5318): the sources there are ([{node, name, channels, monitor}]) and the
+    // default's node, the armed track (-1: none) and its input's level, how long the take is so far (-1: none)
+    property var inputs: []
+    property string defaultInput: ""
+    property int armed: -1
+    property real inputPeak: 0
+    property real takeSecs: -1
+    // The take's file and where it began (once known): kept for a take whose engine ends before it is said recorded
+    property string takePath: ""
+    property real takeStart: -1
     // Messages and their bytes each way, for FramePerf's measurement (#5317)
     property int sent: 0
     property int sentBytes: 0
@@ -52,6 +62,9 @@ Item {
     signal exported(string path)
     signal songs(var list)
     signal failed(string message)
+    signal armAnswered(string error)          // the engine's answer to arm: "" or why it couldn't
+    signal recorded(var m)
+    signal peaks(var m)
 
     // Quitting: save and quit go to the engine in order, and the window ends once the engine has done them and exited
     // (it handles one command at a time), or after quitWait if it doesn't. Quitting at once could lose the save.
@@ -105,6 +118,20 @@ Item {
         case "saved": eng.saved(m.path); break
         case "exported": eng.exported(m.path); break
         case "songs": eng.songs(m.songs); break
+        case "inputs": inputs = m.inputs || []; defaultInput = m["default"] || ""; break
+        case "armed":
+            armed = m.track === null || m.track === undefined ? -1 : m.track
+            if (armed < 0) { inputPeak = 0; takeSecs = -1 }
+            eng.armAnswered(m.error || "")
+            break
+        case "input":
+            inputPeak = m.peak
+            takeSecs = m.secs === null || m.secs === undefined ? -1 : m.secs
+            takePath = m.path || ""
+            takeStart = m.start === null || m.start === undefined ? -1 : m.start
+            break
+        case "recorded": takeSecs = -1; eng.recorded(m); break
+        case "peaks": eng.peaks(m); break
         case "error": eng.failed(m.message); break
         }
     }
@@ -123,6 +150,9 @@ Item {
             if (eng.leaving) { Qt.quit(); return }
             eng.ready = false
             eng.playing = false
+            // A new engine has no input open: the window arms the track again (AudioTakes)
+            eng.armed = -1
+            eng.inputPeak = 0
             if (code !== 0) eng.failed("The sound engine stopped (" + code + "): starting it again")
             const r = Restart.next(eng.restartDelay, Date.now() - eng.startedAt, eng.quickEnds)
             eng.quickEnds = r.quick

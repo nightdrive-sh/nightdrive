@@ -129,6 +129,10 @@ pub fn run() {
                     emit(ev);
                     continue;
                 }
+                // The songs' folder, which an audio track's clips are found in (#5318): on any command
+                if let Some(dir) = v.get("dir").and_then(Value::as_str) {
+                    control.clips.dir = dir.into();
+                }
                 let cmd = v.get("cmd").and_then(Value::as_str).unwrap_or("");
                 let t = tx.clone();
                 if let Some(evs) = recorder.handle(cmd, &v, &mut control, move |ev| {
@@ -332,10 +336,6 @@ fn handle(
     let id = |k: &str| v.get(k).and_then(Value::as_u64).map(|n| n as u32);
     let byte = |k: &str, d: u8| v.get(k).and_then(Value::as_u64).map(|n| n.min(127) as u8).unwrap_or(d);
     let path = v.get("path").and_then(Value::as_str).unwrap_or("").to_string();
-    // The songs' folder, which an audio track's clips are found in (#5318)
-    if let Some(dir) = v.get("dir").and_then(Value::as_str) {
-        control.clips.dir = dir.into();
-    }
     match v.get("cmd").and_then(Value::as_str).unwrap_or("") {
         "project" => match serde_json::from_value::<Project>(v["project"].clone()) {
             Ok(p) => {

@@ -15,6 +15,8 @@ Item {
     readonly property Item pianoRoll: roll   // for shell.qml's checks over IPC
     readonly property QtObject knobs: recorder   // the same: a MIDI keyboard's knob turned without one
     readonly property QtObject songModel: song   // the same: FramePerf's measured edits (#5317)
+    readonly property QtObject audioTakes: takes // the same: arming and the takes (#5318)
+    readonly property Item audioLane: lane
     focus: true
 
     AppLook { id: c }
@@ -43,6 +45,14 @@ Item {
         }
     }
 
+    // Audio tracks' recording (#5318): the armed track, its takes, the clips' waveforms
+    AudioTakes {
+        id: takes
+        song: song; engine: studio.engine; folder: studio.folder
+        onSay: (text, bad) => studio.say(text, bad)
+    }
+    readonly property bool audioTrack: track !== null && track.kind === "audio"
+
     property real grid: 0.25
     property real marker: 0                   // where Play starts from
     property var songList: []
@@ -65,7 +75,7 @@ Item {
     // However the songs close (a song opened, a new one), the keys come back to the window: a hidden panel kept them,
     // and its d would have moved a song to the trash unseen
     onShowSongsChanged: if (!showSongs) forceActiveFocus()
-    readonly property bool recording: recorder.on
+    readonly property bool recording: recorder.on || takes.recording
     readonly property Item toast: toastCard
 
     readonly property var project: song.project
@@ -100,6 +110,8 @@ Item {
             songFiles.restarted()
             studio.sendSurface()
             studio.sendMetronome()
+            // The sources to record from, and the songs' folder, which audio clips' files are found in: before the song
+            studio.engine.send({ cmd: "inputs", dir: studio.folder })
             if (song.project) {
                 // A restarted engine: give it the song again, and save it, as a save sent while it was down was lost
                 studio.engine.send({ cmd: "project", project: song.project })
@@ -160,13 +172,23 @@ Item {
         engine.send(engine.playing ? { cmd: "locate", beat: marker } : { cmd: "play", from: marker })
     }
     function stop() {
+        // The take first, so it ends where the song did, not after
+        takes.stop()
         engine.send({ cmd: "stop" })
         if (recorder.on) recorder.stop()
     }
+    // The MIDI keyboard into the track it plays, and with an audio track armed, a take onto it (#5318)
     function record() {
-        if (recorder.on) { stop(); return }
+        if (recorder.on || takes.recording) { stop(); return }
+        takes.start(engine.playing ? engine.beat : marker)
         recorder.start()
         if (!engine.playing) engine.send({ cmd: "play", from: marker })
+    }
+    // a: the picked audio track armed, or no longer
+    function toggleArm() { if (audioTrack) takes.toggle(track.id) }
+    // b: the clip under the playhead (the marker when stopped) cut there
+    function splitClip() {
+        if (audioTrack && !lane.splitHere(engine.playing ? engine.beat : marker)) say("No clip at the marker to split")
     }
     function audition(key, vel) {
         if (track) engine.send({ cmd: "noteOn", track: track.id, key: key, vel: vel || 100, secs: 0.3 })
@@ -183,6 +205,7 @@ Item {
 
     // Quitting (the window closed, ⌘Q, `nightstudio quit`): what is still to be saved first, then the engine
     function leave() {
+        takes.stop()
         if (recorder.on) recorder.stop()
         if (song.saveTimer.running) hubSync.pending = true
         song.flush()
@@ -192,7 +215,7 @@ Item {
 
     function newSong(keepPanel) {
         // The song open now keeps its last edit and its recording: neither may land in the new one
-        if (recorder.on) stop()
+        if (recorder.on || takes.recording) stop()
         song.flush()
         const keys = engine.programs.length
             ? Object.assign(song.newTrack("sampled", "Keys"), { program: 0, reverb: 0.25 })
@@ -219,7 +242,7 @@ Item {
     }
     // Back to the song as it was opened (#5310): a recording under way stops first, so it doesn't write on after it
     function revert() {
-        if (recorder.on) stop()
+        if (recorder.on || takes.recording) stop()
         song.revert()
     }
     function exportSong() {
@@ -291,6 +314,7 @@ Item {
         const k = e.key, t = e.text
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { sheet.pressed(e); return }
         if (roll.sel.length && selectionKey(e)) { e.accepted = true; return }
+        if (audioTrack && lane.sel >= 0 && clipKey(e)) { e.accepted = true; return }
         if (k === Qt.Key_Space) play()
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) restart()   // a field with focus (a name) takes it first
         else if (k === Qt.Key_Home) { marker = 0; if (!engine.playing) engine.send({ cmd: "locate", beat: 0 }) }
@@ -298,6 +322,8 @@ Item {
         else if (k === Qt.Key_Down || t === "j") song.pick(song.picked + 1)
         else if (t === "r" || t === "R") record()
         else if (t === "c") toggleMetronome()
+        else if (t === "a") toggleArm()
+        else if (t === "b") splitClip()
         else if (t === "e") showPage(effectsPage ? "sound" : "effects")
         else if (t === "x") toggleMixer()
         else if (t === "m" && track) song.setTrack(song.picked, { mute: !track.mute })
@@ -322,6 +348,14 @@ Item {
         return true
     }
 
+    // A picked clip on an audio track's lane: Delete and ⌫ delete it, Esc lets it go (#5318)
+    function clipKey(e) {
+        if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) lane.deleteSelected()
+        else if (e.key === Qt.Key_Escape) lane.sel = -1
+        else return false
+        return true
+    }
+
     // ---- The window
 
     RowLayout {
@@ -337,7 +371,8 @@ Item {
             tracks: studio.project ? studio.project.tracks : []
             picked: song.picked
             midiPorts: studio.engine.midiPorts
-            recording: recorder.on
+            recording: studio.recording
+            armed: takes.armed
             onPick: i => { song.pick(i); studio.forceActiveFocus() }
             onRename: (i, name) => { song.setTrack(i, { name: name }); studio.forceActiveFocus() }
             onAdd: kind => song.addTrack(kind)
@@ -356,8 +391,8 @@ Item {
                 project: studio.project
                 beat: studio.engine.playing ? studio.engine.beat : studio.marker
                 playing: studio.engine.playing
-                recording: recorder.on
-                canRecord: studio.engine.midiPorts.length > 0
+                recording: studio.recording
+                canRecord: studio.engine.midiPorts.length > 0 || takes.canRecord
                 grid: studio.grid
                 onPlay: studio.play()
                 onStop: studio.stop()
@@ -376,32 +411,63 @@ Item {
                 onRedo: song.redo()
             }
 
-            PianoRoll {
-                id: roll
+            // The pencil's roll, or an audio track's lane: the message line over either
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                c: studio.look
-                track: studio.track
-                // The other melodic tracks' notes, faint behind this one's: a melody drawn against the bass and chords
-                ghosts: studio.project && studio.track && studio.track.kind !== "drums"
-                        ? studio.project.tracks.filter((t, i) => i !== song.picked && t.kind !== "drums" && !t.mute)
-                          .map(t => ({ notes: t.notes, color: TrackColors.of(c.primary, t.id) })) : []
-                noteColor: studio.track ? TrackColors.of(c.primary, studio.track.id) : c.primary
-                drumList: studio.engine.drumRows
-                root: studio.project && studio.project.scale ? studio.project.scale.root : 0
-                scale: studio.project && studio.project.scale ? studio.project.scale.mode : "chromatic"
-                grid: studio.grid
-                beats: song.beats
-                beatsPerBar: studio.project ? studio.project.beatsPerBar : 4
-                loopStart: studio.project ? studio.project.loopStart : 0
-                loopEnd: studio.project ? studio.project.loopEnd : 0
-                playBeat: studio.engine.playing ? studio.engine.beat : studio.marker
-                playing: studio.engine.playing
-                marker: studio.marker
-                onCommit: notes => song.setNotes(song.picked, notes)
-                onAudition: (key, vel) => studio.audition(key, vel)
-                onSeek: b => { studio.marker = b; if (studio.engine.playing) studio.engine.send({ cmd: "locate", beat: b }) }
-                onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
+
+                PianoRoll {
+                    id: roll
+                    anchors.fill: parent
+                    visible: !studio.audioTrack
+                    c: studio.look
+                    track: studio.track
+                    // The other melodic tracks' notes, faint behind this one's: a melody drawn against the bass and chords
+                    ghosts: studio.project && studio.track && studio.track.kind !== "drums"
+                            ? studio.project.tracks.filter((t, i) => i !== song.picked && t.kind !== "drums" && !t.mute)
+                              .map(t => ({ notes: t.notes, color: TrackColors.of(c.primary, t.id) })) : []
+                    noteColor: studio.track ? TrackColors.of(c.primary, studio.track.id) : c.primary
+                    drumList: studio.engine.drumRows
+                    root: studio.project && studio.project.scale ? studio.project.scale.root : 0
+                    scale: studio.project && studio.project.scale ? studio.project.scale.mode : "chromatic"
+                    grid: studio.grid
+                    beats: song.beats
+                    beatsPerBar: studio.project ? studio.project.beatsPerBar : 4
+                    loopStart: studio.project ? studio.project.loopStart : 0
+                    loopEnd: studio.project ? studio.project.loopEnd : 0
+                    playBeat: studio.engine.playing ? studio.engine.beat : studio.marker
+                    playing: studio.engine.playing
+                    marker: studio.marker
+                    onCommit: notes => song.setNotes(song.picked, notes)
+                    onAudition: (key, vel) => studio.audition(key, vel)
+                    onSeek: b => { studio.marker = b; if (studio.engine.playing) studio.engine.send({ cmd: "locate", beat: b }) }
+                    onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
+                }
+
+                // An audio track's clips and their waveforms, in the roll's place (#5318)
+                AudioLane {
+                    id: lane
+                    anchors.fill: parent
+                    visible: studio.audioTrack
+                    c: studio.look
+                    takes: takes
+                    track: studio.audioTrack ? studio.track : null
+                    tempo: studio.project ? studio.project.tempo : 110
+                    tint: studio.track ? TrackColors.of(c.primary, studio.track.id) : c.primary
+                    grid: studio.grid
+                    beats: song.beats
+                    beatsPerBar: studio.project ? studio.project.beatsPerBar : 4
+                    loopStart: studio.project ? studio.project.loopStart : 0
+                    loopEnd: studio.project ? studio.project.loopEnd : 0
+                    playBeat: studio.engine.playing ? studio.engine.beat : studio.marker
+                    playing: studio.engine.playing
+                    marker: studio.marker
+                    armed: studio.track !== null && takes.armed === studio.track.id && studio.engine.armed === takes.armed
+                    inputPeak: armed ? studio.engine.inputPeak : 0
+                    onCommit: clips => song.setClips(song.picked, clips)
+                    onSeek: b => { studio.marker = b; if (studio.engine.playing) studio.engine.send({ cmd: "locate", beat: b }) }
+                    onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
+                }
 
                 Text {
                     visible: studio.message !== "" || studio.engine.mismatch || (studio.engine.ready && !studio.engine.audioOk)
@@ -432,6 +498,7 @@ Item {
                 studio: studio
                 song: song
                 recorder: recorder
+                takes: takes
             }
         }
     }

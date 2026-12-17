@@ -145,7 +145,13 @@ impl Recorder {
         let s = &input.shared;
         let peak = f32::from_bits(s.peak.swap(0, Ordering::Relaxed));
         let secs = self.take.as_ref().map(|_| s.frames.load(Ordering::Relaxed) as f64 / s.rate as f64);
-        Some(json!({"ev": "input", "track": track, "peak": (peak as f64 * 1000.0).round() / 1000.0, "secs": secs}))
+        // Where the take began, once known: the window keeps it, for a take whose engine ends before `recorded`
+        let start = f64::from_bits(s.start.load(Ordering::Acquire));
+        let path = self.take.as_ref().map(|t| t.path.to_string_lossy().into_owned());
+        Some(json!({
+            "ev": "input", "track": track, "peak": (peak as f64 * 1000.0).round() / 1000.0,
+            "secs": secs, "start": start.is_finite().then_some(start), "path": path,
+        }))
     }
 
     /// The protocol's recording commands (docs/protocol.md), the events they answer with now; `later` sends one that

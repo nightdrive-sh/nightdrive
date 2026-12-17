@@ -164,8 +164,10 @@ QtObject {
 
     function addTrack(kind) {
         const p = clone(project)
-        const names = { synth: "Synth", drums: "Drums", sampled: "Instrument", fm: "FM" }
+        const names = { synth: "Synth", drums: "Drums", sampled: "Instrument", fm: "FM", audio: "Audio" }
         const t = newTrack(kind, names[kind])
+        // Recorded sound (#5318): its input (the system's default source, mono from its first channel) and its clips
+        if (kind === "audio") { t.input = { node: "", stereo: false, channel: 1 }; t.clips = []; t.reverb = 0.1 }
         t.id = nextId()
         p.tracks.push(t)
         apply(p)
@@ -289,6 +291,13 @@ QtObject {
             list.length = 0
             for (const e of c.effects) list.push(Effects.make(e.type, e.preset))
         })
+    }
+
+    // An audio track's clips (#5318; clips.js makes the list): one undo step, the track alone sent to the engine
+    function setClips(i, clips) {
+        const p = withTrack(i)
+        p.tracks[i].clips = clips
+        apply(p, i)
     }
 
     function setNotes(i, notes) {

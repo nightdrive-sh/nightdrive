@@ -11,6 +11,7 @@ Flickable {
     required property Item studio
     required property QtObject song
     required property QtObject recorder
+    required property QtObject takes         // audio tracks' recording (AudioTakes.qml, #5318)
     readonly property QtObject c: studio.look
     readonly property Item effectsPanel: effectsPanel
     objectName: "bottomPanel"         // shell.qml's scrollPanel (pictures over IPC)
@@ -55,6 +56,9 @@ Flickable {
             levels: visible ? studio.engine.levels : ({})
             peak: visible ? studio.engine.peak : 0
             ghosts: bottom.recorder.ghosts
+            armed: bottom.takes.armed
+            inputPeak: visible && studio.engine.armed === bottom.takes.armed ? studio.engine.inputPeak : 0
+            onArm: i => bottom.takes.toggle(studio.project.tracks[i].id)
             onPick: i => bottom.song.pick(i)
             onEdit: (i, changes) => bottom.song.setTrack(i, changes)
             onEditSong: changes => bottom.song.setSong(changes)
@@ -113,6 +117,16 @@ Flickable {
             onStarted: bottom.song.beginGesture()
             onFinished: bottom.song.endGesture()
             onAudition: studio.audition(studio.track.kind === "drums" ? 36 : 60, 100)
+        }
+        // An audio track's input and Arm (#5318)
+        AudioPanel {
+            visible: studio.track !== null && studio.track.kind === "audio" && bottom.sound
+            Layout.fillWidth: true; Layout.fillHeight: true
+            c: studio.look
+            engine: studio.engine
+            takes: bottom.takes
+            track: studio.track
+            onEdit: changes => bottom.song.setTrack(bottom.song.picked, changes)
         }
         Rectangle { visible: !studio.mixerPage; Layout.fillHeight: true; Layout.preferredWidth: 1; color: c.divider }
         MixStrip {

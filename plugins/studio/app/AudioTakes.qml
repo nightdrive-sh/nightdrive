@@ -1,0 +1,129 @@
+import QtQuick
+import "clips.js" as Clips
+
+// Recording onto audio tracks (#5318), the window's side: which track is armed (one at a time: its input opened by the
+// engine, its level shown), a take started and stopped with the song's Record, and the take put on its track as a clip
+// when the engine says it is written (one undo step, over whatever it was recorded over). The takes are WAV files in the
+// songs' folder's Audio/, named for the song and the track. Arming is how one works, not part of the song: it isn't
+// saved, and a song opened or the track deleted disarms it. The clips' waveforms come from the engine (peaks), one
+// request per file, kept here.
+QtObject {
+    id: takes
+    required property QtObject song
+    required property QtObject engine
+    required property string folder
+    signal say(string text, bool bad)
+
+    property int armed: -1                    // the armed track's id, as the window wants it (-1: none)
+    property bool recording: false
+    property real from: 0                     // where the take began, for the clip drawn growing while it records
+    property var waves: ({})                  // file → { every, peaks, secs }
+    property int wavesRev: 0
+    property var asked: ({})                  // files whose waveform was asked for: changed in place, as a view's
+                                              // drawing asks, and a change there must not draw it again
+
+    readonly property bool canRecord: armed >= 0 && engine.armed === armed
+
+    function trackIndex(id) {
+        const ts = song.project ? song.project.tracks : []
+        for (let i = 0; i < ts.length; i++) if (ts[i].id === id) return i
+        return -1
+    }
+    function inputOf(t) { return t && t.input ? t.input : { node: "", stereo: false, channel: 1 } }
+
+    // Track id armed (or disarmed, -1), its input sent to the engine. A take recording ends first.
+    function arm(id) {
+        if (recording) stop()
+        armed = id
+        send()
+    }
+    function toggle(id) { arm(armed === id ? -1 : id) }
+    function send() {
+        const i = trackIndex(armed)
+        if (armed >= 0 && i < 0) armed = -1
+        engine.send(armed >= 0 ? { cmd: "arm", track: armed, input: inputOf(song.project.tracks[i]) }
+                               : { cmd: "arm", track: null })
+    }
+    // The armed track's input changed (its source, mono or stereo, its channel): opened again with it
+    property string armedInput: {
+        const i = trackIndex(armed)
+        return i >= 0 ? JSON.stringify(inputOf(song.project.tracks[i])) : ""
+    }
+    onArmedInputChanged: if (armed >= 0) { if (armedInput === "") arm(-1); else send() }
+    property Connections songWatch: Connections {
+        target: takes.song
+        // Another song: nothing armed in it
+        function onPathChanged() { if (takes.armed >= 0) takes.arm(-1) }
+    }
+
+    // A take into the armed track, from where the song plays next
+    function start(beat) {
+        if (!canRecord) return false
+        const t = song.project.tracks[trackIndex(armed)]
+        from = beat
+        recording = true
+        engine.send({ cmd: "record", path: folder + "/Audio/" + Clips.safe(song.project.name) + " - " + Clips.safe(t.name) + ".wav" })
+        return true
+    }
+    function stop() {
+        if (!recording) return
+        recording = false
+        engine.send({ cmd: "recordStop" })
+    }
+
+    // The take as a clip on its track, over what it covers there; the loop's end (or the song's) ends it
+    function add(m) {
+        const i = trackIndex(m.track)
+        if (i < 0) return
+        const p = song.project
+        const limit = p.loopEnd > p.loopStart + 0.01 && p.loopEnd <= song.beats ? p.loopEnd : song.beats
+        const c = Clips.fromTake(m, folder, limit, p.tempo)
+        if (!c) { say("Nothing was recorded: the song didn't play", true); return }
+        song.setClips(i, Clips.place(p.tracks[i].clips || [], c, p.tempo))
+        forget(c.file)
+        if (m.dropped > 0) say("The disk fell behind: " + m.dropped + " samples of the take were lost", true)
+    }
+
+    property Connections engineWatch: Connections {
+        target: takes.engine
+        function onRecorded(m) { takes.recording = false; takes.add(m) }
+        function onArmAnswered(error) {
+            if (error) { takes.armed = -1; takes.say(error, true) }
+        }
+        function onPeaks(m) {
+            const w = Object.assign({}, takes.waves)
+            w[takes.rel(m.path)] = m.error ? { every: 1, peaks: [], secs: 0, error: m.error } : m
+            takes.waves = w
+            takes.wavesRev++
+        }
+        // An engine started again (after a crash): its input armed anew, and a take it was recording kept, as far as
+        // the file got (written whole every half second)
+        function onStarted() {
+            const e = takes.engine
+            if (takes.recording && e.takePath && e.takeStart >= 0 && e.takeSecs > 0)
+                takes.add({ track: takes.armed, path: e.takePath, start: e.takeStart, len: e.takeSecs, dropped: 0 })
+            takes.recording = false
+            // (Studio sent the songs' folder with `inputs` before the song)
+            if (takes.armed >= 0) takes.send()
+        }
+    }
+
+    function rel(path) { return path.indexOf(folder + "/") === 0 ? path.slice(folder.length + 1) : path }
+    // A file's waveform, asked of the engine the first time (wavesRev changes when it comes)
+    function wave(file) {
+        if (waves[file]) return waves[file]
+        if (!asked[file]) {
+            asked[file] = true
+            Qt.callLater(() => takes.engine.send({ cmd: "peaks", path: file }))
+        }
+        return null
+    }
+    function forget(file) {
+        delete asked[file]
+        if (!(file in waves)) return
+        const w = Object.assign({}, waves)
+        delete w[file]
+        waves = w
+        wavesRev++
+    }
+}
