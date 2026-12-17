@@ -31,7 +31,8 @@ Rectangle {
     readonly property bool muted: !master && track !== null && track.mute
     readonly property int fxCount: track && track.effects ? track.effects.filter(f => f.on !== false).length : 0
     objectName: master ? "mixer:master" : "mixer:" + (track ? track.name : "")
-    implicitWidth: master ? masterFx.implicitWidth + 16 : 150
+    // The master's fits its effects; an audio track's is wider: three chips under its knobs (Arm too)
+    implicitWidth: master ? masterFx.implicitWidth + 16 : audio ? 172 : 150
     radius: 10
     // The theme's selection colour, as the kit's picked rows and sidebar have it (#5340), not a grey of its own
     color: picked ? c.sel : hover.hovered ? c.hover : "transparent"
@@ -62,18 +63,20 @@ Rectangle {
                 TapHandler { onTapped: col.effects() }
             }
         }
-        MixMeter {
+        Item {
             // Room under it before the knobs (#5340): close above them it read as their top edge
             Layout.fillWidth: true; Layout.preferredHeight: 5; Layout.topMargin: 2; Layout.bottomMargin: 8
-            c: col.c
-            peak: col.peak
-        }
-        MixMeter {
-            objectName: "inputMeter"
-            visible: col.armed
-            Layout.fillWidth: true; Layout.preferredHeight: 3
-            c: col.c
-            peak: col.inputPeak
+            MixMeter { anchors.fill: parent; c: col.c; peak: col.peak }
+            // The input's level, a thinner line just under the track's own, in the gap before the knobs: an armed
+            // column's knobs stay on one line with the others'
+            MixMeter {
+                objectName: "inputMeter"
+                visible: col.armed
+                anchors.top: parent.bottom; anchors.topMargin: 2
+                width: parent.width; height: 2
+                c: col.c
+                peak: col.inputPeak
+            }
         }
         Grid {
             visible: !col.master
@@ -121,7 +124,7 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 6
             spacing: 6
             // Three to a column on an audio track: narrower, so they still fit its width
-            readonly property int chipW: col.audio ? 40 : 56
+            readonly property int chipW: col.audio ? 46 : 56
             Chip { c: col.c; tinted: col.picked; text: "Mute"; width: parent.chipW; on: col.muted; onClicked: col.edit({ mute: !col.track.mute }) }
             Chip { c: col.c; tinted: col.picked; text: "Solo"; width: parent.chipW; on: col.track ? col.track.solo : false; onClicked: col.edit({ solo: !col.track.solo }) }
             Chip { visible: col.audio; c: col.c; tinted: col.picked; text: "Arm"; width: parent.chipW; on: col.armed; onClicked: col.arm() }
