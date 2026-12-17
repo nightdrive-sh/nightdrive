@@ -107,7 +107,7 @@ ShellRoot {
 class EffectKnobs(unittest.TestCase):
     def test_knobs_turn_the_picked_effect(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
+            for f in ("Song.qml", "Recorder.qml", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js", "notefx.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")

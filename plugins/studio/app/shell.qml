@@ -50,12 +50,28 @@ ShellRoot {
             function songMenu(i: int): bool { return studio.songMenu(i) }
             // For checks and pictures of the selection (#5278), as a test window gets keys but no mouse: a box from
             // (beat, key) to (beat, key), left drawn when done is false; a drag of a selected note; what is selected
-            function selectBox(t0: real, key0: int, t1: real, key1: int, done: bool): void { studio.pianoRoll.testBox(t0, key0, t1, key1, done) }
-            function dragNote(t: real, key: int, t1: real, key1: int): bool { return studio.pianoRoll.testDrag(t, key, t1, key1) }
+            function selectBox(t0: real, key0: int, t1: real, key1: int, done: bool): void { studio.pianoRoll.tests.testBox(t0, key0, t1, key1, done) }
+            function dragNote(t: real, key: int, t1: real, key1: int): bool { return studio.pianoRoll.tests.testDrag(t, key, t1, key1) }
             // An Alt click's chord at (beat, key), for checks and pictures (#5325): false when nothing was drawn
-            function chord(t: real, key: int): bool { return studio.pianoRoll.testChord(t, key) }
+            function chord(t: real, key: int): bool { return studio.pianoRoll.tests.testChord(t, key) }
             // A Shift drag's repeated note on key's row from beat t0 to t1, let go when done (#5326): false when it can't
-            function repeat(t0: real, t1: real, key: int, done: bool): bool { return studio.pianoRoll.testRepeat(t0, t1, key, done) }
+            function repeat(t0: real, t1: real, key: int, done: bool): bool { return studio.pianoRoll.tests.testRepeat(t0, t1, key, done) }
+            // The notes' own effects (#5367), for checks and pictures: f on the selected notes; the selected notes given
+            // an effect of type at its first preset without the menu (its group's id, its tab opened); a group's tab
+            // opened as its tile's click does; the open group and the roll's tiles
+            function noteEffect(): void { studio.noteEffect() }
+            function addNoteFx(type: string): int {
+                const id = studio.songModel.addNoteFx(studio.songModel.picked, studio.pianoRoll.sel, type, "")
+                if (id) studio.openNoteFx(id)
+                return id
+            }
+            function openNoteFx(id: int): void { studio.openNoteFx(id) }
+            function noteFx(): string {
+                const tiles = []
+                win.findAll(studio.pianoRoll, o => (o.objectName || "").indexOf("noteFxTile:") === 0, tiles)
+                return JSON.stringify({ page: studio.panelPage, group: studio.songModel.noteFx,
+                                        tiles: tiles.filter(o => o.visible).length, selected: studio.pianoRoll.sel })
+            }
             // The wheel turned n notches over the note at (beat, key), ⇧ held or not (#5366); hold leaves its tip shown
             function wheelNote(t: real, key: int, n: int, shift: bool, hold: bool): bool { return studio.pianoRoll.velocity.test(t, key, n, shift, hold) }
             function selected(): string { return JSON.stringify(studio.pianoRoll.sel) }
@@ -178,6 +194,12 @@ ShellRoot {
             }
             // The bottom panel scrolled to x in a window too narrow for it, for pictures of its right side
             function scrollPanel(x: real): void { const p = win.findNamed(studio, "bottomPanel"); if (p) p.scrollTo(x) }
+        }
+        // Every item under item that pick says yes to, into out (the roll's tiles, #5367)
+        function findAll(item, pick, out) {
+            if (pick(item)) out.push(item)
+            const kids = item.children || []
+            for (let i = 0; i < kids.length; i++) findAll(kids[i], pick, out)
         }
         function findNamed(item, name) {
             if (item.objectName === name && item.visible) return item

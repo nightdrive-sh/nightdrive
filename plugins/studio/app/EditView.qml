@@ -12,6 +12,13 @@ Item {
     readonly property QtObject c: studio.look
     readonly property alias roll: roll
     readonly property alias lane: lane
+    // The groups of the notes' own effects a paste brings along, by id (#5367, notefx.js settle): the copied notes' on
+    // the track they came from, the ones given new ids on the track pasted onto last; none on another
+    function carry() {
+        const c = roll.clipFrom, t = studio.track
+        if (!c || !t) return null
+        return c.pasted && c.pasted.track === t.id ? c.pasted.fx : c.track === t.id ? c.fx : null
+    }
 
     PianoRoll {
         id: roll
@@ -34,8 +41,10 @@ Item {
         playBeat: view.studio.engine.playing ? view.studio.engine.beat : view.studio.marker
         playing: view.studio.engine.playing
         marker: view.studio.marker
-        onCommit: notes => view.song.setNotes(view.song.picked, notes, true)
-        onCommitLinked: t => view.song.setLinked(view.song.picked, t)
+        onCommit: notes => view.song.setNotes(view.song.picked, notes, true, view.carry())
+        onCommitLinked: t => view.song.setLinked(view.song.picked, t, view.carry())
+        fxOpen: view.studio.notesPage ? view.song.noteFx : 0
+        onOpenFx: id => view.studio.openNoteFx(id)
         onGestureBegin: view.song.beginGesture()
         onGestureEnd: view.song.endGesture()
         onMessage: text => view.studio.say(text)

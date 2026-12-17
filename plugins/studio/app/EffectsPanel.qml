@@ -14,6 +14,9 @@ Item {
     required property QtObject c
     required property QtObject song
     property var track: null
+    // A note-effect group's chain (#5367) rather than the track's: `track` is then the group, as { id, effects }, and
+    // Song's effect functions edit it (Song.noteFx)
+    property bool notes: false
     property int current: 0
     property var ghosts: ({})              // where a MIDI keyboard's uncaught knobs are, by knob (Recorder.qml, #5321)
     objectName: "effectsPanel"
@@ -63,7 +66,7 @@ Item {
         if (item.id === "chains") {
             menu.backable = true
             menu.title = "Chains"
-            menu.hint = "In place of this track's effects"
+            menu.hint = panel.notes ? "In place of these notes' effects" : "In place of this track's effects"
             menu.menuWidth = 380
             menu.turn(Effects.CHAINS.map(ch => ({ id: "chain:" + ch.name, text: ch.name, glyph: "layers",
                 detail: ch.effects.map(e => Effects.byType(e.type).name).join(" · ") })))
@@ -72,6 +75,7 @@ Item {
     }
     function effectsLevel() { menu.backable = false; menu.title = ""; menu.hint = ""; menu.menuWidth = 260 }
     function openMenu(from) { effectsLevel(); menu.open(from, menuRows()) }
+    function openAdd() { openMenu(chainList.addButton) }
     // A right click on the list: an effect's own menu, or on its empty room this one at the pointer (EffectMenu.qml)
     EffectMenu { id: rowMenu; c: panel.c; song: panel.song; panel: panel }
     AppMenu {
@@ -111,7 +115,9 @@ Item {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: 6
             wrapMode: Text.Wrap
-            text: "No effects on this track yet. + Effect adds one: EQ, Compressor, Drive, Chorus, Phaser, Flanger, Filter, Bitcrusher, its own Delay or Reverb, or a chain of a few that go together. The sound goes through them in order, before the mix."
+            text: panel.notes
+                  ? "No effects on these notes yet. + Effect adds one, or a chain of a few that go together: only these notes go through them, before the track's own effects, and a Delay's or Reverb's tail rings on past them."
+                  : "No effects on this track yet. + Effect adds one: EQ, Compressor, Drive, Chorus, Phaser, Flanger, Filter, Bitcrusher, its own Delay or Reverb, or a chain of a few that go together. The sound goes through them in order, before the mix."
             font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.dim
         }
 

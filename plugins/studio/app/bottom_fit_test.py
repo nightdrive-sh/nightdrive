@@ -55,6 +55,7 @@ ShellRoot {
             property string panelPage: "sound"
             readonly property bool effectsPage: panelPage === "effects"
             readonly property bool mixerPage: panelPage === "mixer"
+            property var noteGroup: null      // the open note-effect group (#5367): none here
             readonly property var track: song.track
             readonly property var project: song.project
             function showPage(p) { panelPage = p }

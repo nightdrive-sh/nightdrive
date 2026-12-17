@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import "TrackColors.js" as TrackColors
+import "notefx.js" as NoteFx
 
 // The picked track's sound, its effects and every track's mix, under the roll and the track list: the window's whole
 // width (#5365). Its pages are tabs over it (PanelTabs.qml), beside the picked track's name, and at the right of that
@@ -61,6 +62,15 @@ Item {
                 count: studio.track && studio.track.effects ? studio.track.effects.length : 0
                 onPicked: p => studio.showPage(p)
             }
+            // The open note-effect group's tab (#5367): its chain is the Effects page's while it shows
+            NoteFxTab {
+                c: bottom.c
+                group: studio.noteGroup
+                count: studio.noteGroup ? NoteFx.notesOf(studio.track.notes, studio.noteGroup.id).length : 0
+                tint: studio.noteGroup ? TrackColors.ofNoteFx(TrackColors.of(bottom.c.primary, studio.track.id), studio.noteGroup.id) : bottom.c.primary
+                onClosed: studio.showPage("effects")
+                onRemoved: bottom.song.removeNoteFx(bottom.song.picked, studio.noteGroup.id)
+            }
         }
         TrackLevel {
             anchors.right: parent.right
@@ -114,12 +124,14 @@ Item {
             }
             EffectsPanel {
                 id: effectsPanel
-                visible: studio.track !== null && studio.effectsPage
+                visible: studio.track !== null && (studio.effectsPage || studio.noteGroup !== null)
                 Layout.fillWidth: true; Layout.fillHeight: true
                 c: studio.look
                 song: bottom.song
-                track: studio.track
-                ghosts: bottom.recorder.ghosts
+                // A note group's chain (#5367) under an id of its own, so another group starts at its first effect
+                notes: studio.noteGroup !== null
+                track: notes ? { id: -(studio.track.id * 1000 + studio.noteGroup.id), effects: studio.noteGroup.effects } : studio.track
+                ghosts: notes ? ({}) : bottom.recorder.ghosts
             }
             // The synth: its rows (#5364), the picked one's knobs the keyboard's
             SynthRows {

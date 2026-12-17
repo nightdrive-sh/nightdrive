@@ -44,7 +44,7 @@ ShellRoot {
         onTriggered: {
             song.open({ bars: 2, beatsPerBar: 4, tracks: [{ id: 1, kind: "synth", notes: [{ t: 1, len: 0.5, key: 45, vel: 90 }] }] },
                       "/nonexistent/x.studio")
-            roll.testRepeat(0, 3.9, 45, false)
+            roll.tests.testRepeat(0, 3.9, 45, false)
             out.whileDragging = roll.work.length
             roll.repeatTo(1.9 * roll.ppb)
             roll.repeatEnd()
@@ -52,7 +52,7 @@ ShellRoot {
             out.sel = roll.sel
             out.vel = song.project.tracks[0].notes.map(n => n.vel)
             // Over the same row again: nothing new, nothing to undo
-            out.again = roll.testRepeat(0, 1.9, 45, true) && roll.sel.length
+            out.again = roll.tests.testRepeat(0, 1.9, 45, true) && roll.sel.length
             song.undo()
             out.undone = keys()
             console.warn("RESULT " + JSON.stringify(out))

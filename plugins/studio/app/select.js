@@ -11,6 +11,7 @@ var EPS = 1e-6
 function copyNote(n) {
     var m = { t: n.t, len: n.len, key: n.key, vel: n.vel === undefined ? 100 : n.vel }
     if (n.r !== undefined) m.r = n.r
+    if (n.fx) m.fx = n.fx             // its own effect's group (#5367): a copy shares it
     return m
 }
 

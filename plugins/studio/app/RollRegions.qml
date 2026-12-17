@@ -3,6 +3,7 @@ import qs
 import qs.kit
 import "regions.js" as Regions
 import "select.js" as Select
+import "notefx.js" as NoteFx
 import "TrackColors.js" as TrackColors
 
 // The roll's linked copies (#5323, regions.js): ⌘V of the track's own notes pastes a copy linked to them, an edit in any
@@ -51,7 +52,11 @@ Item {
     // ⌘⌥V (or notes that can't be linked): a copy of their own, which stays the track's even inside a linked copy
     function pastePlain() {
         if (!roll.clip.length) return false
-        const r = Select.paste(roll.work, roll.clip, Math.min(roll.marker, roll.beats - roll.grid), roll.beats,
+        // Notes with their own effects (#5367) bring the groups along; onto another track under ids new there, which
+        // the commit's carry (EditView) adds to it
+        const cl = roll.clipFrom, f = NoteFx.forPaste(roll.clip, cl ? cl.fx : null, cl ? cl.track : -1, roll.track)
+        if (cl && cl.track !== roll.track.id) cl.pasted = { track: roll.track.id, fx: f.carry }
+        const r = Select.paste(roll.work, f.clip, Math.min(roll.marker, roll.beats - roll.grid), roll.beats,
                                roll.drums ? roll.rows.map(x => x.key) : null)
         if (Regions.linked(roll.track)) for (const i of r.sel) r.notes[i] = Object.assign({}, r.notes[i], { r: 0 })
         return roll.edit(r.notes, r.sel)

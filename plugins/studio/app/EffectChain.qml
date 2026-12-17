@@ -15,6 +15,7 @@ Item {
     signal picked(int j)
     signal toggled(int j)
     signal addAsked(Item from)
+    readonly property Item addButton: add      // where + Effect's menu opens from (EffectsPanel.openAdd, #5367)
     signal moved(int from, int to)       // the effect at `from` to index `to`, the others closing up
     signal menuAsked(int j, Item item, point pos)   // a right click: on effect j, or -1 on the empty room (pos in item's)
     objectName: "effectChain"

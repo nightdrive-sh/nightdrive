@@ -4,6 +4,7 @@ import qs
 import qs.kit
 import "sections.js" as Sections
 import "mix.js" as Mix
+import "notefx.js" as NoteFx
 
 // Studio's window, inside: the tracks on the left, the transport over the pencil's roll, and the picked track's sound
 // (its synth, FM synth, kit or instrument, and its mix) below. It holds the song (Song.qml) and talks to the engine (Engine.qml,
@@ -79,8 +80,32 @@ Item {
     readonly property bool mixerPage: panelPage === "mixer"
     property string pageBeforeMixer: "sound"  // where x goes back to from the Mixer
     function showPage(p) {
-        if (p === "mixer" && panelPage !== "mixer") pageBeforeMixer = panelPage
+        if (p === "mixer" && panelPage !== "mixer") pageBeforeMixer = notesPage ? "effects" : panelPage
+        // Another page: the effect functions edit the track's own chain again
+        if (p !== "notes") song.noteFx = 0
         panelPage = p
+    }
+    // ---- The notes' own effects (#5367, notefx.js): a group's tab, the "notes" page, shows its chain as the Effects
+    // page does the track's. It goes when another track is picked, or the group does (its notes deleted, an undo).
+    readonly property bool notesPage: panelPage === "notes"
+    readonly property var noteGroup: notesPage && track ? NoteFx.byId(track, song.noteFx) : null
+    onNoteGroupChanged: if (notesPage && !noteGroup) showPage("effects")
+    Connections { target: song; function onPickedChanged() { if (studio.notesPage) studio.showPage("effects") } }
+    function openNoteFx(id) {
+        song.noteFx = id
+        panelPage = "notes"
+    }
+    // f with notes selected: the effect they all share opened, or else a new one of their own, its tab opened with the
+    // effect menu, as + Effect there (an empty group the menu left stays until its tab's Remove or an undo)
+    function noteEffect() {
+        const roll = pianoRoll
+        if (!track || audioTrack || !roll.sel.length) return
+        const shared = NoteFx.common(roll.work, roll.sel)
+        if (shared) return openNoteFx(shared)
+        const id = song.addNoteFx(song.picked, roll.sel, "", "")
+        if (!id) return
+        openNoteFx(id)
+        Qt.callLater(() => bottomPanel.effectsPanel.openAdd())
     }
     function toggleMixer() { showPage(mixerPage ? pageBeforeMixer : "mixer") }
     property bool keepSongs: false            // the next song loaded leaves the songs open: one opened for a deleted one

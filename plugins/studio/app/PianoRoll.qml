@@ -2,6 +2,7 @@ import QtQuick
 import "music.js" as Music
 import "select.js" as Select
 import "regions.js" as Regions
+import "notefx.js" as NoteFx
 
 // The pencil: where notes are drawn. A press on an empty cell makes a note (as long as the last one), dragging right
 // makes it longer and up or down changes its pitch; a press on a note moves it, on its right end resizes it. On a drum
@@ -43,6 +44,8 @@ Item {
     property var clipFrom: null             // where it came from, for a linked paste (regions.js pasteLinked)
     readonly property var spans: Regions.spans(track)   // the linked copies' regions, drawn and given tabs
     signal commit(var notes)
+    signal openFx(int id)                   // a note's effect tile clicked: its group's tab (NoteFxTiles, #5367)
+    property int fxOpen: 0                  // the group whose tab is open, its notes outlined
     signal commitLinked(var track)          // the track's notes, patterns and regions at once (RollRegions)
     signal message(string text)             // a word for the window's message line (a linked paste that can't go there)
     signal audition(int key, int vel)
@@ -336,6 +339,8 @@ Item {
         }
 
         VelocityWheel { id: velWheel; roll: roll; z: 1 }
+        // The notes' own effects' tiles, over the pencil so a click on one is the tile's (#5367)
+        NoteFxTiles { roll: roll; open: roll.fxOpen; onPicked: id => { if (roll.mode === "") { roll.sel = NoteFx.notesOf(roll.work, id); roll.openFx(id) } } }
 
         // The linked copies' tabs, over the pencil so a click on one is the tab's
         RollRegions {
@@ -541,7 +546,7 @@ Item {
         if (!sel.length) return
         clip = Select.copy(work, sel)
         clipFrom = { track: track.id, src: sel.map(i => ({ t: work[i].t, len: work[i].len, key: work[i].key, vel: work[i].vel })),
-                     link: null }
+                     link: null, fx: NoteFx.used(track, work, sel) }   // the notes' effects go with them (#5367)
     }
     function paste() { if (clip.length) regionTabs.paste() }
     function pastePlain() { regionTabs.pastePlain() }
@@ -553,38 +558,9 @@ Item {
         if (r.sel.length) edit(r.notes, r.sel)
     }
 
-    // For checks over IPC, in beats and keys rather than pixels: the box from (t0, key0) to (t1, key1), let go or not
-    // (a picture of it being drawn), an ⌥ click's chord at (t, key), and a drag of the note at (t, key) to (t1, key1)
+    // A key's row's middle in the content, for checks over IPC (RollTests.qml) and the velocity wheel's tip
+    readonly property RollTests tests: RollTests { roll: roll }
     function yOf(key) { return Math.max(0, rows.findIndex(r => r.key === key)) * rowH + rowH / 2 }
-    function testBox(t0, key0, t1, key1, done) {
-        boxBegin(t0 * ppb, yOf(key0))
-        boxTo(t1 * ppb, yOf(key1))
-        if (done) boxEnd()
-    }
-    // A Shift drag on key's row from beat t0 to t1 (#5326), let go or not
-    function testRepeat(t0, t1, key, done) {
-        if (drums || mode !== "") return false
-        sel = []
-        repeatBegin(t0 * ppb, yOf(key))
-        repeatTo(t1 * ppb)
-        if (done) repeatEnd()
-        return true
-    }
-    function testChord(t, key) {
-        const i = drawChord(snapDown(t), key)
-        if (i >= 0) hear(work[i].key)
-        return i >= 0
-    }
-    function testDrag(t, key, t1, key1) {
-        const i = noteAt(t * ppb + 1, yOf(key))
-        if (i < 0 || sel.indexOf(i) < 0) return false
-        const y1 = yOf(key1)
-        moveBegin(i, t * ppb + 1, yOf(key))
-        moveTo(t1 * ppb + 1, y1)
-        moveEnd()
-        return true
-    }
-
     // While playing, the view follows the playhead a page at a time
     Connections {
         target: roll

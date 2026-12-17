@@ -3,6 +3,7 @@ import "fm_presets.js" as FmPresets
 import "effects.js" as Effects
 import "clips.js" as Clips
 import "regions.js" as Regions
+import "notefx.js" as NoteFx
 
 // The song being made: its data (the project as the engine reads it, engine/docs/protocol.md), which track is picked, undo and
 // redo, and every change to it. A change goes to the engine at once (the whole song, or one track while a control is
@@ -14,6 +15,9 @@ QtObject {
     property string path: ""
     property var project: null
     property int picked: 0
+    // The picked track's note-effect group (#5367) whose chain the effect functions below edit, its tab open; 0: the
+    // track's own effects
+    property int noteFx: 0
     property int rev: 0                       // bumped on every change, for views that draw from the project
     property int era: 0                       // bumped when the song is replaced whole (open, undo, redo): a change
                                               // made for the one before must not land on it (Recorder's knobs)
@@ -298,13 +302,20 @@ QtObject {
     // ---- A track's own effects (#5299; effects.js): each change one undo step (a knob's turn one gesture), the track
     // alone sent to the engine, which builds a new chain only when the effects' kinds or order changed. A track left
     // with none loses the key, so a song whose effects were all taken away is again as it was without them (Revert).
+    // With a note-effect group's tab open (noteFx), its chain is the one they edit, as the track's would be.
+    function groupOf(i) { return noteFx && i === picked && project.tracks[i] && NoteFx.byId(project.tracks[i], noteFx) ? noteFx : 0 }
+    function effectsOf(i) {
+        const t = project.tracks[i], g = groupOf(i)
+        return !t ? [] : g ? NoteFx.byId(t, g).effects : t.effects || []
+    }
     function editEffects(i, fn) {
         const p = withTrack(i)
-        const t = p.tracks[i]
+        const t = p.tracks[i], g = groupOf(i)
         // The effects are changed in place: a copy of their own
-        const list = t.effects ? clone(t.effects) : []
+        const list = clone(effectsOf(i))
         const result = fn(list)
-        if (list.length) t.effects = list
+        if (g) p.tracks[i] = NoteFx.setEffects(t, g, list)
+        else if (list.length) t.effects = list
         else delete t.effects
         apply(p, i)
         return result
@@ -327,14 +338,14 @@ QtObject {
     // Its knobs back at its first preset, as a knob's double click sets one; on or off stays. A newer Studio's kind,
     // which this one doesn't know the defaults of, is left as it is.
     function resetEffect(i, j) {
-        const t = project.tracks[i], fx = t && t.effects ? t.effects[j] : null
+        const fx = effectsOf(i)[j]
         if (!fx || !Effects.byType(fx.type)) return
         editEffects(i, list => { list[j].params = Effects.make(list[j].type).params })
     }
     // To index k of the chain (dragged there in EffectChain.qml, #5349), the others closing up: its new index. One
     // that stays where it is changes nothing, so it leaves no undo step.
     function moveEffect(i, j, k) {
-        const n = project.tracks[i] && project.tracks[i].effects ? project.tracks[i].effects.length : 0
+        const n = effectsOf(i).length
         if (j < 0 || j >= n) return j
         k = Math.max(0, Math.min(n - 1, k))
         if (k === j) return j
@@ -369,17 +380,43 @@ QtObject {
 
     // The notes as an edit left them; with linked copies (#5323, regions.js) what changed in one is changed in all. join:
     // a new note inside a copy is the copy's (the pencil), else the track's own (a recording)
-    function setNotes(i, notes, join) {
+    // carry: the groups of the notes' own effects a paste brought along (#5367, notefx.js settle)
+    function setNotes(i, notes, join, carry) {
         const p = withTrack(i)
-        p.tracks[i] = Regions.fold(p.tracks[i], notes, join === true)
+        p.tracks[i] = NoteFx.settle(Regions.fold(p.tracks[i], notes, join === true), carry)
         apply(p, i)
     }
     // The track's notes, patterns and regions at once: a linked paste, Unlink, a region deleted (regions.js)
-    function setLinked(i, t) {
+    function setLinked(i, t, carry) {
         const p = withTrack(i)
         p.tracks[i].notes = t.notes
         if (t.regions) { p.tracks[i].patterns = t.patterns; p.tracks[i].regions = t.regions }
         else { delete p.tracks[i].patterns; delete p.tracks[i].regions }
+        p.tracks[i] = NoteFx.settle(p.tracks[i], carry)
+        apply(p, i)
+    }
+
+    // ---- Effects on some of a track's notes (#5367, notefx.js): one undo step each, the track sent to the engine. Folded
+    // into its linked copies (regions.js) as any change of the notes, so every copy of a note has its effect.
+    // The notes at idx (indices into its notes) given an effect of their own, `type` at its first preset (or the one
+    // named; none: an empty chain): the new group's id, 0 when nothing was done
+    function addNoteFx(i, idx, type, preset) {
+        const t = project && project.tracks[i]
+        if (!t || !idx.length) return 0
+        const fx = type ? Effects.make(type, preset) : null
+        const r = NoteFx.make(t, idx, fx ? [fx] : [])
+        refold(i, r.track)
+        return r.id
+    }
+    // Group id's effect taken off its notes
+    function removeNoteFx(i, id) {
+        const t = project && project.tracks[i]
+        if (t && NoteFx.byId(t, id)) refold(i, NoteFx.remove(t, id))
+    }
+    // Track i as `t`, whose notes changed: through its linked copies, from the notes it had
+    function refold(i, t) {
+        const p = withTrack(i)
+        p.tracks[i] = NoteFx.settle(Regions.fold(Object.assign({}, t, { notes: project.tracks[i].notes }), t.notes, false))
         apply(p, i)
     }
 

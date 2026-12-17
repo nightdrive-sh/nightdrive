@@ -53,7 +53,7 @@ ShellRoot {
 class Pick(unittest.TestCase):
     def test_the_keyboard_plays_the_track_just_picked(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
+            for f in ("Song.qml", "fm_presets.js", "effects.js", "clips.js", "regions.js", "notefx.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")

@@ -17,10 +17,15 @@
 var EPS = 1e-6
 
 function vel(n) { return n.vel === undefined ? 100 : n.vel }
-function bare(n) { return { t: n.t, len: n.len, key: n.key, vel: vel(n) } }
+// A note's own effect (#5367, notefx.js) is part of it: a copy's note given one has it in every copy
+function bare(n) {
+    var m = { t: n.t, len: n.len, key: n.key, vel: vel(n) }
+    if (n.fx) m.fx = n.fx
+    return m
+}
 function tagged(n, r) { var m = bare(n); m.r = r; return m }
 // A note's value, the same for the same note however it got its numbers
-function sig(t, n) { return Math.round(t * 1e6) + "|" + Math.round(n.len * 1e6) + "|" + n.key + "|" + vel(n) }
+function sig(t, n) { return Math.round(t * 1e6) + "|" + Math.round(n.len * 1e6) + "|" + n.key + "|" + vel(n) + "|" + (n.fx || 0) }
 
 function byId(list) {
     var out = {}
@@ -172,7 +177,7 @@ function fold(track, notes, join) {
             if (!g || n.t < g.start - EPS || n.t >= g.start + pats[g.pattern].len - EPS) r = 0
         }
         owner.push(r)
-        if (r) now[r][sig(n.t - regs[r].start, n)] = { t: n.t - regs[r].start, len: n.len, key: n.key, vel: vel(n) }
+        if (r) now[r][sig(n.t - regs[r].start, n)] = Object.assign(bare(n), { t: n.t - regs[r].start })
     }
 
     // Each pattern anew: its notes less what any region took away, with what any added

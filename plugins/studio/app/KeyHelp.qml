@@ -31,7 +31,9 @@ QtObject {
             ["⌘⌥V", "Paste a copy of their own"],
             ["u", "Unlink their copies: the track's own notes again"],
             ["{Click a copy's tab}", "Select its notes (right click: its menu)"],
-            ["⌘D", "Duplicate them right after themselves"]] },
+            ["⌘D", "Duplicate them right after themselves"],
+            ["f", "An effect of their own (the one they share, if they do)"],
+            ["{Click a note's effect tile}", "Its effect's tab, its notes selected"]] },
         { title: "Playing", keys: [
             ["Space", "Play from the marker, or stop (twice: silence everything)"],
             ["⏎", "Play from the start, or the loop's start (as in Logic)"],

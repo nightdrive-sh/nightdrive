@@ -81,6 +81,7 @@ Item {
         else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) roll.deleteSelected()
         else if (k === Qt.Key_Escape) roll.clearSelection()
         else if (e.text === "u") { if (!roll.unlinkSelected()) studio.say("No linked copy selected") }
+        else if (e.text === "f") studio.noteEffect()           // an effect of their own (#5367)
         else return false
         return true
     }
