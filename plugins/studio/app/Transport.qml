@@ -216,7 +216,7 @@ Item {
         spacing: 2
         AppBarButton { visible: !bar.narrow; large: true; c: bar.c; glyph: "undo-2"; tip: "Undo"; keys: "⌘Z"; tipAlign: "right"; onClicked: bar.undo() }
         AppBarButton { visible: !bar.narrow; large: true; c: bar.c; glyph: "redo-2"; tip: "Redo"; keys: "⌘⇧Z"; tipAlign: "right"; onClicked: bar.redo() }
-        AppBarButton { large: true; c: bar.c; glyph: "sliders-horizontal"; tip: "Song: name, tempo, length, reverb and delay"; keys: "⌘,"; tipAlign: "right"; onClicked: bar.openSettings() }
+        AppBarButton { large: true; c: bar.c; glyph: "sliders-horizontal"; tip: "Song: name, tempo, length"; keys: "⌘,"; tipAlign: "right"; onClicked: bar.openSettings() }
         AppBarButton { large: true; c: bar.c; glyph: "folder-open"; tip: "Songs"; keys: "⌘O"; tipAlign: "right"; onClicked: bar.openSongs() }
         AppBarButton { large: true; c: bar.c; glyph: "download"; tip: "Export: save the song as a WAV file"; keys: "⌘E"; tipAlign: "right"; onClicked: bar.exportSong() }
     }
