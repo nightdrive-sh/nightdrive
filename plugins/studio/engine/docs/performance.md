@@ -90,3 +90,23 @@ has them (`track` without `notes`, protocol 9). `bench_window.py 6`, on the 30 H
 | Playing: frames, a frame's sync + render, qs CPU | 30/s, 0.01 ms (worst 1), 6.3 % | 30/s, 0.03 ms (worst 2), 7.7 % |
 | Track of 128 notes picked | 30/s, 0.07 ms (worst 5), 8.5 % | 30/s, 0.04 ms (worst 3), 9.0 % |
 | A knob's step on that track | 0.73 ms, 5844 bytes to the engine | 0.39 ms, 882 bytes |
+
+## A synth's knob turned (#5376)
+
+`bench_window.py 5 --knobs` turns the Bass's Brightness › Rest knob on the synth's page, by a mouse's drag (60 steps a
+second) and a MIDI keyboard's knob (100), stopped and playing. While playing a QML Timer ticks once a frame, so the
+steps there are the test screen's 30 a second. Both runs back to back on a busy machine (load ~11), so the engine's
+times move with the load (it went over its budget playing with nothing turned too):
+
+| Turned | Before (f1fea8ea) | After |
+| --- | --- | --- |
+| Mouse, stopped: a frame's polish avg (worst), the window's time a step | 8.6 ms (32), 1.2 ms | 2.5 ms (11), 1.5 ms |
+| MIDI, stopped: polish avg (worst) | 9.0 ms (24) | 2.9 ms (15) |
+| Mouse, playing: polish avg, frame gaps over 50 ms in 5 s | 9.0 ms, 13 | 3.0 ms, 3 |
+| Messages to the engine a step (mouse) | 2 (`track` and `midiTarget`) | 1 |
+| Engine's callback avg, stopped (mouse / MIDI) | 205 / 182 µs | 158 / 151 µs |
+
+What changed: the sound's picture over the tiles (SoundScope.qml) was drawn again every frame of a turn, its ~1600 calls
+of synthrows.js `lane()` taking 7–8 ms of the window's thread; scope.js works out the same points inline, and the
+picture is two layers drawn again only when what each reads changes (a Brightness knob redraws only its curve). The
+song sends `midiTarget` only when it changes.
