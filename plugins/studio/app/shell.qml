@@ -141,6 +141,18 @@ ShellRoot {
                 studio.songModel.setClips(studio.songModel.picked, Clips.move(l.clips, i, beat, studio.project.tempo))
             }
             function deleteClip(i: int): bool { studio.audioLane.sel = i; return studio.audioLane.deleteSelected() }
+            // A clip's gain (#5319): a file of the songs' folder put down as a clip, a gain set as the handle sets it,
+            // Normalize, and the clip's menu
+            function addClip(file: string, start: real, offset: real, len: real): void {
+                const l = studio.audioLane
+                studio.songModel.setClips(studio.songModel.picked, Clips.place(l.clips, { file: file, start: start, offset: offset, len: len }, studio.project.tempo))
+            }
+            function clipGain(i: int, db: real): void { studio.audioLane.setGain(i, db) }
+            function normalizeClip(i: int): void { studio.audioLane.normalize(i) }
+            function clipMenu(i: int): void {
+                const l = studio.audioLane, c = l.clips[i]
+                if (c) l.openMenu(i)
+            }
             function audio(): string {
                 const t = studio.track, e = studio.engine
                 return JSON.stringify({ armed: studio.audioTakes.armed, engineArmed: e.armed, recording: studio.audioTakes.recording,

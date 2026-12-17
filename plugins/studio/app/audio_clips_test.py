@@ -102,6 +102,8 @@ class Clips(unittest.TestCase):
         self.assertEqual(out[1], 11.0)         # −1 − 20·log10(0.25) = 11.04
         self.assertIsNone(out[2])
         self.assertEqual(out[3], -1)
+        # 5.95 dB to go is 5.9, not 6.0, which would put the peak at −0.95 dBFS
+        self.assertEqual(js("normalizeGain(0.449107)"), 5.9)
 
     def test_gain_text(self):
         self.assertEqual(js("[gainText(0), gainText(3), gainText(-6.54), gainText(0.04)]"),

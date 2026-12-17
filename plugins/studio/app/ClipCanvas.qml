@@ -6,6 +6,8 @@ import "clips.js" as Clips
 // roll's canvas it is only as big as the view and paints the part scrolled to, so a long take costs no more than a
 // short one. A clip whose waveform hasn't come yet is drawn without it. Behind them the other tracks' notes, faint in
 // their own colours as the roll draws them, high notes high: a take can be lined up with the song around it.
+// A clip's waveform is drawn at its own gain (#5319), the part pushed past full level in the warning colour, and its
+// gain's handle (chipAt) sits at its top right while the pointer is on it, while it is picked, or once it isn't 0 dB.
 Canvas {
     id: cv
     required property QtObject c
@@ -20,6 +22,8 @@ Canvas {
     property real loopEnd: 0
     property real viewX: 0
     property int selected: -1
+    property int hovered: -1                // the clip under the pointer
+    property bool chipHot: false            // the pointer on its gain handle, or dragging it
     property color tint: c.primary
     property var ghosts: []             // the other tracks' notes, [{ notes, color }…] (Studio.qml, as the roll's)
     // The take being recorded, drawn growing from where it began to the playhead (-1: none)
@@ -31,6 +35,8 @@ Canvas {
     onPpbChanged: requestPaint()
     onViewXChanged: requestPaint()
     onSelectedChanged: requestPaint()
+    onHoveredChanged: requestPaint()
+    onChipHotChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     onGridChanged: requestPaint()
@@ -44,6 +50,26 @@ Canvas {
 
     function shade(col, a) { return Qt.rgba(col.r, col.g, col.b, a) }
     readonly property real pad: 10
+    readonly property int chipW: 62
+    readonly property int chipH: 20
+
+    // Clip i's gain handle in the canvas's content coordinates (viewX not taken off), or null where it isn't shown: a
+    // clip too short for it, or neither pointed at, picked nor changed. AudioLane asks it where a press lands.
+    function chip(i) {
+        const cl = clips[i]
+        if (!cl) return null
+        const x = cl.start * ppb, cw = Math.max(2, cl.len * Clips.bps(tempo) * ppb)
+        if (cw < chipW + 24) return null
+        if (i !== hovered && i !== selected && Clips.gainOf(cl) === 0) return null
+        return { x: x + cw - 1 - 5 - chipW, y: pad + 5, w: chipW, h: chipH }
+    }
+    function chipAt(px, py) {
+        for (let i = clips.length - 1; i >= 0; i--) {
+            const r = chip(i)
+            if (r && px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h) return i
+        }
+        return -1
+    }
 
     // The other tracks' notes across the lane's height, from their lowest key at the bottom to their highest at the top
     // (the lane has no rows of its own), each a line as thick as a key's share of it, at most a roll row's.
@@ -109,8 +135,9 @@ Canvas {
             ctx.stroke()
             // The waveform, over the part in view
             const wave = takes.wave(cl.file)
+            const g = Clips.factor(Clips.gainOf(cl))
             if (wave && wave.peaks && wave.peaks.length) {
-                ctx.fillStyle = shade(tint, on ? 0.95 : 0.8)
+                const ink = shade(tint, on ? 0.95 : 0.8), over = c.warning
                 const from = Math.max(x, x0), to = Math.min(x + cw - 1, x1)
                 const secsPerPx = 1 / (ppb * k)
                 for (let px = Math.floor(from); px < to; px++) {
@@ -118,9 +145,11 @@ Canvas {
                     const i0 = Math.floor(t0 / wave.every), i1 = Math.max(i0 + 1, Math.ceil((t0 + secsPerPx) / wave.every))
                     let p = 0
                     for (let j = Math.max(0, i0); j < Math.min(i1, wave.peaks.length); j++) p = Math.max(p, wave.peaks[j])
-                    // On a square-root curve: a quiet take still shows its shape, and a note's fade still looks like one
-                    const a = Math.sqrt(p)
-                    const half = Math.max(0.5, a * (bh / 2 - 6))
+                    // At the clip's gain, on a square-root curve: a quiet take still shows its shape, and a note's fade
+                    // still looks like one. Past full level it is cut at the lane's height, in the warning colour.
+                    const lv = p * g
+                    const half = Math.max(0.5, Math.sqrt(Math.min(1, lv)) * (bh / 2 - 6))
+                    ctx.fillStyle = lv > 1 ? over : ink
                     ctx.fillRect(px, mid - half, 1, 2 * half)
                 }
             }
@@ -135,6 +164,20 @@ Canvas {
                 const name = cl.file.replace(/^.*\//, "").replace(/\.wav$/i, "")
                 ctx.fillText(name, Math.max(x, x0) + 7, top + 14)
                 ctx.restore()
+            }
+            const r = chip(i)
+            if (r) {
+                const hot = chipHot && (i === hovered || i === selected)
+                const db = Clips.gainOf(cl)
+                ctx.fillStyle = hot ? c.title : shade(c.solid, 0.85)
+                ctx.beginPath()
+                ctx.roundedRect(r.x, r.y, r.w, r.h, r.h / 2, r.h / 2)
+                ctx.fill()
+                ctx.fillStyle = hot ? c.solid : db === 0 ? c.dim : db > 0 ? c.warning : c.title
+                ctx.font = "10px \"" + c.font + "\""
+                ctx.textAlign = "center"
+                ctx.fillText(Clips.gainText(db), r.x + r.w / 2, r.y + 14)
+                ctx.textAlign = "start"
             }
         }
 

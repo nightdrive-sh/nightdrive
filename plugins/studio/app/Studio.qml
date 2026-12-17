@@ -475,6 +475,9 @@ Item {
                     armed: studio.track !== null && takes.armed === studio.track.id && studio.engine.armed === takes.armed
                     inputPeak: armed ? studio.engine.inputPeak : 0
                     onCommit: clips => song.setClips(song.picked, clips)
+                    onGestureBegin: song.beginGesture()
+                    onGestureEnd: song.endGesture()
+                    onTold: text => studio.say(text)
                     onSeek: b => { studio.marker = b; if (studio.engine.playing) studio.engine.send({ cmd: "locate", beat: b }) }
                     onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
                 }

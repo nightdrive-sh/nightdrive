@@ -40,6 +40,8 @@ QtObject {
             ["b", "Cut the clip at the playhead (the marker when stopped) in two"],
             ["{⌥ click a clip}", "Cut it there"],
             ["{Drag a clip}", "Move it on the grid (⇧: freely), over what it covers"],
+            ["{Drag its dB handle}", "Its own gain (⇧: finer); double-click for 0 dB"],
+            ["{Right click a clip}", "Normalize, Gain to 0 dB, Split, Delete"],
             Shared.like("delete", "Del  ⌫", "Delete the picked clip")] },
         { title: "Tracks", keys: [
             Shared.line("move", "Pick a track"),

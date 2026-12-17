@@ -8,6 +8,8 @@ import "mix.js" as Mix
 // numbers. A press on a clip picks it and a drag moves it on the grid (⇧: freely); an ⌥ click cuts it in two there,
 // and b (Studio.qml) at the playhead or the marker. A click on the empty lane lets the clip go and puts the marker
 // there. A clip moved or recorded over others cuts away what it covers of them (clips.js place). Each change one undo step (Song.setClips; clips.js does the arithmetic). Its own mouse, apart from the roll's.
+// A clip's gain (#5319) is the handle at its top right (ClipCanvas.chip): dragged up or down (⇧ finer) as one undo step
+// (the drag a gesture), a double click puts it back to 0 dB; a right click opens its menu (ClipMenu.qml: Normalize).
 // The strip at its left is the input's meter while the track is armed.
 Item {
     id: lane
@@ -34,6 +36,9 @@ Item {
     signal commit(var clips)
     signal seek(real beat)
     signal setLoop(real start, real end)
+    signal gestureBegin()                   // a gain drag's changes make one undo step (Song.beginGesture)
+    signal gestureEnd()
+    signal told(string text)                // a line for the window's message (Studio.say)
     objectName: "audioLane"
 
     readonly property int gutterW: 56
@@ -127,16 +132,57 @@ Item {
             id: pen
             width: flick.contentWidth; height: flick.contentHeight
             hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             property int grabbed: -1
             property real grab: 0               // where in the clip it was taken, in beats
             property real pressX: 0
             property bool moved: false
-            cursorShape: grabbed >= 0 && moved ? Qt.ClosedHandCursor
+            // A gain handle being dragged: its clip, its gain when taken, where; the gesture begun once it moves, so
+            // a click or a double click on it makes no undo step of its own
+            property int gainClip: -1
+            property real gainFrom: 0
+            property real pressY: 0
+            property bool gesture: false
+            readonly property int chipUnder: containsMouse ? canvas.chipAt(mouseX, mouseY) : -1
+            cursorShape: gainClip >= 0 || chipUnder >= 0 ? Qt.SizeVerCursor
+                       : grabbed >= 0 && moved ? Qt.ClosedHandCursor
                        : Clips.at(lane.clips, mouseX / lane.ppb, lane.tempo) >= 0 ? Qt.OpenHandCursor : Qt.ArrowCursor
+            onPositionChanged: m => {
+                if (!pressed) { canvas.hovered = Clips.at(lane.clips, m.x / lane.ppb, lane.tempo); return }
+                if (gainClip >= 0) {
+                    if (!gesture && Math.abs(m.y - pressY) < 2) return
+                    if (!gesture) { gesture = true; lane.gestureBegin() }
+                    // 0.2 dB a pixel, ⇧ a quarter of that: 6 dB in 30 px, a tenth of a dB still within reach
+                    const per = (m.modifiers & Qt.ShiftModifier) ? 0.05 : 0.2
+                    lane.setGain(gainClip, gainFrom + (pressY - m.y) * per)
+                    return
+                }
+                if (grabbed < 0) return
+                if (!moved && Math.abs(m.x - pressX) < 4) return
+                moved = true
+                const free = (m.modifiers & Qt.ShiftModifier) !== 0
+                lane.work = Clips.move(lane.clips, grabbed, lane.snap(m.x / lane.ppb - grab, free), lane.tempo)
+            }
+            onExited: if (!pressed) canvas.hovered = -1
             onPressed: m => {
                 const b = m.x / lane.ppb
                 const i = Clips.at(lane.clips, b, lane.tempo)
+                if (m.button === Qt.RightButton) {
+                    if (i < 0) return
+                    lane.sel = i
+                    clipMenu.openAt(pen, Qt.point(m.x, m.y), i)
+                    return
+                }
                 const free = (m.modifiers & Qt.ShiftModifier) !== 0
+                const chip = canvas.chipAt(m.x, m.y)
+                if (chip >= 0) {
+                    lane.sel = chip
+                    gainClip = chip
+                    gainFrom = Clips.gainOf(lane.clips[chip])
+                    pressY = m.y
+                    canvas.chipHot = true
+                    return
+                }
                 if (i >= 0 && (m.modifiers & Qt.AltModifier)) {
                     lane.splitAt(i, lane.snap(b, free))
                     return
@@ -148,14 +194,18 @@ Item {
                 if (i >= 0) grab = b - lane.clips[i].start
                 else lane.seek(Math.floor(b / lane.grid) * lane.grid)
             }
-            onPositionChanged: m => {
-                if (grabbed < 0 || !pressed) return
-                if (!moved && Math.abs(m.x - pressX) < 4) return
-                moved = true
-                const free = (m.modifiers & Qt.ShiftModifier) !== 0
-                lane.work = Clips.move(lane.clips, grabbed, lane.snap(m.x / lane.ppb - grab, free), lane.tempo)
+            onDoubleClicked: m => {
+                const chip = canvas.chipAt(m.x, m.y)
+                if (chip >= 0 && Clips.gainOf(lane.clips[chip]) !== 0) lane.setGain(chip, 0)
             }
             onReleased: {
+                if (gainClip >= 0) {
+                    if (gesture) lane.gestureEnd()
+                    gesture = false
+                    gainClip = -1
+                    canvas.chipHot = chipUnder >= 0
+                    return
+                }
                 if (grabbed >= 0 && moved && lane.work) {
                     // The moved clip stays picked: the only one of its file, offset and length
                     const o = lane.clips[grabbed]
@@ -167,7 +217,26 @@ Item {
                 grabbed = -1
                 moved = false
             }
+            onCanceled: {
+                if (gesture) lane.gestureEnd()
+                gesture = false
+                gainClip = -1
+                lane.work = null
+                grabbed = -1
+                moved = false
+            }
+            onChipUnderChanged: if (gainClip < 0) canvas.chipHot = chipUnder >= 0
             onWheel: w => lane.wheelAt(w.x, w.angleDelta, w.modifiers)
+        }
+
+        // The handle's tip: what it does, once the pointer rests on it
+        Tip {
+            readonly property var r: pen.chipUnder >= 0 ? canvas.chip(pen.chipUnder) : null
+            x: r ? r.x + r.w - width : 0
+            y: r ? r.y + r.h + 6 : 0
+            c: lane.c
+            text: "Clip gain: drag up or down (⇧ finer), double-click for 0 dB"
+            hovered: r !== null && pen.gainClip < 0
         }
 
         // The keys as caps, as the apps' hints have them (KeyCap): what arms the track, then what records
@@ -178,6 +247,12 @@ Item {
             keys: lane.armed ? "{Armed:}  r {records from the marker}  Space {stops}"
                              : "{No takes yet:}  a {arms the track}  r {records}"
         }
+    }
+
+    ClipMenu {
+        id: clipMenu
+        c: lane.c
+        lane: lane
     }
 
     ZoomButtons {
@@ -201,6 +276,33 @@ Item {
     function splitHere(b) {
         const i = sel >= 0 && b > clips[sel].start && b < Clips.end(clips[sel], tempo) ? sel : Clips.at(clips, b, tempo)
         return i >= 0 && splitAt(i, b)
+    }
+    // Clip i's gain (#5319): a drag's step or the menu's, one undo step unless a gesture holds them together
+    function setGain(i, db) {
+        if (i < 0 || i >= clips.length) return
+        const next = Clips.setGain(clips, i, db)
+        if (Clips.gainOf(next[i]) !== Clips.gainOf(clips[i])) commit(next)
+    }
+    // Its loudest sample to −1 dBFS, from its waveform
+    function normalize(i) {
+        const cl = clips[i]
+        if (!cl) return
+        const g = Clips.normalizeGain(Clips.peakOf(cl, takes.wave(cl.file)))
+        if (g === null) told(Clips.peakOf(cl, takes.wave(cl.file)) === 0 ? "The clip is silent" : "Its waveform hasn't come yet: try again in a moment")
+        else setGain(i, g)
+    }
+    // Clip i's menu at its middle, as a right click opens it there (shell.qml's clipMenu, for checks)
+    function openMenu(i) {
+        const c = clips[i]
+        if (!c) return
+        sel = i
+        clipMenu.openAt(pen, Qt.point((c.start + (Clips.end(c, tempo) - c.start) / 2) * ppb, flick.height / 2), i)
+    }
+    // The menu's Split at Marker: at the playhead while playing, else the marker, as b
+    function splitMarker(i) {
+        const c = clips[i]
+        if (!c || playBeat <= c.start || playBeat >= Clips.end(c, tempo) || !splitAt(i, playBeat))
+            told("The marker isn't inside this clip")
     }
     function deleteSelected() {
         if (sel < 0 || sel >= clips.length) return false

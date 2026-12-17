@@ -130,7 +130,8 @@ function peakOf(c, wave) {
 // The gain that brings a clip whose loudest sample is `peak` to NORMALIZE_DB; null for silence or an unknown peak
 function normalizeGain(peak) {
     if (!(peak > 0)) return null
-    return clampGain(NORMALIZE_DB - 20 * Math.log10(peak))
+    // Down to a tenth, not to the nearest: the peak lands on the target or just under it, never over
+    return clampGain(Math.floor((NORMALIZE_DB - 20 * Math.log10(peak)) * 10 + 1e-9) / 10)
 }
 
 // A gain as the handle shows it: +3.0 dB, −6.5 dB, 0 dB
