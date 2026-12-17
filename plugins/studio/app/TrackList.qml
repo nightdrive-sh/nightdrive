@@ -74,7 +74,7 @@ AppSidebar {
     Text {
         Layout.leftMargin: 26
         text: "Add a track"
-        font.family: side.c.font; font.pixelSize: 10; color: side.c.faint
+        font.family: side.c.font; font.pixelSize: Theme.size.body; color: side.c.faint
     }
     Flow {
         Layout.leftMargin: 22; Layout.rightMargin: 12; Layout.topMargin: 4
@@ -101,7 +101,7 @@ AppSidebar {
             Layout.fillWidth: true
             elide: Text.ElideRight
             text: side.midiPorts.length ? side.midiPorts.join(", ") : "No MIDI keyboard"
-            font.family: side.c.font; font.pixelSize: 10
+            font.family: side.c.font; font.pixelSize: Theme.size.body
             color: side.midiPorts.length ? side.c.dim : side.c.faint
         }
     }

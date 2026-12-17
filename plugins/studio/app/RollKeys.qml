@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // The roll's left edge: a keyboard for a melodic track (each row's note, the scale's root marked), the drums' names for
 // a drum track. A press plays the row's sound, so a row can be found by ear before drawing on it.
@@ -35,7 +36,7 @@ Item {
                     visible: keys.drums || keys.rowH >= 15 && (modelData.key % 12 === 0 || keys.rows.length < 50)
                     text: modelData.name
                     font.family: keys.c.font
-                    font.pixelSize: Math.min(11, keys.rowH - 4)
+                    font.pixelSize: Math.min(Theme.size.body, keys.rowH - 4)
                     color: modelData.root ? keys.c.accent : keys.c.dim
                 }
                 TapHandler { onPressedChanged: if (pressed) keys.audition(modelData.key) }

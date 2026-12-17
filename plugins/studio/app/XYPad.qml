@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // The synth's main control (and the FM synth's): a square to drag a dot round. Left to right goes from dark to bright
 // (soft to metallic), bottom to top from a short pluck to a long swelling pad: two controls at once, so the sound's
@@ -43,7 +44,7 @@ Item {
             x: modelData.left ? 8 : pad.width - width - 8
             y: modelData.top ? 6 : pad.height - height - 6
             text: modelData.t
-            font.family: pad.c.font; font.pixelSize: 10
+            font.family: pad.c.font; font.pixelSize: Theme.size.body
             color: pad.c.faint
         }
     }

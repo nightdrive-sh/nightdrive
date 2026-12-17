@@ -58,7 +58,7 @@ Item {
                 visible: !picker.soundfont
                 wrapMode: Text.Wrap
                 text: "The recorded kits need a SoundFont (install.sh puts one in)."
-                font.family: picker.c.font; font.pixelSize: Theme.size.small; color: picker.c.faint
+                font.family: picker.c.font; font.pixelSize: Theme.size.body; color: picker.c.faint
             }
             BetterSounds {
                 Layout.fillWidth: true

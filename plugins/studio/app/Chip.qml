@@ -11,7 +11,7 @@ Rectangle {
     property bool on: false
     property bool near: false
     property bool large: false
-    property int pixelSize: large ? Theme.size.body : Theme.size.small
+    property int pixelSize: Theme.size.body
     signal clicked()
     implicitWidth: label.implicitWidth + (large ? 26 : 18)
     implicitHeight: large ? 36 : 26

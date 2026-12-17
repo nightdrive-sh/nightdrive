@@ -26,7 +26,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
         text: offer.job.busy ? "Downloading GeneralUser GS… " + Math.round(offer.job.got * 100) + " %"
             : offer.job.error || "Better recorded instruments: GeneralUser GS, free for any music you make."
-        font.family: offer.c.font; font.pixelSize: Theme.size.small
+        font.family: offer.c.font; font.pixelSize: Theme.size.body
         color: offer.job.error && !offer.job.busy ? offer.c.danger : offer.c.dim
     }
     AppProgress {

@@ -49,7 +49,7 @@ Rectangle {
             Text {
                 visible: !col.master && col.fxCount > 0
                 text: col.fxCount + " fx"
-                font.family: col.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.medium
+                font.family: col.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
                 color: fxHover.hovered ? col.c.title : col.c.accent
                 HoverHandler { id: fxHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: col.effects() }
@@ -96,7 +96,7 @@ Rectangle {
             Layout.fillWidth: true; Layout.topMargin: 8
             text: "The shared reverb and delay: the song's settings (⌘,)"
             wrapMode: Text.Wrap
-            font.family: col.c.font; font.pixelSize: Theme.size.small; color: col.c.faint
+            font.family: col.c.font; font.pixelSize: Theme.size.body; color: col.c.faint
         }
         Row {
             visible: !col.master

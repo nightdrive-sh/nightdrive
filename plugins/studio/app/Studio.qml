@@ -402,14 +402,14 @@ Item {
                     anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 12
                     anchors.rightMargin: roll.cornerWidth - roll.cornerMargin + 12   // left of the zoom buttons (#5314)
                     anchors.bottomMargin: roll.cornerMargin + 7                      // on their middle's line
-                    // Within the roll, wrapped: the engine's errors can be long (ALSA's)
-                    width: Math.min(implicitWidth, parent.width - 24 - roll.cornerWidth)
+                    // Within the roll's grid (not over the key column), wrapped: the engine's errors can be long (ALSA's)
+                    width: Math.min(implicitWidth, parent.width - 24 - roll.cornerWidth - roll.keysW)
                     wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight
                     // A message passes; an engine of another protocol stays said until it is rebuilt (#5184)
                     text: studio.message !== "" ? studio.message
                         : studio.engine.mismatch ? "The sound engine is from another version: run nightstudio install to build it again"
                         : "No sound output: " + studio.engine.audioError
-                    font.family: c.font; font.pixelSize: 11
+                    font.family: c.font; font.pixelSize: Theme.size.body
                     color: studio.messageBad || studio.message === "" ? c.danger : c.accent
                 }
             }

@@ -31,7 +31,7 @@ Item {
     Text {
         anchors.right: parent.right; anchors.baseline: name.baseline
         text: Math.round(sl.value * 100)
-        font.family: sl.c.font; font.pixelSize: Theme.size.caption
+        font.family: sl.c.font; font.pixelSize: Theme.size.body
         color: sl.c.faint
         visible: sl.showValue && (area.containsMouse || area.pressed)
     }
@@ -54,13 +54,13 @@ Item {
     Text {
         anchors.left: parent.left; anchors.top: groove.bottom; anchors.topMargin: 3
         text: sl.from
-        font.family: sl.c.font; font.pixelSize: sl.large ? Theme.size.small : Theme.size.caption
+        font.family: sl.c.font; font.pixelSize: Theme.size.body
         color: sl.c.faint
     }
     Text {
         anchors.right: parent.right; anchors.top: groove.bottom; anchors.topMargin: 3
         text: sl.to
-        font.family: sl.c.font; font.pixelSize: sl.large ? Theme.size.small : Theme.size.caption
+        font.family: sl.c.font; font.pixelSize: Theme.size.body
         color: sl.c.faint
     }
 

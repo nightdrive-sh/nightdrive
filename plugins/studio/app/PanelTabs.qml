@@ -40,7 +40,7 @@ Column {
                 anchors.right: parent.right; anchors.rightMargin: 9
                 anchors.verticalCenter: parent.verticalCenter
                 text: tabs.count
-                font.family: tabs.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.medium
+                font.family: tabs.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
                 color: tabs.c.accent
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
