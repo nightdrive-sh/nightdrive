@@ -188,6 +188,7 @@ Item {
                                 value: page.synth ? Rows.value(page.synth, cell.modelData.k, page.knobsAt) : 0
                                 reset: page.knobsAt[cell.modelData.k] !== undefined ? page.knobsAt[cell.modelData.k] : 0
                                 fill: page.rowNow.colour
+                                centred: cell.modelData.centred === true
                                 ghost: page.ghosts[cell.modelData.k] !== undefined ? page.ghosts[cell.modelData.k] : -1
                                 tip: page.m ? cell.modelData.text(page.m) : ""
                                 onStarted: page.started()

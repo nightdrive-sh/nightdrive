@@ -142,8 +142,8 @@ function waveName(w) {
     return Math.abs(x - i) < 0.12 ? WAVES[i] : WAVES[Math.floor(x)] + "–" + WAVES[Math.min(3, Math.floor(x) + 1)]
 }
 
-// The rows, top to bottom: their knobs (the Launchkey's 1–8 in order), what each shows in its units, a colour of
-// their own and a line of what the row does now
+// The rows, top to bottom: their knobs (the Launchkey's 1–8 in order), what each shows in its units (centred: one
+// whose middle is none, filled from 12 o'clock), a colour of their own and a line of what the row does now
 var ROWS = [
     { id: "loud", name: "Loudness", colour: "#c77dff", knobs: [
         { k: "ampRise", label: "Rise", text: m => secs(m.attack) },
@@ -164,7 +164,7 @@ var ROWS = [
         { k: "cutSpeed", label: "Speed", text: m => rate(m.filterHz) }
     ], summary: m => hz(m.cutoff) + (m.fenvOct > 0.05 ? ", opens " + signed(m.fenvOct, "oct", 1) : "") + (m.filterOct > 0 ? " · wah" : "") },
     { id: "pitch", name: "Pitch", colour: "#3fc9b0", knobs: [
-        { k: "pitchBend", label: "Bend", text: m => Math.abs(m.bend) < 0.05 ? "None" : signed(m.bend, "st", 1) },
+        { k: "pitchBend", label: "Bend", centred: true, text: m => Math.abs(m.bend) < 0.05 ? "None" : signed(m.bend, "st", 1) },
         { k: "pitchSlide", label: "Slide", text: m => secs(m.bendTime) },
         { k: "glide", label: "Glide", text: m => m.glide > 0 ? secs(m.glide) : "Off" },
         { k: "pitchWobble", label: "Wobble", text: m => m.vibCents > 0.05 ? Math.round(m.vibCents) + " ct" : "Off" },
@@ -175,7 +175,7 @@ var ROWS = [
                       m.glide > 0 ? "glides" : ""].filter(x => x).join(" · ") || "steady" },
     { id: "tone", name: "Tone", colour: "#5fa8ff", knobs: [
         { k: "wave", label: "Wave", text: m => waveName(m.wave) },
-        { k: "toneShift", label: "Shift", text: m => Math.abs(m.shift) < 0.02 ? "None" : "→ " + waveName(clamp(m.wave + m.shift)) },
+        { k: "toneShift", label: "Shift", centred: true, text: m => Math.abs(m.shift) < 0.02 ? "None" : "→ " + waveName(clamp(m.wave + m.shift)) },
         { k: "toneOver", label: "Over", text: m => secs(m.shiftTime) },
         { k: "toneGrit", label: "Grit", text: m => pct(driveKnob(m.drive)) },
         { k: "sub", label: "Sub", text: m => m.sub > 0 ? pct(m.sub) : "Off" },
