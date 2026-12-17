@@ -27,6 +27,13 @@ QtObject {
     property bool on: false
     property real grid: 0.25
     property var held: ({})                 // key → { beat, vel, track } of notes down while recording
+    // Every key down now, recording or not: "ch:key" → the track it plays. While one is down on the picked track, a
+    // sound's change plays no preview note (#5375, Studio.hearChange): the held note already lets you hear it.
+    property var down: ({})
+    function sounding(track) {
+        for (const id in down) if (down[id] === track) return true
+        return false
+    }
     // A synth's: the picked tile's knobs (#5364, SynthRows.qml), numbered 1–8 on screen as the keyboard's; a Launchkey's
     // ▲ ▼ pick the tile before or after, and rowShown says so
     property int synthRow: 0
@@ -94,6 +101,12 @@ QtObject {
         if (m.type === "button") { button(m.button); return }
         // The pitch wheel is played by the engine and not recorded (#5372)
         if (m.type === "bend") return
+        if (m.type === "on" || m.type === "off") {
+            const d = down
+            if (m.type === "on") d[m.ch + ":" + m.key] = m.track
+            else delete d[m.ch + ":" + m.key]
+            down = d
+        }
         if (!on || !engine.playing || m.track === null || m.track === undefined) return
         const id = m.ch + ":" + m.key
         if (m.type === "on") {

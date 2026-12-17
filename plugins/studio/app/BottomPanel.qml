@@ -147,7 +147,7 @@ Item {
                 onEdit: changes => bottom.song.setSynth(bottom.song.picked, changes)
                 onStarted: bottom.song.beginGesture()
                 onFinished: bottom.song.endGesture()
-                onAudition: studio.audition(60, 100)
+                onAudition: studio.hearChange(60)
             }
             // The FM synth: its pad, presets and knobs (#5289)
             FmPanel {
@@ -161,7 +161,7 @@ Item {
                 onEdit: changes => bottom.song.setFm(bottom.song.picked, changes)
                 onStarted: bottom.song.beginGesture()
                 onFinished: bottom.song.endGesture()
-                onAudition: studio.audition(60, 100)
+                onAudition: studio.hearChange(60)
             }
             SoundPicker {
                 id: pickerPage
@@ -179,7 +179,7 @@ Item {
                 onEditSound: changes => bottom.song.setSound(bottom.song.picked, changes)
                 onStarted: bottom.song.beginGesture()
                 onFinished: bottom.song.endGesture()
-                onAudition: studio.audition(studio.track.kind === "drums" ? 36 : 60, 100)
+                onAudition: studio.hearChange(studio.track.kind === "drums" ? 36 : 60)
             }
             // An audio track's input and Arm (#5318)
             AudioPanel {

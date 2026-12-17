@@ -43,7 +43,7 @@ Item {
         // ▲ ▼ on a drum track: the kit picked, named and heard as a pick from its list is (#5374)
         // ▶ by the pads: Sound, Effects, Mixer and round; a note group's tab counts as Effects
         onNextPage: studio.showPage(studio.panelPage === "sound" ? "effects" : studio.mixerPage ? "sound" : "mixer")
-        onKitShown: (name, n, of) => { studio.say("Kit " + name + " " + n + "/" + of); studio.audition(36, 100) }
+        onKitShown: (name, n, of) => { studio.say("Kit " + name + " " + n + "/" + of); studio.hearChange(36) }
         // Capture MIDI + knobs 1–4 (#5368): the track's mix, which may not be on screen, said as it turns
         onMixTurned: (t, k, raw, caught) => {
             const d = Mix.LIST.find(x => x.k === k)
@@ -234,6 +234,11 @@ Item {
     }
     function audition(key, vel) {
         if (track) engine.send({ cmd: "noteOn", track: track.id, key: key, vel: vel || 100, secs: 0.3 })
+    }
+    // A sound's change heard (a knob, a preset, a kit, a page of it): a preview note, but not while a MIDI keyboard's
+    // key is down on the track, which already lets you hear the change and the preview only muddles it (#5375)
+    function hearChange(key) {
+        if (track && !recorder.sounding(track.id)) audition(key, 100)
     }
 
     function uniqueName(base) {
