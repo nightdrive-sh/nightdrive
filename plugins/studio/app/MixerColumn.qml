@@ -6,8 +6,8 @@ import "TrackColors.js" as TrackColors
 
 // One track on the Mixer page (#5322, Jari's pick B of four mockups): its name in its colour, its meter, Volume, Pan,
 // Reverb and Delay two by two (the track panel's knobs, mix.js) and Mute and Solo; its effects' count opens its Effects
-// page. A click on the column picks the track. `master` is the song's own column: its meter only, as the song has no
-// volume of its own, and its shared room and echo are set in the song's settings (⌘,).
+// page. A click on the column picks the track. `master` is the song's own column: its meter and the shared reverb and
+// delay every track sends to (MasterFx.qml, #5339), as the song has no volume of its own.
 Rectangle {
     id: col
     required property QtObject c
@@ -16,8 +16,9 @@ Rectangle {
     property bool master: false
     property real peak: 0
     property var ghosts: ({})               // where uncaught MIDI knobs are, by "mix:<id>" (Recorder.qml)
+    property var project: null              // the master's: the song, for its reverb and delay
     signal pick()
-    signal edit(var changes)
+    signal edit(var changes)                // a track's mix, or the master's song changes (reverb, delay)
     signal started()
     signal finished()
     signal effects()
@@ -25,7 +26,7 @@ Rectangle {
     readonly property bool muted: !master && track !== null && track.mute
     readonly property int fxCount: track && track.effects ? track.effects.filter(f => f.on !== false).length : 0
     objectName: master ? "mixer:master" : "mixer:" + (track ? track.name : "")
-    implicitWidth: 150
+    implicitWidth: master ? masterFx.implicitWidth + 16 : 150
     radius: 10
     color: picked ? Qt.rgba(1, 1, 1, 0.05) : hover.hovered ? Qt.rgba(1, 1, 1, 0.025) : "transparent"
 
@@ -91,12 +92,15 @@ Rectangle {
                 }
             }
         }
-        Text {
+        MasterFx {
+            id: masterFx
             visible: col.master
-            Layout.fillWidth: true; Layout.topMargin: 8
-            text: "The shared reverb and delay: the song's settings (⌘,)"
-            wrapMode: Text.Wrap
-            font.family: col.c.font; font.pixelSize: Theme.size.body; color: col.c.faint
+            Layout.fillWidth: true; Layout.topMargin: 2
+            c: col.c
+            project: col.project
+            onEdit: changes => col.edit(changes)
+            onStarted: col.started()
+            onFinished: col.finished()
         }
         Row {
             visible: !col.master

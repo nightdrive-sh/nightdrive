@@ -98,6 +98,8 @@ ShellRoot {
             function effectsPage(on: bool): void { studio.showPage(on ? "effects" : "sound") }
             // The bottom panel's Mixer page (#5322), or back to the page before
             function mixer(on: bool): void { if (on !== studio.mixerPage) studio.toggleMixer() }
+            // Scrolled to its end, the Master column in sight at a narrow width (pictures, #5339)
+            function mixerEnd(): void { const p = win.findNamed(studio, "mixerPanel"); if (p) p.toEnd() }
             // For checks: each track's mix as the Mixer page shows it, and the meters' levels by track id
             function mixerState(): string {
                 return JSON.stringify({ page: studio.panelPage, levels: studio.engine.levels,

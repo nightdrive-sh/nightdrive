@@ -49,6 +49,7 @@ Flickable {
             Layout.fillWidth: true; Layout.fillHeight: true
             c: studio.look
             tracks: studio.project ? studio.project.tracks : []
+            project: studio.project
             picked: bottom.song.picked
             // Read only while shown: the engine's ~30 events a second change nothing else then
             levels: visible ? studio.engine.levels : ({})
@@ -56,6 +57,7 @@ Flickable {
             ghosts: bottom.recorder.ghosts
             onPick: i => bottom.song.pick(i)
             onEdit: (i, changes) => bottom.song.setTrack(i, changes)
+            onEditSong: changes => bottom.song.setSong(changes)
             onStarted: bottom.song.beginGesture()
             onFinished: bottom.song.endGesture()
             onEffects: i => { bottom.song.pick(i); studio.showPage("effects") }
