@@ -26,14 +26,15 @@ Item {
     function shiftActivate(it) {}
 
     // Found by searching only: a note's title is matched first, its folder and tags after it. A note in a folder says
-    // so on its row, as the same title may be in two folders.
+    // so on its row, as the same title may be in two folders. Its kind is "notefile", never "note": that is the
+    // launcher's line of help, drawn low and dimmed and not selectable, which every note was (#5347).
     function rootRows() {
         const rows = [{ item: { kind: "notenew", name: "New note", glyph: "notebook-pen", from: "Notes",
                                 footer: "Enter: a new note in Notes, its title first" },
                         text: "New note", extra: "notes write create add memo" }]
         if (launcher.prefs.notes === false) return rows
         return rows.concat(notes.map(n => ({
-            item: { kind: "note", name: n.title, glyph: "file-text", from: "Notes", id: n.id,
+            item: { kind: "notefile", name: n.title, glyph: "file-text", from: "Notes", id: n.id,
                     summary: n.folder || undefined, footer: "Enter: open in Notes" },
             text: n.title,
             extra: [n.folder].concat((n.tags || []).map(t => "#" + t)).join(" ")
@@ -41,7 +42,7 @@ Item {
     }
 
     function activate(it) {
-        if (it.kind === "note") { launcher.open = false; Quickshell.execDetached([cmdPath, "show", it.id]); return true }
+        if (it.kind === "notefile") { launcher.open = false; Quickshell.execDetached([cmdPath, "show", it.id]); return true }
         if (it.kind === "notenew") { launcher.open = false; Quickshell.execDetached([cmdPath, "new"]); return true }
         return false
     }
