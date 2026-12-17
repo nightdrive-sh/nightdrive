@@ -14,6 +14,7 @@ Rectangle {
     property string count: ""
     property color countColor: c.faint
     property string countGlyph: ""      // an icon in the count's place, in its colour (Studio's mute and solo)
+    property real countInset: 0         // room right of the count for a mark of the app's own (Studio's hidden eye)
     // A glyph of its own colour (a project's, a calendar's): else the accent when picked, dim when not
     property color glyphColor: selected ? c.accent : c.dim
     property bool selected: false
@@ -72,7 +73,7 @@ Rectangle {
     Text {
         id: countText
         textFormat: Text.PlainText
-        anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: 12 + root.countInset; anchors.verticalCenter: parent.verticalCenter
         text: root.countGlyph !== "" ? Icons.g(root.countGlyph) : root.count
         font.family: root.countGlyph !== "" ? Icons.familyLight : root.c.font
         font.pixelSize: root.countGlyph !== "" ? 15 : Theme.size.small

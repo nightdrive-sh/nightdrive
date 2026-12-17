@@ -24,13 +24,14 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | `r` | Record the MIDI keyboard into the track, and an armed audio track's input |
 | `c` | Metronome on or off. Scroll over its button for its volume |
 | ↑ ↓ | Pick a track (with no notes selected). `m` mutes it, `s` solos it |
+| `h` | Hide the picked track's notes from the faint background behind the other tracks (a crossed-out eye on its row; click it, or `h` again, to show them). It still plays, and draws as ever when picked |
 | `a` | Arm the picked audio track: its input shows on the meter, and `r` records onto it |
 | `b`, ⌥ click a clip | Cut the clip in two at the playhead (the marker when stopped), or where clicked |
 | Drag a clip | Move it on the grid (⇧: freely). `Delete` or ⌫ deletes the picked clip |
 | Drag a clip's dB handle | Its own gain, up or down (⇧: finer); double-click for 0 dB. Right click a clip: Normalize (−1 dBFS peak) |
 | `e` | The picked track's effects, or its sound (the bottom panel's Sound and Effects at its left) |
 | `x` | The Mixer (the bottom panel's third page), or back to the page before |
-| Right click a track | Its menu: mute, solo, rename, duplicate, move up or down, delete |
+| Right click a track | Its menu: mute, solo, hide from the background, rename, duplicate, move up or down, delete |
 | ⌘Z ⌘⇧Z | Undo, redo |
 | `n` ⌘N, ⌘O | New song, your songs |
 | In your songs (⌘O) | ↑ ↓ or `j` `k` pick one, `Enter` opens it, `r` or F2 renames it, ⌘D duplicates it, `d`, `Delete` or ⌘⌫ moves it to the trash (⌘Z or Undo: back). A right click gives the same. **Sync songs to Hub** under them (below) |

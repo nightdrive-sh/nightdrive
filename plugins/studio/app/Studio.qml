@@ -336,6 +336,7 @@ Item {
         else if (t === "x") toggleMixer()
         else if (t === "m" && track) song.setTrack(song.picked, { mute: !track.mute })
         else if (t === "s" && track) song.setTrack(song.picked, { solo: !track.solo })
+        else if (t === "h" && track) toggleHidden(song.picked)
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
         else if (t === "n") newSong()               // the apps' shared n (kit/SharedKeys.js), as ⌘N
         else if (t >= "1" && t <= "4") grid = [1, 0.5, 0.25, 0.125][parseInt(t) - 1]
@@ -355,6 +356,15 @@ Item {
         else if (e.text === "u") { if (!roll.unlinkSelected()) say("No linked copy selected") }
         else return false
         return true
+    }
+
+    // h, the track's menu and the eye on its row (#5348): the track's notes out of the faint background behind the
+    // others', or back. Said, as nothing changes on the picked track's own roll.
+    function toggleHidden(i) {
+        const t = project ? project.tracks[i] : null
+        if (!t) return
+        song.toggleHidden(i)
+        say(t.hidden ? t.name + " shows behind the other tracks again" : t.name + " no longer shows behind the other tracks")
     }
 
     // A picked clip on an audio track's lane: Delete and ⌫ delete it, Esc lets it go (#5318)
@@ -386,6 +396,7 @@ Item {
             onRename: (i, name) => { song.setTrack(i, { name: name }); studio.forceActiveFocus() }
             onAdd: kind => song.addTrack(kind)
             onMenu: (row, pos, i) => trackMenu.openAt(row, pos, i)
+            onUnhide: i => { studio.toggleHidden(i); studio.forceActiveFocus() }
         }
 
         ColumnLayout {
@@ -432,9 +443,8 @@ Item {
                     c: studio.look
                     track: studio.track
                     // The other melodic tracks' notes, faint behind this one's: a melody drawn against the bass and chords
-                    ghosts: studio.project && studio.track && studio.track.kind !== "drums"
-                            ? studio.project.tracks.filter((t, i) => i !== song.picked && t.kind !== "drums" && !t.mute)
-                              .map(t => ({ notes: t.notes, color: TrackColors.of(c.primary, t.id) })) : []
+                    ghosts: studio.track && studio.track.kind !== "drums"
+                            ? song.background("drums").map(t => ({ notes: t.notes, color: TrackColors.of(c.primary, t.id) })) : []
                     noteColor: studio.track ? TrackColors.of(c.primary, studio.track.id) : c.primary
                     drumList: studio.engine.drumRows
                     root: studio.project && studio.project.scale ? studio.project.scale.root : 0
@@ -466,9 +476,8 @@ Item {
                     tempo: studio.project ? studio.project.tempo : 110
                     tint: studio.track ? TrackColors.of(c.primary, studio.track.id) : c.primary
                     // Every other track's notes, the drums' too: a take is sung or played against all of them
-                    ghosts: studio.project && studio.audioTrack
-                            ? studio.project.tracks.filter((t, i) => i !== song.picked && t.kind !== "audio" && !t.mute)
-                              .map(t => ({ notes: t.notes || [], color: TrackColors.of(c.primary, t.id) })) : []
+                    ghosts: studio.audioTrack
+                            ? song.background("audio").map(t => ({ notes: t.notes || [], color: TrackColors.of(c.primary, t.id) })) : []
                     grid: studio.grid
                     beats: song.beats
                     beatsPerBar: studio.project ? studio.project.beatsPerBar : 4
@@ -569,6 +578,7 @@ Item {
         c: studio.look
         song: song
         onRenameAsked: i => trackList.editing = i
+        onHideAsked: i => studio.toggleHidden(i)
     }
 
     KeySheet { id: sheet; c: studio.look; groups: keyHelp.groups }

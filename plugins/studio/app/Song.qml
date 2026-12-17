@@ -329,6 +329,18 @@ QtObject {
 
     function pick(i) { if (project) picked = Math.max(0, Math.min(project.tracks.length - 1, i)) }
 
+    // ---- The tracks drawn faint behind the picked one's notes (the roll, an audio lane): not the muted, nor those
+    // hidden from it (h, #5348). `skip` is a kind left out: the roll leaves out the drums, a lane the audio tracks.
+    // Hidden is the song's, saved and undone as any change; the track still plays, and is drawn as ever when picked.
+    function background(skip) {
+        if (!project) return []
+        return project.tracks.filter((t, i) => i !== picked && t.kind !== skip && !t.mute && !t.hidden)
+    }
+    function toggleHidden(i) {
+        const t = project ? project.tracks[i] : null
+        if (t) setTrack(i, { hidden: !t.hidden })
+    }
+
     // ---- The first track of a kind, for MIDI pads (drums) and the like
     function firstOfKind(kind) {
         if (!project) return null

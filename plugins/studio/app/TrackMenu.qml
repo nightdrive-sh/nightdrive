@@ -10,6 +10,7 @@ Item {
     required property QtObject c
     required property QtObject song
     signal renameAsked(int i)
+    signal hideAsked(int i)
 
     property int track: -1
 
@@ -26,6 +27,8 @@ Item {
         const rows = [
             { id: "mute", text: t.mute ? "Unmute" : "Mute", glyph: t.mute ? "volume-2" : "volume-x", keys: "m" },
             { id: "solo", text: t.solo ? "Unsolo" : "Solo", glyph: "headphones", keys: "s" },
+            // Out of the faint notes behind the other tracks' (#5348)
+            { id: "hide", text: t.hidden ? "Show in Background" : "Hide from Background", glyph: t.hidden ? "eye" : "eye-off", keys: "h" },
             { id: "rename", text: "Rename", glyph: "pencil", line: true },
             { id: "duplicate", text: "Duplicate", glyph: "copy", keys: "⌘D" },
         ]
@@ -40,6 +43,7 @@ Item {
         const i = track, t = song.project.tracks[i]
         if (id === "mute") song.setTrack(i, { mute: !t.mute })
         else if (id === "solo") song.setTrack(i, { solo: !t.solo })
+        else if (id === "hide") hideAsked(i)
         else if (id === "rename") renameAsked(i)
         else if (id === "duplicate") song.duplicateTrack(i)
         else if (id === "up") song.moveTrack(i, -1)

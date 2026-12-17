@@ -49,10 +49,11 @@ QtObject {
         { title: "Tracks", keys: [
             Shared.line("move", "Pick a track"),
             ["m  s", "Mute, solo"],
+            ["h", "Hide the track from the faint notes behind the others (again: show it)"],
             ["e", "The track's effects, or its sound"],
             ["x", "The Mixer: every track's volume, pan, sends, mute and solo"],
             ["{MIDI knobs}", "The sound's knobs; on Effects the picked effect's (Launchkey ⇧ Track ◀ ▶: another); on the Mixer tracks 1–8's volume"],
-            ["{Right click a track}", "Its menu: mute, solo, rename, duplicate, move, delete"],
+            ["{Right click a track}", "Its menu: mute, solo, hide, rename, duplicate, move, delete"],
             ["⌘D", "Duplicate the track (with notes selected: the notes)"],
             Shared.like("delete", "⌘⌫", "Delete the track (⌘Z: back)")] },
         { title: "Song", keys: [

@@ -6,6 +6,7 @@ import "TrackColors.js" as TrackColors
 
 // The sidebar: the song's tracks (a double click renames one), buttons to add a synth, an FM synth, a drum, a
 // recorded-instrument or an audio track (#5318), and the MIDI keyboards found. An armed audio track shows a red mic.
+// A track hidden from the faint background (h) shows a crossed-out eye; a click on it shows it again.
 AppSidebar {
     id: side
     property var tracks: []
@@ -17,6 +18,7 @@ AppSidebar {
     signal rename(int i, string name)
     signal add(string kind)
     signal menu(Item row, point pos, int i)     // a right click: the track's menu (TrackMenu.qml) at the pointer
+    signal unhide(int i)                        // a click on a hidden track's eye: behind the others again (#5348)
     title: "Studio"
     // The kit's sidebar title as Mail's and Notes' have it: their size, its top where theirs is
     titleSize: 19
@@ -49,11 +51,30 @@ AppSidebar {
             readonly property bool armed: modelData.id === side.armed
             countGlyph: armed ? "mic" : modelData.mute ? "volume-x" : modelData.solo ? "headphones" : ""
             countColor: armed ? side.c.danger : modelData.solo ? side.c.accent : side.c.faint
+            // Hidden from the faint notes behind the other tracks (h): a crossed-out eye at the right, left of it
+            // the mute, solo or armed mark
+            countInset: modelData.hidden ? 23 : 0
             onClicked: side.pick(index)
             TapHandler { onDoubleTapped: side.editing = row.index }
             TapHandler {
                 acceptedButtons: Qt.RightButton
                 onTapped: ev => { side.pick(row.index); side.menu(row, ev.position, row.index) }
+            }
+            Text {
+                objectName: "hiddenEye" + row.index
+                visible: !!row.modelData.hidden
+                anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                text: Icons.g("eye-off")
+                font.family: Icons.familyLight; font.pixelSize: 15
+                color: eyeMouse.containsMouse ? side.c.text : side.c.faint
+                MouseArea {
+                    id: eyeMouse
+                    objectName: "hiddenEyeMouse"
+                    anchors.fill: parent; anchors.margins: -5
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: side.unhide(row.index)
+                }
             }
             TextInput {
                 visible: side.editing === row.index
