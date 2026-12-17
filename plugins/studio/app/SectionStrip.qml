@@ -258,14 +258,23 @@ Item {
             if (strip.preview === null && Math.abs(m.x - pressX) < 4) return
             strip.dragTo(strip.beatAt(m.x + strip.leftW), (m.modifiers & Qt.AltModifier) !== 0)
         }
+        property bool twice: false          // this press was a double click's second: its release is no click
         onReleased: m => {
+            if (twice) { twice = false; return }
             if (m.button !== Qt.LeftButton || strip.dragged < 0) return
             if (strip.preview !== null) { strip.finish(); return }
             const i = strip.dragged
             strip.cancel()
             strip.pick(i)
         }
-        onDoubleClicked: m => { if (m.button === Qt.LeftButton) strip.doubleClickAt(m.x + strip.leftW) }
+        // Its release would pick the section as a click, and the keys going back to the window would close the name
+        // field it opens
+        onDoubleClicked: m => {
+            if (m.button !== Qt.LeftButton) return
+            twice = true
+            strip.cancel()
+            strip.doubleClickAt(m.x + strip.leftW)
+        }
         onCanceled: strip.cancel()
     }
 

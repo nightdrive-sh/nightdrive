@@ -236,6 +236,7 @@ class Markers(unittest.TestCase):
 # keys call them
 SHELL = r'''
 import QtQuick
+import QtTest
 import Quickshell
 ShellRoot {
     id: root
@@ -243,6 +244,7 @@ ShellRoot {
         implicitWidth: 1400; implicitHeight: 900
         Engine { id: engine }
         Studio { id: studio; anchors.fill: parent; engine: engine; folder: Quickshell.env("SONGS") }
+        TestCase { id: tc; when: false; name: "strip" }
     }
     property var out: ({})
     property int finishedCount: 0
@@ -292,6 +294,11 @@ ShellRoot {
             const strip = studio.sections
             strip.doubleClickAt(strip.xOf(165))
             out.added = studio.project.sections.slice(-1).map(s => [s.name, s.start, s.len])[0]
+            // A real double click on a section: its name field opens and stays, its release not taken for a click
+            const strip2 = studio.sections
+            tc.mouseDoubleClickSequence(strip2, strip2.xOf(20), strip2.height / 2)
+            tc.wait(100)
+            out.doubleClick = strip2.editing
             // A name typed: the keys back to the window
             studio.sections.rename(0, "Start")
             out.renamed = [studio.project.sections[0].name, finishedCount]
@@ -330,6 +337,7 @@ class InTheWindow(unittest.TestCase):
         self.assertEqual(out["undone"], [40, [], 6])
         self.assertTrue(out["undoUnderDrag"], "a drag across an undo moved a section")
         self.assertEqual(out["clipSel"], -1)
+        self.assertEqual(out["doubleClick"], 1, "the name field closed as it opened")
         self.assertEqual(out["added"], ["Pre-chorus", 164, 28])
         self.assertEqual(out["renamed"], ["Start", 1])
         self.assertEqual(out["moved"], [["Chorus", "Intro", "Verse", "Chorus", "Verse", "Outro"], [36], [57], 80, 112])
