@@ -69,8 +69,10 @@ Item {
         else if (t === "q") quantize()
         else if (t === "Q") humanize()
         else if (t >= "1" && t <= "4") s.grid = [1, 0.5, 0.25, 0.125][parseInt(t) - 1]
-        else if (t === "+" || t === "=") roll.zoomBy(1)
-        else if (t === "-") roll.zoomBy(-1)
+        // The zoom of the view in sight: an audio track's lane or the roll
+        else if (t === "+" || t === "=") (s.audioTrack ? lane : roll).zoomBy(1)
+        else if (t === "-") (s.audioTrack ? lane : roll).zoomBy(-1)
+        else if (t === "0") (s.audioTrack ? lane : roll).fitBars()   // 4 whole bars (#5380)
         else { sheet.pressed(e); return }
         e.accepted = true
     }

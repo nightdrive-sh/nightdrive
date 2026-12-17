@@ -15,6 +15,7 @@ QtObject {
             ["{Right drag}", "Erase what it passes (a double click erases one)"],
             ["{Scroll, ⇧ scroll}", "Up and down, left and right"],
             ["{Ctrl scroll}  +  −", "Zoom"],
+            ["0", "Zoom to 4 whole bars, from the playhead's bar (or the view's first)"],
             ["1 2 3 4", "Grid: 1/4, 1/8, 1/16, 1/32"],
             ["q", "Quantize the selected notes (none: the track's) half way to the grid; q again: all the way"],
             ["⇧Q", "Humanize them: starts a few ms off, velocities a little softer or louder (each press, again)"]] },

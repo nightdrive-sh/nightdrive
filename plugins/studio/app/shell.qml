@@ -89,7 +89,7 @@ ShellRoot {
             function sectionPick(i: int): void { studio.sections.pick(i) }
             function sectionMenu(i: int, beat: real): bool { return studio.sections.testMenu(i, beat) }
             function sectionLoop(): void { studio.sections.loopAt(studio.marker) }
-            // For checks and pictures of the zoom buttons (#5314): "in" or "out" pressed as a click does (nothing at the
+            // For checks and pictures of the zoom buttons (#5314): "in", "out" or "fit" (#5380) pressed as a click does (nothing at the
             // zoom's limit); the zoom, the grid's width and the view after
             function zoomButton(which: string): string {
                 const b = win.findNamed(studio, "zoom:" + which)

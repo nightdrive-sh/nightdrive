@@ -4,6 +4,7 @@ import "select.js" as Select
 import "regions.js" as Regions
 import "notefx.js" as NoteFx
 import "groove.js" as Groove
+import "zoomfit.js" as ZoomFit
 
 // The pencil: where notes are drawn. A press on an empty cell makes a note (as long as the last one), dragging right
 // makes it longer and up or down changes its pitch; a press on a note moves it, on its right end resizes it. On a drum
@@ -38,7 +39,8 @@ Item {
     readonly property int cornerMargin: 20
     readonly property int cornerWidth: zoomButtons.width + 2 * cornerMargin
     readonly property real minZoom: 1
-    readonly property real maxZoom: 16
+    // Room for a bar to fill the view in a long song (the 4 bars' fit, #5380), and never less than before
+    readonly property real maxZoom: Math.max(16, beats / Math.max(1, beatsPerBar))
     property real marker: 0                 // where ⌘V pastes
     property var sel: []                    // the selected notes: indices into work, sorted (select.js)
     property var clip: []                   // what ⌘C copied, from beat 0 (select.js copy): kept across tracks
@@ -403,8 +405,14 @@ Item {
         // would read the old contentX with the new ppb and drift (review)
         flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, beatAt * ppb - screenX))
     }
+    // The middle zoom button and 0 (#5380): 4 whole bars fill the view, from the playhead's bar (or the left edge's)
+    function fitBars() {
+        const f = ZoomFit.fit(flick.width, fitPpb, ppb, flick.contentX, beats, beatsPerBar, playBeat, minZoom, maxZoom, 4, 12)
+        zoom = f.zoom
+        flick.contentX = f.x
+    }
     // For checks: the grid's width in pixels and where the view is
-    function zoomState() { return { zoom: zoom, width: flick.contentWidth, viewX: flick.contentX, view: flick.width } }
+    function zoomState() { return { zoom: zoom, width: flick.contentWidth, viewX: flick.contentX, view: flick.width, ppb: ppb } }
 
     // ---- The selection. The box's functions take the pointer in the roll's content (as pen's events give it); IPC calls
     // them too, for checks and pictures, as a test window gets keys but no mouse.

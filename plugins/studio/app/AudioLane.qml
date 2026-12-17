@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import "zoomfit.js" as ZoomFit
 import qs.kit
 import "clips.js" as Clips
 import "mix.js" as Mix
@@ -31,7 +32,7 @@ Item {
     property var ghosts: []                 // the other tracks' notes, faint behind the clips (ClipCanvas)
     property real zoom: 1
     readonly property real minZoom: 1
-    readonly property real maxZoom: 64
+    readonly property real maxZoom: Math.max(64, beats / Math.max(1, beatsPerBar))
     property int sel: -1                    // the picked clip's index
     signal commit(var clips)
     signal seek(real beat)
@@ -357,6 +358,12 @@ Item {
         const beatAt = x / ppb
         zoom = Math.max(minZoom, Math.min(maxZoom, zoom * (dir > 0 ? 1.25 : 0.8)))
         flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, beatAt * ppb - screenX))
+    }
+    // As the roll's (#5380): 4 whole bars fill the view
+    function fitBars() {
+        const f = ZoomFit.fit(flick.width, fitPpb, ppb, flick.contentX, beats, beatsPerBar, playBeat, minZoom, maxZoom, 4, 12)
+        zoom = f.zoom
+        flick.contentX = f.x
     }
 
     Connections {

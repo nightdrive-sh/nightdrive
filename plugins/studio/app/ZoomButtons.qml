@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// The roll's − and + (#5314): two small round buttons floating over the grid's bottom-right corner, the same zoom as
+// The roll's − and + (#5314), with the 4 bars' fit between them (#5380): two small round buttons floating over the grid's bottom-right corner, the same zoom as
 // Ctrl scroll and the + − keys (PianoRoll's zoomBy, which keeps the playhead or the view's centre in place). A button
 // at the zoom's limit is dimmed and does nothing.
 // Each takes the press itself with a MouseArea, every button: a TapHandler only grabs passively, and the pen's
@@ -15,16 +15,19 @@ Row {
     signal wheel(var w, var from)
 
     Repeater {
+        // The middle one (#5380, dir 0): 4 whole bars fill the view, from the playhead's bar (roll.fitBars)
         model: [
-            { dir: -1, glyph: "minus", tip: "Zoom out", keys: "−" },
-            { dir: 1, glyph: "plus", tip: "Zoom in", keys: "+" }
+            { dir: -1, glyph: "minus", tip: "Zoom out", keys: "−", name: "out" },
+            { dir: 0, glyph: "move-horizontal", tip: "Fit 4 bars", keys: "0", name: "fit" },
+            { dir: 1, glyph: "plus", tip: "Zoom in", keys: "+", name: "in" }
         ]
         delegate: Rectangle {
             id: ball
             required property var modelData
-            objectName: "zoom:" + (modelData.dir > 0 ? "in" : "out")
-            readonly property bool can: modelData.dir > 0 ? zoomButtons.roll.zoom < zoomButtons.roll.maxZoom - 1e-6
-                                                           : zoomButtons.roll.zoom > zoomButtons.roll.minZoom + 1e-6
+            objectName: "zoom:" + modelData.name
+            readonly property bool can: modelData.dir === 0 ? true
+                                      : modelData.dir > 0 ? zoomButtons.roll.zoom < zoomButtons.roll.maxZoom - 1e-6
+                                                          : zoomButtons.roll.zoom > zoomButtons.roll.minZoom + 1e-6
             readonly property bool hovered: area.containsMouse && can
             // A step up from the grid, with the line's edge, as the kit's round ↓ (ClaudeToEnd) is from its pane: the
             // window's own colour would vanish into the grid's
@@ -33,7 +36,10 @@ Row {
             border.width: 1
             border.color: zoomButtons.c.line
             opacity: can ? (hovered ? 1 : 0.94) : 0.5
-            function press() { if (can) zoomButtons.roll.zoomBy(modelData.dir) }
+            function press() {
+                if (modelData.dir === 0) zoomButtons.roll.fitBars()
+                else if (can) zoomButtons.roll.zoomBy(modelData.dir)
+            }
 
             Text {
                 anchors.centerIn: parent

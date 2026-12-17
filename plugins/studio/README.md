@@ -20,6 +20,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | ⌘V, ⌘⌥V, `u` | ⌘V pastes the copied notes at the marker as a linked copy: change a note in the original or any copy and every one changes. ⌘⌥V pastes a copy of their own; `u` unlinks the selected notes' copy. More under **Linked copies** |
 | `f` | Give the selected notes an effect of their own: its menu opens, and they go through what you pick, apart from the track's other notes. More under **Effects on notes** |
 | Ctrl scroll, `+` `−` | Zoom, as the − + buttons in the grid's bottom-right corner do. The keys and buttons keep the playhead in place, or the view's middle |
+| `0` | Zoom to 4 whole bars filling the view, from the bar the playhead is in (or the view's first), as the button between − and + does |
 | `1`–`4` | Grid: 1/4, 1/8, 1/16, 1/32 (the grid's menu at the bar's left has the triplets too) |
 | `q`, ⇧`Q` | Quantize: the selected notes (none selected: the track's) half way to the grid, `q` again right after all the way; their lengths are kept. Humanize: their starts up to 12 ms early or late and velocities up to 8 softer or louder, at random, a little more with each press. A linked copy's notes change alike in every copy. Each press is one Undo |
 | Click, drag a section | Click: its notes selected, the marker at its start. Drag: it moves with its notes on every track; ⌥ drag puts a copy there. Drag its edge for longer or shorter, double-click to rename. More under **Sections** |
