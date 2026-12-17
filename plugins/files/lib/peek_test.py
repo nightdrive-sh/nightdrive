@@ -149,6 +149,12 @@ class PdfPages(unittest.TestCase):
     def test_no_such_page(self):
         self.assertIsNone(peek.pdf_page(self.pdf, 9)["picture"])
 
+    def test_a_file_gone_is_an_answer_not_an_error(self):
+        gone = subprocess.run([sys.executable, "-I", CLI, "pdf-page", str(self.tmp / "gone.pdf"), "2"],
+                              capture_output=True, text=True, env=os.environ, timeout=30)
+        self.assertEqual(gone.returncode, 0, gone.stderr)
+        self.assertEqual(json.loads(gone.stdout), {"path": str(self.tmp / "gone.pdf"), "page": 2, "picture": None})
+
     def test_only_the_newest_pages_are_kept(self):
         self.pdf.write_bytes(pdf_sample.pdf(5))
         with unittest.mock.patch.object(peek, "PAGES_KEEP", 2):

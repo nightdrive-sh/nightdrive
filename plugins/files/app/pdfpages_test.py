@@ -2,7 +2,8 @@
 """Quick Look's ← → turn a PDF's pages (PdfPages.qml, #5358): `.github/ci/check.py --test
 plugins/files/app/pdfpages_test.py`. PdfPages runs in Quickshell (offscreen) with Files' own cli.py drawing the pages
 of a made-up PDF (lib/pdf_sample.py) into a throwaway cache: a turn on shows the page drawn, a turn past the last page
-or before the first is refused, three turns at once end on the last one asked, and page 1 is peek's picture again."""
+or before the first is refused, three turns at once end on the last one asked, page 1 is peek's picture again, and
+a page of a file gone since is said to be not drawn."""
 
 import json
 import os
@@ -24,9 +25,14 @@ import Quickshell
 ShellRoot {
     id: root
     property var log: []
-    function note(what) { log.push([what, pages.page, pages.picture, pages.failed]) }
+    function note(what, p) { p = p || pages; log.push([what, p.page, p.picture, p.failed]) }
     PdfPages {
         id: pages
+        helper: "%s"
+        info: ({ path: "%s", picture: "/first.png", pages: 4 })
+    }
+    PdfPages {                                         // a PDF gone since it was peeked
+        id: gone
         helper: "%s"
         info: ({ path: "%s", picture: "/first.png", pages: 4 })
     }
@@ -38,14 +44,16 @@ ShellRoot {
         () => { pages.turn(1); pages.turn(1); pages.turn(1) },      // a key held down: 3, 4, then nothing past 4
         () => { root.note("held to 4") },
         () => { root.note("past 4: " + pages.turn(1)) },
-        () => { pages.turn(-3); root.note("back to 1") }
+        () => { pages.turn(-3); root.note("back to 1") },
+        () => { gone.turn(1) },
+        () => { root.note("gone", gone) }
     ]
     property int at: 0
     Timer {
         interval: 50; repeat: true; running: true
         property int waited: 0
         onTriggered: {
-            if (pages.drawing && ++waited < 300) return
+            if ((pages.drawing || gone.drawing) && ++waited < 300) return
             waited = 0
             if (root.at === root.steps.length) { console.warn("RESULT " + JSON.stringify(root.log)); Qt.quit(); return }
             root.steps[root.at++]()
@@ -66,7 +74,8 @@ class PdfPagesTurn(unittest.TestCase):
         # PdfPages and the Format.js it imports beside the shell: Quickshell takes no import from outside its folder
         for name in ("PdfPages.qml", "Format.js"):
             shutil.copy(HERE / name, cls.tmp)
-        shell.write_text(RUNNER % (LIB / "cli.py", pdf))
+        cli = LIB / "cli.py"
+        shell.write_text(RUNNER % (cli, pdf, cli, Path(cls.tmp, "gone.pdf")))
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=cls.tmp + "/cache")
         run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=90)
         line = next((l for l in (run.stdout + run.stderr).splitlines() if "RESULT " in l), None)
@@ -94,6 +103,10 @@ class PdfPagesTurn(unittest.TestCase):
 
     def test_no_page_past_the_last(self):
         self.assertEqual(self.log["past 4: false"][0], 4)
+
+    def test_a_page_that_cant_be_drawn_says_so(self):
+        """The corner says so rather than a number over the page before"""
+        self.assertEqual(self.log["gone"], (2, "", True))
 
     def test_page_one_is_peeks_picture(self):
         self.assertEqual(self.log["back to 1"], (1, "", False))

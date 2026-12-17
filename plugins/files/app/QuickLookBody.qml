@@ -58,7 +58,8 @@ Item {
             anchors.centerIn: parent
             textFormat: Text.PlainText
             text: pdf.failed ? "Page " + pdf.page + " couldn't be drawn" : "Page " + pdf.page + " / " + pdf.pages
-            color: pdf.failed ? root.c.danger : root.c.dim
+            // Faint while its page is still being drawn and the one before is shown
+            color: pdf.failed ? root.c.danger : pdf.drawing ? root.c.faint : root.c.dim
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
         }
     }

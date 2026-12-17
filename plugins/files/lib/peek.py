@@ -187,9 +187,15 @@ def pdf_pages(p):
 
 def pdf_page(path, page):
     """Page `page` of a PDF drawn for Quick Look (← →, #5358): {"path", "page", "picture"}, picture None when it
-    can't be drawn (no such page, no pdftoppm). Drawn only when turned to, then kept in the cache."""
+    can't be drawn (no such page, no pdftoppm, the file gone since it was peeked). Drawn only when turned to, then
+    kept in the cache. Always an answer on stdout, never an error: the window reads only that, and a draw it stopped
+    for the next turn exits non-zero too, so its exit can't tell the two apart."""
     p = Path(path)
-    return {"path": str(p), "page": page, "picture": rendered(p, p.stat(), "pdf", max(1, page))}
+    try:
+        st = p.stat()
+    except OSError:
+        return {"path": str(p), "page": page, "picture": None}
+    return {"path": str(p), "page": page, "picture": rendered(p, st, "pdf", max(1, page))}
 
 
 def model_picture(p, st, make=model3d.picture):
