@@ -98,9 +98,12 @@ ShellRoot {
             }
             function zoomState(): string { return JSON.stringify(studio.pianoRoll.zoomState()) }
             // For checks and pictures of the knobs (#5277): the visible knob named label turned as a vertical drag of dy
-            // pixels (up is more; fine as with ⇧), through the knob's own drag; its value after, or -1 with none
+            // pixels (up is more; fine as with ⇧), through the knob's own drag; its value after, or -1 with none. On the
+            // synth's page, where several tiles have a Rise or a Wobble, the picked tile's (#5364)
             function turnKnob(label: string, dy: real, fine: bool): real {
-                const k = win.findNamed(studio, "knob:" + label)
+                const syn = win.findNamed(studio, "synthRows")
+                const tile = syn ? win.findNamed(syn, "tile:" + syn.rowNow.name) : null
+                const k = (tile && win.findNamed(tile, "knob:" + label)) || win.findNamed(studio, "knob:" + label)
                 if (!k) return -1
                 k.turn(dy, fine)
                 return k.value

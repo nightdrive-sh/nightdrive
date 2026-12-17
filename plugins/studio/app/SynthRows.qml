@@ -124,7 +124,9 @@ Item {
             VScroll {
                 id: tiles
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(flow.height + 1, mid.height - 18 - 72 - mid.spacing * 2)
+                // From the page's height, which its parent sets, not the column's own: that would hold the column at its
+                // height and never let it shrink with the window
+                Layout.preferredHeight: Math.min(flow.height + 1, page.height - 18 - 72 - mid.spacing * 2)
                 c: page.c
                 Flow {
                     id: flow

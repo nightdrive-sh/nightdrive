@@ -118,6 +118,10 @@ ShellRoot {
                 // A 1400 px window's panel and a 1000 px one's: everything fits
                 panel.width = 1368; out.wide = fits()
                 panel.width = 968; out.mid = fits()
+                // A window made shorter: the synth's tiles shrink with it, their foot inside the page (none cut off)
+                page("synth"); panel.height = 420; settle(); panel.height = 330; settle()
+                const sr = find(panel, "synthRows"), vs = find(sr, "vscroll")
+                out.shrinks = vs.mapToItem(sr, 0, vs.height).y <= sr.height + 0.5
 
                 // In a 560 px window the FM synth's knobs wrap past the height: the wheel over a knob scrolls them, and
                 // doesn't turn it
@@ -243,6 +247,7 @@ class BottomFit(unittest.TestCase):
             "turn": [True, True],
             "synthTiles": [True, True],
             "pickTile": True,
+            "shrinks": True,
             "barStart": True,
             "barEnd": True,
             "barWheel": True,
