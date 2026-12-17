@@ -67,6 +67,10 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   without an agreed version too (`Rule.merges_without_base`, an empty BASE), so two shelves from before joining become
   one. It syncs only once Deck has made the folder (`wanted`): a Hub-made folder would look already moved to a newer
   Deck, which would leave the older data behind.
+- Studio (`lib/studio_rule.py`, #5328): `<host>/NAME.m4a` and `NAME.json` in `~/.local/share/nightdrive/studio-hub`,
+  the songs Studio exports for listening (`plugins/studio/app/songsync.py`), which Companion's Studio view plays. Each
+  computer writes only its own folder, so the default answers do; a song's two files are one item, and an emptied
+  folder (Studio's switch off) isn't held. Synced where Studio is on or the folder is there.
 - Snippets (`lib/snippets_rule.py`, its merge in `config/hypr/scripts/snippets_merge.py`): `snippets.json` alone
   in `~/.config/nightdrive`, among the desktop's own settings, so the scan doesn't go into its folders (`Rule.flat`) and
   the live watch is on that folder only. Merged by trigger from the agreed version, and without one too
@@ -131,6 +135,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/sync_big.py`, `lib/transfer.py` | big files: in pieces, read as they come, going on after a break (`transfer_test.py`: a commit's refusals) |
 | `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py`, `lib/recorder_rule.py`, `lib/deck_rule.py`, `lib/settings_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
 | `lib/chat_rule.py` | Chat's shared files (`~/.local/share/nightdrive/chat-hub`: the Hub's soju, muted channels, push keys), once Chat made the folder (`chat_sync_test.py`); Chat's own side on the Hub's machine is `plugins/chat/hub` (`hub setup … chat on`) |
+| `lib/studio_rule.py` | Studio's songs for listening, a folder per computer (`studio_sync_test.py`) |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock |
 | `lib/testhub.py`, `lib/devices.py` | for the tests: a Hub in memory, devices with homes of their own |
 | `lib/newhub_test.py` | a Hub replaced or restored, against the Hub in memory and the real one |

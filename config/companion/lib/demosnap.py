@@ -35,7 +35,7 @@ KEPT_HEADERS = ("Content-Type", "Content-Disposition", "Content-Security-Policy"
 # The page's own GETs that the lists don't name
 SEEDS = ["/", "/api/state", "/api/presets", "/api/push", "/api/tasks", "/api/tasks/live", "/api/inbox",
          "/api/inbox?archived=1", "/api/notes", "/api/calendar/today", "/api/deck/playing", "/api/deck/library",
-         "/api/deck/speakers", "/api/deck", "/api/ask/state"]
+         "/api/deck/speakers", "/api/deck", "/api/ask/state", "/api/studio"]
 LIMIT = 2000        # answers at most: a loop in the crawl stops here
 DATE = re.compile(r'(?<=")(20[2-5]\d)-(\d\d)-(\d\d)(?=[T"])')       # a whole text, or its date
 # Epoch seconds (10 digits, a fraction allowed) or ms (13) from 2020 to 2059, as a JSON number (after : [ or ,)

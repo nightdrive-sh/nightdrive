@@ -23,6 +23,8 @@ Item {
     // Studio's own settings, the same on every machine (docs/sync.md): the metronome is how one works, not part of a
     // song, so it is kept here rather than in the .studio file, where turning it on would be an edit to undo and save
     NdSettings { id: prefs; area: "studio" }
+    // Each song exported for the Hub a minute after its edits, for Companion's Studio view (#5328)
+    HubSync { id: hubSync; objectName: "hubSync"; folder: studio.folder; prefs: prefs }
     Recorder {
         id: recorder; song: song; engine: studio.engine; grid: studio.grid
         // On the Effects page the hardware's knobs turn the picked effect's, Shift + Track ◀ ▶ pick another (#5321)
@@ -106,8 +108,10 @@ Item {
             }
             songFiles.askSongs()
         }
+        function onSaved(path) { hubSync.poke() }
         function onSongs(list) {
             studio.songList = list
+            hubSync.poke()      // a rename or a move to the trash: its export follows
             songFiles.songsCame()
             if (song.project) return
             // The first start: the newest song, or the demo for a new user
@@ -180,7 +184,9 @@ Item {
     // Quitting (the window closed, ⌘Q, `nightstudio quit`): what is still to be saved first, then the engine
     function leave() {
         if (recorder.on) recorder.stop()
+        if (song.saveTimer.running) hubSync.pending = true
         song.flush()
+        hubSync.leave()
         engine.quit()
     }
 
@@ -459,6 +465,9 @@ Item {
         songs: studio.songList
         current: song.path
         folder: studio.folder
+        hubOn: hubSync.on
+        hubSet: hubSync.hubSet
+        onHubToggled: on => hubSync.setOn(on)
         onOpen: path => { song.save(); studio.engine.send({ cmd: "load", path: path }) }
         onNewSong: { song.save(); studio.newSong() }
         onDemoSong: studio.demoSong()

@@ -1,7 +1,7 @@
 # Hub
 
 Nightdrive Hub keeps your apps' data the same on all your computers, through a small server of your own instead of a
-paid cloud. It syncs Tasks and the launcher's Snippets, and Notes, Inbox, Recorder and Deck where their plugins are on. Every computer
+paid cloud. It syncs Tasks and the launcher's Snippets, and Notes, Inbox, Recorder, Deck and Studio's songs where their plugins are on. Every computer
 keeps a full copy and works on it, online or not: the Hub only carries the changes between them and keeps every
 version. It carries the settings too, for [`nightdrive sync`](sync.md). A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it. With [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
 when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
@@ -166,6 +166,17 @@ what it is playing now stay on each computer.
   `~/.config/deck` and `~/.local/state/deck`): update Deck on each computer. Where Deck can't merge a file, this
   computer's side waits in the Hub's conflicts folder.
 - Deck works the same without a Hub: it only reads and writes its files, and an open Deck shows what a sync brought.
+
+## Studio
+
+Studio puts each song there as AAC (`~/.local/share/nightdrive/studio-hub/<computer>/`), about a minute after it was
+last changed, for [Companion](companion.md)'s Studio card to play ([Studio](../plugins/studio/README.md)). The songs
+themselves (`.studio`) stay on their computer.
+
+- Each computer has a folder of its own there and changes only that one, so two computers' songs of one name are both
+  kept. A computer without Studio gets the songs once that folder is there.
+- Sync songs to Hub in Studio's songs (⌘O), on by default once a Hub is set up: turned off, this computer's songs go
+  from the Hub.
 
 ## Snippets
 

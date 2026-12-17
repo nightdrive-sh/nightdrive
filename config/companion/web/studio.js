@@ -1,0 +1,181 @@
+// Studio's songs on the page (#5328, protocol.md › Studio): the songs Studio exported for the Hub, every computer's,
+// newest first, each with its length and when it changed, and a play/pause button; the one playing gets a position
+// bar to drag and its time. Over the whole screen, as Notes, in the apps' frame (appframe.js); its sidebar has All
+// songs and, once the Hub brought songs from more than one computer, each computer's. The home's Studio card
+// (tilecards.js) opens it and says how many there are.
+// The songs are on the computer (its Hub folder, studioview.py), so the view needs it on; one plays through the
+// page's own <audio>, which asks for it in byte ranges (media.py), so it plays on the device, not on the computer.
+import { esc, get } from "./api.js";
+import { frame, frameHtml, setHead } from "./appframe.js";
+import { glyph } from "./glyph.js";
+import { linkTrouble } from "./viewhead.js";
+import { clock } from "./region.js";
+import { edgeSwipe } from "./swipe.js";
+
+const LOOK_MS = 30000;          // how often the open view asks again: a song exported meanwhile shows within this
+export const data = { loaded: false, songs: [], hosts: 0, error: "" };
+const listeners = [];
+export function onStudio(fn) { listeners.push(fn); }
+let view = null;                // { el, host: "" (all) or a computer's, drawer }
+let lastLook = 0;
+const audio = new Audio();
+audio.preload = "metadata";
+let playing = null;             // the song's id the player has
+let dragging = false;           // the position bar under a finger: the player's ticks leave it alone
+
+export async function load() {
+  try {
+    const got = await get("/api/studio");
+    data.songs = got.songs || [];
+    data.hosts = got.hosts || 0;
+    data.error = "";
+  } catch {
+    data.error = data.loaded ? "" : "The computer didn't answer";
+  }
+  data.loaded = true;
+  for (const fn of listeners) fn();
+  render();
+}
+
+// "2:34"
+export function length(s) {
+  if (typeof s !== "number" || !isFinite(s)) return "";
+  const t = Math.round(s);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+}
+
+// "13:31" today, "Yesterday", "Thu" this week, else "19 Nov" (as the Notes list)
+function when(epoch) {
+  const t = new Date(epoch * 1000), today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const day = 864e5;
+  if (t >= today) return clock(t);
+  if (t >= today - day) return "Yesterday";
+  if (t >= today - 6 * day) return t.toLocaleDateString("en-GB", { weekday: "short" });
+  const opts = { day: "numeric", month: "short" };
+  if (t.getFullYear() !== today.getFullYear()) opts.year = "numeric";
+  return t.toLocaleDateString("en-GB", opts);
+}
+
+export function openStudio() {
+  if (view) return;
+  history.pushState({ studio: true }, "");
+  const el = document.createElement("div");
+  el.className = "detail studio";
+  el.setAttribute("role", "dialog");
+  el.innerHTML = frameHtml({ title: "Studio", label: "Computers", body: '<div class="af-list srows"></div>' });
+  document.body.append(el);
+  view = { el, host: "", drawer: frame(el.querySelector(".af-app")) };
+  el.addEventListener("click", click);
+  el.addEventListener("input", seek);
+  el.addEventListener("change", () => { dragging = false; });
+  edgeSwipe(el, back);
+  el.addEventListener("leave", back);     // the top bar's ← (viewbar.js)
+  shown = { side: "", rows: "" };
+  render();
+  load();
+}
+
+function back() {
+  if (history.state?.studio) history.back(); else shut();
+}
+addEventListener("popstate", () => { if (view && !history.state?.studio) shut(); });
+if (history.state?.studio) history.replaceState(null, "");    // a reload opens the page, not the view
+
+function shut() {
+  if (!view) return;
+  view.el.remove();
+  view = null;
+  audio.pause();      // leaving the view stops it: nothing else on the page shows it playing
+}
+
+// MARK: The list
+
+function sideHtml() {
+  const row = (host, label, count) => `<button class="af-row${view.host === host ? " on" : ""}" data-host="${esc(host)}">
+    ${glyph(host ? "monitor" : "keyboard-music")}<span>${esc(label)}</span><b>${count || ""}</b></button>`;
+  const hosts = [...new Set(data.songs.map(s => s.host))].sort();
+  return row("", "All songs", data.songs.length) + (hosts.length > 1 ? `<div class="af-sec">Computers</div>` +
+    hosts.map(h => row(h, h, data.songs.filter(s => s.host === h).length)).join("") : "");
+}
+
+function rowsHtml() {
+  if (!data.loaded) return `<div class="af-empty">Loading…</div>`;
+  if (data.error) return `<div class="af-empty">${esc(data.error)}</div>`;
+  const list = data.songs.filter(s => !view.host || s.host === view.host);
+  if (!list.length) {
+    return `<div class="af-empty">No songs yet. Studio puts a song here a minute after it is saved, with Sync songs
+      to Hub on in its songs (⌘O).</div>`;
+  }
+  const many = data.hosts > 1 && !view.host;
+  return list.map(s => {
+    const on = s.id === playing, play = on && !audio.paused;
+    const sub = [length(s.seconds), many ? s.host : ""].filter(Boolean).join(" · ");
+    return `<div class="af-item srow${on ? " on" : ""}" data-id="${esc(s.id)}">
+      <button class="splay" aria-label="${play ? "Pause" : "Play"} ${esc(s.name)}">${glyph(play ? "pause" : "play")}</button>
+      <span class="af-t"><b>${esc(s.name)}</b><span>${esc(sub || " ")}</span>
+      ${on ? `<span class="sseek"><input type="range" class="spos" min="0" max="${Math.max(1, Math.round((s.seconds || audio.duration || 1) * 10))}"
+        value="${Math.round(audio.currentTime * 10)}" aria-label="Position"><span class="stime">${length(audio.currentTime)}</span></span>` : ""}</span>
+      <span class="swhen">${esc(when(s.changed))}</span></div>`;
+  }).join("");
+}
+
+let shown = { side: "", rows: "" };
+function render() {
+  if (!view) return;
+  const { el } = view;
+  const side = sideHtml(), rows = rowsHtml();
+  if (side !== shown.side) el.querySelector(".af-rows").innerHTML = side;
+  if (rows !== shown.rows && !dragging) el.querySelector(".srows").innerHTML = rows;
+  shown = { side, rows: dragging ? shown.rows : rows };
+  const n = data.songs.filter(s => !view.host || s.host === view.host).length;
+  setHead(el, esc(view.host || "All songs"), data.loaded && !data.error ? `${n} song${n === 1 ? "" : "s"}` : "");
+  linkTrouble(el, data.error && `Studio: ${data.error}`, !!data.error);
+}
+
+// The playing row's bar and time follow the player without drawing the list again
+function tick() {
+  if (!view || dragging) return;
+  const bar = view.el.querySelector(".spos"), time = view.el.querySelector(".stime");
+  if (bar) bar.value = Math.round(audio.currentTime * 10);
+  if (time) time.textContent = length(audio.currentTime);
+}
+audio.addEventListener("timeupdate", tick);
+for (const e of ["play", "pause", "ended", "loadedmetadata"]) audio.addEventListener(e, render);
+audio.addEventListener("error", () => { if (playing) { playing = null; render(); } });
+
+function toggle(id) {
+  const song = data.songs.find(s => s.id === id);
+  if (!song) return;
+  if (playing === id) {
+    if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+    return;
+  }
+  playing = id;
+  audio.src = song.url;
+  audio.play().catch(() => {});
+  render();
+}
+
+function seek(e) {
+  if (!e.target.classList.contains("spos")) return;
+  dragging = true;
+  audio.currentTime = e.target.value / 10;
+  const time = view.el.querySelector(".stime");
+  if (time) time.textContent = length(audio.currentTime);
+}
+
+function click(e) {
+  if (!view) return;
+  if (e.target.closest(".af-head [data-back]")) return back();
+  if (e.target.closest(".af-menu, .af-scrim")) return;     // the drawer's (appframe.js)
+  const nav = e.target.closest(".af-row[data-host]");
+  if (nav) { view.host = nav.dataset.host; view.drawer(false); return render(); }
+  if (e.target.closest(".sseek")) return;                  // the bar: a drag, not a tap on the row
+  const row = e.target.closest(".srow");
+  if (row) toggle(row.dataset.id);
+}
+
+setInterval(() => {
+  if (view && document.visibilityState === "visible" && Date.now() - lastLook >= LOOK_MS) { lastLook = Date.now(); load(); }
+}, 1000);

@@ -29,6 +29,7 @@ import pushwatch
 import sharedjs
 import sleepwatch
 import state
+import studioview
 import tailserve
 import taskruns
 import webfiles
@@ -140,6 +141,12 @@ class Handler(BaseHTTPRequestHandler):
             # what Deck plays, the Deck view's library, search, queue and speakers, covers (deckapi.py)
             code, body, ctype = self.state.deck.get(parts[2:], parse_qs(self.path.partition("?")[2]))
             return self._cover(body, ctype) if ctype else self._send(code, body)
+        if parts[:2] == ["api", "studio"]:
+            # the Studio view's songs, every computer's from the Hub's folder, and one to play (studioview.py, #5328)
+            if len(parts) == 2:
+                return self._send(200, studioview.demo(time.time()) if self.state.demo else studioview.songs())
+            path = studioview.file(parts[2:])
+            return media.send(self, path, "audio/mp4") if path else self._send(404, {"error": "No such song"})
         if parts == ["api", "tasks"] and self.state.taskview:
             # the Tasks view's (taskview.py); ?since=VERSION answers {same: true} when nothing changed
             since = (parse_qs(self.path.partition("?")[2]).get("since") or [None])[0]

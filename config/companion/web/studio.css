@@ -1,0 +1,11 @@
+/* Studio's songs (studio.js, #5328): the apps' frame's rows (appframe.css), with a round play/pause button before the
+   name and, on the song playing, a position bar under it */
+.srow { cursor: pointer; }
+.splay { flex: none; width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--hover); color: var(--title);
+         display: grid; place-items: center; font-size: 18px; }
+.srow.on .splay { background: var(--primary); color: var(--bg); }
+.swhen { flex: none; align-self: flex-start; padding-top: 4px; font-size: var(--fs-body); color: var(--muted); }
+.sseek { display: flex; align-items: center; gap: 10px; }
+.sseek input { flex: 1; min-width: 0; height: 28px; margin: 0; accent-color: var(--primary); }
+.stime { flex: none; min-width: 3.2em; text-align: right; font-size: var(--fs-small); color: var(--dim);
+         font-variant-numeric: tabular-nums; }

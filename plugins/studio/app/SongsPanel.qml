@@ -8,6 +8,7 @@ import qs.kit
 // Each song has Rename, Duplicate and Move to Trash, in its right click's menu and on the kit's keys (#5301):
 // SongFiles.qml does them. The open song's row is filled; the keys' cursor is the picked row. At the kit's larger sizes,
 // as the transport bar (#5316): a heading, large buttons, taller rows in the main text's size, the menu's rows too.
+// Under the list, Sync songs to Hub (HubSync.qml, #5328).
 AppPanel {
     id: panel
     property var songs: []
@@ -16,6 +17,9 @@ AppPanel {
     property int cursor: -1
     property int editing: -1                 // the row being renamed in place
     property string wanted: ""               // a song to put the cursor on once the list has it (a copy, a rename)
+    property bool hubOn: false               // Sync songs to Hub (HubSync.qml, #5328)
+    property bool hubSet: false
+    signal hubToggled(bool on)
     signal open(string path)
     signal newSong()
     signal demoSong()
@@ -151,6 +155,27 @@ AppPanel {
                 onTapped: ev => { panel.cursor = row.index; panel.menuAt(row, ev.position, row.modelData) }
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
+        }
+    }
+    // Sync songs to Hub (#5328): each song as AAC on the Hub a minute after its edits, for Companion's Studio view
+    Row {
+        spacing: 12
+        width: parent.width
+        AppCheck {
+            id: hubCheck
+            c: panel.c
+            label: "Sync songs to Hub"
+            on: panel.hubOn
+            onToggled: panel.hubToggled(on)
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - hubCheck.width - parent.spacing
+            elide: Text.ElideRight
+            text: panel.hubOn ? (panel.hubSet ? "Play them in Companion" : "No Hub set up: they wait in this computer's Hub folder")
+                              : (panel.hubSet ? "Off: this computer's songs aren't on the Hub" : "With a Hub, play them in Companion")
+            font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.faint
         }
     }
     // The i-th song's menu, as a right click at its middle gives it: for checks and pictures over IPC (shell.qml)

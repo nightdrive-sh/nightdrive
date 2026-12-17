@@ -18,7 +18,7 @@ import { hostName, onOff } from "./off.js";
 import { tasksTile } from "./tiletasks.js";
 import { todayTile } from "./tiletoday.js";
 import { deckTile } from "./tiledeck.js";
-import { sessions, askCard, inboxCard, notesCard, desktopCard, needCount } from "./tilecards.js";
+import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
 
 export { needCount };
@@ -27,7 +27,7 @@ const left = document.querySelector(".left");
 const box = left.querySelector("section.home");
 
 // In order: the tall ones first, then the low ones
-const TILES = [tasksTile, todayTile, deckTile, sessions, askCard, inboxCard, notesCard, desktopCard];
+const TILES = [tasksTile, todayTile, deckTile, sessions, askCard, inboxCard, notesCard, desktopCard, studioCard];
 const VIEWS = TILES.filter(t => t.app && !t.open);
 
 // The tiles drawn: those whose plugin the computer has. Before the state says (no `plugins`: not heard yet, or an
@@ -35,17 +35,32 @@ const VIEWS = TILES.filter(t => t.app && !t.open);
 // `when`: a tile only some clients have (Desktop: the app's)
 const present = () => TILES.filter(t => (!t.plugin || (store.state?.plugins || []).includes(t.plugin)) && (!t.when || t.when()));
 
+// Each low card's span in the six columns where the home is wide (home.css): two in a row up to six cards, past that
+// three in a row, the rows as even as they go and the shorter ones first, so Now playing (the first, with its
+// buttons) keeps a half row: seven are 2 + 2 + 3, eight 2 + 3 + 3
+export function lowSpans(n) {
+  if (n <= 6) return Array(n).fill(3);
+  const rows = Math.ceil(n / 3), out = [];
+  for (let r = 0; r < rows; r++) {
+    const k = Math.floor(n / rows) + (r >= rows - n % rows ? 1 : 0);
+    for (let i = 0; i < k; i++) out.push(6 / k);
+  }
+  return out;
+}
+
 let drawn = "";
 function draw(list) {
   const tall = list.filter(t => t.size === "tall"), low = list.filter(t => t.size === "low");
   // a lone tall tile takes the row; on a phone a lone last low card does (home.css .odd), Now playing always
   const rest = low.filter(t => t.id !== "deck");
   box.classList.toggle("has-tall", tall.length > 0);
+  const spans = lowSpans(low.length);
   box.innerHTML = list.map(t => {
     const cls = ["tile", t.size, t.computer && "needs-computer", t.size === "tall" && tall.length % 2 && t === tall.at(-1) && "lone",
                  rest.length % 2 && t === rest.at(-1) && "odd", t.id === "deck" && "deck"].filter(Boolean).join(" ");
     const tap = t.app ? ` role="button" tabindex="0" data-app="${t.app}" aria-label="${esc(t.name)}"` : "";
-    return `<div class="${cls}" data-tile="${t.id}"${tap}>${t.html()}</div>`;
+    const wide = t.size === "low" ? ` style="--wide:${spans[low.indexOf(t)]}"` : "";
+    return `<div class="${cls}" data-tile="${t.id}"${tap}${wide}>${t.html()}</div>`;
   }).join("");
 }
 
@@ -116,7 +131,7 @@ box.addEventListener("keydown", e => {
 });
 addEventListener("popstate", () => {
   // a session's view or the Inbox closing leaves the app's step: its view stays
-  if (history.state?.detail || history.state?.inbox || history.state?.notes || history.state?.ask) return;
+  if (history.state?.detail || history.state?.inbox || history.state?.notes || history.state?.ask || history.state?.studio) return;
   show(history.state?.app || "home");
 });
 // A reload opens the home, as opening the app does: the app's step is left as nothing to go back to

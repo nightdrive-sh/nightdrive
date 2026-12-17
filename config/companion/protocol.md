@@ -408,6 +408,20 @@ runs). `404` for all of them without the Deck plugin. The demo has a made-up lib
   image from Spotify's CDN only and the last 200 kept; `covers.json` isn't written here.
 - The speaker and the volume are the computer's sound output, the same as the Sound menu's: Deck plays through it.
 
+## Studio
+
+The Studio view (`web/studio.js`, #5328) lists the songs Studio exported for the Hub (`plugins/studio/app/songsync.py`)
+from the Hub's folder on this computer (`lib/studioview.py`), every computer's, and plays one in the page's `<audio>`.
+The home's Studio card is there with the Studio plugin on (the state's `plugins`). The demo lists made-up songs.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/studio` | `{ songs: [{ id, name, host, seconds, changed, url }], hosts }`, newest first: `id` is `HOST/NAME`, `changed` when the song last changed (epoch s), `url` its file |
+| `GET /api/studio/HOST/NAME.m4a` | the song's AAC, in byte ranges as media.py serves (`206`); `404` for anything but one file in one computer's folder |
+
+- A song is listed by its `NAME.json` and only with its `.m4a` beside it; names are checked (no dots first, no `/`,
+  no link out of the folder), as any device of the person's may write there.
+
 ## Ask Claude
 
 The desktop's Ask Claude (`hypr/scripts/ask-claude`, docs/claude.md), in the home's Ask Claude tile and its view

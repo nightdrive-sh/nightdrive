@@ -3,10 +3,12 @@
 .left > .sessions { flex: 1; min-height: 0; }
 body:not(.app-sessions) .left > .sessions { display: none; }
 section.home { display: none; }
-/* Two columns: the tall tiles' row fills what the low rows (88 px each) leave, at least 280 px, else the grid scrolls */
+/* Two columns: the tall tiles' row fills what the low rows (88 px each) leave, at least 280 px, else the grid scrolls.
+   The grid has six, so a row holds two tiles (span 3) or three (span 2): past six low cards (Studio, Desktop) a wide
+   home puts them three in a row (home.js lowSpans, #5328), keeping as many rows and the home on one screen */
 body.at-home section.home, .left:has(> .swiping) > section.home {
-  flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 88px;
-  gap: 16px; overflow-y: auto; align-content: stretch;
+  flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 88px;
+  gap: 16px; overflow-y: auto; align-content: stretch; container-type: inline-size;
 }
 section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
 /* Swiped back (swipe.js): the view slides off its column over the tiles, which wait under it where they will be */
@@ -17,7 +19,12 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
         color: var(--dim); position: relative; }
 .tile[data-app] { cursor: pointer; }
 .tile[data-app]:active { filter: brightness(1.15); }
-.tile.lone { grid-column: span 2; }
+.tile.tall { grid-column: span 3; }
+.tile.lone { grid-column: span 6; }
+.tile.low { grid-column: span 3; }
+@container (min-width: 720px) {
+  .tile.low { grid-column: span var(--wide, 3); }
+}
 
 /* Tall: a head with a dot, the title in capitals and a chip; the body (each tile's own); a line at the foot */
 .tile.tall { display: flex; flex-direction: column; padding: 14px 16px 16px; overflow: hidden; }
@@ -96,10 +103,11 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
   body.at-home section.home, .left:has(> .swiping) > section.home { grid-auto-rows: max-content; gap: 12px; align-content: start; }
   section.home.has-tall { grid-template-rows: none; }
   .tile { border-radius: 16px; }
-  .tile.tall { grid-column: span 2; min-height: 180px; }
+  .tile.tall { grid-column: span 6; min-height: 180px; }
+  .tile.low { grid-column: span 3; }
   .tile.low { --ic: 44px; min-height: 72px; padding: 10px 14px; column-gap: 12px; }
   .tile.deck { --ic: 56px; }
-  .tile.deck, .tile.low.odd { grid-column: span 2; }
+  .tile.deck, .tile.low.odd { grid-column: span 6; }
   .tile-ic { left: 14px; border-radius: 11px; }
   /* Tasks' rows (#4283): the tile as high as its first five, the head's chip counting them all */
   .tile.tall .tile-body { flex: none; overflow: visible; }

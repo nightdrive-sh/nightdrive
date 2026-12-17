@@ -114,6 +114,9 @@ ShellRoot {
             function effectChain(name: string): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.chain(name) }
             function pickEffect(j: int): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.current = j }
             // Frame times and the engine's messages over a span (FramePerf.qml, #5317)
+            // The Hub's songs (HubSync.qml, #5328): the switch, and a run now rather than a minute after the last save
+            function hubSync(): string { const h = win.findNamed(studio, "hubSync"); return h ? JSON.stringify({ on: h.on, hubSet: h.hubSet, pending: h.pending, last: h.last }) : "{}" }
+            function hubSyncNow(): void { const h = win.findNamed(studio, "hubSync"); if (h) h.now() }
             function perfStart(): void { perf.start() }
             function perfStop(): string { return JSON.stringify(perf.stop()) }
             function perfEdits(n: int): string { return JSON.stringify(perf.edits(studio.songModel, n)) }
