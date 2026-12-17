@@ -3,13 +3,17 @@
 // process allowed it (RLIMIT_RTPRIO, `ulimit -r`, which is 0 on a desktop by default); otherwise rtkit grants it, as it
 // does PipeWire's own threads, to a process that has capped how long a real-time thread may run without blocking
 // (RLIMIT_RTTIME, at most rtkit's RTTimeUSecMax): a thread stuck in a loop is then stopped by the kernel rather than
-// freezing the core. The audio thread waits for the sound card between callbacks, so it never comes near the cap.
+// freezing the core. The audio thread waits for the sound card between callbacks, so it never comes near the cap; but it
+// can stop waiting (a sound card gone makes cpal's ALSA thread poll in a loop, a song too heavy for the CPU leaves it
+// always behind), and at the hard limit the kernel kills the whole engine, an export under way with it. So the soft
+// limit is half the hard one, and its SIGXCPU puts the thread back at normal priority: it plays on as it did before
+// #5324, the watchdog (serve.rs) starts the engine again for a sound card gone, and `stats` says `realtime` 0.
 //
 // The callback can't ask itself (rtkit is a D-Bus call, through `busctl`, which spawns and waits): it only says which
 // thread it is, once, and a helper thread asks for it. A machine without rtkit plays on at normal priority, said once
 // on stderr (the window logs it) and in `stats` (`realtime`: 0).
 use std::process::Command;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -21,6 +25,10 @@ const WAIT: Duration = Duration::from_secs(10);
 /// rtkit's own defaults, should its properties not be readable
 const RTKIT_MAX_PRIORITY: i32 = 20;
 const RTKIT_RTTIME_USEC: u64 = 200_000;
+
+/// The thread made real-time, for the SIGXCPU handler, and whether it has put it back
+static RT_TID: AtomicI32 = AtomicI32::new(0);
+static DEMOTED: AtomicBool = AtomicBool::new(false);
 
 /// The audio thread's id, set once by its first callback (0: not yet), and the outcome: -1 still asking, 0 normal
 /// priority, else the real-time priority it runs at
@@ -42,6 +50,15 @@ impl Request {
         if self.tid.load(Ordering::Relaxed) == 0 {
             // SAFETY: gettid has no preconditions
             self.tid.store(unsafe { libc::gettid() }, Ordering::Relaxed);
+        }
+    }
+
+    /// The priority it runs at now: 0 once SIGXCPU has put it back
+    pub fn priority(&self) -> i32 {
+        if DEMOTED.load(Ordering::Relaxed) {
+            0
+        } else {
+            self.priority.load(Ordering::Relaxed)
         }
     }
 }
@@ -84,13 +101,23 @@ fn promote_when_ready(req: Arc<Request>) {
             Err(e) => {
                 req.priority.store(0, Ordering::Relaxed);
                 eprintln!("nightstudio-engine: the audio thread plays at normal priority: {e}");
+                return;
             }
         }
+        // Said once on stderr should it be put back (the handler itself may not print)
+        while !DEMOTED.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_secs(1));
+        }
+        eprintln!("nightstudio-engine: the audio thread ran without a pause too long: back at normal priority");
     });
 }
 
 /// SCHED_RR for thread `tid` of this process: directly where the process may, else through rtkit
 fn promote(tid: i32) -> Result<i32, String> {
+    RT_TID.store(tid, Ordering::Relaxed);
+    on_xcpu_demote()?;
+    // Capped on either way: SIGXCPU is what puts a thread that stopped waiting back
+    cap_rttime(RTKIT_RTTIME_USEC)?;
     if set_rr(tid, PRIORITY).is_ok() {
         return Ok(PRIORITY);
     }
@@ -126,7 +153,34 @@ fn set_rr(tid: i32, prio: i32) -> Result<(), i32> {
     }
 }
 
-/// RLIMIT_RTTIME at most `usec`, soft and hard, as rtkit asks before it grants anything; a lower one is kept
+/// SIGXCPU (RLIMIT_RTTIME's soft limit reached) puts the real-time thread back at normal priority, rather than end the
+/// engine as its default action would
+fn on_xcpu_demote() -> Result<(), String> {
+    extern "C" fn demote(_: libc::c_int) {
+        let tid = RT_TID.load(Ordering::Relaxed);
+        if tid != 0 {
+            let param = libc::sched_param { sched_priority: 0 };
+            // RESET_ON_FORK kept: rtkit sets it, and only a privileged process may clear it (EPERM otherwise).
+            // SAFETY: a syscall, safe in a signal handler; param lives on the handler's stack through it
+            let r = unsafe { libc::sched_setscheduler(tid, libc::SCHED_OTHER | libc::SCHED_RESET_ON_FORK, &param) };
+            if r == 0 {
+                DEMOTED.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+    // SAFETY: a zeroed sigaction is valid; the handler only uses atomics and a syscall
+    let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
+    sa.sa_sigaction = demote as extern "C" fn(libc::c_int) as libc::sighandler_t;
+    sa.sa_flags = libc::SA_RESTART;
+    // SAFETY: sa is filled in; the old action isn't wanted
+    if unsafe { libc::sigaction(libc::SIGXCPU, &sa, std::ptr::null_mut()) } != 0 {
+        return Err(format!("sigaction SIGXCPU: {}", std::io::Error::last_os_error()));
+    }
+    Ok(())
+}
+
+/// RLIMIT_RTTIME at most `usec` hard and half that soft, as rtkit asks before it grants anything (hard at most its
+/// RTTimeUSecMax); a lower one is kept. The soft limit's SIGXCPU comes first and puts the thread back (on_xcpu_demote).
 fn cap_rttime(usec: u64) -> Result<(), String> {
     let mut lim = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
     // SAFETY: lim is a valid rlimit to fill
@@ -134,6 +188,7 @@ fn cap_rttime(usec: u64) -> Result<(), String> {
         return Err("getrlimit failed".into());
     }
     let (cur, max) = capped(lim.rlim_cur, lim.rlim_max, usec as libc::rlim_t);
+    let cur = cur.min(max / 2);
     let lim = libc::rlimit { rlim_cur: cur, rlim_max: max };
     // SAFETY: as above; lowering a limit needs no privilege
     if unsafe { libc::setrlimit(libc::RLIMIT_RTTIME, &lim) } != 0 {
@@ -165,6 +220,32 @@ fn value_of(busctl: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sigxcpu_puts_the_thread_back_rather_than_end_the_engine() {
+        // A thread at normal priority stands in for the real-time one: SIGXCPU's default action would end this test
+        // process; handled, it sets the thread SCHED_OTHER and says so
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let t = std::thread::spawn(move || {
+            // With RESET_ON_FORK, as rtkit's threads have it: a handler that tried to clear it would get EPERM
+            let param = libc::sched_param { sched_priority: 0 };
+            // SAFETY: as Request::here and set_rr
+            unsafe { libc::sched_setscheduler(0, libc::SCHED_OTHER | libc::SCHED_RESET_ON_FORK, &param) };
+            tx.send(unsafe { libc::gettid() }).unwrap();
+            let _ = wait.recv();
+        });
+        RT_TID.store(rx.recv().unwrap(), Ordering::Relaxed);
+        on_xcpu_demote().unwrap();
+        // SAFETY: raise has no preconditions
+        assert_eq!(unsafe { libc::raise(libc::SIGXCPU) }, 0);
+        assert!(DEMOTED.load(Ordering::Relaxed));
+        let r = Request::default();
+        r.priority.store(PRIORITY, Ordering::Relaxed);
+        assert_eq!(r.priority(), 0);
+        go.send(()).unwrap();
+        t.join().unwrap();
+    }
 
     #[test]
     fn busctls_answer_is_read() {

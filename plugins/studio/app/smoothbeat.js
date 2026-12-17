@@ -12,6 +12,8 @@ var MIN_SPAN = 0.15    // and only once they span this much; before that the las
 var AHEAD = 0.1        // at most this far past the last pos (it may be late, or playing may have stopped)
 var PULL = 0.08        // the drawn beat closes on where the song is with this time constant
 var JUMP = 0.25        // a pos this many beats from where the song was expected to be is a jump, drawn at once
+var BACK = 0.1         // and one this far behind it (← a grid step while playing): never drawn back otherwise
+var LATE = 0.06        // a pos handled this late (a busy window) is behind by as much, and isn't one
 
 function make() {
     return { playing: false, beat: 0, at: 0, rate: 0, seen: [], shown: 0, drawnAt: 0 }
@@ -24,7 +26,8 @@ function expected(s, now) {
 
 // A pos came (or the marker moved, stopped): beat at now
 function heard(s, beat, playing, now) {
-    const jumped = !s.playing || !playing || Math.abs(beat - expected(s, now)) > Math.max(JUMP, s.rate * 0.25)
+    const off = beat - expected(s, now)
+    const jumped = !s.playing || !playing || off > Math.max(JUMP, s.rate * 0.25) || off < -Math.max(BACK, s.rate * LATE)
     if (jumped) {
         // The pace is kept across a jump: the loop coming round plays on at the same tempo
         s.seen = []

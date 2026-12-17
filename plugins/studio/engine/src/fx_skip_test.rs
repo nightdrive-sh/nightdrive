@@ -111,6 +111,36 @@ fn a_chain_runs_until_its_tail_has_rung_out() {
 }
 
 #[test]
+fn the_longest_delay_rings_out_before_it_is_skipped() {
+    // Time 4 beats at 60 BPM, Feedback all the way: echoes 4 s apart for minutes (a cap at two minutes cut them off
+    // at −27 dB, review). Compared as it plays, block by block, with the chain run all through.
+    let tempo = 60.0;
+    let s = [FxSetting { kind: FxKind::Delay, on: true, knobs: [1.0, 1.0, 1.0, 0.0, 0.5] }];
+    let quiet = fx_chain::quiet_secs(&s, tempo);
+    assert!(quiet > 400.0, "{quiet}");
+    let (mut a, mut b) = (FxChain::new(&s, SR, tempo), FxChain::new(&s, SR, tempo));
+    b.skips = false;
+    let note = sound(0.5);
+    let blocks = ((quiet + 3.0) * SR as f64) as usize / BLOCK;
+    let (mut worst, mut idle) = (0f32, 0);
+    let (mut al, mut ar, mut bl, mut br) = ([0f32; BLOCK], [0f32; BLOCK], [0f32; BLOCK], [0f32; BLOCK]);
+    for i in 0..blocks {
+        for j in 0..BLOCK {
+            let x = note.get(i * BLOCK + j).copied().unwrap_or(0.0);
+            (al[j], ar[j], bl[j], br[j]) = (x, -x, x, -x);
+        }
+        a.process(&mut al, &mut ar, tempo);
+        b.process(&mut bl, &mut br, tempo);
+        idle += a.idle() as usize;
+        for j in 0..BLOCK {
+            worst = worst.max((al[j] - bl[j]).abs()).max((ar[j] - br[j]).abs());
+        }
+    }
+    assert!(idle > 0, "never idle");
+    assert!(worst <= SAME, "{worst} from the chain run all through");
+}
+
+#[test]
 fn a_knob_turned_while_quiet_is_run_through() {
     let k = FxKind::Chorus.defaults();
     let s = [FxSetting { kind: FxKind::Chorus, on: true, knobs: k }];

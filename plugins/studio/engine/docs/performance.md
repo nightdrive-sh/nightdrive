@@ -58,7 +58,9 @@ row again on each edit (the knob's 4.9 ms, more than a frame at 120 Hz, were mos
 
 The audio thread asks for real-time priority (SCHED_RR 10, below PipeWire's own 20): straight from the kernel where the
 process may (`ulimit -r`), else through rtkit, as PipeWire's threads get theirs (src/rt.rs). `stats` says what it got
-(`realtime`). Besides keeping a busy process off it, a real-time thread runs the CPU at its full clock (schedutil), so
+(`realtime`). A thread that stops waiting for the sound card (a card gone, a song too heavy for the CPU) is put back at
+normal priority after 100 ms of running without a pause (RLIMIT_RTTIME's soft limit), before the kernel's hard limit
+would end the engine. Besides keeping a busy process off it, a real-time thread runs the CPU at its full clock (schedutil), so
 each callback is over sooner and the core sleeps longer. `bench --live` on the efficiency cores (`taskset -c 0-3`):
 
 | The bench song, live, E cores | Normal priority (`STUDIO_RT=0`) | Real-time (`STUDIO_RT=1`) |

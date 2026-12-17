@@ -59,7 +59,7 @@ impl Health {
             "load": if played_ns > 0.0 { busy as f64 / played_ns } else { 0.0 },
             "over": get(&self.over),
             "errors": get(&self.errors),
-            "realtime": self.rt.priority.load(Ordering::Relaxed),
+            "realtime": self.rt.priority(),
         })
     }
 }

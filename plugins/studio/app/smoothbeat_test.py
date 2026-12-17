@@ -35,6 +35,7 @@ function sim(secs, events) {
         while (ev < events.length && events[ev][0] <= t) {
             const e = events[ev++][1]
             if (e === "loop") { base = 0; origin = events[ev - 1][0] }
+            else if (e.back) { base = truth(events[ev - 1][0]) - e.back; origin = events[ev - 1][0] }
             else if (e === "stop") { playing = false; base = truth(events[ev - 1][0]); origin = events[ev - 1][0] }
             else { base = truth(events[ev - 1][0]); origin = events[ev - 1][0]; bps = e.bps }
             heard(s, playing ? truth(events[ev - 1][0]) : 3, playing, events[ev - 1][0])
@@ -87,6 +88,15 @@ class SmoothBeat(unittest.TestCase):
         # A new tempo is followed within two seconds
         late = [f for f in frames if f[0] > 5.6]
         self.assertLess(max(abs(d - t) for _, d, t in late), 0.05)
+
+    def test_a_grid_step_back_while_playing_is_drawn_back(self):
+        # ← moves the marker a 16th (#5354) and playback locates there: the playhead steps back with it (review)
+        frames = run('sim(3, [[2.0, {"back": 0.25}]])')
+        before = next(f for f in reversed(frames) if f[0] < 2.0)
+        at = next(f for f in frames if f[0] >= 2.0 + 1 / 30 + 0.02)
+        # Drawn back, under where it was a few frames before, and on the song (never back, it would have stood still)
+        self.assertLess(at[1], before[1], (before, at))
+        self.assertLess(abs(at[1] - at[2]), 0.03, at)
 
     def test_stopped_it_shows_the_marker(self):
         frames = run('sim(3, [[2.0, "stop"]])')
