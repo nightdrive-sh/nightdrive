@@ -153,3 +153,18 @@ function repeat(notes, key, t0, t1, grid, beats) {
     for (var k = 0; k < add.length; k++) sel.push(notes.length + k)
     return { notes: notes.concat(add), sel: sel }
 }
+
+// The wheel over a note (#5366): the notes at idx with d added to each one's velocity, kept within 1–127, the others
+// as they were. Each note gets the same amount, so a chord's loud and soft notes keep their difference until one meets
+// an end.
+function addVel(notes, idx, d) {
+    var out = notes.slice()
+    for (var j = 0; j < idx.length; j++) {
+        var i = idx[j]
+        if (i < 0 || i >= out.length) continue
+        var m = copyNote(out[i])
+        m.vel = Math.max(1, Math.min(127, Math.round(m.vel + d)))
+        out[i] = m
+    }
+    return out
+}

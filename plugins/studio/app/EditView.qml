@@ -36,6 +36,8 @@ Item {
         marker: view.studio.marker
         onCommit: notes => view.song.setNotes(view.song.picked, notes, true)
         onCommitLinked: t => view.song.setLinked(view.song.picked, t)
+        onGestureBegin: view.song.beginGesture()
+        onGestureEnd: view.song.endGesture()
         onMessage: text => view.studio.say(text)
         onAudition: (key, vel) => view.studio.audition(key, vel)
         onSeek: b => view.studio.seek(b)

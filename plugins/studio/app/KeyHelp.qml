@@ -11,6 +11,7 @@ QtObject {
             ["{Drag a note}", "Move it; its right end: longer or shorter"],
             ["{⌥ click}", "Draw a chord from the scale on the note, selected (drag to move it)"],
             ["{⇧ drag}", "Repeat the note a grid step along its row (hi-hats, a bass line); back takes them off"],
+            ["{Scroll on a note}", "Its velocity, 4 a notch (⇧ 1); on a selected one, every selected note's"],
             ["{Right drag}", "Erase what it passes (a double click erases one)"],
             ["{Scroll, ⇧ scroll}", "Up and down, left and right"],
             ["{Ctrl scroll}  +  −", "Zoom"],

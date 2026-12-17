@@ -46,6 +46,8 @@ Item {
     signal commitLinked(var track)          // the track's notes, patterns and regions at once (RollRegions)
     signal message(string text)             // a word for the window's message line (a linked paste that can't go there)
     signal audition(int key, int vel)
+    signal gestureBegin()                   // a wheel's turn of velocities is one undo step (VelocityWheel, Song.beginGesture)
+    signal gestureEnd()
     signal seek(real beat)
     signal setLoop(real start, real end)
 
@@ -58,6 +60,8 @@ Item {
     readonly property real fitPpb: Math.max(8, (flick.width - 12) / Math.max(1, beats))
     readonly property real ppb: fitPpb * zoom
     readonly property real viewX: flick.contentX   // the view's scroll, for the sections over it (SectionStrip)
+    readonly property real viewY: flick.contentY
+    readonly property var velocity: velWheel        // the wheel's velocity turns, for checks (VelocityWheel.test)
     readonly property real minLen: grid
 
     // The notes being worked on: the track's, or the copy a drag is changing
@@ -327,8 +331,11 @@ Item {
                 roll.commit(roll.work)
                 changed = false
             }
-            onWheel: w => roll.wheelAt(w.x, w.y, w.angleDelta, w.modifiers)
+            // Over a note the wheel sets its velocity (VelocityWheel), elsewhere it scrolls or zooms
+            onWheel: w => { if (!velWheel.turn(w.x, w.y, w.angleDelta, w.modifiers)) roll.wheelAt(w.x, w.y, w.angleDelta, w.modifiers) }
         }
+
+        VelocityWheel { id: velWheel; roll: roll; z: 1 }
 
         // The linked copies' tabs, over the pencil so a click on one is the tab's
         RollRegions {

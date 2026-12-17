@@ -56,6 +56,8 @@ ShellRoot {
             function chord(t: real, key: int): bool { return studio.pianoRoll.testChord(t, key) }
             // A Shift drag's repeated note on key's row from beat t0 to t1, let go when done (#5326): false when it can't
             function repeat(t0: real, t1: real, key: int, done: bool): bool { return studio.pianoRoll.testRepeat(t0, t1, key, done) }
+            // The wheel turned n notches over the note at (beat, key), ⇧ held or not (#5366); hold leaves its tip shown
+            function wheelNote(t: real, key: int, n: int, shift: bool, hold: bool): bool { return studio.pianoRoll.velocity.test(t, key, n, shift, hold) }
             function selected(): string { return JSON.stringify(studio.pianoRoll.sel) }
             // Linked copies (#5323): ⌘C, ⌘V (linked) and ⌘⌥V (plain) at the marker, u, and a region's menu
             function copyNotes(): void { studio.pianoRoll.copySelected() }

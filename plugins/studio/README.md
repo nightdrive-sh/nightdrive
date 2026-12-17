@@ -13,6 +13,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | Drag a note | Move it. Drag its right end to make it longer or shorter |
 | ⇧ drag | Repeat a note on every grid step along its row, one step long: a hi-hat row or a bass line in one drag. Dragging back takes them off; steps where the note already sounds are skipped, and the new notes come selected. On a drum track any drag paints a hit on every step it passes |
 | Alt click | Draw a triad on the note from the song's scale: in C major a click on D gives D F A (D minor), without a scale a major one. It comes selected, so the same drag moves it |
+| Scroll on a note | Its velocity (1–127), 4 a notch, ⇧ 1; on a selected note every selected note's by the same amount. A tip shows it while you turn, the note plays once you stop, and one turn is one Undo. A scroll begun off the notes stays a scroll |
 | Right drag | Erase what it passes. A double click erases one note |
 | Ctrl drag, middle drag | Select the notes in a box. Ctrl click or middle click selects a note or takes it out, ⌘A selects every note on the track, `Esc` or a click on the empty grid lets them go |
 | Selected notes | Drag one to move them all. ← → move them a grid step, ↑ ↓ a step in the scale, ⇧↑ ⇧↓ an octave. `Delete` or ⌫ deletes them, ⌘C ⌘V copy and paste at the marker, ⌘D duplicates them right after themselves |
