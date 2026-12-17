@@ -4,7 +4,8 @@ import "clips.js" as Clips
 // An audio track's clips, painted (#5318): the grid as the roll's, and each clip a block in the track's colour with its
 // waveform (the loudest sample of each pixel's stretch, mirrored round the middle), its file's name at its top. As the
 // roll's canvas it is only as big as the view and paints the part scrolled to, so a long take costs no more than a
-// short one. A clip whose waveform hasn't come yet is drawn without it.
+// short one. A clip whose waveform hasn't come yet is drawn without it. Behind them the other tracks' notes, faint in
+// their own colours as the roll draws them, high notes high: a take can be lined up with the song around it.
 Canvas {
     id: cv
     required property QtObject c
@@ -20,6 +21,7 @@ Canvas {
     property real viewX: 0
     property int selected: -1
     property color tint: c.primary
+    property var ghosts: []             // the other tracks' notes, [{ notes, color }…] (Studio.qml, as the roll's)
     // The take being recorded, drawn growing from where it began to the playhead (-1: none)
     property real liveFrom: -1
     property real liveTo: -1
@@ -37,10 +39,34 @@ Canvas {
     onTintChanged: requestPaint()
     onLiveToChanged: requestPaint()
     onTempoChanged: requestPaint()
+    onGhostsChanged: requestPaint()
     Connections { target: cv.takes; function onWavesRevChanged() { cv.requestPaint() } }
 
     function shade(col, a) { return Qt.rgba(col.r, col.g, col.b, a) }
     readonly property real pad: 10
+
+    // The other tracks' notes across the lane's height, from their lowest key at the bottom to their highest at the top
+    // (the lane has no rows of its own), each a line as thick as a key's share of it, at most a roll row's.
+    readonly property real ghostAlpha: 0.1
+    function paintGhosts(ctx, x0, x1, top, bh) {
+        let lo = 128, hi = -1
+        for (const g of ghosts) for (const n of g.notes) { lo = Math.min(lo, n.key); hi = Math.max(hi, n.key) }
+        if (hi < 0) return
+        const span = hi - lo + 1
+        const kh = Math.max(2, Math.min(12, bh / span))
+        const y0 = top + (bh - kh * span) / 2       // a few keys sit in the middle, not spread over the whole lane
+        for (const g of ghosts) {
+            ctx.fillStyle = shade(g.color, ghostAlpha)
+            for (const n of g.notes) {
+                const x = n.t * ppb, nw = Math.max(3, n.len * ppb - 1)
+                if (x > x1 || x + nw < x0) continue
+                const y = y0 + (hi - n.key) * kh, nh = Math.max(1.5, kh - 1), rad = Math.min(3, nw / 2, nh / 2)
+                ctx.beginPath()
+                ctx.roundedRect(x, y, nw, nh, rad, rad)
+                ctx.fill()
+            }
+        }
+    }
 
     onPaint: {
         const ctx = getContext("2d")
@@ -67,6 +93,7 @@ Canvas {
         }
 
         const top = pad, bh = h - 2 * pad, mid = top + bh / 2
+        paintGhosts(ctx, x0, x1, top, bh)
         const k = Clips.bps(tempo)
         for (let i = 0; i < clips.length; i++) {
             const cl = clips[i]

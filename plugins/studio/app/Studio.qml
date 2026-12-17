@@ -460,6 +460,10 @@ Item {
                     track: studio.audioTrack ? studio.track : null
                     tempo: studio.project ? studio.project.tempo : 110
                     tint: studio.track ? TrackColors.of(c.primary, studio.track.id) : c.primary
+                    // Every other track's notes, the drums' too: a take is sung or played against all of them
+                    ghosts: studio.project && studio.audioTrack
+                            ? studio.project.tracks.filter((t, i) => i !== song.picked && t.kind !== "audio" && !t.mute)
+                              .map(t => ({ notes: t.notes || [], color: TrackColors.of(c.primary, t.id) })) : []
                     grid: studio.grid
                     beats: song.beats
                     beatsPerBar: studio.project ? studio.project.beatsPerBar : 4

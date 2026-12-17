@@ -26,6 +26,7 @@ Item {
     property bool armed: false
     property real inputPeak: 0
     property color tint: c.primary
+    property var ghosts: []                 // the other tracks' notes, faint behind the clips (ClipCanvas)
     property real zoom: 1
     readonly property real minZoom: 1
     readonly property real maxZoom: 64
@@ -110,6 +111,7 @@ Item {
             viewX: flick.contentX
             selected: lane.sel
             tint: lane.tint
+            ghosts: lane.ghosts
             liveFrom: lane.takes.recording && lane.armed ? lane.takes.from : -1
             liveTo: lane.takes.recording && lane.armed ? lane.playBeat : -1
         }
