@@ -85,7 +85,9 @@ Item {
             readonly property int knobsH: 92
             readonly property int timeH: 18
             readonly property int scopeH: Math.max(28, Math.min(48, (height - knobsH - timeH) * 0.18))
-            readonly property real rowH: (height - knobsH - timeH - scopeH - 6) / Rows.ROWS.length
+            // The rows apart from each other, so each reads as its own (#5364: Jari found them packed)
+            readonly property int rowGap: page.narrow ? 4 : 8
+            readonly property real rowH: (height - knobsH - timeH - scopeH - 10 - rowGap * (Rows.ROWS.length - 1)) / Rows.ROWS.length
 
             // When: the key down and up, over the lanes
             Item {
@@ -119,6 +121,7 @@ Item {
             Column {
                 y: life.timeH + life.scopeH + 6
                 width: life.width
+                spacing: life.rowGap
                 Repeater {
                     model: Rows.ROWS
                     delegate: Rectangle {
@@ -146,7 +149,7 @@ Item {
                             font.family: page.c.font; font.pixelSize: Theme.size.small; color: page.c.faint
                         }
                         RowLane {
-                            x: page.labelW; width: life.laneW - 4; height: parent.height
+                            x: page.labelW; y: 3; width: life.laneW - 4; height: parent.height - 6
                             c: page.c; m: page.m; row: lane.modelData.id; colour: lane.modelData.colour; picked: lane.on
                         }
                         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }

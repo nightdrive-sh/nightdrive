@@ -74,7 +74,7 @@ Item {
     property string panelPage: "sound"
     // The bottom panel's height: what the synth's rows need (#5364), a little more in a tall window, the roll keeping
     // the rest
-    readonly property int panelHeight: Math.round(Math.max(330, Math.min(430, height * 0.44)))
+    readonly property int panelHeight: Math.round(Math.max(330, Math.min(520, height * 0.52)))
     readonly property bool effectsPage: panelPage === "effects"
     readonly property bool mixerPage: panelPage === "mixer"
     property string pageBeforeMixer: "sound"  // where x goes back to from the Mixer
