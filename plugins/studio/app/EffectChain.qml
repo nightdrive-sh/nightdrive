@@ -5,7 +5,8 @@ import "effects.js" as Effects
 // A track's effects in the order its sound goes through them (#5299): rows as PresetList's (the picked one filled),
 // each with its switch at the right (a dot: lit on, hollow off, the name dimmed with it), and "+ Effect" under them,
 // which opens the menu of effects and chains (EffectsPanel.qml). More than fit scroll. A row dragged up or down moves
-// that effect in the chain (#5349): a line shows the gap it would land in, and the drop asks for that very place.
+// that effect in the chain (#5349): a line shows the gap it would land in, and the drop asks for that very place. A
+// right click asks for a menu (#5363): an effect's own on a row, else adding one.
 Item {
     id: chain
     required property QtObject c
@@ -15,6 +16,7 @@ Item {
     signal toggled(int j)
     signal addAsked(Item from)
     signal moved(int from, int to)       // the effect at `from` to index `to`, the others closing up
+    signal menuAsked(int j, Item item, point pos)   // a right click: on effect j, or -1 on the empty room (pos in item's)
     objectName: "effectChain"
 
     readonly property real rowHeight: 30
@@ -109,6 +111,26 @@ Item {
                 TapHandler { onTapped: chain.toggled(row.index) }
             }
         }
+    }
+
+    // A right click anywhere on the list: one area over it all, which takes only the right button, so a left click, a
+    // drag and the wheel go through to the rows and the list as before. The row under it, or -1 for the empty room.
+    MouseArea {
+        objectName: "chainMenuArea"
+        anchors.fill: parent
+        z: 1
+        acceptedButtons: Qt.RightButton
+        onClicked: m => {
+            const p = list.mapFromItem(this, m.x, m.y)
+            const j = p.y >= 0 && p.y < list.height ? list.indexAt(p.x + list.contentX, p.y + list.contentY) : -1
+            chain.menuAsked(j, this, Qt.point(m.x, m.y))
+        }
+    }
+
+    // As a right click on row j's middle, or under the rows (-1): for checks and pictures (shell.qml's effectRowMenu)
+    function rightClick(j) {
+        const y = j >= 0 ? list.y + j * (rowHeight + gap) + rowHeight / 2 - list.contentY : add.y + add.height + 12
+        menuAsked(j >= 0 && j < effects.length ? j : -1, chain, Qt.point(40, y))
     }
 
     // Where the dragged effect would land: a line in the gap, over the list's clip

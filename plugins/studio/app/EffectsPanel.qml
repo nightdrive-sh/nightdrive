@@ -7,7 +7,7 @@ import "effects.js" as Effects
 // The picked track's own effects (#5299), the bottom panel's Effects page (Studio.qml): the chain at the left
 // (EffectChain.qml: pick one, switch it on or off, + Effect), the picked effect's presets beside it (PresetList.qml,
 // as the synth's), and its knobs (Knob.qml, one size) under its name, with switching it on or off and taking it away.
-// It moves in the chain by a drag in the list (#5349). A preset sets every knob, which can then be turned; a knob's units show over it as it is turned.
+// It moves in the chain by a drag in the list (#5349); a right click there opens its menu (EffectMenu.qml, #5363). A preset sets every knob, which can then be turned; a knob's units show over it as it is turned.
 // "+ Effect" lists the effects, and under Chains a few that go together, which take the place of the track's.
 Item {
     id: panel
@@ -30,16 +30,22 @@ Item {
 
     // Another track: its first effect
     readonly property int trackId: track ? track.id : -1
-    onTrackIdChanged: current = 0
-    // The Sound page shown (a click on its tab, `e`): the menu doesn't stay open over it
-    onVisibleChanged: if (!visible && menu.shown) menu.close()
+    onTrackIdChanged: { current = 0; rowMenu.close() }
+    // The Sound page shown (a click on its tab, `e`): the menus don't stay open over it
+    onVisibleChanged: if (!visible) { if (menu.shown) menu.close(); rowMenu.close() }
 
     function add(type, preset) {
         const j = song.addEffect(song.picked, type, preset)
         if (j >= 0) current = j
     }
     function chain(name) { song.setChain(song.picked, name); current = 0 }
-    function remove() { song.removeEffect(song.picked, picked); current = Math.max(0, picked - 1) }
+    // The picked one (its bin), or effect j (the list's menu): the picked stays on the same effect where it can
+    function remove(j) {
+        if (j === undefined) j = picked
+        const was = picked
+        song.removeEffect(song.picked, j)
+        current = was > j ? was - 1 : was === j ? Math.max(0, j - 1) : was
+    }
     // The effect at `from` dragged to index `to`: it is the one picked after, where it landed
     function move(from, to) { current = song.moveEffect(song.picked, from, to) }
     // The effect before or after (a Launchkey's Shift + Track ◀ ▶), stopping at the ends
@@ -66,8 +72,11 @@ Item {
     }
     function effectsLevel() { menu.backable = false; menu.title = ""; menu.hint = ""; menu.menuWidth = 260 }
     function openMenu(from) { effectsLevel(); menu.open(from, menuRows()) }
+    // A right click on the list: an effect's own menu, or on its empty room this one at the pointer (EffectMenu.qml)
+    EffectMenu { id: rowMenu; c: panel.c; song: panel.song; panel: panel }
     AppMenu {
         id: menu
+        objectName: "addEffectMenu"
         c: panel.c
         search: false
         menuWidth: 260
@@ -90,6 +99,7 @@ Item {
             onPicked: j => panel.current = j
             onToggled: j => panel.song.setEffectOn(panel.song.picked, j, !panel.effects[j].on)
             onAddAsked: from => panel.openMenu(from)
+            onMenuAsked: (j, item, pos) => { if (j >= 0) panel.current = j; rowMenu.openAt(item, pos, j) }
             onMoved: (from, to) => panel.move(from, to)
         }
         Rectangle { Layout.fillHeight: true; width: 1; color: panel.c.divider }

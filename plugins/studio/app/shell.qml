@@ -126,6 +126,8 @@ ShellRoot {
                 p.openMenu(a)
                 if (chains) p.menuPicked({ id: "chains" })
             }
+            // The list's right-click menu (#5363) as a right click there opens it: on effect j, or -1 its empty room
+            function effectRowMenu(j: int): void { const p = win.findNamed(studio, "effectChain"); if (p) p.rightClick(j) }
             function addEffect(type: string, preset: string): int { const p = win.findNamed(studio, "effectsPanel"); if (!p) return -1; p.add(type, preset || undefined); return p.picked }
             function effectChain(name: string): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.chain(name) }
             function pickEffect(j: int): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.current = j }

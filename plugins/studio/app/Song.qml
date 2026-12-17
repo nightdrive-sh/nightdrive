@@ -315,6 +315,21 @@ QtObject {
         return editEffects(i, list => { list.push(fx); return list.length - 1 })
     }
     function removeEffect(i, j) { editEffects(i, list => list.splice(j, 1)) }
+    // A copy right after it, on or off and its knobs as they are (the effect list's menu, #5363): the copy's index
+    function duplicateEffect(i, j) {
+        return editEffects(i, list => {
+            if (!list[j]) return j
+            list.splice(j + 1, 0, clone(list[j]))
+            return j + 1
+        })
+    }
+    // Its knobs back at its first preset, as a knob's double click sets one; on or off stays. A newer Studio's kind,
+    // which this one doesn't know the defaults of, is left as it is.
+    function resetEffect(i, j) {
+        const t = project.tracks[i], fx = t && t.effects ? t.effects[j] : null
+        if (!fx || !Effects.byType(fx.type)) return
+        editEffects(i, list => { list[j].params = Effects.make(list[j].type).params })
+    }
     // To index k of the chain (dragged there in EffectChain.qml, #5349), the others closing up: its new index. One
     // that stays where it is changes nothing, so it leaves no undo step.
     function moveEffect(i, j, k) {
