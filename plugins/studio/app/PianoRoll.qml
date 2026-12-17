@@ -566,15 +566,16 @@ Item {
         const idx = sel.length ? sel : Select.all(work)
         const mark = JSON.stringify([trackId, grid, idx, work])
         const full = quantized === mark
-        if (!edit(Groove.quantize(work, idx, grid, full ? 1 : 0.5, beats))) { quantized = ""; return "" }
+        if (!edit(Groove.quantize(work, idx, grid, full ? 1 : 0.5, beats, spans))) { quantized = ""; return "" }
         quantized = full ? "" : JSON.stringify([trackId, grid, idx, work])
         return full ? "full" : "half"
     }
     // ⇧Q: small random errors in the same notes' starts and velocities, as played (Groove.HUMAN_MS, HUMAN_VEL); spb is
-    // the song's seconds a beat. Each press one undo step, on top of the last. The number of notes changed.
+    // the song's seconds a beat. Each press one undo step, on top of the last. The number of notes changed. A linked
+    // copy's note changes alike in every copy (groove.js), as any edit of it does.
     function humanize(spb) {
         const idx = sel.length ? sel : Select.all(work)
-        if (!idx.length || !edit(Groove.humanize(work, idx, Groove.HUMAN_MS, Groove.HUMAN_VEL, spb, beats))) return 0
+        if (!idx.length || !edit(Groove.humanize(work, idx, Groove.HUMAN_MS, Groove.HUMAN_VEL, spb, beats, spans))) return 0
         quantized = ""
         return idx.length
     }

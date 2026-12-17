@@ -53,7 +53,7 @@ class Groove(unittest.TestCase):
         notes = [n(0), n(1, vel=125), n(2, vel=3), n(3)]
         # 120 bpm: 0.5 s a beat, so 12 ms is 0.024 beats; a fixed sequence of dice
         out = run("(function () { var r = [0, 0, 0, 0, 1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5], i = 0;"
-                  " return humanize(%s, [0, 1, 2], 12, 8, 0.5, 8, function () { return r[i++ %% r.length] }) })()"
+                  " return humanize(%s, [0, 1, 2], 12, 8, 0.5, 8, [], function () { return r[i++ %% r.length] }) })()"
                   % json.dumps(notes))
         self.assertEqual([x["t"] for x in out], [0, 1.024, 2, 3])     # 0 can't go earlier
         self.assertEqual([x["vel"] for x in out], [92, 127, 3, 100])  # within 1–127; note 3 not asked for
@@ -67,6 +67,62 @@ class Groove(unittest.TestCase):
         self.assertTrue(all(-8 <= v <= 8 for v in vels), vels)
         self.assertGreater(len(set(dts)), 4)
         self.assertGreater(len(set(vels)), 3)
+
+
+def linked(prog):
+    """prog with groove.js and regions.js loaded, a track whose pattern (notes at 0 and 2, 4 beats) is linked at 0 and
+    4 as `t`, its spans `sp`; its last line an expression whose value comes back"""
+    src = "".join((HERE / f).read_text(encoding="utf-8").replace(".pragma library", "", 1) + "\n"
+                  for f in ("regions.js", "groove.js"))
+    setup = """
+var tr = { id: 1, kind: "synth", notes: [{ t: 0, len: 1, key: 60, vel: 100 }, { t: 2.9, len: 1, key: 62, vel: 100 }] }
+var a = pasteLinked(tr, { notes: [], track: 1, src: tr.notes, link: null }, 4, 4, 16)
+var t = a.track, sp = spans(t)
+function heard(tk) { return tk.notes.map(function (x) { return [x.t, x.key, x.vel] }).sort(function (x, y) { return x[0] - y[0] }) }
+"""
+    lines = prog.strip().split("\n")
+    body = setup + "\n".join(lines[:-1]) + "\nprocess.stdout.write(JSON.stringify(" + lines[-1] + "))\n"
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "run.js"
+        f.write_text(src + body, encoding="utf-8")
+        return json.loads(subprocess.run([NODE, str(f)], capture_output=True, text=True, check=True).stdout)
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Linked(unittest.TestCase):
+    """A linked copy's note (#5323) changes alike in every copy and stays in its region: else fold would double it in
+    every copy, or take it out of the others"""
+
+    def test_setup(self):
+        self.assertEqual(linked("heard(t)"), [[0, 60, 100], [2.9, 62, 100], [4, 60, 100], [6.9, 62, 100]])
+
+    def test_humanize_every_copy_alike(self):
+        out = linked("""
+var all = t.notes.map(function (x, i) { return i })
+var r = [0.9, 0.9, 0.1, 0.1, 0.2, 0.2, 0.7, 0.7], i = 0
+var h = humanize(t.notes, all, 12, 8, 0.5, 16, sp, function () { return r[i++ % r.length] })
+heard(fold(t, h, false))""")
+        # Four notes still, each pattern note moved and made louder or softer once, in both copies
+        self.assertEqual(out, [[0.0192, 60, 94], [2.8856, 62, 103], [4.0192, 60, 94], [6.8856, 62, 103]])
+
+    def test_humanize_keeps_a_copys_first_note_in_it(self):
+        # Only the second copy's notes, its first note told to go early: it stays at its region's start, the first
+        # copy keeps its note
+        out = linked("""
+var mine = t.notes.map(function (x, i) { return x.r === sp[1].id ? i : -1 }).filter(function (i) { return i >= 0 })
+var h = humanize(t.notes, mine, 12, 0, 0.5, 16, sp, function () { return 0 })
+heard(fold(t, h, false))""")
+        self.assertEqual([x[1] for x in out], [60, 62, 60, 62])
+        self.assertEqual([x[0] for x in out][0::2], [0, 4])
+
+    def test_quantize_stays_in_the_region(self):
+        # The note at 2.9 (6.9): grid 1/4 takes it to 3, inside; grid 4 would take it to the region's end: it stays
+        self.assertEqual(linked("""
+var all = t.notes.map(function (x, i) { return i })
+heard(fold(t, quantize(t.notes, all, 0.25, 1, 16, sp), false))"""),
+            [[0, 60, 100], [3, 62, 100], [4, 60, 100], [7, 62, 100]])
+        self.assertIsNone(linked("""
+quantize(t.notes, t.notes.map(function (x, i) { return i }), 4, 1, 16, sp)"""))
 
 
 RUNNER = """

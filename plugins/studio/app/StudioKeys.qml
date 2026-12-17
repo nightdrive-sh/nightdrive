@@ -89,7 +89,10 @@ Item {
     }
 
     // q, ⇧Q (#5371): the selected notes, or with none the track's, to the grid or a little off it
+    // Not while the mouse is at work on the notes: the roll refuses a key's edit then (PianoRoll.edit), and it isn't
+    // that the notes are on the grid or that there are none
     function quantize() {
+        if (roll.mode !== "") return
         const scope = roll.sel.length ? "selected notes" : "track's notes"
         const r = roll.quantize()
         if (r === "half") studio.say("The " + scope + " half way to the grid: q again for all the way")
@@ -97,6 +100,7 @@ Item {
         else studio.say(roll.work.length ? "On the grid already" : "No notes to quantize")
     }
     function humanize() {
+        if (roll.mode !== "") return
         const p = studio.project, n = roll.humanize(60 / (p && p.tempo ? p.tempo : 120))
         studio.say(n ? n + (n === 1 ? " note" : " notes") + " humanized: a little off the grid, softer or louder" : "No notes to humanize")
     }
