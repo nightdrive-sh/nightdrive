@@ -48,6 +48,8 @@ mod midi;
 mod mix_glide;
 mod project;
 mod render;
+#[cfg(test)]
+mod regions_test;
 mod ring;
 mod sampled;
 mod sampled_shape;
