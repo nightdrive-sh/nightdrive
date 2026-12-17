@@ -61,6 +61,10 @@ TEXT = {
     "only_quote": ("On Tue, Dec 15, 2026 at 9:12 AM Anna <anna@example.com> wrote:\n> Hi\n> there\n> you\n", None),
     "own_words_wrote": ("Here is what she wrote:\n> Option B?\n", None),
     "no_quote": (OWN, None),
+    # Lines like a header block's in a form or a booking, with no separator over them and no Outlook "Sent:" (review)
+    "contact_form": ("New message from your website contact form:\n\nFrom: John Smith <john@example.com>\n"
+                     "Date: 5.1.2027\nSubject: Quote request\n\nHi, I'd like a quote for 20 chairs.\nThanks", None),
+    "booking": ("Here is the booking:\n\nFrom: Helsinki\nDate: 5.1.2027\nTo: Oulu\n\nPlease reply by Friday.", None),
     "header_in_text": ("Change the From: line in the form.\nSubject: matters too.\n\nMatti", None),
     "forward_gmail": ("FYI, see below.\n\n---------- Forwarded message ---------\nFrom: Anna Example "
                       "<anna@example.com>\nDate: Tue, Dec 15, 2026 at 9:12 AM\nSubject: Budget\nTo: Matti\n\n"
@@ -97,6 +101,16 @@ HTML = {
     # Kept in sight
     "thunderbird_bottom_posted": ('<div class="moz-cite-prefix">On 15.12.2026 9.12, Anna wrote:<br></div>'
                                   '<blockquote type="cite">' + HIST_HTML + "</blockquote>" + OWN_HTML, None),
+    # A quote inside the quote, with the outer one's text after it: still all history
+    "gmail_nested": (OWN_HTML + '<div class="gmail_quote"><blockquote>Fine by me.<div class="gmail_quote"><blockquote>'
+                     "Option B?</blockquote></div>Anna</blockquote></div>", OWN_HTML),
+    # Answers between the quoted paragraphs, the rest of the original quoted at the end (review)
+    "gmail_interleaved": ('<div dir="ltr">Answers inline.</div><div class="gmail_quote"><div class="gmail_attr">On Mon, 4 '
+                          "Jan 2027 Bob &lt;b@example.com&gt; wrote:</div><blockquote>Can you come Tuesday?</blockquote>"
+                          "<div>Yes, Tuesday works.</div><blockquote>And bring the slides?</blockquote></div>", None),
+    "thunderbird_interleaved": ('<p>Hi,</p><div class="moz-cite-prefix">On 4.1.2027 Bob wrote:</div><blockquote '
+                                'type="cite">Q1</blockquote><p>A1 my answer</p><blockquote type="cite">rest</blockquote>',
+                                None),
     "interleaved": ("<p>Hi,</p><blockquote type=\"cite\">Option B?</blockquote><p>Yes.</p>"
                     "<blockquote type=\"cite\">Friday?</blockquote><p>Works.</p>", None),
     "gmail_forward": ("<div>FYI</div><br><div class=\"gmail_quote\"><div dir=\"ltr\" class=\"gmail_attr\">---------- "

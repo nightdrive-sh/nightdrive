@@ -77,7 +77,7 @@ FloatingWindow {
             else if (k === Qt.Key_Space) mw.scroll((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (thread.height - 80))
             else if (k === Qt.Key_H && e.modifiers & Qt.ShiftModifier) win.openBrowser(mw.msgs)
             else if (k === Qt.Key_T) mw.htmlMode = (mw.htmlMode + 1) % 3
-            else if (k === Qt.Key_Period) thread.toggleQuotes()
+            else if (k === Qt.Key_Period && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) thread.toggleQuotes()
             else if (k === Qt.Key_R) win.compose(e.modifiers & Qt.ShiftModifier ? "reply" : "all", mw.msgs)
             else if (k === Qt.Key_F) win.compose("forward", mw.msgs)
             else return

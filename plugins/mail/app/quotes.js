@@ -12,8 +12,9 @@
 // Header names in the languages Outlook writes them in, each to what it is
 const HEADS = {
     from: ["from", "lähettäjä", "från", "von", "de", "fra", "van", "od", "da"],
-    date: ["sent", "date", "lähetetty", "päivämäärä", "skickat", "datum", "gesendet", "envoyé", "enviado", "verzonden",
-           "sendt", "data", "inviato", "päiväys"],
+    // Outlook's own word for it: a form or a booking has a Date, hardly ever a Sent
+    sent: ["sent", "lähetetty", "skickat", "gesendet", "envoyé", "enviado", "verzonden", "sendt", "inviato", "wysłano"],
+    date: ["date", "päivämäärä", "datum", "data", "päiväys"],
     to: ["to", "vastaanottaja", "till", "an", "à", "para", "aan", "til", "a", "do"],
     cc: ["cc", "kopio", "kopia", "kopie"],
     subject: ["subject", "aihe", "ämne", "betreff", "objet", "asunto", "onderwerp", "emne", "oggetto", "temat"]
@@ -48,8 +49,9 @@ function head(line) {
     return kind ? { kind: kind, value: m[2] } : null
 }
 
-// The header block starting at line i: { subject } when it is one Outlook writes (From first, then a date, and To or
-// Subject, in the lines up to a blank one), else null
+// The header block starting at line i, when it is one a mail program writes (From first, then a date, and To or
+// Subject, in the lines up to a blank one): { subject, sure }, sure when it is Outlook's very own (Sent, To and
+// Subject), which needs no separator line over it to be told from a contact form's or a booking's lines. Else null.
 function block(lines, i) {
     const first = head(lines[i] || "")
     if (!first || first.kind !== "from") return null
@@ -61,11 +63,13 @@ function block(lines, i) {
         seen[h.kind] = true
         if (h.kind === "subject") subject = h.value
     }
-    return seen.date && (seen.to || seen.subject) ? { subject: subject } : null
+    return (seen.sent || seen.date) && (seen.to || seen.subject)
+        ? { subject: subject, sure: !!(seen.sent && seen.to && seen.subject) } : null
 }
 
-// The first Outlook header block in the lines outside ">" quotes: { start (its separator line, if any), subject }
-function outlook(lines) {
+// The first Outlook header block in the lines outside ">" quotes: { start (its separator line, if any), subject }.
+// marked: the HTML's mark has already said where the block is, which stands for the separator line.
+function outlook(lines, marked) {
     for (let i = 0; i < lines.length; i++) {
         if (QUOTED.test(lines[i])) continue
         const b = block(lines, i)
@@ -76,6 +80,7 @@ function outlook(lines) {
             if (SEPARATOR.test(lines[j])) { start = j; break }
             if (!blank(lines[j])) break
         }
+        if (start === i && !b.sure && !marked) continue
         return { start: start, subject: b.subject }
     }
     return null
@@ -134,6 +139,27 @@ function cut(text) {
     return { own: own.join("\n").replace(/\s+$/, ""), quote: quote.join("\n").replace(/^\s*\n/, "") }
 }
 
+// Text outside every <blockquote> after the first one closes: the pieces between them and after the last, read
+// as text (nested ones counted, so a quote inside a quote isn't taken for an answer)
+function answered(html, toText) {
+    const tag = /<(\/?)blockquote\b/gi
+    let depth = 0, closed = -1, m
+    while ((m = tag.exec(html)) !== null) {
+        if (m[1]) {
+            if (depth > 0 && --depth === 0) closed = m.index
+        } else {
+            if (depth === 0 && closed >= 0 && !blank(toText(between(html, closed, m.index)))) return true
+            depth++
+        }
+    }
+    return depth === 0 && closed >= 0 && !blank(toText(between(html, closed, html.length)))
+}
+// From a </blockquote> to an index, without the end tag itself
+function between(html, close, to) {
+    const end = html.indexOf(">", close)
+    return end < 0 || end >= to ? "" : html.slice(end + 1, to)
+}
+
 // Where an HTML mail's quote starts: the tags mail programs put there. Each found by a bounded search, so a hostile
 // message costs no more than reading it (html.js's rule).
 const MARKS = [
@@ -165,12 +191,12 @@ function cutHtml(html, toText) {
     if (forwarded(lines)) return null
     if (OUTLOOK_MARK.test(mark)) {
         // Sure only with the header block in its first lines (after the separator, which HTML draws as a line)
-        const o = outlook(lines.slice(0, 6))
+        const o = outlook(lines.slice(0, 6), true)
         if (!o) return null
     }
-    // Own text after the last quote: answers between the quoted lines (Thunderbird's bottom posting). Not after
-    // Outlook's mark, whose history may hold an earlier quote with more history after it.
-    const close = html.toLowerCase().lastIndexOf("</blockquote>")
-    if (!OUTLOOK_MARK.test(mark) && close > at && !blank(toText(html.slice(close + 13)))) return null
+    // Own text between or after the quotes, outside every <blockquote>: answers written between the quoted lines
+    // (Gmail's, Thunderbird's), which would fold with them. Not after Outlook's mark, whose history may hold an
+    // earlier quote with more history after it.
+    if (!OUTLOOK_MARK.test(mark) && answered(quote, toText)) return null
     return { own: own, quote: quote }
 }

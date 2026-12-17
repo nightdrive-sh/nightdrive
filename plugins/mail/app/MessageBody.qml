@@ -34,7 +34,8 @@ Column {
             x: body.asHtml && body.paper ? 24 : 0; y: x
             width: parent.width - 2 * x
             spacing: 14
-            BodyText { m: body; width: column.width; text: body.part(body.cut ? body.cut.own : body.asHtml ? body.msg.html : body.msg.body) }
+            // Not read at all while folded: a long thread's tiles would each darken their HTML (#5359's review)
+            BodyText { m: body; width: column.width; text: !body.visible ? "" : body.part(body.cut ? body.cut.own : body.asHtml ? body.msg.html : body.msg.body) }
             // The folded history: a small row, opened and closed by a click, or `.` for the whole thread (Thread.toggleQuotes)
             Rectangle {
                 visible: body.cut !== null
