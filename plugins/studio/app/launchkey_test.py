@@ -76,6 +76,9 @@ ShellRoot {
             out.kits = kits; out.kit = song.track.kit
             // ▶ by the pads: the window's next page, nothing else
             ev("nextPage"); out.pages = root.pages
+            // Stop/Solo/Mute: the picked track muted and back, soloed (Capture MIDI held)
+            ev("mute"); out.muted = song.track.mute; ev("mute"); out.unmuted = !song.track.mute
+            ev("solo"); out.soloed = song.track.solo; ev("solo")
             ev("unknown")
             out.transport = root.transport
             // A quick turn of the sampled track's Resonance: a hundred messages at once (#5295)
@@ -149,6 +152,7 @@ class Window(unittest.TestCase):
         self.assertEqual(out["kits"], ["808 1/3", "Studio 3/3", "909 2/3"])
         self.assertEqual(out["kit"], "tr909")
         self.assertEqual(out["pages"], 1)
+        self.assertTrue(out["muted"] and out["unmuted"] and out["soloed"])
         # The first message at once, the rest as one change a throttle step later, at the last value
         self.assertEqual(out["burstAtOnce"], 1)
         self.assertEqual(out["burstFirst"], 0)

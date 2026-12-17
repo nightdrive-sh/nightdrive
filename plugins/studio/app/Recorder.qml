@@ -131,6 +131,9 @@ QtObject {
         else if ((name === "rowUp" || name === "rowDown") && song.track && song.track.kind === "drums" && !effectsShown && !mixerShown)
             stepKit(name === "rowUp" ? -1 : 1)
         else if (name === "nextPage") nextPage()
+        // Stop/Solo/Mute (Capture MIDI held: solo), the picked track's as m and s are
+        else if (name === "mute" && song.track) song.setTrack(song.picked, { mute: !song.track.mute })
+        else if (name === "solo" && song.track) song.setTrack(song.picked, { solo: !song.track.solo })
         else if (["play", "stop", "record", "restart", "click"].indexOf(name) >= 0) transport(name)
     }
 

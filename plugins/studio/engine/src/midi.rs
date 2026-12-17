@@ -42,6 +42,9 @@ pub enum Button {
     RowDown,
     /// The bottom panel's next page: Sound, Effects, Mixer and round (the Launchkey's ▶ by the pads, #5374)
     NextPage,
+    /// The picked track muted or back, or (with the mix button held) soloed or back: the Launchkey's Stop/Solo/Mute
+    Mute,
+    Solo,
 }
 
 impl Button {
@@ -60,6 +63,8 @@ impl Button {
             Button::RowUp => "rowUp",
             Button::RowDown => "rowDown",
             Button::NextPage => "nextPage",
+            Button::Mute => "mute",
+            Button::Solo => "solo",
         }
     }
 }

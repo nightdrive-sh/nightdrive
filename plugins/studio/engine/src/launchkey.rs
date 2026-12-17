@@ -58,6 +58,9 @@ const TRACK_RIGHT: u8 = 102;
 /// 105. The second pair is left out: taken for ▶, it made ▲ play and stop in turn (#5374).
 const ARROW_UP: u8 = 106;
 const ARROW_DOWN: u8 = 107;
+/// Stop/Solo/Mute below ▶, on channel 1: the picked track muted or back, with Capture MIDI held soloed or back (#5374;
+/// with Shift the device keeps it, read from a 25)
+const STOP_SOLO_MUTE: u8 = 105;
 const ARROW_TWIN_UP: u8 = 104;
 const ARROW_TWIN_DOWN: u8 = 105;
 const SHIFT: u8 = 108;
@@ -91,6 +94,9 @@ impl DawPort {
                 None
             }
             [STATUS_CC_1, SCENE, v, ..] => (v > 0).then_some(MidiMsg::Button(Button::NextPage)),
+            [STATUS_CC_1, STOP_SOLO_MUTE, v, ..] => {
+                (v > 0).then_some(MidiMsg::Button(if self.capture { Button::Solo } else { Button::Mute }))
+            }
             [STATUS_CC_16, CAPTURE, v, ..] => {
                 self.capture = v > 0;
                 None
@@ -422,8 +428,8 @@ mod tests {
         assert_eq!(button(&[0xb0, 104, 0]), None, "▶ let go");
         assert_eq!(button(&[0xbf, 76, 127]), Some(Button::Click), "Click");
         assert_eq!(button(&[0xbf, 76, 0]), None, "Click let go");
-        // Stop/Solo/Mute, the pot and pad mode reports, DAW mode's echo: nothing
-        for b in [[0xb0, 105, 127], [0xbf, 105, 127], [0xbf, 9, 3], [0xbf, 3, 2], [0x9f, 12, 127]] {
+        // ▼'s twin, the pot and pad mode reports, DAW mode's echo: nothing
+        for b in [[0xbf, 105, 127], [0xbf, 9, 3], [0xbf, 3, 2], [0x9f, 12, 127]] {
             assert_eq!(button(&b), None, "{b:?}");
         }
         assert_eq!(button(&[0xb0, 108, 127]), None, "Shift down");
@@ -477,8 +483,12 @@ mod tests {
         }
         let scene = [[0xb0, 0x68, 0x7f], [0xb0, 0x68, 0x00]];
         assert_eq!(names(buttons(&scene)), [Button::NextPage], "▶ beside the pads");
+        // Stop/Solo/Mute mutes, and with Capture MIDI held solos (as logged: Capture down, the button, Capture up)
         let stop_solo_mute = [[0xb0, 0x69, 0x7f], [0xb0, 0x69, 0x00]];
-        assert!(buttons(&stop_solo_mute).is_empty());
+        assert_eq!(names(buttons(&stop_solo_mute)), [Button::Mute]);
+        let with_capture = [[0xbf, 0x4a, 0x7f], [0xb0, 0x69, 0x7f], [0xb0, 0x69, 0x00], [0xbf, 0x4a, 0x00]];
+        assert_eq!(names(buttons(&with_capture)), [Button::Solo]);
+        assert_eq!(names(buttons(&stop_solo_mute)), [Button::Mute], "Capture let go");
     }
 
     #[test]
