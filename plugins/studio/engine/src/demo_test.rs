@@ -61,7 +61,7 @@ fn every_kind_of_instrument_plays() {
 
 #[test]
 fn each_section_is_heard() {
-    // Without a SoundFont the strings are silent; every other track is Studio's own
+    // Without a SoundFont the strings play on the synth (instrument.rs), as a song does on a machine without one
     let p = demo::song();
     let out = render::render(&p, None);
     let frame = |beat: f64| (beats_to_secs(&p, beat) * render::SAMPLE_RATE as f64) as usize * 2;
