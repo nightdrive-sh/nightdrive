@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A MIDI keyboard's knobs on the Mixer page (#5322): knob n turns track n's volume, whichever track is picked, picking
-up as the other knobs do (#5297, its marker the track's: "mix:<id>"); a knob past the last track turns nothing; turns
+up as the other knobs do (#5297, its marker the track's column's: "mix:volume:<id>"); a knob past the last track turns nothing; turns
 in one burst are one undo step; off the page the knobs turn the picked sound's again; two turned at once wait together
-for the throttle.
+for the throttle. With a Launchkey's Capture MIDI held (#5368) knobs 1–4 turn the picked track's Volume, Pan, Reverb
+and Delay on any page, picking up the same way (marker "mix:<control>:<id>"), and say what they set.
 
 Song.qml and Recorder.qml run in Quickshell offscreen with a stub engine.
 
@@ -26,10 +27,13 @@ import Quickshell
 ShellRoot {
     QtObject { id: eng; property bool playing: false; function send(o) {} }
     Song { id: song; engine: eng }
-    Recorder { id: rec; song: song; engine: eng }
+    Recorder { id: rec; song: song; engine: eng; onMixTurned: (t, k, raw, caught) => turned.push([t.id, k, Math.round(raw * 100), caught]) }
+    property var turned: []
     property var out: ({})
     // A Launchkey knob's message, and what the throttle would apply a moment later
     function turn(n, v) { rec.midi({ type: "cc", ch: 15, cc: 21 + n, value: v, knob: n }); rec.flushKnobs() }
+    // The same with Capture MIDI held: the engine's "mix" event
+    function mix(n, v) { rec.midi({ type: "mix", ch: 15, cc: 21 + n, value: v, knob: n }); rec.flushKnobs() }
     // A volume as a knob's position (0–127 over 0–1.2)
     function vol(i) { return Math.round(song.project.tracks[i].volume / 1.2 * 127) }
     Timer {
@@ -46,10 +50,10 @@ ShellRoot {
             // The first knob, far from 63.5, waits with a marker on its track's column
             turn(0, 10)
             out.vol0Uncaught = vol(0)
-            out.ghost = rec.ghosts["mix:21"] !== undefined ? Math.round(rec.ghosts["mix:21"] * 127) : -1
+            out.ghost = rec.ghosts["mix:volume:21"] !== undefined ? Math.round(rec.ghosts["mix:volume:21"] * 127) : -1
             turn(0, 63); turn(0, 30)
             out.vol0 = vol(0)
-            out.ghostAfterCatch = rec.ghosts["mix:21"] === undefined
+            out.ghostAfterCatch = rec.ghosts["mix:volume:21"] === undefined
             // The third knob: no third track
             turn(2, 0); turn(2, 127)
             out.tracks = song.project.tracks.length
@@ -80,6 +84,25 @@ ShellRoot {
             rec.flushKnobs()
             song.projectChanged.disconnect(count)
             out.bothAfterFlush = [vol(0), vol(1)]
+
+            // Capture MIDI + knobs 1–4 off the Mixer, the second track picked: its Pan (centred, 63.5) caught at 64 and
+            // turned full right; Reverb (unset: 0.15, 19) far off waits with a marker, then caught; knob 5 turns nothing
+            rec.mixerShown = false
+            song.pick(1)
+            mix(1, 64); mix(1, 127)
+            out.pan = song.project.tracks[1].pan
+            out.pan0 = song.project.tracks[0].pan === undefined
+            mix(2, 90)
+            out.revUncaught = song.project.tracks[1].reverb === undefined
+            out.revGhost = rec.ghosts["mix:reverb:22"] !== undefined
+            mix(2, 19); mix(2, 127)
+            out.rev = song.project.tracks[1].reverb
+            mix(4, 0); mix(4, 127)
+            out.turned = turned.slice()
+            // On the Mixer too it is the picked track's, not knob n's track
+            rec.mixerShown = true
+            mix(0, 111); mix(0, 0)
+            out.mixVol = [vol(0), vol(1)]
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
         }
@@ -92,7 +115,7 @@ ShellRoot {
 class MixerKnobs(unittest.TestCase):
     def test_knob_n_turns_track_n_volume(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
+            for f in ("Song.qml", "Recorder.qml", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
@@ -116,6 +139,18 @@ class MixerKnobs(unittest.TestCase):
         self.assertEqual(out["vol0After"], 64)
         self.assertLessEqual(out["changesWhileTurning"], 1)
         self.assertEqual(out["bothAfterFlush"], [73, 111])
+        # Capture MIDI held (#5368)
+        self.assertEqual(out["pan"], 1)
+        self.assertTrue(out["pan0"])
+        self.assertTrue(out["revUncaught"])
+        self.assertTrue(out["revGhost"])
+        self.assertEqual(out["rev"], 1)
+        self.assertEqual(out["turned"][0], [22, "pan", 1, True])
+        self.assertEqual(out["turned"][1], [22, "pan", 100, True])
+        self.assertEqual(out["turned"][2], [22, "reverb", 15, False])
+        self.assertEqual(out["turned"][-1], [22, "reverb", 100, True])
+        self.assertEqual(len(out["turned"]), 5, "knob 5 says nothing")
+        self.assertEqual(out["mixVol"], [73, 0])
 
 
 if __name__ == "__main__":

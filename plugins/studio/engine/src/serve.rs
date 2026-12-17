@@ -286,6 +286,9 @@ fn on_midi(
                 .flatten();
             (wheel, json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value, "knob": knob}))
         }
+        MidiMsg::Mix { ch, cc, value, knob } => {
+            (None, json!({"ev": "midi", "type": "mix", "ch": ch, "cc": cc, "value": value, "knob": knob}))
+        }
         MidiMsg::Button(b) => (None, json!({"ev": "midi", "type": "button", "button": b.name()})),
     }
 }

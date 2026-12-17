@@ -6,7 +6,7 @@
 // Every number here is from Novation's "Launchkey [MK3] Programmer's Reference Guide" v1 and was read from a Launchkey
 // MK3 25 itself (16.12.2026): the DAW port sends, on channel 16, the knobs as CC 21–28 (in any pot mode), Play 115,
 // Stop 116, Record 117, Loop 118, Track ◀ 103 and Track ▶ 102 (127 down, 0 up: the guide's picture has the
-// two the other way round), Capture MIDI 74; Shift is CC 108 on channel 1; the pads in
+// two the other way round), Capture MIDI 74, Stop/Solo/Mute 105 (on channel 1); Shift is CC 108 on channel 1; the pads in
 // Session layout are notes on channel 1 (top row 96–103, bottom 112–119), in Drum layout on channel 10 (36–51). The
 // guide says the Drum layout stays on the keys' port, but once a host has picked it in DAW mode its pads come on this
 // one (read from the device).
@@ -33,6 +33,10 @@ const PLAY: u8 = 115;
 const STOP: u8 = 116;
 const RECORD: u8 = 117;
 const LOOP: u8 = 118;
+/// Capture MIDI, held as a modifier (#5368): knobs 1–4 turned meanwhile are the picked track's volume, pan, reverb and
+/// delay on any page. Not Shift: with Shift held a Launchkey keeps its knobs for its own arpeggiator and sends nothing
+/// (read from a 25), while with Capture MIDI held they send as ever.
+const CAPTURE: u8 = 74;
 /// Click, the metronome on or off (#5300): its own button on the 49, 61 and 88, a Shift function on the 25 and 37.
 /// The guide's function buttons are Capture MIDI 74 (read from a 25), Quantise 75, Click 76 and Undo 77; Click wasn't
 /// read from the device yet (the task's step). Studio sends it no light: the window's button shows the state.
@@ -63,10 +67,12 @@ pub fn is_daw_port(name: &str) -> bool {
     n.contains("launchkey mk3") && n.contains("daw")
 }
 
-/// Reads one DAW port's messages; it remembers whether Shift is held, as Shift+Play restarts
+/// Reads one DAW port's messages; it remembers whether Shift is held, as Shift+Play restarts, and Capture MIDI, as its
+/// knobs are the track's mix then
 #[derive(Default)]
 pub struct DawPort {
     shift: bool,
+    capture: bool,
 }
 
 impl DawPort {
@@ -78,8 +84,17 @@ impl DawPort {
                 self.shift = v > 0;
                 None
             }
+            [STATUS_CC_16, CAPTURE, v, ..] => {
+                self.capture = v > 0;
+                None
+            }
             [STATUS_CC_16, cc, value, ..] if (KNOB_FIRST..KNOB_FIRST + 8).contains(&cc) => {
-                Some(MidiMsg::Cc { ch: 15, cc, value, knob: Some(cc - KNOB_FIRST) })
+                let knob = cc - KNOB_FIRST;
+                Some(if self.capture {
+                    MidiMsg::Mix { ch: 15, cc, value, knob }
+                } else {
+                    MidiMsg::Cc { ch: 15, cc, value, knob: Some(knob) }
+                })
             }
             // A button acts as it goes down
             [STATUS_CC_16, _, 0, ..] => None,
@@ -397,8 +412,8 @@ mod tests {
         assert_eq!(button(&[0xbf, 104, 127]), Some(Button::Play), "▶ beside the pads");
         assert_eq!(button(&[0xbf, 76, 127]), Some(Button::Click), "Click");
         assert_eq!(button(&[0xbf, 76, 0]), None, "Click let go");
-        // Capture MIDI, Stop/Solo/Mute, the pot and pad mode reports, DAW mode's echo: nothing
-        for b in [[0xbf, 74, 127], [0xbf, 105, 127], [0xbf, 9, 3], [0xbf, 3, 2], [0x9f, 12, 127]] {
+        // Stop/Solo/Mute, the pot and pad mode reports, DAW mode's echo: nothing
+        for b in [[0xb0, 105, 127], [0xbf, 105, 127], [0xbf, 9, 3], [0xbf, 3, 2], [0x9f, 12, 127]] {
             assert_eq!(button(&b), None, "{b:?}");
         }
         assert_eq!(button(&[0xb0, 108, 127]), None, "Shift down");
@@ -415,6 +430,12 @@ mod tests {
             assert!(matches!(p.parse(&[0xbf, cc, 90]), Some(MidiMsg::Cc { knob: Some(k), value: 90, .. }) if k == n));
         }
         assert!(p.parse(&[0xbf, 29, 90]).is_none());
+
+        // With Capture MIDI held (#5368, as a 25 sends it): the knobs are the track's mix, and Capture alone does nothing
+        assert!(p.parse(&[0xbf, 74, 127]).is_none());
+        assert!(matches!(p.parse(&[0xbf, 22, 66]), Some(MidiMsg::Mix { ch: 15, cc: 22, knob: 1, value: 66 })));
+        assert!(p.parse(&[0xbf, 74, 0]).is_none());
+        assert!(matches!(p.parse(&[0xbf, 22, 67]), Some(MidiMsg::Cc { knob: Some(1), .. })));
 
         // Session pads play the drums as the Drum layout's would; other notes on this port play nothing
         assert!(matches!(p.parse(&[0x90, 112, 100]), Some(MidiMsg::NoteOn { ch: 9, key: 36, vel: 100, pad: true })));

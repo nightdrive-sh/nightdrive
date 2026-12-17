@@ -15,7 +15,7 @@ Rectangle {
     property bool picked: false
     property bool master: false
     property real peak: 0
-    property var ghosts: ({})               // where uncaught MIDI knobs are, by "mix:<id>" (Recorder.qml)
+    property var ghosts: ({})               // where uncaught MIDI knobs are, by "mix:<control>:<id>" (Recorder.qml)
     property var project: null              // the master's: the song, for its reverb and delay
     // An audio track's (#5318): Arm beside Mute and Solo, and its input's meter under its own while armed
     readonly property bool audio: !master && track !== null && track.kind === "audio"
@@ -88,7 +88,7 @@ Rectangle {
                     required property var modelData
                     readonly property real span: modelData.max - modelData.min
                     readonly property real raw: col.track ? col.track[modelData.k] : modelData.reset
-                    readonly property string ghostKey: "mix:" + (col.track ? col.track.id : 0)
+                    readonly property string ghostKey: "mix:" + modelData.k + ":" + (col.track ? col.track.id : 0)
                     c: col.c
                     size: 34; topPad: 4
                     fill: col.c.dim
@@ -97,8 +97,8 @@ Rectangle {
                     reset: (modelData.reset - modelData.min) / span
                     value: (raw - modelData.min) / span
                     valueText: Mix.shown(modelData.k, raw)
-                    // Only Volume has a MIDI knob here (knob n turns track n's)
-                    ghost: modelData.k === "volume" && col.ghosts[ghostKey] !== undefined ? col.ghosts[ghostKey] : -1
+                    // Knob n turns track n's Volume here; with Capture MIDI held, knobs 1–4 the picked track's four (#5368)
+                    ghost: col.ghosts[ghostKey] !== undefined ? col.ghosts[ghostKey] : -1
                     onStarted: col.started()
                     onFinished: col.finished()
                     onMoved: v => {

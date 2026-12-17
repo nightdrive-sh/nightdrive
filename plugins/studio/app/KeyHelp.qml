@@ -65,6 +65,7 @@ QtObject {
             ["e", "The track's effects, or its sound"],
             ["x", "The Mixer: every track's volume, pan, sends, mute and solo"],
             ["{MIDI knobs}", "The sound's knobs (a synth: the picked row's, Launchkey ▲ ▼: another row); on Effects the picked effect's (Launchkey ⇧ Track ◀ ▶: another); on the Mixer tracks 1–8's volume"],
+            ["{Capture MIDI + knobs 1–4}", "On a Launchkey, on any page: the picked track's volume, pan, reverb and delay"],
             ["{Mod wheel}", "A synth's vibrato, brightness or width, as its Playing column says"],
             ["{Right click a track}", "Its menu: mute, solo, hide, rename, duplicate, move, delete"],
             ["⌘D", "Duplicate the track (with notes selected: the notes)"],

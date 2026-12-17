@@ -2,6 +2,7 @@ import QtQuick
 import "fm_presets.js" as FmPresets
 import "effects.js" as Effects
 import "synthrows.js" as SynthRows
+import "mix.js" as Mix
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
@@ -15,6 +16,8 @@ import "synthrows.js" as SynthRows
 // and its transport goes to the window as transport(): play (Play and Stop as Space), stop, record, restart, click (the metronome).
 // On the Mixer page (#5322) knob n turns track n's volume, the first eight tracks as the page shows them, as a DAW's
 // mixer mode does: every column's Volume is on screen, and the knobs fall on them in order.
+// With a Launchkey's Capture MIDI held (#5368) knobs 1–4 turn the picked track's Volume, Pan, Reverb and Delay on any
+// page, as a quick mix without going to the Mixer; mixTurned says what they set, as it may not be on screen.
 // The knobs pick up (#5297): a keyboard's knobs are absolute pots, and one whose position isn't the sound's value takes
 // over only once it reaches that value, so touching it doesn't make the value jump; until then `ghosts` says where it is.
 QtObject {
@@ -46,11 +49,13 @@ QtObject {
     property int effect: -1
     // The Mixer page shown: the knobs turn the tracks' volumes (#5322)
     property bool mixerShown: false
-    readonly property real volumeMax: 1.2   // a track's volume range (mix.js), the knob's 0–1 mapped onto it
 
     signal transport(string button)
     // Shift + Track ◀ ▶ on the Effects page: the effect before (−1) or after (+1)
     signal stepEffect(int d)
+    // Capture MIDI + a knob turned the picked track's mix control k (mix.js) to raw, or (caught false) not yet: the knob
+    // takes it once turned to its value
+    signal mixTurned(var track, string k, real raw, bool caught)
 
     function start() {
         held = {}
@@ -71,6 +76,7 @@ QtObject {
 
     function midi(m) {
         if (m.type === "cc") { knob(m.knob, m.value, m.ch + ":" + m.cc); return }
+        if (m.type === "mix") { knob(m.knob, m.value, m.ch + ":" + m.cc, true); return }
         if (m.type === "button") { button(m.button); return }
         if (!on || !engine.playing || m.track === null || m.track === undefined) return
         const id = m.ch + ":" + m.key
@@ -161,7 +167,9 @@ QtObject {
     // What knob n turns now on the picked track t, as { kind, k }, or null: on the Effects page the picked effect's
     // knob n (its kind naming the effect's place and type, so one moved or replaced meanwhile isn't turned for it)
     // On the Mixer page knob n turns track n's volume, whichever is picked: `track` is the one it turns then
-    function target(t, n) {
+    // `mix`: Capture MIDI held, knobs 1–4 the picked track's mix (mix.js's order: Volume, Pan, Reverb, Delay)
+    function target(t, n, mix) {
+        if (mix) return t && n < Mix.LIST.length ? { kind: "mix", k: Mix.LIST[n].k, track: t } : null
         if (mixerShown) {
             const tr = song.project ? song.project.tracks[n] : null
             return tr ? { kind: "mix", k: "volume", track: tr } : null
@@ -178,8 +186,8 @@ QtObject {
     // The value the control has now: a change waiting for the throttle first, as it is the newest
     function valueOf(t, kind, k) {
         if (kind === "mix") {
-            const w = pending && pending.era === song.era && pending.kind === "mix" ? pending.changes[String(t.id)] : undefined
-            return w !== undefined ? w : t.volume / volumeMax
+            const w = pending && pending.era === song.era && pending.kind === "mix" ? pending.changes[t.id + ":" + k] : undefined
+            return w !== undefined ? w : mixPos(t, k)
         }
         if (pending && pending.era === song.era && pending.id === t.id && pending.kind === kind && pending.changes[k] !== undefined)
             return pending.changes[k]
@@ -195,6 +203,13 @@ QtObject {
         // A row knob a song hasn't set stands where the macros put it
         return t.synth ? SynthRows.value(t.synth, k) : undefined
     }
+    // A track's mix control as a knob's 0–1, and back (mix.js's ranges: pan is −1–1, volume goes past 1)
+    function mixDef(k) { return Mix.LIST.find(d => d.k === k) }
+    function mixPos(t, k) {
+        const d = mixDef(k), raw = t[k] !== undefined ? t[k] : d.reset
+        return (raw - d.min) / (d.max - d.min)
+    }
+    function mixRaw(k, v) { const d = mixDef(k); return d.min + v * (d.max - d.min) }
     function catches(key, t, kind, k, v, prev) {
         if (!pickup) return true
         const cur = valueOf(t, kind, k)
@@ -210,7 +225,7 @@ QtObject {
         ghosts = g
     }
 
-    function knob(n, value, physical) {
+    function knob(n, value, physical, mix) {
         if (n === null || n === undefined || n < 0 || n > 7) return
         const v = value / 127
         // Where the knob is, whatever it turns: a turn on a drum track still moves it, and must uncatch it
@@ -219,16 +234,17 @@ QtObject {
         phys[key] = v
         // A turn waiting from before the song was replaced (undo, open) is dropped, and doesn't count as the value
         if (pending && pending.era !== song.era) pending = null
-        const tg = target(song.track, n)
+        const tg = target(song.track, n, mix)
         const t = tg && tg.track ? tg.track : song.track
         const k = tg ? tg.k : null
         const kind = tg ? tg.kind : ""
-        // A mixer knob's marker is its track's (a column's Volume), as all eight turn "volume"
-        const ghostKey = kind === "mix" ? "mix:" + t.id : k
+        // A mix knob's marker is its track's column's control on the Mixer page, as eight tracks share "volume"
+        const ghostKey = kind === "mix" ? "mix:" + k + ":" + t.id : k
         const caught = k && catches(key, t, kind, k, v, prev)
         // A knob that moved without setting its control has left the value it set
         if (!caught) delete owner[key]
         if (!k) return
+        if (mix) mixTurned(t, k, caught ? mixRaw(k, v) : mixRaw(k, valueOf(t, kind, k)), !!caught)
         if (!caught) {
             setGhost(ghostKey, v)
             ghostIdle.restart()
@@ -243,7 +259,7 @@ QtObject {
         // at once still go through the throttle
         if (pending && (pending.kind !== kind || (kind !== "mix" && pending.id !== t.id))) flushKnobs()
         if (!pending) pending = { id: t.id, era: song.era, kind: kind, changes: {} }
-        pending.changes[kind === "mix" ? String(t.id) : k] = v
+        pending.changes[kind === "mix" ? t.id + ":" + k : k] = v
         if (!knobThrottle.running) { flushKnobs(); knobThrottle.start() }
     }
 
@@ -255,9 +271,16 @@ QtObject {
         pending = null
         if (!p || !song.project || p.era !== song.era) return
         if (p.kind === "mix") {
-            for (const id in p.changes) {
+            // Each track's controls together, one change a track
+            const by = {}
+            for (const key in p.changes) {
+                const [id, k] = key.split(":")
+                by[id] = by[id] || {}
+                by[id][k] = mixRaw(k, p.changes[key])
+            }
+            for (const id in by) {
                 const j = trackIndex(parseInt(id))
-                if (j >= 0) song.setTrack(j, { volume: p.changes[id] * volumeMax })
+                if (j >= 0) song.setTrack(j, by[id])
             }
             return
         }

@@ -82,6 +82,14 @@ pub enum MidiMsg {
         value: u8,
         knob: Option<u8>,
     },
+    /// One of a control surface's eight knobs (0–7) turned while its mix button is held (a Launchkey's Capture MIDI,
+    /// #5368): the picked track's volume, pan, reverb and delay on knobs 1–4, whatever page is shown
+    Mix {
+        ch: u8,
+        cc: u8,
+        value: u8,
+        knob: u8,
+    },
     Button(Button),
 }
 

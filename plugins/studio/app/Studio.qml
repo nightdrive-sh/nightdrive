@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 import "sections.js" as Sections
+import "mix.js" as Mix
 
 // Studio's window, inside: the tracks on the left, the transport over the pencil's roll, and the picked track's sound
 // (its synth, FM synth, kit or instrument, and its mix) below. It holds the song (Song.qml) and talks to the engine (Engine.qml,
@@ -38,6 +39,11 @@ Item {
         onStepEffect: d => bottomPanel.effectsPanel.step(d)
         // The Launchkey's ▲ ▼ picked another of the synth's rows: its name a moment (#5364)
         onRowShown: (name, n, of) => studio.say(name + " " + n + "/" + of + ": the keyboard's knobs turn its row")
+        // Capture MIDI + knobs 1–4 (#5368): the track's mix, which may not be on screen, said as it turns
+        onMixTurned: (t, k, raw, caught) => {
+            const d = Mix.LIST.find(x => x.k === k)
+            studio.say(t.name + ": " + d.label + " " + Mix.shown(k, raw) + (caught ? "" : ", the knob takes it once turned there"))
+        }
         // A Launchkey's buttons (#5288): Play as Space, Stop only stops (twice: silence), Shift+Play as Enter
         onTransport: button => {
             if (button === "play") studio.play()

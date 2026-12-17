@@ -69,7 +69,7 @@ DEFAULTS = {"bright": 1, "resonance": 0, "attack": 0, "release": 0, "drive": 0, 
 class Knobs(unittest.TestCase):
     def test_turns_reach_the_track_and_the_engine(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
+            for f in ("Song.qml", "Recorder.qml", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
