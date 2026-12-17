@@ -29,7 +29,8 @@ Rectangle {
     width: cols * knobW + pad * 2
     height: grid.y + grid.height + 8
     radius: 10
-    color: picked ? Qt.rgba(1, 1, 1, 0.055) : hover.hovered ? Qt.rgba(1, 1, 1, 0.04) : Qt.rgba(1, 1, 1, 0.025)
+    // The picked one only framed, its ground as the others' (Jari: the frame is enough)
+    color: !picked && hover.hovered ? Qt.rgba(1, 1, 1, 0.04) : Qt.rgba(1, 1, 1, 0.025)
     border.color: picked ? c.primary : "transparent"; border.width: 1.5
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
