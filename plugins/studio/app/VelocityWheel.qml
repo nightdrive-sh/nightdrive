@@ -23,6 +23,7 @@ Item {
     property var targets: []                 // the notes it turns: indices into roll.work
     property int pointed: -1                 // the one under the pointer when it began, the tip's and the sound's
     property real acc: 0                     // a touchpad's small deltas, gathered to a notch (120)
+    property var mine: []                    // the notes as the turn last left them
     readonly property bool turning: burst === "vel"
 
     // A wheel event at (x, y) in the content: true when it turned velocities, false when the roll should scroll
@@ -38,31 +39,35 @@ Item {
                 pointed = i
                 targets = roll.sel.indexOf(i) >= 0 ? roll.sel.slice() : [i]
                 acc = 0
+                mine = roll.work
                 roll.gestureBegin()
             }
         }
         quiet.restart()
         if (burst !== "vel") return false
-        // A click or a drag began meanwhile, or the notes changed under it (an undo): the turn ends here
-        if (roll.mode !== "" || pointed >= roll.work.length) { finish(); return true }
+        // A sideways swipe mid-turn is still the roll's scroll
+        if (!d) return angleDelta.x === 0
         acc += d
         const notches = acc > 0 ? Math.floor(acc / 120) : Math.ceil(acc / 120)
         if (!notches) return true
         acc -= notches * 120
-        roll.work = Select.addVel(roll.work, targets, notches * (shift ? fineStep : step))
+        mine = Select.addVel(roll.work, targets, notches * (shift ? fineStep : step))
+        roll.work = mine
         roll.commit(roll.work)
         return true
     }
 
-    // The turn ends: one undo step closed, the note heard as it now is
-    function finish() {
+    // The turn ends: one undo step closed, the note heard as it now is (not when cut off by another change: its notes
+    // are no longer the ones it turned)
+    function finish(silent) {
         quiet.stop()
         if (burst === "vel") {
             roll.gestureEnd()
-            const n = roll.work[pointed]
+            const n = silent ? null : roll.work[pointed]
             if (n) roll.audition(n.key, n.vel)
         }
         burst = ""
+        mine = []
         targets = []
         pointed = -1
         acc = 0
@@ -80,10 +85,18 @@ Item {
 
     Timer { id: quiet; interval: vw.idle; onTriggered: vw.finish() }
 
-    // Another track picked mid-turn: its indices mean nothing there
+    // Anything else mid-turn ends it at once, before that change is committed: another track picked, a click or drag
+    // begun, a key's edit, an undo. Its targets are indices into the notes it began on, and an edit made while Song's
+    // gesture is open would join the turn's undo step (review). Its own commit comes back as equal notes (regions.js fold).
     Connections {
         target: vw.roll
-        function onTrackIdChanged() { vw.finish() }
+        enabled: vw.turning
+        function onTrackIdChanged() { vw.finish(true) }
+        function onModeChanged() { if (vw.roll.mode !== "") vw.finish(true) }
+        function onWorkChanged() {
+            const w = vw.roll.work, m = vw.mine
+            if (w !== m && (w.length !== m.length || w.some((n, i) => !vw.roll.same(n, m[i])))) vw.finish(true)
+        }
     }
 
     // The tip, over the note's start (under it on the top row), kept in the view

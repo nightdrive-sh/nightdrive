@@ -86,8 +86,29 @@ ShellRoot {
                 const z = roll.zoom
                 wheel(0.5, 57, 1, Qt.ControlModifier)
                 out.zoom = [roll.zoom > z, vels()]
+                // A sideways swipe mid-turn scrolls (zoomed in, there is room)
+                const vx = roll.viewX
+                const sy = roll.rulerH + roll.yOf(57) - roll.viewY
+                mouseWheel(roll, roll.keysW + 2 * roll.ppb - roll.viewX + 2, sy, 0, 120, Qt.NoButton, Qt.NoModifier)
+                mouseWheel(roll, roll.keysW + 2 * roll.ppb - vx + 2, sy, -240, 0, Qt.NoButton, Qt.NoModifier)
+                out.sideways = roll.viewX > vx
+                wait(roll.velocity.idle + 150)
+                roll.zoom = 1; roll.velocity.finish()
+                wait(50)
+                // A key's edit mid-turn ends the turn: its own undo step, and the next notch turns the note under the
+                // pointer, not the one now at the index the turn began on
+                const before = vels()
+                undos = song.undoStack.length
+                const x2 = roll.keysW + 2.5 * roll.ppb - roll.viewX + 2, y2 = roll.rulerH + roll.yOf(57) - roll.viewY
+                mouseWheel(roll, x2, y2, 0, 120, Qt.NoButton, Qt.NoModifier)
+                roll.sel = [0]; roll.deleteSelected()
+                mouseWheel(roll, x2, y2, 0, 120, Qt.NoButton, Qt.NoModifier)
+                wait(roll.velocity.idle + 150)
+                out.midEdit = [before, vels(), song.undoStack.length - undos]
+                song.undo()
+                out.midEditUndo = vels()
                 // For a picture: a held turn shows its tip
-                out.tip = [roll.velocity.test(2, 57, 2, false, true), roll.velocity.turning]
+                out.tip = [roll.velocity.test(4, 60, 2, false, true), roll.velocity.turning]
                 roll.velocity.finish()
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
@@ -147,6 +168,11 @@ class Wheel(unittest.TestCase):
             "scrolled": [True, [127, 54, 70]],
             "scrollStays": [127, 54, 70],
             "zoom": [True, [127, 54, 70]],
+            "sideways": True,
+            # (58: the sideways check's notch.) + 4 before the delete, + 4 after it on the same note (now the first);
+            # three undo steps, the last taking back only the second turn
+            "midEdit": [[127, 58, 70], [66, 70], 3],
+            "midEditUndo": [62, 70],
             "tip": [True, True],
         })
 
