@@ -36,7 +36,7 @@ Nightdrive puts all of that together into one opinionated desktop.
 
 Companion brings Nightdrive to an iPhone or iPad, over Tailscale and from anywhere: your tasks and today's events, your
 notes and Inbox, what Deck is playing, a button to dictate into the computer, and your Claude Code sessions to answer
-from the sofa. It's an iOS app (in TestFlight) or a web app on the home screen; with a [Hub](#your-own-cloud-the-hub),
+from the sofa. It's an iOS app ([public beta in TestFlight](https://testflight.apple.com/join/RyMRtfJw)) or a web app on the home screen; with a [Hub](#your-own-cloud-the-hub),
 the app's Tasks, Notes and Inbox work with the computer off ([Companion](docs/companion.md)).
 
 ![Companion on an iPad: the home with your tasks, today's events, music and dictation, and a Claude Code session's question](docs/releases/0.7.0-companion.jpg)

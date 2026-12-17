@@ -1,6 +1,6 @@
 # Companion
 
-Nightdrive on an iPad or a phone: your Claude Code sessions, a big dictation button and six buttons of your own, as a web app on the home screen. It reaches the computer over Tailscale, from anywhere.
+Nightdrive on an iPad or a phone: your Claude Code sessions, a big dictation button and six buttons of your own, as an iOS app ([public beta in TestFlight](https://testflight.apple.com/join/RyMRtfJw)) or a web app on the home screen. It reaches the computer over Tailscale, from anywhere.
 
 ![Companion on an iPad: the home with your tasks, today's events, music and dictation, and a Claude Code session's question](releases/0.7.0-companion.jpg)
 
@@ -35,7 +35,7 @@ What you need: the computer running Nightdrive, an iPad or iPhone, and [Tailscal
 2. **Companion on:** **Settings › Companion** (or `nightdrive companion on`). It shows the address, `https://<computer>.<tailnet>.ts.net:8443`; Enter copies it, and `nightdrive companion url` prints it.
 3. **Tailscale on the device:** the Tailscale app from the App Store, logged in as the same user, connected.
 4. **Open Companion there**, either way:
-   - **Nightdrive's iOS app** (iPad and iPhone, in TestFlight for now): type or paste the address when it first opens. The computer's name is enough, `computer.tailnet.ts.net`: the app adds `https://` and the port. Tailscale's app lists the name under the computer (tap it to copy). It checks the address at once, and says why when it can't reach it.
+   - **Nightdrive's iOS app** (iPad and iPhone, a public beta: [join it in TestFlight](https://testflight.apple.com/join/RyMRtfJw) on the device, with Apple's TestFlight app): type or paste the address when it first opens. The computer's name is enough, `computer.tailnet.ts.net`: the app adds `https://` and the port. Tailscale's app lists the name under the computer (tap it to copy). It checks the address at once, and says why when it can't reach it.
    - **The web app:** open the address in Safari, then Share › *Add to Home Screen*.
 5. **Notifications** (the app only): tap the computer's name at the top, and turn *Notifications* on there; iOS asks once. They need `python3-cryptography` on the computer (Fedora has it; `sudo dnf install python3-cryptography` if not).
 
