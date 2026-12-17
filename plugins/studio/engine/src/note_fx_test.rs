@@ -26,7 +26,7 @@ fn song(fx: u32, groups: Vec<NoteFx>) -> Project {
         .iter()
         .map(|&t| Note { t, len: 1.0, key: 60, vel: 100, fx: if t == 4.0 { fx } else { 0 } })
         .collect();
-    let t = Track { id: 1, kind: Kind::Synth, notes, reverb: 0.0, note_fx: groups, ..Track::default() };
+    let t = Track { id: 1, kind: Kind::Synth, notes, note_fx: groups, ..Track::default() };
     Project { tempo: TEMPO, bars: 2, tracks: vec![t], ..Project::default() }
 }
 

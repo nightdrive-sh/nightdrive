@@ -5,9 +5,8 @@
 use crate::control::Control;
 use crate::engine::{self, Cmd, Engine, Shared};
 use crate::fm::Fm;
-use crate::fx::Delay;
 use crate::instrument::Instrument;
-use crate::project::{DelayParams, FmParams, Kind, Note, Project, ReverbParams, SoundParams, SynthParams, Track};
+use crate::project::{Effect, FmParams, Kind, Note, Project, SoundParams, SynthParams, Track};
 use crate::sampled::{Sampled, SoundBank};
 use crate::synth::Synth;
 use std::sync::Arc;
@@ -265,7 +264,7 @@ impl Instrument for Broken {
 }
 
 fn track(id: u32, kind: Kind, notes: Vec<Note>) -> Track {
-    Track { id, kind, reverb: 0.5, delay: 0.5, notes, ..Track::default() }
+    Track { id, kind, notes, ..Track::default() }
 }
 
 #[test]
@@ -273,13 +272,15 @@ fn a_track_that_goes_wrong_is_reset_and_the_rest_play_on() {
     let (ce, ee) = engine::link();
     let mut engine = Engine::new(SR, ee, Arc::new(Shared::default()));
     let mut control = Control::new(ce, SR, None);
-    // A synth holding a long note across the song, and a broken track beside it, both sending to the reverb and delay
+    // A synth holding a long note across the song, and a broken track beside it, both through the master's Delay and
+    // Reverb (#5382)
     let song = Project {
         bars: 1,
         tracks: vec![
             track(1, Kind::Synth, vec![Note { t: 0.0, len: 4.0, key: 60, vel: 100, fx: 0 }]),
             track(2, Kind::Synth, Vec::new()),
         ],
+        effects: master(&[0.5, 0.6, 0.5, 0.5, 0.5], &[0.6, 0.5, 0.5, 0.5]),
         ..Project::default()
     };
     control.set_project(&song);
@@ -303,16 +304,29 @@ fn a_track_that_goes_wrong_is_reset_and_the_rest_play_on() {
     assert!(late > 0.01, "the synth beside it is still heard: {late}");
 }
 
+/// The master's Delay and Reverb (#5382), their knobs in fx_kinds.rs's order
+fn master(delay: &[f32], reverb: &[f32]) -> Vec<Effect> {
+    let one = |kind: &str, names: &[&str], v: &[f32]| Effect {
+        kind: kind.into(),
+        on: true,
+        params: names.iter().zip(v).map(|(k, v)| (k.to_string(), serde_json::json!(v))).collect(),
+        extra: Default::default(),
+    };
+    vec![
+        one("delay", &["time", "feedback", "tone", "spread", "mix"], delay),
+        one("reverb", &["size", "decay", "tone", "mix"], reverb),
+    ]
+}
+
 #[test]
-fn the_songs_reverb_and_delay_at_their_ends_stay_numbers_and_die_away() {
-    for (size, tone, time, feedback) in [(1.0, 0.0, 0.0, 1.0), (1.0, 1.0, 4.0, 1.0), (0.0, 0.0, 0.0625, 0.0)] {
+fn the_masters_reverb_and_delay_at_their_ends_stay_numbers_and_die_away() {
+    for (size, tone, time, feedback) in [(1.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 0.0)] {
         let (ce, ee) = engine::link();
         let mut engine = Engine::new(SR, ee, Arc::new(Shared::default()));
         let mut control = Control::new(ce, SR, None);
         let song = Project {
             bars: 1,
-            reverb: ReverbParams { size, tone },
-            delay: DelayParams { time, feedback, tone },
+            effects: master(&[time, feedback, tone, 1.0, 1.0], &[size, size, tone, 1.0]),
             tracks: vec![track(1, Kind::Synth, vec![Note { t: 0.0, len: 1.0, key: 60, vel: 127, fx: 0 }])],
             ..Project::default()
         };
@@ -333,32 +347,4 @@ fn the_songs_reverb_and_delay_at_their_ends_stay_numbers_and_die_away() {
         engine.render(&mut l, &mut r);
         assert!(l.iter().all(|v| v.abs() < 1e-6), "{size} {tone} {time} {feedback}: still ringing after a stop");
     }
-}
-
-#[test]
-fn a_delay_gone_wrong_plays_echoes_again_once_cleared() {
-    let mut d = Delay::new(SR);
-    d.set(&DelayParams { time: 0.25, feedback: 0.6, tone: 0.5 }, 120.0);
-    // 0.25 beat at 120 is 6000 samples: a NaN let in goes round through the repeats' filters
-    let (mut l, mut r) = (vec![f32::NAN; 32], vec![0f32; 32]);
-    d.process(&mut l, &mut r);
-    for _ in 0..400 {
-        l.fill(0.0);
-        r.fill(0.0);
-        d.process(&mut l, &mut r);
-    }
-    d.clear();
-    // An impulse: its echo comes back, a number
-    let mut heard = 0f32;
-    for b in 0..800 {
-        l.fill(0.0);
-        r.fill(0.0);
-        if b == 0 {
-            (l[0], r[0]) = (1.0, 1.0);
-        }
-        d.process(&mut l, &mut r);
-        assert!(l.iter().chain(r.iter()).all(|v| v.is_finite()), "block {b} after clear() isn't a number");
-        heard = heard.max(l.iter().chain(r.iter()).fold(0f32, |m, v| m.max(v.abs())));
-    }
-    assert!(heard > 0.1, "an echo: {heard}");
 }

@@ -436,7 +436,7 @@ fn swap(before: Vec<Effect>, after: Vec<Effect>, stop_notes: bool) -> (Vec<f32>,
     let notes = if stop_notes { vec![Note { t: 0.0, len: 0.5, key: 60, vel: 100, fx: 0 }] } else {
         [48, 55, 60, 64].iter().map(|&key| Note { t: 0.0, len: 16.0, key, vel: 100, fx: 0 }).collect()
     };
-    let mut t = Track { id: 1, kind: Kind::Synth, notes, effects: before, reverb: 0.0, ..Track::default() };
+    let mut t = Track { id: 1, kind: Kind::Synth, notes, effects: before, ..Track::default() };
     control.set_project(&Project { tempo: TEMPO, bars: 8, tracks: vec![t.clone()], ..Project::default() });
     control.send(Cmd::Play(0.0));
     let mut out = Vec::new();

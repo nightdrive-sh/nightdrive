@@ -4,7 +4,7 @@
 // A synthwave song in A minor at 108 BPM, framed in sections: the verses keep the first demo's Am F C G and its melody
 // (bench_demo.rs), the chorus and the break are their own. Driving eighth-note bass, big short-roomed snares, a wide
 // pad, an FM arpeggio in sixteenths, SoundFont strings and a lead through a dotted-eighth delay and a hall.
-use crate::project::{Effect, FmParams, Kind, Note, Project, ReverbParams, SoundParams, SynthParams, Track};
+use crate::project::{Effect, FmParams, Kind, Note, Project, SoundParams, SynthParams, Track};
 use serde_json::{json, Value};
 
 const TEMPO: f64 = 108.0;
@@ -294,7 +294,6 @@ pub fn song() -> Project {
         Track {
             kit: "808".into(),
             volume: 0.74,
-            reverb: 0.06,
             effects: vec![punchy(), fx("drive", json!({ "drive": 0.25, "tone": 0.65, "character": 0.0, "mix": 1.0 }))],
             ..track(1, "Drums", Kind::Drums, p.drums)
         },
@@ -302,7 +301,6 @@ pub fn song() -> Project {
         Track {
             kit: "909".into(),
             volume: 0.5,
-            reverb: 0.0,
             effects: vec![punchy(), fx("reverb", json!({ "size": 0.85, "decay": 0.22, "tone": 0.65, "mix": 0.42 }))],
             ..track(2, "Snare", Kind::Drums, p.snare)
         },
@@ -322,7 +320,6 @@ pub fn song() -> Project {
                 ..synth()
             },
             volume: 0.94,
-            reverb: 0.0,
             effects: vec![fx("drive", json!({ "drive": 0.35, "tone": 0.5, "character": 0.12, "mix": 0.75 }))],
             ..track(3, "Bass", Kind::Synth, p.bass)
         },
@@ -338,7 +335,6 @@ pub fn song() -> Project {
                 ..synth()
             },
             volume: 0.65,
-            reverb: 0.08,
             pan: -0.1,
             effects: vec![fx("chorus", json!({ "depth": 0.6, "speed": 0.25, "width": 1.0, "mix": 0.5 })), hall()],
             ..track(4, "Pad", Kind::Synth, pad)
@@ -355,7 +351,6 @@ pub fn song() -> Project {
                 ..Default::default()
             },
             volume: 0.58,
-            reverb: 0.1,
             pan: 0.2,
             effects: vec![fx(
                 "delay",
@@ -367,8 +362,8 @@ pub fn song() -> Project {
             program: 50, // General MIDI's Synth Strings 1
             sound: SoundParams { bright: 0.7, attack: 0.35, release: 0.35, ..Default::default() },
             volume: 0.66,
-            reverb: 0.4,
             pan: -0.25,
+            effects: vec![hall()],
             ..track(6, "Strings", Kind::Sampled, strings)
         },
         Track {
@@ -385,7 +380,6 @@ pub fn song() -> Project {
                 ..synth()
             },
             volume: 0.77,
-            reverb: 0.05,
             effects: vec![
                 fx("delay", json!({ "time": 0.5, "feedback": 0.45, "tone": 0.55, "spread": 0.5, "mix": 0.3 })),
                 hall(),
@@ -397,7 +391,6 @@ pub fn song() -> Project {
         name: "First song".into(),
         tempo: TEMPO,
         bars: bars.len() as u32,
-        reverb: ReverbParams { size: 0.7, tone: 0.5 },
         tracks,
         ..Project::default()
     };

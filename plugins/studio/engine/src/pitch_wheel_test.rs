@@ -34,7 +34,7 @@ impl Rig {
         let engine = Engine::new(SR, ee, Arc::new(Shared::default()));
         let mut control = Control::new(ce, SR, bank);
         let track =
-            Track { id: PICKED, kind, kit: kit.into(), program: PROGRAM, reverb: 0.0, delay: 0.0, ..Track::default() };
+            Track { id: PICKED, kind, kit: kit.into(), program: PROGRAM, ..Track::default() };
         control.set_project(&Project { bars: 1, tracks: vec![track], ..Project::default() });
         Rig { engine, control, held: Held::new() }
     }

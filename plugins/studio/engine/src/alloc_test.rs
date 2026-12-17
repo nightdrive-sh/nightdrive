@@ -210,7 +210,7 @@ fn effects_added_turned_and_taken_away_without_allocating_there() {
         ("one taken away", vec![fx("delay", true, 0.6), fx("reverb", true, 0.3)]),
         ("all taken away", vec![]),
     ];
-    for (what, effects) in steps {
+    for (what, effects) in steps.iter().cloned() {
         t.effects = effects;
         control.set_track(&t, false);
         let (allocs, frees) = count(|| {
@@ -219,6 +219,17 @@ fn effects_added_turned_and_taken_away_without_allocating_there() {
             }
         });
         assert_eq!((allocs, frees), (0, 0), "{what}: allocations and frees on the audio thread");
+        control.sweep();
+    }
+    // The same on the master's chain (#5382)
+    for (what, effects) in steps {
+        control.set_master(&effects);
+        let (allocs, frees) = count(|| {
+            for _ in 0..20 {
+                engine.render(&mut l, &mut r)
+            }
+        });
+        assert_eq!((allocs, frees), (0, 0), "the master's {what}: allocations and frees on the audio thread");
         control.sweep();
     }
 }

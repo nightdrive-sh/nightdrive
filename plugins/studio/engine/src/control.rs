@@ -2,11 +2,11 @@
 // building an instrument only for a track that is new or whose kind, kit or program changed. Building one (a
 // SoundFont player allocates) happens here, never on the audio thread, and so does dropping what it replaced (Trash).
 use crate::clips::ClipCache;
-use crate::engine::{Cmd, ControlEnds, Global, Incoming, TrackMix, Trash};
+use crate::engine::{Cmd, ControlEnds, Global, Incoming, MasterMix, TrackMix, Trash};
 use crate::fx_chain::{self, FxChain};
 use crate::instrument;
 use crate::note_fx;
-use crate::project::{Project, Track};
+use crate::project::{Effect, Project, Track};
 use crate::sampled::SoundBank;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
@@ -23,6 +23,8 @@ pub struct Control {
     chains: HashMap<u32, String>,
     /// The shape of each track's note-effect groups on the audio side (note_fx::shape_key)
     groups: HashMap<u32, String>,
+    /// The shape of the master's chain on the audio side (#5382); None until one is sent, or after one was lost
+    master: Option<String>,
     /// The song's tempo, which a new Delay is set for
     tempo: f64,
     /// The audio tracks' recorded files (#5318)
@@ -36,8 +38,6 @@ pub fn mix_of(t: &Track) -> TrackMix {
         id: t.id,
         volume: t.volume,
         pan: t.pan,
-        reverb: t.reverb.clamp(0.0, 1.0),
-        delay: t.delay.clamp(0.0, 1.0),
         mute: t.mute,
         solo: t.solo,
         synth: t.synth.clone(),
@@ -60,8 +60,6 @@ pub fn global_of(p: &Project) -> Global {
         beats_per_bar: p.beats_per_bar,
         loop_start,
         loop_end,
-        reverb: p.reverb.clone(),
-        delay: p.delay.clone(),
     }
 }
 
@@ -75,6 +73,7 @@ impl Control {
             keys: HashMap::new(),
             chains: HashMap::new(),
             groups: HashMap::new(),
+            master: None,
             tempo: 110.0,
             clips: ClipCache::default(),
         }
@@ -156,6 +155,22 @@ impl Control {
         Some(Box::new(note_fx::NewGroups { list, keep_inst: !new_inst }))
     }
 
+    /// The master's effects (#5382): a new chain only when their shape changed, as a track's (chain_for); a knob's
+    /// step only sets the one the engine has
+    pub fn set_master(&mut self, effects: &[Effect]) {
+        let settings = fx_chain::settings_of(effects);
+        let key = fx_chain::shape_key(&settings);
+        let chain = if self.master.as_ref() == Some(&key) {
+            None
+        } else {
+            let room = self.master.as_ref().map_or(0, |k| if k.is_empty() { 0 } else { k.split(',').count() });
+            Some(Box::new(FxChain::with_room(&settings, self.sr, self.tempo, room)))
+        };
+        let sent = self.offer(Cmd::Master(Box::new(MasterMix { effects: settings, chain })));
+        // Lost: the next one builds the chain again, whatever the engine has
+        self.master = if sent { Some(key) } else { None };
+    }
+
     /// A track's mix with its clips' files read (an audio track's), at the song's tempo
     fn mix_with_clips(&mut self, t: &Track) -> TrackMix {
         let mut mix = mix_of(t);
@@ -169,6 +184,7 @@ impl Control {
     pub fn set_project(&mut self, p: &Project) {
         self.send(Cmd::Global(Box::new(global_of(p))));
         self.tempo = p.tempo;
+        self.set_master(&p.effects);
         self.clips.keep_only(p.tracks.iter().flat_map(|t| t.clips.iter()));
         self.keys.retain(|id, _| p.tracks.iter().any(|t| t.id == *id));
         self.chains.retain(|id, _| p.tracks.iter().any(|t| t.id == *id));

@@ -19,10 +19,10 @@ const DRAG_STEPS: f32 = 160.0;
 /// A pointer moving sends a change about every 16 ms: three blocks
 const EVERY: usize = 3;
 
-/// A note held across the whole song, again and again, dry (no reverb or delay, which would blur the level)
+/// A note held across the whole song, again and again, dry (no effects, which would blur the level)
 fn song(kind: Kind) -> Project {
     let notes = (0..16).map(|i| Note { t: i as f64 * 2.0, len: 2.0, key: 60, vel: 100, fx: 0 }).collect();
-    let t = Track { id: 1, kind, program: 0, reverb: 0.0, delay: 0.0, notes, ..Track::default() };
+    let t = Track { id: 1, kind, program: 0, notes, ..Track::default() };
     Project { bars: 8, tracks: vec![t], ..Project::default() }
 }
 
@@ -124,7 +124,7 @@ impl Instrument for Steady {
 #[test]
 fn a_volume_or_pan_changed_at_once_glides_instead_of_clicking() {
     let (mut engine, mut control) = engine(false);
-    let mut t = Track { id: 1, reverb: 0.0, delay: 0.0, volume: 0.0, ..Track::default() };
+    let mut t = Track { id: 1, volume: 0.0, ..Track::default() };
     control.set_project(&Project { tracks: vec![t.clone()], ..Project::default() });
     control.send(Cmd::Track(Box::new(mix_of(&t)), Some(Box::new(Steady))));
     let (mut l, mut r) = (vec![0f32; BLOCK], vec![0f32; BLOCK]);
@@ -161,7 +161,7 @@ fn a_volume_or_pan_changed_at_once_glides_instead_of_clicking() {
 #[test]
 fn a_glide_settles_on_its_target_and_stays_there() {
     let coef = MixGlide::coef(SR);
-    let mix = |volume: f32, pan: f32| mix_of(&Track { volume, pan, reverb: 0.3, delay: 0.1, ..Track::default() });
+    let mix = |volume: f32, pan: f32| mix_of(&Track { volume, pan, ..Track::default() });
     // Up and down between levels near 1, where f32's steps are coarsest, and to silence
     for (from, to) in [(0.0, 0.8), (0.8, 1.0), (0.0, VOLUME_MAX), (0.3, 0.5), (0.8, 0.2), (0.5, 0.0)] {
         let mut g = MixGlide::at(&mix(from, -0.4));

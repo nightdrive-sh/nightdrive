@@ -373,6 +373,11 @@ fn handle(
             }
             Err(e) => error(format!("Bad track: {e}")),
         },
+        // The master's effects alone (#5382), as a track's knob sends the track: lighter than the whole song
+        "master" => match serde_json::from_value::<Vec<crate::project::Effect>>(v["effects"].clone()) {
+            Ok(e) => control.set_master(&e),
+            Err(e) => error(format!("Bad master effects: {e}")),
+        },
         // Looked for again (a SoundFont downloaded into Studio's folder): the window sends the project after `soundfont`,
         // which builds every track's instrument anew with it. The old one is dropped as its instruments come back.
         "soundfont" => {

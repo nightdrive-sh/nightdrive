@@ -105,7 +105,8 @@ impl Sampled {
     /// on the channels Attack and Release give each note (sampled_shape::CHANNELS)
     pub fn new(bank: &SoundBank, sr: f32, program: u8, drums: bool) -> Self {
         let mut settings = SynthesizerSettings::new(sr as i32);
-        // Studio's own reverb and delay are on the tracks' sends: the SoundFont player's would double them
+        // Studio's own Reverb and Delay are effects a track or the master adds (#5382): the SoundFont player's would
+        // double them, and couldn't be turned
         settings.enable_reverb_and_chorus = false;
         settings.block_size = 64;
         let mut synth = Synthesizer::new(&bank.font, &settings).expect("valid synth settings");

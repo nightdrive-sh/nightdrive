@@ -79,26 +79,22 @@ pub fn song() -> Project {
         ..Track::default()
     };
     let tracks = vec![
-        Track { kit: "808".into(), volume: 0.85, reverb: 0.08, ..track(1, "Drums", Kind::Drums, drums) },
+        Track { kit: "808".into(), volume: 0.85, ..track(1, "Drums", Kind::Drums, drums) },
         Track {
             synth: SynthParams { sub: 0.5, mono: true, glide: 0.2, ..synth(0.67, 0.3, 0.35, 0.35, 0.1, 0.0, 0.55) },
             volume: 0.8,
-            reverb: 0.02,
             ..track(2, "Bass", Kind::Synth, bass)
         },
         Track {
             synth: synth(0.67, 0.45, 0.9, 0.6, 0.85, 0.25, 0.0),
             volume: 0.55,
-            reverb: 0.45,
             pan: -0.1,
             ..track(3, "Pad", Kind::Synth, pad)
         },
-        Track { program: 4, volume: 0.6, reverb: 0.3, pan: 0.25, ..track(4, "Keys", Kind::Sampled, piano) },
+        Track { program: 4, volume: 0.6, pan: 0.25, ..track(4, "Keys", Kind::Sampled, piano) },
         Track {
             synth: synth(0.85, 0.6, 0.2, 0.55, 0.4, 0.15, 0.35),
             volume: 0.6,
-            reverb: 0.3,
-            delay: 0.3,
             ..track(5, "Lead", Kind::Synth, lead)
         },
     ];

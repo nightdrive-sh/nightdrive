@@ -1,5 +1,4 @@
-// A track's mix levels as the audio thread applies them: its left and right gain (Volume and Pan) and its sends to the
-// song's reverb and delay. Each glides to where it was set instead of jumping there: a level that steps from one
+// A track's mix levels as the audio thread applies them: its left and right gain (Volume and Pan). Each glides to where it was set instead of jumping there: a level that steps from one
 // sample to the next is a click, and a knob turned in steps (a drag sends one every few milliseconds, the wheel 3 % a
 // notch) made a run of them, heard as crackle while the song played (#5315).
 use crate::dsp::pan_gains;
@@ -18,17 +17,17 @@ pub fn volume_gain(volume: f32) -> f32 {
     volume.clamp(0.0, 1.5).powi(2)
 }
 
-/// Left gain, right gain, reverb send, delay send: where the mix says they should be
-pub fn targets(mix: &TrackMix) -> [f32; 4] {
+/// Left gain and right gain: where the mix says they should be
+pub fn targets(mix: &TrackMix) -> [f32; 2] {
     let g = volume_gain(mix.volume) * std::f32::consts::SQRT_2;
     let (pl, pr) = pan_gains(mix.pan);
-    [g * pl, g * pr, mix.reverb, mix.delay]
+    [g * pl, g * pr]
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct MixGlide {
     /// The levels the last sample was given
-    pub now: [f32; 4],
+    pub now: [f32; 2],
 }
 
 impl MixGlide {
@@ -43,13 +42,13 @@ impl MixGlide {
     }
 
     /// Whether every level is on its target: the block then needs no glide
-    pub fn settled(&self, to: &[f32; 4]) -> bool {
+    pub fn settled(&self, to: &[f32; 2]) -> bool {
         self.now == *to
     }
 
     /// One sample's step towards `to`: the levels for that sample
     #[inline]
-    pub fn step(&mut self, to: &[f32; 4], coef: f32) -> [f32; 4] {
+    pub fn step(&mut self, to: &[f32; 2], coef: f32) -> [f32; 2] {
         for (n, t) in self.now.iter_mut().zip(to) {
             let d = t - *n;
             let next = *n + d * coef;

@@ -8,7 +8,7 @@ use std::io::{BufWriter, Write};
 use std::sync::Arc;
 
 pub const SAMPLE_RATE: u32 = 48000;
-/// After the last bar: room for the reverb's and the echoes' tails
+/// After the last bar: room for the notes' release, past what the effects' own tails add (below)
 const TAIL_SECS: f64 = 2.5;
 const BLOCK: usize = 512;
 
@@ -49,7 +49,9 @@ pub fn render_in(p: &Project, bank: Option<Arc<SoundBank>>, dir: Option<&std::pa
                 + crate::fx_chain::tail_secs(&crate::fx_chain::settings_of(&t.effects), p.tempo)
         })
         .fold(0.0, f64::max);
-    let tail_secs = TAIL_SECS + extra;
+    // The master's effects ring on after the tracks' (#5382)
+    let master = crate::fx_chain::tail_secs(&crate::fx_chain::settings_of(&p.effects), p.tempo);
+    let tail_secs = TAIL_SECS + extra + master;
     let tail_beats = tail_secs * p.tempo / 60.0;
     song.loop_start = 0.0;
     song.loop_end = p.song_beats() + tail_beats + 1.0;

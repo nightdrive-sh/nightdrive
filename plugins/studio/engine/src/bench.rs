@@ -63,7 +63,7 @@ fn fx(kinds: &[&str]) -> Vec<Effect> {
 
 /// A heavy song: the first demo song's parts (bench_demo.rs) and more on twelve tracks (two drum kits, one of them
 /// recorded, four synths, two FM, three SoundFont instruments), two or three effects on each and every kind among them,
-/// every track in the shared reverb and some in its delay. Many voices at once: chords on the pads, strings and keys,
+/// a compressor and a reverb on the master (#5382). Many voices at once: chords on the pads, strings and keys,
 /// a sixteenth-note arpeggio.
 pub fn heavy() -> Project {
     let demo = crate::bench_demo::song();
@@ -99,8 +99,6 @@ pub fn heavy() -> Project {
         kind,
         notes: notes.to_vec(),
         effects: fx(effects),
-        reverb: 0.2,
-        delay: if id.is_multiple_of(3) { 0.25 } else { 0.0 },
         volume: 0.5,
         ..Track::default()
     };
@@ -125,7 +123,7 @@ pub fn heavy() -> Project {
         Track { program: 33, ..track(11, "Bass 2", Kind::Sampled, &low, &["filter", "drive"]) },
         Track { synth: synth(1.0, 1.0, 0.5), ..track(12, "Wide", Kind::Synth, &wide, &["flanger", "delay", "reverb"]) },
     ];
-    Project { name: "Heavy".into(), tracks, ..demo }
+    Project { name: "Heavy".into(), tracks, effects: fx(&["compressor", "reverb"]), ..demo }
 }
 
 /// The calling thread's voluntary context switches so far: each a wait (a lock taken by another, a blocking call)
@@ -196,8 +194,8 @@ pub fn run(p: &Project, bank: Option<Arc<SoundBank>>, frames: usize, secs: f64) 
     }
 }
 
-/// Where the time goes: each track alone, with and without its effects, and the song without any track (the shared
-/// reverb and delay, the limiter): the average µs a buffer of `frames`
+/// Where the time goes: each track alone, with and without its effects, and the song without any track (the master's
+/// effects, the limiter): the average µs a buffer of `frames`
 pub fn each(p: &Project, bank: Option<Arc<SoundBank>>, frames: usize, secs: f64) -> Vec<(String, f64, f64)> {
     let alone = |tracks: Vec<Track>| run(&Project { tracks, ..p.clone() }, bank.clone(), frames, secs).avg_us;
     let mut out = vec![("(no tracks)".to_string(), alone(vec![]), 0.0)];

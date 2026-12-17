@@ -2,7 +2,7 @@
 // be dropped off the audio thread, the channel's two ends, and what the audio thread shares for reading (the play
 // position, the meters, the clock a take's timing goes by). Its own file so engine.rs holds only the sound.
 use crate::clock::Clock;
-use crate::engine::{Global, Track, TrackMix};
+use crate::engine::{Global, MasterMix, Track, TrackMix};
 use crate::instrument::Instrument;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64};
 use std::sync::mpsc::{self, Receiver, SyncSender};
@@ -29,6 +29,8 @@ pub enum Cmd {
     },
     Track(Box<TrackMix>, Option<Box<dyn Instrument>>),
     Global(Box<Global>),
+    /// The master's effects (#5382)
+    Master(Box<MasterMix>),
     Play(f64),
     /// Recording's count-in (#5378): plays from `from` (before the song's start too, as negative beats, where only the
     /// clicks sound), the metronome clicking whether on or not until `to`, where recording begins
@@ -77,6 +79,7 @@ pub enum Trash {
     Mix(Box<TrackMix>),
     Inst(Box<dyn Instrument>),
     Global(Box<Global>),
+    Master(Box<MasterMix>),
 }
 
 /// The two ends the control side holds

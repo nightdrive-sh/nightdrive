@@ -34,8 +34,8 @@ const PLAY: u8 = 115;
 const STOP: u8 = 116;
 const RECORD: u8 = 117;
 const LOOP: u8 = 118;
-/// Capture MIDI, held as a modifier (#5368): knobs 1–4 turned meanwhile are the picked track's volume, pan, reverb and
-/// delay on any page. Not Shift: with Shift held a Launchkey keeps its knobs for its own arpeggiator and sends nothing
+/// Capture MIDI, held as a modifier (#5368): knobs 1–2 turned meanwhile are the picked track's volume and pan on any
+/// page. Not Shift: with Shift held a Launchkey keeps its knobs for its own arpeggiator and sends nothing
 /// (read from a 25), while with Capture MIDI held they send as ever.
 const CAPTURE: u8 = 74;
 /// Click, the metronome on or off (#5300): its own button on the 49, 61 and 88, a Shift function on the 25 and 37.

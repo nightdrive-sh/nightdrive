@@ -31,8 +31,6 @@ fn song(clips: Vec<Clip>, effects: Vec<Effect>, mute: bool) -> Project {
         id: 1,
         kind: Kind::Audio,
         volume: 1.0,
-        reverb: 0.0,
-        delay: 0.0,
         clips,
         effects,
         mute,

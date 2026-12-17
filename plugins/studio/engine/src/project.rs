@@ -27,9 +27,12 @@ pub struct Project {
     pub loop_start: f64,
     #[serde(rename = "loopEnd")]
     pub loop_end: f64,
-    pub reverb: ReverbParams,
-    pub delay: DelayParams,
     pub tracks: Vec<Track>,
+    /// The master's effects, in order, over the whole mix before its limiter (#5382), as a track's own are; none
+    /// written out. A song from before them may have the shared reverb's and delay's `reverb` and `delay` here, which
+    /// nothing reads any more (`extra` keeps them until the window drops them on open).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<Effect>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -44,9 +47,8 @@ impl Default for Project {
             beats_per_bar: 4,
             loop_start: 0.0,
             loop_end: 0.0,
-            reverb: ReverbParams::default(),
-            delay: DelayParams::default(),
             tracks: Vec::new(),
+            effects: Vec::new(),
             extra: BTreeMap::new(),
         }
     }
@@ -64,32 +66,6 @@ impl Project {
         } else {
             (0.0, song)
         }
-    }
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ReverbParams {
-    pub size: f32,
-    pub tone: f32,
-}
-impl Default for ReverbParams {
-    fn default() -> Self {
-        ReverbParams { size: 0.6, tone: 0.5 }
-    }
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct DelayParams {
-    /// In beats: 0.5 an eighth, 0.75 a dotted eighth
-    pub time: f32,
-    pub feedback: f32,
-    pub tone: f32,
-}
-impl Default for DelayParams {
-    fn default() -> Self {
-        DelayParams { time: 0.75, feedback: 0.35, tone: 0.5 }
     }
 }
 
@@ -124,8 +100,6 @@ pub struct Track {
     pub fm: FmParams,
     pub volume: f32,
     pub pan: f32,
-    pub reverb: f32,
-    pub delay: f32,
     pub mute: bool,
     pub solo: bool,
     pub notes: Vec<Note>,
@@ -206,8 +180,6 @@ impl Default for Track {
             fm: FmParams::default(),
             volume: 0.8,
             pan: 0.0,
-            reverb: 0.15,
-            delay: 0.0,
             mute: false,
             solo: false,
             notes: Vec::new(),

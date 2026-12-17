@@ -1,4 +1,5 @@
-// A track's effects in a chain (#5299): its sound goes through each in turn, before Volume, Pan and the song's sends.
+// A track's effects in a chain (#5299): its sound goes through each in turn, before Volume and Pan. The master's are
+// one too (#5382), over the whole mix before the limiter.
 // The chain is built on the control side whenever its shape (the kinds, in order) changes, as an instrument is, and
 // sent to the audio thread whole; a knob turned or an effect switched on or off only sets what the chain already has,
 // so neither allocates there (alloc_test.rs).

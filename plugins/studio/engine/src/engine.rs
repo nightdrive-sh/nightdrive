@@ -1,13 +1,13 @@
 // The sound itself, owned by the audio thread (or by an export's render loop): the tracks' instruments, the transport
-// that plays their notes on time, the mix and the shared effects. The control side (control.rs) changes it only
+// that plays their notes on time, the mix and the master's effects. The control side (control.rs) changes it only
 // through Cmd messages, read at the start of each block, so nothing here ever waits on a lock. Nor does it allocate or
 // free: what a message replaces (an instrument, a track's notes, the message's own boxes) goes back as Trash for the
 // control side to drop, as a SoundFont player freed here could make the sound crackle (#5185).
 use crate::click::Click;
 use crate::clips;
-use crate::fx::{self, Delay, Reverb};
+use crate::fx;
+use crate::fx_chain::FxChain;
 use crate::mix_glide::{self, MixGlide};
-use crate::project::{DelayParams, ReverbParams};
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::sync::Arc;
@@ -31,12 +31,10 @@ pub struct Global {
     pub beats_per_bar: u32,
     pub loop_start: f64,
     pub loop_end: f64,
-    pub reverb: ReverbParams,
-    pub delay: DelayParams,
 }
 
 pub use crate::engine_msg::*;
-pub use crate::engine_track::{Track, TrackMix};
+pub use crate::engine_track::{MasterMix, Track, TrackMix};
 use crate::engine_track::inst_of;
 
 pub struct Engine {
@@ -58,9 +56,10 @@ pub struct Engine {
     /// MixGlide's step a sample at this rate
     glide: f32,
     click: Click,
-    reverb: Reverb,
-    delay: Delay,
-    scratch: [[f32; CHUNK]; 8],
+    /// The master's effects (#5382): the whole mix goes through them before the click and the limiter
+    master: Box<FxChain>,
+    master_fx: Vec<crate::fx_chain::FxSetting>,
+    scratch: [[f32; CHUNK]; 4],
     /// The chunk's stretches of the song, for the clips: its first frame's beat, and from which frame for how many (two
     /// when the loop comes round in it, none when stopped)
     segs: [(f64, usize, usize); 2],
@@ -87,9 +86,9 @@ impl Engine {
             count_to: None,
             glide: MixGlide::coef(sr),
             click: Click::new(sr),
-            reverb: Reverb::new(sr),
-            delay: Delay::new(sr),
-            scratch: [[0.0; CHUNK]; 8],
+            master: Box::new(FxChain::empty()),
+            master_fx: Vec::new(),
+            scratch: [[0.0; CHUNK]; 4],
             segs: [(0.0, 0, 0); 2],
             nsegs: 0,
             heard_from: 0,
@@ -114,6 +113,11 @@ impl Engine {
     #[cfg(test)]
     pub fn chain_kinds(&self, id: u32) -> Vec<crate::fx_kinds::FxKind> {
         self.tracks.iter().find(|t| t.mix.id == id).map(|t| t.chain.kinds()).unwrap_or_default()
+    }
+
+    #[cfg(test)]
+    pub fn master_kinds(&self) -> Vec<crate::fx_kinds::FxKind> {
+        self.master.kinds()
     }
 
     #[cfg(test)]
@@ -177,9 +181,18 @@ impl Engine {
                 self.tempo = g.tempo.clamp(TEMPO_MIN, TEMPO_MAX);
                 self.beats_per_bar = g.beats_per_bar.max(1);
                 self.loop_range = (g.loop_start, g.loop_end.max(g.loop_start + 0.25));
-                self.reverb.set(&g.reverb);
-                self.delay.set(&g.delay, self.tempo);
                 self.discard(Trash::Global(g));
+            }
+            Cmd::Master(mut m) => {
+                // A chain of a new shape takes over what it shares with the old one (its tails go on), as a track's
+                if let Some(mut chain) = m.chain.take() {
+                    chain.adopt(&mut self.master);
+                    m.chain = Some(std::mem::replace(&mut self.master, chain));
+                }
+                // Swapped, not copied: the old settings go back in the message
+                std::mem::swap(&mut self.master_fx, &mut m.effects);
+                self.master.set(&self.master_fx);
+                self.discard(Trash::Master(m));
             }
             Cmd::Play(from) => {
                 self.release_song_notes();
@@ -221,8 +234,7 @@ impl Engine {
                     }
                 }
                 if hard {
-                    self.reverb.clear();
-                    self.delay.clear();
+                    self.master.clear();
                 }
             }
             Cmd::Locate(b) => {
@@ -365,10 +377,7 @@ impl Engine {
         let any_solo = self.tracks.iter().any(|t| t.mix.solo);
         let bps = self.tempo / 60.0;
         let (sr, segs) = (self.sr, &self.segs[..self.nsegs]);
-        let [tl, tr, rvl, rvr, dll, dlr, gl, gr] = &mut self.scratch;
-        for b in [&mut *rvl, &mut *rvr, &mut *dll, &mut *dlr] {
-            b[..n].fill(0.0);
-        }
+        let [tl, tr, gl, gr] = &mut self.scratch;
         l.fill(0.0);
         r.fill(0.0);
         for (j, t) in self.tracks.iter_mut().enumerate() {
@@ -406,8 +415,8 @@ impl Engine {
                 }
             }
             if !finite(&tl[..n], &tr[..n]) {
-                // A sample that isn't a number would stay in every filter it reaches, the shared reverb's and delay's
-                // too, and silence the whole song until it is opened again: this track's block is dropped and the
+                // A sample that isn't a number would stay in every filter it reaches, the master's effects' too,
+                // and silence the whole song until it is opened again: this track's block is dropped and the
                 // track stopped hard, which clears its state, so it plays again with its next note (#5295)
                 tl[..n].fill(0.0);
                 tr[..n].fill(0.0);
@@ -428,23 +437,19 @@ impl Engine {
             }
             // Mute and solo act in schedule(): a muted track's song notes never start, while what is played on it
             // live (a MIDI key, a note drawn) still sounds
-            // Volume, Pan and the sends glide to a new setting rather than step there, which clicked (#5315)
+            // Volume and Pan glide to a new setting rather than step there, which clicked (#5315)
             let to = mix_glide::targets(&t.mix);
             let settled = t.levels.settled(&to);
             let mut peak = 0f32;
             for i in 0..n {
-                let [gl, gr, rv, dl] = if settled { to } else { t.levels.step(&to, glide) };
+                let [gl, gr] = if settled { to } else { t.levels.step(&to, glide) };
                 let (a, b) = (tl[i] * gl, tr[i] * gr);
                 peak = peak.max(a.abs()).max(b.abs());
                 l[i] += a;
                 r[i] += b;
-                rvl[i] += a * rv;
-                rvr[i] += b * rv;
-                dll[i] += a * dl;
-                dlr[i] += b * dl;
             }
-            // Its meter, after volume and pan (the sends' room and echo are the master's); one writer, so a load
-            // and a store keep the highest until the control side swaps it out
+            // Its meter, after volume and pan; one writer, so a load and a store keep the highest until the control
+            // side swaps it out
             if let Some(m) = self.shared.meters.get(j) {
                 m.id.store(t.mix.id, Ordering::Relaxed);
                 let old = f32::from_bits(m.peak.load(Ordering::Relaxed));
@@ -453,29 +458,17 @@ impl Engine {
                 }
             }
         }
-        // The delay's echoes go into the reverb too, so they sit in the same room
-        self.delay.process(&mut dll[..n], &mut dlr[..n]);
-        // The same for the shared effects, should one ever go wrong by itself: cleared, the song plays on dry
-        if !finite(&dll[..n], &dlr[..n]) {
-            self.delay.clear();
-            dll[..n].fill(0.0);
-            dlr[..n].fill(0.0);
+        // The master's effects over the whole mix (#5382). One that goes wrong is cleared and its block dropped, as a
+        // track's are: the song plays on
+        if !self.master.is_empty() {
+            self.master.process(l, r, self.tempo);
+            if !finite(l, r) {
+                l.fill(0.0);
+                r.fill(0.0);
+                self.master.clear();
+            }
         }
-        for i in 0..n {
-            rvl[i] += dll[i] * 0.3;
-            rvr[i] += dlr[i] * 0.3;
-        }
-        self.reverb.process(&mut rvl[..n], &mut rvr[..n]);
-        if !finite(&rvl[..n], &rvr[..n]) {
-            self.reverb.clear();
-            rvl[..n].fill(0.0);
-            rvr[..n].fill(0.0);
-        }
-        for i in 0..n {
-            l[i] += dll[i] + rvl[i];
-            r[i] += dlr[i] + rvr[i];
-        }
-        // The click dry, over the effects (none of its own in the reverb), then the limiter over it all
+        // The click dry, over the effects (none of the master's on it), then the limiter over it all
         if self.metronome || self.count_to.is_some() || self.click.sounding() {
             self.click.render(l, r, self.click_volume);
         }

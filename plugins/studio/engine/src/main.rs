@@ -51,6 +51,8 @@ mod knob_sweep_test;
 mod launchkey;
 mod lights;
 #[cfg(test)]
+mod master_fx_test;
+#[cfg(test)]
 mod meter_test;
 mod midi;
 mod mix_glide;

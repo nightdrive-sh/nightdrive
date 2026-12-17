@@ -11,10 +11,10 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 ```json
 { "version": 1, "name": "First song", "tempo": 112, "bars": 8, "beatsPerBar": 4,
   "loopStart": 0, "loopEnd": 0,
-  "reverb": { "size": 0.6, "tone": 0.5 }, "delay": { "time": 0.75, "feedback": 0.35, "tone": 0.5 },
   "tracks": [ { "id": 1, "name": "Drums", "kind": "drums", "kit": "808", "program": 0, "synth": { … },
-                "volume": 0.8, "pan": 0, "reverb": 0.1, "delay": 0, "mute": false, "solo": false,
-                "notes": [ { "t": 0, "len": 0.25, "key": 36, "vel": 110 } ] } ] }
+                "volume": 0.8, "pan": 0, "mute": false, "solo": false,
+                "notes": [ { "t": 0, "len": 0.25, "key": 36, "vel": 110 } ] } ],
+  "effects": [ { "type": "compressor", "on": true, "params": { … } } ] }
 ```
 
 - Times are in beats from the song's start. Keys are MIDI notes. `loopEnd` 0 means the whole song is the loop.
@@ -41,7 +41,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
   its Expression turned; past 14 notes heard at once a note plays as recorded rather than cut another), the rest on
   the track's whole sound. Resonance is heard only with `bright` under 1. An export's tail is longer by what Release
   adds.
-- `effects`, a track's own effects in the order its sound goes through them, before its volume, pan and sends (#5299):
+- `effects`, a track's own effects in the order its sound goes through them, before its volume and pan (#5299):
   `[{ "type": "drive", "on": true, "params": { "drive": 0.25, "tone": 0.65, "character": 0, "mix": 1 } }]`. `type` is
   `eq`, `compressor`, `drive`, `chorus`, `phaser`, `flanger`, `filter`, `bitcrusher`, `delay` or `reverb`; each knob is
   0–1, its names in `src/fx_kinds.rs` (and `app/effects.js`, with the presets), one left out at the kind's first preset.
@@ -62,6 +62,10 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
   (−60 to +24; left out at 0), before the track's effects and Volume; a new one glides there over a few ms, and two
   pieces of a split at different gains each fade their edge. Its `input` (`{node, stereo, channel}`) is the
   window's, sent with `arm`.
+- `effects` on the song itself (#5382) are the master's, the same as a track's: the whole mix goes through them before the
+  limiter, and an export's tail is longer by theirs. They took the place of the shared reverb and delay every track
+  sent to: a song from before has `reverb` and `delay` on the song and on each track, which nothing reads any more (it
+  plays dry), and the window drops them when it opens the song.
 - Keys the engine doesn't know (the window's `scale`) are kept as they are, so a song saved through the engine keeps them.
 - `sections` (#5329), the song's frame as the window shows it: `[{ "name": "Verse", "start": 16, "len": 32 }]`, in beats,
   sorted, never overlapping. The window's alone: the engine keeps it as above and never reads it.
@@ -74,6 +78,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | --- | --- |
 | `{"cmd": "project", "project": SONG}` | The song to play. Instruments are built only for tracks that are new or whose kind, kit or program changed |
 | `{"cmd": "track", "track": TRACK}` | One track changed (its notes, mix, synth, sound or effects): cheaper than the whole song, for a control being dragged. A new effect chain is built only when its kinds or order changed. Without `notes` the track keeps the ones it has: a knob's step sends none (nor `patterns` and `regions`), a few hundred bytes rather than kilobytes |
+| `{"cmd": "master", "effects": [EFFECT…]}` | The master's effects changed (#5382): cheaper than the whole song, for a knob being turned. A new chain is built only when their kinds or order changed |
 | `{"cmd": "play", "from": BEAT}` | Play from a beat. Notes play round the loop until stopped |
 | `{"cmd": "play", "from": BEAT, "countIn": BEATS}` | Recording's count-in: play from `BEATS` before `from` (negative beats before the song's start, where only the clicks sound), the metronome clicking until `from` whether it is on or not. A take recording starts exactly on `from`, nothing captured before it kept; `pos`'s `counting` is true until then. `stop` or `locate` ends it |
 | `{"cmd": "stop"}` | Stop; the notes fade as if let go. A stop while stopped silences everything at once |

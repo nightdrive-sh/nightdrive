@@ -17,8 +17,6 @@ pub struct TrackMix {
     pub id: u32,
     pub volume: f32,
     pub pan: f32,
-    pub reverb: f32,
-    pub delay: f32,
     pub mute: bool,
     pub solo: bool,
     pub synth: SynthParams,
@@ -39,6 +37,13 @@ pub struct TrackMix {
     pub groups: Vec<GroupMix>,
     /// Groups of a new shape, built on the control side: they replace the track's, the old ones going back here
     pub new_groups: Option<Box<NewGroups>>,
+}
+
+/// The master's effects (#5382) as the control side sends them: their settings, and a chain of another shape built
+/// there (None: the engine's goes on), whose place the old one takes to be dropped there
+pub struct MasterMix {
+    pub effects: Vec<FxSetting>,
+    pub chain: Option<Box<FxChain>>,
 }
 
 pub struct Track {
