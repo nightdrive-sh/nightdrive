@@ -159,7 +159,9 @@ def plain(line):
                                                  for t in line["from"]["tasks"] if len(line["from"]["tasks"]) > 1)
     mark = f"[{line['pending']}] " if line.get("pending") else ""
     who = line.get("from")
-    if who:      # another session's message: who sent it, as the thread's heading says (#3938)
+    # Another session's message: who sent it, as the thread's heading says (#3938). A run's first prompt (#5383) is
+    # printed whole, as yours
+    if who and who.get("kind") != "prompt":
         mark += "[from " + (f"#{who['task']}" if who.get("task") else f"{who['project']} PM" if who.get("project")
                             else who.get("name") or "another session") + "] "
     return ("> " if line["role"] == "user" else "") + mark + line["text"]

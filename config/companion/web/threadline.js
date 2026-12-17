@@ -13,6 +13,8 @@ import { messageHTML } from "./msgpics.js";
 // the reply after it says what matters. Folded, its head is who sent it and the task's title, without the text's first
 // line, which made it too full (#4495). A tap opens it whole, a tap on its head folds it again. The views draw their
 // lines anew as they change, so which ones are open is kept here, by who sent it and how it begins.
+// A run's first prompt (from.kind "prompt", #5383) is such a card too, as in Tasks (SessionMessage.qml): Do task or
+// Create plan, the task's #N and title, and its note's first lines folded; the instructions every run gets only opened.
 const opened = new Set();
 
 export function line(e) {
@@ -24,15 +26,18 @@ export function line(e) {
 
 function fromHTML(e) {
   const f = e.from;
-  const who = f.kind === "task" ? "Message from session"
+  const prompt = f.kind === "prompt";
+  const who = prompt ? (f.verb === "Plan" ? "Create plan" : "Do task")
+    : f.kind === "task" ? "Message from session"
     : f.kind === "pm" ? `Message from ${f.project || "the project"}'s project manager`
     : f.name ? `Message from session “${f.name}”` : "Message from another session";
-  const chip = f.kind === "task" && f.task ? `<span class="chip">#${f.task}</span>` : "";
+  const chip = (f.kind === "task" || prompt) && f.task ? `<span class="chip">#${f.task}</span>` : "";
   const title = f.title ? `<span class="title">${esc(f.title)}</span>` : "";
   const key = keyOf(e), open = opened.has(key);
   return `<div class="msg from${open ? " open" : ""}" data-from="${key}" role="button" tabindex="0" aria-expanded="${open}">`
-    + `<div class="from-head">${icon("bot", 15)}<b>${esc(who)}</b>${chip}${title}`
+    + `<div class="from-head">${icon(prompt ? (f.verb === "Plan" ? "lightbulb" : "play") : "bot", 15)}<b>${esc(who)}</b>${chip}${title}`
     + `<span class="fold">${icon("chevron-down", 14)}</span></div>`
+    + (prompt && f.note ? `<div class="note">${esc(f.note.replace(/\n\s*\n/g, "\n"))}</div>` : "")
     + `<div class="md">${markdown(e.text)}</div></div>`;
 }
 

@@ -208,7 +208,8 @@ a terminal instead), shown beside the session that started it in the bottom bar,
 task's session, a line before it saying who wrote. Access asks the first time per project. In a thread (and Companion's)
 such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
 It is one line, who sent it and the task's title, without its text: a click (or Enter, Tab taking you there) opens it whole, a click on its head
-folds it again.
+folds it again. A run's first message, Do task's or Create plan's, is such a card too: the task's #N, title and its note's first
+lines, the instructions every run gets only when opened.
 
 Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
 window, under the project's head). Its button at the head's right end (the robot, lit while it shows) or `⇧M` shows or hides it; `⌘J` opens it with the keys in its field, and hides it from there. **Start** in its empty pane (`⇧S`) starts it with a short review of where

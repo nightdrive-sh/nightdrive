@@ -11,10 +11,13 @@ import qs.kit
 // thread, though they are there only to say "this was sent" and the reply after one says what matters. Folded, the
 // head line is only who sent it and the task's title: the text's first line beside them made it too full (#4495).
 // A click (or Return/Space with the keys on it) opens it whole, a click on its head folds it again.
+// A run's first prompt (from.kind "prompt", transcript.said_line, #5383) is such a tile too: Do task (or Create plan),
+// the task's #N and title, and the beginning of its note under them; the long instructions every run gets are in it
+// only opened. What the run was sent stays the same (prompts.py): only the thread shows it so.
 Rectangle {
     id: card
     required property var c
-    property var from: ({})            // {kind: task|pm|session, task, title, project, name}
+    property var from: ({})            // {kind: task|pm|session|prompt, task, title, project, name, verb, note}
     property string text: ""
     property var linkMenu: null        // the thread's AppLinkMenu, for a right click on a link
     property var refs: null            // the thread's #N pattern (Thread.refs, #4148)
@@ -25,7 +28,9 @@ Rectangle {
     property var keep: null
     signal openNumber(int n)
 
-    readonly property string who: from.kind === "task" ? "Message from session"
+    readonly property bool prompt: from.kind === "prompt"
+    readonly property string who: prompt ? (from.verb === "Plan" ? "Create plan" : "Do task")
+                                : from.kind === "task" ? "Message from session"
                                 : from.kind === "pm" ? "Message from " + (from.project || "the project") + "'s Project Manager"
                                 : from.name ? "Message from session “" + from.name + "”"
                                 : "Message from another session"
@@ -35,7 +40,8 @@ Rectangle {
     readonly property bool open: keep ? !!keep.fromOpen[key] : ownOpen
     function toggle() { if (keep) keep.toggleFrom(key); else ownOpen = !ownOpen }
 
-    implicitHeight: open ? body.y + body.implicitHeight + 14 : head.y + head.height + 11
+    implicitHeight: open ? body.y + body.implicitHeight + 14
+                  : preview.visible ? preview.y + preview.height + 12 : head.y + head.height + 11
     radius: 10
     color: Qt.rgba(c.primary.r, c.primary.g, c.primary.b, hover.hovered && !open ? 0.1 : 0.06)
     border.width: activeFocus ? 1 : 0
@@ -62,7 +68,7 @@ Rectangle {
         readonly property real rest: Math.max(0, width - title.x)
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g("bot")
+            text: Icons.g(card.prompt ? (card.from.verb === "Plan" ? "lightbulb" : "play") : "bot")
             font.family: Icons.familyMedium; font.pixelSize: 15
             color: card.c.accent
         }
@@ -77,8 +83,8 @@ Rectangle {
             id: chip
             anchors.verticalCenter: parent.verticalCenter
             c: card.c
-            number: card.from.kind === "task" ? card.from.task || 0 : 0
-            opens: true
+            number: card.from.kind === "task" || card.prompt ? card.from.task || 0 : 0
+            opens: number !== card.own       // the page's own task is open already
             onOpen: card.openNumber(number)
         }
         // The task's title: the chip says which, this what it is about
@@ -103,6 +109,18 @@ Rectangle {
         color: hover.hovered ? card.c.dim : card.c.faint
     }
 
+    // A prompt's note, folded: its first lines, which say what the task is; the rest is in the prompt opened
+    Text {
+        id: preview
+        x: 16; y: head.y + head.height + 6
+        width: parent.width - 30
+        visible: card.prompt && !card.open && !!card.from.note
+        text: (card.from.note || "").replace(/\n\s*\n/g, "\n")   // no blank line to spend a line on
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
+        font.family: card.c.font; font.pixelSize: Theme.size.body
+        color: card.c.dim
+    }
     // Written by a Claude, so Markdown, as Claude's replies are
     MessageText {
         id: body

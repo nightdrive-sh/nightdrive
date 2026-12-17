@@ -38,6 +38,12 @@ FROM = (
     ("session", re.compile(r"\[From the Claude session \"(?P<name>[^\"]*)\": answer it with SendMessage to .*?\.\]")),
     ("session", re.compile(r"\[From another Claude session\.\]")),
 )
+# Tasks' own first prompt of a run (Tasks' prompts.DO and PLAN): the task's title and note, then the same long
+# instructions every run gets. The thread shows it as a tile of its own (#5383), the title and the note's beginning,
+# the whole prompt a tap away; Claude got it as it was
+PROMPT = re.compile(r"(?P<verb>Do|Plan) task #(?P<task>\d+)(?: with me)?: (?P<title>[^\n]*)\n\n(?P<note>.*?)"
+                    r"This is task #(?P=task) of Nightdrive Tasks \(`tasks show (?P=task)", re.S)
+PROMPT_NOTE = 600     # characters of the note on the folded tile: its beginning, the rest is in the whole prompt
 # What the user did since a PM's last turn (Tasks' pm_news, #4370): a line of its own before what was written, for
 # Claude only, so the thread leaves it out
 NEWS = re.compile(r"(?:^|\n\n)\[Since your last turn: [^\n]*\](?=\n\n|\s*$)")
@@ -122,12 +128,19 @@ def _from_file(path):
 
 def said_line(text):
     """A text of the user's turn as its line: yours, or with "from" ({kind: task|pm|session, task, title, project,
-    name}) another session's message without the line before it, which only Claude needs (#3938)"""
+    name}) another session's message without the line before it, which only Claude needs (#3938); Tasks' first prompt
+    of a run whole, with "from" {kind: prompt, verb: Do|Plan, task, title, note} (#5383)"""
     for kind, head in FROM:
         m = head.match(text)
         if m and (m.end() == len(text) or text[m.end():m.end() + 1] == "\n"):
             who = {k: (int(v) if k == "task" else v) for k, v in m.groupdict().items() if v}
             return {"role": "user", "kind": "text", "text": text[m.end():].strip()[:LONG], "from": dict(who, kind=kind)}
+    m = PROMPT.match(text)
+    if m:
+        note = m.group("note").strip()
+        return {"role": "user", "kind": "text", "text": text[:LONG],
+                "from": {"kind": "prompt", "verb": m.group("verb"), "task": int(m.group("task")),
+                         "title": m.group("title"), "note": note[:PROMPT_NOTE]}}
     return {"role": "user", "kind": "text", "text": text[:LONG]}
 
 
