@@ -505,6 +505,11 @@ impl Engine {
         while done < l.len() {
             let n = CHUNK.min(l.len() - done);
             self.chunk(&mut l[done..done + n], &mut r[done..done + n]);
+            // The loop came round in this chunk: the song's stretch heard from then on begins there, so a take
+            // started just before isn't placed by a reading from after it, a whole loop early (review)
+            if let (Some(ns), 2) = (heard_ns, self.nsegs) {
+                self.heard_from = ns + ((done + self.segs[1].1) as f64 * 1e9 / self.sr as f64) as u64;
+            }
             for i in done..done + n {
                 peak = peak.max(l[i].abs()).max(r[i].abs());
             }

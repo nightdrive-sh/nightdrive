@@ -205,7 +205,8 @@ Item {
 
     // Quitting (the window closed, ⌘Q, `nightstudio quit`): what is still to be saved first, then the engine
     function leave() {
-        takes.stop()
+        // A take is put on its track and saved first (#5318)
+        if (takes.busy) { takes.finish(() => studio.leave()); return }
         if (recorder.on) recorder.stop()
         if (song.saveTimer.running) hubSync.pending = true
         song.flush()
@@ -215,7 +216,9 @@ Item {
 
     function newSong(keepPanel) {
         // The song open now keeps its last edit and its recording: neither may land in the new one
-        if (recorder.on || takes.recording) stop()
+        // A take in this song lands in it before the new one takes its place
+        if (takes.busy) { if (takes.recording) stop(); takes.finish(() => studio.newSong(keepPanel)); return }
+        if (recorder.on) stop()
         song.flush()
         const keys = engine.programs.length
             ? Object.assign(song.newTrack("sampled", "Keys"), { program: 0, reverb: 0.25 })
@@ -242,7 +245,8 @@ Item {
     }
     // Back to the song as it was opened (#5310): a recording under way stops first, so it doesn't write on after it
     function revert() {
-        if (recorder.on || takes.recording) stop()
+        if (takes.busy) { if (takes.recording) stop(); takes.finish(() => studio.revert()); return }
+        if (recorder.on) stop()
         song.revert()
     }
     function exportSong() {
@@ -264,10 +268,11 @@ Item {
     property bool replacing: false
     function openOther(gone) {
         const other = songList.find(s => s.path !== gone && songFiles.gone.indexOf(s.path) < 0)
-        if (other) { keepSongs = true; replacing = true; engine.send({ cmd: "load", path: other.path }) }
+        if (other) { takes.stop(); keepSongs = true; replacing = true; engine.send({ cmd: "load", path: other.path }) }
         else newSong(true)
     }
     function reopen(path) {
+        takes.stop()
         song.flush()
         song.save()
         keepSongs = true
@@ -280,6 +285,7 @@ Item {
     function demoSong() {
         song.save()
         demoName = uniqueName("First song")
+        takes.stop()
         engine.send({ cmd: "demo", path: folder + "/" + demoName + ".studio" })
     }
     SongFiles {
@@ -536,7 +542,8 @@ Item {
         hubSet: hubSync.hubSet
         hubError: hubSync.error
         onHubToggled: on => hubSync.setOn(on)
-        onOpen: path => { song.save(); studio.engine.send({ cmd: "load", path: path }) }
+        // A take recording ends first: the engine answers it before the song it loads, so it lands in this one
+        onOpen: path => { takes.stop(); song.save(); studio.engine.send({ cmd: "load", path: path }) }
         onNewSong: { song.save(); studio.newSong() }
         onDemoSong: studio.demoSong()
         onDuplicate: path => songFiles.duplicate(path)

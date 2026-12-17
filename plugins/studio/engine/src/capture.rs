@@ -161,7 +161,11 @@ pub fn open(spec: InputSpec, rate: u32, clock: Arc<crate::engine::Shared>) -> Re
                 let _ = t.join();
                 return Err(e);
             }
-            Err(_) => return Err("The input didn't open".into()),
+            Err(_) => {
+                // Given up on: should it open late, it stops at once rather than capture for no one (review)
+                shared.stop.store(true, Ordering::Relaxed);
+                return Err("The input didn't open".into());
+            }
         }
     };
     Ok(Input { spec, shared, thread: Some(thread) })

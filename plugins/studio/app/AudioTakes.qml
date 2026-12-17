@@ -16,6 +16,10 @@ QtObject {
 
     property int armed: -1                    // the armed track's id, as the window wants it (-1: none)
     property bool recording: false
+    property bool ending: false               // stopped, its `recorded` not come yet
+    readonly property bool busy: recording || ending
+    property int song0: -1                    // the song it is recorded in (Song.opens): it lands in that one only
+    property var after: []                    // what waits for the take to be put down (finish)
     property real from: 0                     // where the take began, for the clip drawn growing while it records
     property var waves: ({})                  // file → { every, peaks, secs }
     property int wavesRev: 0
@@ -52,8 +56,8 @@ QtObject {
     onArmedInputChanged: if (armed >= 0) { if (armedInput === "") arm(-1); else send() }
     property Connections songWatch: Connections {
         target: takes.song
-        // Another song: nothing armed in it
-        function onPathChanged() { if (takes.armed >= 0) takes.arm(-1) }
+        // Another song: nothing armed in it (a rename keeps it)
+        function onOpensChanged() { if (takes.armed >= 0) takes.arm(-1) }
     }
 
     // A take into the armed track, from where the song plays next
@@ -61,6 +65,7 @@ QtObject {
         if (!canRecord) return false
         const t = song.project.tracks[trackIndex(armed)]
         from = beat
+        song0 = song.opens
         recording = true
         engine.send({ cmd: "record", path: folder + "/Audio/" + Clips.safe(song.project.name) + " - " + Clips.safe(t.name) + ".wav" })
         return true
@@ -68,11 +73,32 @@ QtObject {
     function stop() {
         if (!recording) return
         recording = false
+        ending = true
+        endWait.restart()
         engine.send({ cmd: "recordStop" })
     }
+    // `then` once the take is on its track and saved: before another song takes this one's place, or the window quits.
+    // A load needs no wait: the engine answers recordStop before it reads the next song.
+    function finish(then) {
+        stop()
+        if (!ending) { then(); return }
+        after = after.concat([then])
+    }
+    function ended() {
+        ending = false
+        endWait.stop()
+        const a = after
+        after = []
+        for (const f of a) f()
+    }
+    // An engine that never answers doesn't hold the window: on without the clip (its file is kept)
+    property Timer endWait: Timer { interval: 3000; onTriggered: takes.ended() }
 
     // The take as a clip on its track, over what it covers there; the loop's end (or the song's) ends it
     function add(m) {
+        if (m.error) say("The take couldn't be written on (" + m.error + "): what was written is kept", true)
+        // Another song open by now: the take stays a file only, never a clip on that song's track of the same id
+        if (song0 !== song.opens) { if (m.len > 0) say("The take is kept in " + rel(m.path) + ", outside the song", true); return }
         const i = trackIndex(m.track)
         if (i < 0) return
         const p = song.project
@@ -80,13 +106,17 @@ QtObject {
         const c = Clips.fromTake(m, folder, limit, p.tempo)
         if (!c) { say("Nothing was recorded: the song didn't play", true); return }
         song.setClips(i, Clips.place(p.tracks[i].clips || [], c, p.tempo))
+        // Saved now: a song opened or the window closed next mustn't lose it
+        song.flush()
         forget(c.file)
         if (m.dropped > 0) say("The disk fell behind: " + m.dropped + " samples of the take were lost", true)
     }
 
     property Connections engineWatch: Connections {
         target: takes.engine
-        function onRecorded(m) { takes.recording = false; takes.add(m) }
+        function onRecorded(m) { takes.recording = false; takes.add(m); takes.ended() }
+        // The disk refused the take: said once, while it records on
+        function onTakeErrorChanged() { if (takes.engine.takeError) takes.say("The take can't be written: " + takes.engine.takeError, true) }
         function onArmAnswered(error) {
             if (error) { takes.armed = -1; takes.say(error, true) }
         }
@@ -100,9 +130,10 @@ QtObject {
         // the file got (written whole every half second)
         function onStarted() {
             const e = takes.engine
-            if (takes.recording && e.takePath && e.takeStart >= 0 && e.takeSecs > 0)
+            if (takes.busy && e.takePath && isFinite(e.takeStart) && e.takeSecs > 0)
                 takes.add({ track: takes.armed, path: e.takePath, start: e.takeStart, len: e.takeSecs, dropped: 0 })
             takes.recording = false
+            takes.ended()
             // (Studio sent the songs' folder with `inputs` before the song)
             if (takes.armed >= 0) takes.send()
         }

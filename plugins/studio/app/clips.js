@@ -60,6 +60,23 @@ function move(clips, i, b, tempo) {
     return place(others, c, tempo)
 }
 
+// The clips at a new tempo: each keeps its start in beats, but one that went on from the piece before it (a split: the
+// same file, starting where that one ended and as far into the file) is moved to meet that piece's new end, so a take
+// cut in two still plays as it did whole rather than pulling apart (slower) or doubling (faster)
+function retime(clips, from, to) {
+    const list = sorted(clips)
+    const out = []
+    for (let i = 0; i < list.length; i++) {
+        const c = Object.assign({}, list[i])
+        const prev = i > 0 ? list[i - 1] : null
+        const joined = prev && prev.file === c.file && Math.abs(end(prev, from) - c.start) < 1e-6
+                       && Math.abs(prev.offset + prev.len - c.offset) < 1e-6
+        if (joined) c.start = end(out[i - 1], to)
+        out.push(c)
+    }
+    return out
+}
+
 function remove(clips, i) { const out = clips.slice(); out.splice(i, 1); return out }
 
 // The engine's recorded event as a clip: its file relative to the songs' folder, and no further than `limit` beats

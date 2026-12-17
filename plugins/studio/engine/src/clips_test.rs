@@ -91,3 +91,30 @@ fn a_tracks_effects_act_on_its_clips() {
     let diff = dry.iter().zip(&wet).map(|(x, y)| (x - y).abs()).fold(0f32, f32::max);
     assert!(diff > 0.01, "{diff}");
 }
+
+// A take pressed just before the loop comes round (review): a block captured before the wrap but placed by a reading from
+// after it would land a whole loop early. The clock says the stretch heard now began at the wrap, so it starts no take.
+#[test]
+fn a_loop_coming_round_starts_a_new_stretch() {
+    use crate::engine::{self, Cmd, Engine, Shared};
+    use std::sync::Arc;
+    let (ce, ee) = engine::link();
+    let shared = Arc::new(Shared::default());
+    let mut e = Engine::new(48000.0, ee, shared.clone());
+    let mut control = crate::control::Control::new(ce, 48000.0, None);
+    // 120 bpm, a one-bar loop (2 s); play from 0.2 s before its end
+    let mut p = song(vec![], vec![], false);
+    p.loop_start = 0.0;
+    p.loop_end = 4.0;
+    control.set_project(&p);
+    control.send(Cmd::Play(3.6));
+    let (mut l, mut r) = (vec![0f32; 7200], vec![0f32; 7200]);
+    e.render_at(&mut l, &mut r, Some(1_000_000_000));
+    assert_eq!(shared.clock.read().unwrap().from_ns, 1_000_000_000, "heard from the play");
+    // 0.15 s a call: the second comes round 0.05 s in, heard at 1.2 s; the third's reading says so
+    e.render_at(&mut l, &mut r, Some(1_150_000_000));
+    e.render_at(&mut l, &mut r, Some(1_300_000_000));
+    let c = shared.clock.read().unwrap();
+    assert!((c.from_ns as i64 - 1_200_000_000).abs() < 1_000_000, "{}", c.from_ns);
+    assert!(c.beat < 1.0, "{}", c.beat);
+}

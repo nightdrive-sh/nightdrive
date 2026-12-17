@@ -92,9 +92,9 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"ev": "stats", "sampleRate", "callbacks", "frames", "avgUs", "worstUs", "load", "over", "errors"}` | The answer to `stats`, counted since the output opened: its callbacks, their average time and the longest since the last `stats`, `load` the share of the sound's time spent rendering it, `over` callbacks that took longer than their buffer lasts (each an underrun, heard as a click), `errors` the output's. Without an output only `sampleRate` |
 | `{"ev": "inputs", "inputs": [{node, name, channels, monitor}], "default"}` | The sources, from `pactl` (none without it); `default` is the default source's node |
 | `{"ev": "armed", "track", "error"}` | The armed track (null: none), and why the input didn't open, if it didn't |
-| `{"ev": "input", "track", "peak", "secs", "start", "path"}` | ~30 times a second while armed: the input's loudest sample since the last, and while a take records its length so far, where it began (once known) and its file |
+| `{"ev": "input", "track", "peak", "secs", "start", "path", "error"}` | ~30 times a second while armed: the input's loudest sample since the last, and while a take records its length so far, where it began (once known), its file, and why it can't be written on (a full disk), once it can't |
 | `{"ev": "recording", "track", "path"}` | A take began, into `path` |
-| `{"ev": "recorded", "track", "path", "start", "len", "channels", "rate", "dropped"}` | A take ended: its first sample belongs at beat `start`, `len` seconds long. `len` 0 (and the file gone) when nothing was recorded: the song never played. `dropped`: frames lost to a disk that fell 20 s behind |
+| `{"ev": "recorded", "track", "path", "start", "len", "channels", "rate", "dropped"}` | A take ended: its first sample belongs at beat `start`, `len` seconds long. `len` 0 (and the file gone) when nothing was recorded: the song never played. `dropped`: frames lost to a disk that fell 20 s behind; `error`: the disk refused it, `len` what was written before |
 | `{"ev": "peaks", "path", "secs", "rate", "every", "peaks"}` | A WAV's loudest sample every `every` seconds (10 ms), 0–1; `error` instead when it can't be read |
 | `{"ev": "error", "message"}` | Something failed, in words to show |
 
@@ -114,7 +114,8 @@ without sound still plays, its playhead moving. `nightstudio-engine bench --live
 A take lands where it was played: the output says when each buffer it renders will be heard (now plus the latency the
 sound card reports) and at which beat; the input says when each block was captured (now less its reported latency);
 both on one monotonic clock (`src/clock.rs`). A take's first sample is placed at the beat the speakers were playing as
-it was captured, the mean over its first 64 blocks so one late wake-up doesn't move it, and an overrun is filled with
+it was captured, the mean over its first 64 blocks so one late wake-up doesn't move it; nothing captured before the
+stretch of the song heard now began (the play, or the loop coming round) starts it, and an overrun is filled with
 silence so what follows stays in time. The input's thread never waits on the disk: it pushes into a lock-free ring
 (20 s), which a writer thread empties into a 32-bit float WAV, its header written again every 0.5 s, so a crash keeps
 all but the last moment. With `STUDIO_AUDIO=null` the input is a test signal: a note on every beat as the null output

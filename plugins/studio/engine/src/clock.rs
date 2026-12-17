@@ -31,7 +31,8 @@ pub struct Reading {
     pub beat: f64,
     /// Beats a second, 0 when stopped
     pub bps: f64,
-    /// When the song began to be heard, playing this time: what was captured before it isn't part of a take
+    /// When the stretch of the song heard now began (a play, or the loop coming round): what was captured before it
+    /// doesn't start a take
     pub from_ns: u64,
 }
 

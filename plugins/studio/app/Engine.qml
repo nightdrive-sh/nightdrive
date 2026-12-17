@@ -46,7 +46,8 @@ Item {
     property real takeSecs: -1
     // The take's file and where it began (once known): kept for a take whose engine ends before it is said recorded
     property string takePath: ""
-    property real takeStart: -1
+    property real takeStart: NaN             // NaN until known (a take from beat 0 may start a hair before it)
+    property string takeError: ""            // the disk refused the take (full): what is written stays
     // Messages and their bytes each way, for FramePerf's measurement (#5317)
     property int sent: 0
     property int sentBytes: 0
@@ -128,7 +129,8 @@ Item {
             inputPeak = m.peak
             takeSecs = m.secs === null || m.secs === undefined ? -1 : m.secs
             takePath = m.path || ""
-            takeStart = m.start === null || m.start === undefined ? -1 : m.start
+            takeStart = m.start === null || m.start === undefined ? NaN : m.start
+            takeError = m.error || ""
             break
         case "recorded": takeSecs = -1; eng.recorded(m); break
         case "peaks": eng.peaks(m); break

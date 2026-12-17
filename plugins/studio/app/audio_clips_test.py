@@ -65,6 +65,14 @@ class Clips(unittest.TestCase):
         self.assertIsNone(js("fromTake({path: '/x.wav', start: 0, len: 0}, '/m', 8, %d)" % TEMPO))
         self.assertIsNone(js("fromTake({path: '/x.wav', start: 9, len: 1}, '/m', 8, %d)" % TEMPO))
 
+    def test_a_new_tempo_keeps_a_split_take_whole(self):
+        # A 4 s take at beat 0, cut at 2 s (beat 4 at 120 bpm), and a clip of its own at beat 12 (review)
+        clips = json.dumps([clip(0, 0, 2), clip(4, 2, 2), clip(12, 0, 1, "Audio/b.wav")])
+        # At 60 bpm the first piece ends at beat 2: the second follows it there; the other keeps its bar
+        self.assertEqual(js("retime(%s, 120, 60)" % clips), [clip(0, 0, 2), clip(2, 2, 2), clip(12, 0, 1, "Audio/b.wav")])
+        # At 240 bpm the pieces still meet, rather than overlapping and playing the middle twice
+        self.assertEqual(js("retime(%s, 120, 240)" % clips), [clip(0, 0, 2), clip(8, 2, 2), clip(12, 0, 1, "Audio/b.wav")])
+
     def test_delete_and_find(self):
         clips = json.dumps([clip(0, 0, 1), clip(4, 0, 1)])
         self.assertEqual(js("[at(%s, 1.5, %d), at(%s, 3, %d), at(%s, 4, %d)]" % (clips, TEMPO, clips, TEMPO, clips, TEMPO)), [0, -1, 1])

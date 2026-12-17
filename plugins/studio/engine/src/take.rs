@@ -8,7 +8,7 @@ use crate::wav;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -22,6 +22,8 @@ struct Take {
     path: PathBuf,
     stop: Arc<AtomicBool>,
     writer: JoinHandle<Result<u64, String>>,
+    /// Why the file couldn't be written on, once it couldn't
+    failed: Arc<OnceLock<String>>,
 }
 
 pub struct Recorder {
@@ -73,7 +75,9 @@ impl Recorder {
         }
         let s = input.shared.clone();
         let mut w = wav::Writer::create(&path, s.channels, s.rate).map_err(|e| format!("{}: {e}", path.display()))?;
-        // The ring is empty (the take before drained it): the counts start again, then the input starts filling it
+        // Anything a slow input pushed after the take before had ended isn't this one's (review)
+        let mut scrap = [0f32; 4096];
+        while s.ring.pop(&mut scrap) > 0 {}
         s.frames.store(0, Ordering::Relaxed);
         s.dropped.store(0, Ordering::Relaxed);
         s.start.store(f64::NAN.to_bits(), Ordering::Relaxed);
@@ -81,18 +85,32 @@ impl Recorder {
         s.recording.store(true, Ordering::Release);
         let stop = Arc::new(AtomicBool::new(false));
         let st = stop.clone();
+        let failed: Arc<OnceLock<String>> = Arc::default();
+        let f = failed.clone();
         let writer = std::thread::spawn(move || {
             let mut buf = vec![0f32; 16384];
             let mut flushed = Instant::now();
             let mut stopping: Option<Instant> = None;
+            // A write that fails (a full disk) ends the file there, said at once (tick); the ring is still emptied, so
+            // the take ends as usual and what was written becomes its clip
+            let mut good = Some(());
             loop {
                 let n = s.ring.pop(&mut buf);
-                if n > 0 {
-                    w.write(&buf[..n]).map_err(|e| e.to_string())?;
-                }
-                if flushed.elapsed() > FLUSH_EVERY {
-                    w.flush().map_err(|e| e.to_string())?;
-                    flushed = Instant::now();
+                let mut wrote = || -> std::io::Result<()> {
+                    if n > 0 {
+                        w.write(&buf[..n])?;
+                    }
+                    if flushed.elapsed() > FLUSH_EVERY {
+                        w.flush()?;
+                        flushed = Instant::now();
+                    }
+                    Ok(())
+                };
+                if good.is_some() {
+                    if let Err(e) = wrote() {
+                        let _ = f.set(e.to_string());
+                        good = None;
+                    }
                 }
                 if stopping.is_none() && st.load(Ordering::Acquire) {
                     stopping = Some(Instant::now());
@@ -106,11 +124,12 @@ impl Recorder {
                 }
             }
             let frames = w.frames();
-            w.finish().map_err(|e| e.to_string())?;
+            // The header made whole for what got there; a disk still full keeps the one written last
+            let _ = w.finish();
             Ok(frames)
         });
         let shown = path.to_string_lossy().into_owned();
-        self.take = Some(Take { track: *track, path, stop, writer });
+        self.take = Some(Take { track: *track, path, stop, writer, failed });
         Ok(shown)
     }
 
@@ -136,6 +155,7 @@ impl Recorder {
             "ev": "recorded", "track": take.track, "path": path,
             "start": start, "len": frames as f64 / s.rate as f64,
             "channels": s.channels, "rate": s.rate, "dropped": s.dropped.load(Ordering::Relaxed),
+            "error": take.failed.get(),
         }))
     }
 
@@ -148,9 +168,10 @@ impl Recorder {
         // Where the take began, once known: the window keeps it, for a take whose engine ends before `recorded`
         let start = f64::from_bits(s.start.load(Ordering::Acquire));
         let path = self.take.as_ref().map(|t| t.path.to_string_lossy().into_owned());
+        let error = self.take.as_ref().and_then(|t| t.failed.get().cloned());
         Some(json!({
             "ev": "input", "track": track, "peak": (peak as f64 * 1000.0).round() / 1000.0,
-            "secs": secs, "start": start.is_finite().then_some(start), "path": path,
+            "secs": secs, "start": start.is_finite().then_some(start), "path": path, "error": error,
         }))
     }
 

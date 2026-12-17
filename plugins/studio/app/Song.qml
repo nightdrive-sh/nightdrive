@@ -1,6 +1,7 @@
 import QtQuick
 import "fm_presets.js" as FmPresets
 import "effects.js" as Effects
+import "clips.js" as Clips
 
 // The song being made: its data (the project as the engine reads it, engine/docs/protocol.md), which track is picked, undo and
 // redo, and every change to it. A change goes to the engine at once (the whole song, or one track while a control is
@@ -15,6 +16,8 @@ QtObject {
     property int rev: 0                       // bumped on every change, for views that draw from the project
     property int era: 0                       // bumped when the song is replaced whole (open, undo, redo): a change
                                               // made for the one before must not land on it (Recorder's knobs)
+    property int opens: 0                     // bumped when another song is opened (not by a rename): a take recorded
+                                              // in one must not land in the next (AudioTakes)
     readonly property var track: project && project.tracks.length ? project.tracks[Math.min(picked, project.tracks.length - 1)] : null
     readonly property real beats: project ? project.bars * project.beatsPerBar : 32
     readonly property int undoDepth: 200
@@ -89,6 +92,7 @@ QtObject {
     function open(p, file) {
         project = p
         era++
+        opens++
         path = file
         picked = 0
         undoStack = []
@@ -111,6 +115,10 @@ QtObject {
 
     function setSong(changes) {
         const p = clone(project)
+        // A new tempo: an audio track's clips keep their bars, and the pieces of a take cut in two (#5318) still meet,
+        // as their lengths are in seconds (clips.js retime)
+        if (changes.tempo !== undefined && changes.tempo !== p.tempo)
+            for (const t of p.tracks) if (t.clips && t.clips.length) t.clips = Clips.retime(t.clips, p.tempo, changes.tempo)
         for (const k in changes) p[k] = changes[k]
         apply(p)
     }

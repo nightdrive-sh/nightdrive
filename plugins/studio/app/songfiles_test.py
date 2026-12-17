@@ -223,7 +223,7 @@ class Window(unittest.TestCase):
             app, songs = d / "app", d / "Studio"
             app.mkdir()
             songs.mkdir()
-            for f in ("Song.qml", "SongFiles.qml", "songfiles.py", "fm_presets.js", "effects.js"):
+            for f in ("Song.qml", "SongFiles.qml", "songfiles.py", "fm_presets.js", "effects.js", "clips.js"):
                 shutil.copy(HERE / f, app)
             (app / "shell.qml").write_text(SHELL, encoding="utf-8")
             (songs / "A.studio").write_text(json.dumps(dict(SONG, name="A")), encoding="utf-8")
