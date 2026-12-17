@@ -27,20 +27,17 @@ Item {
     // and a sideways swipe everywhere, scrolls this. One handler a way: a WheelHandler only hears its own orientation.
     // A touchpad's pixels as they come, a wheel's notch 60 px.
     function wheelBy(px, angle) { scrollBy(-(px !== 0 ? px : angle / 2)) }
-    WheelHandler {
-        parent: bar.area
+    // Over the area, and over the bar itself, which may sit outside it (the bottom panel's, in its margin)
+    component SideWheel: WheelHandler {
         target: null
         enabled: bar.canScroll
-        orientation: Qt.Vertical
-        onWheel: e => bar.wheelBy(e.pixelDelta.y, e.angleDelta.y)
+        onWheel: e => orientation === Qt.Vertical ? bar.wheelBy(e.pixelDelta.y, e.angleDelta.y)
+                                                  : bar.wheelBy(e.pixelDelta.x, e.angleDelta.x)
     }
-    WheelHandler {
-        parent: bar.area
-        target: null
-        enabled: bar.canScroll
-        orientation: Qt.Horizontal
-        onWheel: e => bar.wheelBy(e.pixelDelta.x, e.angleDelta.x)
-    }
+    SideWheel { parent: bar.area; orientation: Qt.Vertical }
+    SideWheel { parent: bar.area; orientation: Qt.Horizontal }
+    SideWheel { orientation: Qt.Vertical }
+    SideWheel { orientation: Qt.Horizontal }
 
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter

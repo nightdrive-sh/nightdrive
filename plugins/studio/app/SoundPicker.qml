@@ -26,11 +26,11 @@ Item {
         "Reed", "Pipe", "Synth Lead", "Synth Pad", "Synth FX", "Ethnic", "Percussive", "Effects"]
     property int family: track && !drums ? Math.floor(track.program / 8) : 0
     // In a narrow window the list gives way first, then the knobs wrap into a column that scrolls (#5350); its
-    // narrowest: the list's and one knob's (BottomPanel scrolls sideways under that)
+    // narrowest: the list's and one knob's, or the better sounds' Download button's (BottomPanel scrolls sideways under that)
     readonly property int listWidth: width >= 540 ? 180 : width >= 400 ? 150 : 120
     // Our better SoundFont is on offer (BetterSounds.qml's own test, read here as its column hides with it)
     readonly property bool offer: engine !== null && engine.ready && !engine.soundfontOwn
-    readonly property int minWidth: drums ? (!soundfont || offer ? 120 + 33 + 140 : 120) : programs.length ? 120 + 33 + 94 : 220
+    readonly property int minWidth: drums ? (!soundfont || offer ? 120 + 33 + 140 : 120) : programs.length ? 120 + 33 + (offer ? 180 : 94) : 220
     SoundfontDownload { id: download; engine: picker.engine }
     Timer { id: hearSoon; interval: 60; onTriggered: picker.audition() }
 

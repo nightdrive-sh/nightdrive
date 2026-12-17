@@ -154,6 +154,22 @@ ShellRoot {
                 const b = bar(), bp = pt(b, b.width - 2)
                 mouseClick(all, bp.x, bp.y); settle()
                 out.barEnd = Math.abs(panel.flick.contentX - (panel.flick.contentWidth - panel.flick.width)) < 1
+                // The wheel over the bar itself (in the margin under the panel) scrolls too
+                const b2 = bar(), bw = pt(b2)
+                mouseWheel(all, bw.x, bw.y, 0, 120); settle()
+                out.barWheel = panel.flick.contentX < panel.flick.contentWidth - panel.flick.width - 1
+                // At its narrowest an audio track on an 8-input interface (Mono) keeps its channel chips in its page,
+                // and an instrument's offer of better sounds its Download button whole
+                eng.inputs = [{ node: "", name: "Interface", channels: 8, monitor: false }]
+                page("audio")
+                const ap = find(panel, "audioPanel"), chips = []
+                ;(function walk(it) { if (it.visible && it.hasOwnProperty("tinted")) chips.push(it); for (const k of it.children || []) walk(k) })(ap)
+                out.channels = chips.length >= 10 && chips.every(ch => ch.mapToItem(ap, ch.width, 0).x <= ap.width + 0.5)
+                eng.soundfontOwn = false
+                page("sampled")
+                const offer = find(panel, "betterSounds"), btn = offer ? offer.children.find(k => k.visible && k.label !== undefined) : null
+                out.offer = btn !== null && btn.width + 0.5 >= btn.implicitWidth && btn.mapToItem(offer, btn.width, 0).x <= offer.width + 0.5
+                eng.soundfontOwn = true
 
                 // The Mixer: nine tracks don't fit at 758, two do (no bar)
                 panel.width = 758
@@ -209,6 +225,9 @@ class BottomFit(unittest.TestCase):
             "turn": True,
             "barStart": True,
             "barEnd": True,
+            "barWheel": True,
+            "channels": True,
+            "offer": True,
             "mixer": [True, True],
             "mixerEnd": True,
             "mixerFits": True,

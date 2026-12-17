@@ -66,24 +66,21 @@ RowLayout {
             Chip { c: panel.c; text: "Mono"; on: !panel.input.stereo; onClicked: panel.set({ stereo: false }) }
             Chip { c: panel.c; text: "Stereo"; on: panel.input.stereo === true; onClicked: panel.set({ stereo: true }) }
             Item { width: 10; height: 1 }
-            // The channel and its chips together, onto the next line as one
-            Row {
-                spacing: 6
-                Text {
-                    visible: !panel.input.stereo && panel.channels > 1
-                    height: 26; verticalAlignment: Text.AlignVCenter
-                    text: "Channel"
-                    font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.faint
-                }
-                Repeater {
-                    model: !panel.input.stereo && panel.channels > 1 ? panel.channels : 0
-                    delegate: Chip {
-                        required property int index
-                        c: panel.c
-                        text: String(index + 1)
-                        on: (panel.input.channel || 1) === index + 1
-                        onClicked: panel.set({ channel: index + 1 })
-                    }
+            // The channel's chips in the same Flow, so an interface's eight wrap rather than run under the mix
+            Text {
+                visible: !panel.input.stereo && panel.channels > 1
+                height: 26; verticalAlignment: Text.AlignVCenter
+                text: "Channel"
+                font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.faint
+            }
+            Repeater {
+                model: !panel.input.stereo && panel.channels > 1 ? panel.channels : 0
+                delegate: Chip {
+                    required property int index
+                    c: panel.c
+                    text: String(index + 1)
+                    on: (panel.input.channel || 1) === index + 1
+                    onClicked: panel.set({ channel: index + 1 })
                 }
             }
         }
